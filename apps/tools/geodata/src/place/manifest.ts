@@ -34,8 +34,9 @@ export { BUILD_TARGETS, INDEX_SCHEMA, PLACE_SCHEMA, type BuildTarget, type Place
  *  13: trees clear of the pavement beside a street too, except on green ground, and of the map's buildings
  *  14: photos without the bridges the game has itself, their shadows and boats on the water (cleanPhoto.ts); no trees in water
  *  15: water is level in the ground (levelWater.ts); the United States' ground from the USGS's own files (usgsGround.ts)
+ *  16: the mountains in sight beyond the drawn ground (farMountains.ts)
  */
-export const BUILDER_VERSION = 15;
+export const BUILDER_VERSION = 16;
 export const BUILDER_ID = `geodata build-place ${BUILDER_VERSION}`;
 
 /** Extracts the trailing integer version from a manifest's `builder` string (0 if unknown). */
@@ -92,6 +93,8 @@ export interface PlaceManifest {
     tileJob: string | null;
   };
   terrain?: { file: string; format: 'FLTR'; sourceId: string };
+  /** The mountains in sight beyond the drawn ground (core farMountains.ts) and their one photo; absent: none. */
+  mountains?: { file: string; format: 'FLMT'; sourceId: string; photo: string; photoSourceId: string };
   features?: {
     /** The simulator's tree file (core treeFile.ts). */
     trees?: FeatureFile & { format: 'FLTE' };

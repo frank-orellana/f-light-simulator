@@ -5,7 +5,11 @@
 export {
   applyPoiFlatten, geoToLocal, localToGeo, outlineSpans, PERIMETER, random, waterAt, type GeoPoint, type Poi, type WaterGrid,
 } from '@f-light/core/map';
-export { flattenToMesh } from '@f-light/core/rtin';
+export {
+  earthDrop, encodeMountains, MOUNTAIN_COLUMNS, MOUNTAIN_EYE, MOUNTAIN_FAR, MOUNTAIN_FORMAT, MOUNTAIN_NEAR, MOUNTAIN_ROWS, mountainDistance, mountainMesh, mountainSectors,
+  type FarMountains, type MountainSector,
+} from '@f-light/core/farMountains';
+export { flattenToMesh, rtinFor } from '@f-light/core/rtin';
 export { decodeTerrain, encodeTerrain, type TerrainChunk } from '@f-light/core/terrain';
 export {
   MAX_TERRAIN_ZOOM, ancestorTile, tileOf, polygonMeetsRect, MAX_DETAIL_ZOOM, TILE_K, tileBounds, tileName, tileRect, tilesAround, WORLD_PHOTO_VERSION, WORLD_TILES,

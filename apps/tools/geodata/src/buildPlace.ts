@@ -5,14 +5,14 @@
 // build's. Downloads are cached in data/cache/build, so building again fetches nothing.
 //   pnpm build-place marshfield               by slug, or by airport code (KGHG); a new airport gets settings
 //   pnpm build-place KGHG --offline           only what is cached; a missing tile is an error
-//   pnpm build-place KGHG --only=terrain      some steps: ground, terrain, features
+//   pnpm build-place KGHG --only=terrain      some steps: ground, terrain, features, mountains
+//   pnpm build-place KGHG --only=mountains    only the mountains in sight, in the place as it is built (place/addMountains.ts)
 //   pnpm build-place KGHG --world[=km]        also the shared world tiles (default: the settings' reach)
 //   pnpm build-place KGHG --out=D:/places     another places folder (default data/places, or F_LIGHT_PLACES)
 // --source=id|none, --tier, --pilot-half, --near-half, --far-half, --detail-radius, --detail-zoom and
 // --flying-area=x,z,half|auto change this run only; edit the settings file to keep a choice.
-import { createHash } from 'node:crypto';
 import { renameSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join } from 'node:path';
 import { ensureSourcesSeeded, openIndex } from './db.ts';
 import { DEFAULT_SOURCES } from './defaultSources.ts';
 import { mergeLandmarks } from './landmarks/merge.ts';
@@ -22,14 +22,15 @@ import { elevation, TERRAIN_SOURCE } from './place/elevation.ts';
 import { nearSwitzerland } from './place/swissGround.ts';
 import { nearUnitedStates } from './place/usgsGround.ts';
 import { cleanerFor } from './place/onDemandTiles.ts';
-import { placeOsmLicence } from './place/osmLicence.ts';
-import { terrainTilesAttribution, terrainTilesCredit } from './place/terrainCredit.ts';
+import { attribution, listFiles, placeSource, sourceRow as rowOf } from './place/placeSources.ts';
 import { buildFeatures, FEATURE_FILES, STREETS_SOURCE_ID, typesForest, type FeatureRecipe } from './place/features.ts';
 import { FOREST_TYPE_SOURCE_ID } from './place/forestTypes.ts';
 import { buildImage } from './place/ground.ts';
+import { addMountains } from './place/addMountains.ts';
+import { buildMountains, MOUNTAIN_FILES, MOUNTAIN_PHOTO_SOURCE, placeMountains } from './place/farMountains.ts';
 import {
-  BUILDER_ID, ftToM, PLACE_SCHEMA, type PlaceDetailZone, type PlaceFile, type PlaceTier,
-  type PlaceLandmark, type PlaceManifest, type PlaceRunway, type PlaceSource,
+  BUILDER_ID, ftToM, PLACE_SCHEMA, type PlaceDetailZone, type PlaceTier,
+  type PlaceLandmark, type PlaceManifest, type PlaceRunway,
 } from './place/manifest.ts';
 import {
   defaultDetailZone, imageryForSource, regionalDefaultsFor, resolveImageryRings, type RingOverrides,
@@ -52,7 +53,7 @@ import { bakeSingleTerrainTile, bakeWorldTiles } from './place/worldTerrain.ts';
 import { bakeWorldTrees } from './place/worldTrees.ts';
 
 const BUILDER = BUILDER_ID;
-type Step = 'ground' | 'terrain' | 'features';
+type Step = 'ground' | 'terrain' | 'features' | 'mountains';
 
 // --- Arguments ---------------------------------------------------------------------------
 
@@ -63,7 +64,7 @@ const flag = (name: string) => {
 };
 const code = args.find((a) => !a.startsWith('--'));
 if (!code) {
-  console.error('usage: build-place <slug | ICAO> [--source=id|none] [--offline] [--no-cache] [--clean] [--only=ground,terrain,features] [--world[=km]] [--flying-area=x,z,half|auto] [--tier=hero|high|medium|low] [--out=dir]');
+  console.error('usage: build-place <slug | ICAO> [--source=id|none] [--offline] [--no-cache] [--clean] [--only=ground,terrain,features,mountains] [--world[=km]] [--flying-area=x,z,half|auto] [--tier=hero|high|medium|low] [--out=dir]');
   process.exit(1);
 }
 network.offline = flag('offline') !== undefined;
@@ -113,6 +114,14 @@ const lookupCode = (saved?.code ?? code).toUpperCase();
 
 const db = openIndex();
 ensureSourcesSeeded(db, DEFAULT_SOURCES);
+if (only?.join() === 'mountains') {
+  const slug = saved?.slug ?? slugFor(code);
+  if (!readManifest(slug)) throw new Error(`${slug} is not built in ${placesDir}: --only=mountains adds to a built place`);
+  console.log(`${slug}: mountains`);
+  const built = await addMountains(db, join(placesDir, slug));
+  console.log(`place.json: version ${built.version}, ${built.files.length} files\nindex.json: ${writePlacesIndex(placesDir)} places`);
+  process.exit(0);
+}
 interface AirportRow {
   site_no: string; id: string; icao: string | null; name: string; state: string | null; country: string | null; lat: number; lon: number;
   elevation_ft: number | null; pattern_altitude_ft: number | null; cycle: string;
@@ -365,13 +374,7 @@ console.log(`${label} → ${outDir}${network.offline ? ' (offline)' : ''}${netwo
 
 // --- Sources -----------------------------------------------------------------------------
 
-interface SourceRow {
-  automated_download: string | null;
-  id: string; name: string; licence: string; credit: string | null; commercial_redistribution: string | null;
-  attribution_required: string | null; terms_url: string | null; verification: string | null;
-  endpoint: string | null; sample_url: string | null;
-}
-const sourceRow = (id: string) => db.prepare('SELECT * FROM sources WHERE id = ?').get(id) as unknown as SourceRow | undefined;
+const sourceRow = (id: string) => rowOf(db, id);
 
 // --- Build -------------------------------------------------------------------------------
 
@@ -393,6 +396,7 @@ const plannedSteps = [
   ...(imageryPlan && doStep('ground') ? ['Imagery'] : []),
   ...(features && doStep('features') ? ['Features'] : []),
   ...(doStep('terrain') ? ['Terrain'] : []),
+  ...(doStep('mountains') ? ['Mountains'] : []),
   ...(worldKm !== undefined ? ['World terrain'] : []),
   ...(worldImagerySources.length ? ['World imagery'] : []),
   ...(doWorldTrees ? ['World trees'] : []),
@@ -466,6 +470,10 @@ if (doStep('terrain')) {
   // OpenStreetMap's (it has outlines) stays out of the ground (docs/DECISIONS.md).
   await buildTerrain(origin, flatten, axes, water?.outlines ? undefined : water, outDir, 'terrain.bin', [LINCOLN_GROUND, ...JEFFERSON_GROUND, ...CAPITOL_GROUND, ...WWII_GROUND]);
 }
+if (doStep('mountains')) {
+  markStep('Mountains');
+  await buildMountains(origin, resolveSourcesById(db, [MOUNTAIN_PHOTO_SOURCE])[0], outDir);
+}
 
 if (worldKm !== undefined) {
   markStep('World terrain');
@@ -515,6 +523,7 @@ const imagery = imageryPlan?.rings.every((r) => has(`${r.name}.jpg`))
   }
   : undefined;
 const terrain = has('terrain.bin') ? { file: 'terrain.bin', format: 'FLTR' as const, sourceId: TERRAIN_SOURCE } : undefined;
+const mountains = has(MOUNTAIN_FILES.mesh) ? placeMountains() : undefined;
 const featureFiles = features && {
   ...(has(FEATURE_FILES.trees) ? { trees: { file: FEATURE_FILES.trees, format: TREE_FILE_FORMAT, sourceId: features.landCoverSourceId } } : {}),
   ...(has(FEATURE_FILES.buildings) && features.footprintsSourceId
@@ -541,54 +550,18 @@ const used = [...new Set([
   ...(imagery && imageryPlan ? [imageryPlan.sourceId] : []),
   ...photoCredits,
   ...(terrain || plan.terrain.length ? [TERRAIN_SOURCE, ...(nearSwitzerland(origin.lat, origin.lon) ? ['ch-swissalti3d'] : []), ...(nearUnitedStates(origin.lat, origin.lon) ? ['us-3dep-dem-10m'] : [])] : []),
+  ...(mountains ? [mountains.sourceId, mountains.photoSourceId] : []),
   ...Object.values(featureFiles ?? {}).map((f) => f.sourceId),
   ...(features && featureFiles?.trees && typesForest(features) ? [FOREST_TYPE_SOURCE_ID] : []),
   ...landmarks.flatMap((l) => (l.sourceId ? [l.sourceId] : [])),
 ])];
 const reasons: string[] = [];
-const sources: PlaceSource[] = used.map((id) => {
-  const row = sourceRow(id);
-  if (!row) {
-    reasons.push(`${id}: not in the sources table`);
-    return { id, licence: 'unknown', credit: null, commercialRedistribution: null, attributionRequired: null, termsUrl: null, vintage: null };
-  }
-  if (row.commercial_redistribution !== 'yes') reasons.push(`${id}: commercial_redistribution is ${row.commercial_redistribution ?? 'unset'}`);
-  if (!row.verification?.startsWith('verified')) reasons.push(`${id}: verification is ${row.verification ?? 'unset'}`);
-  return {
-    id,
-    licence: row.licence,
-    credit: id === TERRAIN_SOURCE ? terrainTilesCredit(region.country === 'US' || !!region.state) : row.credit,
-    commercialRedistribution: row.commercial_redistribution,
-    attributionRequired: row.attribution_required,
-    termsUrl: row.terms_url,
-    vintage: id === 'faa-nasr' && airport ? airport.cycle : vintage[id] ?? null,
-  };
+const sources = used.map((id) => {
+  const made = placeSource(db, id, region.country === 'US' || !!region.state, id === 'faa-nasr' && airport ? airport.cycle : vintage[id] ?? null);
+  reasons.push(...made.reasons);
+  return made.source;
 });
-
-// The credits that must ship with the files.
-writeFileSync(join(outDir, 'ATTRIBUTION.txt'), sources.map((s) => {
-  const row = sourceRow(s.id);
-  return `${s.credit ?? row?.name ?? s.id}\n  Source: ${s.id}${s.vintage ? ` (${s.vintage})` : ''}\n  Licence: ${s.licence}`
-    + `\n  Commercial redistribution: ${s.commercialRedistribution ?? 'unknown'}${s.termsUrl ? `\n  Terms: ${s.termsUrl}` : ''}`
-    + (s.id === TERRAIN_SOURCE ? terrainTilesAttribution() : '')
-    + (s.id === STREETS_SOURCE_ID ? placeOsmLicence([FEATURE_FILES.streets, FEATURE_FILES.trees]) : '');
-}).join('\n\n') + '\n');
-
-function listFiles(dir: string): PlaceFile[] {
-  const out: PlaceFile[] = [];
-  const walk = (d: string) => {
-    for (const e of readdirSync(d, { withFileTypes: true })) {
-      const p = join(d, e.name);
-      if (e.isDirectory()) walk(p);
-      else if (e.name !== 'place.json') {
-        const data = readFileSync(p);
-        out.push({ path: relative(dir, p).replace(/\\/g, '/'), bytes: data.length, sha256: createHash('sha256').update(data).digest('hex') });
-      }
-    }
-  };
-  walk(dir);
-  return out.sort((a, b) => (a.path < b.path ? -1 : 1));
-}
+writeFileSync(join(outDir, 'ATTRIBUTION.txt'), attribution(db, sources));
 const files = listFiles(outDir);
 
 /** What changes place.json without changing a file: a new version too, or the game keeps its cached copy. */
@@ -639,6 +612,7 @@ const manifest: PlaceManifest = {
   ...(place.sunHour !== undefined ? { sunHour: place.sunHour } : {}),
   ...(imagery ? { imagery } : {}),
   ...(terrain ? { terrain } : {}),
+  ...(mountains ? { mountains } : {}),
   ...(featureFiles ? { features: featureFiles } : {}),
   landmarks,
   worldReach_m,

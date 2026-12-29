@@ -63,7 +63,8 @@ async function read(z: number, x: number, y: number) {
 }
 
 const decoded = new Map<string, Promise<Float32Array>>();
-const terrarium = (z: number, x: number, y: number): Promise<Float32Array> => {
+/** A tile's heights as they come, m over the sea, row by row from the north-west (its false holes filled past z13). */
+export const terrarium = (z: number, x: number, y: number): Promise<Float32Array> => {
   const key = `${z}/${x}/${y}`;
   let data = decoded.get(key);
   if (!data) {
