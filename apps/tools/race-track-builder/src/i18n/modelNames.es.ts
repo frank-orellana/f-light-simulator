@@ -57,7 +57,6 @@ export const es: Readonly<Record<string, string>> = {
   spreadingOak: 'Roble ancho',
   cedarTree: 'Cedro',
   forestBush: 'Arbusto de bosque',
-  spreadingOakCopy: 'Roble ancho copia',
   // Japanese garden
   bambooFence: 'Valla de bambú', bambooFountain: 'Fuente de bambú', bambooGrove: 'Bosquecillo de bambú', bonsai: 'Bonsái',
   cherryBlossom: 'Cerezo en flor', cloudPine: 'Pino podado en nubes', gardenGate: 'Portal de jardín japonés', gardenWall: 'Muro con tejas',
