@@ -35,6 +35,15 @@ too, may change or be gone tomorrow. All other tree work is stopped ([DECISIONS.
         already makes the catalogue's pictures.
       - [ ] Are autumn's leaves a tint over the same picture, or a picture of their own?
       - [ ] Is medium of the four Blender trees (1,678 to 3,262 triangles) too heavy near the camera? Their wood keeps every ring.
+- [ ] **Polish and optimize the remaining forest trees** (art/model pass; recipe: `docs/MODELS.md`, "Polishing a forest tree";
+      reference: `spreadingOakCopy` at 168 / 476 / 804 / 1,140 tris, ~8.2 cards deep in high/ultra, 256×256 bark).
+      - [ ] Promote `spreadingOakCopy` over `spreadingOak` once Frank confirms it (and delete the copy).
+      - [ ] Polish and optimize `mapleTree` (first tree for the forest benchmark above), `birchTree`, `cedarTree`, `forestBush`.
+      - [ ] Polish and optimize `blackOak`, `cambridgeOak`, `whitePine`, `tallWhitePine` (simplify wood rings so medium isn't heavy, add `woodLow`).
+- [ ] **Forest tree GPU and mesh optimizations** (engine/builder pass for the coding agent):
+      - [ ] Omit hidden `tube` end-caps in `packages/core/src/model/mesh.ts` where ends sit buried inside a parent limb or below `y = 0` (~60–80 invisible tris saved per tree).
+      - [ ] Compress model/forest leaf and bark textures with KTX2 (ASTC/BC7) in the asset build so VRAM and bandwidth stay 4–8× smaller on phones and Quest.
+      - [ ] Share one broadleaf leaf atlas, one conifer needle atlas, and one 256×256 bark texture across forest species so instanced tiles batch into minimal draw calls.
 - [ ] **IMPORTANT: remove all code of the old trees** (Frank, 2026-12-29). If the model editor's trees work out in the
       game, they are its only trees: `tube`s and `foliage` in `packages/core/src/data/models` (TREES.md, "In the model
       library"). Until then build nothing new on what is listed here. In this order:

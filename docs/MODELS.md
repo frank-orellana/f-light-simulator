@@ -460,7 +460,7 @@ a `mesh`. `glbPieces` (`readGlb.ts`) reads the file, `modelToJson` writes the mo
 ### Polishing a forest tree
 
 After a tree is converted to tapered `tube`s and `foliage` (worked out on `spreadingOakCopy`, 2026-12-29), polish
-it in two passes without changing the file format:
+and optimize it without changing the file format:
 
 - **Leaf atlas (512 × 512 PNG, 4 quadrants, under 120 KB):**
   - Build each quadrant as an asymmetric forked twig spray (2–3 sub-lobes with concave bays), not a concentric
@@ -471,21 +471,32 @@ it in two passes without changing the file format:
   - Keep **1 connected component per quadrant** (drop detached specks) inside a `5 px` border (`10 px` clear gap
     across the midlines), dilate RGB `8 px` strictly within each quadrant, and set clear pixels (`alpha < 8`) to
     `alpha = 1` with the bled/mean RGB so mipmaps never fringe or bleed across quadrants.
-  - Measure each quadrant's tight opaque bounding box (`alpha >= 32`, `+2 px` pad, clamped inside its quadrant) and
-    write those four UV boxes into the foliage part's `crops`. List the texture's source in `surfaces/README.md`.
+  - Keep tight opaque fill around **`~57–65%`** inside each crop box (avoid long outlier spurs that inflate
+    transparent `discard` fragment work). Measure each quadrant's tight opaque bounding box (`alpha >= 32`,
+    `+2 px` pad, clamped inside its quadrant) and write those four UV boxes into the foliage part's `crops`. List
+    the texture's source in `surfaces/README.md`.
+- **Textures for forests (GPU memory & draw calls):**
+  - Size bark textures to **`256 × 256`** (`4×` less GPU VRAM and cache bandwidth than 512 × 512: `0.33 MB` vs.
+    `1.33 MB` RGBA8 with mipmaps, ~17 KB JPEG).
+  - Share one bark texture and one broadleaf (or conifer) leaf atlas across species where possible so instanced
+    forest tiles stay in single batches.
 - **Wood skeleton (`tube`s and `detail`):**
-  - Give the `trunk` a slight organic curve and a flared base starting below `y = 0` (`~-0.25`) so it stays seated
-    on slopes (`sides: 8`).
-  - Stagger primary limb fork heights along the upper curved trunk (never bursting from one point), using 4-point
-    arched paths (`sides: 5`) and keeping `hitTrunk` tall enough to meet the crown.
-  - Anchor every `twig` (`detail: ["medium", "high", "ultra"]`, 2-point tapered tubes, `sides: 3`) directly on its
-    parent branch polyline so none float.
-  - Add 3–4 ground-hugging buttress `roots` (`detail: ["high", "ultra"]`, `sides: 4`, tapering below `y = 0`) so
-    the trunk reads as rooted in high and ultra without adding triangles to low or medium.
-- **Budgets and check:** keep `low <= 500` triangles (core test) and `ultra <= 1,500` (TREES.md LOD0 budget).
-  `foliage.ts` handles non-orthogonal card jitter, balanced center offsets, cycled `crops`, in-plane roll, and
-  folded ultra cards automatically across all four levels. Check all four LODs (`low`, `medium`, `high`, `ultra`)
-  from `corner`, `front`, `top`, and `bottom` in the editor, then run `pnpm check`.
+  - Put the sculpted wood in a `detail: ["medium", "high", "ultra"]` group: curved flared `trunk` starting below
+    `y = 0` (`~-0.25`, `sides: 8`), staggered-height 4-point arched primary limbs (`sides: 5`), and polyline-anchored
+    `twigs` (`sides: 3`, 2-point tapered tubes). Keep `hitTrunk` tall enough to meet the crown.
+  - Add 3–4 ground-hugging buttress `roots` (`detail: ["high", "ultra"]`, `sides: 4`, tapering below `y = 0`).
+  - Add a lightweight `woodLow` group (`detail: "low"`): 2-point tapered trunk + straight 2-point primary limbs
+    (~55–60 tris, keeping the trunk top radius thick enough to tuck limb bases inside).
+- **Prune buried interior clumps (overdraw is the main GPU cost in woods):**
+  - Protect outer boundary/silhouette clumps and iteratively remove ~25–30% of the most heavily buried interior
+    clumps (boosting remaining neighbors that lost overlap by ~`+4%`). On `spreadingOakCopy` (`81 → 56` clumps),
+    side-view average overdraw dropped from **`11.4 → 8.2` cards deep** (worst spike **`46 → 25`**) while
+    silhouette coverage slightly increased.
+- **Budgets and check:** target **`low <= 220` tris** (core test allows `500`) and **`ultra <= 1,200–1,500`**
+  (`spreadingOakCopy`: **`168` low / `476` medium / `804` high / `1,140` ultra**). `foliage.ts` handles
+  non-orthogonal card jitter, balanced center offsets, cycled `crops`, in-plane roll, and folded ultra cards
+  automatically across all four levels. Check all four LODs (`low`, `medium`, `high`, `ultra`) from `corner`,
+  `front`, `top`, and `bottom` in the editor, then run `pnpm check`.
   *(To bump an existing texture cleanly while the editor is open, use a new filename; delete the old one once saved.)*
 
 ## What it is not for
