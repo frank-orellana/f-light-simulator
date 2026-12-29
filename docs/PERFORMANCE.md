@@ -533,11 +533,13 @@ both eyes, and every change to a tree's look twice. High woods, script: S21 Ultr
 - Pixels differ only in ties between overlapping trees at the same depth, won by whichever is drawn later.
 - The trial's code was not kept.
 
-### The Blender tree set
+### Tree sets on trial
 
-**Stopped** (Frank, 2026-12-29): no more work on this set (DECISIONS.md, Rendering and performance). Kept for its numbers.
+The method (TREES.md, "Tree sets"): a set made from any models draws its nearest few trees as those models and the
+rest as pictures. Not measured on any device yet. To measure: today's trees, `blender-models` and `game-models`, so
+that what belongs to the method shows apart from what belongs to these trees.
 
-A trial (`?tree_set=blender`, apps/tools/asset-pipeline/tree-review/README.md): every preset draws three
+What follows is of one set of pictures only, `?tree_set=blender`, with no models near: every preset draws three
 crossed pictures a tree from the camera out, with no leaf clusters, bark or core near. A picture seen edge-on is
 not drawn, and from above the crown seen from the top lies over them as a roof (`treePlane`, `vegetation.ts`);
 without it the crossed pictures make stars from above.

@@ -132,12 +132,65 @@ To see it: `/trees.html?solids=1` (`pnpm dev`) draws the solid parts in red over
 - **Looks** still short of natural.
 - **Loading and speed** not yet measured on the reference devices.
 
+## Tree sets
+
+A trial, in development only: another set of trees for the whole game, made from ordinary models by one command. The
+nearest few trees are the models themselves, the rest pictures baked from the same models, so a tree keeps its shape
+where one takes over. The game's own set stays the default.
+
+**To swap a tree**, name another model in the set's file and run the command again (about 20 s a set, no Blender):
+
+```
+apps/tools/asset-pipeline/tree-sets/<set>.json   per kind: model (a library id, or the path of a .glb), tall, wide, turn, sink, leaves, woodTriangles
+pnpm tree-set <set>                              writes ../data/trees/<set>, and says what each tree costs and which limits it breaks
+?tree_set=<set>                                  shows it in dev and in benchmark builds; also in Geodata's 3D preview
+?tree_near=0                                     how many trees are models (none: pictures only)
+pnpm shot --at=-450,-120 --away 45 --up 8 --sun behind --tree-set <set>
+```
+
+The fields are explained at the top of `models/treeSet.ts`. No tree's name, size or colour is in the game's code. Two sets
+are there: `game-models` (the library's maple, birch, spreading oak, cedar and bush) and `blender-models` (its Blender
+oak and pines).
+
+**What the command makes.** `billboards.png`, `impostor.png`, `impostor-normal.png`, as the game's own set has them; a
+`near-<level>.glb` for each level of detail that any tree has; `trees.json`. Leaves turn grey, as bright on average as the
+game's tints of species and season expect; each crown is shaded as one ball, darker inside.
+
+**Levels of the near models** are `low`, `medium`, `high` and `ultra`, all optional but one. `trees.json` lists them per kind
+(`"near": {"round": ["medium", "high"]}`). The scenery setting picks the level, not the distance; a missing one falls
+back to the nearest there is, of two as near the lighter (`levelFor`, core `treeLevels.ts`): Low draws medium, Ultra draws high.
+A library model's high is `high` and its low is `medium` (left out when no lighter); a `.glb` is `high`. The pictures are
+of the best level.
+
+**In the game** (`render/nearestTrees.ts`): 8, 12, 16 or 24 trees are models on Low to Ultra, three quarters of them round
+the camera and the rest round the aircraft, never past 80 m. By count, so a wood costs what a field does. The hand-over is a
+dither over the outer quarter of the way to the first tree left out; that distance moves no faster than the camera, so
+nothing pops and nothing needs remembering. Copies are sent to the graphics card only when the list changes. Seasons, wind and
+the leaves' short program are those of the game's own trees; pictures cast the shadows, and near models take none.
+
+**What a tree must keep to** (the command says which it breaks; `LIMITS`, `models/treeSet.ts`):
+
+| | At most | Why |
+|---|---:|---|
+| Triangles | 4,500 | 24 of them are about 100,000 |
+| Materials | 2 | One for wood and one for leaves: a draw each per kind |
+| Layers of leaves | 14 | Leaf cards over one another, seen from the side: what fills the screen with pixels |
+| Pictures in a file | 4, of 512 px | Memory |
+
+The two sets have 420 to 3,640 triangles and 5.7 to 13.9 layers. The limits come from those, not yet from measurements
+on devices.
+
+**Known problems**, of the method: what is solid is still the kind's in core `trees.ts`, not the model's; trunks are darker in
+the pictures than near (in the game's own set too), since the pictures are lit as the crown is; from the air the dither shows in the
+nearest crowns. A near model has as many layers of leaves as the game's near trees, so the gain has to come from drawing few.
+
 ## In the model library
 
 Nine trees are also models, in the model editor's category "Forest trees" (beside the spruce, made by
-hand there), to place one by one on a map. The game's forests don't use them. They are edited in the
-editor or their files. **Don't run `forest-trees`** (`models/forestTrees.ts`) for them: it made their
-first version, of outside pieces, and would write that over them.
+hand there), to place one by one on a map. The game's forests don't use them, only the tree sets on
+trial (above). They are edited in the editor or their files. **Don't run `forest-trees`**
+(`models/forestTrees.ts`) for them: it made their first version, of outside pieces, and would write that
+over them.
 
 | Models | From |
 |---|---|

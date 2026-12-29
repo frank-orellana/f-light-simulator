@@ -63,6 +63,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | See what the owner still has to check on real controllers | `pnpm controllers:checks` (`--system firefox-windows`, `--json`; CONTROLLER_DB.md, To check) |
 | Ship the controller database | `pnpm controllers:export` (CONTROLLER_DB.md) |
 | Rebuild the aircraft with their menu pictures, or the tree models | `pnpm models`, `pnpm trees` (need Blender) |
+| Try other trees in the whole game, from library models or `.glb` files | `pnpm tree-set <set>`, then `?tree_set=<set>` (TREES.md, "Tree sets") |
 | Name controllers from SDL's database | `pnpm controllers:sdl-names` (CONTROLLER_DB.md, Names from SDL) |
 | Redraw the ground's close-up detail (grass, dirt, paving) | `pnpm ground` |
 | Make, change, look at or delete a 3D model as an agent | The `f-light-models` MCP tools, while the track builder runs (MODELS.md, "Working with an agent"); after changing them, `pnpm --filter race-track-builder agent-trial` |
@@ -344,8 +345,8 @@ The smoke test also takes `--browser firefox` or `--browser webkit` after a
 ## Pictures
 `pnpm shot` takes a view (`chase`, `cockpit`, `ground`), a scene of the benchmark
 (`houses`, `woods`, `overview`…), a place on the map (`--at x,z --away 60 --up 35`) or a camera
-(`--eye=x,y,z --look=x,y,z`; the `=` is needed when the first number is negative). `--aircraft`, `--preset`, `--season`, `--map` and `--size` change
-the rest; `--ui` keeps the buttons. With `--at`, the camera looks into the sun, so shadows fall
+(`--eye=x,y,z --look=x,y,z`; the `=` is needed when the first number is negative). `--aircraft`, `--preset`, `--season`, `--map`, `--size`,
+`--tree-set` and `--tree-near` (TREES.md, "Tree sets") change the rest; `--ui` keeps the buttons. With `--at`, the camera looks into the sun, so shadows fall
 towards it and show; `--sun behind` hides most of them behind what casts them.
 
 ## Storyboards

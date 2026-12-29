@@ -59,6 +59,15 @@ The plan is TREES.md; steps in its order.
 Stopped on 2026-12-29 and taken off this list (in git before that day): the Blender tree set and its mixes, the species family of
 `trees.py`, and trees modelled by hand in Blender. Their code goes with the old trees, above.
 
+- [ ] Tree sets (TREES.md, "Tree sets"): the nearest few trees are models, the rest pictures of the same models, so
+      the shape does not change where one takes over. Made from any models by `pnpm tree-set`: which trees they are is
+      still open (Frank, 2026-12-28). The first set, Blender's pictures only, was better from afar but awful up close
+      (Frank, 2026-12-17). Built, not measured:
+      - [ ] Frank looks at both sets: `?tree_set=blender-models`, `?tree_set=game-models`.
+      - [ ] Measure both against today's trees on every device, in the woods, at the presets it uses; then set
+        the limits (`LIMITS`, `models/treeSet.ts`) and how many are near (`NEAREST`, `render/vegetation.ts`) from that.
+      - [ ] If chosen: make it the game's only set, and delete what it replaces and the `tree_set` switch.
+      - [ ] Check that what is solid matches its shapes.
 - [ ] Distant trees still sparkle a little in VR with "Steady distant trees" on, though much better than before
       (Frank, Quest 3, 2026-12-25). For when the trees are improved; causes and what was done: PERFORMANCE.md,
       "Distant trees that flicker".
