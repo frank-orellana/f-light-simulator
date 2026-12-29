@@ -47,6 +47,7 @@ test('glb: the triangles are the mesh builder\'s, facing out in glTF\'s right-ha
       const at = numbers(p.attributes.POSITION), normal = numbers(p.attributes.NORMAL), index = numbers(p.indices);
       const { min, max } = json.accessors[p.attributes.POSITION];
       for (let i = 0; i < at.length; i++) assert.ok(min![i % 3] <= at[i] && at[i] <= max![i % 3]);
+      if (json.materials[p.material].alphaMode === 'MASK') continue; // leaf cards: lit out of the crown, not as each faces
       for (let t = 0; t < index.length; t += 3) {
         const [a, b, c] = [0, 1, 2].map((k) => at.slice(index[t + k] * 3, index[t + k] * 3 + 3));
         const [u, v] = [b.map((x, k) => x - a[k]), c.map((x, k) => x - a[k])];

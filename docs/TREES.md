@@ -140,7 +140,10 @@ changed in the editor.
 | `blackOak`, `cambridgeOak`, `whitePine`, `tallWhitePine` | Blender's, in `../data/trees/review` (O1, O2, P1, P3), only on Frank's PC |
 | `mapleTree`, `birchTree`, `spreadingOak`, `cedarTree`, `forestBush` | The forests' own five kinds (`apps/web/public/trees`) |
 
-- Each has an outside piece for the wood and one for the leaves, in high (556 to 4546 triangles) and low
+- `spreadingOakCopy` is the first made of our own shapes (MODELS.md, `foliage`), so its bunches, trunk and branches can
+  be edited: 262, 518, 734 and 1220 triangles in low, medium, high and ultra; 6.7, 9, 12 and 12 cards deep on average,
+  seen from the side. `spreadingOak`, the same tree as outside pieces, stays until the others are converted too.
+- Each of the nine has an outside piece for the wood and one for the leaves, in high (556 to 4546 triangles) and low
   detail (at most 490), and simple solid shapes. The Blender oaks had about 30,000 triangles: they have
   fewer, larger leaf cards.
 - The model editor and the catalogue show them in each season (MODELS.md, "The catalogue"); the game has summer and

@@ -441,7 +441,8 @@ place them, and save. Other formats (OBJ, FBX, `.gltf` with files beside it) go 
 ## What it is not for
 
 - **The forests' trees.** They are drawn by the thousand in their own way (TREES.md). A single tree to place on a map can
-  be a model: `tube`s with a list of radii for the wood and `foliage` for the leaves. The ones in "Forest trees" have their wood and leaves as outside pieces (TREES.md, "In the model library").
+  be a model: `tube`s with a list of radii for the wood and `foliage` for the leaves, as in `spreadingOakCopy`. The
+  others in "Forest trees" still have their wood and leaves as outside pieces (TREES.md, "In the model library").
 - **People, animals, statues:** outside models.
 - **Not in the format, on purpose:** formulas, scripts, and cutting one shape out of another.
 
