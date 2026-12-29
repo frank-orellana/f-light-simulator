@@ -186,6 +186,49 @@ async function vrMenus(stage: Stage) {
   await keep(page, 'put-back', 'Put boards back chosen: the menu in front again, at the next pause');
 }
 
+/** The radio in the Ground view: held low, its sticks following the keys, and carried with the grip. */
+async function vrRadio(stage: Stage) {
+  const { page, keep } = stage;
+  await openMenu(stage, true);
+  await press(page, 'Free flight');
+  await page.waitForTimeout(600);
+  await page.evaluate(() => document.querySelector<HTMLElement>('button.fly')?.click());
+  await page.waitForSelector('.immersive');
+  await page.waitForTimeout(SETTLE);
+  await enterVr(stage, true);
+  await keep(page, 'ahead', 'Looking ahead: the radio low in the view');
+  const { width, height } = page.viewportSize()!, x = width / 2, y = height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 170, { steps: 12 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  await keep(page, 'centred', 'Looking down at it: the sticks at rest, the throttle low');
+  for (const [key, name, words] of [
+    ['KeyW', 'left-up', 'The left stick up (throttle)'], ['ArrowRight', 'right-right', 'The right stick to the right (roll)'],
+    ['ArrowUp', 'right-up', 'The right stick up (nose down)'], ['KeyA', 'left-left', 'The left stick to the left (rudder)'],
+  ] as const) {
+    await page.keyboard.down(key);
+    await page.waitForTimeout(700);
+    await keep(page, name, words);
+    await page.keyboard.up(key);
+    await page.waitForTimeout(300);
+  }
+  await page.mouse.move(x, y);
+  await page.waitForTimeout(300);
+  await keep(page, 'pointed', 'A remote on it: its edge lit');
+  await page.mouse.down({ button: 'right' });
+  await page.waitForTimeout(200);
+  await page.mouse.move(x + 160, y - 90, { steps: 12 });
+  await page.waitForTimeout(400);
+  await keep(page, 'carried', 'Carried with the grip, up and to the right');
+  await page.mouse.up({ button: 'right' });
+  await page.waitForTimeout(300);
+  await page.mouse.move(x - 300, y - 200);
+  await page.waitForTimeout(300);
+  await keep(page, 'let-go', 'Let go: it stays there');
+}
+
 export const STORYBOARDS: Record<string, Storyboard> = {
   'how-to-fly': { title: 'How to fly, on a screen', play: (stage) => playLesson(stage, 'How to fly', false) },
   'how-to-fly-vr': { title: 'How to fly, in VR', play: (stage) => playLesson(stage, 'How to fly', true) },
@@ -196,5 +239,6 @@ export const STORYBOARDS: Record<string, Storyboard> = {
     ]))),
   ...Object.fromEntries([['rc-taxi', 'Taxi'], ['rc-takeoff', 'Takeoff & climb'], ['rc-turns', 'Level turns & orientation'], ['rc-landing', 'Approach & landing']]
     .map(([name, lesson]): [string, Storyboard] => [name, { title: `RC planes, ${lesson.toLowerCase()}`, play: (stage) => playLesson(stage, lesson, false, 'RC planes') }])),
+  'vr-radio': { title: 'VR: the radio in the Ground view', play: vrRadio },
   'vr-menus': { title: 'VR: guide, boards and pause', play: vrMenus },
 };
