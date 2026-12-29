@@ -441,6 +441,22 @@ place them, and save. Other formats (OBJ, FBX, `.gltf` with files beside it) go 
 - **In the game**, objects on maps that have such parts load their `.glb`, and are not seen until then;
   our own shapes in plain colours are drawn from the model file.
 
+### Turning an outside tree into our own shapes
+
+There is no tool for it: the script that did our nine trees (2026-12-29) relied on how those were made. It works for
+a tree whose limbs are plain tubes and whose leaves are flat cards; anything else is redrawn in the editor, or stays
+a `mesh`. `glbPieces` (`readGlb.ts`) reads the file, `modelToJson` writes the model. What worked:
+
+- **Wood:** join vertices at the same place, then split into connected pieces: each is a limb. Its rings are the
+  vertices with the same v in the picture; a ring's middle is a point of the `tube`'s `path`, its mean distance from
+  there the `radius`. Put the rings in order by radius, thickest first, where v does not run along the limb (Blender's).
+- **Leaves:** each card is 4 vertices. Cards round one point are a clump: their middle, and half a card's longer side
+  as its size. Loose cards: take the three nearest each other, from the outside in. The cards' picture corners are the `crops`.
+  A picture of a spray, not a round bunch, needs `upright`.
+- **Low:** limbs that don't fit in about 170 triangles go in a group with `detail` medium, high and ultra. The trunk gets
+  8 sides, as low and medium halve them.
+- **Then** compare pictures of old and new, and count triangles.
+
 ## What it is not for
 
 - **The forests' trees.** They are drawn by the thousand in their own way (TREES.md). A single tree to place on a map can
