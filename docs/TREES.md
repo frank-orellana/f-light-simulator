@@ -149,16 +149,16 @@ first version, of outside pieces, and would write that over them.
 
   | Model | Low | Medium | High | Ultra |
   |---|---|---|---|---|
-  | `mapleTree` | 334 | 494 | 710 | 1196 |
-  | `birchTree` | 280 | 420 | 608 | 1028 |
-  | `spreadingOak` | 332 | 524 | 746 | 1232 |
-  | `cedarTree` | 332 | 658 | 854 | 1370 |
-  | `forestBush` | 296 | 424 | 612 | 996 |
-  | `blackOak` | 442 | 2858 | 4584 | 7026 |
-  | `cambridgeOak` | 452 | 3262 | 4768 | 7318 |
-  | `whitePine` | 448 | 1678 | 2052 | 2910 |
-  | `tallWhitePine` | 478 | 2184 | 2584 | 3520 |
-  | `spreadingOakCopy` | 268 | 524 | 746 | 1232 |
+  | `mapleTree` | 379 | 487 | 687 | 1173 |
+  | `birchTree` | 322 | 414 | 586 | 1006 |
+  | `spreadingOak` | 376 | 516 | 721 | 1207 |
+  | `cedarTree` | 380 | 641 | 830 | 1346 |
+  | `forestBush` | 339 | 423 | 593 | 977 |
+  | `blackOak` | 488 | 2856 | 4578 | 7020 |
+  | `cambridgeOak` | 486 | 3256 | 4758 | 7308 |
+  | `whitePine` | 477 | 1654 | 2024 | 2882 |
+  | `tallWhitePine` | 483 | 2151 | 2547 | 3483 |
+  | `spreadingOakCopy` | 207 | 470 | 758 | 1094 |
 - `spreadingOakCopy` is `spreadingOak` with its own pictures.
 - Simple solid shapes, not drawn, are what can be hit. The Blender oaks had about 30,000 triangles: they have
   fewer, larger leaf cards, and `upright` ones.

@@ -1,6 +1,6 @@
 // A model's triangles, from its parts: one builder for the editor's view and for the glTF files
 // the game loads, so what is edited is what is shown (docs/MODELS.md).
-import { cross, dot, normalize, sub, type Vec3 } from '../math.ts';
+import { cross, dot, normalize, scale, sub, type Vec3 } from '../math.ts';
 import { levelFor, type Detail } from '../levels.ts';
 import { airfoilOutline, THICKNESS_RATIO } from './airfoil.ts';
 import { BOX_FACES, isIn, levelsOf, radiiAlong, type LoftPart, type LoftSection, type Model, type ModelPart, type PartRole, type PartSeen, type PlatePart, type ShapePart, type SpherePart, type TubePart, type Vec2, type WingControl, type WingPart } from './model.ts';
@@ -204,11 +204,9 @@ function circleProfile(radius: number, sides: number): Vec2[] {
 const cylinderProfile = (radius: number, top: number, height: number, hole?: number): Vec2[] =>
   hole ? [[hole, -height / 2], [radius, -height / 2], [top, height / 2], [hole, height / 2]] : [[0, -height / 2], [radius, -height / 2], ...(top > 0 ? [[top, height / 2] as Vec2] : []), [0, height / 2]];
 
-/** picture: how wide its texture is, m: it goes a whole number of times round, so that no seam shows. */
-function tubeTriangles(part: TubePart, detail: Detail, picture?: number): Triangle[] {
-  const { path, hole } = part, radii = radiiAlong(part), widest = Math.max(...radii);
-  const n = path.length, sides = sidesOf(part.sides, widest, detail), girth = 2 * Math.PI * widest;
-  const wide = picture ? Math.max(1, Math.round(girth / picture)) * picture / (2 * Math.PI) : widest;
+/** A tube's corners round each point of its path, and how far along it that is, m. */
+function tubeRings(part: TubePart, detail: Detail): { rings: Vec3[][]; lengths: number[] } {
+  const { path } = part, radii = radiiAlong(part), n = path.length, sides = sidesOf(part.sides, Math.max(...radii), detail);
   const ways = path.slice(1).map((p, i) => normalize(sub(p, path[i])));
   const less = (a: Vec3, b: Vec3, k: number): Vec3 => [a[0] - b[0] * k, a[1] - b[1] * k, a[2] - b[2] * k];
   // The first ring is square across. At a bend the bar is cut along the plane halfway round it,
@@ -232,6 +230,51 @@ function tubeTriangles(part: TubePart, detail: Detail, picture?: number): Triang
     rings.push(offsets.map((o) => less(p, o, -radii[i] / radii[0])));
     if (bend) offsets = offsets.map((o) => less(o, ways[i], dot(o, ways[i])));
   });
+  return { rings, lengths };
+}
+
+/** Which of a tube's two ends, its first and its last, nobody sees. */
+type HiddenEnds = [boolean, boolean];
+
+/**
+ * The ends of a tree's tubes that are wholly inside another of its tubes in the same level, or in the ground, in every
+ * copy: a branch's in the trunk, a root's tip. Only a tree's: it stands in the ground, and nothing of it moves on its own.
+ */
+function hiddenEnds({ parts, placing }: Pick<Model, 'parts'> & Partial<Pick<Model, 'placing'>>, detail: Detail): Map<ModelPart, HiddenEnds> {
+  const hidden = new Map<ModelPart, HiddenEnds>();
+  if (placing?.surface !== 'tree') return hidden;
+  const tubes: { part: TubePart; path: Vec3[]; radii: number[]; ends: [Vec3[], Vec3[]] }[] = [];
+  const walk = (list: readonly ModelPart[], parent: Frame) => {
+    for (const part of list) {
+      if (!isIn(part, detail) || part.seen) continue;
+      for (const { frame } of copiesOf(part, parent)) {
+        if (part.shape === 'group') walk(part.parts, frame);
+        if (part.shape !== 'tube' || part.hole) continue;
+        const { rings } = tubeRings(part, detail), placed = (list: Vec3[]) => list.map((p) => placePoint(frame, p));
+        // As far from its middle as its flat sides are, not its corners.
+        const flat = Math.cos(Math.PI / rings[0].length);
+        tubes.push({ part, path: placed(part.path), radii: radiiAlong(part).map((r) => r * flat), ends: [placed(rings[0]), placed(rings[rings.length - 1])] });
+      }
+    }
+  };
+  walk(parts, MODEL_FRAME);
+  const isInside = (p: Vec3, { path, radii }: typeof tubes[number]) => path.slice(1).some((to, i) => {
+    const way = sub(to, path[i]), from = sub(p, path[i]), t = dot(from, way) / dot(way, way);
+    return t >= 0 && t <= 1 && Math.hypot(...sub(from, scale(way, t))) < radii[i] + (radii[i + 1] - radii[i]) * t;
+  });
+  for (const tube of tubes) {
+    const [first, last] = tube.ends.map((ring) => ring.every((p) => p[1] <= 0) || tubes.some((other) => other !== tube && ring.every((p) => isInside(p, other))));
+    const before = hidden.get(tube.part) ?? [true, true];
+    hidden.set(tube.part, [before[0] && first, before[1] && last]);
+  }
+  return hidden;
+}
+
+/** picture: how wide its texture is, m: it goes a whole number of times round, so that no seam shows. hidden: the ends to leave open. */
+function tubeTriangles(part: TubePart, detail: Detail, picture?: number, hidden: HiddenEnds = [false, false]): Triangle[] {
+  const { path, hole } = part, radii = radiiAlong(part), widest = Math.max(...radii), n = path.length, girth = 2 * Math.PI * widest;
+  const { rings, lengths } = tubeRings(part, detail), sides = rings[0].length;
+  const wide = picture ? Math.max(1, Math.round(girth / picture)) * picture / (2 * Math.PI) : widest;
   const out: Triangle[] = [];
   const corner = (ring: number, k: number): Corner => ({ p: rings[ring][k % sides], uv: [((2 * Math.PI * k) / sides) * wide, -lengths[ring]] });
   for (let i = 0; i < n - 1; i++) {
@@ -254,7 +297,8 @@ function tubeTriangles(part: TubePart, detail: Detail, picture?: number): Triang
     return { p: rings[ring][k], uv: [Math.cos(t) * radii[ring], Math.sin(t) * radii[ring]] };
   };
   for (let k = 1; k + 1 < sides; k++) {
-    out.push({ corners: [cap(0, 0), cap(0, k + 1), cap(0, k)] }, { corners: [cap(n - 1, 0), cap(n - 1, k), cap(n - 1, k + 1)] });
+    if (!hidden[0]) out.push({ corners: [cap(0, 0), cap(0, k + 1), cap(0, k)] });
+    if (!hidden[1]) out.push({ corners: [cap(n - 1, 0), cap(n - 1, k), cap(n - 1, k + 1)] });
   }
   return out;
 }
@@ -381,15 +425,15 @@ function loftTriangles({ sections }: LoftPart, detail: Detail): Triangle[] {
   return skin(sections.map(ring), (stretch, side) => bands[stretch] * 4 + (square ? side : 0), false);
 }
 
-/** picture: how wide the texture of its material is, m. */
-function shapeTriangles(part: ShapePart, detail: Detail, picture?: number): Triangle[] {
+/** picture: how wide the texture of its material is, m. hidden: a tube's ends to leave open. */
+function shapeTriangles(part: ShapePart, detail: Detail, picture?: number, hidden?: HiddenEnds): Triangle[] {
   switch (part.shape) {
     case 'box': return part.bevel && isFine(detail) ? bevelledBox(part.size, part.bevel) : boxTriangles(part.size);
     case 'mesh': return boxTriangles(part.size); // without its piece at hand
     case 'cylinder': return latheTriangles(cylinderProfile(part.radius, part.topRadius ?? part.radius, part.height, part.hole), detail, part.sides);
     case 'sphere': return ballTriangles(part, detail);
     case 'lathe': return latheTriangles(part.profile, detail, part.sides);
-    case 'tube': return tubeTriangles(part, detail, picture);
+    case 'tube': return tubeTriangles(part, detail, picture, hidden);
     case 'plate': return plateTriangles(part);
     case 'wing': return wingTriangles(part, detail);
     case 'loft': return loftTriangles(part, detail);
@@ -456,14 +500,14 @@ function hingesOf(parts: readonly ModelPart[], parent: Frame, out = new Map<stri
 }
 
 /** How many triangles are drawn of each part with all its copies (none of what is never seen), by its id ('group/part'); a group, all in it; '', the model. wanted, pieces: as modelMeshes. */
-export function trianglesOf(model: Pick<Model, 'parts'>, wanted: Detail, pieces?: Pieces): Map<string, number> {
+export function trianglesOf(model: Pick<Model, 'parts'> & Partial<Pick<Model, 'placing'>>, wanted: Detail, pieces?: Pieces): Map<string, number> {
   const detail = levelFor(wanted, levelsOf(model));
-  const out = new Map<string, number>();
+  const out = new Map<string, number>(), hidden = hiddenEnds(model, detail);
   const walk = (parts: readonly ModelPart[], group: string, copies: number): number => parts.reduce((sum, part) => {
     if (!isIn(part, detail) || part.seen === 'never') return sum;
     const id = group + part.id, all = copies * copiesOf(part, MODEL_FRAME).length;
     const piece = part.shape === 'mesh' ? pieces?.get(part.piece) : undefined;
-    const n = part.shape === 'group' ? walk(part.parts, `${id}/`, all) : all * (piece ? piece.indices.length / 3 : shapeTriangles(part, detail).length);
+    const n = part.shape === 'group' ? walk(part.parts, `${id}/`, all) : all * (piece ? piece.indices.length / 3 : shapeTriangles(part, detail, undefined, hidden.get(part)).length);
     out.set(id, n);
     return sum + n;
   }, 0);
@@ -476,8 +520,9 @@ export function trianglesOf(model: Pick<Model, 'parts'>, wanted: Detail, pieces?
  * order. wanted: the level of detail, or the nearest it has (levelFor). pieces: what its mesh parts look like; without them they are boxes, as all that is
  * measured takes them.
  */
-export function modelMeshes(model: Pick<Model, 'materials' | 'parts'>, wanted: Detail, pieces?: Pieces): PartMesh[] {
+export function modelMeshes(model: Pick<Model, 'materials' | 'parts'> & Partial<Pick<Model, 'placing'>>, wanted: Detail, pieces?: Pieces): PartMesh[] {
   const detail = levelFor(wanted, levelsOf(model));
+  const hidden = hiddenEnds(model, detail);
   let hinges: Map<string, Moving> | undefined;
   /** The control a part turns with: the one on its own side. */
   const hingeAt = (kind: WingControl['kind'], x: number) => {
@@ -511,7 +556,7 @@ export function modelMeshes(model: Pick<Model, 'materials' | 'parts'>, wanted: D
       }
       const piece = part.shape === 'mesh' ? pieces?.get(part.piece) : undefined;
       const paints = [part.material].flat(), faces = part.shape === 'box' ? part.faces : undefined;
-      const plain = piece ? undefined : shapeTriangles(part, detail, model.materials[paints[0]].texture?.size);
+      const plain = piece ? undefined : shapeTriangles(part, detail, model.materials[paints[0]].texture?.size, hidden.get(part));
       const { triangles, normals } = piece && part.shape === 'mesh' ? pieceTriangles(piece, part.size) : { triangles: plain!, normals: normalsOf(plain!) };
       for (const { frame, copy } of copies) {
         const turn: Frame = { ...frame, at: [0, 0, 0] };

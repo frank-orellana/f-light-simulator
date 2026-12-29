@@ -123,6 +123,22 @@ test('mesh: a pipe is open all through and closed all round, straight or bent', 
   assert.match(problemsOf(model([{ id: 'p', shape: 'cylinder', radius: 0.5, hole: 0.5, height: 1, material: 'red' }])).join(), /hole/);
 });
 
+test('mesh: a tree\'s tubes have no end where it is inside another or in the ground', () => {
+  const trunk = { id: 'trunk', shape: 'tube', path: [[0, -0.2, 0], [0, 4, 0]], radius: [0.4, 0.3], sides: 8, material: 'red' };
+  const limb = (from: number[], more: object = {}) => ({ id: 'limb', shape: 'tube', path: [from, [2, 5, 0]], radius: [0.1, 0.05], sides: 5, material: 'red', ...more });
+  /** How many triangles fewer than with every end. */
+  const less = (parts: unknown[], surface = 'tree', detail: Detail = 'high') => {
+    const count = (kind: string) => trianglesOf(modelMeshes(parseModel(model(parts, { placing: { surface: kind } })), detail)).length;
+    return count('grass') - count(surface);
+  };
+  assert.equal(less([trunk]), 6, 'the foot in the ground, not the top');
+  assert.equal(less([trunk, limb([0, 3, 0])]), 6 + 3, 'and the limb\'s start');
+  assert.equal(less([trunk, limb([0.3, 3, 0])]), 6, 'which shows where it sticks out in part');
+  assert.equal(less([trunk, limb([0, 3, 0], { repeat: { count: 2, step: [0, 0, 1] } })]), 6, 'or in one of its copies');
+  assert.equal(less([{ ...trunk, detail: 'low' }, limb([0, 3, 0])]), 0, 'or where the trunk is not in the level');
+  assert.equal(less([trunk, limb([0, 3, 0])], 'asphalt'), 0, 'no other model\'s');
+});
+
 test('mesh: a picture goes a whole number of times round a tube', () => {
   const [mesh] = modelMeshes(parseModel({
     ...model([{ id: 'p', shape: 'tube', path: [[0, 0, 0], [0, 2, 0]], radius: [0.4, 0.1], material: 'red' }]),

@@ -53,7 +53,8 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
 
 - **Shapes:** `box`, `cylinder` (also cones and tapers), `sphere` (a ball; with `stretch` an egg, with
   `dome` its upper half: heads, helmets, caps, roofs), `tube` (a bar along a path;
-  with a list of radii, one for each point, it tapers: a limb, a mast),
+  with a list of radii, one for each point, it tapers: a limb, a mast; a tree's has no end where that is wholly inside
+  another `tube` or at `y = 0` or lower),
   `plate` (a flat outline with a thickness: signs, side panels), `lathe` (an outline turned about
   y: tyres, bowls), `wing` (one side of a wing or tail, with its control surfaces), `loft` (a body
   through rounded sections), `foliage` (a tree's leaves, below), `mesh` (a piece of an outside model, "Importing models") and `group`
@@ -494,7 +495,7 @@ and optimize it without changing the file format:
     side-view average overdraw dropped from **`11.4 → 8.2` cards deep** (worst spike **`46 → 25`**) while
     silhouette coverage slightly increased.
 - **Budgets and check:** target **`low <= 220` tris** (core test allows `500`) and **`ultra <= 1,200–1,500`**
-  (`spreadingOakCopy`: **`168` low / `476` medium / `804` high / `1,140` ultra**). `foliage.ts` handles
+  (`spreadingOakCopy`: **`207` low / `470` medium / `758` high / `1,094` ultra**). `foliage.ts` handles
   non-orthogonal card jitter, balanced center offsets, cycled `crops`, in-plane roll, and folded ultra cards
   automatically across all four levels. Check all four LODs (`low`, `medium`, `high`, `ultra`) from `corner`,
   `front`, `top`, and `bottom` in the editor, then run `pnpm check`.
