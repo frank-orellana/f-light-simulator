@@ -20,14 +20,8 @@ last: guided calibration is the game's own setup, which stays.
 - [ ] Guided calibration on your Xbox pad: does it now feel right from start to end?
 
 ## On the Quest 3
-- [ ] Open and close the pause menu 15 times in a flight: the picture must stay (it was lost at the ninth).
 In one session, in this order. Details: [platforms.md](platforms.md), "Quest 3 immersive VR".
-- [ ] "How to fly" with the Cadet: the banner, the tags on its parts, the drawn remotes, the stick or trigger that
-      glows, the vibration, the fades. Is anything in the way, or hard to read?
-- [ ] The comfort chase: does it make you dizzy when it cuts behind the airplane? (Its distance is fine: 2026-12-27.)
 - [ ] Does VR stay smooth in the woods and in a race?
-- [ ] Boards: move one by holding the grip, leave VR, come back. Is it where you left it? Those that move: the readouts, the
-      lesson's card and the radio, while flying (the pause menu's: being built).
 - [ ] Settings, General, **VR remotes: power**: try "Stick: holds" in the Tourer. Better than the trigger?
 - [ ] The radio board in the Ground view, and flying with the Xbox pad or the Pocket instead of the remotes.
 
@@ -65,7 +59,6 @@ In one session, in this order. Details: [platforms.md](platforms.md), "Quest 3 i
 - [ ] `pnpm bench --serve` on the S25 Ultra and the Quest 3 (10 to 20 minutes each; last 2026-12-15, and not on the Quest then), and on a budget phone.
 
 ## Decide
-- [ ] Engine-failure mission: warn about the flaps, or give more instructions on the way down? Several difficulty levels?
 - [ ] Known controller problems (such as Firefox's Xbox triggers): may the game show them to players? None is shipped yet.
 - [ ] Restart your PC once, so that ViGEmBus works (installed 2026-12-28). Then an agent tries it ([controllers.md](controllers.md), "Virtual controllers").
 - [ ] Which places come inside each download, and which are fetched later?

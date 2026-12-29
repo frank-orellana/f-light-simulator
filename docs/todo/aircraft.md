@@ -40,7 +40,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
           lit for the keyboard, arrows by stick mode for a controller, radio or touch); in VR the
           remotes' drawing on the card, after Frank's reference; the turn lights the rudder. Untried by Frank.
         - [ ] The screenplay (Frank, 2026-12-21; TRAINING.md, "The screenplay" and "Build order"), every
-              item built; untried by Frank on the headset:
+              item built; Frank tried the Cadet's on the headset on 2026-12-28 (his notes: in work):
           - [P] 4. 3D tags on the aircraft's parts (`render/partTag.ts`), flat and VR.
           - [P] 5. VR: the card by the aircraft in the chase, the banner's own board, the glow and
                 haptics on the real remote, the fade, the remotes' guide not opened before this lesson.
@@ -77,13 +77,19 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       (RACING.md, "Multiplayer").
 - [ ] Mission mode (via `Simulation.on` events):
       - [ ] Engine failure landing (Frank, 2026-12-23, after flying it):
-            - [ ] Open question: warn about the flaps, or give more instructions on the way down?
-            - [ ] Open question: several difficulty levels for the same mission?
+            - [ ] On the easy level, and in the trainer mode: alerts that say flaps are needed (Frank, 2026-12-28).
+            - [ ] Levels, for this mission and later for some others (Frank, 2026-12-28):
+                  1. Easy, as today: in line with the runway and close to it.
+                  2. The airplane at 90° to the runway.
+                  3. It has to turn 180° to land.
+                  4. Landing on a highway (no moving cars yet, maybe later).
+                  5. Landing on rugged ground. More later.
       - [ ] Engine failure landing for helicopters: a helicopter needs its model's own engine out for an autorotation.
 - [ ] Radio screen follow-ups:
       - [ ] Tune the analog snow's range (250 to 900 m, an estimate).
-      - [ ] A tilted 3D radio held in front of the Ground camera (the video as its screen
-        texture, no extra display camera).
+      - [ ] A good 3D model of the radio, made in the model editor (Frank, 2026-12-28), in place of VR's flat board
+        (`render/xrRadio.ts`) and held tilted in front of the Ground camera (the video as its screen texture, no extra
+        display camera). The game moves its sticks and draws its screen, so each is a part of its own.
 
 ## Aircraft models
 - [ ] 3D models: every aircraft is a model file (MODELS.md, "Aircraft"), with one built file and no low one. Next:
