@@ -21,6 +21,10 @@ last: guided calibration is the game's own setup, which stays.
 
 ## On the Quest 3
 In one session, in this order. Details: [platforms.md](platforms.md), "Quest 3 immersive VR".
+- [ ] VR without `?xr=1` (dev build; a preview only when built with `--dev`): as a flight begins, two large cards ask 3D or 2D.
+      Do the cards answer to the remote and to a gamepad, and are their words clear?
+- [ ] "How to fly" in VR: a right move goes on at once; after 5 seconds without one, the help comes to the front. Is 5 seconds
+      right? Moved aside while still needed, it glides back: good, or should it stay where you put it? Do scene changes fade smoothly?
 - [ ] Does VR stay smooth in the woods and in a race?
 - [ ] Settings, General, **VR remotes: power**: try "Stick: holds" in the Tourer. Better than the trigger?
 - [ ] The radio board in the Ground view, and flying with the Xbox pad or the Pocket instead of the remotes.
