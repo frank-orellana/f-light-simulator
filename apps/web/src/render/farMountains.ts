@@ -81,7 +81,9 @@ void main() {
 }`;
 
 export function createFarMountains(scene: Scene) {
-  let mesh: Mesh | undefined, mountains: FarMountains | undefined, map: FieldMap | undefined, file: string | undefined, next = 0;
+  let mesh: Mesh | undefined, mountains: FarMountains | undefined, map: FieldMap | undefined, file: string | undefined, photo: Texture | undefined, next = 0;
+  /** Which load is the last: one overtaken by another, of the same file too, comes to nothing. */
+  let loads = 0;
   /** How steeply the eye looks up at the faded ground, by bearing; and the most of each and its two neighbours, for the shader. */
   const slopes = new Float32Array(BEARINGS), most = new Array<number>(BEARINGS);
 
@@ -109,24 +111,25 @@ export function createFarMountains(scene: Scene) {
   const slopeAt = (b: number) => slopes[(b + BEARINGS) % BEARINGS];
 
   function clear() {
+    loads++;
     mesh?.dispose();
-    mesh = mountains = file = undefined;
+    photo?.dispose();
+    mesh = photo = mountains = file = undefined;
   }
 
-  async function load(from: { file: string; photo: string }) {
+  async function load(from: { file: string; photo: string }, turn: number) {
     const read = async (url: string) => {
       const res = await placeFetch(url);
       if (!res.ok) throw new Error(`${res.status} ${url}`);
       return res;
     };
-    const [shape, photo] = await Promise.all([read(from.file).then((r) => r.arrayBuffer()), read(from.photo).then((r) => r.blob())]);
-    if (file !== from.file) return; // another map since
+    const [shape, picture] = await Promise.all([read(from.file).then((r) => r.arrayBuffer()), read(from.photo).then((r) => r.blob())]);
+    if (turn !== loads) return;
     const decoded = decodeMountains(shape), { positions, uvs, sides } = mountainMesh(decoded);
-    const url = URL.createObjectURL(photo), done = () => URL.revokeObjectURL(url);
-    const texture = new Texture(url, scene, false, false, Texture.TRILINEAR_SAMPLINGMODE, done, done);
-    texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
-    material.getActiveTextures().forEach((old) => old.dispose());
-    material.setTexture('photo', texture);
+    const url = URL.createObjectURL(picture), done = () => URL.revokeObjectURL(url);
+    photo = new Texture(url, scene, false, false, Texture.TRILINEAR_SAMPLINGMODE, done, done);
+    photo.wrapU = photo.wrapV = Texture.CLAMP_ADDRESSMODE;
+    material.setTexture('photo', photo);
     const data = new VertexData();
     Object.assign(data, { positions, uvs, uvs2: sides, indices: decoded.triangles });
     mesh = new Mesh('farMountains', scene);
@@ -149,8 +152,9 @@ export function createFarMountains(scene: Scene) {
       clear();
       if (!from) return;
       file = from.file;
-      load(from).catch((error: unknown) => {
-        if (file !== from.file) return;
+      const turn = loads;
+      load(from, turn).catch((error: unknown) => {
+        if (turn !== loads) return;
         clear();
         reportMissing(`mountains ${from.file}`, error);
       });
@@ -173,7 +177,7 @@ export function createFarMountains(scene: Scene) {
     },
     dispose() {
       clear();
-      material.dispose(false, true);
+      material.dispose();
     },
   };
 }
