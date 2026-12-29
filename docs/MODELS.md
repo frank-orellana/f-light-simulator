@@ -184,6 +184,7 @@ place one on a map or swap one for another.
 - **Pictures** are drawn from the models as they come into sight, so there are no files to update.
 - **Names:** English reads the id (`crawlTunnel` is "Crawl tunnel"); Spanish is in
   `src/i18n/modelNames.es.ts`, and a test finds a built-in model without one.
+  A tree made from one of the game's forests has its kind there after its name: "Maple tree (round)" (`forestTrees.ts`).
 - Code: core `model/catalogue.ts` (search, uses), `ModelCatalogue.vue`, `modelPictures.ts`, `modelUses.ts`,
   `modelPieces.ts` (the shapes of outside pieces, for the pictures and the triangle counts).
 
