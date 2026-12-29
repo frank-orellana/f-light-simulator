@@ -560,7 +560,8 @@ const fragmentLeaves = /* glsl */ `
     vec3 n = normalize(vNormalW);
     vec3 leaf = seen.rgb;
 #ifdef TREE_COVER
-    leaf *= mix(vec3(1.0), vTint.rgb, step(0.5, texture2D(diffuseSampler, vDiffuseUV + vec2(0.0, treeLook.w)).r));
+    bool leafy = texture2D(diffuseSampler, vDiffuseUV + vec2(0.0, treeLook.w)).r >= 0.5;
+    if (leafy) leaf *= vTint.rgb;
 #else
     leaf *= vTint.rgb;
 #endif
@@ -569,6 +570,16 @@ const fragmentLeaves = /* glsl */ `
 #endif
 #endif
     float facing = dot(n, -treeSun.xyz);
+#ifdef TREE_ROUND_WOOD
+    // The normals are the crown's, which face the ground at its foot: wood is lit as an upright round trunk is
+    // on the average of the side seen, by how far round it the sun is from the eye.
+    if (!leafy) {
+      float low = max(length(treeSun.xz), 0.0001);
+      float lit = 0.5 - 0.5 * dot(normalize(vEyePosition.xz - vPositionW.xz), treeSun.xz / low);
+      facing = 0.785 * lit * sqrt(max(lit, 0.0)) * low;
+      n.y = 0.0;
+    }
+#endif
     vec3 light = min(mix(treeGround, treeSky, n.y * 0.5 + 0.5) + max(facing, 0.0) * treeSunColour, 1.0);
 #ifdef TREE_THROUGH
     float into = max(dot(normalize(vPositionW - vEyePosition.xyz), -treeSun.xyz), 0.0);
@@ -605,7 +616,7 @@ class TreeLook extends MaterialPluginBase {
   constructor(material: Material, trees: Pick<Trees, 'info' | 'impostor' | 'impostorNormal'>, look: Look) {
     super(material, 'TreeLook', 220, {
       TREE_LOOK: false, TREE_LEAVES: false, TREE_COVER: false, TREE_IMPOSTOR: false, TREE_FACING: false, TREE_THROUGH: false, TREE_PLANES: false,
-      TREE_MERGED: false, TREE_SIDES: 0, TREE_COLS: 0, TREE_HALF: 0, TREE_SWAY: false, TREE_BLEND: false, TREE_SOFT: false,
+      TREE_MERGED: false, TREE_SIDES: 0, TREE_COLS: 0, TREE_HALF: 0, TREE_SWAY: false, TREE_BLEND: false, TREE_SOFT: false, TREE_ROUND_WOOD: false,
     });
     this.trees = trees;
     this.look = look;
@@ -630,6 +641,7 @@ class TreeLook extends MaterialPluginBase {
     defines.TREE_LEAVES = this.look.leaves !== 'none';
     defines.SPECULARTERM = false; // bark does not shine
     defines.TREE_COVER = this.look.leaves === 'cover';
+    defines.TREE_ROUND_WOOD = this.look.leaves === 'cover' && !!this.trees.info.near; // the game's own have no models of this wood beside them
     defines.TREE_IMPOSTOR = this.impostor;
     defines.TREE_FACING = !!this.look.facing;
     defines.TREE_THROUGH = !!this.look.through;
