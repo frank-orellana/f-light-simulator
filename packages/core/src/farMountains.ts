@@ -152,6 +152,42 @@ export function fogSlope(ground: (x: number, z: number) => number | undefined, [
   return most;
 }
 
+/** The ridges' heights, roughly: so many bearings from north round the place's origin, and so many distances. */
+const RIDGE_BEARINGS = 256, RIDGE_ROWS = 32;
+
+/** The highest ground near each bearing and distance, m, for ridgeSlope. -Infinity: none there. */
+export function mountainRidges({ positions }: Pick<ReturnType<typeof mountainMesh>, 'positions'>): Float32Array {
+  const ridges = new Float32Array(RIDGE_BEARINGS * (RIDGE_ROWS + 1)).fill(-Infinity);
+  for (let i = 0; i < positions.length; i += 3) {
+    const at = ridgeCell(positions[i], positions[i + 2]), row = Math.floor(at / RIDGE_BEARINGS), b = at % RIDGE_BEARINGS;
+    // Its neighbours too: a crest has a vertex only where it bends.
+    for (let r = Math.max(0, row - 1); r <= Math.min(RIDGE_ROWS, row + 1); r++) {
+      for (let n = b - 1; n <= b + 1; n++) {
+        const cell = r * RIDGE_BEARINGS + (n + RIDGE_BEARINGS) % RIDGE_BEARINGS;
+        ridges[cell] = Math.max(ridges[cell], positions[i + 1]);
+      }
+    }
+  }
+  return ridges;
+}
+
+function ridgeCell(x: number, z: number): number {
+  const row = Math.round(Math.log(Math.hypot(x, z) / MOUNTAIN_NEAR) / Math.log(MOUNTAIN_FAR / MOUNTAIN_NEAR) * RIDGE_ROWS);
+  const b = Math.round(Math.atan2(x, z) / (2 * Math.PI) * RIDGE_BEARINGS);
+  return Math.min(RIDGE_ROWS, Math.max(0, row)) * RIDGE_BEARINGS + (b + RIDGE_BEARINGS) % RIDGE_BEARINGS;
+}
+
+/** How steeply the skyline of the mountains is looked up at along a bearing (radians), from a point at a height y. -1: none there. */
+export function ridgeSlope(ridges: Float32Array, x: number, y: number, z: number, bearing: number): number {
+  const east = Math.sin(bearing), north = Math.cos(bearing);
+  let most = -1;
+  for (let row = 0; row <= RIDGE_ROWS; row++) {
+    const d = mountainDistance(row * MOUNTAIN_ROWS / RIDGE_ROWS);
+    most = Math.max(most, (ridges[ridgeCell(x + east * d, z + north * d)] - y) / d);
+  }
+  return most;
+}
+
 /** Whether a bearing (degrees) is in one of the sectors, or this near to it. */
 export const inSectors = (sectors: readonly MountainSector[], bearing: number, near = 0) =>
   sectors.some(({ start, width }) => ((bearing - start + near) % 360 + 360) % 360 <= width + near * 2);

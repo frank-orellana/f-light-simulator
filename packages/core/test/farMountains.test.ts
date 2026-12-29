@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as fc from 'fast-check';
 import {
-  decodeMountains, earthDrop, encodeMountains, fogSlope, inSectors, MOUNTAIN_COLUMNS, MOUNTAIN_FAR, MOUNTAIN_NEAR, MOUNTAIN_ROWS, mountainDistance, mountainMesh, mountainSectors,
+  decodeMountains, earthDrop, encodeMountains, fogSlope, inSectors, MOUNTAIN_COLUMNS, MOUNTAIN_FAR, MOUNTAIN_NEAR, MOUNTAIN_ROWS, mountainDistance, mountainMesh, mountainRidges, mountainSectors, ridgeSlope,
 } from '../src/farMountains.ts';
 
 /** A skyline every half degree: 0.1 but for [from, to, angle] stretches. */
@@ -71,4 +71,18 @@ test('the fogged ground is as high as its steepest ridge, seen from the eye', ()
   assert.ok(Math.abs(fogSlope(ridge, [0, 150, 0], 0) - 250 / 10_250) < 1e-9);
   assert.ok(Math.abs(fogSlope(ridge, [0, 150, 0], Math.PI / 2) + 150 / 11_500) < 1e-9);
   assert.equal(fogSlope(() => undefined, [0, 150, 0], 1), -1);
+});
+
+test('the skyline is as steep as its highest ridge along a bearing, from wherever the eye is', () => {
+  // A 3 km top 40 km to the north, and a lower one behind it.
+  const ridges = mountainRidges({ positions: Float32Array.of(0, 3000, 40_000, 0, 3500, 80_000) });
+  const close = (x: number, y: number, z: number, bearing: number, slope: number) => {
+    const got = ridgeSlope(ridges, x, y, z, bearing);
+    assert.ok(Math.abs(got - slope) < slope * 0.15, `${got} ${slope}`); // the rows are 7% apart
+  };
+  close(0, 0, 0, 0, 3000 / 40_000);
+  close(0, 1000, 0, 0, 2000 / 40_000);
+  close(0, 0, 10_000, 0, 3000 / 30_000);
+  assert.equal(ridgeSlope(ridges, 0, 0, 0, Math.PI / 2), -1); // none there
+  assert.equal(ridgeSlope(ridges, 0, 0, 0, Math.PI), -1);
 });
