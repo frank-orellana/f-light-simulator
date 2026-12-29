@@ -724,19 +724,28 @@ only where a new one came, and not those that finer ones cover. The same picture
 
 ### Distant mountains (28 December 2026)
 
-One draw and about 5,000 triangles on High and Ultra, only where a place has them (TERRAIN.md, Distant mountains). Zurich, High,
-frames a second without and with them:
+One draw and about 5,000 triangles on High and Ultra, only where a place has them (TERRAIN.md, Distant mountains). High, frames a
+second over Zurich, two runs without and two with them, in the order without, with, with, without:
 
-| Scene | S21 Ultra, app, 120 Hz | kPad |
-| --- | --- | --- |
-| zurichSouth | 67.8, 66.0 | 17.1, 16.7 |
-| zurichHigh | 120, 118 | 28.2, 27.6 |
-| zurichFlight | 58.0, 57.0 | 16.3, 16.0 |
+| Device | zurichSouth: without; with | zurichHigh | zurichFlight |
+| --- | --- | --- | --- |
+| S21 Ultra, app, 120 Hz | 70.6, 70.5; 68.6, 67.8 | - | 61.7, 61.1; 59.8, 59.3 |
+| Quest 3, its browser's page, not VR | 90.1, 90; 90, 90 | 90, 90; 90, 90 | 86.8, 87.6; 85.3, 86.1 |
+| HP Pavilion, 1920x1080 | 60, 60; 60, 60 | 60, 60; 60, 60 | 58.7, 59.2; 57.6, 59.4 |
+| Satellite, 1366x768 | 47.9, 48.8; 42.1, 42.2 | 60, 59.9; 54.4, 52.9 | 43.1, 44.4; 39.2, 35.5 |
+| kPad, one uncooled run each | 17.1; 16.7 | 28.2; 27.6 | 16.3; 16.0 |
 
-The S21's are from runs with, without, with, and the mean of the two "with": the second run of `--against` is on a warmer phone,
-which alone took up to 6% at Boston, where nothing had changed. For a difference this small, run
-`pnpm bench --on SERIAL` first and `--against` right after. On the PC the processor's time does not
-differ by more than the runs do (`pnpm bench --against`, and on and off by turns in one page).
+- About 3% on the S21 (work 25.7 -> 26.6 ms a frame), 420 -> 425 thousand triangles. Its battery was at 28.7-30 °C before each run
+  and 33-34.5 after; a phone not cooled lost up to 6% to warmth alone.
+- **The Satellite loses 12% of its frame rate for about 2% more work.** Drawn with and without them by turns in one page, waiting
+  for the GPU each time (32 half-second samples), they cost it 0.55 ± 0.2 ms of 24.4, and the Pavilion 0.24 ± 0.04 of 13.9.
+  Probably its 60 Hz screen makes it look worse: a frame a little too late waits for the next refresh, so 16.7 becomes 33 ms.
+- No single part is to blame: a flat colour, no blending, no fade, no update on the processor, or skipping the pixels that have faded
+  away changed nothing measurable. What costs is that many small triangles write pixels at all. Fewer of them would need a
+  coarser file, or the range drawn now and then into a picture.
+- "Without" is the commit before they were drawn, with the scenes in it. An older build has no Zurich scenes and draws another place's.
+- At Boston, which has none, the Satellite's `bostonFlight` gave 42.6, 42.8 before this work and 41.2, 41.1 after, but one build alone
+  gave 33.7 and 41.8 there: too unsteady to show a few percent.
 
 ### Ground detail
 
