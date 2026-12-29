@@ -542,6 +542,23 @@
       ],
       "examples": ["rc-plane-controller", "--all --lang es", "--open"]
     },
+    "lost-context": {
+      "summary": "Takes the graphics context from the game and gives it back, with a picture and what the scene holds before and after.",
+      "details": "Prints meshes, geometries, textures, GPU objects, script memory and console errors each time: they should stay the same. Saves PNGs into apps/web/.perf/lost-context.",
+      "category": "perf",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "--map <id>", "description": "The map.", "default": "marshfield", "example": "--map kbos" },
+        { "name": "--times <n>", "description": "How often it is lost.", "default": "2" },
+        { "name": "--eye x,y,z", "description": "Where the picture is taken from, in meters; with = when it starts with a minus.", "example": "--eye=-900,350,-1500" },
+        { "name": "--look x,y,z", "description": "What the picture looks at, in meters." },
+        { "name": "--preset <name>", "description": "Graphics preset.", "default": "high" },
+        { "name": "--aircraft <id>", "description": "The aircraft.", "default": "tourer" },
+        { "name": "--out <folder>", "description": "Where the pictures go." }
+      ],
+      "examples": ["--map kbos --eye=-900,350,-1500", "--times 4"]
+    },
     "shot": {
       "summary": "Captures clean PNG screenshots of the 3D game from any view, benchmark scene, or world coordinates (without menus).",
       "details": "Saves PNGs into apps/web/.perf. Requires Playwright Chromium. World coordinates are in meters (x = right/east, y = up/altitude, z = forward/north).",

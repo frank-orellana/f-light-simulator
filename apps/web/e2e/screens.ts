@@ -858,28 +858,35 @@ export async function secondThumb(page: Page, note: Note) {
 
 const OPENINGS = 20;
 /** Counts every graphics context the page makes, and what the game's own (on the page, not the turntable's) holds. */
-function countGraphics() {
-  interface Held { gl: WebGL2RenderingContext; buffers: number; textures: number }
+export function countGraphics() {
+  interface Held { gl: WebGL2RenderingContext; buffers: Set<object>; textures: Set<object> }
   const contexts = new Map<object, Held>();
   const getContext = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, ...args: unknown[]) => object | null;
   HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: unknown[]) {
     const gl = getContext.apply(this, args) as WebGL2RenderingContext | null;
     if (!gl || !String(args[0]).startsWith('webgl') || contexts.has(gl)) return gl;
-    const held: Held = { gl, buffers: 0, textures: 0 };
+    const held: Held = { gl, buffers: new Set(), textures: new Set() };
     contexts.set(gl, held);
+    this.addEventListener('webglcontextlost', () => { held.buffers.clear(); held.textures.clear(); }); // gone with it
     for (const [what, make, free] of [['buffers', 'createBuffer', 'deleteBuffer'], ['textures', 'createTexture', 'deleteTexture']] as const) {
-      const made = gl[make].bind(gl) as () => object, freed = gl[free].bind(gl) as (it: object | null) => void;
-      Object.assign(gl, { [make]: () => { held[what]++; return made(); }, [free]: (it: object | null) => { if (it) held[what]--; freed(it); } });
+      const made = gl[make].bind(gl) as () => object | null, freed = gl[free].bind(gl) as (it: object | null) => void;
+      Object.assign(gl, { [make]: () => { const it = made(); if (it) held[what].add(it); return it; }, [free]: (it: object | null) => { if (it) held[what].delete(it); freed(it); } });
     }
     return gl;
   } as typeof HTMLCanvasElement.prototype.getContext;
   Object.assign(globalThis, { __graphics: () => {
     const all = [...contexts.values()], live = all.filter(({ gl }) => !gl.isContextLost());
     const game = all.find(({ gl }) => (gl.canvas as HTMLCanvasElement).isConnected && !(gl.canvas as HTMLCanvasElement).closest('.holder'));
-    return { made: all.length, live: live.length, lost: !game || game.gl.isContextLost(), buffers: game?.buffers ?? 0, textures: game?.textures ?? 0 };
+    return { made: all.length, live: live.length, lost: !game || game.gl.isContextLost(), buffers: game?.buffers.size ?? 0, textures: game?.textures.size ?? 0 };
+  }, __takeGraphics: (away: number) => {
+    for (const { gl } of contexts.values()) {
+      const taker = gl.isContextLost() ? null : gl.getExtension('WEBGL_lose_context');
+      taker?.loseContext();
+      if (taker) setTimeout(() => taker.restoreContext(), away);
+    }
   } });
 }
-interface Graphics { made: number; live: number; lost: boolean; buffers: number; textures: number }
+export interface Graphics { made: number; live: number; lost: boolean; buffers: number; textures: number }
 
 /** On a phone held upright, what the menu's bar says stands above Resume and New flight, not in a narrow column beside them. */
 async function barUpright(page: Page, note: Note) {
@@ -957,3 +964,57 @@ const holdHeadset = async (page: Page) => {
 };
 export const vrQuestionStarting = Object.assign((page: Page, note: Note) => vrQuestion(page, note, false), { before: holdHeadset, at: '?xr=1' });
 export const vrQuestionLate = Object.assign((page: Page, note: Note) => vrQuestion(page, note, true), { before: holdHeadset, at: '?xr=1' });
+
+/** The GPU taken away and given back (a phone that slept, a driver that restarted): in the menu, while a flight loads, twice in flight and once paused. */
+export const lostContext = Object.assign(async (page: Page, note: Note) => {
+  const graphics = () => page.evaluate(() => (globalThis as unknown as { __graphics: () => Graphics }).__graphics());
+  const lose = () => page.evaluate(() => (globalThis as unknown as { __takeGraphics: (away: number) => void }).__takeGraphics(500));
+  const fly = page.locator('button.fly'), loading = page.locator('.race-loading');
+  const drawn = async (when: string) => {
+    await page.waitForTimeout(1000);
+    for (const until = Date.now() + SLOW; (await graphics()).lost && Date.now() < until;) await page.waitForTimeout(250);
+    if ((await graphics()).lost) note(`lost context, ${when}: the game never draws again`);
+    await loading.waitFor({ state: 'detached', timeout: SLOW });
+  };
+  /** The flight's own time and place, from its recording. */
+  const flight = async () => {
+    const [file] = await Promise.all([page.waitForEvent('download', { timeout: SLOW }), page.keyboard.press('F8')]);
+    const samples = parseFlightRecording(JSON.parse(readFileSync(await file.path(), 'utf8')))!.samples;
+    return { from: samples[0], to: samples.at(-RECORDING_STRIDE)! };
+  };
+  for (const until = Date.now() + SLOW; (await graphics()).lost && Date.now() < until;) await page.waitForTimeout(250); // the game's own, behind the menu
+  await lose();
+  await drawn('in the menu');
+  await fly.first().click();
+  await loading.waitFor();
+  await lose();
+  await fly.waitFor({ state: 'detached', timeout: SLOW });
+  await drawn('while a flight loads');
+  await page.evaluate(() => { Object.assign(globalThis, { __axes: [0, -1, 0, 0] }); });
+  await page.waitForTimeout(3000);
+  const before = await graphics();
+  let last = await flight();
+  const goesOn = async (when: string) => {
+    await page.waitForTimeout(2500);
+    const now = await flight();
+    if (now.from !== last.from || now.to <= last.to) note(`lost context, ${when}: the flight did not go on (${JSON.stringify({ last, now })})`);
+    last = now;
+  };
+  for (const when of ['in flight', 'in flight again']) {
+    await lose();
+    await drawn(when);
+    await goesOn(when);
+  }
+  await page.keyboard.press('Escape');
+  await fly.first().waitFor();
+  await page.waitForTimeout(700); // the turntable's too
+  await lose();
+  await drawn('paused');
+  await page.keyboard.press('Escape');
+  await fly.first().waitFor({ state: 'detached' });
+  await drawn('paused, then resumed');
+  await goesOn('paused');
+  const after = await graphics();
+  if (after.buffers > before.buffers * 1.1 || after.textures > before.textures * 1.1) note(`lost context: what was drawn is kept: ${JSON.stringify({ before, after })}`);
+  if (after.buffers < before.buffers * 0.8 || after.textures < before.textures * 0.8) note(`lost context: not all is drawn again: ${JSON.stringify({ before, after })}`);
+}, { before: (page: Page) => page.addInitScript(countGraphics) });
