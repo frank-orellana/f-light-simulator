@@ -20,6 +20,7 @@ import {
   buildingCover, clearingCover, encodeStreets, encodeTreeFile, geoToLocal, localToGeo, random, TREE_SPECIES, type BuildingKind, type BuildingRow, type GeoPoint, type TreeRecord,
   outlineSpans, waterAt, type WaterGrid,
 } from './simCore.ts';
+import { treesOffWalls } from './steep.ts';
 import { cached } from './tiles.ts';
 import { squareClearings, streetsIn } from './treeClearings.ts';
 import { nearWater, waterOutlines, wetOver } from './waterTiles.ts';
@@ -291,7 +292,7 @@ async function trees(ctx: FeatureContext, s: FeatureRecipe, water: WaterGrid, es
   const beyond = await wetOver(ctx.origin, square);
   const wet = (x: number, z: number) => (Math.max(Math.abs(x), Math.abs(z)) < water.reach ? waterAt(water, x, z) : beyond(x, z));
   const ground: TreeGround = { ...treeGround(s, classAt, onBuilding, ctx.fixes), conifersAt, cleared: (x, z) => inClearing(x, z) || nearWater(wet, x, z) };
-  const out = plantTreeRecords(ground, s.treeReach, centre);
+  const out = await treesOffWalls(ctx.origin, plantTreeRecords(ground, s.treeReach, centre), (t) => [t.x, t.z]);
   mkdirSync(ctx.outDir, { recursive: true });
   // Offsets in the file are counted from the square's centre, so they fit however far off the pilot stands.
   const file = encodeTreeFile({ origin: { x: centre[0], z: centre[1] }, tileSize: TREE_TILE, species: [...TREE_SPECIES], trees: out });

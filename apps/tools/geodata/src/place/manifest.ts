@@ -35,8 +35,9 @@ export { BUILD_TARGETS, INDEX_SCHEMA, PLACE_SCHEMA, type BuildTarget, type Place
  *  14: photos without the bridges the game has itself, their shadows and boats on the water (cleanPhoto.ts); no trees in water
  *  15: water is level in the ground (levelWater.ts); the United States' ground from the USGS's own files (usgsGround.ts)
  *  16: the mountains in sight beyond the drawn ground (farMountains.ts)
+ *  17: no trees on slopes over 45° (steep.ts)
  */
-export const BUILDER_VERSION = 16;
+export const BUILDER_VERSION = 17;
 export const BUILDER_ID = `geodata build-place ${BUILDER_VERSION}`;
 
 /** Extracts the trailing integer version from a manifest's `builder` string (0 if unknown). */

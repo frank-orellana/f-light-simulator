@@ -350,7 +350,7 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   correction, not a cut.
 - **Where trees stand is one rule for every place** (Frank, 2026-12-24), in the geodata builder and so in
   what is streamed: no hand-made exceptions for a street or a city. What the map says decides (geodata
-  `treeClearings.ts`, core `treeBlocker`). Changing the rule raises `WORLD_TREE_RULES`, and old tiles are made again.
+  `treeClearings.ts`, core `treeBlocker`), and no tree stands on ground steeper than 45° (`steep.ts`). Changing the rule raises `WORLD_TREE_RULES`, and old tiles are made again.
 - **The automatic preset also goes up, to High or even Ultra** (Frank, 2026-12-29), where measuring the room is cheap and the
   player has not chosen a quality. It must never swing between two, nor make a flight stutter: the change waits for the next
   flight's loading screen, and one that failed is not tried again on that device until the next release. Frame rate comes

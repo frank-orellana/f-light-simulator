@@ -220,7 +220,8 @@ scenes `canyonRim`, `canyonFromAir`, `canyonRiver` and `canyonFlight` of `pnpm b
   Published: the [National Park Service](https://www.nps.gov/grca/planyourvisit/trail-distances.htm) for trailheads and ranch, Wikipedia for the tops. A top is the highest within 100 m.
 - **Photo:** NAIP of 2019, the only year without black shadows on the walls ("Choosing a photo's year"). It is at its best from the air and at the river; close to a wall it runs down in streaks,
   and the walls that look north are dark (todo/maps.md).
-- **Trees:** the land cover's, dense on the rim, cottonwoods at Boat Beach; none on the strip in front of the start (`featureAreas.treeless`). **Water:** the USGS's river outline.
+- **Trees:** the land cover's, dense on the rim, cottonwoods at Boat Beach; none on slopes over 45°, a rule for every place (`steep.ts`), which took 10,697 of 94,270 off the walls;
+  none on the strip in front of the start (`featureAreas.treeless`). **Water:** the USGS's river outline.
 - **Sun:** at eleven, near the hour of the photo.
 - **Cost:** 3.1 MB packaged, 22 files. Ground of 682,000 triangles (the Mall: 246,000): rough ground cannot be simplified. Keep packaged photos of zoom 17 and more small in such a place, as each gets
   ground 4 m apart and a ring of 8 m: with four of up to 1.2 km it was 1,459,000 triangles and 12 MB and looked the same, the heights being 10 m apart. The wider sharp photos are streamed.

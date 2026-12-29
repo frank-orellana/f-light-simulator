@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import type { openIndex } from '../db.ts';
 import { TERRAIN_SOURCE } from './elevation.ts';
 import { buildMountains, MOUNTAIN_PHOTO_SOURCE, placeMountains } from './farMountains.ts';
-import { BUILDER_ID, BUILDER_VERSION, type PlaceManifest } from './manifest.ts';
+import { type PlaceManifest } from './manifest.ts';
 import { attribution, listFiles, placeSource } from './placeSources.ts';
 import { nearUnitedStates } from './usgsGround.ts';
 import { resolveSourcesById } from './worldImagery.ts';
@@ -27,8 +27,8 @@ export async function addMountains(db: ReturnType<typeof openIndex>, placeDir: s
   if (found) fields.splice(after, 0, ['mountains', placeMountains()]);
   const place: PlaceManifest = {
     ...Object.fromEntries(fields) as unknown as PlaceManifest,
-    // A build with only this step to catch up on is now this builder's.
-    builder: old.builder === BUILDER_ID.replace(String(BUILDER_VERSION), String(BUILDER_VERSION - 1)) ? BUILDER_ID : old.builder,
+    // The mountains are what builder 16 added (manifest.ts).
+    builder: old.builder === 'geodata build-place 15' ? 'geodata build-place 16' : old.builder,
     sources: [...old.sources, ...added.map((a) => a.source)],
     release: { shippable: reasons.length === 0, reasons },
     files,

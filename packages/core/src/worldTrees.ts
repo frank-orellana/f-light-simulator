@@ -24,8 +24,8 @@ import { tileName, tileOf, tileRect, type TileKey } from './worldTiles.ts';
 /** Web Mercator zoom level used for world tree tiles (~1.8 km a side at 42° lat). */
 export const WORLD_TREE_ZOOM = 14;
 export const WORLD_TREE_VERSION = 1;
-/** Goes up when trees are placed by other rules (geodata worldTrees.ts, treeClearings.ts): tiles made before are made again. */
-export const WORLD_TREE_RULES = 4;
+/** Goes up when trees are placed by other rules (geodata worldTrees.ts, treeClearings.ts, steep.ts): tiles made before are made again. */
+export const WORLD_TREE_RULES = 5;
 const HEADER_BYTES = 8;
 const RECORD_BYTES = 8;
 const MAX_U16 = 65535;

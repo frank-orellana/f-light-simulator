@@ -6,7 +6,8 @@
 // the raw land-cover cache and the baked z14 tree tiles.
 //
 // Trees that would stand on a building or in a road (OpenStreetMap through OpenFreeMap, the
-// cached z14 vector tiles) are left out: treeClearings.ts; so are those in the water as it is drawn: waterTiles.ts.
+// cached z14 vector tiles) are left out: treeClearings.ts; so are those in the water as it is drawn: waterTiles.ts,
+// and those on walls: steep.ts.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import sharp from 'sharp';
@@ -18,11 +19,12 @@ import {
   cityOf, decodeWorldTrees, encodeWorldTrees, isOwnWorldTrees, isWorldTrees, random, tileBounds, tileName, tileRect, WORLD_TREE_ZOOM, worldTreeTilesAround,
   type GeoPoint, type TileKey, type WorldTree,
 } from './simCore.ts';
+import { tileTreesOffWalls } from './steep.ts';
 import { cached } from './tiles.ts';
 import { clearTileTrees } from './treeClearings.ts';
 import { treesOffWater } from './waterTiles.ts';
 
-const standingTrees = async (tile: TileKey, trees: WorldTree[]) => treesOffWater(tile, await clearTileTrees(tile, trees));
+const standingTrees = async (tile: TileKey, trees: WorldTree[]) => tileTreesOffWalls(tile, await treesOffWater(tile, await clearTileTrees(tile, trees)));
 
 /** Default tree spacing on world tiles, m (sparser than close-in 9 m POI forests). */
 const DEFAULT_SPACING_M = 16;
