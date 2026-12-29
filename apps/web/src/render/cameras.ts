@@ -119,6 +119,8 @@ export const FAR_END = 60_000;
  * away has holes, at 2 cm none.
  */
 const FPV_NEAR = 0.05, FPV_NEAR_SHARE = 0.4, FPV_NEAR_STEP = 0.7;
+/** How long the near plane found on the ground is kept, s, and how little the lens moves (m) and turns (quaternion) meanwhile. */
+const RESTED_KEPT = 0.5, RESTED_STILL = 0.001;
 /** Whether a place, world axes, is inside something solid: a wall, a gate, a tree. */
 export type SolidAt = (x: number, y: number, z: number) => boolean;
 /** The most a buffet turns the view on board, rad (about 0.6°). */
@@ -241,6 +243,28 @@ export function createCameraRig(
     return false;
   }
 
+  /** restingNear's last answer, where the lens was and how it was turned then, and its age, s. */
+  const restedAt = new Vector3(), restedTurn = new Quaternion();
+  let restedNear = OWN_NEAR, restedFor = Infinity;
+  /**
+   * The near plane of a drone that lies or stands: as far out as nothing solid is before it. It takes up to some
+   * 40 looks at the world, so it is kept while the lens stays where it is, and looked at again now and then, as
+   * ground, paving and buildings may load meanwhile.
+   */
+  function restingNear(dt: number) {
+    const turn = camera.rotationQuaternion!;
+    restedFor += dt;
+    if (restedFor > RESTED_KEPT || !restedAt.equalsWithEpsilon(camera.position, RESTED_STILL) || !restedTurn.equalsWithEpsilon(turn, RESTED_STILL)) {
+      let near = FPV_NEAR;
+      while (near > OWN_NEAR && touches(near)) near *= FPV_NEAR_STEP;
+      restedNear = Math.max(near, OWN_NEAR);
+      restedAt.copyFrom(camera.position);
+      restedTurn.copyFrom(turn);
+      restedFor = 0;
+    }
+    return restedNear;
+  }
+
   /**
    * shake: a wing's buffet, 0..1 (core buffetOf): the views on board shake with it, up to
    * SHAKE rad, at a few uneven beats a second so it reads as buffeting, not a wobble.
@@ -267,9 +291,7 @@ export function createCameraRig(
       mounted(aircraft.cockpit.eye, -(aircraft.cockpit.fpv?.tilt ?? 0), turn);
       if (cockpit?.fpv && (landed || crashed)) {
         // What it stands on or leans on is near, perhaps a roof. A head turns to where this camera does not look: 1 cm.
-        let near = headset ? OWN_NEAR : FPV_NEAR;
-        while (near > OWN_NEAR && touches(near)) near *= FPV_NEAR_STEP;
-        camera.minZ = Math.max(near, OWN_NEAR);
+        camera.minZ = headset ? OWN_NEAR : restingNear(dt);
       } else if (cockpit?.fpv) {
         const { x, y, z } = camera.position;
         const near = Math.min(FPV_NEAR, FPV_NEAR_SHARE * (y - groundAt(x, z)));
