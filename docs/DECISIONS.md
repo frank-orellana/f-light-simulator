@@ -389,8 +389,8 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   a pilot's seat, not video: no OSD there.
 - **A drag on the view moves the picture with the finger** (Frank, bug QSTTQ): in the RC (Ground) view it aims off the
   aircraft it follows, by the lens's angle, and goes back as the player's look setting says; a headset's Ground view takes
-  no look. In the Chase view, whose camera goes round the aircraft, a drag that begins below the aircraft, its near side,
-  turns the other way until let go.
+  no look. In the Chase view, whose camera goes round the aircraft, a drag that begins on ground nearer than the aircraft
+  turns the other way until let go; in flight the ground below the aircraft is mostly beyond it, so there nothing is reversed.
 
 ## Controls
 

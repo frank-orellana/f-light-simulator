@@ -99,8 +99,22 @@ test('a drag on a view that stands in one spot: the picture stays under the fing
   near(dragAim(10, 0, 0.8, 800, 1.55).right, dragAim(10, 0, 0.8, 800, 0).right / 0.3); // never a spin straight up
 });
 
-test('a drag round the aircraft turns the other way where it begins on the near side, below it', () => {
-  assert.equal(orbitSign(0.4, -0.2, true), 1, 'above the aircraft: the far side');
-  assert.equal(orbitSign(-0.8, -0.2, true), -1, 'below it: the near side');
-  assert.equal(orbitSign(-0.8, -0.2, false), 1, 'from under it, the far side is below');
+test('a drag round the aircraft turns the other way only on ground nearer than the aircraft', () => {
+  // The camera 4 m behind the aircraft and 1.3 m above it, its sight so many degrees below the level.
+  const down = (degrees: number) => ({ x: 0, y: -Math.sin(degrees * Math.PI / 180), z: Math.cos(degrees * Math.PI / 180) });
+  const sign = (height: number, degrees: number) => orbitSign({ x: 0, y: height + 1.3, z: -4 }, down(degrees), { x: 0, y: height, z: 0 }, 0);
+  assert.equal(sign(0.25, 30), -1, 'on the ground, the bottom of the picture: short of the aircraft');
+  assert.equal(sign(0.25, 10), 1, 'on the ground, beyond the aircraft');
+  assert.equal(sign(3, 30), 1, 'low: the ground there is already beyond it');
+  assert.equal(sign(3, 60), -1, 'low, steeply down: short of it');
+  assert.equal(sign(100, 30), 1, 'high: the ground is far beyond');
+  assert.equal(sign(100, 80), 1, 'high, nearly straight down: still beyond');
+  assert.equal(sign(0.25, -20), 1, 'above the horizon there is no ground');
+  // Under the aircraft, looking up at it from 0.5 m over the ground.
+  const low = { x: 0, y: 0.5, z: -3 }, up = { x: 0, y: 10, z: 0 };
+  assert.equal(orbitSign(low, down(30), up, 0), -1, 'ground in front of the camera');
+  assert.equal(orbitSign(low, down(-60), up, 0), 1, 'the sky');
+  assert.equal(orbitSign(low, down(30), up, 2), 1, 'the camera under the plane taken for the ground: none to see');
+  // Far to the side counts by how far towards the aircraft it is, not by its distance.
+  assert.equal(orbitSign({ x: 0, y: 2, z: -4 }, { x: 2, y: -1, z: 1 }, { x: 0, y: 0.5, z: 0 }, 0), -1);
 });

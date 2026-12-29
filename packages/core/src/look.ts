@@ -42,6 +42,8 @@ export const QUICK_UP = 0.6;
 
 export const isAhead = (look: Look) => look.yaw === 0 && look.pitch === 0;
 
+interface Point { x: number; y: number; z: number }
+
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** The look turned by hand (a finger dragged over the picture), by these angles: right and up, rad. */
@@ -56,7 +58,7 @@ const STEEPEST = 1.55;
  * The line of sight (x, y, z) from the eyes, turned by the look: right and up by its angles, the
  * horizon level, never past straight up or down, as long as before. Fills out and returns it.
  */
-export function turnedAim<T extends { x: number; y: number; z: number }>(x: number, y: number, z: number, look: Look, out: T): T {
+export function turnedAim<T extends Point>(x: number, y: number, z: number, look: Look, out: T): T {
   const flat = Math.hypot(x, z), far = Math.hypot(flat, y);
   const yaw = Math.atan2(x, z) + look.yaw;
   const pitch = Math.max(-STEEPEST, Math.min(STEEPEST, Math.atan2(y, flat) + look.pitch));
@@ -106,11 +108,14 @@ export function stepLook(look: Look, side: number, up: number, dt: number, mode:
 }
 
 /**
- * Which way a drag turns a camera that goes round the aircraft (the chase view). Seen from above, what
- * is beyond the aircraft goes along with the finger and what is nearer, below it in the picture, goes
- * against it: a drag that begins there turns the other way. From under the aircraft nothing below it is
- * near. startY, aircraftY: -1 at the bottom of the picture, 1 at the top.
+ * Which way a drag turns a camera that goes round the aircraft (the chase view). What is beyond the
+ * aircraft goes along with the finger, and what is nearer goes against it: a drag begun on ground
+ * nearer than the aircraft, along the level, turns the other way. In flight the ground below the
+ * aircraft in the picture is mostly far beyond it. eye: the camera; sight: the line of sight through
+ * where the drag began, of any length; ground: its height under the aircraft, taken as flat.
  */
-export function orbitSign(startY: number, aircraftY: number, fromAbove: boolean): 1 | -1 {
-  return fromAbove && startY < aircraftY ? -1 : 1;
+export function orbitSign(eye: Point, sight: Point, aircraft: Point, ground: number): 1 | -1 {
+  const height = eye.y - ground, x = aircraft.x - eye.x, z = aircraft.z - eye.z;
+  // Where the sight meets the ground is height / -sight.y of it away: is that short of the aircraft?
+  return height > 0 && sight.y < 0 && height * (sight.x * x + sight.z * z) < -sight.y * (x * x + z * z) ? -1 : 1;
 }

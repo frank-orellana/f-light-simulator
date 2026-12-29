@@ -126,8 +126,8 @@ export function useViewControls(deps: ViewControlsDeps) {
   }
   /** -1 while a drag turns the other way: in the chase view, one begun on the aircraft's near side (core orbitSign). */
   let dragSign = 1;
-  function grabLook(_: number, y: number) {
-    dragSign = deps.view.value === 'chase' ? deps.getRenderer()?.orbitSign(y) ?? 1 : 1;
+  function grabLook(x: number, y: number) {
+    dragSign = deps.view.value === 'chase' ? deps.getRenderer()?.orbitSign(x, y) ?? 1 : 1;
   }
   /** The picture goes along with the finger or the mouse: dragged left, the view turns right. */
   function dragLook(x: number, y: number) {
