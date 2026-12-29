@@ -14,6 +14,8 @@ const props = defineProps<{
   stickMode: StickMode;
   /** The note at the Menu button (InGameMenu.vue) is where the card would be: it makes room. */
   underNote?: boolean;
+  /** A question is up over the flight (VrChoice.vue), its title where the banner would be: the banner waits. */
+  asking?: boolean;
 }>();
 const emit = defineEmits<{ retryStep: []; restartLesson: []; skipStep: [] }>();
 
@@ -23,7 +25,7 @@ const copy = computed(() => trainingCopy(props.snapshot, props.inputKind, props.
 /** "Your controller" (docs/TRAINING.md): a small card (the action's name), the big banner instead of lines. */
 const minimal = computed(() => props.snapshot.hud === 'minimal');
 /** The big message: the step's banner, or what went wrong. */
-const banner = computed(() => (props.snapshot.phase === 'failed' ? copy.value.fail : copy.value.banner));
+const banner = computed(() => (props.asking ? '' : props.snapshot.phase === 'failed' ? copy.value.fail : copy.value.banner));
 </script>
 
 <template>

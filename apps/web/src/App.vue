@@ -1485,7 +1485,7 @@ onErrorCaptured((_err, instance) => {
     </div>
     <Live><TrainingHud
       v-if="flying && trainingSnapshot" :snapshot="trainingSnapshot"
-      :input-kind="trainingInputKind" :stick-mode="profile.stickMode" :under-note="pauseNote"
+      :input-kind="trainingInputKind" :stick-mode="profile.stickMode" :under-note="pauseNote" :asking="vrAsk"
       @retry-step="retryTrainingStep" @restart-lesson="replayLesson" @skip-step="skipTrainingStep"
     /></Live>
     <Live><RaceHud v-if="flying && raceSnapshot && !raceDone && !raceLoading" :snapshot="raceSnapshot" /></Live>
