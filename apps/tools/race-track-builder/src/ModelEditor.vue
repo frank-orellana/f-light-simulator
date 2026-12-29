@@ -92,6 +92,9 @@ const size = computed(() => {
   return tm.value.size(x, y, z);
 });
 
+/** What only an aircraft has (wings, roles, controls, masses) is not offered for anything else. */
+const isAircraft = computed(() => model.value.category === 'aircraft' || !!model.value.aircraft);
+const shapesToAdd = computed(() => SHAPES.filter((s) => s !== 'wing' || isAircraft.value));
 /** The pilot's eye is where the cockpit's origin is. */
 const hasSeat = computed(() => rows.value.some((r) => r.part.role === 'cockpit'));
 
@@ -576,7 +579,7 @@ onBeforeUnmount(() => {
       </span>
       <span class="group">
         <span>{{ tb.add }}:</span>
-        <button v-for="s in SHAPES" :key="s" :title="`${tm.tips.shapes[s]}. ${tm.tips.add}`" @click="add(s)">{{ tm.shapes[s] }}</button>
+        <button v-for="s in shapesToAdd" :key="s" :title="`${tm.tips.shapes[s]}. ${tm.tips.add}`" @click="add(s)">{{ tm.shapes[s] }}</button>
         <button v-if="others.length" :title="tm.tips.addModel" @click="browsing = 'add'">{{ tm.addModel }}</button>
       </span>
       <span class="group" role="group">
@@ -671,7 +674,7 @@ onBeforeUnmount(() => {
     <aside class="right">
       <PartPanel
         v-if="part && picked !== null" :key="`${picked} ${refused}`" :part="part" :path="picked" :materials="Object.keys(model.materials)"
-        :placed="!!model.placing" :solid-group="solidGroup" :original="models.some((m) => m.id === copyOf)"
+        :aircraft="isAircraft" :placed="!!model.placing" :solid-group="solidGroup" :original="models.some((m) => m.id === copyOf)"
         @patch="patch" @pick="pick" @do="act"
       />
       <p v-else class="hint">{{ tm.nothingPicked }}</p>

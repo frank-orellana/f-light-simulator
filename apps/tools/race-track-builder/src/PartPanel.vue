@@ -10,6 +10,8 @@ import PointsField from './PointsField.vue';
 
 const props = defineProps<{
   part: ModelPart; path: string; materials: string[];
+  /** The model is an aircraft: only then do its parts have roles, controls and masses. */
+  aircraft: boolean;
   /** The model goes on maps: only there can it be hit. */
   placed: boolean;
   /** The group whose box already makes it solid. */
@@ -31,6 +33,8 @@ const TURNS = ['heading', 'pitch', 'roll'] as const;
 const round = (v: number) => Math.round(v * 1e4) / 1e4;
 /** The groups it is in, from the model down. */
 const groups = computed(() => props.path.split('/').slice(0, -1).map((name, i, all) => ({ name, path: all.slice(0, i + 1).join('/') })));
+/** The pilot's own view is an aircraft's; one already set still shows. */
+const seenBy = computed(() => PART_SEEN.filter((s) => props.aircraft || s === 'never' || s === props.part.seen));
 const painted = computed(() => (props.part.shape === 'group' ? [] : [props.part.material].flat()));
 
 const numberOf = (e: Event) => {
@@ -131,7 +135,7 @@ function setCount(e: Event) {
       <label :title="tm.tips.airfoil">{{ tm.fields.airfoil }}
         <select :value="part.airfoil" @change="emit('patch', { airfoil: selectValue($event) as WingPart['airfoil'] })"><option v-for="(_, k) in AIRFOILS" :key="k" :value="k">{{ tm.airfoils[k] }}</option></select>
       </label>
-      <template v-for="(c, i) in part.controls" :key="c.kind">
+      <template v-for="(c, i) in aircraft ? part.controls : []" :key="c.kind">
         <span class="hint">{{ tm.controls[c.kind] }}</span>
         <div class="pairs">
           <label v-for="k in (['from', 'to', 'chord'] as const)" :key="k" :title="tm.tips.control[k]">{{ tm.controlFields[k] }}<input type="number" min="0" max="100" step="5" :value="Math.round(c[k] * 1000) / 10" @change="setControl(part.controls!, i, { [k]: (numberOf($event) ?? 0) / 100 })"></label>
@@ -189,24 +193,24 @@ function setCount(e: Event) {
       </label>
     </template>
 
-    <label :title="tm.tips.role">{{ tm.fields.role }}
+    <label v-if="aircraft" :title="tm.tips.role">{{ tm.fields.role }}
       <select :value="part.role ?? ''" @change="emit('patch', { role: (selectValue($event) || undefined) as ModelPart['role'] })">
         <option value="">{{ tm.noRole }}</option>
         <option v-for="r in PART_ROLES" :key="r" :value="r">{{ tm.roles[r] }}</option>
       </select>
     </label>
-    <label :title="tm.tips.moves">{{ tm.fields.moves }}
+    <label v-if="aircraft" :title="tm.tips.moves">{{ tm.fields.moves }}
       <select :value="part.moves ?? ''" @change="emit('patch', { moves: (selectValue($event) || undefined) as ModelPart['moves'] })">
         <option value="">{{ tm.movesWithNone }}</option>
         <option v-for="k in CONTROL_KINDS" :key="k" :value="k">{{ tm.controls[k] }}</option>
       </select>
     </label>
-    <label v-if="part.shape !== 'group'" :title="tm.tips.mass">{{ tm.fields.mass }}<input type="number" min="0" step="0.01" :value="part.mass" @change="emit('patch', { mass: numberOf($event) || undefined })"></label>
+    <label v-if="aircraft && part.shape !== 'group'" :title="tm.tips.mass">{{ tm.fields.mass }}<input type="number" min="0" step="0.01" :value="part.mass" @change="emit('patch', { mass: numberOf($event) || undefined })"></label>
 
-    <label :title="tm.tips.seen">{{ tm.fields.seen }}
+    <label :title="aircraft ? tm.tips.seen : tm.tips.seenPlain">{{ tm.fields.seen }}
       <select :value="part.seen ?? ''" @change="emit('patch', { seen: (selectValue($event) || undefined) as ModelPart['seen'] })">
         <option value="">{{ tm.seenByAll }}</option>
-        <option v-for="s in PART_SEEN" :key="s" :value="s">{{ tm.seen[s] }}</option>
+        <option v-for="s in seenBy" :key="s" :value="s">{{ aircraft || s !== 'never' ? tm.seen[s] : tm.seenByNobody }}</option>
       </select>
     </label>
 

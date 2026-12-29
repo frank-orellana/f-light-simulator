@@ -128,6 +128,8 @@ at the top, or `http://localhost:5180/?model=<id>`. From an object picked on a m
 - Click a part, or pick it in the list; move, turn or resize it by handles or numbers; colour it;
   add, copy, group, mirror, repeat, delete; undo and redo. It can show the solid boxes, the low
   detail, and a person and any of the aircraft beside it for scale.
+- What only an aircraft has (wing parts, roles, controls, masses, what only the pilot sees) shows once its category is
+  Aircraft.
 - Under the mouse, in 3D or in the list, a part (or all of a group) is tinted and outlined in both. Groups collapse in
   the list, remembered by the browser for each model; picking a part inside one opens it.
 - **Unsaved changes are kept in the browser** (`unsaved.ts`, as the track builder's are), one copy for each model: after a crash, a

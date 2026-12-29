@@ -59,6 +59,7 @@ export const model = {
     roles: { wing: 'Main wing', stabiliser: 'Tailplane', fin: 'Fin', fuselage: 'Fuselage', propeller: 'Propeller', rotor: 'Rotor, turning about its own height (a drone\'s propeller, a helicopter\'s main rotor)', tailRotor: 'Tail rotor, turning about its own height', camera: 'FPV camera: its origin is where it tilts', wheel: 'Main wheels', noseWheel: 'Nose wheel', cockpit: 'Cockpit: its origin is the pilot\'s eye' },
     seenByAll: 'Everyone, or as its group',
     seen: { pilot: 'Only the pilot, from the seat', outside: 'Only from outside', never: 'Nobody: for its weight or solid box' },
+    seenByNobody: 'Nobody: for its solid box',
     flight: {
       title: 'As an aircraft',
       mass: (kg: string) => `Mass: ${kg} kg`,
@@ -194,6 +195,7 @@ export const model = {
       role: 'The flight data is measured from the parts with these roles',
       mass: 'For the balance point and how easily it turns',
       seen: 'The cockpit is for the pilot; dark windows are for outside, so the pilot looks out through them; what nobody sees counts for its weight (a battery) or as a solid box, and is faint here: pick it in the list. On a group: all in it',
+      seenPlain: 'What nobody sees counts as a solid box, and is faint here: pick it in the list. On a group: all in it',
       flight: 'Measured from the parts and their masses',
       save: 'Write the model and its game files, ready to commit (Ctrl+S)',
       spanishName: 'For the catalogue when the editor is in Spanish. In English, the model goes by its own name',
