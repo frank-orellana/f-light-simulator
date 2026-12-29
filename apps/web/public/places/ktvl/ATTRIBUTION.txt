@@ -64,3 +64,9 @@ Copernicus Global Land Service: Land Cover 100 m, collection 3, 2019 (Buchhorn e
   Licence: CC BY 4.0
   Commercial redistribution: yes
   Terms: https://creativecommons.org/licenses/by/4.0/
+
+Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016)
+  Source: world-eox-s2cloudless
+  Licence: CC BY 4.0
+  Commercial redistribution: yes
+  Terms: https://s2maps.eu/

@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "generated": "2026-12-26T19:53:10.677Z",
+  "generated": "2026-12-29T00:13:49.063Z",
   "places": [
     {
       "id": "airport:KBOS",
@@ -12,6 +12,26 @@
       "version": 24,
       "path": "kbos/place.json",
       "bytes": 8235733,
+      "shippable": true,
+      "bundleIn": [
+        "web",
+        "android",
+        "ios",
+        "desktop",
+        "steam",
+        "quest"
+      ]
+    },
+    {
+      "id": "airport:KGHG",
+      "slug": "marshfield",
+      "name": "Marshfield Municipal (George Harlow Field)",
+      "kind": "airport",
+      "lat": 42.097499,
+      "lon": -70.67302,
+      "version": 21,
+      "path": "marshfield/place.json",
+      "bytes": 4642367,
       "shippable": true,
       "bundleIn": [
         "web",
@@ -49,29 +69,9 @@
       "kind": "airport",
       "lat": 38.89388888,
       "lon": -119.99533333,
-      "version": 17,
+      "version": 18,
       "path": "ktvl/place.json",
-      "bytes": 8069628,
-      "shippable": true,
-      "bundleIn": [
-        "web",
-        "android",
-        "ios",
-        "desktop",
-        "steam",
-        "quest"
-      ]
-    },
-    {
-      "id": "airport:KGHG",
-      "slug": "marshfield",
-      "name": "Marshfield Municipal (George Harlow Field)",
-      "kind": "airport",
-      "lat": 42.097499,
-      "lon": -70.67302,
-      "version": 21,
-      "path": "marshfield/place.json",
-      "bytes": 4642367,
+      "bytes": 8187288,
       "shippable": true,
       "bundleIn": [
         "web",
@@ -89,9 +89,9 @@
       "kind": "airport",
       "lat": 13.44447,
       "lon": -89.055784,
-      "version": 17,
+      "version": 18,
       "path": "mslp/place.json",
-      "bytes": 4157233,
+      "bytes": 4247825,
       "shippable": true,
       "bundleIn": [
         "web",

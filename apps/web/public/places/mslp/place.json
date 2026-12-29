@@ -4,9 +4,9 @@
   "slug": "mslp",
   "name": "El Salvador International Airport Saint Óscar Arnulfo Romero y Galdámez",
   "kind": "airport",
-  "version": 17,
-  "built": "2026-12-25T23:52:22.397Z",
-  "builder": "geodata build-place 15",
+  "version": 18,
+  "built": "2026-12-29T00:13:40.463Z",
+  "builder": "geodata build-place 16",
   "origin": {
     "lat": 13.44447,
     "lon": -89.055784,
@@ -227,6 +227,13 @@
     "format": "FLTR",
     "sourceId": "world-terrain-tiles-aws"
   },
+  "mountains": {
+    "file": "mountains.bin",
+    "format": "FLMT",
+    "sourceId": "world-terrain-tiles-aws",
+    "photo": "mountains.jpg",
+    "photoSourceId": "world-eox-s2cloudless"
+  },
   "features": {
     "trees": {
       "file": "trees.bin",
@@ -332,6 +339,16 @@
       "path": "far.jpg",
       "bytes": 66923,
       "sha256": "1e29a2778a780d3d217e9af8c79ddc3022bdafd2144ad4043f3e19cefad1358f"
+    },
+    {
+      "path": "mountains.bin",
+      "bytes": 49840,
+      "sha256": "5230f736e4ea7b63cfeea8c8b3bf74e9d93a05671f470fc93103951d42783b9a"
+    },
+    {
+      "path": "mountains.jpg",
+      "bytes": 40263,
+      "sha256": "efc6d5eccbe53644a942ba010ba52d6e24526e05fb9e72c02d11f13d39ed2373"
     },
     {
       "path": "near.jpg",

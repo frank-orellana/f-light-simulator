@@ -4,9 +4,9 @@
   "slug": "ktvl",
   "name": "Lake Tahoe Airport",
   "kind": "airport",
-  "version": 17,
-  "built": "2026-12-26T19:52:29.657Z",
-  "builder": "geodata build-place 15",
+  "version": 18,
+  "built": "2026-12-29T00:13:49.062Z",
+  "builder": "geodata build-place 16",
   "origin": {
     "lat": 38.89388888,
     "lon": -119.99533333,
@@ -223,6 +223,13 @@
     "format": "FLTR",
     "sourceId": "world-terrain-tiles-aws"
   },
+  "mountains": {
+    "file": "mountains.bin",
+    "format": "FLMT",
+    "sourceId": "world-terrain-tiles-aws",
+    "photo": "mountains.jpg",
+    "photoSourceId": "world-eox-s2cloudless"
+  },
   "features": {
     "trees": {
       "file": "trees.bin",
@@ -322,6 +329,15 @@
       "attributionRequired": "yes",
       "termsUrl": "https://creativecommons.org/licenses/by/4.0/",
       "vintage": "2019"
+    },
+    {
+      "id": "world-eox-s2cloudless",
+      "licence": "CC BY 4.0",
+      "credit": "Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016)",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "yes",
+      "termsUrl": "https://s2maps.eu/",
+      "vintage": null
     }
   ],
   "release": {
@@ -339,13 +355,23 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 3916,
-      "sha256": "6e5fadba36401207dd0968fdc0971be343bb23018648a10bfc2a6213b300b816"
+      "bytes": 4146,
+      "sha256": "f4a95d7a06d93116f46f47df0111bd8ac6903867b3fd27c029ef74550971d02f"
     },
     {
       "path": "far.jpg",
       "bytes": 1125881,
       "sha256": "59e9b4473ca39c9957e4dbe0bbf2179907cfb5cc95a18ab3b0d77fa48203e0cc"
+    },
+    {
+      "path": "mountains.bin",
+      "bytes": 48594,
+      "sha256": "1b6fabf105d44937353fef8828ac44416eb21dbce84a5b963e43009c45610df1"
+    },
+    {
+      "path": "mountains.jpg",
+      "bytes": 67994,
+      "sha256": "f71f990045515a8a6dc7747c4d16073e81abece9fb2779c2b4cfe5ec4041f57a"
     },
     {
       "path": "near.jpg",
