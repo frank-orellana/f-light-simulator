@@ -15,7 +15,7 @@ and Medium numbers with `main`: they should not change.
    fading out by about 300 m away. Graphics quality High: it is gone.
 3. Failures: dark halos or squares around trees, the whole picture darker or noisy, edges
    jagged on Ultra (the antialiasing lost), or the console saying a shader failed.
-4. With a Quest (WebXR, `?xr=1`) or Settings, FPV goggles not Off: no ambient occlusion.
+4. With a Quest (in VR) or Settings, FPV goggles not Off: no ambient occlusion.
 
 ## 2. Ultra: supersampling
 1. Settings, Graphics quality: Ultra. Settings, Render resolution shows 150% chosen.
@@ -77,4 +77,4 @@ and Medium numbers with `main`: they should not change.
 1. Settings, FPV goggles: 3D, one per eye. Same flight.
 2. Expected: two halves with a slight difference between them (near things shift a little
    left to right); through a phone headset or goggles with a 3D mode, depth.
-3. In VR (Quest, `?xr=1`) the setting does nothing: the headset's own two views.
+3. In VR (Quest) the setting does nothing: the headset's own two views.

@@ -24,6 +24,8 @@ import { trainingCopy, type TrainingInputKind } from '../ui/trainingCopy';
 import { controls, status } from '../ui/live';
 import { reportError } from '../platform/telemetry';
 import { describeError, reportAsyncError } from '../platform/errors';
+import { isHeadset } from '../platform/device';
+import { VR } from '../platform/devFeatures';
 import type { PowerNow } from '@f-light/core/power';
 import { t } from '../i18n';
 
@@ -104,8 +106,11 @@ export interface VrSessionDeps {
 }
 
 export function useVrSession(deps: VrSessionDeps) {
-  const xrTest = new URLSearchParams(location.search).get('xr') === '1' && (import.meta.env.DEV || deps.debug);
-  const xrSource = createXrRemotes(() => deps.profile.value, () => xrTest, deps.powerNow);
+  // VR is for developers' builds (platform/devFeatures.ts): on a headset's own browser at once, on a
+  // computer or with ?debug=1 in any other build when the address asks for it (?xr=1).
+  const xrAsked = new URLSearchParams(location.search).get('xr') === '1';
+  const vrAllowed = VR ? isHeadset() || xrAsked : deps.debug && xrAsked;
+  const xrSource = createXrRemotes(() => deps.profile.value, () => vrAllowed, deps.powerNow);
   const vrReady = ref(false);
   const inVr = ref(false);
   const vrGuideOpen = ref(false);
@@ -126,9 +131,9 @@ export function useVrSession(deps: VrSessionDeps) {
   /** The OSD of a drone's or an RC helicopter's FPV view, as goggles show it, when the player has it on. */
   const vrDroneFrames = createDroneFrames();
 
-  // On a computer with no headset, an emulated Quest 3 in the window (render/xrEmulator.ts).
-  const xrEmulated = () => import.meta.env.DEV ? import('../render/xrEmulator').then((m) => m.installXrEmulator()) : Promise.resolve();
-  if (xrTest) xrEmulated().then(canEnterVr).then((ok) => { vrReady.value = ok; }).catch(reportAsyncError);
+  // On a computer with no headset, ?xr=1 puts an emulated Quest 3 in the window (render/xrEmulator.ts).
+  const xrEmulated = () => import.meta.env.DEV && xrAsked ? import('../render/xrEmulator').then((m) => m.installXrEmulator()) : Promise.resolve();
+  if (vrAllowed) xrEmulated().then(canEnterVr).then((ok) => { vrReady.value = ok; }).catch(reportAsyncError);
 
   const showVrPadTip = () => { vrPadTipUntil = performance.now() + VR_PAD_TIP_SECONDS * 1000; };
   watch(() => deps.pad.value?.id, showVrPadTip);

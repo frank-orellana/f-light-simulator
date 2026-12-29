@@ -2,7 +2,7 @@
 //
 // Linking lets a device open dev, preview, the API and geodata at localhost. adb drops these
 // links when a cable comes out, so run it again after replugging. localhost also counts as a
-// secure origin, so WebXR (the VR test) works there and not at a LAN IP.
+// secure origin, so WebXR (VR) works there and not at a LAN IP.
 //
 // Several agents work at once, each in its own copy of the repo, with the same devices. Before
 // driving a device (opening pages, tapping, entering VR, profiling), take its lock; release it

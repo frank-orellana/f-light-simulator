@@ -13,7 +13,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Play it while developing | `pnpm dev` |
 | Play the bundled game against the local API | `pnpm preview` (rebuilds on each start, no hot reload; `--dev`: a developer snapshot, below). Open the printed URL, normally http://localhost:4173; the Network URL on a trusted LAN. |
 | Check that bundle and API together | In another terminal, `pnpm preview:smoke` (append the printed port if different). Needs Playwright Chromium (below). |
-| Open the local servers on a USB phone or headset | `pnpm devices` (again after replugging), then `localhost:5173` on the device; the VR test needs localhost, not the LAN IP |
+| Open the local servers on a USB phone or headset | `pnpm devices` (again after replugging), then `localhost:5173` on the device; VR needs localhost, not the LAN IP |
 | Measure the S21 Ultra at 120 fps (never at 60) | `pnpm devices lock R5CR92XQR4B --why "..."`, `pnpm devices fast R5CR92XQR4B PORT` (your build's port on this PC), measure, `pnpm devices unlock R5CR92XQR4B` |
 | Use a USB device another agent may be using | `pnpm devices status`, then `pnpm devices lock SERIAL --why "..."` before driving it, `pnpm devices unlock SERIAL` after. Locks: `C:\dev\flight-simulator\data\misc\device-locks.json`; they run out (30 min, `--for 2h`). A lock turns a phone to landscape (`--portrait`: not), unlocking puts its rotation back |
 | Drive a Quest 3 nobody is wearing | `adb -s SERIAL shell svc power stayon true` keeps it awake on USB; `am broadcast -a com.oculus.vrpowermanager.prox_close` makes it count as worn (`prox_open` undoes it); `input keyevent KEYCODE_WAKEUP` wakes it. Not enough alone: a headset lying still is flagged idle by its tracking ("very close rotation") within minutes, and pages then get no frames (rAF 0) until someone moves it (a locked system setting). Answer its "travel mode" and "position in room" dialogs in the headset |
@@ -99,15 +99,16 @@ apart from the distributable `apps/web/dist`. For repeatable measurements use `p
 With no options it is the game as players get it. `pnpm preview --dev` builds a developer snapshot: the
 latest, with the developer features, and no reload as code changes. One by one: `--drafts` (places not
 published yet, unreleased modes, aircraft and maps), `--flight-log` (save, open and play flights),
-`--frame-rate` (shown from the start). The tag at the top of the screen then says `snapshot`. Other builds in
+`--frame-rate` (shown from the start), `--vr` (a headset's browser may enter VR). The tag at the top of the screen then says `snapshot`. Other builds in
 preview mode (`pnpm desktop`) take the same names from `F_LIGHT_DEV_FEATURES=drafts,flight-log`.
 
 A USB Quest with debugging on: `adb reverse tcp:4173 tcp:4173`, then
-`http://localhost:4173/?debug=1&xr=1` in the headset browser (the printed port throughout). Plain
+`http://localhost:4173` in the headset browser (the printed port throughout; VR is there with `--dev` or
+`--vr`, or in any build with `?debug=1&xr=1`). Plain
 HTTP on a LAN IP lacks the secure context WebXR needs. Leave debug off for performance tests.
 
 VR on the computer, with no headset: open `http://localhost:5173/?xr=1` in the dev server
-(`pnpm dev`) and press VR test. An emulated Quest 3 (Meta's Immersive Web Emulation
+(`pnpm dev`) and press Enter VR. An emulated Quest 3 (Meta's Immersive Web Emulation
 Runtime, `iwer`, dev only: `apps/web/src/render/xrEmulator.ts`) runs the game's own WebXR
 code, so the boards, the remotes and the menus are the headset's, seen in the window with
 one eye. Drag to look around; the right remote points at the cursor; a click pulls its

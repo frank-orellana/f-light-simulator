@@ -23,7 +23,7 @@ export const xrRemotes = shallowRef<XrRemote[]>([]);
 /**
  * The remotes as one input source. attach() with the immersive session; detach() when it
  * ends. A remote flies with the player's saved setup for its key, else a shipped mapping, else
- * (the VR test, dev only) the looked-up mapping from the seed.
+ * (developers' builds, as VR is) the looked-up mapping from the seed.
  */
 export function createXrRemotes(profile: () => Profile, testDefaults: () => boolean, powerNow: () => PowerNow) {
   let session: XRSession | null = null;

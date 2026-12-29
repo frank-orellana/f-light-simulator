@@ -1,5 +1,5 @@
 // Builds the game as players get it, and serves it. With options, a snapshot for developers: --dev has every
-// developer feature, --drafts, --flight-log and --frame-rate one each (devFeatures.ts).
+// developer feature, --drafts, --flight-log, --frame-rate and --vr one each (devFeatures.ts).
 // Keeps slow builds visible without printing the size of every Babylon chunk.
 import { build, preview } from 'vite';
 import { devFeaturesOf } from './devFeatures.ts';

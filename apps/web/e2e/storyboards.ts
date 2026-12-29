@@ -61,7 +61,7 @@ async function openMenu({ page, url }: Stage, vr: boolean) {
 /** Into the emulated headset. guide: outside "How to fly", the first time its guide opens, which a click closes. */
 async function enterVr(stage: Stage, guide: boolean) {
   const { page, keep } = stage;
-  await page.click('.vr-test');
+  await page.click('.vr-enter');
   await page.waitForTimeout(3500); // the session, and the remotes' models
   if (!guide) return;
   await keep(page, 'guide', 'The remotes\' guide, the first time in VR');
@@ -126,7 +126,7 @@ async function vrMenus(stage: Stage) {
   await press(page, 'Free flight');
   await page.waitForTimeout(600);
   await page.evaluate(() => document.querySelector<HTMLElement>('button.fly')?.click());
-  await page.waitForSelector('.vr-test');
+  await page.waitForSelector('.vr-enter');
   await page.waitForTimeout(SETTLE);
   await enterVr(stage, true);
   await keep(page, 'flight', 'Free flight, the readouts low on the right');

@@ -1,6 +1,6 @@
 // A board under the view in VR, showing each hand remote's raw channels with the name the
 // controller database expects there, lit while moved: the way to check what the real remotes
-// send against the xr-standard mapping. The game's VR test and the controller manager's VR
+// send against the xr-standard mapping. The game's VR and the controller manager's VR
 // check (apps/tools/game-controllers) both show it; the manager also keeps what moved (onFrame).
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';

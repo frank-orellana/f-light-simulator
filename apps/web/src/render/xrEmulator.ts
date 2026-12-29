@@ -1,4 +1,4 @@
-// The VR test on a computer with no headset (dev only, ?xr=1; docs/TOOLS.md, "VR on the
+// VR on a computer with no headset (dev only, ?xr=1; docs/TOOLS.md, "VR on the
 // computer"): Meta's Immersive Web Emulation Runtime (iwer) stands in for a Quest 3, so the
 // game's own WebXR code runs and draws in the window as in the headset.
 // While in VR the mouse is the head and the right remote:

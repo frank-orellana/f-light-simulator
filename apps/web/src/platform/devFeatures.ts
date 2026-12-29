@@ -8,5 +8,7 @@ export const SHOW_DRAFTS: boolean = DEV || !!import.meta.env.DEV_DRAFTS;
 export const FLIGHT_LOG: boolean = DEV || !!import.meta.env.DEV_FLIGHT_LOG;
 /** The frame rate shown from the start; it can be turned off. */
 export const FRAME_RATE: boolean = DEV || !!import.meta.env.DEV_FRAME_RATE;
+/** VR: a headset's browser may enter it. */
+export const VR: boolean = DEV || !!import.meta.env.DEV_VR;
 /** A preview build with any of them. */
-export const SNAPSHOT: boolean = !DEV && (SHOW_DRAFTS || FLIGHT_LOG || FRAME_RATE);
+export const SNAPSHOT: boolean = !DEV && (SHOW_DRAFTS || FLIGHT_LOG || FRAME_RATE || VR);

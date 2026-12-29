@@ -230,7 +230,7 @@ const keyboard = createKeyboard(
 );
 const touch = createTouchSticks(() => touchable.value, () => profile.value.stickMode);
 watch(() => profile.value.stickMode, () => touch.source.reset?.()); // throttle stick back to idle
-// The VR test (dev only, ?xr=1): immersive VR in the Ground, Cockpit or Onboard view (no
+// VR (developers' builds, app/useVrSession.ts): immersive in the Ground, Cockpit or Onboard view (no
 // Chase, for motion sickness), flying with the Quest's hand remotes or any controller
 // (input/xrRemotes.ts, render/xr.ts, app/useVrSession.ts).
 const {
@@ -1533,7 +1533,7 @@ onErrorCaptured((_err, instance) => {
     @keys="changeKeys" @key-rates="changeKeyRates" @stick-mode="changeStickMode"
   />
 
-  <button v-if="vrReady && flying && !inVr" class="vr-test" @click="startVr">{{ t.vrTest }}</button>
+  <button v-if="vrReady && flying && !inVr" class="vr-enter" @click="startVr">{{ t.enterVr }}</button>
 
   <!-- Not over the settings, where it would cover the controller's own buttons. -->
   <aside v-if="suggestCalibration && !settingsOpen" class="calibrate-prompt" :class="{ 'over-menu': startMenuUp }" role="alert">
@@ -1596,7 +1596,7 @@ canvas { width: 100%; height: 100%; display: block; touch-action: none; }
 @media (max-width: 500px) { /* the quick buttons reach that far */
   .controls-help.beside { right: max(8px, env(safe-area-inset-right)); top: calc(max(8px, env(safe-area-inset-top)) + 40px); }
 }
-.vr-test { position: fixed; right: 16px; top: 50%; z-index: 9; min-height: 44px; padding: 0 18px; }
+.vr-enter { position: fixed; right: 16px; top: 50%; z-index: 9; min-height: 44px; padding: 0 18px; }
 kbd {
   display: inline-block; min-width: 1.4em; margin-left: 0.5em; padding: 0 0.3em; box-sizing: border-box;
   border: 1px solid currentColor; border-radius: 4px; opacity: 0.7;

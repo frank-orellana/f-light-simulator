@@ -276,7 +276,7 @@ In immersive VR the hand remotes are not in `navigator.getGamepads()`: each WebX
 carries its own gamepad (the `xr-standard` mapping). `apps/web/src/input/xrRemotes.ts` reads
 them as one input source with the others; each hand is its own controller, keyed
 `xr:<profile>:<hand>` (`xr:meta-quest-touch-plus:left`), the name its layout goes by. A remote flies with
-the player's saved setup for that key, else a shipped mapping, else (the VR test only) the
+the player's saved setup for that key, else a shipped mapping, else (developers' builds only) the
 looked-up one from the seed. The Quest's flat browser does not list the remotes as gamepads,
 so they can only be read inside VR. `input/xrRead.ts` reads them the same way for the game and
 the manager.
@@ -304,8 +304,8 @@ raw channels with the name the database expects there, lit while moved; above it
 trigger and button, then leave VR with the Quest's menu button: the card shows what moved,
 with **Save what moved as tested** (WebXR, Quest browser, Horizon OS).
 
-**The VR test** (the game, dev only): open the game with `?xr=1` in the Quest browser, start a
-flight and press **VR test**. It enters immersive VR at the Ground view's eyes and flies with
+**VR in the game** (`pnpm dev`, or `pnpm preview --dev`): open the game in the Quest browser, start a
+flight and press **Enter VR**. It enters immersive VR at the Ground view's eyes and flies with
 the remotes in Mode 2 by default (left stick throttle and yaw, right stick pitch and roll),
 with the same board. The flight readouts sit on a board below the view, and the left
 remote's Menu button pauses with a menu: either stick up and down picks, the trigger chooses.
@@ -316,7 +316,7 @@ Vite dev server on the LAN is plain http. Three ways, simplest first:
 1. **USB and `adb reverse`** (no certificate): turn on developer mode for the Quest (Meta Horizon
    app), connect it to the PC by USB, allow USB debugging in the headset, then on the PC run
    `adb reverse tcp:5181 tcp:5181` for the manager (`tcp:5173` for the game; adb is in
-   Android's platform tools). Open `http://localhost:5181` (or `http://localhost:5173/?xr=1`)
+   Android's platform tools). Open `http://localhost:5181` (or `http://localhost:5173`)
    in the Quest browser: localhost counts as secure, and `/api` goes through Vite's proxy to
    the local server as usual.
 2. **Treat the LAN address as secure:** in the Quest browser open `chrome://flags`, find

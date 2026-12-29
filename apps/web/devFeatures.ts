@@ -1,7 +1,7 @@
 // The developer features of a preview build: its options (preview.ts) and what they are built in as
 // (vite.config.ts; read in src/platform/devFeatures.ts). They go from one to the other in
 // F_LIGHT_DEV_FEATURES, so any build in preview mode can have them (the desktop prototype's too).
-export const DEV_FEATURES = { drafts: 'DEV_DRAFTS', 'flight-log': 'DEV_FLIGHT_LOG', 'frame-rate': 'DEV_FRAME_RATE' } as const;
+export const DEV_FEATURES = { drafts: 'DEV_DRAFTS', 'flight-log': 'DEV_FLIGHT_LOG', 'frame-rate': 'DEV_FRAME_RATE', vr: 'DEV_VR' } as const;
 
 const known = (name: string) => {
   if (!Object.hasOwn(DEV_FEATURES, name)) throw new Error(`Unknown developer feature "${name}": use ${Object.keys(DEV_FEATURES).join(', ')}, or dev for all`);

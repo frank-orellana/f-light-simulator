@@ -886,7 +886,7 @@ async function menuAgain(page: Page, note: Note, vr: boolean) {
   await page.locator('button.fly').waitFor({ state: 'detached' });
   await page.locator('.race-loading').waitFor({ state: 'detached' });
   if (vr) {
-    await page.locator('.vr-test').click();
+    await page.locator('.vr-enter').click();
     await page.waitForTimeout(3500); // the session, and the remotes' models
     await page.mouse.click(450, 280); // the remotes' guide, the first time
   }

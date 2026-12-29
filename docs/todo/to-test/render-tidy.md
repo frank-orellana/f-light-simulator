@@ -68,7 +68,7 @@ allocations a second a little lower than main.
    main, high and low.
 3. Shadows: all, on Ultra, at Marshfield: the scenery's shade on the ground and buildings as on
    main.
-4. VR (needs a Quest, or `?xr=1` with the emulator): the boards still turn to face you as you
+4. VR (needs a Quest, or on a computer `?xr=1`, the emulator): the boards still turn to face you as you
    turn your head.
 
 ## 6. Frozen materials and photo decoding (`worldTerrain.ts`, `cabin.ts`, `movingParts.ts`, `previewMarkers.ts`)

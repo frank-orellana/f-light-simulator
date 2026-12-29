@@ -40,7 +40,7 @@ export const flight = {
     full: 'Full screen',
     off: 'Turn goggles off',
   },
-  vrTest: 'VR test',
+  enterVr: 'Enter VR',
   // The menu over the paused flight in VR (render/xrPanels.ts). view: the next view's name.
   vrGuide: {
     title: 'Your remotes',
@@ -155,7 +155,7 @@ export const flight = {
   // In flight: the quick buttons (docs/design/source/InGame.dc.html).
   inGame: {
     // A headset's flat browser with no gamepad: how to fly. vr: the VR button is offered.
-    headsetFly: (vr: boolean) => `The headset's controllers don't fly in the browser window. Connect a gamepad or RC radio, point at the on-screen sticks and hold the trigger${vr ? ', or press VR test to fly with them in VR' : ''}.`,
+    headsetFly: (vr: boolean) => `The headset's controllers don't fly in the browser window. Connect a gamepad or RC radio, point at the on-screen sticks and hold the trigger${vr ? ', or press Enter VR to fly with them in VR' : ''}.`,
     menu: 'Menu',
     // After Fly is tapped, while the map and the aircraft load.
     starting: 'Loading…', cancelStart: 'Cancel',

@@ -39,7 +39,7 @@ export const flight: typeof enFlight = {
     full: 'Pantalla completa',
     off: 'Desactivar las gafas',
   },
-  vrTest: 'Prueba de RV',
+  enterVr: 'Entrar en RV',
   // El menú sobre el vuelo en pausa en RV (render/xrPanels.ts). view: el nombre de la vista siguiente.
   vrGuide: {
     title: 'Tus controles',
@@ -145,7 +145,7 @@ export const flight: typeof enFlight = {
     },
   },
   inGame: {
-    headsetFly: (vr: boolean) => `Los mandos del visor no vuelan en la ventana del navegador. Conecta un mando o una emisora RC, apunta a los sticks de la pantalla y mantén el gatillo${vr ? ', o pulsa Prueba de RV para volar con ellos en RV' : ''}.`,
+    headsetFly: (vr: boolean) => `Los mandos del visor no vuelan en la ventana del navegador. Conecta un mando o una emisora RC, apunta a los sticks de la pantalla y mantén el gatillo${vr ? ', o pulsa Entrar en RV para volar con ellos en RV' : ''}.`,
     menu: 'Menú',
     starting: 'Cargando…', cancelStart: 'Cancelar',
     startFailed: 'No se pudo cargar este vuelo. Revisa tu conexión e inténtalo de nuevo, o elige otro lugar.',
