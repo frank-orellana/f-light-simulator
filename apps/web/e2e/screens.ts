@@ -926,3 +926,34 @@ async function menuAgain(page: Page, note: Note, vr: boolean) {
 }
 export const menuAgainFlat = Object.assign((page: Page, note: Note) => menuAgain(page, note, false), { before: (page: Page) => page.addInitScript(countGraphics) });
 export const menuAgainVr = Object.assign((page: Page, note: Note) => menuAgain(page, note, true), { before: (page: Page) => page.addInitScript(countGraphics), at: '?xr=1' });
+
+/**
+ * The headset says only after Fly was pressed that it can do VR: the question still comes while that flight starts
+ * or has just begun, once; over a flight long under way (late) it does not, and the Enter VR button is there instead.
+ */
+async function vrQuestion(page: Page, note: Note, late: boolean) {
+  const question = page.locator('.immersive');
+  await page.locator('button.fly').first().click();
+  if (late) {
+    await page.locator('button.fly').waitFor({ state: 'detached' });
+    await page.locator('.race-loading').waitFor({ state: 'detached' });
+    await page.waitForTimeout(7000); // past App.vue's LATE_ASK_MS
+  }
+  if (await question.count()) note('asks about VR before the headset said it can');
+  held.get(page)!();
+  if (!late) {
+    await question.waitFor({ timeout: SLOW }).catch(() => note('Fly pressed before the headset answered: never asks about VR'));
+    if (await question.count()) await page.locator('.cards .card:not(.immersive)').click();
+  }
+  await page.locator('.vr-enter').waitFor();
+  await page.waitForTimeout(1500);
+  if (await question.count()) note(late ? 'asks about VR over a flight long under way' : 'asks about VR again after 2D was chosen');
+}
+/** Lets a page's emulated headset load, which its answer about VR waits for. */
+const held = new WeakMap<Page, () => void>();
+const holdHeadset = async (page: Page) => {
+  const free = new Promise<void>((done) => { held.set(page, done); });
+  await page.route('**/render/xrEmulator.ts*', async (route) => { await free; await route.continue(); });
+};
+export const vrQuestionStarting = Object.assign((page: Page, note: Note) => vrQuestion(page, note, false), { before: holdHeadset, at: '?xr=1' });
+export const vrQuestionLate = Object.assign((page: Page, note: Note) => vrQuestion(page, note, true), { before: holdHeadset, at: '?xr=1' });

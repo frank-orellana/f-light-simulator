@@ -764,11 +764,20 @@ async function fly(choice: FlightChoice) {
 /** The start menu's Fly: on a headset it also asks whether to fly in VR (VrChoice), the flight waiting
  *  until it is answered, also after a look at the menu. */
 const vrAsk = ref(false);
+/** The headset can say after Fly was pressed that it does VR: the menu's flight still asks if it began this short a while ago, ms. */
+const LATE_ASK_MS = 5000;
+let menuFlight = 0, askUntil = 0; // which flight asked for (flightsAsked) came from the menu
 async function flyFromMenu(choice: FlightChoice) {
+  const asked = menuFlight = flightsAsked + 1;
+  askUntil = Infinity; // while it starts
   vrAsk.value = vrReady.value && !inVr.value;
   await fly(choice);
   if (!flying.value && !starting.value) vrAsk.value = false; // it could not start
+  if (asked === menuFlight) askUntil = flying.value ? performance.now() + LATE_ASK_MS : 0;
 }
+watch(vrReady, (ready) => {
+  if (ready && !inVr.value && menuFlight === flightsAsked && performance.now() < askUntil) vrAsk.value = true;
+});
 const vrEntering = ref(false);
 async function enterVrAsked() {
   vrEntering.value = true;
