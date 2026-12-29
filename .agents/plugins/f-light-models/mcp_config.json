@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "f-light-models": {
-      "serverUrl": "http://localhost:5180/mcp"
+      "url": "http://localhost:5180/mcp"
     }
   }
 }

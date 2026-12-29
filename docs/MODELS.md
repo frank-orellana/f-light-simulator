@@ -199,7 +199,7 @@ The builder's dev server speaks MCP, the protocol that lets agents use tools, at
 |---|---|---|
 | Claude Code | `.mcp.json` | Approve `f-light-models` when it asks; `/mcp` shows it and connects it again |
 | Codex | `.codex/config.toml` | Read only in a project that Codex trusts |
-| Antigravity | `.agents/mcp_config.json` | |
+| Antigravity | `.agents/plugins/f-light-models/` (`mcp_config.json`) | |
 
 - They name port 5180, whichever copy of the repo serves it, and **the tools change that copy's files**
   (the server tells the agent which). For a builder on another port: `TRACK_BUILDER_PORT=5186 claude`; for the
