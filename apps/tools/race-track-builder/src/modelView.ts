@@ -160,6 +160,7 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
   const solidLook = flat('solid', new Color3(1, 0.35, 0.1), 0.35);
   solidLook.zOffset = -1; // over the part's own faces, where they meet
   solidLook.backFaceCulling = false; // a shape's sides turn either way
+  const hiddenLook = flat('hidden', new Color3(0.8, 0.85, 0.9), 0.15);
 
   function meshOf(part: PartMesh, look: typeof materials) {
     const mesh = new Mesh(`part:${part.part}`, scene), data = new VertexData();
@@ -209,7 +210,7 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
       if (part.seen === 'pilot') pilotOnly.add(mesh);
       if (part.seen === 'never') {
         // A battery inside, a plain box to hit: faint, and clicks go through to what is seen. Picked in the list.
-        mesh.visibility = 0.15;
+        mesh.material = hiddenLook;
         mesh.isPickable = false;
       }
     }
