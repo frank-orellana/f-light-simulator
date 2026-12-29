@@ -536,10 +536,44 @@ both eyes, and every change to a tree's look twice. High woods, script: S21 Ultr
 ### Tree sets on trial
 
 The method (TREES.md, "Tree sets"): a set made from any models draws its nearest few trees as those models and the
-rest as pictures. Not measured on any device yet. To measure: today's trees, `library-models` and `game-models`, so
-that what belongs to the method shows apart from what belongs to these trees, and each set with `--tree-near 0`, which
-shows what the models cost apart from the pictures: `pnpm bench --on satellite --tree-set library-models --tree-near 0`.
+rest as pictures. Measure a set against today's trees, and with `--tree-near 0`, which shows what the models cost apart
+from the pictures: `pnpm bench --on satellite --tree-set library-models --tree-near 0`.
 
+Measured 2026-12-29, `library-models` (build f1f5c28d, the library's trees as of 532c4c32), three runs each in turn,
+Marshfield's summer woods. Middle values; runs differed by 1 to 3 %, on Low, where the chips slow their clocks, by up to 30 % of the work. Frames a second (cap: S21 120, others 60),
+today's trees -> the set -> the set's pictures only:
+
+| | Low | Medium | High |
+|---|---|---|---|
+| S21 Ultra, over the woods | 120 -> 120 -> 120 | 120 -> 120 -> 120 | 41 -> 67 -> 77 |
+| S21 Ultra, inside a wood | 120 -> 120 -> 120 | 120 -> 120 -> 120 | 57 -> 71 -> 90 |
+| kPad, over the woods | 60 -> 58 -> 60 | 24 -> 47 -> 51 | 6 -> 13 -> 15 |
+| kPad, inside a wood | 60 -> 60 -> 60 | 28 -> 43 -> 56 | 6 -> 11 -> 15 |
+| satellite, over the woods | 60 -> 60 -> 60 | 14 -> 28 -> 29 | 12 -> 24 -> 27 |
+| satellite, inside a wood | 60 -> 58 -> 57 | 16 -> 18 -> 27 | 11 -> 15 -> 25 |
+
+The graphics card's ms, the same order:
+
+| | Low | Medium | High |
+|---|---|---|---|
+| S21 Ultra, over the woods | 7.0 -> 6.6 -> 6.3 | 10.9 -> 8.3 -> 8.4 | 28.6 -> 19.4 -> 17.8 |
+| S21 Ultra, inside a wood | 5.7 -> 6.6 -> 5.3 | 10.7 -> 8.4 -> 7.9 | 22.5 -> 18.6 -> 15.7 |
+| kPad, over the woods | 22.5 -> 26.3 -> 24.5 | 55.8 -> 34.5 -> 31.9 | 40.9 -> 28.8 -> 25.9 |
+| kPad, inside a wood | 20.5 -> 22.1 -> 19.7 | 52.4 -> 38.3 -> 30.2 | 37.0 -> 29.6 -> 27.9 |
+| satellite, over the woods | 10.3 -> 11.3 -> 10.7 | 66.1 -> 32.4 -> 31.1 | 80.6 -> 38.1 -> 32.8 |
+| satellite, inside a wood | 12.3 -> 14.2 -> 10.7 | 60.1 -> 52.1 -> 32.2 | 85.7 -> 62.5 -> 34.2 |
+
+- **Medium and High gain a lot, Low nothing**: on the kPad and satellite the set is a little dearer there.
+- **The near models are what is left to gain** inside a wood, by the pixels they fill (their layers of leaves):
+  on satellite's Low, 3,000 triangles of them take 3.5 ms.
+- Textures and buffers: +27 MB on Low, +14 on Medium, +4 on High. 64 px a view in the impostors in place of 96 would give 17 back.
+- **A ring of low models past the near ones** (8 -> 40 -> 80 low models, Low, two runs): the kPad's graphics card 22.3 -> 25.4 -> 28.3 ms
+  inside a wood, 60 -> 60 -> 55 frames; over the woods 58 -> 56 -> 53 frames. The S21's (one run): 6.2 -> 6.3 -> 7.1 ms, still 120 frames.
+  So the pictures follow the near models at once: the S21 could afford the ring, the kPad cannot.
+- **The same on changed trees**: the set built again (cd426f7c) from the library as of 19cc0528, whose maple has less than half the leaf layers
+  it had, one run on the S21: High 40 -> 69 over the woods and 57 -> 74 inside; Low and Medium 120.
+
+**Stopped** (Frank, 2026-12-29): no more work on this set (DECISIONS.md, Rendering and performance). Kept for its numbers.
 What follows is of one set of pictures only, `?tree_set=blender`, with no models near: every preset draws three
 crossed pictures a tree from the camera out, with no leaf clusters, bark or core near. A picture seen edge-on is
 not drawn, and from above the crown seen from the top lies over them as a roof (`treePlane`, `vegetation.ts`);

@@ -20,20 +20,22 @@ too, may change or be gone tomorrow. All other tree work is stopped ([DECISIONS.
         command. The maple is only the first to try it with; a pine, which differs most, is the second.
 
       Steps:
-      - [ ] A baseline of today's trees on each device (PERFORMANCE.md, "A baseline before a big change").
-      - [ ] The pictures of one tree, `mapleTree`, from the model build.
-      - [ ] A forest of it in the game, beside today's trees: `pnpm bench` on the kPad, the S21 Ultra and the Quest 3.
-      - [ ] Answer the open questions below, and Frank looks at it near and far.
+      - [ ] A baseline of today's trees on each device (PERFORMANCE.md, "A baseline before a big change"). Done but for the Quest 3.
+      - [ ] The pictures from the model build. Today by one command for a whole set (`pnpm tree-set`, TREES.md, "Tree sets").
+      - [ ] A forest of them in the game, beside today's trees: done on the kPad and the S21 Ultra; the Quest 3 is left.
+      - [ ] Frank looks at it near and far.
       - [ ] The other trees, and what is solid (`core/src/trees.ts` reads `data/trees.json`) from the model files.
 
-      Open questions:
-      - [ ] **What is drawn in the middle distance?** Today crossed billboards, far cheaper than low. Is low light enough there on
-        phones and the Quest? If not, the pictures start closer, where they are easier to spot, or a cheaper level goes between.
-      - [ ] At what distance does each level take over, by preset?
-      - [ ] How many views does a picture need, and how large, before it looks flat or wrong from the air? Today: 6 sides, and the crown.
-      - [ ] What draws the pictures in the build? It has no renderer of its own; the model editor's (Babylon in a browser)
-        already makes the catalogue's pictures.
-      - [ ] Are autumn's leaves a tint over the same picture, or a picture of their own?
+      The open questions, as far as the trial answers them:
+      - **The middle distance**: the pictures, straight after the near models. A ring of 40 to 80 low models costs the kPad 3 to 6 ms
+        (PERFORMANCE.md, "Tree sets on trial"). Not known for the Quest.
+      - **Where each takes over**: near models by count, not distance (8, 12, 16, 24 on Low to Ultra, within 80 m); billboards
+        become impostors at 200, 500, 600 and 1,200 m, as today's trees do. Other distances were not tried.
+      - **Views**: 6 sides and the crown from above at 256 px, then 8 x 8 views at 96 px. Fewer or smaller were not tried.
+      - **What draws them**: Babylon in Chromium, about 25 s a set, no Blender.
+      - **Autumn** is a tint over the same grey picture.
+      - **Medium near**: the wood is not what costs (it is cut to 1,200 triangles a tree in a set); the layers of leaves seem to be
+        (PERFORMANCE.md, the same section).
 - [ ] **Forest tree GPU and mesh optimizations** (engine/builder pass for the coding agent):
       - [ ] Compressed leaf and bark textures: not now. All the models' pictures are 8.7 MB of memory together (2026-12-29), and KTX2 files are
             larger than JPEG (PERFORMANCE.md, Ground photos). Look again if they pass some 50 MB, or for the tree sets' far pictures.
@@ -62,10 +64,14 @@ Stopped on 2026-12-29 and taken off this list (in git before that day): the Blen
 - [ ] Tree sets (TREES.md, "Tree sets"): the nearest few trees are models, the rest pictures of the same models, so
       the shape does not change where one takes over. Made from any models by `pnpm tree-set`: which trees they are is
       still open (Frank, 2026-12-28). The first set, Blender's pictures only, was better from afar but awful up close
-      (Frank, 2026-12-17). Built, not measured:
-      - [ ] Frank looks at both sets: `?tree_set=library-models`, `?tree_set=game-models`.
-      - [ ] Measure both against today's trees on every device, in the woods, at the presets it uses; then set
-        the limits (`LIMITS`, `models/treeSet.ts`) and how many are near (`NEAREST`, `render/vegetation.ts`) from that.
+      (Frank, 2026-12-17). It is the way "THIS WEEK" above is built. Measured on the S21, the kPad and satellite
+      (PERFORMANCE.md, "Tree sets on trial"), not on the Quest:
+      - [ ] Frank looks at it, near and far, beside today's trees: `?tree_set=library-models`.
+      - [ ] Low on the kPad is dearer than today's over the woods (58 frames, not 60): fewer near models there, or cheaper pictures.
+      - [ ] A tree's near models by what they cost (`NEAREST`, `render/vegetation.ts`, is a fixed count by preset): few of a heavy tree, more of a light one.
+      - [ ] A set of any number of trees, not five kinds: each with the species it stands for and its share, chosen in
+        core so that physics and drawing agree (the choice is now in core `trees.ts` and again in `render/worldTrees.ts`).
+      - [ ] The pictures made when the editor saves a tree: one file a tree, and a hash of the model to know which are old.
       - [ ] If chosen: make it the game's only set, and delete what it replaces and the `tree_set` switch.
       - [ ] Check that what is solid matches its shapes.
 - [ ] Distant trees still sparkle a little in VR with "Steady distant trees" on, though much better than before

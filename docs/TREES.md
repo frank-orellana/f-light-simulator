@@ -154,7 +154,8 @@ black oak and two pines).
 
 **What the command makes.** `billboards.png`, `impostor.png`, `impostor-normal.png`, as the game's own set has them; a
 `near-<level>.glb` for each level of detail that any tree has; `trees.json`. Leaves turn grey, as bright on average as the
-game's tints of species and season expect; each crown is shaded as one ball, darker inside.
+game's tints of species and season expect; each crown is shaded as one ball, darker inside. The
+crown seen from above lies at the height each tree's own crown has there, worked out from the model.
 
 **Levels of the near models** are `low`, `medium`, `high` and `ultra`, all optional but one. `trees.json` lists them per kind
 (`"near": {"round": ["low", "high"]}`). The scenery setting picks the level, not the distance; a missing one falls
@@ -180,10 +181,9 @@ the leaves' short program are those of the game's own trees; pictures cast the s
 | Layers of leaves | 14 | Leaf cards over one another, seen from the side: what fills the screen with pixels |
 | Pictures in a file | 4, of 512 px | Memory |
 
-`game-models` has 420 to 790 triangles and 5.7 to 13.9 layers. `library-models` has 330 to 480 triangles on Low, 490
-to 2,800 on Medium, 710 to 3,640 on High and 1,200 to 6,080 on Ultra (its maple is the lightest, its oak the heaviest), and up
-to 10 layers on Low, 14 on Medium, 19 on High and 20 on Ultra. So High and Ultra of all its trees are over the limit of layers, the
-oak's Ultra over that of triangles, and its files hold 5 pictures.
+Each tree's triangles and layers, level by level: `pnpm tree-set <set>` prints them. With the library as of 19cc0528, `library-models`'
+maple keeps to all of it (200 to 1,044 triangles, 7.3 layers at most); its oak and pines are over the layers on High and
+Ultra (18 to 20), the oak's Ultra over the triangles too, and its files hold 5 pictures.
 
 **Known problems**, of the method: what is solid is still the kind's in core `trees.ts`, not the model's; the game's
 own set still draws trunks darker in its pictures than near, as they are lit as the crown is (`TREE_ROUND_WOOD`,
