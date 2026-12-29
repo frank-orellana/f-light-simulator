@@ -119,6 +119,8 @@ export const model = {
       wholeModel: 'No elegir nada, para ver todo el modelo',
       openGroup: 'Elegir este grupo',
       pickPart: 'Elegir esta parte, para cambiarla',
+      collapse: 'Ocultar las partes de este grupo',
+      expand: 'Mostrar las partes de este grupo',
       x: 'Metros a la derecha del centro de su grupo, o del modelo; negativo es a la izquierda',
       y: 'Metros por encima del origen de su grupo, o del suelo',
       z: 'Metros hacia delante del centro de su grupo, o del modelo; negativo es hacia atrás',

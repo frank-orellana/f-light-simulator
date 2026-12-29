@@ -15,6 +15,7 @@ import { MODEL_ID, modelToJson } from '@f-light/core/model/modelJson';
 import { modelBounds, solidBoxes } from '@f-light/core/model/solids';
 import { answerAgent, Refuse } from './agentBridge';
 import { revisionOf, type EditorState } from './agentProtocol';
+import { readCollapsed, keepCollapsed } from './collapsed';
 import { setLanguage, t } from './i18n';
 import { modelName, nameInSpanish, spanishName } from './i18n/modelNames';
 import ImportPanel from './ImportPanel.vue';
@@ -49,6 +50,8 @@ const newName = ref('');
 /** The file on disk, when it changed under unsaved work: which to keep is asked. */
 const conflict = shallowRef<Model | null>(null);
 const picked = ref<string | null>(null);
+/** The groups whose parts the list does not show. */
+const collapsed = ref(new Set<string>());
 const mode = ref<HandleMode>('move');
 const options = ref<ViewOptions>({ detail: 'high', solids: false, person: true, snap: true, seat: false });
 const message = ref('');
@@ -67,7 +70,13 @@ const solidGroup = computed(() => {
   const names = picked.value?.split('/').slice(0, -1) ?? [];
   return names.find((_, i) => partAt(model.value.parts, names.slice(0, i + 1).join('/'))?.solid);
 });
+/** The groups a part is in, from the model down. */
+const groupsOf = (path: string) => path.split('/').slice(0, -1).map((_, i, names) => names.slice(0, i + 1).join('/'));
 const rows = computed(() => partPaths(model.value.parts).map((path) => ({ path, part: partAt(model.value.parts, path)!, depth: path.split('/').length - 1 })));
+const rowsShown = computed(() => rows.value.filter((r) => !groupsOf(r.path).some((group) => collapsed.value.has(group))));
+/** The row of a part: its own, or the collapsed group it is in. */
+const rowOf = (path: string | null) => path && (groupsOf(path).find((group) => collapsed.value.has(group)) ?? path);
+const pickedRow = computed(() => rowOf(picked.value));
 const textOf = (e: unknown) => (e instanceof ModelError ? e.problems.join('; ') : e instanceof Error ? e.message : String(e));
 
 const counts = computed(() => ({ high: trianglesOf(model.value, 'high', pieces.value), low: trianglesOf(model.value, 'low', pieces.value) }));
@@ -146,6 +155,12 @@ function preview(next: Model) {
 function pick(path: string | null) {
   picked.value = path;
   view?.select(path);
+  // Its row shows, whatever was collapsed.
+  for (const group of path ? groupsOf(path) : []) if (collapsed.value.has(group)) toggleGroup(group);
+}
+function toggleGroup(path: string) {
+  if (!collapsed.value.delete(path)) collapsed.value.add(path);
+  keepCollapsed(model.value.id, collapsed.value);
 }
 const undo = () => show(edits.undo());
 const redo = () => show(edits.redo());
@@ -289,6 +304,7 @@ function start(next: Model, onDisk: boolean, fresh = false) {
   edits.reset(next);
   saved.value = onDisk ? next : null;
   newName.value = spanishName(next.id) ?? kept?.spanishName ?? '';
+  collapsed.value = readCollapsed(next.id);
   if (options.value.seat) setOption({ seat: false });
   keptId = kept && next.id;
   if (kept && modelToJson(kept.model) !== modelToJson(next)) {
@@ -573,7 +589,14 @@ onBeforeUnmount(() => {
       <section>
         <h2>{{ tm.parts }}</h2>
         <ul class="steps">
-          <li v-for="r in rows" :key="r.path" :class="{ on: r.path === picked }" :style="{ paddingLeft: `${4 + r.depth * 14}px` }">
+          <li
+            v-for="r in rowsShown" :key="r.path" :class="{ on: r.path === pickedRow }" :style="{ paddingLeft: `${4 + r.depth * 14}px` }"
+          >
+            <button
+              v-if="r.part.shape === 'group'" class="fold" :aria-expanded="!collapsed.has(r.path)" :title="collapsed.has(r.path) ? tm.tips.expand : tm.tips.collapse"
+              :aria-label="collapsed.has(r.path) ? tm.tips.expand : tm.tips.collapse" @click="toggleGroup(r.path)"
+            >{{ collapsed.has(r.path) ? '▸' : '▾' }}</button>
+            <span v-else class="fold" />
             <button class="link" :title="tm.tips.pickPart" @click="pick(r.path)">{{ r.part.id }} <span class="hint">{{ tm.shapes[r.part.shape] }}</span></button>
             <span v-if="partCounts.has(r.path)" class="hint" :title="tm.partTriangles">{{ partCounts.get(r.path)!.toLocaleString() }} △</span>
           </li>
