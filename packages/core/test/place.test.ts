@@ -23,6 +23,15 @@ test('only manifest-listed package tiles resolve under the place URL', () => {
   assert.deepEqual([...map.bundledTiles!], paths.map(p => [p, 'places/trial/' + p]));
 });
 
+test('a place with distant mountains credits their photo too', () => {
+  const sources = [...place.sources, { id: 'far-photo', credit: 'Far photo' }] as PlaceManifest['sources'];
+  const mountains = { file: 'mountains.bin', format: 'FLMT', sourceId: 'x', photo: 'mountains.jpg', photoSourceId: 'far-photo' } as const;
+  const map = fieldMapFromManifest({ ...place, sources, mountains }, 'places/trial/');
+  assert.deepEqual(map.mountains, { file: 'places/trial/mountains.bin', photo: 'places/trial/mountains.jpg' });
+  assert.match(map.imageryCredit!, /Far photo/);
+  assert.doesNotMatch(fieldMapFromManifest({ ...place, sources }, 'places/trial/').imageryCredit!, /Far photo/);
+});
+
 test('a built place becomes the field map it was built from', () => {
   const map = fieldMapFromManifest(place, 'places/marshfield/');
   assert.equal(map.id, 'marshfield');

@@ -390,7 +390,7 @@ export function fieldMapFromManifest(place: PlaceManifest, basePath: string, dat
     ...(data.water ? { water: data.water } : {}),
     ...(data.streets ? { streets: data.streets } : {}),
     structures: [...rwyStructs, ...fromRows(data.buildings ?? [])],
-    ...(imagery ? { imagery, imageryCredit: credits(place, place.imagery!.rings.map((r) => r.sourceId)) } : {}),
+    ...(imagery ? { imagery, imageryCredit: credits(place, [...place.imagery!.rings.map((r) => r.sourceId), place.mountains?.photoSourceId]) } : {}),
     pois: place.flatten,
     ...(place.terrain ? { terrainFile: at(place.terrain.file), terrainCredit: credits(place, [place.terrain.sourceId]) } : {}),
     ...(place.mountains ? { mountains: { file: at(place.mountains.file), photo: at(place.mountains.photo) } } : {}),
