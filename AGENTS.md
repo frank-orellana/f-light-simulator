@@ -43,7 +43,7 @@ by its number (`pnpm bug-reports K7FQ2`), and once it is fixed: `pnpm bug-report
 - The computer is shared by several agents: open the game in a script of your own only with `launch()` from
   `apps/web/e2e/game.ts` (plain `chromium.launch()` draws it with the processor, 9 cores), and not during a
   `pnpm check --full`. `pnpm load`: what slows the computer (docs/TOOLS.md, "Several agents on one computer").
-- Before driving a shared USB phone or headset, follow `docs/TOOLS.md` ("Devices"): lock/unlock, `phoneView`, and close opened tabs.
+- Before driving a shared USB phone or headset, follow `docs/TOOLS.md` ("Devices"): lock/unlock, `phoneView`, and close leftover tabs before each round and after the last.
 
 ## Rules
 - Use pnpm only.

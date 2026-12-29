@@ -387,8 +387,13 @@ A new screen with live values: add it to `apps/web/e2e/renders.ts`.
 USB phones and headsets are shared: `pnpm devices lock SERIAL --why "..."` before driving one,
 `pnpm devices unlock SERIAL` after; respect others' locks (`pnpm devices status`). The lock turns a
 phone to landscape; size its page with `phoneView` (`apps/web/e2e/game.ts`), never a fixed wide
-size, which leaves the screen half painted. After each run, close the tabs and pages you opened on
-a device, also when the run failed: one left open skews the next run. On the Blackview, the kPad
+size, which leaves the screen half painted. **Before each round, and after the last one, close the tabs and
+pages that runs left on the device**, also when a run failed: one left open skews the next run. Look, don't
+assume: a device that drops off USB takes the connection with it, so its run cannot close its tab, and each new
+try opened one more (four on the kPad, 2026-12-29). `pnpm bench --on SERIAL` closes the benchmark's leftover
+tabs before it starts; a script of your own lists them first:
+`adb -s SERIAL forward tcp:9333 localabstract:chrome_devtools_remote`, then `curl 127.0.0.1:9333/json/list` and
+`curl 127.0.0.1:9333/json/close/ID`, and `adb -s SERIAL forward --remove tcp:9333`. On the Blackview, the kPad
 and the S21 you may close old tabs too. Measure the S21 at 120 fps, never at 60, which hides what got slower: its
 Chrome is held at 60, our app is not (docs/PERFORMANCE.md, "Measure the S21 Ultra at 120 fps").
 
