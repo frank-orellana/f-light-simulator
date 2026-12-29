@@ -1307,11 +1307,15 @@ function graphicsFailure({ shader, errors, gpu }: ShaderFailure) {
   reportError({ level: 'fatal', code: 'shader_compile', message: errors, source: shader, gpu });
 }
 
-/** Told apart from the failures to start that follow it: a browser gives a page that lost it twice no other. */
+/**
+ * Told apart from the failures to start that follow it: a browser gives a page that lost it twice no other.
+ * An error is sent at once, as the page may not live on; only a fatal one, once they stay away, asks the player for a bug report.
+ */
 function graphicsLost(held: string, restored: Promise<void>) {
-  reportError({ level: 'fatal', code: 'webgl_context_lost', message: `${session.map.id}, ${profile.value.flight.aircraft}, ${presetOf(profile.value.graphics)}: ${held}`, source: 'renderer', gpu: renderer?.info().gpu });
+  const loss = { code: 'webgl_context_lost', message: `${session.map.id}, ${profile.value.flight.aircraft}, ${presetOf(profile.value.graphics)}: ${held}`, source: 'renderer', gpu: renderer?.info().gpu };
+  reportError({ level: 'error', ...loss });
   sound.update(null, false, session.aircraft.state.crashed, profile.value.soundVolume, 0); // as paused: no frame comes to say it
-  graphicsBack = drawAgain(restored).catch(reportAsyncError).finally(() => { graphicsBack = undefined; });
+  graphicsBack = drawAgain(restored, () => reportError({ level: 'fatal', ...loss })).catch(reportAsyncError).finally(() => { graphicsBack = undefined; });
 }
 /** The player is told to reload after this long, s. */
 const GRAPHICS_AWAY_S = 10;
@@ -1319,10 +1323,14 @@ const GRAPHICS_AWAY_S = 10;
  * After a lost context (a phone that slept, a driver that restarted) the 3D view is built anew, from files that are cached;
  * the flight stands still meanwhile, and goes on once the scenery is there.
  */
-async function drawAgain(restored: Promise<void>) {
+async function drawAgain(restored: Promise<void>, staysAway: () => void) {
   // Watched, not counted while the page is hidden: a phone gives it back only once it is awake.
   let watched = 0;
-  const waiting = setInterval(() => { if (!document.hidden && ++watched === GRAPHICS_AWAY_S) graphicsAway.value = true; }, 1000);
+  const waiting = setInterval(() => {
+    if (document.hidden || ++watched !== GRAPHICS_AWAY_S) return;
+    graphicsAway.value = true;
+    staysAway();
+  }, 1000);
   try {
     await dropVr();
     renderer?.stop();

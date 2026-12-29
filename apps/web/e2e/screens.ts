@@ -970,13 +970,15 @@ export const lostContext = Object.assign(async (page: Page, note: Note) => {
   const graphics = () => page.evaluate(() => (globalThis as unknown as { __graphics: () => Graphics }).__graphics());
   const lose = (away = 500) => page.evaluate((ms) => (globalThis as unknown as { __takeGraphics: (away: number) => void }).__takeGraphics(ms), away);
   const loud = () => page.evaluate(() => (globalThis as unknown as { __loud: () => number }).__loud());
-  const reload = page.locator('.graphics-error');
+  const reload = page.locator('.graphics-error'), bugBar = page.locator('.bug .alert');
   const fly = page.locator('button.fly'), loading = page.locator('.race-loading');
+  let stayedAway = false;
   const drawn = async (when: string) => {
     await page.waitForTimeout(1000);
     for (const until = Date.now() + SLOW; (await graphics()).lost && Date.now() < until;) await page.waitForTimeout(250);
     if ((await graphics()).lost) note(`lost context, ${when}: the game never draws again`);
     await loading.waitFor({ state: 'detached', timeout: SLOW });
+    if (!stayedAway && await bugBar.count()) note(`lost context, ${when}: asks for a bug report though it repaired itself`);
   };
   /** The flight's own time and place, from its recording. */
   const flight = async () => {
@@ -1015,6 +1017,8 @@ export const lostContext = Object.assign(async (page: Page, note: Note) => {
   if (!(flying > 0.001) || still > flying / 20) note(`lost context: heard at ${flying} in flight, ${still} while it stands still`);
   if (await reload.count()) note('lost context: told to reload after 3 s');
   await reload.waitFor({ timeout: 9000 }).catch(() => note('lost context: not told to reload after 12 s'));
+  stayedAway = true;
+  if (!await bugBar.count()) note('lost context: does not ask for a bug report once it stays away');
   await page.waitForTimeout(3000);
   await drawn('given back late');
   if (await reload.count()) note('lost context: still told to reload once it is back');

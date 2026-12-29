@@ -943,7 +943,8 @@ stands still meanwhile and goes on once the scenery is there. Babylon's own rest
 draw most of has none: the shared buffers (`pool.ts`), the photos (`photoTexture.ts`). So new GPU-only data needs nothing for
 this, and the game's engine keeps no copies (`doNotHandleContextLost`). The menu's turntable and the track builder still use Babylon's
 restore: the builder's ground stays gone until its page is reloaded.
-Meanwhile the sound is as in pause; after 10 s without it the player is told to reload; a headset that does not end its VR
+Meanwhile the sound is as in pause; after 10 s without it the player is told to reload. Telemetry has each loss at once as an `error`
+(`webgl_context_lost`), and those 10 s as a `fatal` one too, which also asks for a bug report. A headset that does not end its VR
 session is waited for 2 s. Chrome (PC) gives the context back after a first crash of its GPU process, and not after a second one
 soon after: then only a reload helps, and it does. Checks: `pnpm playthrough "lost context"` (also in VR), `pnpm lost-context`
 (`--crash`: a real loss; `--on SERIAL`: in a flight on a phone, with `--sleep` its screen off for a minute).
