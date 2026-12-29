@@ -146,7 +146,9 @@ changed in the editor.
 - Leaves are cards with a see-through picture (MODELS.md, "Pictures"), shared by the trees, in
   `models/surfaces`. No normal maps: models have none.
 - The forests' leaf clumps turn to face the camera; a model's cannot. So the cedar's are set round a
-  cone, and the birch's outermost are pulled in.
+  cone, and the birch's outermost are pulled in. Each clump is three crossed cards in place of one, so
+  these five have about twice the triangles of the forests' near trees (276 to 444, High's core apart),
+  with the same wood; and the forests draw those only near the camera ("The trees now").
 
 ## Principles
 
