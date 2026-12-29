@@ -60,6 +60,9 @@ canvas { display: block; width: 100%; height: 100%; outline: none; touch-action:
   position: absolute; z-index: 1; top: 8px; left: 50%; transform: translateX(-50%); margin: 0; padding: 6px 12px;
   border-radius: 6px; background: #1d2f40; border: 1px solid #3a5670; cursor: pointer; max-width: 80%;
 }
+/* A material's colour; and its picture, with squares behind where it is see-through. */
+.swatch { display: inline-block; width: 14px; height: 14px; margin-right: 6px; border-radius: 4px; border: 1px solid #0006; vertical-align: -3px; }
+.see { background: repeating-conic-gradient(#5a6875 0 25%, #82909d 0 50%) 0 0 / 16px 16px; }
 section { margin-bottom: 14px; }
 label.opener { flex-direction: row; align-items: center; gap: 6px; margin: 0; }
 .opener select { width: 210px; }

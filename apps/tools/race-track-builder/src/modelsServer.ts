@@ -23,7 +23,10 @@ export async function loadModels(): Promise<{ models: Model[]; problems: string[
   return { models, problems };
 }
 
-export const loadSurfaces = async () => answer<string[]>(await fetch('/builder-api/surfaces'));
+/** A picture for materials: its file, bytes, and where it is from: 'own', a CC0 one's page, or none if not known. */
+export interface Surface { file: string; bytes: number; from?: string }
+export const pictureUrl = (file: string) => `/builder-api/surfaces/${encodeURIComponent(file)}`;
+export const loadSurfaces = async () => answer<Surface[]>(await fetch('/builder-api/surfaces'));
 
 /** Keeps a picture for materials, and where it is from: a CC0 one's page, or none for our own. Returns its file name. */
 export const addSurface = async (name: string, picture: Blob, page: string) => answer<string>(

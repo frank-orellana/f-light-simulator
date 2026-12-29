@@ -1,6 +1,6 @@
 // The model files the builder's dev server reads and writes (vite.config.ts; docs/MODELS.md):
 // packages/core/src/data/models, the list of them in model/models.ts, and their glTF files.
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { MODEL_ID, modelToJson } from '../../../packages/core/src/model/modelJson.ts';
 import { filesOf, parseModel, type Model, type ModelSource } from '../../../packages/core/src/model/model.ts';
@@ -60,6 +60,16 @@ const picturesList = (dirs: ModelDirs) => join(dirs.surfaces, 'README.md');
 const lineOf = (name: string) => `- \`${name}\`: `;
 const typeOf = (bytes: Uint8Array) => (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? 'jpg'
   : [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((v, i) => bytes[i] === v) ? 'png' : undefined);
+
+/** The pictures with what each weighs, bytes, and where it is from: 'own', a CC0 one's page, or none when the README has no line for it. */
+export function describeSurfaces(dirs: ModelDirs) {
+  const list = picturesList(dirs), lines = existsSync(list) ? readFileSync(list, 'utf8').split(/\r?\n/) : [];
+  return listSurfaces(dirs.surfaces).map((file) => {
+    const line = lines.find((l) => l.startsWith(lineOf(file)))?.slice(lineOf(file).length).trim();
+    const from = line === 'our own' ? 'own' : /<(https:\/\/[^>]+)>/.exec(line ?? '')?.[1];
+    return { file, bytes: statSync(join(dirs.surfaces, file)).size, ...(from ? { from } : {}) };
+  });
+}
 
 /**
  * Keeps a picture for materials to name, and where it is from in the pictures' README: the page of a CC0

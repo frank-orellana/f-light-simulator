@@ -13,7 +13,7 @@ import { ModelError } from '../../../../packages/core/src/model/model.ts';
 import { MODELS } from '../../../../packages/core/src/model/models.ts';
 import { findProp } from '../../../../packages/core/src/props.ts';
 import { modelGlb } from '../../asset-pipeline/models/glb.ts';
-import { addSurface, deleteModel, importedPieces, importModel, listModels, listSurfaces, ModelInUse, registrySource, saveModel } from '../modelFiles.ts';
+import { addSurface, deleteModel, describeSurfaces, importedPieces, importModel, listModels, listSurfaces, ModelInUse, registrySource, saveModel } from '../modelFiles.ts';
 import { spanishNames, withName, withoutName } from '../modelNamesFile.ts';
 
 const core = join(import.meta.dirname, '../../../../packages/core/src');
@@ -78,6 +78,11 @@ test('addSurface: keeps a picture and where it is from; a model with it gets glT
     ['big', Uint8Array.from({ length: 1_000_001 }, (_, i) => jpg[i] ?? 0), '', 'large'], ['wood', jpg, 'ambientcg', 'page'], ['wood', jpg, 'https://a.b\n- x', 'page'],
   ] as const) assert.throws(() => addSurface(dirs, id, bytes, page), { message: why }, why);
   assert.deepEqual([listSurfaces(dirs.surfaces), readFileSync(list, 'utf8')], [['bark.jpg', 'leaves.png'], both]);
+  writeFileSync(join(dirs.surfaces, 'sign-1.png'), 'x');
+  assert.deepEqual(describeSurfaces(dirs), [
+    { file: 'bark.jpg', bytes: 4, from: 'https://ambientcg.com/view?id=Bark012' }, { file: 'leaves.png', bytes: 9, from: 'own' }, { file: 'sign-1.png', bytes: 1 },
+  ]);
+  rmSync(join(dirs.surfaces, 'sign-1.png'));
 
   const bush = addMaterial(newModel('bush'), 'leaf', { colour: '#ffffff', bothSides: true, texture: { file: 'leaves.png', size: 1, cutout: true } }).model;
   saveModel(dirs, 'bush', modelToJson({ ...bush, placing: { surface: 'tree' }, parts: [{ id: 'b', shape: 'box', size: [1, 1, 1], material: 'leaf' }] }), 'El arbusto');

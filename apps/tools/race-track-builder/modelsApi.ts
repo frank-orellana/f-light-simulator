@@ -12,7 +12,7 @@ import { mapLibrary } from '../mapLibrary.ts';
 import { library, trackStore } from '../trackLibrary.ts';
 import { editorWindows } from './editorWindows.ts';
 import { modelMcp } from './modelMcp.ts';
-import { addSurface, deleteModel, importedPieces, importModel, listModels, listSurfaces, ModelInUse, saveModel, type ImportRequest, type ModelDirs } from './modelFiles.ts';
+import { addSurface, deleteModel, describeSurfaces, importedPieces, importModel, listModels, listSurfaces, ModelInUse, saveModel, type ImportRequest, type ModelDirs } from './modelFiles.ts';
 
 const root = fileURLToPath(new URL('../../..', import.meta.url)), core = join(root, 'packages/core/src');
 const dirs: ModelDirs = {
@@ -59,7 +59,7 @@ function follow(file: string, gone: boolean) {
  * GET /builder-api/models: the model files as they are on disk; PUT /builder-api/models/<id>
  * writes one with its glTF files, and lists a new one in the game with its Spanish name (?es=);
  * DELETE /builder-api/models/<id> deletes one, or answers 409 with what uses it (?checked=1: though
- * code mentions its name). GET /builder-api/surfaces: the pictures' names; /builder-api/surfaces/<file>: one;
+ * code mentions its name). GET /builder-api/surfaces: the pictures, what each weighs and where it is from; /builder-api/surfaces/<file>: one;
  * POST /builder-api/surfaces/<name>?page=: keeps a new one (the body), and answers with its file name. POST /builder-api/import/<id>: takes in an
  * outside .glb (the body; ImportRequest in the address) and answers with its first model file;
  * GET /builder-api/pieces/<file>: what is in one. A model file changed on disk (by an
@@ -144,7 +144,7 @@ export const modelsApi = (): Plugin => ({
       const names = listSurfaces(dirs.surfaces), name = (req.url ?? '/').replace(/^\//, '').split('?')[0];
       if (!name) {
         res.setHeader('Content-Type', 'application/json');
-        return void res.end(JSON.stringify(names));
+        return void res.end(JSON.stringify(describeSurfaces(dirs)));
       }
       // Only a name on the list: never a path.
       if (!names.includes(name)) {

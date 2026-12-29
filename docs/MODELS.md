@@ -106,6 +106,10 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
   (our own, or a page that gives it as CC0). It is made at most 1024 pixels a side, kept in
   `apps/tools/asset-pipeline/models/surfaces` and listed in that folder's README with its page. Commit both with the model.
   By hand: put the file there and add its line.
+- **To look at them:** the small picture beside a material, or "Pictures…" under the materials: each one large, its pixels,
+  file size, graphics memory (uncompressed, with its smaller copies), how much is see-through, where it is from (the README's line), and the
+  models and materials that use it, with the metres it covers. With a material open, "Use it in …" puts it there
+  (`PicturesDialog.vue`).
 - **The colour tints it:** white leaves it as it is.
 - **`cutout`** draws a point or leaves it out, so it needs no sorting and costs little more than a solid surface; a part of the
   picture under 40% solid is left out. With `bothSides`, a leaf is lit alike from both sides, by the way its corners

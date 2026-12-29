@@ -6,6 +6,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
 import { CUTOUT, type Model } from '@f-light/core/model/model';
 import { leafLook, type Season } from './forestTrees';
+import { pictureUrl } from './modelsServer';
 
 /** The scene's materials by name; paint makes or changes them to a model's. */
 export function createPaint(scene: Scene) {
@@ -14,7 +15,7 @@ export function createPaint(scene: Scene) {
   const textureFor = (file: string) => {
     let t = textures.get(file);
     // As glTF's pictures: not flipped, v runs down.
-    if (!t) textures.set(file, t = new Texture(`/builder-api/surfaces/${encodeURIComponent(file)}`, scene, { invertY: false }));
+    if (!t) textures.set(file, t = new Texture(pictureUrl(file), scene, { invertY: false }));
     return t;
   };
   /** The same numbers the glTF file gets (asset-pipeline/models/glb.ts), as Babylon's loader takes them; leaves in the season's colour. */

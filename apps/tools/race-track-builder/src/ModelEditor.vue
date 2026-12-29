@@ -24,7 +24,7 @@ import { season } from './lastLooked';
 import MaterialsPanel from './MaterialsPanel.vue';
 import ModelCatalogue from './ModelCatalogue.vue';
 import { createModelView, type HandleChange, type HandleMode, type ModelView, type ViewOptions } from './modelView';
-import { deleteModel, importModel, loadModels, loadPieces, loadSurfaces, onModelsChanged, saveModel } from './modelsServer';
+import { deleteModel, importModel, loadModels, loadPieces, loadSurfaces, onModelsChanged, saveModel, type Surface } from './modelsServer';
 import PartPanel from './PartPanel.vue';
 import SeasonSelect from './SeasonSelect.vue';
 import { dropUnsaved, keepUnsaved, readUnsavedModel, unsavedModelKey, type UnsavedModel } from './unsaved';
@@ -39,7 +39,7 @@ const canvas = ref<HTMLCanvasElement>();
 let view: ModelView | undefined;
 
 const models = shallowRef<Model[]>([]);
-const surfaces = ref<string[]>([]);
+const surfaces = ref<Surface[]>([]);
 /** The outside files the open model has pieces of, and what is in them. */
 let piecesFiles = '';
 const pieces = shallowRef<Pieces>();
@@ -633,7 +633,7 @@ onBeforeUnmount(() => {
           </li>
         </ul>
       </section>
-      <MaterialsPanel :key="`${model.id} ${refused}`" :model="model" :surfaces="surfaces" @preview="preview" @change="edit" @surfaces="loadSurfaces().then((names) => surfaces = names)" />
+      <MaterialsPanel :key="`${model.id} ${refused}`" :model="model" :models="models" :surfaces="surfaces" @preview="preview" @change="edit" @surfaces="loadSurfaces().then((names) => surfaces = names)" />
       <section v-if="flight" :title="tm.tips.flight">
         <h2>{{ tm.flight.title }}</h2>
         <p v-if="flight.problem" class="hint">{{ flight.problem }}</p>
