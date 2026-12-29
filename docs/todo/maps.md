@@ -118,6 +118,11 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Measure on devices, the kPad above all: 587,000 triangles at the start on Medium.
       - [ ] Fewer triangles in rough ground: a chunk is drawn at one fineness from every distance, and its spacing goes by the place's packaged areas, though the heights are 10 m apart.
       - [ ] Take the 2019 photos from the USGS (free) or AWS (an account, likely cents) instead of Planetary Computer, whose terms leave publishing open: Frank decides (SIGHTS.md, "Choosing a photo's year").
+- [ ] Monument Valley (SIGHTS.md, "Monument Valley"), before it is published:
+      - [ ] Measure on devices.
+      - [ ] Its photos (Utah 2011, Arizona 2017) from the USGS or AWS, as for the Grand Canyon.
+- [ ] Streets have no surface (OpenStreetMap's `surface`): dirt roads, such as Monument Valley's drive, are drawn as asphalt on Medium and up.
+- [ ] The haze round RC flying (`render/boundary.ts`) stands on the origin's height: where the ground is lower it floats, with a hard lower edge. Let it reach down to the lowest ground along it.
 - [ ] Steep walls: the photo from above, and the ground's pattern (`detailedPhoto` in `groundDetail.ts`), run down them in streaks. Waits for a decision.
       Idea: on steep ground lay the pattern along the wall (by height) instead of from above, in the same shader, without a new draw.
 - [ ] Distant mountains with a flat top (the Grand Canyon's North Rim) fade from below until a hairline floats (`render/farMountains.ts`).

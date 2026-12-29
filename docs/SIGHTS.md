@@ -51,7 +51,7 @@ check (2026-12-25): Bora Bora, the Faroe Islands, Wadi Rum.
 | 19 | Hallstatt and the Dachstein | AT | Lake village under limestone walls | 5·4·5 | M | B | OOE-DGM | bmap | OSM | Upper Austria terrain CC BY 3.0 |
 | 20 | Innsbruck and the Nordkette | AT | Alpine city with peaks straight above | 5·4·5 | M | B | TIRIS 0.5 m | Tirol 20 cm | OSM | CC BY 4.0, credit Land Tirol |
 | 21 | Courchevel altiport and Trois Vallées | FR | Sloped mountain runway in a ski resort | 5·4·5 | M | B | LHD | BDO | BDT | Airport exception; runway from OurAirports |
-| 22 | Monument Valley | US-AZ / UT | Sandstone buttes on open desert | 4·5·5 | L | W | US 10 m grid | NAIP | none needed | Navajo Nation park rules (real world) |
+| 22 | Monument Valley | US-AZ / UT | Sandstone buttes on open desert | 4·5·5 | L | W | US 10 m grid | NAIP 2011 | none needed | Built, below. Navajo Nation park rules (real world) |
 | 23 | Sydney Harbour, Opera House and Bridge | AU-NSW | Harbour, bridge, Opera House, beaches | 4·5·5 | M | B+S | NSW points | NSW | OSM | State 3D buildings name no licence; bridge and Opera House by hand |
 | 24 | Mount Fuji and Lake Kawaguchi | JP | Perfect volcano cone over lakes | 4·5·5 | L | S | GSI5 | GSI | PLATEAU / OSM | GSI photos PDL 1.0 with credit; Survey Act note open |
 | 25 | Hong Kong Victoria Harbour | HK | Peak above the harbour skyline | 4·5·5 | M | S | GLO30 (+ HK DTM) | S2 | HK3D | Models free with credit; photos need a logo, so S2 |
@@ -137,11 +137,12 @@ By the agent that releases maps (copy 2, 2026-12-25), after releasing five maps 
 these places:
 
 1. **Grand Canyon** (built 2026-12-29, below). The cheapest: heights and photos only. The photo's year had to be chosen first.
-2. **Hoover Dam.** Small, so good for drones and RC (flown from the ground they stay within 1.5 km). The dam by hand (the
+2. **Monument Valley** (built 2026-12-29, below). Cheaper still: mostly flat desert.
+3. **Hoover Dam.** Small, so good for drones and RC (flown from the ground they stay within 1.5 km). The dam by hand (the
    photo has it lying flat).
-3. **Mont Blanc and Chamonix, before the Matterhorn:** its photos stream today and our heights are nearly right (below).
-4. **Golden Gate**, with San Francisco's airport and its scan step (AIRPORTS.md); the bridge by hand.
-5. **Yosemite**, once steep rock is drawn better (below). Then the Matterhorn (the Swiss 2 m heights are read now).
+4. **Mont Blanc and Chamonix, before the Matterhorn:** its photos stream today and our heights are nearly right (below).
+5. **Golden Gate**, with San Francisco's airport and its scan step (AIRPORTS.md); the bridge by hand.
+6. **Yosemite**, once steep rock is drawn better (below). Then the Matterhorn (the Swiss 2 m heights are read now).
 
 Leave Manhattan, Paris, Tokyo and Hong Kong until the kPad holds its targets over Boston (DECISIONS.md, Target device). Mix
 sizes: most of the top 30 are 10 km or more, made for full-size aircraft; drones, RC and races want small ones, such as
@@ -229,6 +230,43 @@ scenes `canyonRim`, `canyonFromAir`, `canyonRiver` and `canyonFlight` of `pnpm b
   On the game's readout at the start: 587,000 triangles in 86 draws on Medium, 549,000 in 52 on Low (Lake Tahoe, Medium: 330,000 in 114). Not yet measured on devices.
 - **Not included:** the airport, KGCN, is 15 km south of the middle, outside the square: it would be a map of its own, or this one moved off the river.
 
+## Monument Valley
+
+Built 2026-12-29, not published: `pnpm build-place monument-valley`, settings in `place-settings/monument-valley.json`; scenes `valleyMittens`, `valleyFromAir`,
+`valleyWestMitten` and `valleyFlight` of `pnpm bench`, with `--map monument-valley`. Heights and photo only.
+
+- **Area:** 14.3 km square, its middle at the foot of West Mitten (37.0, -110.095): both Mittens, Merrick Butte, the visitor centre, Sentinel, Mitchell and Eagle Mesa, Brighams Tomb,
+  Castle Rock, John Ford's Point, Rain God Mesa and Spearhead. Outside it, to the south: the Totem Pole and Hunts Mesa.
+- **Start:** the visitor centre's rim, with West Mitten, East Mitten and Merrick Butte side by side, the view of the postcards. The RC trainer is off the ground after 6 m, at full or half throttle.
+  Other starts: John Ford's Point (16 m at full throttle, 20 m at half; the car park beside it slopes, and an airplane left alone there rolls away), and in the air to the west
+  for full-size airplanes (no runway).
+- **The origin's height is 1,550 m,** the lowest ground round the starts, though the ground at the origin is higher and the visitor centre is at 1,712 m. The haze that walls in RC flying
+  (`render/boundary.ts`) stands from 8 m under the origin's height upwards: at 1,700 m it hung over the valley floor and its lower edge cut across the buttes. The distant mountains, which
+  made the canyon's origin high, stand well from here. The game's height readout still starts at 0.
+- **Heights** (US 10 m grid), ours (the highest within 100 m) against [published ones](https://en.wikipedia.org/wiki/List_of_rock_formations_in_Monument_Valley), in feet; no false pits:
+
+  | Place | Ours | Published |
+  |---|---|---|
+  | West Mitten Butte | 6,152 | 6,176 |
+  | East Mitten Butte | 6,210 | 6,226 |
+  | Merrick Butte | 6,204 | 6,206 |
+  | Sentinel Mesa | 6,461 | 6,463 |
+  | Mitchell Mesa | 6,585 | 6,586 |
+  | Eagle Mesa | 6,592 | 6,595 |
+  | Brighams Tomb | 6,721 | 6,729 |
+  | Castle Rock | 6,482 | 6,534 (its published point is beside the top) |
+  | Rain God Mesa | 5,927 | 5,921 |
+
+- **Photo:** NAIP of 2011 (Utah), the least shadow on the buttes of the years flown. It ends just south of the square, and Arizona's of 2017 goes on, redder: from the air a straight line
+  across the desert 7 km south of the middle. The walls are steeper than the canyon's: near ones are smooth streaks, and the Mittens' west sides are dark (todo/maps.md).
+- **Trees:** the land cover's 7,373, scattered junipers. **Water:** none; the USGS outline's one pond, dry in the photo, is taken out (`sceneryFixes`).
+- **Roads:** the valley's drive is a dirt road, drawn as asphalt on Medium and up: our streets have no surface (todo/maps.md).
+- **Sun:** at three in the afternoon, from behind the start's right shoulder.
+- **Cost:** 2.1 MB packaged, 21 files; ground of 287,000 triangles, flat desert being simplified well. On the game's readout at the start: 138,000 triangles in 60 draws on Medium, 131,000 in 33
+  on Low, a quarter of the canyon's. Not yet measured on devices.
+- **Not included:** Goulding's airstrip, [UT25](https://airnav.com/airport/UT25) (4,000 ft of asphalt), 2.3 km outside the square to the west. To have it, move the square 3 km west, which loses
+  Spearhead and the eastern edge, and build its runway.
+
 ## Choosing a photo's year
 
 Our national source for the US (`us-naip`, the USGS basemap) shows one flight, whichever is newest there. In steep country the hour of that flight
@@ -248,6 +286,8 @@ decides everything: a wall in black shadow stays black in the game. So look at t
   Its tiles are `.../mosaic/<searchid>/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.jpg?collection=naip&assets=image&asset_bidx=image%7C1,2,3`. Open a few at
   zoom 13 to 15 for each year, then add the chosen one to `defaultSources.ts` (`us-az-naip-2019` is the pattern), name it in the place's `imagerySourceId`, and
   give its box in `onDemandTiles.ts`, or the streamed ground round the place comes from the other flight.
+- **Across a state line,** where each state was flown in another year: put both pairs of year and state in one search, under `"op":"or"`, with
+  `"sortby":[{"field":"naip:year","direction":"asc"}]` beside the filter. The first in that order lies on top, the other goes on where it ends (Monument Valley: Utah 2011, then Arizona 2017).
 - **Slow:** 2 to 8 s a tile, one at a time, so a first build takes a quarter of an hour or more; tiles are kept in the shared cache, and later builds take them from there.
 - **A search may expire:** then register it again; the id is part of the source's address.
 - **Terms: fit for trying, not settled for publishing.** NAIP itself is public domain. The service's [terms](https://planetarycomputer.microsoft.com/terms) (of

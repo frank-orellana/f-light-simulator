@@ -1,0 +1,26 @@
+{
+  "slug": "monument-valley",
+  "kind": "nature",
+  "name": "Monument Valley",
+  "lat": 37.0,
+  "lon": -110.095,
+  "origin": { "lat": 37.0, "lon": -110.095, "elevation_m": 1550 },
+  "imagerySourceId": "us-ut-naip-2011",
+  "sharpAreas": [
+    { "shape": "circle", "zoom": 17, "bundled": true, "points": [[-1486, -1913], [-1336, -1913]] },
+    { "shape": "circle", "zoom": 17, "bundled": true, "points": [[555, -5203], [675, -5203]] },
+    { "shape": "circle", "zoom": 17, "bundled": false, "points": [[-1450, -1976], [-250, -1976]] },
+    { "shape": "circle", "zoom": 17, "bundled": false, "points": [[900, -1500], [3000, -1500]] },
+    { "shape": "circle", "zoom": 17, "bundled": false, "points": [[555, -5203], [1005, -5203]] },
+    { "shape": "circle", "zoom": 16, "bundled": false, "points": [[0, 0], [5000, 0]] },
+    { "shape": "circle", "zoom": 15, "bundled": false, "points": [[0, 0], [7500, 0]] }
+  ],
+  "sceneryFixes": [
+    { "kind": "dry", "points": [[-830, -2075], [-690, -2075], [-690, -1980], [-830, -1980]] }
+  ],
+  "sunHour": 15,
+  "spots": {
+    "rcAirplane": { "start": [-1486, -1913], "heading_deg": 79, "pilot": [-1488.7, -1913.2] },
+    "airplane": { "start": [-3500, -2800], "heading_deg": 65 }
+  }
+}

@@ -80,9 +80,11 @@ coarse mesh with one small photo, drawn on High and Ultra. A flat place gets no 
   | Washington (kdca) | 0 | 0.12° | none |
   | Grand Canyon | from 2,218 m: 24 % | | 1, 5,497 triangles, 111 kB |
   | Grand Canyon | from 2,400 m, as built | | none |
+  | Monument Valley | from 1,550 m | | 4, 5,178 triangles, 118 kB |
 
 - **"The field" is the origin's height** (`origin.elevation_m` in the place's settings), and the mesh fades towards its foot from there too. Where the ground at the
   origin lies deep, as in a canyon, set it to the height people fly from, or a bit above: else a rim's foot is faded and its top floats.
+  Not above the ground round the starts, though: the haze round RC flying (`render/boundary.ts`) stands on the origin's height, and floats over lower ground (SIGHTS.md, "Monument Valley").
 - **Heights** come from zoom 11 and count only where zoom 10 agrees within 250 m: each has false peaks, of
   kilometres, where the other has none.
 - **Files** of the place, named in place.json (`mountains`), so they come and stay offline with it: `mountains.bin` (FLMT) and
