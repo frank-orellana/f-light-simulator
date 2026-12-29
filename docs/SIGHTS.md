@@ -142,7 +142,7 @@ these places:
    photo has it lying flat).
 4. **Mont Blanc and Chamonix, before the Matterhorn:** its photos stream today and our heights are nearly right (below).
 5. **Golden Gate**, with San Francisco's airport and its scan step (AIRPORTS.md); the bridge by hand.
-6. **Yosemite**, once steep rock is drawn better (below). Then the Matterhorn (the Swiss 2 m heights are read now).
+6. **Yosemite**: steep rock is drawn better now (below). Then the Matterhorn (the Swiss 2 m heights are read now).
 
 Leave Manhattan, Paris, Tokyo and Hong Kong until the kPad holds its targets over Boston (DECISIONS.md, Target device). Mix
 sizes: most of the top 30 are 10 km or more, made for full-size aircraft; drones, RC and races want small ones, such as
@@ -220,8 +220,8 @@ scenes `canyonRim`, `canyonFromAir`, `canyonRiver` and `canyonFlight` of `pnpm b
   | South Kaibab trailhead | 2,195 m, 2,205 within 100 m | 2,213 m |
 
   Published: the [National Park Service](https://www.nps.gov/grca/planyourvisit/trail-distances.htm) for trailheads and ranch, Wikipedia for the tops. A top is the highest within 100 m.
-- **Photo:** NAIP of 2019, the only year without black shadows on the walls ("Choosing a photo's year"). It is at its best from the air and at the river; close to a wall its shadows run down in streaks,
-  and the walls that look north are dark (todo/maps.md).
+- **Photo:** NAIP of 2019, the only year without black shadows on the walls ("Choosing a photo's year"). It is at its best from the air and at the river; a near wall is
+  plain rock in the photo's colours, without its layers.
 - **Trees:** the land cover's, dense on the rim, cottonwoods at Boat Beach; none on slopes over 45°, a rule for every place (`steep.ts`), which took 10,697 of 94,270 off the walls;
   none on the strip in front of the start (`featureAreas.treeless`). **Water:** the USGS's river outline.
 - **Sun:** at eleven, near the hour of the photo.
@@ -258,7 +258,7 @@ Built 2026-12-29, not published: `pnpm build-place monument-valley`, settings in
   | Rain God Mesa | 5,927 | 5,921 |
 
 - **Photo:** NAIP of 2011 (Utah), the least shadow on the buttes of the years flown. It ends just south of the square, and Arizona's of 2017 goes on, redder: from the air a straight line
-  across the desert 7 km south of the middle. The walls are steeper than the canyon's: near ones show the photo's shadows drawn out, and the Mittens' west sides are dark (todo/maps.md).
+  across the desert 7 km south of the middle. The walls are steeper than the canyon's: near ones are plain rock in the photo's colours.
 - **Trees:** the land cover's 7,373, scattered junipers. **Water:** none; the USGS outline's one pond, dry in the photo, is taken out (`sceneryFixes`).
 - **Roads:** the valley's drive is a dirt road, drawn as asphalt on Medium and up: our streets have no surface (todo/maps.md).
 - **Sun:** at three in the afternoon, from behind the start's right shoulder.
@@ -270,7 +270,8 @@ Built 2026-12-29, not published: `pnpm build-place monument-valley`, settings in
 ## Choosing a photo's year
 
 Our national source for the US (`us-naip`, the USGS basemap) shows one flight, whichever is newest there. In steep country the hour of that flight
-decides everything: a wall in black shadow stays black in the game. So look at the years before building, at the place's darkest wall.
+decides everything: the game lightens a wall in shadow from the ground round it (`wallColour` in `groundMaterial.ts`),
+but not the shadow on the slopes below, and where all is dark for 200 m the wall is too. So look at the years before building, at the place's darkest wall.
 
 - **Where:** Microsoft's [Planetary Computer](https://planetarycomputer.microsoft.com/dataset/naip) serves each NAIP year as map tiles, free and without a key.
   The USGS's own image service has them too, but answered with errors or after 20 to 60 s.
@@ -316,8 +317,8 @@ decides everything: a wall in black shadow stays black in the game. So look at t
   | Tre Cime | 2820 | 2999 | 179 m cut off: no towers left |
 
 - **Sheer walls smear.** A photo from above has almost nothing of a wall: El Capitan's 900 m are a strip a few pixels wide.
-  It hurts Yosemite, Zion, Verdon, Étretat, Moher and Milford Sound most. Rock drawn by slope would help them all: one piece
-  of work in the game, worth more than any single place here.
+  It hurts Yosemite, Zion, Verdon, Étretat, Moher and Milford Sound most. The ground's shader draws a wall as plain rock,
+  in the colour of the ground round it (PERFORMANCE.md, Ground detail): not yet looked at in any of these.
 - **Falls, arches and overhangs** are in no height grid: Niagara, Arches and Étretat need models by hand.
 - **Pits:** the finest heights (zooms 14 and 15) have false holes, down to 32 km deep (Rio, Hong Kong, Cape Town, Iguazu,
   Halong, the Cliffs of Moher, Auyán-tepui, Boston's harbour). The builder fills them from zoom 13 (`elevation.ts`

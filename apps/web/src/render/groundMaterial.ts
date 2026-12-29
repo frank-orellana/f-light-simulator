@@ -122,6 +122,38 @@ vec3 groundBase(vec3 world) {
   return base;
 }
 
+// The photos averaged over this many metres, the sharpest that covers the place first: usually one read.
+void addAverage(inout vec4 seen, sampler2D image, vec4 s, vec2 at, float metres) {
+  float left = (1.0 - seen.a) * coverage(s, at);
+  if (left < 0.01) return;
+  float lod = max(log2(metres * float(textureSize(image, 0).x) / (2.0 * s.z)), 0.0);
+  vec4 pixel = textureLod(image, (at - s.xy + s.z) / (2.0 * s.z), lod);
+#ifdef TILE_WINDOWS
+  left *= pixel.a;
+#endif
+  seen += vec4(pixel.rgb, 1.0) * left;
+}
+vec3 average(vec2 at, float metres) {
+  vec4 seen = vec4(0.0);
+  addAverage(seen, photo2, square2, at, metres);
+  addAverage(seen, photo1, square1, at, metres);
+  addAverage(seen, photo0, square0, at, metres);
+#ifdef WORLD_BASE
+  if (worldReach > 0.0) addAverage(seen, worldBase, vec4(0.0, 0.0, worldReach, 1.0), at, metres);
+#endif
+  return seen.rgb + grass * (1.0 - seen.a);
+}
+// A wall's colour. Seen from above it is a few pixels wide, often in the shadow it had that day, and those would be
+// stretched over all of it. So it takes the colour of the rock round it, no darker than a share of the ground further
+// round, and keeps only a little of the photo's own light and dark, which reads as cracks.
+vec3 wallColour(vec3 photo, vec2 at) {
+  const vec3 light = vec3(0.3, 0.59, 0.11);
+  vec3 near = average(at, 24.0), least = average(at, 200.0) * 0.85;
+  vec3 rock = mix(least, near, smoothstep(0.4, 1.0, dot(near, light) / max(dot(least, light), 0.01)));
+  float own = dot(photo, light), mean = dot(near, light);
+  return rock * (0.65 + 0.7 * own / max(own + mean, 0.01));
+}
+
 vec3 groundColour(vec3 world, vec3 up, vec3 eye) {
 #ifdef TILE_WINDOWS
   // Some windows extend past the available tiles. Alpha reveals the coarser ground there.
@@ -149,10 +181,12 @@ vec3 groundColour(vec3 world, vec3 up, vec3 eye) {
   // Not on the skirts between pieces of terrain (terrain.ts): seen through a joint, upright, they
   // would show the pattern sharp among its averaged neighbours, as a dotted line.
   vec3 across = dFdx(world), down = dFdy(world), face = cross(across, down);
-  float level = step(0.2 * length(face), abs(face.y)), steep = steepness(up) * (1.0 - wet);
+  float level = step(0.2 * length(face), abs(face.y));
+  // By the normal, so that a skirt goes with the wall it hangs from. A made edge is upright, the terrain never.
+  float steep = steepness(up) * (1.0 - wet) * step(0.02, up.y);
+  if (steep > 0.0) colour = mix(colour, wallColour(colour, world.xz), steep);
   colour = detailedPhoto(colour, world.xz, (1.0 - wet) * level * (1.0 - steep));
-  // A skirt is upright to a hair; a wall of the terrain, a height for each place, never is.
-  if (steep > 0.0 && abs(face.y) > 0.03 * length(face)) colour *= 1.0 + wallPattern(world, up, across, down) * steep;
+  if (steep > 0.0) colour *= 1.0 + wallPattern(world, up, across, down) * steep;
   if (wet > 0.01) colour = shadeWater(colour, world, eye, wet);
   return colour;
 }
