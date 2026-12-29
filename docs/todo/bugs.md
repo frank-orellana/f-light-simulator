@@ -34,8 +34,9 @@ Known issues, to deal with later:
         heat. The trees drawn near to far? Try without `setRenderingOrder` (`scene.ts`).
       - [ ] Texture memory: 150 MB on Low, 280 on High. A map's own photos are packed as they load
         (PERFORMANCE.md, Ground photos). Left: the world's windows and base picture, painted as one flies, and the trees' pictures.
-      - [ ] Garbage: about 70-110 KB a frame on High standing still, 170 in flight (2026-12-25, the trees in batches; it was 90-120
-        and 215). Every collection is a stutter in VR.
+      - [ ] Garbage on High, `pnpm prof --capture` on the PC, 2026-12-29: 53 KB a frame standing still (`ground`), about 71 in
+        flight. Every collection is a stutter in VR. Left in flight: new mesh copies for the trees that come near (`make` and
+        `copyOf` in `tiles.ts`, 15), Babylon's own drawing, the frame in App.vue (10, with the flight step's 3.5), `worldTerrain.ts` (3).
       - [ ] `pnpm bench` and `pnpm prof --android` in our Android app instead of Chrome, which holds a page at 60 fps on the
         S21 Ultra (PERFORMANCE.md, "Measure the S21 Ultra at 120 fps"): until then their results there are capped.
       - [ ] A VR scene in the benchmark: two eyes, perhaps with an emulated headset (Meta's
@@ -95,15 +96,12 @@ Left for later:
       - [ ] Garbage in the flight step (`pnpm alloc`): numbers V8 boxes (16 bytes) where one is passed to a
         call it does not inline. Node, 2026-12-29: 0.2 to 0.5 KB a step over flat ground, 0.6 to 1.3 KB
         over the town (`--field`). What is left: the helicopters' `step`, the drives (`spin`, thrust
-        returned), and over the town `touchAt`, `heightAt` and `bumpAt`. On the
-        Blackview (Chrome, `pnpm prof flight --preset low --aircraft cadet --android`), before that work, the step made
-        about 40 KB a frame, most in the contacts (`touchAt`, `insideStructure` in world.ts,
-        `contactForces` in contacts.ts), but the frame rate did not change: drawing holds that phone
-        back. For a desktop agent, on the PC and a phone:
-        1. In Chrome (desktop, then the Blackview by remote debugging), fly the cadet for a minute,
-           DevTools Memory, "Allocation sampling", and rank what is allocated under the flight
-           step; the browser's V8 may inline differently from Node.
-        2. If it is still above about 0.5 KB a step there: split each aircraft's `step` into smaller
+        returned), and over the town `touchAt`, `heightAt` and `bumpAt`. In
+        desktop Chrome (`pnpm prof flight --capture`, High, tourer) the step makes 3.7 KB a frame, 0.9 KB a
+        step (10.1 before that work), most in `touchAt` and `insideStructure`. On the Blackview it made about
+        40 KB a frame before (`--preset low --aircraft cadet --android`), but drawing holds that phone back.
+        1. Measure the Blackview again.
+        2. To get below about 0.5 KB a step: split each aircraft's `step` into smaller
            functions TurboFan inlines whole, or keep the busiest temporaries in a Float64Array, and
            compare `pnpm alloc` before and after over 5 runs (medians); the behaviour tests
            (`pnpm check`) must stay green, since nothing the game shows may change.
