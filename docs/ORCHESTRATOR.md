@@ -17,8 +17,9 @@ comes back, and the worker ends with its topic.
 
 ## Giving a task
 - **How many at a time:** what limits it is the copies, the computer and the review, not a number.
-  - One worker that changes code in each copy: `cadet-env-1`, `cadet-env-2`, `cadet-env-3` once Frank has made it (any model, Haikus too), and
-    one more in copy 0 while the orchestrator edits nothing there. Two in one copy overwrite each other. `cadet-env-gemini` is Frank's and
+  - One worker that changes code in each copy (any model, Haikus too), and one more in copy 0 while the orchestrator edits nothing there.
+    Frank runs sessions of his own in free copies: look with `pnpm copies`, hold a worker's copy before you start it
+    (`pnpm copies lock 1 --by "Orchestrator" --why "the task"`), and give it back once its work is pushed and no next task is ready. Two in one copy overwrite each other. `cadet-env-gemini` is Frank's and
     Gemini's. A new copy: [TOOLS.md](TOOLS.md), "Several agents on one computer".
   - Beside them one or two Haikus for clerical work: sorting reports, looking things up, texts, docs, trying things on phones. They need
     no copy to read or to drive a device, and may edit docs in copy 0. One agent to a device (`pnpm devices lock`).
@@ -67,4 +68,4 @@ Before a restart:
 ## For Frank
 - `pnpm workers` shows what each worker does now, its model and its last step; `--watch` keeps it on screen. It reads their
   logs, so it costs no tokens and disturbs nobody. `~/.f-light/orchestrator.md` has the plan and the queue.
-- For work you want to do together, step by step, open a session of its own, in a copy no worker uses.
+- For work you want to do together, step by step, open a session of its own, in a free copy (`pnpm copies`), and have it hold that copy.

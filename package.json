@@ -12,6 +12,7 @@
     "preview:smoke": "node apps/web/e2e/smoke.ts --preview",
     "android:smoke": "node apps/web/e2e/android.ts",
     "devices": "node scripts/devices.mjs",
+    "copies": "node scripts/copies.mjs",
     "android": "node scripts/android.ts",
     "android:test": "node scripts/android.ts --test",
     "android:dev": "node scripts/android.ts --dev",

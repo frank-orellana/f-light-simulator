@@ -70,6 +70,10 @@ by its number (`pnpm bug-reports K7FQ2`), and once it is fixed: `pnpm bug-report
 
 ## Git workflow
 - Other agents work at the same time in other copies of the repo, on the same branch.
+- **Hold the copy you work in** (Claude, Codex, Gemini, any agent): `pnpm copies` shows who has each and which are free;
+  before you change anything, `pnpm copies lock COPY --by "Codex: what you do" --why "..."` (8 h; `--for 2d`), and
+  `pnpm copies unlock COPY --by ...` when your work is pushed. If another holds it, work in a free copy or ask; a worker's copy is
+  held by whoever gave it the task. More: docs/TOOLS.md, "Several agents on one computer".
 - Before starting any task, run `git status` and `git pull --rebase` so you work on the latest
   pushed copy.
 - Commit each requested change in small, separate commits (one concern each), for review.

@@ -28,38 +28,21 @@
 // of an empty page and fails under 110, then opens your build (served on this PC at PORT) in the app's page and
 // prints the address for Playwright's connectOverCDP. Unlocking puts the settings back and closes the app.
 import { execFileSync } from 'node:child_process';
-import { closeSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
+import { copyRoot, describe, fail, Held, lockFile, newLock, parseLength, ROOT, takeOption } from './locks.mjs';
 
 /** The game (dev, preview), the API, geodata, and the controller manager (its VR check needs localhost on the Quest). */
 const PORTS = [5173, 4173, 8787, 8790, 5181];
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-/** The repo copy itself: a git worktree of one may lie elsewhere, and must see the same locks. */
-function copyRoot() {
-  try {
-    const git = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    return basename(git) === '.git' ? dirname(git) : ROOT;
-  } catch { return ROOT; } // no git here
-}
 const DIR = process.env.DEVICE_LOCKS || resolve(copyRoot(), '..', 'data', 'misc');
-const FILE = join(DIR, 'device-locks.json');
+const { read: readLocks, change: withLocks } = lockFile(DIR, 'device');
 /** Settings to put back, by serial: rotation, and what `fast` changed. */
 const TURNED = join(DIR, 'device-rotation.json');
-const MUTEX = join(DIR, 'device-locks.mutex');
 /** A lock's length when --for is not given. */
 const DEFAULT_FOR = '30m';
-/** A mutex older than this was left by a crashed run. */
-const STALE_MUTEX_MS = 10_000;
 
 const args = process.argv.slice(2);
-const option = (name) => {
-  const i = args.indexOf(`--${name}`);
-  if (i < 0) return undefined;
-  const value = args[i + 1];
-  args.splice(i, value === undefined || value.startsWith('--') ? 1 : 2);
-  return value === undefined || value.startsWith('--') ? true : value;
-};
+const option = (name) => takeOption(args, name);
 const by = String(option('by') ?? basename(ROOT));
 const why = option('why');
 const length = option('for');
@@ -75,49 +58,6 @@ function connected() {
   } catch {
     console.error('adb not found: install Android platform-tools and put adb on PATH.');
     process.exit(1);
-  }
-}
-
-function parseLength(text) {
-  const m = /^(\d+(?:\.\d+)?)\s*(m|h)?$/.exec(String(text));
-  if (!m) throw new Error(`--for takes minutes or hours, like 30m or 2h, not "${text}".`);
-  return Number(m[1]) * (m[2] === 'h' ? 3_600_000 : 60_000);
-}
-
-function readLocks() {
-  try {
-    const locks = JSON.parse(readFileSync(FILE, 'utf8'));
-    const now = Date.now();
-    for (const [serial, lock] of Object.entries(locks)) if (Date.parse(lock.until) <= now) delete locks[serial];
-    return locks;
-  } catch {
-    return {};
-  }
-}
-
-/** Runs change(locks) with the file to itself, then writes what it left. */
-function withLocks(change) {
-  mkdirSync(DIR, { recursive: true });
-  for (let tries = 0; ; tries++) {
-    try {
-      closeSync(openSync(MUTEX, 'wx'));
-      break;
-    } catch {
-      try {
-        if (Date.now() - statSync(MUTEX).mtimeMs > STALE_MUTEX_MS) unlinkSync(MUTEX);
-      } catch { /* gone already */ }
-      if (tries > 200) throw new Error(`${MUTEX} stays taken: delete it if no other run is going.`);
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
-    }
-  }
-  try {
-    const locks = readLocks();
-    const result = change(locks);
-    writeFileSync(`${FILE}.tmp`, JSON.stringify(locks, null, 2) + '\n');
-    renameSync(`${FILE}.tmp`, FILE);
-    return result;
-  } finally {
-    unlinkSync(MUTEX);
   }
 }
 
@@ -253,11 +193,6 @@ function turnBack(locks) {
   if (changed) writeFileSync(TURNED, JSON.stringify(turned, null, 2) + '\n');
 }
 
-const describe = (lock) => {
-  const left = Math.max(0, Math.round((Date.parse(lock.until) - Date.now()) / 60_000));
-  return `held by ${lock.by}${lock.why ? ` (${lock.why})` : ''}, ${left} min left`;
-};
-
 function link(serialWanted) {
   const devices = connected().filter(([serial]) => !serialWanted || serial === serialWanted);
   if (devices.length === 0) {
@@ -298,14 +233,9 @@ function lock(serial) {
   withLocks((locks) => {
     const held = locks[serial];
     if (held && held.by !== by && !force) {
-      console.error(`${serial} is ${describe(held)}. Wait, ask, or take it with --force.`);
-      process.exit(2);
+      throw new Held(`${serial} is ${describe(held)}. Wait, ask, or take it with --force.`);
     }
-    locks[serial] = {
-      by, ...(why ? { why: String(why) } : {}),
-      since: held?.by === by ? held.since : new Date().toISOString(),
-      until: new Date(Date.now() + ms).toISOString(),
-    };
+    locks[serial] = newLock(by, why, ms, held);
     if (!portrait) turn(serial);
     console.log(`${serial} locked by ${by} for ${Math.round(ms / 60_000)} min. Release it with: pnpm devices unlock ${serial}`);
   });
@@ -320,8 +250,7 @@ function unlock(serial) {
       return console.log(`${serial} was free.`);
     }
     if (held.by !== by && !force) {
-      console.error(`${serial} is ${describe(held)}, not yours (${by}). Use --force to release it anyway.`);
-      process.exit(2);
+      throw new Held(`${serial} is ${describe(held)}, not yours (${by}). Use --force to release it anyway.`);
     }
     delete locks[serial];
     turnBack(locks);
@@ -335,7 +264,4 @@ try {
   else if (command === 'unlock') unlock(serialArg);
   else if (command === 'fast') await fast(serialArg, args[2]);
   else link(command);
-} catch (err) {
-  console.error(err.message);
-  process.exit(1);
-}
+} catch (err) { fail(err); }

@@ -15,6 +15,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Check that bundle and API together | In another terminal, `pnpm preview:smoke` (append the printed port if different). Needs Playwright Chromium (below). |
 | Open the local servers on a USB phone or headset | `pnpm devices` (again after replugging), then `localhost:5173` on the device; VR needs localhost, not the LAN IP |
 | Measure the S21 Ultra at 120 fps (never at 60) | `pnpm devices lock R5CR92XQR4B --why "..."`, `pnpm devices fast R5CR92XQR4B PORT` (your build's port on this PC), measure, `pnpm devices unlock R5CR92XQR4B` |
+| Take a copy of the repo no other agent is using | `pnpm copies`, then `pnpm copies lock COPY --by NAME --why "..."`, `pnpm copies unlock COPY --by NAME` after ("Several agents on one computer") |
 | Use a USB device another agent may be using | `pnpm devices status`, then `pnpm devices lock SERIAL --why "..."` before driving it, `pnpm devices unlock SERIAL` after. Locks: `C:\dev\flight-simulator\data\misc\device-locks.json`; they run out (30 min, `--for 2h`). A lock turns a phone to landscape (`--portrait`: not), unlocking puts its rotation back |
 | Drive a Quest 3 nobody is wearing | `adb -s SERIAL shell svc power stayon true` keeps it awake on USB; `am broadcast -a com.oculus.vrpowermanager.prox_close` makes it count as worn (`prox_open` undoes it); `input keyevent KEYCODE_WAKEUP` wakes it. Not enough alone: a headset lying still is flagged idle by its tracking ("very close rotation") within minutes, and pages then get no frames (rAF 0) until someone moves it (a locked system setting). Answer its "travel mode" and "position in room" dialogs in the headset |
 | Build and test on an Android device | `pnpm android`, install with adb, then `pnpm android:smoke SERIAL` ([instructions](#android-debug-build)) |
@@ -304,6 +305,12 @@ generated tiles.
 ## Several agents on one computer
 
 The PC ran out of memory about 20 times from 2026-12-19 to 26, with several heavy runs at once. So:
+- **One agent or person to a copy:** two at work in one overwrite each other. `pnpm copies` lists the copies beside this one with
+  their holder, branch, and uncommitted and unpushed work. `pnpm copies lock 2 --by "Codex: controllers" --why "..."` takes one for 8 hours
+  (`--for 2d` for longer; the same name again extends it), `pnpm copies unlock 2 --by "Codex: controllers"` gives it back once your work is
+  pushed. A copy that nobody holds but that has work in it is refused too, as the lock may just have run out: ask whose it is, and
+  use `--force` only if it is yours. The lock is an agreement, not a barrier: nothing stops an edit in a copy you don't hold. A copy whose `pnpm` does not
+  know the command is behind: run it from another copy, or pull. Ports, devices and heavy runs are shared by all copies.
 - **A script of your own that opens the game** starts its browser with `launch()` from `apps/web/e2e/game.ts`, never with
   Playwright's own `chromium.launch()`: without its options Chromium draws the game with the processor (9 of 16 cores). One page at a
   time, none during a `pnpm check --full`; close it, and delete the script when done.
