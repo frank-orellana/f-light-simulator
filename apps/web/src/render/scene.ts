@@ -846,6 +846,7 @@ export function startRenderer(
       }
       const eye = main.camera.globalPosition;
       world.update(dt, eye.x, eye.z, eye.y);
+      farMountains.update(eye);
       worldTrees.update(dt, eye.x, eye.z);
       worldBuildings.update(dt, eye.x, eye.z);
       worldPiers.update(dt, eye.x, eye.z);
