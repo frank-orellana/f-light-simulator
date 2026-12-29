@@ -1,36 +1,39 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { test } from 'node:test';
-import { parseModel } from '../../../../packages/core/src/model/model.ts';
+import type { Detail } from '../../../../packages/core/src/levels.ts';
+import { MODEL_VERSION, parseModel } from '../../../../packages/core/src/model/model.ts';
 import { treeSolids } from '../../../../packages/core/src/trees.ts';
-import { piecesOf } from './modelFiles.ts';
 import { treeLevels, treeMeshes } from './treeSet.ts';
 
-const library = (id: string) => {
-  const model = parseModel(JSON.parse(readFileSync(join(import.meta.dirname, '../../../../packages/core/src/data/models', `${id}.json`), 'utf8')));
-  return { model, pieces: piecesOf(model) };
-};
+/** A tree of the test's own, so that no change to the library's trees breaks it: a crown of so many boxes in each of these levels (all: every level). */
+const tree = (crowns: Partial<Record<Detail | 'all', number>>) => ({ pieces: undefined, model: parseModel({
+  version: MODEL_VERSION, id: 'testTree', category: 'forest', source: { origin: 'own', licence: 'own' },
+  materials: { bark: { colour: '#806040' }, leaves: { colour: '#6f9440', texture: { file: 'leaves.png', size: 1, cutout: true } } },
+  parts: [
+    { id: 'trunk', shape: 'box', at: [0, 2, 0], size: [0.6, 4, 0.6], material: 'bark' },
+    ...Object.entries(crowns).flatMap(([level, count]) => Array.from({ length: count }, (_, i) => (
+      { id: `${level}${i}`, shape: 'box', at: [0, 5, 0], size: [4 - i / 10, 4, 4], material: 'leaves', ...(level !== 'all' && { detail: level }) }))),
+  ],
+}) });
 const triangles = ({ meshes }: ReturnType<typeof treeMeshes>) => meshes.reduce((sum, m) => sum + m.index.length / 3, 0);
-const maple = library('mapleTree');
+const levelsOf = (crowns: Parameters<typeof tree>[0]) => treeLevels('round', { model: 'testTree' }, tree(crowns), () => 0);
+const simple = tree({ all: 1 });
 
-test("a library tree's levels are the set's, medium and ultra too once a part names them", () => {
-  const levels = treeLevels('round', { model: 'mapleTree' }, maple, () => 0);
+test("a tree has its model's levels, medium and ultra only where a part names them", () => {
+  const levels = levelsOf({ low: 1, high: 2 });
   assert.deepEqual(levels.map(([level]) => level), ['low', 'high']);
   assert.ok(triangles(levels[0][1]) < triangles(levels[1][1]));
-  const more = maple.model.parts.map((part) => part.detail === 'high' ? { ...part, detail: ['high' as const, 'ultra' as const] } : part);
-  const parts = [...more, { ...more.find((part) => part.detail !== 'low')!, detail: 'ultra' as const }];
-  assert.deepEqual(treeLevels('round', { model: 'mapleTree' }, { ...maple, model: { ...maple.model, parts } }, () => 0).map(([level]) => level), ['low', 'high', 'ultra']);
+  assert.deepEqual(levelsOf({ low: 1, medium: 2, high: 3, ultra: 4 }).map(([level]) => level), ['low', 'medium', 'high', 'ultra']);
 });
 
-test('a tree whose lower level is no lighter has one level', () => {
-  const parts = maple.model.parts.filter((part) => part.detail !== 'low').map((part) => ({ ...part, detail: undefined }));
-  assert.deepEqual(treeLevels('round', { model: 'mapleTree' }, { ...maple, model: { ...maple.model, parts } }, () => 0).map(([level]) => level), ['high']);
+test('a level no lighter than a better one is none', () => {
+  assert.deepEqual(levelsOf({ all: 1 }).map(([level]) => level), ['high']);
+  assert.deepEqual(levelsOf({ low: 3, medium: 2, high: 3 }).map(([level]) => level), ['medium', 'high']);
 });
 
 test('any model stands on the ground, as tall and wide as its set says', () => {
   const size = (source: object) => {
-    const at = treeMeshes('tall', { model: 'mapleTree', ...source }, maple, () => 0).meshes.flatMap((m) => m.index.map((i) => m.at[i]));
+    const at = treeMeshes('tall', { model: 'testTree', ...source }, simple, () => 0).meshes.flatMap((m) => m.index.map((i) => m.at[i]));
     return { top: Math.max(...at.map((p) => p[1])), foot: Math.min(...at.map((p) => p[1])), wide: Math.max(...at.map((p) => p[0])) };
   };
   const own = size({}), half = size({ tall: 0.5 }), sunk = size({ sink: 0.3 });
@@ -40,5 +43,5 @@ test('any model stands on the ground, as tall and wide as its set says', () => {
 });
 
 test('a model with no leaves is refused, with the materials to choose from', () => {
-  assert.throws(() => treeMeshes('round', { model: 'mapleTree', leaves: [] }, maple, () => 0), /name their materials in "leaves"/);
+  assert.throws(() => treeMeshes('round', { model: 'testTree', leaves: [] }, simple, () => 0), /name their materials in "leaves"/);
 });
