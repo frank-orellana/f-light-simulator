@@ -380,7 +380,7 @@
         },
         {
           "name": "--map <id>",
-          "description": "Another map's scenes: kbos is downtown Boston, ksfo San Francisco, national-mall Washington's Mall, with scenery from the geodata server. Not checked against the baseline.",
+          "description": "Another map's scenes: kbos is downtown Boston, ksfo San Francisco, national-mall Washington's Mall, lszh Zurich towards the Alps, with scenery from the geodata server. Not checked against the baseline.",
           "example": "--map kbos"
         },
         {

@@ -69,8 +69,14 @@ const NATIONAL_MALL: Record<string, Scene> = {
   /** Along the Mall from Lincoln, past the Monument: what a moving camera costs, such as shadows drawn anew. */
   mallFlight: { from: [-1300, -70], to: [1400, -70], up: 60, frames: 900 },
 };
+/** With ?map=lszh: over Zurich airport, towards the Alps, where there are distant mountains to draw. */
+const ZURICH: Record<string, Scene> = {
+  zurichSouth: { eye: [2816, 146, 168], look: [2470, 130, -4000] },
+  zurichHigh: { eye: [2816, 1000, 168], look: [2470, 900, -4000] },
+  zurichFlight: { from: [2800, 1500], to: [2550, -1500], up: 150, frames: 900 },
+};
 const params = new URLSearchParams(location.search);
-const SCENES = { kbos: BOSTON, ksfo: SAN_FRANCISCO, 'national-mall': NATIONAL_MALL }[params.get('map') ?? ''] ?? MARSHFIELD;
+const SCENES = { kbos: BOSTON, ksfo: SAN_FRANCISCO, 'national-mall': NATIONAL_MALL, lszh: ZURICH }[params.get('map') ?? ''] ?? MARSHFIELD;
 const FRAMES = 240;
 const MAX_SECONDS = 15; // a scene on a slow device ends here
 /** A frame this long is the device asleep or away, not the game: the scene is done again. */
