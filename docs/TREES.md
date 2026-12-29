@@ -128,6 +128,26 @@ To see it: `/trees.html?solids=1` (`pnpm dev`) draws the solid parts in red over
 - **Looks** still short of natural.
 - **Loading and speed** not yet measured on the reference devices.
 
+## In the model library
+
+Nine trees are also models, in the model editor's category "Forest trees" (beside the spruce, made by
+hand there), to place one by one on a map. The game's forests don't use them. Rebuild with
+`pnpm --filter asset-pipeline forest-trees [id ...]` (`models/forestTrees.ts`); it writes over what was
+changed in the editor.
+
+| Models | From |
+|---|---|
+| `blackOak`, `cambridgeOak`, `whitePine`, `tallWhitePine` | Blender's, in `../data/trees/review` (O1, O2, P1, P3), only on Frank's PC |
+| `mapleTree`, `birchTree`, `spreadingOak`, `cedarTree`, `forestBush` | The forests' own five kinds (`apps/web/public/trees`) |
+
+- Each has an outside piece for the wood and one for the leaves, in high (556 to 4546 triangles) and low
+  detail (at most 490), and simple solid shapes. The Blender oaks had about 30,000 triangles: they have
+  fewer, larger leaf cards.
+- Leaves are cards with a see-through picture (MODELS.md, "Pictures"), shared by the trees, in
+  `models/surfaces`. No normal maps: models have none.
+- The forests' leaf clumps turn to face the camera; a model's cannot. So the cedar's are set round a
+  cone, and the birch's outermost are pulled in.
+
 ## Principles
 
 1. **Distance decides detail, not the preset alone.** Every device draws every tree near

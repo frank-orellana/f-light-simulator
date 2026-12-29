@@ -64,6 +64,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Redraw the ground's close-up detail (grass, dirt, paving) | `pnpm ground` |
 | Make, change, look at or delete a 3D model as an agent | The `f-light-models` MCP tools, while the track builder runs (MODELS.md, "Working with an agent"); after changing them, `pnpm --filter race-track-builder agent-trial` |
 | Rebuild the props' models from their model files | `pnpm models --files` (no Blender; the model editor does it when it saves) |
+| Put our trees in the model library again | `pnpm --filter asset-pipeline forest-trees [id ...]` (TREES.md, "In the model library") |
 | Build a real place, terrain or world tiles | `pnpm --filter geodata build-place <ICAO>` and others (TERRAIN.md) |
 | Count the trees on streets and buildings, and what the places weigh | `pnpm --filter geodata measure-trees` (or `pnpm measure-trees`), `[slug ...] [--reach=km]` |
 | Try the online store for maps (key, bucket, address) | `pnpm --filter geodata check-store` (CONTENT_RELEASES.md, Maps for players) |

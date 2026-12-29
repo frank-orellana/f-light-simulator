@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "tallWhitePine",
+  "category": "forest",
+  "source": { "origin": "own", "licence": "own", "file": "tallWhitePine.glb" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "bark": { "colour": "#a09890", "rough": 0.95, "texture": { "file": "oakBark.jpg", "size": 1 } },
+    "leaves": { "colour": "#ffffff", "rough": 0.9, "bothSides": true, "texture": { "file": "openPineSpray.png", "size": 1, "cutout": true } }
+  },
+  "parts": [
+    { "id": "woodHigh", "shape": "mesh", "piece": "tallWhitePine.glb/woodHigh", "at": [0.18, 10.999, 0.257], "size": [8.777, 21.998, 9.652], "material": "bark", "detail": "high" },
+    { "id": "leavesHigh", "shape": "mesh", "piece": "tallWhitePine.glb/leavesHigh", "at": [0.375, 14.633, 0.263], "size": [16.835, 17.306, 17.17], "material": "leaves", "detail": "high" },
+    { "id": "woodLow", "shape": "mesh", "piece": "tallWhitePine.glb/woodLow", "at": [-1.188, 10.999, -1.527], "size": [3.544, 21.998, 3.97], "material": "bark", "detail": "low" },
+    { "id": "leavesLow", "shape": "mesh", "piece": "tallWhitePine.glb/leavesLow", "at": [0.457, 14.728, 0.416], "size": [18.169, 17.373, 17.729], "material": "leaves", "detail": "low" },
+    { "id": "hitTrunk", "shape": "cylinder", "at": [0, 7.316, 0], "radius": 0.317, "topRadius": 0.19, "height": 14.633, "material": "bark", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "hitCrown", "shape": "sphere", "at": [0.375, 14.633, 0.263], "radius": 7.442, "stretch": [0.973, 1, 0.992], "material": "leaves", "solid": true, "seen": "never", "detail": "high" }
+  ]
+}

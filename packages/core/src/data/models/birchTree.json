@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "birchTree",
+  "category": "forest",
+  "source": { "origin": "own", "licence": "own", "file": "birchTree.glb" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "bark": { "colour": "#c8c0b8", "rough": 0.95, "texture": { "file": "oakBark.jpg", "size": 1 } },
+    "leaves": { "colour": "#87a848", "rough": 0.9, "bothSides": true, "texture": { "file": "leafClumps.png", "size": 1, "cutout": true } }
+  },
+  "parts": [
+    { "id": "woodHigh", "shape": "mesh", "piece": "birchTree.glb/woodHigh", "at": [0.057, 4.261, 0.027], "size": [3.783, 8.995, 3.439], "material": "bark", "detail": "high" },
+    { "id": "leavesHigh", "shape": "mesh", "piece": "birchTree.glb/leavesHigh", "at": [0.08, 7.414, -0.257], "size": [9.584, 10.152, 8.825], "material": "leaves", "detail": "high" },
+    { "id": "woodLow", "shape": "mesh", "piece": "birchTree.glb/woodLow", "at": [0.057, 4.261, 0.027], "size": [3.783, 8.995, 3.439], "material": "bark", "detail": "low" },
+    { "id": "leavesLow", "shape": "mesh", "piece": "birchTree.glb/leavesLow", "at": [0.181, 7.414, -0.313], "size": [7.886, 10.152, 7.845], "material": "leaves", "detail": "low" },
+    { "id": "hitTrunk", "shape": "cylinder", "at": [0, 3.707, 0], "radius": 0.312, "topRadius": 0.187, "height": 7.414, "material": "bark", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "hitCrown", "shape": "sphere", "at": [0.08, 7.414, -0.257], "radius": 4.365, "stretch": [0.944, 1, 0.869], "material": "leaves", "solid": true, "seen": "never", "detail": "high" }
+  ]
+}

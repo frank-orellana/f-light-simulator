@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "forestBush",
+  "category": "forest",
+  "source": { "origin": "own", "licence": "own", "file": "forestBush.glb" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "bark": { "colour": "#c8c0b8", "rough": 0.95, "texture": { "file": "oakBark.jpg", "size": 1 } },
+    "leaves": { "colour": "#6a8c3e", "rough": 0.9, "bothSides": true, "texture": { "file": "leafClumps.png", "size": 1, "cutout": true } }
+  },
+  "parts": [
+    { "id": "woodHigh", "shape": "mesh", "piece": "forestBush.glb/woodHigh", "at": [0.026, 0.637, -0.076], "size": [1.834, 1.408, 2.053], "material": "bark", "detail": "high" },
+    { "id": "leavesHigh", "shape": "mesh", "piece": "forestBush.glb/leavesHigh", "at": [-0.034, 0.997, -0.062], "size": [3.327, 2.159, 3.23], "material": "leaves", "detail": "high" },
+    { "id": "woodLow", "shape": "mesh", "piece": "forestBush.glb/woodLow", "at": [0.026, 0.637, -0.076], "size": [1.834, 1.408, 2.053], "material": "bark", "detail": "low" },
+    { "id": "leavesLow", "shape": "mesh", "piece": "forestBush.glb/leavesLow", "at": [-0.028, 0.997, -0.079], "size": [3.133, 2.159, 2.991], "material": "leaves", "detail": "low" },
+    { "id": "hitCrown", "shape": "sphere", "at": [-0.034, 0.997, -0.062], "radius": 0.928, "stretch": [1.541, 1, 1.496], "material": "leaves", "solid": true, "seen": "never", "detail": "high" }
+  ]
+}

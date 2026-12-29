@@ -9,7 +9,8 @@
     "brand": "node brand/check.ts",
     "models": "node models/build.ts",
     "trees": "node models/trees.ts",
-    "ground": "node models/ground.ts"
+    "ground": "node models/ground.ts",
+    "forest-trees": "node models/forestTrees.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",

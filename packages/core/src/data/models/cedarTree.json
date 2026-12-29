@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "cedarTree",
+  "category": "forest",
+  "source": { "origin": "own", "licence": "own", "file": "cedarTree.glb" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "bark": { "colour": "#c8c0b8", "rough": 0.95, "texture": { "file": "oakBark.jpg", "size": 1 } },
+    "leaves": { "colour": "#3f6440", "rough": 0.9, "bothSides": true, "texture": { "file": "leafClumps.png", "size": 1, "cutout": true } }
+  },
+  "parts": [
+    { "id": "woodHigh", "shape": "mesh", "piece": "cedarTree.glb/woodHigh", "at": [-0.394, 5.134, 0.087], "size": [3.664, 10.687, 3.703], "material": "bark", "detail": "high" },
+    { "id": "leavesHigh", "shape": "mesh", "piece": "cedarTree.glb/leavesHigh", "at": [0.073, 5.972, 0.08], "size": [8.7, 12, 8.684], "material": "leaves", "detail": "high" },
+    { "id": "woodLow", "shape": "mesh", "piece": "cedarTree.glb/woodLow", "at": [-0.394, 5.134, 0.087], "size": [3.664, 10.687, 3.703], "material": "bark", "detail": "low" },
+    { "id": "leavesLow", "shape": "mesh", "piece": "cedarTree.glb/leavesLow", "at": [0.032, 5.996, -0.124], "size": [7.131, 11.88, 8.04], "material": "leaves", "detail": "low" },
+    { "id": "hitCrown", "shape": "cylinder", "at": [0.073, 5.972, 0.08], "radius": 3.694, "topRadius": 0.05, "height": 11.52, "material": "leaves", "solid": true, "seen": "never", "detail": "high" }
+  ]
+}

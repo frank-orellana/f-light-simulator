@@ -397,7 +397,8 @@ place them, and save. Other formats (OBJ, FBX, `.gltf` with files beside it) go 
 - **Trees.** A tree is thousands of leaves placed by a generator (`trees.py`), and what is wrong
   with ours is how leaves look near and far, which editing parts does not solve. A trunk could be a
   model file; a crown would need its own shape here, with settings (height, density, species) and
-  not parts. Possible later; TREES.md first.
+  not parts. Possible later; TREES.md first. The category "Forest trees" has copies of ours, their
+  wood and leaves as outside pieces, to place one by one (TREES.md, "In the model library").
 - **People, animals, statues:** outside models.
 - **Not in the format, on purpose:** formulas, scripts, and cutting one shape out of another.
 

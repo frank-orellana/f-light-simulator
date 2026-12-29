@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "spreadingOak",
+  "category": "forest",
+  "source": { "origin": "own", "licence": "own", "file": "spreadingOak.glb" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "bark": { "colour": "#c8c0b8", "rough": 0.95, "texture": { "file": "oakBark.jpg", "size": 1 } },
+    "leaves": { "colour": "#62843a", "rough": 0.9, "bothSides": true, "texture": { "file": "leafClumps.png", "size": 1, "cutout": true } }
+  },
+  "parts": [
+    { "id": "woodHigh", "shape": "mesh", "piece": "spreadingOak.glb/woodHigh", "at": [0.183, 4.012, -0.065], "size": [8.624, 8.482, 6.442], "material": "bark", "detail": "high" },
+    { "id": "leavesHigh", "shape": "mesh", "piece": "spreadingOak.glb/leavesHigh", "at": [0.568, 7.195, -0.749], "size": [15.56, 6.481, 12.133], "material": "leaves", "detail": "high" },
+    { "id": "woodLow", "shape": "mesh", "piece": "spreadingOak.glb/woodLow", "at": [0.183, 4.012, -0.065], "size": [8.624, 8.482, 6.442], "material": "bark", "detail": "low" },
+    { "id": "leavesLow", "shape": "mesh", "piece": "spreadingOak.glb/leavesLow", "at": [0.627, 7.2, -0.463], "size": [13.978, 6.184, 10.515], "material": "leaves", "detail": "low" },
+    { "id": "hitTrunk", "shape": "cylinder", "at": [0, 3.598, 0], "radius": 0.402, "topRadius": 0.241, "height": 7.195, "material": "bark", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "hitCrown", "shape": "sphere", "at": [0.568, 7.195, -0.749], "radius": 2.787, "stretch": [2.401, 1, 1.872], "material": "leaves", "solid": true, "seen": "never", "detail": "high" }
+  ]
+}

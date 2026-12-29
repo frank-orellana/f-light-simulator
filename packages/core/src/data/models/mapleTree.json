@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "mapleTree",
+  "category": "forest",
+  "source": { "origin": "own", "licence": "own", "file": "mapleTree.glb" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "bark": { "colour": "#c8c0b8", "rough": 0.95, "texture": { "file": "oakBark.jpg", "size": 1 } },
+    "leaves": { "colour": "#6f9440", "rough": 0.9, "bothSides": true, "texture": { "file": "leafClumps.png", "size": 1, "cutout": true } }
+  },
+  "parts": [
+    { "id": "woodHigh", "shape": "mesh", "piece": "mapleTree.glb/woodHigh", "at": [0.207, 4.925, 0.218], "size": [7.728, 10.369, 7.638], "material": "bark", "detail": "high" },
+    { "id": "leavesHigh", "shape": "mesh", "piece": "mapleTree.glb/leavesHigh", "at": [-0.297, 8.821, -0.123], "size": [13.095, 9.48, 13.38], "material": "leaves", "detail": "high" },
+    { "id": "woodLow", "shape": "mesh", "piece": "mapleTree.glb/woodLow", "at": [0.207, 4.925, 0.218], "size": [7.728, 10.369, 7.638], "material": "bark", "detail": "low" },
+    { "id": "leavesLow", "shape": "mesh", "piece": "mapleTree.glb/leavesLow", "at": [-0.134, 8.821, -0.23], "size": [11.891, 9.48, 12.155], "material": "leaves", "detail": "low" },
+    { "id": "hitTrunk", "shape": "cylinder", "at": [0, 4.41, 0], "radius": 0.389, "topRadius": 0.233, "height": 8.821, "material": "bark", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "hitCrown", "shape": "sphere", "at": [-0.297, 8.821, -0.123], "radius": 4.076, "stretch": [1.381, 1, 1.411], "material": "leaves", "solid": true, "seen": "never", "detail": "high" }
+  ]
+}

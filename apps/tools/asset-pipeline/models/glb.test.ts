@@ -34,11 +34,12 @@ function read(glb: Uint8Array) {
   };
   return { json, numbers, bytes: (i: number) => glb.subarray(bin + json.bufferViews[i].byteOffset, bin + json.bufferViews[i].byteOffset + json.bufferViews[i].byteLength) };
 }
+const anyPicture = () => new Uint8Array(4);
 const noTextures = () => { throw new Error('no pictures here'); };
 
 test('glb: the triangles are the mesh builder\'s, facing out in glTF\'s right-handed axes', () => {
   for (const model of MODELS) for (const detail of ['high', 'low'] as const) {
-    const { json, numbers } = read(modelGlb(model, detail, noTextures));
+    const { json, numbers } = read(modelGlb(model, detail, anyPicture));
     const wanted = withoutCovered(modelMeshes(model, detail).filter((m) => m.seen !== 'never'), model.materials).reduce((sum, m) => sum + m.indices.length, 0);
     const primitives = json.meshes.flatMap((m) => m.primitives);
     assert.equal(primitives.reduce((sum, p) => sum + json.accessors[p.indices].count, 0), wanted);

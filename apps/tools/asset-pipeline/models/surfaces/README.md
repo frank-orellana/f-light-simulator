@@ -12,3 +12,8 @@ Pictures named `<model>-1.png` came inside an outside model (docs/MODELS.md, "Im
 source and licence are in that model's file.
 
 ## The pictures
+- `oakBark.jpg`: CC0, <https://ambientcg.com/view?id=Bark012>
+- `oakSpray.png`: CC0, <https://ambientcg.com/view?id=LeafSet016>
+- `pineSpray.png`: our own
+- `openPineSpray.png`: our own
+- `leafClumps.png`: CC0, <https://ambientcg.com/view?id=LeafSet016>

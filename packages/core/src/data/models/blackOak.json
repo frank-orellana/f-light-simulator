@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "blackOak",
+  "category": "forest",
+  "source": { "origin": "own", "licence": "own", "file": "blackOak.glb" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "bark": { "colour": "#c8c0b8", "rough": 0.95, "texture": { "file": "oakBark.jpg", "size": 1 } },
+    "leaves": { "colour": "#8fa47c", "rough": 0.9, "bothSides": true, "texture": { "file": "oakSpray.png", "size": 1, "cutout": true } }
+  },
+  "parts": [
+    { "id": "woodHigh", "shape": "mesh", "piece": "blackOak.glb/woodHigh", "at": [-0.474, 7.247, -0.526], "size": [17.642, 14.494, 17.296], "material": "bark", "detail": "high" },
+    { "id": "leavesHigh", "shape": "mesh", "piece": "blackOak.glb/leavesHigh", "at": [-0.769, 10.05, -0.568], "size": [21.269, 15.312, 21.951], "material": "leaves", "detail": "high" },
+    { "id": "woodLow", "shape": "mesh", "piece": "blackOak.glb/woodLow", "at": [0, 6.967, 2.691], "size": [1.835, 13.934, 9.808], "material": "bark", "detail": "low" },
+    { "id": "leavesLow", "shape": "mesh", "piece": "blackOak.glb/leavesLow", "at": [-0.397, 9.953, -0.438], "size": [22.904, 17.904, 23.209], "material": "leaves", "detail": "low" },
+    { "id": "hitTrunk", "shape": "cylinder", "at": [0, 5.025, 0], "radius": 0.373, "topRadius": 0.224, "height": 10.05, "material": "bark", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "hitCrown", "shape": "sphere", "at": [-0.769, 10.05, -0.568], "radius": 6.584, "stretch": [1.389, 1, 1.434], "material": "leaves", "solid": true, "seen": "never", "detail": "high" }
+  ]
+}
