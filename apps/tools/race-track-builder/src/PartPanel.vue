@@ -176,6 +176,7 @@ function setCount(e: Event) {
     <template v-if="part.shape === 'foliage'">
       <PointsField :label="tm.fields.clumps" :tip="tm.tips.clumps" :points="part.clumps" :least="1" @change="emit('patch', { clumps: $event.map(([x, y, z, r]) => [x, y, z, Math.max(LEAST_RADIUS, r)]) })" />
       <PointsField :label="tm.fields.crops" :tip="tm.tips.crops" :points="(part.crops ?? [[0, 0, 1, 1]]).map(toPercent)" :least="1" @change="emit('patch', { crops: $event.map(toCrop) })" />
+      <label class="check" :title="tm.tips.upright"><input type="checkbox" :checked="part.upright" @change="emit('patch', { upright: ($event.target as HTMLInputElement).checked || undefined })">{{ tm.fields.upright }}</label>
     </template>
 
     <div v-if="part.shape !== 'group'" :title="tm.tips.material">

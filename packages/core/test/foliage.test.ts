@@ -45,6 +45,12 @@ test('foliage: a bunch\'s cards are 48 degrees apart or more, near its middle an
   }
 });
 
+test('foliage: an upright one keeps the top of its picture up', () => {
+  const tops = (upright: boolean) => leafQuads({ clumps: Array.from({ length: 200 }, (_, i) => [i, 0, 0, 1]), upright }, 'high').map(([a, , , d]) => d.p[1] - a.p[1]);
+  assert.ok(tops(true).every((up) => up > -0.1));
+  assert.ok(tops(false).some((up) => up < -1));
+});
+
 test('foliage: low keeps the crown\'s outline, with 80 bunches or fewer', () => {
   const many = Array.from({ length: 400 }, (_, i): FoliagePart['clumps'][number] => [Math.cos(i * 2.4) * Math.sqrt(i) / 4, 5 + (i % 7), Math.sin(i * 2.4) * Math.sqrt(i) / 4, 0.8]);
   const size = (level: 'low' | 'medium') => { const xs = leafQuads({ clumps: many }, level).flat().map(({ p }) => p[0]); return Math.max(...xs) - Math.min(...xs); };

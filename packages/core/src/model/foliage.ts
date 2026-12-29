@@ -23,6 +23,8 @@ const UP = 0.25;
 const LEAN = (20 * Math.PI) / 180;
 /** How far a card's middle is from the bunch's at most, before they are evened out, as a share of its reach. */
 const OFF = 0.2;
+/** How far an upright bunch's cards turn in their own plane at most, rad. */
+const TURN = Math.PI / 4;
 const WHOLE: PictureCrop = [0, 0, 1, 1];
 
 /** A share from 0 to 1 for the nth of a list: even over many, and the same each time. step: another for each use. */
@@ -48,13 +50,15 @@ function axesOf(i: number): [Vec3, Vec3, Vec3] {
  * The cards of a bunch: which way each faces, and its middle from the bunch's, for a reach of 1. Not quite square to each
  * other nor through one point, or every bunch would show the same star of three crossed cards.
  */
-function cardsOf(i: number, count: number): { out: Vec3; across: Vec3; up: Vec3; off: Vec3 }[] {
+function cardsOf(i: number, count: number, upright?: boolean): { out: Vec3; across: Vec3; up: Vec3; off: Vec3 }[] {
   const axes = axesOf(i), offs = Array.from({ length: count }, (_, k) => scale(direction(i * 3 + k, 0.7548776662, 0.5698402910), OFF));
   const mean = scale(offs.reduce(add), 1 / count);
   return offs.map((off, k) => {
     const n = i * 3 + k, way = direction(n, 0.6180339887, 0.4142135624), side = sub(way, scale(axes[k], dot(way, axes[k])));
     const out = normalize(add(axes[k], scale(normalize(side), Math.tan(LEAN * share(n, 0.7320508076)))));
-    const flat = normalize(cross(axes[(k + 2) % 3], out)), rise = cross(out, flat), roll = 2 * Math.PI * share(n, 0.2360679775);
+    // A card that lies flat has no way up.
+    const top: Vec3 = upright && Math.abs(out[1]) < 0.9999 ? [0, 1, 0] : axes[(k + 2) % 3], turn = share(n, 0.2360679775);
+    const flat = normalize(cross(top, out)), rise = cross(out, flat), roll = upright ? TURN * (2 * turn - 1) : 2 * Math.PI * turn;
     const across = add(scale(flat, Math.cos(roll)), scale(rise, Math.sin(roll)));
     return { out, across, up: cross(out, across), off: sub(off, mean) };
   });
@@ -72,7 +76,7 @@ function sparse(clumps: FoliagePart['clumps'], count: number, middle: Vec3): Set
   return taken;
 }
 
-export function leafQuads({ clumps, crops = [WHOLE] }: Pick<FoliagePart, 'clumps' | 'crops'>, detail: Detail): LeafQuad[] {
+export function leafQuads({ clumps, crops = [WHOLE], upright }: Pick<FoliagePart, 'clumps' | 'crops' | 'upright'>, detail: Detail): LeafQuad[] {
   const { cards, folded } = LEVELS[detail], every = detail === 'low' ? Math.max(2, Math.ceil(clumps.length / LOW_BUNCHES)) : 1;
   const larger = LEVELS[detail].larger * Math.sqrt(every);
   const ends = (k: number) => [Math.min(...clumps.map((c) => c[k] - c[3])), Math.max(...clumps.map((c) => c[k] + c[3]))];
@@ -85,7 +89,7 @@ export function leafQuads({ clumps, crops = [WHOLE] }: Pick<FoliagePart, 'clumps
     // A larger one moves in by what it grew, not to stick out of the crown.
     const inwards = sub(middle, [x, y, z]), way = Math.hypot(...inwards), grown = drawn && way ? Math.min(1, (r * (larger - 1)) / way) : 0;
     const at = add([x, y, z], scale(inwards, grown));
-    return cardsOf(i, cards).flatMap(({ out, across, up, off }, k) => {
+    return cardsOf(i, cards, upright).flatMap(({ out, across, up, off }, k) => {
       const [left, top, right, bottom] = crops[(i + k) % crops.length], long = Math.max(right - left, bottom - top);
       const wide = (r * larger * (right - left)) / long, high = (r * larger * (bottom - top)) / long;
       const [mx, my, mz] = add(at, scale(off, r));
