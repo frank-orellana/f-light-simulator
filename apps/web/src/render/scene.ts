@@ -49,6 +49,7 @@ import { createWorldTunnels } from './worldTunnels';
 import { createWorldAeroways } from './worldAeroways';
 import { createAirfieldAids, type AirfieldAids } from './airfieldAids';
 import { createPreviewMarkers } from './previewMarkers';
+import { createDistanceRings, ringsAsked } from '../dev/distanceRings';
 import { createRadioScreen, type RadioOnPage } from './radioScreen';
 import { VR_FOVEATION } from './xr';
 import { VR_NEAR, createXrPanels, type VrPanelsFrame, type XrPanels } from './xrPanels';
@@ -330,6 +331,7 @@ export function startRenderer(
   const worldAeroways = createWorldAeroways(scene, builds);
   // The place preview's markers (developers only): left out of the game's own build.
   const previewMarkers = import.meta.env.DEV ? createPreviewMarkers(scene) : undefined;
+  const rings = ringsAsked() ? createDistanceRings(scene) : undefined;
   // What the trees cost, per pass (developers: ?debug=1).
   let treeStats: { dispose(): void } | undefined, stopped = false;
   if (debug) {
@@ -383,6 +385,7 @@ export function startRenderer(
     worldTunnels.setMap(map);
     worldAeroways.setMap(map, scenery);
     previewMarkers?.setMap(map);
+    rings?.setMap(map);
     field = buildField(scene, map, paint, scenery, season, world.water, world.baseTexture, (box) => worldTrees.setSkip(box), builds);
     airfieldAids = createAirfieldAids(scene, map);
     if (world.coversOrigin) field.showFallbackGround(false);
@@ -816,6 +819,7 @@ export function startRenderer(
       worldAeroways.update(dt, eye.x, eye.z);
       airfieldAids?.update(eye, dt, sockWind());
       previewMarkers?.update(eye);
+      rings?.update(eye, freeCam);
       field?.update(eye, freeCam.target);
     } else {
       const shown = getView();
@@ -879,6 +883,7 @@ export function startRenderer(
       worldAeroways.update(dt, eye.x, eye.z);
       airfieldAids?.update(eye, dt, sockWind());
       previewMarkers?.update(eye);
+      rings?.update(eye, vr ?? main.camera);
       field?.update(eye, plane.position);
     }
     builds.run(covered);
@@ -1084,6 +1089,7 @@ export function startRenderer(
       race?.dispose();
       ghost.dispose();
       previewMarkers?.dispose();
+      rings?.dispose();
       airfieldAids?.dispose();
       worldTrees.dispose();
       worldBuildings.dispose();
