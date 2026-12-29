@@ -70,7 +70,7 @@ export interface GraphicsSettings {
   season: Season;
   goggles: GogglesView;
   /**
-   * The game chose the preset (see presetOf) and may lower it if the game runs slowly.
+   * The game chose the preset (see presetOf) and may lower it if the game runs slowly, or raise it (autoPreset.ts).
    * False once the player changes any graphics setting.
    */
   autoPreset: boolean;
@@ -81,7 +81,8 @@ export interface GraphicsSettings {
  * and the field of view (taste) are the player's and are left alone. More settings join
  * the presets as the graphics grow (texture quality). The season is taste too, the goggles
  * the player's hardware, and steady trees are for whom the flicker bothers.
- * Ultra is for strong graphics cards, and only ever the player's choice: no device starts on it.
+ * Ultra is for strong graphics cards: no device starts on it, and an automatic preset only reaches it where the
+ * browser times the card and there is clear room (autoPreset.ts).
  */
 export const GRAPHICS_PRESETS = ['low', 'medium', 'high', 'ultra'] as const;
 export type GraphicsPreset = typeof GRAPHICS_PRESETS[number];
@@ -122,8 +123,8 @@ export function heldAt30(before: number, after: number) {
   return at30(before) && at30(after);
 }
 
-/** Seconds of frame rates frameRateVerdict looks at, at most: keep this many. */
-export const FRAME_RATE_SECONDS = 20;
+/** Seconds of frame rates frameRateVerdict looks at, at most. */
+const FRAME_RATE_SECONDS = 20;
 
 /**
  * Whether an automatic graphics preset should step down, from the frame rates of the last

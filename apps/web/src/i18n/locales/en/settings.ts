@@ -120,10 +120,11 @@ export const settings = {
   graphics: {
     quality: 'Graphics quality',
     presets: { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra', custom: 'Custom' },
-    qualityAuto: 'Chosen for this device. It is lowered automatically if the game runs slowly, until you choose one.',
+    qualityAuto: 'Chosen for this device. It changes automatically with how smoothly the game runs, until you choose one.',
     qualityNote: 'Sets the options below. Lower is faster and saves battery. Ultra needs a strong graphics card.',
     heldAt30: (preset: string) => `Graphics quality back to ${preset}: this device is limiting the frame rate to 30`,
     lowered: (preset: string) => `Graphics quality lowered to ${preset} for a smoother frame rate`,
+    raised: (preset: string) => `Graphics quality raised to ${preset}: this device has room for it`,
     radioVideo: 'Radio screen video',
     radioVideoNote: 'Sharpness and frame rate of the camera video on the radio\'s screen.',
     scenery: 'Scenery',

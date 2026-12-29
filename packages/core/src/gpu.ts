@@ -1,7 +1,7 @@
 // What the graphics chip's name says about its speed, for the first guess at the graphics
 // preset (web platform/device.ts) when the browser does not tell the memory (only Chromium
 // does, and only over HTTPS). A hint only: the game still lowers an automatic preset when it
-// runs slowly.
+// runs slowly, and raises it where there is room.
 
 /**
  * Phone and tablet chips too slow for the Medium scenery: PowerVR (budget phones), older and

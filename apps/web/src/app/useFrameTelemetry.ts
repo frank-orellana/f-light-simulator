@@ -1,12 +1,14 @@
-// Frame-rate telemetry reporting and automatic graphics preset lowering (extracted from App.vue).
+// Frame-rate telemetry reporting, and the automatic graphics preset: lowered when the game is slow, raised when there is room.
 import type { Ref } from 'vue';
+import { presetBack, raisedPreset, raiseFailed, RAISE_SECONDS, withFailed, type FrameWork, type PresetTrials } from '@f-light/core/autoPreset';
 import type { Profile } from '@f-light/core/profile';
 import type { FlightSession } from '@f-light/core/session';
-import { FRAME_RATE_SECONDS, frameRateVerdict, heldAt30, lowerPreset, presetOf, withPreset, type GraphicsPreset, type GraphicsSettings } from '@f-light/core/settings';
+import { frameRateVerdict, heldAt30, lowerPreset, presetOf, withPreset, type GraphicsPreset, type GraphicsSettings } from '@f-light/core/settings';
 import type { Heat } from '../platform/androidApp';
-import { deviceMemory } from '../platform/device';
+import { deviceMemory, prefersTouch } from '../platform/device';
 import { reportAsyncError } from '../platform/errors';
 import { createFrameStats } from '../platform/frameStats';
+import { loadTrials, saveTrials } from '../platform/presetTrials';
 import { browserSummary, keepReport, track } from '../platform/telemetry';
 import { createViewCosts } from '../platform/viewCosts';
 import type { Renderer } from '../render/scene';
@@ -41,9 +43,20 @@ export function useFrameTelemetry(deps: FrameTelemetryDeps) {
   let keptAt = 0; // seconds of the flight in the report last kept
   let settling = 0;
   /** The settings and frame rate before the preset was last lowered, till its effect is known. */
-  let lowered: { from: GraphicsSettings; fps: number } | undefined;
+  let lowered: { from: GraphicsSettings; fps: number; trials: PresetTrials } | undefined;
   let held = false; // the device holds the frame rate at 30: no lower preset helps
   const recentFps: number[] = [];
+  const recentWork: FrameWork[] = [];
+  /** A step up for the next flight's loading screen: in flight, the new scenery and shaders would make it stutter. */
+  let planned: { from: GraphicsPreset; to: GraphicsPreset; trials: PresetTrials } | undefined;
+  let changed = ''; // what the player is told of it, once that flight is in view
+  let trials: PresetTrials | undefined;
+  const gpu = () => deps.getRenderer()?.info().gpu ?? '';
+  const getTrials = () => trials ??= loadTrials(gpu());
+  function remember(next: PresetTrials) {
+    trials = next;
+    saveTrials(gpu(), next);
+  }
 
   const frameStats = createFrameStats(checkFrameRate);
   const viewCosts = createViewCosts();
@@ -73,12 +86,17 @@ export function useFrameTelemetry(deps: FrameTelemetryDeps) {
 
   function checkFrameRate(fps: number) {
     if (deps.previewSlug.value) return;
+    if (changed) deps.showHint(changed, 4000);
+    changed = '';
     if (settling > 0) {
       settling--;
       return;
     }
     recentFps.push(fps);
-    if (recentFps.length > FRAME_RATE_SECONDS) recentFps.shift();
+    if (recentFps.length > RAISE_SECONDS) recentFps.shift();
+    const cost = deps.getRenderer()?.cost(); // a frame's script a second is sample enough; the graphics card's is a second's average
+    if (cost) recentWork.push({ cpu: cost.cpu, gpu: cost.gpu });
+    if (recentWork.length > RAISE_SECONDS) recentWork.shift();
     const g = deps.profile.value.graphics;
     // With a frame-rate limit, slow is what the player asked for.
     if (!g.autoPreset || g.fpsLimit || deps.fading()) return;
@@ -90,17 +108,48 @@ export function useFrameTelemetry(deps: FrameTelemetryDeps) {
     lowered = undefined;
     if (before && heldAt30(before.fps, average)) {
       held = true;
+      remember(before.trials); // it was not the preset
       deps.applyGraphics(before.from).catch(reportAsyncError);
       deps.showHint(t.graphics.heldAt30(t.graphics.presets[presetOf(before.from) as GraphicsPreset]), 4000);
       return;
     }
-    if (!verdict.slow || (held && average >= 28)) return;
+    if (held && average >= 28) return;
+    if (!verdict.slow) {
+      if (!vr) planChange(g);
+      return;
+    }
     const lower = lowerPreset(g);
     // In VR, Low looks too poor to fly (Frank, 2026-12-18): Medium is the floor there.
     if (!lower || (vr && lower === 'low')) return;
-    lowered = { from: g, fps: average };
+    planned = undefined;
+    lowered = { from: g, fps: average, trials: getTrials() };
+    if (!vr) remember(withFailed(getTrials(), presetOf(g) as GraphicsPreset)); // VR has its own preset, and draws two eyes
     deps.applyGraphics(withPreset(g, lower, true)).catch(reportAsyncError);
     deps.showHint(t.graphics.lowered(t.graphics.presets[lower]), 4000);
+  }
+
+  /** Not too slow to fly, so any change waits for the next flight: room for the next preset, or a raised one that does not keep up. */
+  function planChange(g: GraphicsSettings) {
+    const from = presetOf(g);
+    if (from === 'custom') return;
+    if (raiseFailed(g, recentFps, getTrials())) remember(withFailed(getTrials(), from));
+    if (recentFps.length < RAISE_SECONDS) return;
+    const raised = raisedPreset(g, recentFps, recentWork, getTrials(), window.devicePixelRatio || 1);
+    planned = raised && { from, to: raised.preset, trials: raised.trials };
+  }
+
+  /** What earlier flights showed of the preset, applied behind this one's loading screen (with a renderer up). Whether it changed. */
+  async function applyPlanned(): Promise<boolean> {
+    const g = deps.profile.value.graphics, plan = planned;
+    planned = undefined;
+    if (!g.autoPreset || g.fpsLimit || deps.getVr()) return false;
+    const back = presetBack(g, getTrials()); // also from a visit that ended before another flight
+    const to = back ?? (plan?.from === presetOf(g) ? plan.to : undefined);
+    if (!to) return false;
+    if (plan && !back) remember(plan.trials);
+    changed = (back ? t.graphics.lowered : t.graphics.raised)(t.graphics.presets[to]);
+    await deps.applyGraphics(withPreset(g, to, true, prefersTouch()));
+    return true;
   }
 
   // Registered before telemetry's own listener (setTelemetryEnabled, after the profile loads),
@@ -109,13 +158,8 @@ export function useFrameTelemetry(deps: FrameTelemetryDeps) {
   document.addEventListener('visibilitychange', onVisibility);
 
   function resetSettling(seconds: number, clearRecent = true) {
-    if (clearRecent) recentFps.length = 0;
+    if (clearRecent) recentFps.length = recentWork.length = 0;
     settling = seconds;
-  }
-
-  function clearLowered() {
-    lowered = undefined;
-    held = false;
   }
 
   function maybeKeepReport() {
@@ -129,7 +173,7 @@ export function useFrameTelemetry(deps: FrameTelemetryDeps) {
     reportFrames,
     onVisibility,
     resetSettling,
-    clearLowered,
+    applyPlanned,
     maybeKeepReport,
   };
 }

@@ -96,9 +96,13 @@ Every view drawn is a camera pass, and the radio screen is a second one, so scen
 - **Before adding detail:** textures packed as they load (`render/packPhoto.ts`), level of detail, and a view distance
   with fog to hide the cut.
 - **Presets:** anything that trades looks for speed joins `PRESETS` in core `settings.ts`
-  (low, medium, high). The first visit guesses from the device (`platform/device.ts`); an
+  (low, medium, high, ultra). The first visit guesses from the device (`platform/device.ts`); an
   automatic preset steps down when the game averages under 40 fps for 20 s, sooner when far
-  too slow (core `frameRateVerdict`, called from `App.vue`).
+  too slow (core `frameRateVerdict`, called from `app/useFrameTelemetry.ts`). It steps up when a
+  minute of flight held a steady rate with clear room (core `autoPreset.ts` has the rule and its
+  numbers), one preset at a time and only as the next flight loads, never in flight. A preset that
+  failed is remembered on the device for the release (`platform/presetTrials.ts`, localStorage
+  `f-light.presetTrials`; remove it to try again). Not in VR, with a frame-rate limit, or once the player chose.
 - **Measured:** `pnpm bench` checks draw calls, triangles and texture memory against a baseline,
   compares commits and runs on phones and headsets (PERFORMANCE.md); `performance` telemetry
   events report the frame rate per device and preset, from the Android app with how hot the phone got.

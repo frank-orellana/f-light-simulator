@@ -799,7 +799,10 @@ async function startFlight(choice: FlightChoice, latest: () => boolean) {
   save();
   await graphicsBack;
   if (!renderer && !startRendering()) return; // tapped before the menu's aircraft was in
+  const newPreset = await applyPlanned();
   await useMap(choice.map, choice.mode === 'race' ? choice.track : undefined);
+  // The renderer takes the new preset's scenery with its next frame: still under the loading screen.
+  if (newPreset) await new Promise((drawn) => requestAnimationFrame(() => setTimeout(drawn)));
   if (!latest()) return;
   // Its place could not be loaded, or it is gone: said, instead of a free flight somewhere else.
   const course = choice.mode === 'race' ? findTrack(choice.track ?? '') : choice.mode === 'mission' ? findMission(choice.track ?? '') : undefined;
@@ -1179,9 +1182,10 @@ function frame(elapsed: number) {
 // flying the report so far is kept (telemetry keepReport), for a page that dies. An
 // automatic graphics preset steps down when the last 20 s averaged under SLOW_FPS, or sooner
 // when far too slow to fly (a budget phone that started a preset too high): core
-// frameRateVerdict, whose checks one slow second (the scenery's build) can't pass.
+// frameRateVerdict, whose checks one slow second (the scenery's build) can't pass. It steps up
+// where a minute of flight showed room (core autoPreset.ts), when the next flight loads.
 const {
-  frameStats, viewCosts, recentFps, reportFrames, onVisibility, resetSettling, maybeKeepReport,
+  frameStats, viewCosts, recentFps, reportFrames, onVisibility, resetSettling, applyPlanned, maybeKeepReport,
 } = useFrameTelemetry({
   profile, session, previewSlug, previewTelemetry,
   getRenderer: () => renderer,

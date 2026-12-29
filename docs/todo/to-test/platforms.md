@@ -107,6 +107,10 @@ then open http://localhost:5173 on the phone (localhost counts as secure). Lock 
    site's data, reload, fly: lowered within about 10 to 15 s if it runs under 15 fps.
 4. A fast computer or the S25 Ultra: clear the site's data, fly 2 minutes, including the first
    seconds while the scenery builds: the preset stays (no hint). Fails if one hitch lowers it.
+5. Then open the menu and start a new flight (Fly, not Resume): "Graphics quality raised to High: this device has room for
+   it" shows as it begins, and the flight does not stutter more than the first. If High is too slow there (under 54 fps
+   of 60, or 72 of 120, for 30 s), the flight after that is back on Medium with the hint, and stays there. To start over:
+   clear the site's data. Not tried on a phone yet.
 
 ## 10. Chrome 160: the game starts, with its shadows (for Frank)
 

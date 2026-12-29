@@ -351,6 +351,10 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **Where trees stand is one rule for every place** (Frank, 2026-12-24), in the geodata builder and so in
   what is streamed: no hand-made exceptions for a street or a city. What the map says decides (geodata
   `treeClearings.ts`, core `treeBlocker`). Changing the rule raises `WORLD_TREE_RULES`, and old tiles are made again.
+- **The automatic preset also goes up, to High or even Ultra** (Frank, 2026-12-29), where measuring the room is cheap and the
+  player has not chosen a quality. It must never swing between two, nor make a flight stutter: the change waits for the next
+  flight's loading screen, and one that failed is not tried again on that device until the next release. Frame rate comes
+  first: a faster screen keeps at least 60 % of its rate (72 of 120 fps). Rule: ARCHITECTURE.md, Performance, Presets.
 - **Vegetation by distance, one forest for all.** Presets only move the detail rings and thin
   the far forest; every tree is solid, and near trees are drawn on every device (TREES.md).
 

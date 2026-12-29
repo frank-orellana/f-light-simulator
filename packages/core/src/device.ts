@@ -32,7 +32,8 @@ export interface DeviceHints {
 
 /**
  * A first guess at the graphics preset, before anything is measured. Device details only
- * hint at speed, so the game also lowers an automatic preset when it runs slowly (App.vue).
+ * hint at speed, so the game also lowers an automatic preset when it runs slowly, and
+ * raises it where there is room (web app/useFrameTelemetry.ts).
  * Phones with few cores or little memory get low, those with a strong graphics chip high, other phones medium, headsets high from a
  * Quest 3's chip up (84 fps on High in its flat browser) and medium below (Quest 2), computers
  * high, but medium for computers with few cores or little memory (weak laptops, often with sharp
