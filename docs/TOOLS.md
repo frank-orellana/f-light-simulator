@@ -412,7 +412,9 @@ tabs before it starts; a script of your own lists them first:
 `adb -s SERIAL forward tcp:9333 localabstract:chrome_devtools_remote`, then `curl 127.0.0.1:9333/json/list` and
 `curl 127.0.0.1:9333/json/close/ID`, and `adb -s SERIAL forward --remove tcp:9333`. On the Blackview, the kPad
 and the S21 you may close old tabs too. Measure the S21 at 120 fps, never at 60, which hides what got slower: its
-Chrome is held at 60, our app is not (docs/PERFORMANCE.md, "Measure the S21 Ultra at 120 fps").
+Chrome is held at 60, our app is not (docs/PERFORMANCE.md, "Measure the S21 Ultra at 120 fps"). A phone that `adb devices`
+misses though it is plugged in: `adb kill-server`, then `adb start-server`. It drops devices joined over the network (the
+Quest: `adb connect` again) and stops what others run on a phone, so ask first; a phone may want its prompt accepted again.
 
 ### Check the next Chrome (Beta)
 Chrome can refuse shaders that the Chrome before it took: from 160 on, it did so to every one of ours with shadows. So run
