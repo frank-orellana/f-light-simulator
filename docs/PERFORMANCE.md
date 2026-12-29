@@ -316,6 +316,12 @@ How to compare on a device:
   allow an address, then other builds can be served at the same one (`adb reverse`). The bench's scenes (`show`, `run`) put the flat camera
   back even in a VR session, so they do not measure VR. GPU time in VR: the headset's log (`VrApi`, `App=`).
   Look at both eyes with `adb exec-out screencap -p`.
+- **Two builds in VR on the Quest**, by a script over `connectOverCDP`, before, after, after, before, 40 s each: serve each build at the headset's
+  `localhost:5173` (`adb reverse tcp:5173 tcp:PORT`), an address its browser already lets into VR; a new one asks the wearer. Before the page loads, keep
+  its saves in memory (`Storage.prototype`) and put a profile there with `vrGuideSeen: true`, `showWelcome: false` and a fixed preset: otherwise the
+  remotes' guide covers the view and is what you measure. A real click (Playwright's `page.click`) on `.immersive` enters VR; wait 20 s, then read `App=`, `FPS=` and
+  `Temp=` from `logcat -s VrApi`, and time the callbacks of `XRSession.requestAnimationFrame` for the script. Count draws in a pass of its own.
+  Afterwards end the session, close the tab and link 5173 back. Repeats to 0.05 ms of GPU and 0.1 ms of script (Ground view, 28 December).
 - **Measure the S21 Ultra at 120 fps, in the dev app.** At 60 every build that manages 60 looks the same, and a loss from 110
   to 70 goes unseen: a result of 60 there says nothing, nor do the ones marked "(cap)" or near 60 below. Its Chrome gives a
   page 60 even with the screen at 120 Hz (Chrome 159, 2026-12-28); our app asks for the screen's fastest mode and
