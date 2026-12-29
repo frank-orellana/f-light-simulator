@@ -17,6 +17,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import type { Node } from '@babylonjs/core/node';
 import type { WebXRCamera } from '@babylonjs/core/XR/webXRCamera';
 import type { WebXRSessionManager } from '@babylonjs/core/XR/webXRSessionManager';
 import type { WebXRInput } from '@babylonjs/core/XR/webXRInput';
@@ -50,10 +51,13 @@ import { createWorldAeroways } from './worldAeroways';
 import { createAirfieldAids, type AirfieldAids } from './airfieldAids';
 import { createPreviewMarkers } from './previewMarkers';
 import { createDistanceRings, ringsAsked } from '../dev/distanceRings';
+import { focusAsked, treeCover } from '../dev/treeSet';
 import { createRadioScreen, type RadioOnPage } from './radioScreen';
 import { VR_FOVEATION } from './xr';
 import { VR_NEAR, createXrPanels, type VrPanelsFrame, type XrPanels } from './xrPanels';
 import { buildCabin, type Cabin } from './cabin';
+import { createCockpitCover, type Hidden } from './cockpitCover';
+import { createTreeFocus, type Curve } from './treeFocus';
 import { drawInOwnDepth, drawOwnParts } from './ownDepth';
 import { isMovingPart, moveParts, PROP_DISC, type MovingModel } from './movingParts';
 import { mergeStillParts } from './stillParts';
@@ -455,12 +459,17 @@ export function startRenderer(
     drawOwnParts(scene, ownDepth(look) ? plane.getChildMeshes() : []);
     loadModel(look.model, load).catch(reportAsyncError);
     shadowCasters = undefined;
+    cover?.changed();
   }
 
   const ghost = createGhost(scene, plane, (mesh) => mesh.name === PROP_DISC);
 
   /** The aircraft's meshes seen from outside: what casts its shadow. Undefined when changed. */
   let shadowCasters: AbstractMesh[] | undefined;
+  /** Which trees are models in flight, and which of them the cockpit hides. */
+  const treeFocus = createTreeFocus(focusAsked());
+  let cover: ReturnType<typeof createCockpitCover> | undefined;
+  function moves(node: Node | null): boolean { return !!node && node !== plane && (isMovingPart(node.name) || moves(node.parent)); }
   const castsShadow = (mesh: AbstractMesh) =>
     mesh.layerMask !== COCKPIT_LAYER && mesh.name !== PROP_DISC;
 
@@ -532,6 +541,7 @@ export function startRenderer(
     low?.dispose();
     low = undefined;
     shadowCasters = undefined;
+    cover?.changed();
   }
 
   /**
@@ -884,7 +894,14 @@ export function startRenderer(
       airfieldAids?.update(eye, dt, sockWind());
       previewMarkers?.update(eye);
       rings?.update(eye, vr ?? main.camera);
-      field?.update(eye, plane.position, vr ?? main.camera);
+      let curve: Curve | undefined, hidden: Hidden | undefined;
+      if (field?.modelTrees && !vr) {
+        curve = treeFocus.update(dt, view, main.camera, plane, raceGround(eye.x, eye.z));
+        const aboard = view === 'cockpit' && treeCover();
+        if (aboard) hidden = (cover ??= createCockpitCover(scene, plane, (mesh) => mesh.name === PROP_DISC || moves(mesh))).update(dt, main.camera);
+        else cover?.changed();
+      }
+      field?.update(eye, plane.position, vr ?? main.camera, curve, hidden);
     }
     builds.run(covered);
     const sceneryEnd = performance.now();
@@ -1090,6 +1107,7 @@ export function startRenderer(
       ghost.dispose();
       previewMarkers?.dispose();
       rings?.dispose();
+      cover?.dispose();
       airfieldAids?.dispose();
       worldTrees.dispose();
       worldBuildings.dispose();

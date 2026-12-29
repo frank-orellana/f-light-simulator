@@ -5,8 +5,9 @@ import { test } from 'node:test';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera.js';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
-import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { Scene } from '@babylonjs/core/scene.js';
 
 // The game's own imports leave Babylon's .js out, which Vite adds and Node does not.
@@ -95,6 +96,69 @@ test('turning the camera moves the hand-over little by little', () => {
   }
 });
 
+test('with a shape, the models are those its smallest copies hold, within reach', () => {
+  const places = wood(12000, 1400), search = new NearestPlaces(places, 64), from = [30, 60, -20];
+  for (const [turn, fill, bend] of [[0, 150, 6], [2, 40, 1.2], [-1, 450, 20], [0.7, 900, 3]]) {
+    const curve = Float32Array.of(Math.sin(turn), Math.cos(turn), fill, bend), sight = facing(turn);
+    const hidden = (id: number) => id % 5 === 0;
+    // Every tree measured, as the shader does.
+    const far = Array.from({ length: 12000 }, (_, i) => {
+      const [dx, dy, dz] = [0, 1, 2].map((k) => places[3 * i + k] - from[k]), along = dx * Math.sin(turn) + dz * Math.cos(turn), side = dx * Math.cos(turn) - dz * Math.sin(turn);
+      const out = Math.max(Math.abs(side) * Math.cos(0.9) - along * Math.sin(0.9), Math.abs(dy + 8) * Math.cos(0.5) - along * Math.sin(0.5)) - 8;
+      const cost = (along - fill + Math.hypot(along - fill, Math.sqrt(bend) * side)) / 2 + 6 * Math.max(out, 0);
+      return { i, cost: Math.hypot(dx, dy, dz) < 500 && !hidden(i) ? cost : Infinity };
+    }).sort((a, b) => a.cost - b.cost);
+    const n = search.search(from[0], from[1], from[2], 64, 500, sight, curve, hidden);
+    assert.equal(n, 64);
+    assert.ok(Math.abs(search.radius - far[64].cost) < 1e-2, `${search.radius} m, ${far[64].cost} m`);
+    const found = new Set(search.found.subarray(0, n));
+    for (const { i, cost } of far.slice(0, 64)) assert.ok(found.has(i) || cost > search.radius - 1e-2);
+  }
+  const few = search.search(5000, 60, 0, 64, 500, ahead, Float32Array.of(0, 1, 100, 4));
+  assert.deepEqual([few, search.radius], [0, 0], 'none within reach');
+});
+
+const { createTreeFocus, FOCUS } = await import('../src/render/treeFocus.ts');
+const { CoverGrid } = await import('../src/render/coverGrid.ts');
+
+test('the shape lies where the eyes are: ahead in straight flight, into the turn and nearer in a banked one', () => {
+  const scene = new Scene(new NullEngine()), camera = new FreeCamera('camera', new Vector3(0, 50, 0), scene), plane = new TransformNode('plane', scene);
+  camera.fov = 1.2;
+  /** 3 s of flight at `rate` rad/s to the right, banked, looking down by 0.2 rad: the last shape. */
+  function fly(view: 'cockpit' | 'chase', rate: number, bank: number) {
+    const focus = createTreeFocus();
+    let curve, yaw = 0;
+    for (let t = 0; t < 180; t++) {
+      yaw = rate * t / 60;
+      plane.rotationQuaternion = Quaternion.RotationYawPitchRoll(yaw, 0, -bank);
+      camera.rotationQuaternion = Quaternion.RotationYawPitchRoll(yaw, 0.2, 0);
+      camera.computeWorldMatrix();
+      curve = focus.update(1 / 60, view, camera, plane, 0);
+    }
+    const [x, z, from] = curve!;
+    return { turned: Math.atan2(x, z) - yaw, focal: from / FOCUS[view]!.fill };
+  }
+  const far = 50 / Math.tan(0.2), straight = fly('cockpit', 0, 0), right = fly('cockpit', 0.2, 0.6), left = fly('cockpit', -0.2, 0.6), behind = fly('chase', 0.2, 0.6);
+  assert.ok(Math.abs(straight.turned) < 1e-3 && Math.abs(straight.focal - far) < 1);
+  assert.ok(Math.abs(right.turned - 0.5) < 0.01, `${right.turned} rad: where it points in 2.5 s`);
+  assert.ok(Math.abs(left.turned + 0.5) < 0.01);
+  assert.ok(right.focal < 0.6 * far && Math.abs(right.focal - left.focal) < 1);
+  assert.ok(Math.abs(behind.turned - 0.4) < 0.01 && Math.abs(behind.focal - far) < 1, 'the camera behind keeps its distance');
+  assert.equal(createTreeFocus().update(1 / 60, 'ground', camera, plane, 0), undefined);
+  assert.equal(createTreeFocus(null).update(1 / 60, 'chase', camera, plane, 0), undefined);
+});
+
+test('a tree is hidden only when all of it is behind what covers the view', () => {
+  const grid = new CoverGrid(40, 20);
+  grid.set((at) => at % 40 >= 10 && at % 40 < 30 && at < 40 * 12); // its lower part, 10 squares from each side
+  assert.ok(grid.hides(0, -0.5, 0.1, 0.1));
+  assert.ok(grid.hides(-0.4, -0.5, 0.04, 0.1), 'up to a square from its edge');
+  assert.ok(!grid.hides(-0.47, -0.5, 0.04, 0.1), 'not on it');
+  assert.ok(!grid.hides(0, 0.2, 0.1, 0.2), 'its top shows');
+  assert.ok(grid.hides(0, -0.95, 0.1, 0.2), 'the rest of it is out of the picture');
+  assert.ok(!grid.hides(0, -1.5, 0.1, 0.2), 'all of it is: not for this to say');
+});
+
 test('the nearest trees are drawn by count, sent to the graphics card only when they change', () => {
   const scene = new Scene(new NullEngine()), kinds = [0, 1].map((k) => {
     const mesh = MeshBuilder.CreateBox(`tree${k}`, {}, scene);
@@ -113,7 +177,7 @@ test('the nearest trees are drawn by count, sent to the graphics card only when 
     const send = mesh.thinInstanceBufferUpdated.bind(mesh);
     mesh.thinInstanceBufferUpdated = (kind) => { sent++; send(kind); };
   }
-  for (let i = 0; i < 400; i++) trees.add(treeAt(i).matrix);
+  for (let i = 0; i < 400; i++) trees.add(treeAt(i).matrix, i % 2);
   trees.build();
   const drawn = () => kinds.reduce((sum, [mesh]) => sum + (mesh.isVisible ? mesh.thinInstanceCount : 0), 0);
 

@@ -2,6 +2,8 @@
 // ?tree_set=<set>, or "Trees" in the 3D preview; without it, the game's own. A set is a folder of ../data/trees
 // with the pictures, the near models and the trees.json that vegetation.ts loads: `pnpm tree-set` makes one
 // from any models (docs/TREES.md, "Tree sets").
+import type { Focus } from '../render/treeFocus';
+
 const asked = (name: string) => (import.meta.env.DEV || import.meta.env.MODE === 'bench' ? new URLSearchParams(location.search).get(name) : null);
 
 export const GAME_TREES = 'game';
@@ -27,5 +29,20 @@ export function treeMargin(): number | undefined {
 /** ?tree_reach=N: how far from the camera a tree can be a model at most, m. */
 export function treeReach(): number | undefined {
   const far = asked('tree_reach');
-  return far === null || !/^\d{1,3}$/.test(far) ? undefined : Number(far);
+  return far === null || !/^\d{1,4}$/.test(far) ? undefined : Number(far);
 }
+/**
+ * The shape the models fill in flight (render/treeFocus.ts) with other numbers, for every view: ?tree_lead=2.5 s, ?tree_closer=100 %,
+ * ?tree_width=100 m, ?tree_fill=75 %, ?tree_edge=5 %, ?tree_far=1000 m. ?tree_shape=off: null, the nearest trees in view instead.
+ */
+export function focusAsked(): Partial<Focus> | null {
+  if (asked('tree_shape') === 'off') return null;
+  const focus: Partial<Focus> = {};
+  for (const [key, part] of [['lead', 1], ['closer', 100], ['width', 1], ['fill', 100], ['edge', 100], ['far', 1]] as const) {
+    const value = asked(`tree_${key}`);
+    if (value !== null && /^\d{1,4}(\.\d+)?$/.test(value)) focus[key] = Number(value) / part;
+  }
+  return focus;
+}
+/** ?tree_cover=off: trees the cockpit hides take their share of the models too. */
+export const treeCover = () => asked('tree_cover') !== 'off';

@@ -799,7 +799,7 @@ const LEVELS: Record<SceneryDetail, { near: number; billboards: number; quads: n
 /** How many of the nearest trees are models, in a set that has them (nearestTrees.ts). */
 const NEAREST: Record<SceneryDetail, number> = { low: 16, medium: 32, high: 64, ultra: 120 };
 /** Past this from the camera or the aircraft no tree is a model, m; nor where the billboards give way to impostors, which it does not hide. */
-const NEAREST_REACH = 300;
+const NEAREST_REACH = 500;
 /** A set to compare (dev/treeSet.ts) has models for the nearest few only, and a roof, with which 3 billboards look like 6. */
 const levelsOf = (scenery: SceneryDetail) => ({ ...LEVELS[scenery], nearest: 0, ...(treeSet() !== GAME_TREES && { near: 0, quads: 3, core: false, nearest: treesNear() ?? NEAREST[scenery] }) });
 const BAND = 0.15;
@@ -1125,7 +1125,7 @@ function planter(
       const { matrix, nearOnly, kind, looks } = treeAt(i), tiles = nearOnly ? near : far;
       for (const { sources } of levels) for (const source of sources[kind]) tiles.get(source)!.add(x, z, matrix, ...looks);
       close?.add(x, z, kind, matrix, ...looks);
-      nearest?.add(matrix);
+      nearest?.add(matrix, kind);
       casters[kind].add(x, z, matrix, looks[0]);
     },
     /** Makes the tiles one at a time, yielding each mesh. Left halfway, the materials go too. */
