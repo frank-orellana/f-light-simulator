@@ -86,6 +86,8 @@ Left for later:
 - [ ] **A few sky-coloured dots in the far hills in FPV on the ground** (1228-NEARD, seen again 2026-12-28): with FPV's
       near plane at 0.01 m, landed or crashed, there is less than one step of depth between ridges 8 and 9 km away.
       A nearer part drawn in a depth range of its own (`ownDepth.ts`, as the RC cockpit has) would allow 0.05 m there.
+- [ ] **A lighter wedge in the sky at Zurich** (lszh, seen 2026-12-28): free camera at (6000, 400, -4000), looking level
+      due south. Not the distant mountains: it is there on Medium too, which draws none. Cause unknown, nothing else tried.
 - [ ] **Bug reports from inside the game** (ARCHITECTURE.md, Bug reports; in dev since 2026-12-26):
       - [ ] In VR: an entry on the VR menu, with the headset's picture. The tab is not seen there.
       - [ ] Safari: it may refuse the picture of the page; then the report has the 3D view alone. Untried.
