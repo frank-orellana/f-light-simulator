@@ -38,6 +38,8 @@ const DC_BBOX = { south: 38.79, north: 38.996, west: -77.12, east: -76.909 };
 const CH_BBOX = { south: 47.25, north: 47.55, west: 8.3, east: 8.8 };
 /** The Grand Canyon round its village: the basemap's flight has the walls in black shadow. */
 const GRAND_CANYON_BBOX = { south: 35.93, north: 36.25, west: -112.32, east: -111.85 };
+/** Monument Valley: of the years flown, the one with the least shadow on the buttes. */
+const MONUMENT_VALLEY_BBOX = { south: 36.85, north: 37.15, west: -110.3, east: -109.9 };
 const US_BBOXES = [
   { south: 24.3, north: 49.5, west: -125.0, east: -66.8 },   // CONUS
   { south: 51.0, north: 71.5, west: -179.2, east: -129.9 },  // Alaska
@@ -105,6 +107,8 @@ function imagerySourcesForTile(db: DatabaseSync, tile: TileKey): WorldImagerySou
       ids = ['ch-swissimage', 'world-eox-s2cloudless'];
     } else if (tile.z >= 12 && intersects(b, GRAND_CANYON_BBOX)) {
       ids = ['us-az-naip-2019', 'us-naip', 'world-eox-s2cloudless'];
+    } else if (tile.z >= 12 && intersects(b, MONUMENT_VALLEY_BBOX)) {
+      ids = ['us-ut-naip-2011', 'us-naip', 'world-eox-s2cloudless'];
     } else if (US_BBOXES.some((u) => intersects(b, u))) {
       ids = ['us-naip', 'world-eox-s2cloudless'];
     } else {
