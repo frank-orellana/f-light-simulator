@@ -36,6 +36,8 @@ In one session, in this order. Details: [platforms.md](platforms.md), "Quest 3 i
       New there on 28 December: the Potomac is greener and browner with uneven patches (the sea stays blue), the Arlington bridge's road is level, and the Lincoln Memorial has its inner columns and chambers. Is the river's colour right?
       Also new: the Capitol, the White House and the World War II Memorial, made by hand. The laptop needs its scenery built again first
       ([maps.md](maps.md), "The other copies of the repo"). The White House still has its East Wing, taken down in October 2025: keep it, or take it out?
+- [ ] The distant mountains (High and Ultra, 2026-12-29): Zurich looking south to the Alps, El Salvador's volcanoes, Lake Tahoe. Are their
+      height, haze and foot right, and does anything seem to float? In VR nobody has looked yet ([TERRAIN.md](../TERRAIN.md)).
 - [ ] "How to fly" for the other four kinds of aircraft (built 2026-12-23): full-size airplane, both helicopters, drone.
       The helicopters (2026-12-28): held still first, the drawn rotor disc leans with the cyclic, then it flies. Is the lean clear enough?
 - [ ] The kart circuit's drone race (Town airfield, 24 gates on two levels).
