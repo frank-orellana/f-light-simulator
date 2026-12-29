@@ -5,6 +5,9 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 Known issues, to deal with later:
 - [ ] A position that is infinite hangs the game: the loops of `cellAt` in `packages/core/src/trees.ts` never end (`Infinity++` stays
       Infinity). Nothing is known to produce one; found by reading, while testing `heightAt` (2026-12-28).
+- [ ] After a lost graphics context (a phone that slept, a driver that restarted) the ground is gone: only runways and a few trees are
+      drawn, with GL errors (`getQueryParameter`, `bindBuffer`, "Insufficient buffer size"). Seen over Logan on 2026-12-29 by losing it
+      on purpose (`WEBGL_lose_context`), with and without packed photos.
 - [ ] Chrome 160 on a real phone (for everyone from 2027-01-05), in the browser and the Android app (its WebView): does
       the game start and are the shadows there? Fixed and tried in Linux only (DECISIONS.md, "No shader function takes an array").
       Frank has it on two devices since 2026-12-28: [steps](to-test/platforms.md), 10.
@@ -33,7 +36,6 @@ Known issues, to deal with later:
         heat. The trees drawn near to far? Try without `setRenderingOrder` (`scene.ts`).
       - [ ] Texture memory: 150 MB on Low, 280 on High. A map's own photos are packed as they load
         (PERFORMANCE.md, Ground photos). Left: the world's windows and base picture, painted as one flies, and the trees' pictures.
-            - [ ] Measure the packing of photos on a phone and the Quest: the longest frame as a map loads, and the memory.
       - [ ] Garbage: about 70-110 KB a frame on High standing still, 170 in flight (2026-12-25, the trees in batches; it was 90-120
         and 215). Every collection is a stutter in VR.
       - [ ] `pnpm bench` and `pnpm prof --android` in our Android app instead of Chrome, which holds a page at 60 fps on the

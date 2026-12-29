@@ -648,10 +648,24 @@ texture the photo's room first and more as the mipmaps are made, which stopped t
 about 390 MB (Logan's two 4096 px photos 171); half-size airport photos save 128 MB and changed no frame rate.
 
 **A map's own photos are packed by the GPU as they load** (`render/packPhoto.ts`): BC7 on computers, ASTC on phones and headsets, a quarter of
-the memory; elsewhere they stay as they were. The files stay JPEG. A piece of 1024 px a frame (at most 6-7 ms on an RTX 2060, waiting for it), the
-plain photo drawn until its packed one is whole. Logan, High, without the world's tiles (29 December 2026): colour textures 442 -> 298 MB,
-Logan's photos 192 -> 48. Against the photo: 47-54 dB at full size, 40-50 in the smaller copies; two screenshots differed by 0.3 of 255 on
-average, 19 at most. Not yet measured on a phone or headset (ASTC was checked with SwiftShader).
+the memory; elsewhere they stay as they were. The files stay JPEG. A piece of 256 px a frame, the plain photo drawn until its packed one is whole.
+Where the card's time can be asked, pieces grow to 1024 px while one costs under 2 ms (RTX 2060: 0.25 ms at 256 px, 1.4 at 1024, both photos in
+0.8-2 s). After a lost graphics context they are packed again. Logan, High, without the world's tiles (29 December 2026): colour textures
+442 -> 298 MB, Logan's photos 192 -> 48. Against the photo: 47-54 dB at full size, 40-50 in the smaller copies; two screenshots differed by 0.3
+of 255 on average, 27 at most.
+
+Over Logan on Medium, before and after (`bench --map kbos`; the S21 on High in the dev app):
+
+| | Texture memory downtown, MB | fps, the slowest scene | Frames over 50 ms while loading | Longest, ms | Both photos packed in |
+|---|---|---|---|---|---|
+| Quest 3 | 482 -> 334 | 83 -> 86 | 41, 37 -> 41, 40 | 644, 685 -> 660, 658 | 13 s |
+| kPad | 482 -> 334 | 48 -> 47 | 65, 63 -> 70 | 961, 936 -> 943 | 22 s |
+| S21 Ultra | 624 -> 484 | 90 -> 86 | 37, 30 -> 32, 29 | 382, 414 -> 417, 412 | 15 s |
+| HP Pavilion | 478 -> 334 | 59 -> 60 | not measured | | |
+
+The S21's work a frame was the same (22.8 -> 22.5 ms), so its frame rates differ by noise. The frames are of the first 30 s in the browser on Medium, one number a run. None of the four has `KHR_parallel_shader_compile` or the timer: the shader stops one
+frame, 48-67 ms on the S21, 16 on the kPad, under 8 on the Quest, among longer ones of the loading itself; their pieces stay at 256 px.
+`loaded` in the benchmark's results waits for the packing (Quest 16 -> 19 s, Pavilion 15 -> 21); the player does not.
 
 - **Why not KTX2 files:** Logan's `near.jpg` is 1.6 MB; as KTX2 about 19 MB in UASTC, 14 with rate-distortion optimisation, 3.5 in ETC1S,
   which keeps less detail (reckoned from a 1024 px square of it, `ktx2-encoder` 0.6.0). It also needs a transcoder on the device.

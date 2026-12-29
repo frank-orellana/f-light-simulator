@@ -108,7 +108,11 @@ void main() {
   block = bits;
 }`;
 
-interface Packer { program: WebGLProgram; format: number; at: WebGLUniformLocation | null; level: WebGLUniformLocation | null; ready?: boolean }
+/** side: a piece's, in blocks; most: the largest it may still become; over: how many in a row cost too much. asked: the card's own time for one, on its way. */
+interface Packer {
+  program: WebGLProgram; format: number; at: WebGLUniformLocation | null; level: WebGLUniformLocation | null; ready?: boolean;
+  side: number; most: number; over?: number; asked?: { query: WebGLQuery; side: number };
+}
 /** A context that was lost comes back as the same object, with nothing in it: its packer goes then. */
 const packers = new WeakMap<WebGL2RenderingContext, Packer | null>();
 
@@ -128,7 +132,7 @@ function packerOf(gl: WebGL2RenderingContext): Packer | null {
       gl.attachShader(program, shader);
     }
     gl.linkProgram(program);
-    packer = { program, format, at: null, level: null };
+    packer = { program, format, at: null, level: null, side: FIRST, most: MOST };
   }
   packers.set(gl, packer);
   return packer;
@@ -150,8 +154,39 @@ function compiled(gl: WebGL2RenderingContext, packer: Packer): boolean {
   return packer.ready = true;
 }
 
-/** Side of a piece, in blocks: 1024 px, 3 ms on a GeForce RTX 2060. */
-const PIECE = 256;
+/**
+ * Sides of a piece, in blocks of 4 px: the first one, and the least and the most that the card's time may make of it.
+ * Without a timer all are like the first.
+ */
+const FIRST = 64, LEAST = 32, MOST = 256;
+/** What a piece may cost the card, in ns. On a GeForce RTX 2060 the first takes 0.25 ms, the largest 1.4. */
+const BUDGET = 2e6;
+
+/** Has the card time a piece, where it can and no other time is being taken; returns what ends it. */
+function timed(gl: WebGL2RenderingContext, packer: Packer, blocks: number): (() => void) | undefined {
+  const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  if (!timer) return undefined;
+  const { asked } = packer;
+  if (asked) {
+    if (!gl.getQueryParameter(asked.query, gl.QUERY_RESULT_AVAILABLE)) return undefined;
+    const ns = gl.getQueryParameter(asked.query, gl.QUERY_RESULT) as number;
+    gl.deleteQuery(asked.query);
+    packer.asked = undefined;
+    if (ns > 0 && asked.side === packer.side && !gl.getParameter(timer.GPU_DISJOINT_EXT)) {
+      packer.over = ns > BUDGET ? (packer.over ?? 0) + 1 : 0;
+      // Four in a row: one in ten or so waits for something else. And never as large again.
+      if (packer.over > 3) {
+        packer.most = packer.side = Math.max(LEAST, packer.side / 2);
+        packer.over = 0;
+      } else if (ns * 2 <= BUDGET) packer.side = Math.min(packer.most, packer.side * 2);
+    }
+  }
+  if (blocks < packer.side ** 2 || gl.getQuery(timer.TIME_ELAPSED_EXT, gl.CURRENT_QUERY)) return undefined;
+  const query = gl.createQuery();
+  gl.beginQuery(timer.TIME_ELAPSED_EXT, query);
+  packer.asked = { query, side: packer.side };
+  return () => gl.endQuery(timer.TIME_ELAPSED_EXT);
+}
 
 /**
  * Packs an opaque RGBA8 texture and its smaller copies, a piece at each next(); true from one that did.
@@ -170,19 +205,21 @@ export function* packing(gl: WebGL2RenderingContext, photo: WebGLTexture, width:
     gl.bindTexture(gl.TEXTURE_2D, packed);
     gl.texStorage2D(gl.TEXTURE_2D, levels, packer.format, width, height);
     gl.bindTexture(gl.TEXTURE_2D, blocks);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32UI, PIECE, PIECE);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32UI, MOST, MOST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, blocks, 0);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
-    gl.bufferData(gl.PIXEL_PACK_BUFFER, PIECE * PIECE * 16, gl.STREAM_COPY);
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, MOST * MOST * 16, gl.STREAM_COPY);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    let upload: (() => void) | undefined; // of the last piece: a frame later, or the card would be waited for
+    let since = 0; // blocks since the last yield: the smallest copies go together
     for (let level = 0; level < levels; level++) {
       const w = Math.max(1, width >> level), h = Math.max(1, height >> level), across = Math.ceil(w / 4), down = Math.ceil(h / 4);
-      for (let y = 0; y < down; y += PIECE) for (let x = 0; x < across; x += PIECE) {
-        const bw = Math.min(PIECE, across - x), bh = Math.min(PIECE, down - y);
+      for (let y = 0, side = packer.side; y < down; y += side, side = packer.side) for (let x = 0; x < across; x += side) {
+        const bw = Math.min(side, across - x), bh = Math.min(side, down - y), end = timed(gl, packer, bw * bh);
+        upload?.();
         for (const state of [gl.BLEND, gl.DEPTH_TEST, gl.CULL_FACE, gl.SCISSOR_TEST, gl.STENCIL_TEST]) gl.disable(state);
         gl.colorMask(true, true, true, true);
-        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
         gl.bindVertexArray(corners);
         gl.useProgram(packer.program);
         gl.uniform2i(packer.at, x, y);
@@ -195,14 +232,22 @@ export function* packing(gl: WebGL2RenderingContext, photo: WebGLTexture, width:
         gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
         gl.readPixels(0, 0, bw, bh, gl.RGBA_INTEGER, gl.UNSIGNED_INT, 0);
         gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-        gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, buffer);
-        gl.bindTexture(gl.TEXTURE_2D, packed);
-        gl.compressedTexSubImage2D(gl.TEXTURE_2D, level, x * 4, y * 4, Math.min(bw * 4, w - x * 4), Math.min(bh * 4, h - y * 4), packer.format, bw * bh * 16, 0);
-        gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
+        upload = () => {
+          gl.activeTexture(gl.TEXTURE0);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+          gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, buffer);
+          gl.bindTexture(gl.TEXTURE_2D, packed);
+          gl.compressedTexSubImage2D(gl.TEXTURE_2D, level, x * 4, y * 4, Math.min(bw * 4, w - x * 4), Math.min(bh * 4, h - y * 4), packer.format, bw * bh * 16, 0);
+          gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null);
+        };
         gl.bindVertexArray(null);
-        if (across > PIECE / 2) yield true; // all the small copies together
+        end?.();
+        if ((since += bw * bh) < side * side / 2) continue;
+        since = 0;
+        yield true;
       }
     }
+    upload?.();
     whole = true;
     return packed;
   } finally {
