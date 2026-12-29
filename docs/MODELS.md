@@ -461,7 +461,7 @@ a `mesh`. `glbPieces` (`readGlb.ts`) reads the file, `modelToJson` writes the mo
 
 ### Polishing a forest tree
 
-After a tree is converted to tapered `tube`s and `foliage` (worked out on `spreadingOakCopy`, 2026-12-29), polish
+After a tree is converted to tapered `tube`s and `foliage` (worked out on `spreadingOak`, 2026-12-29), polish
 and optimize it without changing the file format:
 
 - **Leaf atlas (512 × 512 PNG, 4 quadrants, under 120 KB):**
@@ -491,11 +491,11 @@ and optimize it without changing the file format:
     (~55–60 tris, keeping the trunk top radius thick enough to tuck limb bases inside).
 - **Prune buried interior clumps (overdraw is the main GPU cost in woods):**
   - Protect outer boundary/silhouette clumps and iteratively remove ~25–30% of the most heavily buried interior
-    clumps (boosting remaining neighbors that lost overlap by ~`+4%`). On `spreadingOakCopy` (`81 → 56` clumps),
+    clumps (boosting remaining neighbors that lost overlap by ~`+4%`). On `spreadingOak` (`81 → 56` clumps),
     side-view average overdraw dropped from **`11.4 → 8.2` cards deep** (worst spike **`46 → 25`**) while
     silhouette coverage slightly increased.
 - **Budgets and check:** target **`low <= 220` tris** (core test allows `500`) and **`ultra <= 1,200–1,500`**
-  (`spreadingOakCopy`: **`207` low / `470` medium / `758` high / `1,094` ultra**). `foliage.ts` handles
+  (`spreadingOak`: **`207` low / `470` medium / `758` high / `1,094` ultra**). `foliage.ts` handles
   non-orthogonal card jitter, balanced center offsets, cycled `crops`, in-plane roll, and folded ultra cards
   automatically across all four levels. Check all four LODs (`low`, `medium`, `high`, `ultra`) from `corner`,
   `front`, `top`, and `bottom` in the editor, then run `pnpm check`.
