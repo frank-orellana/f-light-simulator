@@ -136,8 +136,9 @@ const READOUTS_TURN = Math.atan2(0.4, 0.45), READOUTS_TILT = 0.5;
  * The radio: as in the hands, low and ahead of the player, tilted up to the eyes; its screen redrawn at most this often, ms. It holds
  * still while the head turns or leans a little (rad, m), then comes in front again; carried elsewhere, it keeps that place
  * from the player's heading.
+ * So low and flat that its antennas end below an aircraft parked before the pilot.
  */
-const RADIO_AT = { at: [0, -0.42, 0.36], tilt: 0.95, yaw: 0 } as const, RADIO_EVERY = 50;
+const RADIO_AT = { at: [0, -0.47, 0.36], tilt: 1.25, yaw: 0 } as const, RADIO_EVERY = 50;
 const RADIO_LAZY = { margin: 0.26, rest: 0.03, aim: 0 }, RADIO_LEAN = 0.15;
 /** Its size against the real one, so its screen reads easily; and what of it a remote points at, m on the model: all but the antennas, its middle this high. */
 const RADIO_SIZE = 1.25, RADIO_WIDTH = 0.19, RADIO_HEIGHT = 0.226, RADIO_MIDDLE = 0.113;
