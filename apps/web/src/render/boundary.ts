@@ -41,6 +41,7 @@ precision highp float;
 varying vec3 vWorld;
 varying vec2 vSide;
 uniform vec3 eye;
+uniform vec3 origin;
 uniform vec3 aircraft;
 uniform vec3 haze;
 uniform float height;
@@ -54,9 +55,11 @@ float grid(vec2 p, float every, float width) {
 }
 
 void main() {
-  float fade = 1.0 - smoothstep(height * 0.4, height, vWorld.y);
+  // On the map: vWorld is from the floating origin, which is where the camera is (scene.ts).
+  vec3 place = vWorld + origin;
+  float fade = 1.0 - smoothstep(height * 0.4, height, place.y);
   // The wall's own horizontal measure: whichever of x and z runs along it.
-  vec2 along = vec2(abs(vSide.x) > abs(vSide.y) ? vWorld.z : vWorld.x, vWorld.y);
+  vec2 along = vec2(abs(vSide.x) > abs(vSide.y) ? place.z : place.x, place.y);
   // Long sides of the perimeter can cross the far clip plane. Fade them into the
   // same fog as the ground before they are clipped, leaving the nearby grid intact.
   float range = distance(eye, vWorld);
@@ -93,7 +96,7 @@ export function createBoundary(scene: Scene, haze: Vector3): Boundary {
 
   const material = new ShaderMaterial('boundary', scene, { vertexSource: vertex, fragmentSource: fragment }, {
     attributes: ['position'],
-    uniforms: ['world', 'viewProjection', 'viewProjectionR', 'eye', 'aircraft', 'haze', 'height', 'near', 'fogRange'],
+    uniforms: ['world', 'viewProjection', 'viewProjectionR', 'eye', 'origin', 'aircraft', 'haze', 'height', 'near', 'fogRange'],
     needAlphaBlending: true,
   });
   material.backFaceCulling = false; // seen from inside and out
@@ -113,6 +116,7 @@ export function createBoundary(scene: Scene, haze: Vector3): Boundary {
     const effect = material.getEffect();
     const camera = scene.activeCamera, origin = scene.floatingOriginOffset;
     if (camera) effect?.setVector3('eye', camera.globalPosition.subtractToRef(origin, relative));
+    effect?.setVector3('origin', origin);
     effect?.setVector3('aircraft', aircraft.subtractToRef(origin, relative));
   });
   wall.material = material;
