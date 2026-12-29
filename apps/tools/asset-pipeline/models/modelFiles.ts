@@ -1,9 +1,11 @@
 // The glTF files of the model files (docs/MODELS.md): written by build.ts for `pnpm models`, and
 // by the model editor's server when it saves one. No Blender.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { filesOf, needsGlb, type Model, type ModelPart } from '../../../../packages/core/src/model/model.ts';
+import { DETAILS } from '../../../../packages/core/src/levels.ts';
+import { filesOf, levelsOf, needsGlb, type Model, type ModelPart } from '../../../../packages/core/src/model/model.ts';
 import type { Pieces } from '../../../../packages/core/src/model/mesh.ts';
+import { glbName } from '../../../../packages/core/src/props.ts';
 import { modelGlb } from './glb.ts';
 import { glbPieces } from './readGlb.ts';
 
@@ -32,20 +34,22 @@ export function piecesOf(model: Model, imported = IMPORTED_DIR): Pieces | undefi
 }
 
 /**
- * A model's files, in GLB_DIR, and their bytes: high for an aircraft; for maps, high and low detail, only
+ * A model's files, in GLB_DIR, and their bytes: high for an aircraft; for maps, one for each level of detail, only
  * with pieces from outside or pictures, as the game draws the others from the model file.
  */
 export function glbFiles(model: Model, surfaces = SURFACES_DIR, imported = IMPORTED_DIR): { name: string; bytes: Uint8Array }[] {
   const read = (file: string) => readFileSync(join(surfaces, file)), pieces = piecesOf(model, imported);
   return [
-    ...(model.placing && needsGlb(model) ? (['high', 'low'] as const).map((detail) => ({ name: `props/${model.id}${detail === 'low' ? '-low' : ''}.glb`, bytes: modelGlb(model, detail, read, pieces) })) : []),
+    ...(model.placing && needsGlb(model) ? levelsOf(model).map((detail) => ({ name: glbName(model.id, detail), bytes: modelGlb(model, detail, read, pieces) })) : []),
     ...(model.aircraft ? [{ name: `aircraft/${model.id}.glb`, bytes: modelGlb(model, 'high', read, pieces) }] : []),
   ];
 }
 
-/** Writes them, and returns a line about each. */
+/** Writes them, without those of levels of detail it no longer has, and returns a line about each. */
 export function writeGlbs(model: Model, dir = GLB_DIR, surfaces = SURFACES_DIR, imported = IMPORTED_DIR): string[] {
-  return glbFiles(model, surfaces, imported).map(({ name, bytes }) => {
+  const files = glbFiles(model, surfaces, imported);
+  for (const name of DETAILS.map((level) => glbName(model.id, level))) if (!files.some((f) => f.name === name)) rmSync(join(dir, name), { force: true });
+  return files.map(({ name, bytes }) => {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), bytes);
     return `MODEL ${name} bytes=${bytes.length}`;

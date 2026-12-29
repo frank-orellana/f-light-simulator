@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // The picked part's fields. It gives back what to change; the page checks and keeps it.
 import { computed } from 'vue';
+import { DETAILS, type Detail } from '@f-light/core/levels';
 import type { Vec3 } from '@f-light/core/math';
 import type { PartPatch } from '@f-light/core/model/edits';
 import { AIRFOILS } from '@f-light/core/aero';
-import { BOX_FACES, CONTROL_KINDS, PART_ROLES, PART_SEEN, radiiAlong, type BoxFace, type LoftSection, type ModelPart, type TubePart, type Vec2, type WingControl, type WingPart } from '@f-light/core/model/model';
+import { BOX_FACES, CONTROL_KINDS, isIn, PART_ROLES, PART_SEEN, radiiAlong, type BoxFace, type LoftSection, type ModelPart, type TubePart, type Vec2, type WingControl, type WingPart } from '@f-light/core/model/model';
 import { t } from './i18n';
 import PointsField from './PointsField.vue';
 
@@ -16,6 +17,9 @@ const props = defineProps<{
   placed: boolean;
   /** The group whose box already makes it solid. */
   solidGroup?: string;
+  /** The levels of detail the model has, and those it would have if this part named none. */
+  levels: Detail[];
+  levelsWithout: Detail[];
   /** The model it is a copy of is still there, to take again. */
   original: boolean;
 }>();
@@ -41,6 +45,13 @@ const numberOf = (e: Event) => {
   const v = (e.target as HTMLInputElement).valueAsNumber;
   return Number.isFinite(v) ? v : undefined;
 };
+const levelsIn = computed(() => props.levels.filter((l) => isIn(props.part, l)));
+/** In every level the others have, it names none: it is then in those they get later too. */
+function toggleLevel(level: Detail) {
+  const next = DETAILS.filter((l) => levelsIn.value.includes(l) !== (l === level));
+  const all = next.length === props.levelsWithout.length && next.every((l) => props.levelsWithout.includes(l));
+  emit('patch', { detail: all ? undefined : next.length === 1 ? next[0] : next });
+}
 const selectValue = (e: Event) => (e.target as HTMLSelectElement).value;
 const withAxis = (v: Vec3, axis: 0 | 1 | 2, e: Event): Vec3 => {
   const next: Vec3 = [...v];
@@ -188,11 +199,10 @@ function setCount(e: Event) {
         <option v-for="(name, k) in tm.mirrors" :key="k" :value="k">{{ name }}</option>
       </select>
     </label>
-    <label :title="tm.tips.detail">{{ tm.fields.detail }}
-      <select :value="part.detail ?? 'both'" @change="emit('patch', { detail: selectValue($event) === 'both' ? undefined : selectValue($event) as ModelPart['detail'] })">
-        <option v-for="(name, k) in tm.details" :key="k" :value="k">{{ name }}</option>
-      </select>
-    </label>
+    <span class="hint" :title="tm.tips.detail">{{ tm.fields.detail }}</span>
+    <div class="levels" :title="tm.tips.detail">
+      <label v-for="l in DETAILS" :key="l"><input type="checkbox" :checked="levelsIn.includes(l)" :disabled="levelsIn.length === 1 && levelsIn[0] === l" @change="toggleLevel(l)"> {{ tm.levelNames[l] }}</label>
+    </div>
     <template v-if="placed || part.solid">
       <label v-if="part.shape === 'group' && !solidGroup" :title="tm.tips.solidShape">{{ tm.fields.solidShape }}
         <select :value="part.solid === 'round' ? 'round' : part.solid ? 'box' : 'parts'" @change="emit('patch', { solid: { parts: undefined, box: true, round: 'round' as const }[selectValue($event)] })">
@@ -242,6 +252,7 @@ function setCount(e: Event) {
 .row { margin: 3px 0; }
 .row select { flex: 1; min-width: 0; }
 .xyz label { justify-content: flex-end; }
+.levels { display: flex; flex-wrap: wrap; gap: 2px 12px; }
 .pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6px; }
 .pairs label { min-width: 0; }
 details { margin: 6px 0; }

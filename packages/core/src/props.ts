@@ -6,15 +6,19 @@
 // underside and open below. The renderer reads the ribbon and model parts. The world registers the boxes
 // from objectBoxes when a map uses an objects file.
 import { isBuildingKind, type BuildingKind } from './buildings.ts';
+import type { Detail } from './levels.ts';
 import type { Structure, SurfaceKind } from './map.ts';
 import type { Vec3 } from './math.ts';
 import { bendBoxes, canBend } from './model/bend.ts';
-import { MODEL_LICENCES, needsGlb, sourcesOf, type Model, type ModelLicence, type ModelSource } from './model/model.ts';
+import { levelsOf, MODEL_LICENCES, needsGlb, sourcesOf, type Model, type ModelLicence, type ModelSource } from './model/model.ts';
 import { modelBounds, solidBoxes } from './model/solids.ts';
 import { lineThrough, range, scaledShape, type SolidShape } from './solidShape.ts';
 import { anglesOf, applyAxes, axesOf, type Axes } from './turn.ts';
 
 export const OBJECTS_VERSION = 1;
+
+/** A map model's glTF file in one level of detail, under the web app's models/ folder. */
+export const glbName = (id: string, level: Detail) => `props/${id}${level === 'high' ? '' : `-${level}`}.glb`;
 
 /** Licences that need a credit in the game's credits screen. */
 export const needsCredit = (licence: ModelLicence) => licence === 'CC-BY-3.0' || licence === 'CC-BY-4.0';
@@ -48,10 +52,10 @@ export interface PropKind {
   /** object: placed at a point. road: a ribbon along a centreline (RoadPiece). */
   placement: 'object' | 'road';
   /**
-   * glTF files under the web app's public folder, high and low detail: only for a model with pieces
+   * glTF files under the web app's public folder, one for each level of detail it has: only for a model with pieces
    * from outside. The others are drawn from their model file, and a road from its centreline.
    */
-  model?: { file: string; low: string };
+  model?: Partial<Record<Detail, string>>;
   source: ModelSource;
   /** Other models' parts in it, from outside. */
   includes?: ModelSource[];
@@ -87,7 +91,7 @@ export function modelKind(model: Model): PropKind | undefined {
   };
   return {
     id: model.id, placement: 'object',
-    ...(needsGlb(model) ? { model: { file: `models/props/${model.id}.glb`, low: `models/props/${model.id}-low.glb` } } : {}),
+    ...(needsGlb(model) ? { model: Object.fromEntries(levelsOf(model).map((level) => [level, `models/${glbName(model.id, level)}`])) } : {}),
     source: model.source, surface,
     get footprint() { return footprint ??= measure(); },
     get boxes() { return boxes ??= solidBoxes(model); },

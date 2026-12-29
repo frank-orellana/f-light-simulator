@@ -7,11 +7,12 @@ import { Matrix } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
+import { levelFor } from '@f-light/core/levels';
 import { cross, normalize, sub, type Vec3 } from '@f-light/core/math';
 import { bendMesh } from '@f-light/core/model/bend';
 import { withoutCovered } from '@f-light/core/model/covered';
 import { modelMeshes } from '@f-light/core/model/mesh';
-import { filesOf, type Model } from '@f-light/core/model/model';
+import { filesOf, levelsOf, type Model } from '@f-light/core/model/model';
 import { findModel, findProp, roadSurface, scaleOf, type MapObject, type MapObjects, type RoadPiece } from '@f-light/core/props';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { axesOf } from '@f-light/core/turn';
@@ -177,7 +178,6 @@ export interface DrawnObjects {
 
 /** Static road meshes and, per model, a thin instance batch, and a mesh of the bent ones. */
 export function createMapObjects(scene: Scene, scenery: SceneryDetail, makePaint: Paint): DrawnObjects {
-  const detail = scenery === 'low' || scenery === 'medium' ? 'low' : 'high';
   const paints = new Map<string, StandardMaterial>();
   const paint: Paint = (name, r, g, b) => {
     const key = `${name} ${r} ${g} ${b}`; // a model's colours may be edited
@@ -195,7 +195,7 @@ export function createMapObjects(scene: Scene, scenery: SceneryDetail, makePaint
     const transforms = placed.filter((o) => !o.bend).map(transform);
     const length = bent.length ? findProp(model.id)?.footprint?.length : undefined;
     const batches = new Map<string, Shape>();
-    const seen = modelMeshes(model, detail).filter((part) => part.seen !== 'never' && part.seen !== 'pilot');
+    const seen = modelMeshes(model, scenery).filter((part) => part.seen !== 'never' && part.seen !== 'pilot');
     for (const part of withoutCovered(seen, model.materials)) {
       let batch = batches.get(part.material);
       if (!batch) {
@@ -235,7 +235,7 @@ export function createMapObjects(scene: Scene, scenery: SceneryDetail, makePaint
     // Core knows a piece from outside only as its box, and a tree as a box looks worse than no tree: unseen until loaded.
     const own = [...inMaterial.values()], show = (on: boolean) => { for (const mesh of own) if (!mesh.isDisposed()) mesh.isVisible = on; };
     if (filesOf(model).length) show(false);
-    loadPieces(scene, detail === 'low' ? files.low : files.file, inMaterial, transforms).catch(reportAsyncError).finally(() => show(true));
+    loadPieces(scene, files[levelFor(scenery, levelsOf(model))]!, inMaterial, transforms).catch(reportAsyncError).finally(() => show(true));
     return out;
   }
 

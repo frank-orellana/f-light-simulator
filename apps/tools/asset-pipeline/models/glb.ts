@@ -6,7 +6,8 @@ import { extname } from 'node:path';
 import { cross, dot, sub, type Vec3 } from '../../../../packages/core/src/math.ts';
 import { massProperties } from '../../../../packages/core/src/model/aircraft.ts';
 import { withoutCovered } from '../../../../packages/core/src/model/covered.ts';
-import { modelMeshes, type Detail, type Moving, type PartMesh, type Pieces } from '../../../../packages/core/src/model/mesh.ts';
+import type { Detail } from '../../../../packages/core/src/levels.ts';
+import { modelMeshes, type Moving, type PartMesh, type Pieces } from '../../../../packages/core/src/model/mesh.ts';
 import { CUTOUT, type Model, type ModelMaterial } from '../../../../packages/core/src/model/model.ts';
 
 /** A picture's bytes, by the name a material's texture gives. */

@@ -15,7 +15,7 @@ people, agents and tools all edit, and not a finished mesh.
 |---|---|---|
 | Model file, `packages/core/src/data/models/<id>.json` | What an object is: its parts, colours, what is solid, where it came from | The model editor, agents |
 | Objects file, `packages/core/src/data/maps/<map>/objects.json` | Which objects stand where on a map, and its roads | The map editor, geodata |
-| glTF, `apps/web/public/models/aircraft/<id>.glb`, and `props/<id>.glb` and `-low.glb` for models with pieces from outside | Triangles the game loads | Built from the model file, never edited |
+| glTF, `apps/web/public/models/aircraft/<id>.glb`, and `props/<id>.glb` (high), `<id>-low.glb` and so on for models with pieces from outside | Triangles the game loads | Built from the model file, never edited |
 
 A map names an object only by its `kind`, the model's id. So an object can be redrawn without
 touching any map.
@@ -76,9 +76,14 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
   whichever axis it is round about (a stack of tyres stands, a wheel lies). The editor's Solid button shows them.
 - **Parts nobody sees** (`seen` `never`) can be solid: plain boxes that stand for a shape too fine or
   too hollow to hit as it is (a kart, a tunnel's walls). The editor shows them faint.
-- **Low detail** has fewer sides on round shapes, and is what Low and Medium scenery show even close
-  by. At most 500 triangles for a model on maps (a test): square-edged stand-ins for rounded bodies. `"detail": "high"` leaves a part out of it;
-  `"detail": "low"` is a plain stand-in only there (the tyre wall's cylinders).
+- **Levels of detail** (core `levels.ts`): every model has low and high; medium and ultra are for the few that need them
+  (trees), and a model has one once a part names it. `"detail"` is the level a part is in, or a list: `"high"` leaves it out of
+  low, `"low"` is a plain stand-in only there (the tyre wall's cylinders), `["high", "ultra"]` is in both; none: in all the
+  model has. So beside parts for ultra, a part only for `"high"` is not in ultra.
+- A map shows the level nearest to the scenery setting, of two as near the lighter (`levelFor`): with low and high alone,
+  Medium scenery shows low and Ultra high. `modelMeshes` and `trianglesOf` choose so themselves.
+- **Low and medium** have fewer sides on round shapes and no bevels. Low has at most 500 triangles for a model on maps (a
+  test): square-edged stand-ins for rounded bodies.
 - **`placing`** makes it an object for maps, in the catalogue (`props.ts`). Uses with other needs
   get their own block (`aircraft`, below), so one format serves them all.
 - **`stretch` and `bends`** in `placing`: whether a map may size it along each axis, and curve it along its length,
@@ -166,7 +171,7 @@ at the top, or `http://localhost:5180/?model=<id>`. From an object picked on a m
 - Under the mouse, in 3D or in the list, a part (or all of a group) is tinted and outlined in both. Groups collapse in
   the list, remembered by the browser for each model; picking a part inside one opens it.
 - **The list of parts** (`partSections.ts`) starts with what the view draws. Below, folded at first, are the parts only in the
-  other detail, with their triangles there, and those never drawn (weights, solids). A group stays in one piece: while any of
+  other levels of detail, with their triangles there, and those never drawn (weights, solids). A group stays in one piece: while any of
   it is drawn it is listed above, with its parts not drawn now faint.
 - **Unsaved changes are kept in the browser** (`unsaved.ts`, as the track builder's are), one copy for each model: after a crash, a
   reload, a hot reload or opening another model they come back when the model is opened, as one step to undo; the rest of the

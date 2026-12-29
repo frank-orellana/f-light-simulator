@@ -2,6 +2,7 @@
 // checked on load, so a corrupt or older profile falls back to defaults field by field.
 
 import { AIRCRAFT_CATEGORIES, type AircraftCategory } from './aircraft.ts';
+import { DETAILS, type Detail } from './levels.ts';
 
 /**
  * Render resolution as a fraction of the screen's; 'auto' lets the renderer choose. Above 1
@@ -30,8 +31,8 @@ export type VideoQuality = 'low' | 'medium' | 'high';
 export const VIDEO_QUALITIES: VideoQuality[] = ['low', 'medium', 'high'];
 
 /** How much scenery is drawn: trees, and how far houses and trees show; see render/field.ts. */
-export type SceneryDetail = 'low' | 'medium' | 'high' | 'ultra';
-export const SCENERY_DETAILS: SceneryDetail[] = ['low', 'medium', 'high', 'ultra'];
+export type SceneryDetail = Detail;
+export const SCENERY_DETAILS: SceneryDetail[] = [...DETAILS];
 
 /** What casts shadows in the sun: nothing, the aircraft only, or the scenery too; see render/sun.ts. */
 export type ShadowDetail = 'off' | 'aircraft' | 'all';

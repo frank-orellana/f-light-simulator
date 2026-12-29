@@ -4,7 +4,7 @@
 //
 // ids: the models to build; none: all. --files: without the start menu's pictures of the aircraft,
 // which Blender takes. Writes apps/web/public/models/aircraft/<id>.glb for those that fly, and
-// models/props/<id>.glb and <id>-low.glb for those with pieces from outside (the game draws the
+// models/props/<id>.glb, <id>-low.glb and so on, one a level of detail, for those with pieces from outside (the game draws the
 // others from the file itself). Set BLENDER to Blender's executable if it is not on the PATH or in
 // its default Windows folder.
 import { spawnSync } from 'node:child_process';

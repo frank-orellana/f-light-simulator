@@ -47,7 +47,7 @@ function quoted(root: string, id: string): string[] {
   const not = [`${DATA}/maps`, `${DATA}/tracks`, `${DATA}/models`, 'packages/core/src/model/models.ts', 'apps/tools/race-track-builder/src/i18n/modelNames.es.ts'];
   try {
     return execFileSync('git', [
-      'grep', '--untracked', '-nIE', `['"\`]([^'"\`]*/)?${id}(-low)?(\\.[a-z]+)?['"\`]`, '--', 'apps', 'packages', ...not.map((path) => `:!${path}`),
+      'grep', '--untracked', '-nIE', `['"\`]([^'"\`]*/)?${id}(-low|-medium|-ultra)?(\\.[a-z]+)?['"\`]`, '--', 'apps', 'packages', ...not.map((path) => `:!${path}`),
     ], { cwd: root, encoding: 'utf8', maxBuffer: 64e6 }).split('\n').filter(Boolean);
   } catch (e) {
     if ((e as { status?: number }).status === 1) return []; // none found

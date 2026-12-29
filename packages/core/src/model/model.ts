@@ -4,6 +4,7 @@
 // a Structure's.
 import { AIRFOILS, type AirfoilName } from '../aero.ts';
 import type { AirplaneSpec } from '../airplane.ts';
+import { DETAILS, type Detail } from '../levels.ts';
 import type { SurfaceKind } from '../map.ts';
 import type { Vec3 } from '../math.ts';
 
@@ -66,8 +67,8 @@ interface PartBase {
   repeat?: { count: number; step: Vec3 };
   /** Mirrored copies across the group's (or model's) middle: left and right, front and back, or both. */
   mirror?: 'x' | 'z' | 'xz';
-  /** Only in the high, or only in the low detail model (a plain stand-in). Default both. */
-  detail?: 'high' | 'low';
+  /** Only in this level of detail, or in these, two or more. Default all the model has (levelsOf). */
+  detail?: Detail | Detail[];
   /**
    * It turns with this control of the wing part (on its side of the middle): an outside model's
    * aileron, on the hinge of a wing that may itself be seen by nobody.
@@ -189,6 +190,22 @@ export interface ModelSource {
   file?: string;
 }
 
+/** A part is in this level of detail, if its group is. */
+export const isIn = ({ detail }: Pick<PartBase, 'detail'>, level: Detail): boolean => !detail || [detail].flat().includes(level);
+
+/** The levels of detail a model has: low and high, and medium or ultra once a part names it. */
+export function levelsOf({ parts }: { parts: readonly ModelPart[] }): Detail[] {
+  const named = new Set<Detail>(['low', 'high']);
+  const walk = (list: readonly ModelPart[]) => {
+    for (const part of list) {
+      for (const level of [part.detail ?? []].flat()) named.add(level);
+      if (part.shape === 'group') walk(part.parts);
+    }
+  };
+  walk(parts);
+  return DETAILS.filter((level) => named.has(level));
+}
+
 /** For a model that can be placed on a map: what the catalogue (props.ts) needs besides its shape. */
 export interface ModelPlacing {
   /** What its tops are made of. */
@@ -282,7 +299,7 @@ const MAX_REPEAT = 500;
 const BASE: Fields = {
   id: need(isId), shape: need(isText), at: may(isVec3), heading: may(isNumber), pitch: may(isNumber), roll: may(isNumber),
   repeat: may((v) => isObject(v) && Object.keys(v).length === 2 && Number.isInteger(v.count) && isPositive(v.count) && v.count <= MAX_REPEAT && isVec3(v.step)),
-  mirror: may(oneOf('x', 'z', 'xz')), detail: may(oneOf('high', 'low')), solid: may(isBool),
+  mirror: may(oneOf('x', 'z', 'xz')), detail: may((v) => oneOf(...DETAILS)(v) || (listOf(oneOf(...DETAILS), 2)(v) && new Set(v as Detail[]).size === (v as Detail[]).length)), solid: may(isBool),
   role: may(oneOf(...PART_ROLES)), seen: may(oneOf(...PART_SEEN)), moves: may(oneOf(...CONTROL_KINDS)),
 };
 const PAINTED: Fields = { ...BASE, material: need((v) => isText(v) || listOf(isText, 1)(v)), mass: may(isPositive) };

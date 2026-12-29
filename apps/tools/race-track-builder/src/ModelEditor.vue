@@ -9,8 +9,9 @@ import {
   addModel, addPart, duplicatePart, groupPart, newModel, partAt, partPaths, posePart, removePart, resizePart, takeAgain, updatePart, type MadeShape, type PartPatch,
 } from '@f-light/core/model/edits';
 import { measureAirplane } from '@f-light/core/model/aircraft';
+import { DETAILS, levelFor, type Detail } from '@f-light/core/levels';
 import { trianglesOf, type Pieces } from '@f-light/core/model/mesh';
-import { filesOf, MODEL_CATEGORIES, MODEL_THEMES, ModelError, parseModel, type Model, type ModelCategory, type ModelPlacing, type ModelTheme } from '@f-light/core/model/model';
+import { filesOf, isIn, levelsOf, MODEL_CATEGORIES, MODEL_THEMES, ModelError, parseModel, type Model, type ModelCategory, type ModelPlacing, type ModelTheme } from '@f-light/core/model/model';
 import { MODEL_ID, modelToJson } from '@f-light/core/model/modelJson';
 import { modelBounds, solidBoxes } from '@f-light/core/model/solids';
 import { answerAgent, Refuse } from './agentBridge';
@@ -82,15 +83,21 @@ const solidGroup = computed(() => {
 const groupsOf = (path: string) => path.split('/').slice(0, -1).map((_, i, names) => names.slice(0, i + 1).join('/'));
 const rows = computed(() => partPaths(model.value.parts).map((path) => ({ path, part: partAt(model.value.parts, path)!, depth: path.split('/').length - 1 })));
 const rowsShown = computed(() => rows.value.filter((r) => !groupsOf(r.path).some((group) => collapsed.value.has(group))));
-const states = computed(() => partStates(model.value.parts, options.value.detail));
+/** The model's levels of detail, and the one shown: the picked one, or the nearest once the model has it no more. */
+const levels = computed(() => levelsOf(model.value));
+const level = computed(() => levelFor(options.value.detail, levels.value));
+/** The levels the model has without what the picked part says. */
+const levelsWithout = computed(() => (part.value?.detail ? levelsOf(updatePart(model.value, picked.value!, { detail: undefined })) : levels.value));
+const states = computed(() => partStates(model.value.parts, level.value));
 /** A part is listed where the whole of its outermost group belongs, so groups stay in one piece. */
 const sectionOf = (path: string) => states.value.get(path.split('/')[0])!;
 /** What is drawn, then what is not and why. count: parts, without the groups they are in. */
 const sections = computed(() => (['drawn', 'other', 'never'] as const).map((state) => {
-  const other = options.value.detail === 'high' ? 'low' : 'high';
+  const listed = rowsShown.value.filter((r) => sectionOf(r.path) === state);
+  const others = levels.value.filter((l) => l !== level.value && listed.some((r) => isIn(r.part, l)));
   return {
-    state, title: state === 'drawn' ? '' : state === 'never' ? tm.value.neverDrawn : tm.value.onlyIn[other], tip: state === 'never' ? tm.value.tips.neverDrawn : tm.value.tips.otherDetail,
-    open: state === 'drawn' || opened.value.has(state), rows: rowsShown.value.filter((r) => sectionOf(r.path) === state),
+    state, title: state === 'drawn' ? '' : state === 'never' ? tm.value.neverDrawn : tm.value.onlyIn(others), tip: state === 'never' ? tm.value.tips.neverDrawn : tm.value.tips.otherDetail,
+    open: state === 'drawn' || opened.value.has(state), rows: listed,
     count: rows.value.filter((r) => r.part.shape !== 'group' && sectionOf(r.path) === state).length,
   };
 }).filter((s) => s.state === 'drawn' || s.rows.length));
@@ -100,10 +107,10 @@ const pickedRow = computed(() => rowOf(picked.value));
 const hoveredRow = computed(() => rowOf(hovered.value));
 const textOf = (e: unknown) => (e instanceof ModelError ? e.problems.join('; ') : e instanceof Error ? e.message : String(e));
 
-const counts = computed(() => ({ high: trianglesOf(model.value, 'high', pieces.value), low: trianglesOf(model.value, 'low', pieces.value) }));
-/** A part's triangles in the detail shown, or in the only one it is in; none if nobody sees it. */
-const countOf = (path: string) => counts.value[options.value.detail].get(path) ?? counts.value[options.value.detail === 'high' ? 'low' : 'high'].get(path);
-const triangles = computed(() => `${tm.value.triangles(counts.value.high.get('')!.toLocaleString(), counts.value.low.get('')!.toLocaleString())} · ${tc.value.details.materials(Object.keys(model.value.materials).length)}`);
+const counts = computed(() => new Map(levels.value.map((l) => [l, trianglesOf(model.value, l, pieces.value)])));
+/** A part's triangles in the level shown, or in the finest it is in; none if nobody sees it. */
+const countOf = (path: string) => [level.value, ...[...DETAILS].reverse()].map((l) => counts.value.get(l)?.get(path)).find((n) => n !== undefined);
+const triangles = computed(() => `${tm.value.triangles(levels.value.map((l) => [l, counts.value.get(l)!.get('')!.toLocaleString()]))} · ${tc.value.details.materials(Object.keys(model.value.materials).length)}`);
 const size = computed(() => {
   const { min, max } = modelBounds(model.value);
   const [x, y, z] = [0, 1, 2].map((i) => (Math.round((max[i] - min[i]) * 100) / 100).toLocaleString());
@@ -625,7 +632,9 @@ onBeforeUnmount(() => {
           <button :aria-pressed="modelShown" :title="tm.tips.showModel" @click="toggleModel">{{ tm.showModel }}</button>
           <button :aria-pressed="options.triangles" :title="tm.tips.triangles" @click="setOption({ triangles: !options.triangles })">{{ tm.showTriangles }}</button>
           <button :aria-pressed="options.solids" :disabled="!hasSolids" :title="hasSolids ? tm.tips.solids : model.aircraft ? tm.tips.solidsAircraft : tm.tips.solidsNone" @click="setOption({ solids: !options.solids })">{{ tm.solids }}</button>
-          <button :aria-pressed="options.detail === 'low'" :title="tm.tips.low" @click="setOption({ detail: options.detail === 'low' ? 'high' : 'low' })">{{ tm.low }}</button>
+          <select :value="level" :title="tm.tips.level" :aria-label="tm.tips.level" @change="setOption({ detail: ($event.target as HTMLSelectElement).value as Detail })">
+            <option v-for="l in levels" :key="l" :value="l">{{ tm.levels[l] }}</option>
+          </select>
           <button :aria-pressed="options.shadows" :title="tm.tips.shadows" @click="setOption({ shadows: !options.shadows })">{{ tm.shadows }}</button>
           <button :aria-pressed="options.person" :title="tm.tips.person" @click="setOption({ person: !options.person })">{{ tm.person }}</button>
           <select v-model="besideId" :title="tm.tips.beside" :aria-label="tm.tips.beside">
@@ -725,7 +734,7 @@ onBeforeUnmount(() => {
     <aside class="right">
       <PartPanel
         v-if="part && picked !== null" :key="`${picked} ${refused}`" :part="part" :path="picked" :materials="Object.keys(model.materials)"
-        :aircraft="isAircraft" :placed="!!model.placing" :solid-group="solidGroup" :original="models.some((m) => m.id === copyOf)"
+        :aircraft="isAircraft" :placed="!!model.placing" :solid-group="solidGroup" :levels="levels" :levels-without="levelsWithout" :original="models.some((m) => m.id === copyOf)"
         @patch="patch" @pick="pick" @do="act"
       />
       <p v-else class="hint">{{ tm.nothingPicked }}</p>

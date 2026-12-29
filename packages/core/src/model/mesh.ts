@@ -1,12 +1,12 @@
 // A model's triangles, from its parts: one builder for the editor's view and for the glTF files
 // the game loads, so what is edited is what is shown (docs/MODELS.md).
 import { cross, dot, normalize, sub, type Vec3 } from '../math.ts';
+import { levelFor, type Detail } from '../levels.ts';
 import { airfoilOutline, THICKNESS_RATIO } from './airfoil.ts';
-import { BOX_FACES, radiiAlong, type LoftPart, type LoftSection, type Model, type ModelPart, type PartRole, type PartSeen, type PlatePart, type ShapePart, type SpherePart, type TubePart, type Vec2, type WingControl, type WingPart } from './model.ts';
+import { BOX_FACES, isIn, levelsOf, radiiAlong, type LoftPart, type LoftSection, type Model, type ModelPart, type PartRole, type PartSeen, type PlatePart, type ShapePart, type SpherePart, type TubePart, type Vec2, type WingControl, type WingPart } from './model.ts';
 import { copiesOf, MODEL_FRAME, placePoint, type Frame } from './place.ts';
 import { Rows } from '../rows.ts';
 
-export type Detail = 'high' | 'low';
 
 /** What turns on an aircraft: a control surface about its hinge, a propeller or rotor, or its FPV camera. */
 export interface Moving {
@@ -61,15 +61,18 @@ interface Triangle {
   inside?: boolean;
 }
 
+/** Shapes are as fine in ultra as in high, and as plain in medium as in low. */
+const isFine = (detail: Detail) => detail === 'high' || detail === 'ultra';
+
 /** How many sides a round shape gets: more when it is bigger, half in low detail. */
 export function sidesFor(radius: number, detail: Detail): number {
   const high = Math.max(8, Math.min(32, Math.round(8 + radius * 40)));
-  return detail === 'high' ? high : Math.max(5, Math.round(high / 2));
+  return isFine(detail) ? high : Math.max(5, Math.round(high / 2));
 }
 
 /** The sides given, half in low detail; else by its size. */
 const sidesOf = (given: number | undefined, radius: number, detail: Detail) =>
-  (given ? (detail === 'high' ? given : Math.max(3, Math.round(given / 2))) : sidesFor(radius, detail));
+  (given ? (isFine(detail) ? given : Math.max(3, Math.round(given / 2))) : sidesFor(radius, detail));
 
 /** Profile corners sharper than this stay sharp, rad. */
 const CREASE = (40 * Math.PI) / 180;
@@ -325,12 +328,12 @@ function skin(rings: readonly Vec3[][], smooth: (stretch: number, side: number) 
 /** A wing, cut along its span where a control starts or ends, and there into what is fixed and what moves. */
 function wingTriangles(part: WingPart, detail: Detail): Triangle[] {
   const { span, chord, tipChord = chord, sweep = 0, airfoil, thicknessRatio = THICKNESS_RATIO, inside = 0, controls = [] } = part;
-  const points = detail === 'high' ? 20 : 8;
+  const points = isFine(detail) ? 20 : 8;
   const ring = (outline: readonly Vec2[], u: number) => {
     const c = chord + (tipChord - chord) * u;
     return outline.map(([x, y]): Vec3 => [u * span, y * c, (0.25 - x) * c - sweep * u]);
   };
-  const cuts = [...new Set([0, ...(detail === 'high' ? [inside / span] : []), 1, ...controls.flatMap((c) => [c.from, c.to])])].sort((a, b) => a - b);
+  const cuts = [...new Set([0, ...(isFine(detail) ? [inside / span] : []), 1, ...controls.flatMap((c) => [c.from, c.to])])].sort((a, b) => a - b);
   return cuts.slice(1).flatMap((to, i) => {
     const from = cuts[i], control = controls.find((c) => c.from <= from && c.to >= to);
     const more = { outer: controls.some((c) => c.kind === 'aileron' && c.from <= from), inside: to * span <= inside + 1e-9 };
@@ -359,7 +362,7 @@ function movingOf(part: WingPart, control: WingControl, frame: Frame): Moving {
 }
 
 function loftTriangles({ sections }: LoftPart, detail: Detail): Triangle[] {
-  const square = sections.every((s) => s.round === 0), steps = square ? 0 : detail === 'high' ? 6 : 2;
+  const square = sections.every((s) => s.round === 0), steps = square ? 0 : isFine(detail) ? 6 : 2;
   const ring = ({ z, width, height, y = 0, round = 0.5 }: LoftSection) => {
     const r = (Math.min(width, height) / 2) * round;
     return [[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([sx, sy], k) => Array.from({ length: steps + 1 }, (_, i): Vec3 => {
@@ -380,7 +383,7 @@ function loftTriangles({ sections }: LoftPart, detail: Detail): Triangle[] {
 /** picture: how wide the texture of its material is, m. */
 function shapeTriangles(part: ShapePart, detail: Detail, picture?: number): Triangle[] {
   switch (part.shape) {
-    case 'box': return part.bevel && detail === 'high' ? bevelledBox(part.size, part.bevel) : boxTriangles(part.size);
+    case 'box': return part.bevel && isFine(detail) ? bevelledBox(part.size, part.bevel) : boxTriangles(part.size);
     case 'mesh': return boxTriangles(part.size); // without its piece at hand
     case 'cylinder': return latheTriangles(cylinderProfile(part.radius, part.topRadius ?? part.radius, part.height, part.hole), detail, part.sides);
     case 'sphere': return ballTriangles(part, detail);
@@ -450,11 +453,12 @@ function hingesOf(parts: readonly ModelPart[], parent: Frame, out = new Map<stri
   return out;
 }
 
-/** How many triangles are drawn of each part with all its copies (none of what is never seen), by its id ('group/part'); a group, all in it; '', the model. pieces: as modelMeshes. */
-export function trianglesOf(model: Pick<Model, 'parts'>, detail: Detail, pieces?: Pieces): Map<string, number> {
+/** How many triangles are drawn of each part with all its copies (none of what is never seen), by its id ('group/part'); a group, all in it; '', the model. wanted, pieces: as modelMeshes. */
+export function trianglesOf(model: Pick<Model, 'parts'>, wanted: Detail, pieces?: Pieces): Map<string, number> {
+  const detail = levelFor(wanted, levelsOf(model));
   const out = new Map<string, number>();
   const walk = (parts: readonly ModelPart[], group: string, copies: number): number => parts.reduce((sum, part) => {
-    if (part.detail && part.detail !== detail || part.seen === 'never') return sum;
+    if (!isIn(part, detail) || part.seen === 'never') return sum;
     const id = group + part.id, all = copies * copiesOf(part, MODEL_FRAME).length;
     const piece = part.shape === 'mesh' ? pieces?.get(part.piece) : undefined;
     const n = part.shape === 'group' ? walk(part.parts, `${id}/`, all) : all * (piece ? piece.indices.length / 3 : shapeTriangles(part, detail).length);
@@ -467,10 +471,11 @@ export function trianglesOf(model: Pick<Model, 'parts'>, detail: Detail, pieces?
 
 /**
  * The model's triangles: a mesh per part and material (and per moving part), parts in the file's
- * order. pieces: what its mesh parts look like; without them they are boxes, as all that is
+ * order. wanted: the level of detail, or the nearest it has (levelFor). pieces: what its mesh parts look like; without them they are boxes, as all that is
  * measured takes them.
  */
-export function modelMeshes(model: Pick<Model, 'materials' | 'parts'>, detail: Detail, pieces?: Pieces): PartMesh[] {
+export function modelMeshes(model: Pick<Model, 'materials' | 'parts'>, wanted: Detail, pieces?: Pieces): PartMesh[] {
+  const detail = levelFor(wanted, levelsOf(model));
   let hinges: Map<string, Moving> | undefined;
   /** The control a part turns with: the one on its own side. */
   const hingeAt = (kind: WingControl['kind'], x: number) => {
@@ -494,7 +499,7 @@ export function modelMeshes(model: Pick<Model, 'materials' | 'parts'>, detail: D
   };
   const walk = (parts: readonly ModelPart[], parent: Frame, group: string, prop: Moving | undefined, by: PartSeen | undefined) => {
     for (const part of parts) {
-      if (part.detail && part.detail !== detail) continue;
+      if (!isIn(part, detail)) continue;
       const id = group + part.id, copies = copiesOf(part, parent);
       const seen = part.seen ?? by;
       const spins = (frame: Frame): Moving | undefined => ((part.role && turnsBy[part.role]?.(frame)) ?? (part.moves ? hingeAt(part.moves, frame.at[0]) : prop));

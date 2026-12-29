@@ -2,9 +2,10 @@
 // packages/core/src/data/models, the list of them in model/models.ts, and their glTF files.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
+import { DETAILS } from '../../../packages/core/src/levels.ts';
 import { MODEL_ID, modelToJson } from '../../../packages/core/src/model/modelJson.ts';
 import { filesOf, parseModel, type Model, type ModelSource } from '../../../packages/core/src/model/model.ts';
-import { addModels, findProp, removeModel } from '../../../packages/core/src/props.ts';
+import { addModels, findProp, glbName, removeModel } from '../../../packages/core/src/props.ts';
 import { writeGlbs } from '../asset-pipeline/models/modelFiles.ts';
 import { glbPieces, importGlb } from '../asset-pipeline/models/readGlb.ts';
 import { spanishNames, withName, withoutName } from './modelNamesFile.ts';
@@ -181,7 +182,7 @@ export function deleteModel(dirs: ModelDirs, id: string, mentionsChecked = false
   const only = (of: (m: Model) => string[]) => [...new Set(of(model))].filter((file) => !others.some((m) => of(m).includes(file)));
   const files = [
     join(dirs.models, `${id}.json`),
-    ...[`props/${id}.glb`, `props/${id}-low.glb`, `aircraft/${id}.glb`, `aircraft/${id}-thumb.png`].map((file) => join(dirs.glbs, file)),
+    ...[...DETAILS.map((level) => glbName(id, level)), `aircraft/${id}.glb`, `aircraft/${id}-thumb.png`].map((file) => join(dirs.glbs, file)),
     ...only(filesOf).map((file) => join(dirs.imported, file)),
     ...only(picturesOf).map((file) => join(dirs.surfaces, file)),
   ].filter((file) => existsSync(file));

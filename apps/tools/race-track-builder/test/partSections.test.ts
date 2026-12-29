@@ -25,3 +25,7 @@ test('a group with any part drawn is drawn', () => {
   const low = of('low');
   assert.deepEqual([low.camera, low['camera/lens'], low.fine, low.far, low.hit], ['drawn', 'other', 'other', 'drawn', 'never']);
 });
+test('a part in a list of levels is drawn in each of them', () => {
+  const of = (level: 'low' | 'high' | 'ultra') => partStates([box('fine', { detail: ['high', 'ultra'] })], level).get('fine');
+  assert.deepEqual([of('low'), of('high'), of('ultra')], ['other', 'drawn', 'drawn']);
+});

@@ -125,7 +125,7 @@ export function unusedModelFiles(dist: string, source: ReturnType<typeof release
   return ['', 'aircraft/', 'props/'].flatMap((folder) => {
     const path = join(dist, 'models', folder);
     return existsSync(path) ? readdirSync(path).filter((f) => /\.(glb|png)$/.test(f)).map((f) => folder + f) : [];
-  }).filter((file) => !used.has(file.replace(/(-low|-thumb)?\.\w+$/, ''))).map((file) => join(dist, 'models', file));
+  }).filter((file) => !used.has(file.replace(/(-low|-medium|-ultra|-thumb)?\.\w+$/, ''))).map((file) => join(dist, 'models', file));
 }
 
 /** Start with a clean build output. Only selected data goes into the build. */
