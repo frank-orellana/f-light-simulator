@@ -1,5 +1,6 @@
 import { reportAsyncError, reportMissing } from '../platform/errors';
 import { Engine } from '@babylonjs/core/Engines/engine';
+import { EngineStore } from '@babylonjs/core/Engines/engineStore';
 import '@babylonjs/core/Engines/AbstractEngine/abstractEngine.timeQuery';
 import '@babylonjs/core/Engines/Extensions/engine.query';
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
@@ -8,6 +9,7 @@ import { RenderingGroup } from '@babylonjs/core/Rendering/renderingGroup';
 import { Scene } from '@babylonjs/core/scene';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
 import { Effect } from '@babylonjs/core/Materials/effect';
+import { OverrideMatrixFunctions } from '@babylonjs/core/Materials/floatingOriginMatrixOverrides';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -247,6 +249,9 @@ export function countBuffers(scene: Scene): number {
   return buffers.size;
 }
 
+/** Whose spot the pilot was last given (PILOT): a renderer made again for the same map leaves them where the flight put them. */
+let pilotOf: FieldMap | undefined;
+
 export function startRenderer(
   canvas: HTMLCanvasElement,
   onFrame: (elapsed: number) => AircraftState,
@@ -255,17 +260,29 @@ export function startRenderer(
   onError: (failure: ShaderFailure) => void,
   getGraphics: () => GraphicsSettings,
   getRadioScreen: () => RadioOnPage | null,
-  /** The browser took the GPU away, mostly for want of memory: what the scene had there. */
-  onLost?: (held: string) => void,
+  /**
+   * The browser took the GPU away, mostly for want of memory: what the scene had there, and when a renderer can be made
+   * again, on another canvas. This one is of no more use: stop it at once. Without onLost, Babylon makes what it can again.
+   */
+  onLost?: (held: string, restored: Promise<void>) => void,
 ): Renderer {
   // Large worlds: 64-bit matrices, and everything drawn relative to the camera (a floating
   // origin), so the scenery stays sharp however far from the map's origin. World positions
   // in shaders are then the camera's offset away (scene.floatingOriginOffset).
   // Opaque (no alpha): nothing of the page shows through, and the browser need not blend the canvas over it.
   // Built again (antialiasing changed), the old one's context is given back, as a page may keep only so many.
-  const engine = new FlightEngine(canvas, getGraphics().antialias, { useLargeWorldRendering: true, alpha: false, loseContextOnDispose: true });
+  // A lost context: what only the GPU had (the ground's shared buffers, photos) Babylon cannot make again, so all is built
+  // anew (onLost), and it need not keep copies of the textures for that. The strong GPU is then to be asked for.
+  const engine = new FlightEngine(canvas, getGraphics().antialias, {
+    useLargeWorldRendering: true, alpha: false, loseContextOnDispose: true, doNotHandleContextLost: !!onLost, powerPreference: 'high-performance',
+  });
   compileBeside(engine);
-  engine.onContextLostObservable.add(() => onLost?.(`${scene.meshes.length} meshes, ${countBuffers(scene)} buffers, ${engine.getLoadedTexturesCache().length} textures`));
+  const onContextLost = (event: Event) => {
+    event.preventDefault(); // else it never comes back
+    const restored = new Promise<void>((done) => canvas.addEventListener('webglcontextrestored', () => done(), { once: true }));
+    onLost!(`${scene.meshes.length} meshes, ${countBuffers(scene)} buffers, ${engine.getLoadedTexturesCache().length} textures`, restored);
+  };
+  if (onLost) canvas.addEventListener('webglcontextlost', onContextLost);
   // Fires only once every fallback of an effect has failed.
   engine.onEffectErrorObservable.add(({ effect, errors }) => {
     const { name } = effect;
@@ -364,7 +381,7 @@ export function startRenderer(
     if (world.coversOrigin) field.showFallbackGround(false);
     fieldMap = map;
     sun.place(map, season);
-    placePilot(map);
+    if (map !== pilotOf) placePilot(map);
   }
   /** Whether two maps are the same place but for the objects and roads on it, and the buildings they took away: another race's, or one moved in the track builder. */
   function sameButObjects(a: FieldMap, b: FieldMap) {
@@ -376,6 +393,7 @@ export function startRenderer(
       })));
   }
   function placePilot(map: FieldMap) {
+    pilotOf = map;
     if (debugPilot) PILOT.set(debugPilot[0], heightAt(map, debugPilot[0], debugPilot[1]) + 1.7, debugPilot[1]);
     else PILOT.set(...map.pilot);
   }
@@ -1032,6 +1050,7 @@ export function startRenderer(
     sceneryWaits: () => !!(tilesOnTheWay() || buildsNeeded() || slicesUnderWay()) || !scene.isReady(),
     stop() {
       window.removeEventListener('resize', resize);
+      canvas.removeEventListener('webglcontextlost', onContextLost);
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerUp);
@@ -1055,6 +1074,11 @@ export function startRenderer(
       goggles.dispose();
       occlusion.dispose();
       engine.dispose();
+      // Babylon's floating-origin matrix functions, shared by the whole page, went with it: the menu's turntable, if it still
+      // draws, has them in its buffers and would throw. With no such scene left they change nothing.
+      if (EngineStore.Instances.length) OverrideMatrixFunctions();
+      // Stopped as it had just started: Babylon still decodes the lighting lookup when its shader is in, and that shader is gone.
+      scene.postProcessManager.directRender = () => {};
     },
   };
 }

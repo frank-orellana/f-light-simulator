@@ -653,7 +653,7 @@ about 390 MB (Logan's two 4096 px photos 171); half-size airport photos save 128
 **A map's own photos are packed by the GPU as they load** (`render/packPhoto.ts`): BC7 on computers, ASTC on phones and headsets, a quarter of
 the memory; elsewhere they stay as they were. The files stay JPEG. A piece of 256 px a frame, the plain photo drawn until its packed one is whole.
 Where the card's time can be asked, pieces grow to 1024 px while one costs under 2 ms (RTX 2060: 0.25 ms at 256 px, 1.4 at 1024, both photos in
-0.8-2 s). After a lost graphics context they are packed again. Logan, High, without the world's tiles (29 December 2026): colour textures
+0.8-2 s). After a lost graphics context the 3D view is built anew (below, "A lost graphics context") and they are packed again. Logan, High, without the world's tiles (29 December 2026): colour textures
 442 -> 298 MB, Logan's photos 192 -> 48. Against the photo: 47-54 dB at full size, 40-50 in the smaller copies; two screenshots differed by 0.3
 of 255 on average, 27 at most.
 
@@ -936,6 +936,13 @@ From Fly, it waits for what is left of the scenery, in the menu; a player who lo
 `pnpm prof --loading --preset low`, 2026-12-23, after these: the game up 37.1 s on the Blackview, 13.4 on the kPad;
 trees whole 10.1 and 2.2 s after that. Script shares on the Blackview: drawing frames meanwhile the most, then shaders,
 the first WebGL context (the menu's aircraft), `isReady` checks, garbage collection, `treeGrid`.
+
+**A lost graphics context** (a phone that slept, a driver that restarted): the game stops its renderer and, once the browser
+gives the context back, makes a new one on a new canvas (App.vue, `drawAgain`); the flight's state is not the renderer's,
+stands still meanwhile and goes on once the scenery is there. Babylon's own restore needs a copy in memory of all that is on the GPU, and what we
+draw most of has none: the shared buffers (`pool.ts`), the photos (`photoTexture.ts`). So new GPU-only data needs nothing for
+this, and the game's engine keeps no copies (`doNotHandleContextLost`). The menu's turntable and the track builder still use Babylon's
+restore: the builder's ground stays gone until its page is reloaded. Checks: `pnpm playthrough "lost context"`, `pnpm lost-context`.
 
 The preview (`preview.ts`) and the flight (`scene.ts`) are two engines with a WebGL context each, so
 a model is still parsed and compiled twice.

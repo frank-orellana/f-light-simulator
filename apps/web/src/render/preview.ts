@@ -88,6 +88,7 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
   let held = false, covered = false;
   let pauseUntil = 0;
   let lastTime = 0;
+  engine.onContextRestoredObservable.add(() => { dirty = true; }); // a lost context: Babylon has made everything again
   engine.runRenderLoop(() => {
     if (!seen) return;
     const now = performance.now();

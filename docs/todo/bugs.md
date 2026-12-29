@@ -3,9 +3,6 @@
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Rendering and performance. Finished items go to [DONE.md](../others/DONE.md).
 
 Known issues, to deal with later:
-- [ ] After a lost graphics context (a phone that slept, a driver that restarted) the ground is gone: only runways and a few trees are
-      drawn, with GL errors (`getQueryParameter`, `bindBuffer`, "Insufficient buffer size"). Seen over Logan on 2026-12-29 by losing it
-      on purpose (`WEBGL_lose_context`), with and without packed photos.
 - [ ] Chrome 160 on a real phone (for everyone from 2027-01-05), in the browser and the Android app (its WebView): does
       the game start and are the shadows there? Fixed and tried in Linux only (DECISIONS.md, "No shader function takes an array").
       Frank has it on two devices since 2026-12-28: [steps](to-test/platforms.md), 10.

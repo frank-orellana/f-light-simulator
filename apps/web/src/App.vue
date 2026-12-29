@@ -796,6 +796,7 @@ async function startFlight(choice: FlightChoice, latest: () => boolean) {
   session.assist = effectiveAssist;
   session.wind = windIn(profile.value.wind, choice.mode);
   save();
+  await graphicsBack;
   if (!renderer && !startRendering()) return; // tapped before the menu's aircraft was in
   await useMap(choice.map, choice.mode === 'race' ? choice.track : undefined);
   if (!latest()) return;
@@ -1197,6 +1198,7 @@ let renderer: Renderer | undefined;
 let mapLoaded = false; // the scenery waits for the first map's terrain: built without it, it was all built twice
 let look: AirplaneLook | undefined; // what the renderer shows, kept across restarts
 
+let graphicsBack: Promise<void> | undefined; // while the GPU is away (drawAgain)
 let drawnAntialias = true; // as the renderer was started: WebGL fixes it
 
 function startRendering(): Renderer | undefined {
@@ -1241,6 +1243,7 @@ watch(() => settingsOpen.value || calibrating.value, coverTurntable); // the men
  * thread, the scenery holds back every aircraft until it is done.
  */
 async function startScene() {
+  await graphicsBack;
   if (renderer) return;
   const active = startRendering();
   if (!active) return;
@@ -1304,8 +1307,26 @@ function graphicsFailure({ shader, errors, gpu }: ShaderFailure) {
 }
 
 /** Told apart from the failures to start that follow it: a browser gives a page that lost it twice no other. */
-function graphicsLost(held: string) {
+function graphicsLost(held: string, restored: Promise<void>) {
   reportError({ level: 'fatal', code: 'webgl_context_lost', message: `${session.map.id}, ${profile.value.flight.aircraft}, ${presetOf(profile.value.graphics)}: ${held}`, source: 'renderer', gpu: renderer?.info().gpu });
+  graphicsBack = drawAgain(restored).catch(reportAsyncError).finally(() => { graphicsBack = undefined; });
+}
+/**
+ * After a lost context (a phone that slept, a driver that restarted) the 3D view is built anew, from files that are cached;
+ * the flight stands still meanwhile, and goes on once the scenery is there.
+ */
+async function drawAgain(restored: Promise<void>) {
+  await getVr()?.exit().catch(reportAsyncError);
+  renderer?.stop();
+  renderer = undefined;
+  await restored;
+  // On a new canvas, the old one's context given up for good: the old view's models and shaders still on their way would go into it.
+  canvas.value!.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+  canvasKey.value++;
+  await nextTick();
+  if (!startRendering()) return;
+  if (menuModel) renderer!.prepareModel(menuModel);
+  if (flying.value) coverScenery(true);
 }
 
 // The back button goes back a screen, as Esc does, and never leaves the game.
