@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "id": "radioController",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "shell": { "colour": "#3d424b", "rough": 0.4 },
+    "grip": { "colour": "#22252a", "rough": 0.82 },
+    "metal": { "colour": "#c5cbd3", "rough": 0.24, "metal": 0.85 },
+    "accent": { "colour": "#d96b27", "rough": 0.34, "metal": 0.3 },
+    "led": { "colour": "#32e875", "rough": 0.2, "glow": 0.85 },
+    "screen": { "colour": "#0b141e", "rough": 0.12 },
+    "subScreen": { "colour": "#14272e", "rough": 0.18, "glow": 0.12 }
+  },
+  "parts": [
+    { "id": "stickLeft", "shape": "group", "at": [0.051, 0.075, 0.014], "parts": [
+      { "id": "ball", "shape": "sphere", "at": [0, 0, 0], "radius": 0.009, "sides": 10, "material": "grip", "detail": "high" },
+      { "id": "shaft", "shape": "cylinder", "at": [0, 0, 0.016], "pitch": -1.5708, "radius": 0.0023, "height": 0.018, "sides": 12, "material": "metal", "detail": "high" },
+      { "id": "tip", "shape": "lathe", "at": [0, 0, 0.025], "pitch": -1.5708, "profile": [[0, 0], [0.004, 0], [0.005, 0.004], [0.0042, 0.007], [0.0051, 0.0118], [0, 0.0114]], "sides": 24, "material": "metal", "detail": "high" },
+      { "id": "stickLow", "shape": "cylinder", "at": [0, 0, 0.018], "pitch": -1.5708, "radius": 0.0032, "topRadius": 0.0046, "height": 0.034, "sides": 10, "material": "metal", "detail": "low" }
+    ] },
+    { "id": "stickRight", "shape": "group", "at": [-0.051, 0.075, 0.014], "parts": [
+      { "id": "ball", "shape": "sphere", "at": [0, 0, 0], "radius": 0.009, "sides": 10, "material": "grip", "detail": "high" },
+      { "id": "shaft", "shape": "cylinder", "at": [0, 0, 0.016], "pitch": -1.5708, "radius": 0.0023, "height": 0.018, "sides": 12, "material": "metal", "detail": "high" },
+      { "id": "tip", "shape": "lathe", "at": [0, 0, 0.025], "pitch": -1.5708, "profile": [[0, 0], [0.004, 0], [0.005, 0.004], [0.0042, 0.007], [0.0051, 0.0118], [0, 0.0114]], "sides": 24, "material": "metal", "detail": "high" },
+      { "id": "stickLow", "shape": "cylinder", "at": [0, 0, 0.018], "pitch": -1.5708, "radius": 0.0032, "topRadius": 0.0046, "height": 0.034, "sides": 10, "material": "metal", "detail": "low" }
+    ] },
+    { "id": "sliderLeft", "shape": "cylinder", "at": [0.064, 0.128, -0.012], "roll": 1.5708, "radius": 0.0095, "height": 0.007, "sides": 12, "material": "grip", "detail": "high" },
+    { "id": "sliderRight", "shape": "cylinder", "at": [-0.064, 0.128, -0.012], "roll": 1.5708, "radius": 0.0095, "height": 0.007, "sides": 12, "material": "grip", "detail": "high" },
+    { "id": "powerButton", "shape": "box", "at": [0, 0.051, 0.0218], "size": [0.015, 0.0085, 0.0028], "bevel": 0.001, "material": "grip", "detail": "high" },
+    { "id": "powerLed", "shape": "cylinder", "at": [0, 0.051, 0.0212], "pitch": -1.5708, "radius": 0.0108, "hole": 0.0086, "height": 0.0014, "sides": 24, "material": "led", "detail": "high" },
+    { "id": "btnSys", "shape": "cylinder", "at": [0.024, 0.032, 0.021], "pitch": -1.5708, "radius": 0.0052, "height": 0.0026, "sides": 14, "material": "grip", "detail": "high" },
+    { "id": "btnMdl", "shape": "cylinder", "at": [-0.024, 0.032, 0.021], "pitch": -1.5708, "radius": 0.0052, "height": 0.0026, "sides": 14, "material": "grip", "detail": "high" },
+    { "id": "btnRtn", "shape": "box", "at": [0.058, 0.0365, 0.0212], "size": [0.0155, 0.0054, 0.0028], "bevel": 0.0009, "material": "grip", "detail": "high" },
+    { "id": "btnPageBack", "shape": "box", "at": [0.058, 0.0288, 0.0212], "size": [0.0155, 0.0054, 0.0028], "bevel": 0.0009, "material": "grip", "detail": "high" },
+    { "id": "btnPageNext", "shape": "box", "at": [0.058, 0.0211, 0.0212], "size": [0.0155, 0.0054, 0.0028], "bevel": 0.0009, "material": "grip", "detail": "high" },
+    { "id": "btnTele", "shape": "box", "at": [0.058, 0.0134, 0.0212], "size": [0.0155, 0.0054, 0.0028], "bevel": 0.0009, "material": "grip", "detail": "high" },
+    { "id": "scrollWheel", "shape": "cylinder", "at": [-0.056, 0.025, 0.0195], "roll": 1.5708, "radius": 0.0105, "height": 0.0085, "sides": 24, "material": "grip", "detail": "high" },
+    { "id": "trimLeftH", "shape": "box", "at": [0.041, 0.04, 0.021], "size": [0.014, 0.0036, 0.0022], "bevel": 0.0006, "material": "grip", "detail": "high" },
+    { "id": "trimRightH", "shape": "box", "at": [-0.041, 0.04, 0.021], "size": [0.014, 0.0036, 0.0022], "bevel": 0.0006, "material": "grip", "detail": "high" },
+    { "id": "trimLeftV", "shape": "box", "at": [0.018, 0.07, 0.021], "size": [0.0036, 0.014, 0.0022], "bevel": 0.0006, "material": "grip", "detail": "high" },
+    { "id": "trimRightV", "shape": "box", "at": [-0.018, 0.07, 0.021], "size": [0.0036, 0.014, 0.0022], "bevel": 0.0006, "material": "grip", "detail": "high" },
+    { "id": "hitBody", "shape": "box", "at": [0, 0.065, -0.006], "size": [0.19, 0.13, 0.052], "material": "shell", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "screen", "shape": "box", "at": [0, 0.1848, 0.02256], "pitch": -0.3491, "size": [0.108, 0.06, 0.0012], "material": "screen" },
+    { "id": "subScreen", "shape": "box", "at": [0, 0.093, 0.0216], "size": [0.031, 0.015, 0.0012], "material": "subScreen", "detail": "high" },
+    { "id": "switchSA", "shape": "box", "at": [0.068, 0.129, 0.004], "roll": 0.14, "size": [0.017, 0.0065, 0.012], "bevel": 0.0016, "material": "grip", "detail": "high" },
+    { "id": "switchSB", "shape": "box", "at": [0.044, 0.131, 0.004], "size": [0.012, 0.0065, 0.011], "bevel": 0.0015, "material": "grip", "detail": "high" },
+    { "id": "switchSC", "shape": "box", "at": [-0.044, 0.131, 0.004], "size": [0.012, 0.0065, 0.011], "bevel": 0.0015, "material": "grip", "detail": "high" },
+    { "id": "switchSD", "shape": "box", "at": [-0.068, 0.129, 0.004], "roll": -0.14, "size": [0.017, 0.0065, 0.012], "bevel": 0.0016, "material": "grip", "detail": "high" },
+    { "id": "body", "shape": "group", "detail": "high", "parts": [
+      { "id": "shellMain", "shape": "loft", "sections": [{ "height": 0.108, "round": 0.36, "width": 0.172, "y": 0.065, "z": -0.018 }, { "height": 0.124, "round": 0.38, "width": 0.186, "y": 0.065, "z": -0.01 }, { "height": 0.13, "round": 0.34, "width": 0.19, "y": 0.065, "z": 0.008 }, { "height": 0.126, "round": 0.32, "width": 0.185, "y": 0.065, "z": 0.016 }, { "height": 0.118, "round": 0.3, "width": 0.176, "y": 0.065, "z": 0.02 }], "material": "shell" },
+      { "id": "sideInlay", "shape": "box", "at": [0.0915, 0.062, 0.001], "size": [0.007, 0.072, 0.024], "bevel": 0.002, "material": "grip", "mirror": "x" },
+      { "id": "sideAccent", "shape": "box", "at": [0.0942, 0.062, 0.008], "size": [0.0016, 0.044, 0.0022], "material": "accent", "mirror": "x" },
+      { "id": "palmGrip", "shape": "loft", "at": [0.068, 0.06, 0], "sections": [{ "height": 0.076, "round": 0.9, "width": 0.03, "y": -0.002, "z": -0.034 }, { "height": 0.098, "round": 0.8, "width": 0.042, "y": 0.002, "z": -0.012 }], "material": "grip", "mirror": "x" },
+      { "id": "topPlate", "shape": "box", "at": [0, 0.1292, 0.001], "size": [0.128, 0.0024, 0.016], "bevel": 0.0008, "material": "grip" },
+      { "id": "switchTrim1", "shape": "box", "at": [0.068, 0.1268, 0.004], "roll": 0.14, "size": [0.0205, 0.0024, 0.0148], "material": "accent" },
+      { "id": "switchTrim2", "shape": "box", "at": [0.044, 0.1286, 0.004], "size": [0.0155, 0.0024, 0.0138], "material": "metal" },
+      { "id": "switchTrim3", "shape": "box", "at": [-0.044, 0.1286, 0.004], "size": [0.0155, 0.0024, 0.0138], "material": "metal" },
+      { "id": "switchTrim4", "shape": "box", "at": [-0.068, 0.1268, 0.004], "roll": -0.14, "size": [0.0205, 0.0024, 0.0148], "material": "accent" },
+      { "id": "logoPlate", "shape": "box", "at": [0, 0.114, 0.0204], "size": [0.056, 0.013, 0.0018], "bevel": 0.0006, "material": "shell" },
+      { "id": "subScreenBezel", "shape": "box", "at": [0, 0.093, 0.0208], "size": [0.0355, 0.0195, 0.0018], "bevel": 0.0006, "material": "grip" },
+      { "id": "wheelWell", "shape": "box", "at": [-0.056, 0.025, 0.0196], "size": [0.013, 0.025, 0.0022], "bevel": 0.0006, "material": "grip" },
+      { "id": "speakerSlot1", "shape": "box", "at": [0, 0.021, 0.0203], "size": [0.016, 0.0022, 0.0012], "material": "grip" },
+      { "id": "speakerSlot2", "shape": "box", "at": [0, 0.0265, 0.0203], "size": [0.02, 0.0022, 0.0012], "material": "grip" },
+      { "id": "speakerSlot3", "shape": "box", "at": [0, 0.032, 0.0203], "size": [0.016, 0.0022, 0.0012], "material": "grip" },
+      { "id": "lanyardBoss", "shape": "cylinder", "at": [0, 0.07, 0.0208], "pitch": -1.5708, "radius": 0.0058, "height": 0.0026, "sides": 12, "material": "metal" },
+      { "id": "lanyardRing", "shape": "tube", "radius": 0.0015, "path": [[-0.004, 0.07, 0.0215], [-0.004, 0.07, 0.028], [-0.0024, 0.07, 0.0305], [0.0024, 0.07, 0.0305], [0.004, 0.07, 0.028], [0.004, 0.07, 0.0215]], "material": "metal" },
+      { "id": "usbPort", "shape": "box", "at": [-0.01, 0.003, 0.002], "size": [0.009, 0.0034, 0.008], "material": "grip" },
+      { "id": "audioPort", "shape": "cylinder", "at": [0.008, 0.0025, 0.002], "radius": 0.0028, "height": 0.005, "sides": 8, "material": "grip" },
+      { "id": "gimbalLeft", "shape": "group", "at": [0.051, 0.075, 0.02], "parts": [
+        { "id": "well", "shape": "cylinder", "at": [0, 0, 0.002], "pitch": -1.5708, "radius": 0.0242, "height": 0.0012, "sides": 18, "material": "grip" },
+        { "id": "drum", "shape": "cylinder", "at": [0, 0, 0.0026], "roll": 1.5708, "radius": 0.011, "height": 0.036, "sides": 10, "material": "grip" },
+        { "id": "yoke", "shape": "box", "at": [0, 0, 0.0028], "size": [0.015, 0.036, 0.002], "material": "grip" },
+        { "id": "bezel", "shape": "lathe", "pitch": -1.5708, "profile": [[0.0226, 0], [0.0292, 0], [0.0282, 0.0052], [0.0244, 0.0054]], "sides": 28, "material": "grip" },
+        { "id": "ring", "shape": "cylinder", "at": [0, 0, 0.0012], "pitch": -1.5708, "radius": 0.0308, "height": 0.0024, "sides": 24, "material": "accent" }
+      ] },
+      { "id": "gimbalRight", "shape": "group", "at": [-0.051, 0.075, 0.02], "parts": [
+        { "id": "well", "shape": "cylinder", "at": [0, 0, 0.002], "pitch": -1.5708, "radius": 0.0242, "height": 0.0012, "sides": 18, "material": "grip" },
+        { "id": "drum", "shape": "cylinder", "at": [0, 0, 0.0026], "roll": 1.5708, "radius": 0.011, "height": 0.036, "sides": 10, "material": "grip" },
+        { "id": "yoke", "shape": "box", "at": [0, 0, 0.0028], "size": [0.015, 0.036, 0.002], "material": "grip" },
+        { "id": "bezel", "shape": "lathe", "pitch": -1.5708, "profile": [[0.0226, 0], [0.0292, 0], [0.0282, 0.0052], [0.0244, 0.0054]], "sides": 28, "material": "grip" },
+        { "id": "ring", "shape": "cylinder", "at": [0, 0, 0.0012], "pitch": -1.5708, "radius": 0.0308, "height": 0.0024, "sides": 24, "material": "accent" }
+      ] }
+    ] },
+    { "id": "screenMount", "shape": "group", "detail": "high", "parts": [
+      { "id": "base", "shape": "box", "at": [0, 0.132, 0], "size": [0.028, 0.008, 0.018], "material": "grip" },
+      { "id": "earL", "shape": "box", "at": [0.0068, 0.141, 0], "size": [0.0042, 0.016, 0.013], "bevel": 0.0012, "material": "grip" },
+      { "id": "earR", "shape": "box", "at": [-0.0068, 0.141, 0], "size": [0.0042, 0.016, 0.013], "bevel": 0.0012, "material": "grip" },
+      { "id": "hingeBolt", "shape": "cylinder", "at": [0, 0.143, 0], "roll": 1.5708, "radius": 0.0028, "height": 0.024, "sides": 12, "material": "metal" },
+      { "id": "thumbKnob", "shape": "cylinder", "at": [-0.016, 0.143, 0], "roll": 1.5708, "radius": 0.0075, "height": 0.0085, "sides": 16, "material": "grip" }
+    ] },
+    { "id": "monitor", "shape": "group", "at": [0, 0.143, 0], "pitch": -0.3491, "detail": "high", "parts": [
+      { "id": "centerEar", "shape": "box", "at": [0, 0.004, 0], "size": [0.0082, 0.014, 0.013], "bevel": 0.0012, "material": "grip" },
+      { "id": "case", "shape": "box", "at": [0, 0.047, 0], "size": [0.128, 0.076, 0.013], "bevel": 0.004, "material": "grip" },
+      { "id": "rearSpine", "shape": "box", "at": [0, 0.047, -0.007], "size": [0.088, 0.048, 0.0045], "bevel": 0.0018, "material": "shell" },
+      { "id": "bezelTop", "shape": "box", "at": [0, 0.0805, 0.0071], "size": [0.12, 0.0072, 0.0022], "bevel": 0.0006, "material": "grip" },
+      { "id": "bezelBot", "shape": "box", "at": [0, 0.0135, 0.0071], "size": [0.12, 0.0072, 0.0022], "bevel": 0.0006, "material": "grip" },
+      { "id": "bezelLeft", "shape": "box", "at": [0.0575, 0.047, 0.0071], "size": [0.0074, 0.06, 0.0022], "bevel": 0.0006, "material": "grip" },
+      { "id": "bezelRight", "shape": "box", "at": [-0.0575, 0.047, 0.0071], "size": [0.0074, 0.06, 0.0022], "bevel": 0.0006, "material": "grip" },
+      { "id": "accentBar", "shape": "box", "at": [0, 0.0122, 0.0079], "size": [0.036, 0.0016, 0.001], "material": "accent" }
+    ] },
+    { "id": "antennaLeft", "shape": "group", "at": [0.038, 0.22356, 0.0272], "pitch": -0.3491, "roll": -0.05, "detail": "high", "parts": [
+      { "id": "collar", "shape": "cylinder", "at": [0, 0.005, 0], "radius": 0.0056, "height": 0.01, "sides": 12, "material": "metal" },
+      { "id": "knuckle", "shape": "cylinder", "at": [0, 0.014, 0], "radius": 0.0052, "height": 0.01, "sides": 12, "material": "grip" },
+      { "id": "mast", "shape": "lathe", "at": [0, 0.019, 0], "profile": [[0, 0], [0.005, 0], [0.0045, 0.022], [0.0038, 0.079], [0.0044, 0.082], [0.004, 0.089], [0, 0.092]], "sides": 14, "material": "grip" }
+    ] },
+    { "id": "antennaRight", "shape": "group", "at": [-0.038, 0.22356, 0.0272], "pitch": -0.3491, "roll": 0.05, "detail": "high", "parts": [
+      { "id": "collar", "shape": "cylinder", "at": [0, 0.005, 0], "radius": 0.0056, "height": 0.01, "sides": 12, "material": "metal" },
+      { "id": "knuckle", "shape": "cylinder", "at": [0, 0.014, 0], "radius": 0.0052, "height": 0.01, "sides": 12, "material": "grip" },
+      { "id": "mast", "shape": "lathe", "at": [0, 0.019, 0], "profile": [[0, 0], [0.005, 0], [0.0045, 0.022], [0.0038, 0.079], [0.0044, 0.082], [0.004, 0.089], [0, 0.092]], "sides": 14, "material": "grip" }
+    ] },
+    { "id": "radioLow", "shape": "group", "detail": "low", "parts": [
+      { "id": "bodyLow", "shape": "loft", "sections": [{ "height": 0.112, "round": 0.36, "width": 0.172, "y": 0.065, "z": -0.018 }, { "height": 0.13, "round": 0.34, "width": 0.19, "y": 0.065, "z": 0.02 }], "material": "shell" },
+      { "id": "gimbalLowL", "shape": "cylinder", "at": [0.051, 0.075, 0.021], "pitch": -1.5708, "radius": 0.028, "height": 0.005, "sides": 14, "material": "grip" },
+      { "id": "gimbalLowR", "shape": "cylinder", "at": [-0.051, 0.075, 0.021], "pitch": -1.5708, "radius": 0.028, "height": 0.005, "sides": 14, "material": "grip" },
+      { "id": "mountLow", "shape": "box", "at": [0, 0.141, 0], "size": [0.018, 0.024, 0.014], "material": "grip" },
+      { "id": "monitorLow", "shape": "box", "at": [0, 0.18717, 0.01608], "pitch": -0.3491, "size": [0.128, 0.076, 0.013], "material": "grip" },
+      { "id": "antLowL", "shape": "cylinder", "at": [0.041, 0.27054, 0.0443], "pitch": -0.3491, "roll": -0.05, "radius": 0.0046, "height": 0.104, "sides": 10, "material": "grip" },
+      { "id": "antLowR", "shape": "cylinder", "at": [-0.041, 0.27054, 0.0443], "pitch": -0.3491, "roll": 0.05, "radius": 0.0046, "height": 0.104, "sides": 10, "material": "grip" }
+    ] },
+    { "id": "hitMonitor", "shape": "box", "at": [0, 0.18717, 0.01608], "pitch": -0.3491, "size": [0.128, 0.076, 0.016], "material": "grip", "solid": true, "seen": "never", "detail": "high" }
+  ]
+}
