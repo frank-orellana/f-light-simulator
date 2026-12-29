@@ -21,7 +21,7 @@ export const catalogue = {
     },
     categories: {
       aircraft: 'Aircraft', vehicles: 'Vehicles', people: 'People', racetrack: 'Racetrack', playground: 'Playground', buildings: 'Buildings',
-      bridges: 'Bridges', fences: 'Fences and walls', street: 'Street', nature: 'Nature', indoor: 'Indoor',
+      bridges: 'Bridges', fences: 'Fences and walls', street: 'Street', nature: 'Nature', forest: 'Forest trees', indoor: 'Indoor',
     },
   },
 };

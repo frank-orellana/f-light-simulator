@@ -1,7 +1,7 @@
 {
   "version": 1,
   "id": "spruceTree",
-  "category": "nature",
+  "category": "forest",
   "source": { "origin": "own", "licence": "own" },
   "placing": { "surface": "tree" },
   "materials": {

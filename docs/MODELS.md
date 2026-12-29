@@ -175,7 +175,7 @@ place one on a map or swap one for another.
   name and the id find it too. Names that start with the first word come first. Enter picks the first; the
   arrow keys go through the pictures; Esc empties the search, then closes.
 - **Categories:** aircraft, vehicles, people, racetrack, playground, buildings, bridges, fences, street,
-  nature, indoor (`MODEL_CATEGORIES`). Each shows how many the words find in it.
+  nature, forest, indoor (`MODEL_CATEGORIES`). Each shows how many the words find in it.
 - **Sets** (`themes` in the file, from `MODEL_THEMES`): models from any category that make one kind of
   map together. Japanese garden and minigolf so far. The model editor ticks them, under Category.
 - **Recent** has the last 24 picked in this browser. The list goes by name, by size or by triangles (the most first).

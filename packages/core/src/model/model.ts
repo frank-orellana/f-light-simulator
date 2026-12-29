@@ -212,7 +212,7 @@ export interface ModelAircraft extends Pick<AirplaneSpec, 'battery' | 'mixer' | 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 /** Where the catalogue lists a model (catalogue.ts), in the order it shows them. */
-export const MODEL_CATEGORIES = ['aircraft', 'vehicles', 'people', 'racetrack', 'playground', 'buildings', 'bridges', 'fences', 'street', 'nature', 'indoor'] as const;
+export const MODEL_CATEGORIES = ['aircraft', 'vehicles', 'people', 'racetrack', 'playground', 'buildings', 'bridges', 'fences', 'street', 'nature', 'forest', 'indoor'] as const;
 export type ModelCategory = typeof MODEL_CATEGORIES[number];
 /** Sets of models, from any category, that make one kind of map together. */
 export const MODEL_THEMES = ['japaneseGarden', 'minigolf'] as const;

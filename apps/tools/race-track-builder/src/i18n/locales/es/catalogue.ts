@@ -21,7 +21,7 @@ export const catalogue = {
     },
     categories: {
       aircraft: 'Aeronaves', vehicles: 'Vehículos', people: 'Personas', racetrack: 'Circuito', playground: 'Parque infantil', buildings: 'Edificios',
-      bridges: 'Puentes', fences: 'Vallas y muros', street: 'Calle', nature: 'Naturaleza', indoor: 'Interior',
+      bridges: 'Puentes', fences: 'Vallas y muros', street: 'Calle', nature: 'Naturaleza', forest: 'Árboles de bosque', indoor: 'Interior',
     },
   },
 };
