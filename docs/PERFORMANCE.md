@@ -799,14 +799,14 @@ skipping the pattern far away or simpler sums.
 
 On a wall (`steepness` in `groundMaterial.ts`: from 41° on, wholly from 57°) the pattern is laid along it and by height,
 and the photo's colour is its average over 24 m, no darker than 0.85 of that over 200 m, both from coarse mip levels: the few pixels a
-wall has from above are often in shadow. From High up only (`STEEP_ROCK`, set in `field.ts`): it costs where walls fill the
+wall has from above are often in shadow. On Ultra only (`STEEP_ROCK`, set in `field.ts`): it costs where walls fill the
 screen, and nothing measurable on flat ground. In fps without -> with (29 December, each device from 29.5 °C or less; the S21 at 120 Hz in both orders):
 
 | | canyonRim | canyonRiver | canyonFlight | flat Marshfield |
 |---|---|---|---|---|
 | kPad, Medium (now off there) | 46.4 -> 35.4 | 59.7 -> 44.9 | 50.6 -> 36.8 | 59.0 -> 59.1 on the ground, 40.4 -> 41.5 in flight |
-| S21 Ultra, High, without first | 101 -> 82 | 101 -> 70 | 91 -> 66 | 120 -> 120, 60 -> 57 in flight |
-| S21 Ultra, High, with first | 96 -> 83 | 94 -> 72 | 85 -> 67 | 120 -> 120, 58 -> 60 in flight |
+| S21 Ultra, High (now off there), without first | 101 -> 82 | 101 -> 70 | 91 -> 66 | 120 -> 120, 60 -> 57 in flight |
+| S21 Ultra, High (now off there), with first | 96 -> 83 | 94 -> 72 | 85 -> 67 | 120 -> 120, 58 -> 60 in flight |
 
 - With the walls off again, Medium at the canyon is within 0.7 fps of the build before them (46.3, 60, 50.4 -> 45.8, 60, 50.1).
 - On the kPad's Medium, Monument Valley kept its 57-60 fps for 2-3 ms more work.
