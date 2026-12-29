@@ -111,6 +111,8 @@ const SOLIDS = TREE_KINDS.map((kind) => {
 const CELL = 16; // m
 /** Side of the squares the trees' feet are sorted into, m. */
 const PLOT = 64;
+/** No tree stands this far out (m): there, and at an infinite place, adding 1 to a square's number stops changing it, and counting squares never ends. */
+const NOWHERE = 1e9;
 /** Numbers per tree in a cell: x, z, ground, top, reach squared, its place in the list. */
 const NEAR = 6;
 /** How far a tree reaches from its foot at most, per metre of its height: treeShape's widest and most leaning. */
@@ -147,6 +149,7 @@ export function treeGrid(trees: readonly Tree[], ground: (x: number, z: number) 
   /** The trees whose reach comes into cell ix, iz, in the list's order. */
   function cellAt(ix: number, iz: number) {
     const x0 = ix * CELL, z0 = iz * CELL, far = tallest * REACH, near: number[] = [], list: number[] = [];
+    if (Math.abs(x0) > NOWHERE || Math.abs(z0) > NOWHERE) return new Float64Array(0);
     for (let pz = Math.floor((z0 - far) / PLOT); pz <= Math.floor((z0 + CELL + far) / PLOT); pz++) {
       for (let px = Math.floor((x0 - far) / PLOT); px <= Math.floor((x0 + CELL + far) / PLOT); px++) {
         for (const i of plots.get(px, pz) ?? []) {

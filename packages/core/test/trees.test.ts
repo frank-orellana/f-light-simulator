@@ -91,3 +91,11 @@ test("the solid trees follow the seed too: a tree moved in the list stays as sol
     }
   }
 });
+
+test('a place without end, or that is no number, is in no tree and does not hang', () => {
+  const { at } = solidIn(TREE_KINDS[0]);
+  for (const far of [Infinity, -Infinity, NaN, 1e300, -1e18]) {
+    for (const [x, z] of [[far, 0], [0, far], [far, far]]) assert.equal(at(x, 1, z), false, `${x}, ${z}`);
+  }
+  assert.ok(at(0, 0.2, 0));
+});

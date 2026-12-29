@@ -3,8 +3,6 @@
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Rendering and performance. Finished items go to [DONE.md](../others/DONE.md).
 
 Known issues, to deal with later:
-- [ ] A position that is infinite hangs the game: the loops of `cellAt` in `packages/core/src/trees.ts` never end (`Infinity++` stays
-      Infinity). Nothing is known to produce one; found by reading, while testing `heightAt` (2026-12-28).
 - [ ] After a lost graphics context (a phone that slept, a driver that restarted) the ground is gone: only runways and a few trees are
       drawn, with GL errors (`getQueryParameter`, `bindBuffer`, "Insufficient buffer size"). Seen over Logan on 2026-12-29 by losing it
       on purpose (`WEBGL_lose_context`), with and without packed photos.
