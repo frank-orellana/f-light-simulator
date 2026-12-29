@@ -58,7 +58,7 @@ const hovered = ref<string | null>(null);
 /** The groups whose parts the list does not show. */
 const collapsed = ref(new Set<string>());
 const mode = ref<HandleMode>('move');
-const options = ref<ViewOptions>({ detail: 'high', solids: false, person: true, snap: true, seat: false, season: season.value });
+const options = ref<ViewOptions>({ detail: 'high', model: true, triangles: false, solids: false, person: true, snap: true, seat: false, season: season.value });
 const message = ref('');
 const busy = ref(false);
 const canUndo = ref(false);
@@ -103,6 +103,9 @@ const hasSeat = computed(() => rows.value.some((r) => r.part.role === 'cockpit')
 
 /** What can be hit; an aircraft's file has none, its contacts are in its flight data. */
 const hasSolids = computed(() => solidBoxes(model.value).length > 0);
+/** Something besides the model itself is shown: it can be hidden. */
+const hasOther = computed(() => options.value.triangles || (options.value.solids && hasSolids.value));
+const modelShown = computed(() => options.value.model || !hasOther.value);
 
 /** What the aircraft measures, or what it still needs. */
 const flight = computed(() => {
@@ -253,6 +256,12 @@ function setMode(next: HandleMode) {
 function setOption(change: Partial<ViewOptions>) {
   options.value = { ...options.value, ...change };
   view?.setOptions(options.value);
+}
+
+/** Hides the model, leaving its solid boxes or triangles: its boxes, if neither shows yet. */
+function toggleModel() {
+  const other = hasOther.value ? {} : hasSolids.value ? { solids: true } : { triangles: true };
+  setOption(modelShown.value ? { model: false, ...other } : { model: true });
 }
 
 /** The aircraft that can stand beside the model, for scale; and the one that does. */
@@ -588,6 +597,8 @@ onBeforeUnmount(() => {
         <button v-if="others.length" :title="tm.tips.addModel" @click="browsing = 'add'">{{ tm.addModel }}</button>
       </span>
       <span class="group" role="group">
+        <button :aria-pressed="modelShown" :title="tm.tips.showModel" @click="toggleModel">{{ tm.showModel }}</button>
+        <button :aria-pressed="options.triangles" :title="tm.tips.triangles" @click="setOption({ triangles: !options.triangles })">{{ tm.showTriangles }}</button>
         <button :aria-pressed="options.solids" :disabled="!hasSolids" :title="hasSolids ? tm.tips.solids : model.aircraft ? tm.tips.solidsAircraft : tm.tips.solidsNone" @click="setOption({ solids: !options.solids })">{{ tm.solids }}</button>
         <button :aria-pressed="options.detail === 'low'" :title="tm.tips.low" @click="setOption({ detail: options.detail === 'low' ? 'high' : 'low' })">{{ tm.low }}</button>
         <button :aria-pressed="options.person" :title="tm.tips.person" @click="setOption({ person: !options.person })">{{ tm.person }}</button>

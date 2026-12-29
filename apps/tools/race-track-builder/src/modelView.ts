@@ -2,6 +2,7 @@
 // lit directly as the game lights its models, with clicks that pick a part and handles that
 // move, turn and resize the one picked. It draws and reports; the edits are the page's.
 import '@babylonjs/core/Culling/ray'; // picking
+import '@babylonjs/core/Rendering/edgesRenderer';
 import '@babylonjs/core/Rendering/outlineRenderer';
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { Engine } from '@babylonjs/core/Engines/engine';
@@ -23,7 +24,7 @@ import { modelMeshes, type Detail, type PartMesh, type Pieces } from '@f-light/c
 import type { Model } from '@f-light/core/model/model';
 import { partAt, partPaths } from '@f-light/core/model/edits';
 import { firstFrames } from '@f-light/core/model/place';
-import { modelBounds, solidBoxes } from '@f-light/core/model/solids';
+import { modelBounds, solidBoxes, type Bounds } from '@f-light/core/model/solids';
 import type { PropBox } from '@f-light/core/props';
 import type { Axes } from '@f-light/core/turn';
 import type { EditorState, Side } from './agentProtocol';
@@ -54,7 +55,20 @@ export interface ModelViewEvents {
   /** The picked part's handles moved, since the drag began; done: let go. */
   drag(change: HandleChange, done: boolean): void;
 }
-export interface ViewOptions { detail: Detail; solids: boolean; person: boolean; snap: boolean; seat: boolean; season: Season; /** Another model stood beside it, for scale. */ beside?: Model }
+export interface ViewOptions {
+  detail: Detail;
+  /** The model itself: off, only its boxes or triangles, if any of those shows. */
+  model: boolean;
+  /** Its triangles' edges. */
+  triangles: boolean;
+  solids: boolean;
+  person: boolean;
+  snap: boolean;
+  seat: boolean;
+  season: Season;
+  /** Another model stood beside it, for scale. */
+  beside?: Model;
+}
 
 export interface ModelView {
   show(model: Model): void;
@@ -151,7 +165,7 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
   let picked: string | null = null;
   let hovered: string | null = null;
   let mode: HandleMode = 'move';
-  let options: ViewOptions = { detail: 'high', solids: false, person: true, snap: true, seat: false, season: 'summer' };
+  let options: ViewOptions = { detail: 'high', model: true, triangles: false, solids: false, person: true, snap: true, seat: false, season: 'summer' };
   let drawn: Mesh[] = [];
   const pilotOnly = new Set<Mesh>();
   let boxes: Mesh[] = [];
@@ -161,6 +175,16 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
   const solidLook = flat('solid', new Color3(1, 0.35, 0.1), 0.35);
   solidLook.zOffset = -1; // over the part's own faces, where they meet
   solidLook.backFaceCulling = false; // a shape's sides turn either way
+  // The boxes alone: lit, to see their shape.
+  const solidAlone = new StandardMaterial('solidAlone', scene);
+  solidAlone.diffuseColor = new Color3(0.17, 0.09, 0.04);
+  solidAlone.emissiveColor = new Color3(0.55, 0.22, 0.06); // a shape's sides turn either way: none black
+  solidAlone.specularColor = Color3.Black();
+  solidAlone.alpha = 0.8;
+  solidAlone.backFaceCulling = false;
+  solidAlone.twoSidedLighting = true;
+  const edgeLook = flat('edges', new Color3(0.05, 0.3, 0.95), 0.45), edgeMarked = flat('edgesMarked', MARK.picked);
+  edgeLook.wireframe = edgeMarked.wireframe = true;
   const hiddenLook = flat('hidden', new Color3(0.8, 0.85, 0.9), 0.15);
 
   function meshOf(part: PartMesh, look: typeof materials) {
@@ -174,6 +198,18 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
   function besideAt(of: Model, other: Model): Vec3 {
     const { min } = modelBounds(of), its = modelBounds(other);
     return [min[0] - 0.6 - its.max[0], (of.category === 'aircraft' ? min[1] : 0) - its.min[1], 0];
+  }
+  /** The box round the model, and the one beside it. */
+  function boundsShown(of: Model): Bounds {
+    const { min, max } = modelBounds(of);
+    if (options.beside && !options.seat) {
+      const at = besideAt(of, options.beside), its = modelBounds(options.beside);
+      for (const i of [0, 1, 2]) {
+        min[i] = Math.min(min[i], at[i] + its.min[i]);
+        max[i] = Math.max(max[i], at[i] + its.max[i]);
+      }
+    }
+    return { min, max };
   }
   function drawBeside() {
     for (const m of beside) m.dispose();
@@ -202,6 +238,8 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
     pilotOnly.clear();
     if (!model) return;
     paint(model, options.season);
+    // Lines cannot be drawn nearer than they are, so the faces go a little further.
+    for (const m of materials.values()) m.zOffset = options.triangles ? 1 : 0;
     const meshes = modelMeshes(model, options.detail, pieces);
     for (const part of still ? withoutCovered(meshes, model.materials) : meshes) {
       if (options.seat && (part.seen === 'outside' || part.seen === 'never')) continue;
@@ -214,6 +252,11 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
         // A battery inside, a plain box to hit: faint, and clicks go through to what is seen. Picked in the list.
         mesh.material = hiddenLook;
         mesh.isPickable = false;
+      } else if (options.triangles) {
+        const edges = new Mesh('edges', scene);
+        mesh.geometry!.applyToMesh(edges);
+        edges.parent = mesh;
+        edges.isPickable = false;
       }
     }
     if (options.solids) {
@@ -221,14 +264,22 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
         const box = solidMesh(b, scene);
         box.position.set(...b.at);
         box.rotation.set(-(b.pitch ?? 0), b.heading ?? 0, -(b.roll ?? 0));
-        box.material = solidLook;
+        box.material = options.model ? solidLook : solidAlone;
+        if (!options.model) {
+          box.enableEdgesRendering(0.95, true);
+          box.edgesColor = new Color4(0.45, 0.12, 0, 1);
+          box.edgesWidth = 0.6;
+        }
         box.isPickable = false;
         boxes.push(box);
       }
     }
+    // Hidden, its parts can still be picked.
+    if (!options.model && (options.triangles || boxes.length)) for (const m of drawn) m.isVisible = false;
+    const bounds = modelBounds(model);
     // Beside the model, whatever its size.
     person.setEnabled(options.person);
-    person.position.set(modelBounds(model).max[0] + 0.6, 0.9, 0);
+    person.position.set(bounds.max[0] + 0.6, 0.9, 0);
     drawBeside();
     mark();
   }
@@ -246,6 +297,7 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
       m.renderOverlay = under;
       m.overlayColor = MARK.under;
       m.overlayAlpha = MARK.tint;
+      for (const edges of m.getChildMeshes(true)) edges.material = on || under ? edgeMarked : edgeLook;
     }
   }
 
@@ -346,14 +398,7 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
       Object.assign(camera, { alpha: -Math.PI / 2, beta: Math.PI / 2, radius: 0.002 }); // turning about the eye: looking round
       return;
     }
-    const { min, max } = modelBounds(model);
-    if (options.beside) {
-      const at = besideAt(model, options.beside), its = modelBounds(options.beside);
-      for (const i of [0, 1, 2]) {
-        min[i] = Math.min(min[i], at[i] + its.min[i]);
-        max[i] = Math.max(max[i], at[i] + its.max[i]);
-      }
-    }
+    const { min, max } = boundsShown(model);
     const size = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
     const { alpha, beta } = wasSeat ? { alpha: 1.05, beta: 1.2 } : camera; // a new target turns the camera: keep where it looks from
     camera.setTarget(new Vector3((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2));
@@ -366,7 +411,7 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
     const user = { options, picked, target: camera.target.clone(), look: { alpha: camera.alpha, beta: camera.beta, radius: camera.radius, fov: camera.fov } };
     if (side !== 'view') {
       // Seen from its side, the figure would stand in front of the model.
-      options = { ...options, seat: false, beside: undefined, person: options.person && side !== 'left' && side !== 'right' };
+      options = { ...options, model: true, triangles: false, seat: false, beside: undefined, person: options.person && side !== 'left' && side !== 'right' };
       picked = null;
       gizmos.attachToNode(null);
       Object.assign(camera, { fov: FOV.outside, ...FROM[side] });

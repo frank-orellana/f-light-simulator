@@ -144,6 +144,8 @@ at the top, or `http://localhost:5180/?model=<id>`. From an object picked on a m
 - Click a part, or pick it in the list; move, turn or resize it by handles or numbers; colour it;
   add, copy, group, mirror, repeat, delete; undo and redo. It can show the solid boxes, the low
   detail, and a person and any of the aircraft beside it for scale.
+- **Model**, **Triangles** and **Solid boxes** in the bar each show or hide one of them: turn Model off for its boxes or its
+  triangles alone. Its parts can still be picked then.
 - What only an aircraft has (wing parts, roles, controls, masses, what only the pilot sees) shows once its category is
   Aircraft.
 - Under the mouse, in 3D or in the list, a part (or all of a group) is tinted and outlined in both. Groups collapse in
