@@ -5,6 +5,7 @@
 // are drawn from far to near. They fade into the sky's colour with the distance, towards their foot, and
 // down to where nearer ground, faded already, would cut its shape out of them.
 import { Constants } from '@babylonjs/core/Engines/constants';
+import { Material } from '@babylonjs/core/Materials/material';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -93,6 +94,7 @@ export function createFarMountains(scene: Scene) {
     samplers: ['photo'],
   });
   material.disableDepthWrite = true;
+  material.sideOrientation = Material.ClockWiseSideOrientation; // as the file has them: else only their far sides are drawn, cut off below
   material.setColor3('haze', scene.fogColor);
   const relative = new Vector3(), before = new Vector3();
   material.onBindObservable.add(() => {
