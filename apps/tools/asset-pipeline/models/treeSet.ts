@@ -29,7 +29,7 @@ import { treeSolids, type TreeKind } from '../../../../packages/core/src/trees.t
 import { launch } from '../../../web/e2e/game.ts';
 import { piecesOf, SURFACES_DIR } from './modelFiles.ts';
 import { glbPieces, importGlb } from './readGlb.ts';
-import { bake, type Baked, type BakeKind, type BakeOptions } from './treeBake.ts';
+import { bake, type Baked, type BakeKind, type BakeOptions, type Roof } from './treeBake.ts';
 import { glb, largestLimbs, type FileMesh } from './treeMesh.ts';
 import { addOutlines } from './treeOutlines.ts';
 
@@ -127,7 +127,25 @@ export function treeMeshes(kind: TreeKind, source: TreeSource, { model, pieces }
       if (far > 1e-3) m.normals[i] = normalize([out[0] / half[0], out[1] / half[1] + 0.2, out[2] / half[2]]); // as the crown, not each card
     });
   }
-  return { meshes, middle: middle[1], half: half[1] };
+  return { meshes, roof: roofOf(crown) };
+}
+
+/**
+ * The four slopes nearest to a crown as seen from above: how high in the middle, and at the edge of the square it fills.
+ * crown: the corners of its leaves, three a triangle.
+ */
+export function roofOf(crown: Vec3[]): Roof {
+  const reach = crown.reduce((v, [x, , z]) => Math.max(v, Math.abs(x), Math.abs(z)), 1e-3), across = 32, top = new Map<number, number>();
+  const cell = (v: number) => Math.min(across - 1, Math.floor((v / reach + 1) / 2 * across));
+  for (let t = 0; t < crown.length; t += 3) {
+    const [x, y, z] = [0, 1, 2].map((k) => (crown[t][k] + crown[t + 1][k] + crown[t + 2][k]) / 3), at = cell(z) * across + cell(x);
+    top.set(at, Math.max(top.get(at) ?? -Infinity, y));
+  }
+  // The straight line through height by distance out, least squares.
+  const out = (c: number) => Math.abs((c + 0.5) / across * 2 - 1), seen = [...top].map(([at, y]) => [Math.max(out(at % across), out(Math.floor(at / across))), y]);
+  const mean = [0, 1].map((k) => seen.reduce((sum, p) => sum + p[k], 0) / seen.length);
+  const spread = seen.reduce((sum, [d]) => sum + (d - mean[0]) ** 2, 0), slope = spread ? seen.reduce((sum, [d, y]) => sum + (d - mean[0]) * (y - mean[1]), 0) / spread : 0;
+  return { middle: +(mean[1] - slope * mean[0]).toFixed(3), edge: +(mean[1] + slope * (1 - mean[0])).toFixed(3) };
 }
 
 type Tree = ReturnType<typeof treeMeshes>;
@@ -189,7 +207,7 @@ async function makeSet(name: string, page: { evaluate(f: typeof bake, options: B
 
   const shade = (k: number, by: number) => { for (const m of levels[k].flatMap(([, tree]) => tree.meshes)) if (m.leaf) m.colours = m.colours!.map((c) => c.map((v) => v * by) as unknown as Vec3); };
   const draw = () => page.evaluate(bake, {
-    kinds: trees.map(({ meshes, middle, half }): BakeKind => ({ meshes: forBake(meshes), middle, half })),
+    kinds: trees.map(({ meshes, roof }): BakeKind => ({ meshes: forBake(meshes), roof })),
     pictures: images.map((p) => p.bytes.toString('base64')), view: VIEW, cell: CELL, sides: SIDES, grid: GRID, frame, radius,
   });
   trees.forEach((_, k) => shade(k, 0.5)); // dim enough that nothing is cut off at white

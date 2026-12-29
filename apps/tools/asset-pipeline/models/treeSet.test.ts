@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Detail } from '../../../../packages/core/src/levels.ts';
+import type { Vec3 } from '../../../../packages/core/src/math.ts';
 import { MODEL_VERSION, parseModel } from '../../../../packages/core/src/model/model.ts';
 import { treeSolids } from '../../../../packages/core/src/trees.ts';
-import { treeLevels, treeMeshes } from './treeSet.ts';
+import { roofOf, treeLevels, treeMeshes } from './treeSet.ts';
 
 /** A tree of the test's own, so that no change to the library's trees breaks it: a crown of so many boxes in each of these levels (all: every level). */
 const tree = (crowns: Partial<Record<Detail | 'all', number>>) => ({ pieces: undefined, model: parseModel({
@@ -44,4 +45,11 @@ test('any model stands on the ground, as tall and wide as its set says', () => {
 
 test('a model with no leaves is refused, with the materials to choose from', () => {
   assert.throws(() => treeMeshes('round', { model: 'testTree', leaves: [] }, simple, () => 0), /name their materials in "leaves"/);
+});
+
+test('the picture from above lies on the crown, whatever its shape', () => {
+  const crown = (height: (out: number) => number) => Array.from({ length: 32 * 32 }, (_, i) => [i % 32, Math.floor(i / 32)].map((v) => (v + 0.5) / 16 - 1))
+    .flatMap(([x, z]) => Array<Vec3>(3).fill([x, height(Math.max(Math.abs(x), Math.abs(z))), z]));
+  assert.deepEqual(roofOf(crown((out) => 1 - 0.8 * out)), { middle: 1, edge: 0.2 });
+  assert.deepEqual(roofOf(crown(() => 0.7)), { middle: 0.7, edge: 0.7 });
 });

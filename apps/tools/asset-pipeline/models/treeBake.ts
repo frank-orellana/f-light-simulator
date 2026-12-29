@@ -3,8 +3,9 @@
 
 /** A mesh to draw, in the game's axes. vertices: x y z, normal, u v, colour, for each corner; both packed in base64. */
 export interface BakeMesh { vertices: string; indices: string; picture: number; leaf: boolean }
-/** A kind as it stands: its crown's middle and half height, m of a tree 1 m tall. */
-export interface BakeKind { meshes: BakeMesh[]; middle: number; half: number }
+/** A kind as it stands. roof: how high the picture from above is drawn, in its middle and at its edge, m of a tree 1 m tall. */
+export interface BakeKind { meshes: BakeMesh[]; roof: Roof }
+export interface Roof { middle: number; edge: number }
 export interface BakeOptions {
   kinds: BakeKind[];
   /** The meshes' pictures, base64. */
@@ -158,11 +159,11 @@ export async function bake({ kinds, pictures, view: VIEW, cell: CELL, sides: SID
 
   const billboards: [number, number, Float32Array][] = [], impostor: typeof billboards = [], normal: typeof billboards = [];
   const crops: Baked['crops'] = { billboards: [], impostor: [], sprigs: [] }, tops: Baked['tops'] = [], leaves: number[] = [], covered: number[] = [];
-  kinds.forEach(({ middle, half }, k) => {
+  kinds.forEach(({ roof }, k) => {
     const dirs = [...Array.from({ length: SIDES }, (_, i) => [Math.sin((i * Math.PI) / SIDES), 0, Math.cos((i * Math.PI) / SIDES)]), [0, 1, 0]]; // the last from above
     const views = dirs.map((dir) => view(k, dir, FRAME, VIEW, false)), covers = dirs.map((dir) => view(k, dir, FRAME, VIEW, true));
     crops.billboards.push(views.slice(0, SIDES).map((v) => crop([v], VIEW, 3)));
-    tops.push({ crop: crop([views[SIDES]], VIEW, 3), middle: +(middle + half * 0.6).toFixed(3), edge: +(middle + half * 0.05).toFixed(3) });
+    tops.push({ crop: crop([views[SIDES]], VIEW, 3), ...roof });
     let bright = 0, many = 0, cover = 0;
     views.slice(0, SIDES).forEach((v, i) => {
       for (let p = 0; p < v.length; p += 4) {
