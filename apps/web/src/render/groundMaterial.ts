@@ -16,6 +16,7 @@ import type { GroundImage } from '@f-light/core/map';
 import { HAZE_FROM_EYE } from './haze';
 import { DETAIL_SHADER, detailTexture } from './groundDetail';
 import { setBack } from './groundOffset';
+import { packPhoto } from './packPhoto';
 import type { WorldWater } from './worldWater';
 
 /** The ground's colours beyond the photos, here and on the world's terrain. */
@@ -258,7 +259,7 @@ export function groundMaterial(
   // while staying ahead of world terrain (+42), so neither ground nor aprons bleed through walls.
   setBack(material, 2.5, 36);
   const loaded = images.map((image) => {
-    const t = new Texture(image.file, scene);
+    const t: Texture = new Texture(image.file, scene, { onLoad: () => packPhoto(scene, t) });
     t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE;
     t.anisotropicFilteringLevel = 8; // sharp when looked at low across the ground
     return t;

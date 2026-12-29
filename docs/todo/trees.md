@@ -39,7 +39,8 @@ too, may change or be gone tomorrow. All other tree work is stopped ([DECISIONS.
       reference: `spreadingOak` at 207 / 470 / 758 / 1,094 tris, ~8.2 cards deep in high/ultra, 256×256 bark).
       - [ ] Polish and optimize `blackOak`, `cambridgeOak`, `whitePine`, `tallWhitePine` (simplify wood rings so medium isn't heavy, add `woodLow`).
 - [ ] **Forest tree GPU and mesh optimizations** (engine/builder pass for the coding agent):
-      - [ ] Compress model/forest leaf and bark textures with KTX2 (ASTC/BC7) in the asset build so VRAM and bandwidth stay 4–8× smaller on phones and Quest.
+      - [ ] Compressed leaf and bark textures: not now. All the models' pictures are 8.7 MB of memory together (2026-12-29), and KTX2 files are
+            larger than JPEG (PERFORMANCE.md, Ground photos). Look again if they pass some 50 MB, or for the tree sets' far pictures.
       - [ ] Share one broadleaf leaf atlas, one conifer needle atlas, and one 256×256 bark texture across forest species so instanced tiles batch into minimal draw calls.
 - [ ] **IMPORTANT: remove all code of the old trees** (Frank, 2026-12-29). If the model editor's trees work out in the
       game, they are its only trees: `tube`s and `foliage` in `packages/core/src/data/models` (TREES.md, "In the model

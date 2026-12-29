@@ -93,7 +93,7 @@ Every view drawn is a camera pass, and the radio screen is a second one, so scen
   with its loops in functions of their own, and puts what it made in the scene at the end, whole.
 - **Static is frozen:** freeze world matrices of scenery and materials that never change.
 - **No garbage per frame:** reuse vectors and viewports in the render loop.
-- **Before adding detail:** compressed textures (KTX2), level of detail, and a view distance
+- **Before adding detail:** textures packed as they load (`render/packPhoto.ts`), level of detail, and a view distance
   with fog to hide the cut.
 - **Presets:** anything that trades looks for speed joins `PRESETS` in core `settings.ts`
   (low, medium, high). The first visit guesses from the device (`platform/device.ts`); an

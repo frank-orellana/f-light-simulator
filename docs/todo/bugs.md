@@ -31,8 +31,9 @@ Known issues, to deal with later:
         clusters. The most important one for VR.
       - [ ] S21 Ultra, Firefox, High: slower since 2026-12-15 (chase 55, then 46 fps), not from
         heat. The trees drawn near to far? Try without `setRenderingOrder` (`scene.ts`).
-      - [ ] Texture memory: 150 MB on Low, 280 on High. The ground photos, the world's base
-        picture and the trees' are over 100 of them; as KTX2 about a quarter or less.
+      - [ ] Texture memory: 150 MB on Low, 280 on High. A map's own photos are packed as they load
+        (PERFORMANCE.md, Ground photos). Left: the world's windows and base picture, painted as one flies, and the trees' pictures.
+            - [ ] Measure the packing of photos on a phone and the Quest: the longest frame as a map loads, and the memory.
       - [ ] Garbage: about 70-110 KB a frame on High standing still, 170 in flight (2026-12-25, the trees in batches; it was 90-120
         and 215). Every collection is a stutter in VR.
       - [ ] `pnpm bench` and `pnpm prof --android` in our Android app instead of Chrome, which holds a page at 60 fps on the

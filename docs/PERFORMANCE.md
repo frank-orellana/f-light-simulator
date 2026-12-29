@@ -647,6 +647,18 @@ texture the photo's room first and more as the mipmaps are made, which stopped t
 1900-2540 -> 225-240 ms. Copies made by the browser and sent one by one were worse. Over Boston on Low the pictures take
 about 390 MB (Logan's two 4096 px photos 171); half-size airport photos save 128 MB and changed no frame rate.
 
+**A map's own photos are packed by the GPU as they load** (`render/packPhoto.ts`): BC7 on computers, ASTC on phones and headsets, a quarter of
+the memory; elsewhere they stay as they were. The files stay JPEG. A piece of 1024 px a frame (at most 6-7 ms on an RTX 2060, waiting for it), the
+plain photo drawn until its packed one is whole. Logan, High, without the world's tiles (29 December 2026): colour textures 442 -> 298 MB,
+Logan's photos 192 -> 48. Against the photo: 47-54 dB at full size, 40-50 in the smaller copies; two screenshots differed by 0.3 of 255 on
+average, 19 at most. Not yet measured on a phone or headset (ASTC was checked with SwiftShader).
+
+- **Why not KTX2 files:** Logan's `near.jpg` is 1.6 MB; as KTX2 about 19 MB in UASTC, 14 with rate-distortion optimisation, 3.5 in ETC1S,
+  which keeps less detail (reckoned from a 1024 px square of it, `ktx2-encoder` 0.6.0). It also needs a transcoder on the device.
+- **What it is for:** opaque pictures that are loaded once and stay. Not cut-outs (it drops the alpha) or normal maps, and not the world's tiles,
+  which are painted again as the aircraft moves.
+- **The models' pictures are not worth it now:** all of them together are 7 pictures, 8.7 MB.
+
 `groundMaterial.ts` checks the top photo's coverage before sampling lower layers, and skips a lower one only under a fully
 opaque higher one. Lower anisotropy or detail on trees and ground gained nothing on the older devices: keep visible detail.
 

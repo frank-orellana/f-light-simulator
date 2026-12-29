@@ -12,6 +12,7 @@ import type { Engine } from '@babylonjs/core/Engines/engine';
 import type { InternalTexture } from '@babylonjs/core/Materials/Textures/internalTexture';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { browserSummary } from '../platform/telemetry';
+import { isPacked, photosPacking } from '../render/packPhoto';
 import { countBuffers, type Renderer, type View } from '../render/scene';
 import { buildsWaiting } from '../render/buildQueue';
 import { slicesUnderWay } from '../render/slices';
@@ -179,11 +180,11 @@ const spread = (values: number[]) => {
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const heap = () => (performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize;
 
-/** A texture's size, bytes: a float is 4 a channel, a half 2, the rest 1 (RGB is kept as RGBA); depth 4 a pixel. */
+/** A texture's size, bytes: a float is 4 a channel, a half 2, the rest 1 (RGB is kept as RGBA); depth 4 a pixel; a packed photo 1. */
 function textureBytes(tex: InternalTexture) {
   const channels = { 0: 1, 1: 1, 2: 2, 6: 1, 7: 2 }[tex.format] ?? 4;
   const depth = tex.format >= 13 && tex.format <= 20;
-  const pixel = depth ? 4 : channels * ({ 1: 4, 2: 2 }[tex.type] ?? 1);
+  const pixel = isPacked(tex) ? 1 : depth ? 4 : channels * ({ 1: 4, 2: 2 }[tex.type] ?? 1);
   const layers = (tex.isCube ? 6 : 1) * Math.max(1, tex.depth || 1);
   return tex.width * tex.height * pixel * layers * (tex.generateMipMaps ? 4 / 3 : 1);
 }
@@ -245,7 +246,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     while (performance.now() < end) {
       await sleep(100);
       const now = state();
-      if (now !== last || !scene.isReady() || tilesOnTheWay() || buildsWaiting() || slicesUnderWay()) since = performance.now();
+      if (now !== last || !scene.isReady() || tilesOnTheWay() || buildsWaiting() || slicesUnderWay() || photosPacking(scene)) since = performance.now();
       else if (performance.now() - since > quiet) return true;
       last = now;
     }
