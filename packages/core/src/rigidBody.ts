@@ -2,7 +2,7 @@
 // Semi-implicit Euler (velocities first, then positions), stable at the fixed 240 Hz step.
 // Works in place: no allocations per step.
 import type { AircraftState } from './flightModel.ts';
-import { addScaled, turnBy, type Vec3 } from './math.ts';
+import { turnBy, type Vec3 } from './math.ts';
 
 export interface Body {
   mass: number;
@@ -16,10 +16,12 @@ export function airplaneInertia(mass: number, span: number, length: number): Vec
 }
 
 export function integrate(s: AircraftState, body: Body, force: Vec3, moment: Vec3, dt: number) {
-  addScaled(s.velocity, force, dt / body.mass);
-  addScaled(s.position, s.velocity, dt);
+  // Written out, not with addScaled: a number passed to a call V8 does not inline is boxed.
+  const v = s.velocity, p = s.position, k = dt / body.mass;
+  v[0] += force[0] * k; v[1] += force[1] * k; v[2] += force[2] * k;
+  p[0] += v[0] * dt; p[1] += v[1] * dt; p[2] += v[2] * dt;
   const w = s.rates;
-  const [Ix, Iy, Iz] = body.inertia;
+  const Ix = body.inertia[0], Iy = body.inertia[1], Iz = body.inertia[2];
   // Euler's equations: I·dω/dt = M − ω × Iω
   const gx = w[1] * Iz * w[2] - w[2] * Iy * w[1];
   const gy = w[2] * Ix * w[0] - w[0] * Iz * w[2];

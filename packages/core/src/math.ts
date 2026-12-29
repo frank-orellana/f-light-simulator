@@ -69,19 +69,30 @@ export function addScaled(out: Vec3, v: Vec3, s: number) {
 }
 /** out = a × b */
 export function crossInto(out: Vec3, a: Vec3, b: Vec3) {
-  return setVec(out, a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]);
+  const x = a[1] * b[2] - a[2] * b[1], y = a[2] * b[0] - a[0] * b[2], z = a[0] * b[1] - a[1] * b[0];
+  out[0] = x; out[1] = y; out[2] = z;
+  return out;
 }
-function rotateBy(out: Vec3, x: number, y: number, z: number, w: number, v: Vec3) {
-  const tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]);
-  return setVec(out,
-    v[0] + w * tx + y * tz - z * ty,
-    v[1] + w * ty + z * tx - x * tz,
-    v[2] + w * tz + x * ty - y * tx);
-}
+// These two write their arithmetic out twice, on purpose: a shared helper would take the numbers of
+// q as arguments, and V8 boxes a fraction passed to a call it does not inline (16 bytes each).
 /** out = v rotated by q (body to world). */
-export const rotateInto = (out: Vec3, q: Quat, v: Vec3) => rotateBy(out, q[0], q[1], q[2], q[3], v);
+export function rotateInto(out: Vec3, q: Quat, v: Vec3) {
+  const x = q[0], y = q[1], z = q[2], w = q[3], a = v[0], b = v[1], c = v[2];
+  const tx = 2 * (y * c - z * b), ty = 2 * (z * a - x * c), tz = 2 * (x * b - y * a);
+  out[0] = a + w * tx + y * tz - z * ty;
+  out[1] = b + w * ty + z * tx - x * tz;
+  out[2] = c + w * tz + x * ty - y * tx;
+  return out;
+}
 /** out = v rotated by the inverse of q (world to body). */
-export const unrotateInto = (out: Vec3, q: Quat, v: Vec3) => rotateBy(out, -q[0], -q[1], -q[2], q[3], v);
+export function unrotateInto(out: Vec3, q: Quat, v: Vec3) {
+  const x = -q[0], y = -q[1], z = -q[2], w = q[3], a = v[0], b = v[1], c = v[2];
+  const tx = 2 * (y * c - z * b), ty = 2 * (z * a - x * c), tz = 2 * (x * b - y * a);
+  out[0] = a + w * tx + y * tz - z * ty;
+  out[1] = b + w * ty + z * tx - x * tz;
+  out[2] = c + w * tz + x * ty - y * tx;
+  return out;
+}
 /** q = q turned by the body rates w over dt (small-step exponential), normalised. In place. */
 export function turnBy(q: Quat, w: Vec3, dt: number) {
   const spin = magnitude(w[0], w[1], w[2]);
