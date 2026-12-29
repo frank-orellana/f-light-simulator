@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { t } from '../i18n';
-import { TREE_SETS, treeSet, type TreeSet } from './treeSet';
+import { GAME_TREES, treeSet, treeSets } from './treeSet';
 import type { GraphicsPreset, GraphicsSettings, Season } from '@f-light/core/settings';
 import type { Vec3 } from '@f-light/core/math';
 import type { DebugLayers, FrameCost, View } from '../render/scene';
@@ -56,7 +56,9 @@ const emit = defineEmits<{
 }>();
 
 const trees = ref(treeSet());
-function showTrees(set: TreeSet) {
+const sets = ref([GAME_TREES]);
+onMounted(async () => { sets.value = await treeSets(); });
+function showTrees(set: string) {
   trees.value = set;
   const url = new URL(location.href);
   url.searchParams.set('tree_set', set);
@@ -197,7 +199,7 @@ function pickView(v: View) {
       <div class="sec">
         <div class="sec-hd">{{ t.treeTrial.title }}</div>
         <div class="row">
-          <button v-for="set in TREE_SETS" :key="set" :class="{ active: trees === set }" @click="showTrees(set)">{{ t.treeTrial[set] }}</button>
+          <button v-for="set in sets" :key="set" :class="{ active: trees === set }" @click="showTrees(set)">{{ set === GAME_TREES ? t.treeTrial.game : set }}</button>
           <button :disabled="!props.stats.targets.oak" @click="emit('focus-trees', 'oak')">{{ t.treeTrial.focusOak }}</button>
           <button :disabled="!props.stats.targets.pine" @click="emit('focus-trees', 'pine')">{{ t.treeTrial.focusPine }}</button>
         </div>

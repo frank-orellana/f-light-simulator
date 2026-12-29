@@ -492,7 +492,7 @@ export function buildField(
   const isTree = new Set<AbstractMesh>(), isHouse = new Set<AbstractMesh>(builtStructures.houses);
   meshes.push(...builtStructures.all);
   const forests: { show(season: Season): void }[] = [];
-  let close: CloseUp | undefined, toCast: Planted['casters'] | undefined, castersAsked = false;
+  let close: CloseUp | undefined, nearest: Planted['nearest'], toCast: Planted['casters'] | undefined, castersAsked = false;
   /** The first time the scenery's shadows are drawn (sun.ts); they show a moment after the trees. */
   function askCasters() {
     if (castersAsked || !toCast) return;
@@ -607,6 +607,8 @@ export function buildField(
     for (const mesh of planted.meshes) { isTree.add(mesh); treeBatches.add(mesh, shapeOf(mesh)); }
     for (const mesh of planted.near) nearOnes.add(mesh);
     close = planted.closeUp;
+    nearest = planted.nearest;
+    nearest?.showAll(treesShown);
     for (const [mesh, far] of planted.reach) reaches.set(mesh, far);
     lastEye.x = Infinity; // show and hide the new tiles at the next update
     planted.show(season);
@@ -621,6 +623,7 @@ export function buildField(
     get version() { return version; },
     tileBeyond: (mesh, x, z, reach) => (isTree.has(mesh) || isHouse.has(mesh) || !!streets?.meshes.has(mesh as Mesh)) && levelDistance(mesh, x, z) > reach,
     update(eye, aircraft) {
+      nearest?.update(eye, aircraft);
       const moved = Vector3.DistanceSquared(eye, lastEye) >= MOVED ** 2 || Vector3.DistanceSquared(aircraft, lastAircraft) >= MOVED ** 2;
       if (moved) streets?.look(eye, MOVED);
       streets?.build();
@@ -646,6 +649,7 @@ export function buildField(
     },
     showTrees(shown) {
       treesShown = shown;
+      nearest?.showAll(shown);
       version = ++versions;
       lastEye.x = Infinity; // at the next update
     },
@@ -682,11 +686,12 @@ export function buildField(
       removedMesh.remove();
       scene.setDefaultCandidateProviders();
       const materials = new Set([...meshes.map((m) => m.material), ...authored.materials]);
-      for (const m of close?.materials ?? []) materials.add(m);
+      for (const m of [...close?.materials ?? [], ...nearest?.materials ?? []]) materials.add(m);
       ground.dispose();
       treeBatches.dispose();
       for (const mesh of [...meshes, ...authored.meshes]) mesh.dispose();
       close?.dispose();
+      nearest?.dispose();
       streets?.dispose();
       toCast?.dispose();
       for (const m of materials) m?.dispose(true, true);

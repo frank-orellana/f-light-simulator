@@ -23,6 +23,7 @@
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { Material } from '@babylonjs/core/Materials/material';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
@@ -40,11 +41,13 @@ import type { FloatArray } from '@babylonjs/core/types';
 import { heightAt, treeShown, type FieldMap, type FileTree, type Tree } from '@f-light/core/map';
 import { decodeTrees } from '@f-light/core/treeFile';
 import { placeFetch } from '../platform/placeFiles';
+import { levelFor } from '@f-light/core/treeLevels';
 import { TREE_KINDS, treeLook, treeRandom, treeShape, type TreeKind, type TreeSpecies } from '@f-light/core/trees';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { coverByAlpha, defineSoft, softEdges } from './softEdges';
-import { treeFolder } from '../dev/treeSet';
+import { GAME_TREES, treeFolder, treeSet, treesNear } from '../dev/treeSet';
+import { nearestTrees, type NearestTrees } from './nearestTrees';
 import { closeUp, tiled, type CloseUp } from './tiles';
 import { inSlices } from './slices';
 
@@ -83,6 +86,10 @@ interface TreesInfo {
    */
   tops?: { crop: Crop; middle: number; edge: number }[];
   triangles: Record<Kind, { trunk: number; clusters: number }>;
+  /** Half of what a billboard's view shows, m (none: BILLBOARD_HALF). */
+  frame?: number;
+  /** Per kind, the levels its model for the nearest trees comes in (near-<level>.glb); none: no such models. */
+  near?: Record<Kind, SceneryDetail[]>;
 }
 
 export interface Trees {
@@ -95,6 +102,8 @@ export interface Trees {
   /** Per kind, how tall the model is (about 1 m: a bush is lower). */
   heights: number[];
   near?: { bark: Texture; barkNormal: Texture; sprigs: Texture };
+  /** Per kind, the parts of the models of the nearest trees (nearestTrees.ts): what multiplies their pictures is in their colours. */
+  models?: { data: VertexData; texture: Texture; leaves: boolean }[][];
   /** Billboard views: per kind, a row of colour and above it a row of leaf cover. */
   billboards: Texture;
   /** The same of the leaves alone, colour only. */
@@ -182,21 +191,43 @@ export async function loadTreeImpostors(scene: Scene): Promise<TreeImpostors> {
   return { info, impostor: picture('impostor.png'), impostorNormal: picture('impostor-normal.png') };
 }
 
-function treeGeometry(info: TreesInfo, container: AssetContainer) {
-  // The geometry in the game's axes: the importer's mirror for glTF baked in (transform turns
+/** A loaded mesh's geometry in the game's axes. */
+function geometryOf(mesh: Mesh) {
+  // The importer's mirror for glTF baked in (transform turns
   // the winding back with it). The importer also draws its meshes clockwise, where our new
   // meshes draw counter-clockwise: turn the faces once more, or the bark's culling keeps only
   // the trunks' inside faces and they look like hollow halves.
+  const data = VertexData.ExtractFromMesh(mesh, true, true);
+  data.transform(mesh.computeWorldMatrix(true));
+  if (mesh.sideOrientation === Material.ClockWiseSideOrientation) {
+    const ix = data.indices!;
+    for (let i = 0; i < ix.length; i += 3) [ix[i + 1], ix[i + 2]] = [ix[i + 2], ix[i + 1]];
+  }
+  return data;
+}
+
+/** A set's near models: the meshes named wood_<kind>_<n> and leaves_<kind>_<n>, with their materials' pictures, which outlive the container. */
+async function nearModels(kinds: Kind[], levels: SceneryDetail[], folder: string, scene: Scene): Promise<NonNullable<Trees['models']>> {
+  const containers = new Map(await Promise.all([...new Set(levels)].map(async (level) => [level, await LoadAssetContainerAsync(`${folder}/near-${level}.glb`, scene, { pluginOptions: { gltf: { useSRGBBuffers: false } } })] as const)));
+  const models = kinds.map((kind, k) => containers.get(levels[k])!.meshes.filter((m) => m.name.split('_')[1] === kind).map((m) => {
+    const texture = (m.material as PBRMaterial | null)?.albedoTexture;
+    if (!(m instanceof Mesh) || !(texture instanceof Texture)) throw new Error(`near models: no picture on ${m.name}`);
+    return { data: geometryOf(m), texture, leaves: m.name.startsWith('leaves_') };
+  }));
+  const kept = new Set<BaseTexture>(models.flat().map((m) => m.texture));
+  for (const container of containers.values()) {
+    container.textures = container.textures.filter((t) => !kept.has(t));
+    container.dispose();
+  }
+  for (const t of kept) scene.addTexture(t);
+  return models;
+}
+
+function treeGeometry(info: TreesInfo, container: AssetContainer) {
   const geometry = (name: string) => {
     const mesh = container.meshes.find((m) => m.name === name);
     if (!(mesh instanceof Mesh)) throw new Error(`trees.glb: no ${name}`);
-    const data = VertexData.ExtractFromMesh(mesh, true, true);
-    data.transform(mesh.computeWorldMatrix(true));
-    if (mesh.sideOrientation === Material.ClockWiseSideOrientation) {
-      const ix = data.indices!;
-      for (let i = 0; i < ix.length; i += 3) [ix[i + 1], ix[i + 2]] = [ix[i + 2], ix[i + 1]];
-    }
-    return data;
+    return geometryOf(mesh);
   };
   const top = (data: VertexData) => Math.max(...data.positions!.filter((_, i) => i % 3 === 1));
   const trunks = info.kinds.map((k) => geometry(`trunk_${k}`));
@@ -217,11 +248,12 @@ function treeGeometry(info: TreesInfo, container: AssetContainer) {
 
 /** Load only the levels the planter draws. The tree viewer uses all levels. */
 export async function loadTrees(scene: Scene, scenery: SceneryDetail = 'high'): Promise<Trees> {
-  const { near, core } = levelsOf(scenery), folder = treeFolder();
+  const { near, core, nearest } = levelsOf(scenery), folder = treeFolder();
   const [info, container] = await Promise.all([
     fetch(`${folder}/trees.json`).then((r) => r.json() as Promise<TreesInfo>),
     near ? LoadAssetContainerAsync('trees/trees.glb', scene) : undefined,
   ]);
+  const models = info.near && nearest ? await nearModels(info.kinds, info.kinds.map((kind) => levelFor(scenery, info.near![kind])), folder, scene) : undefined;
   const picture = (file: string) => {
     const t = new Texture(`${folder}/${file}`, scene);
     t.hasAlpha = true;
@@ -236,7 +268,7 @@ export async function loadTrees(scene: Scene, scenery: SceneryDetail = 'high'): 
     textures = { sprigs, bark: new Texture('trees/bark.jpg', scene), barkNormal: new Texture('trees/bark-normal.jpg', scene) };
   }
   return {
-    info, ...geometry, near: textures,
+    info, ...geometry, near: textures, models,
     billboards: picture('billboards.png'),
     crowns: core ? picture('crowns.png') : undefined,
     impostor: picture('impostor.png'),
@@ -245,8 +277,8 @@ export async function loadTrees(scene: Scene, scenery: SceneryDetail = 'high'): 
 }
 
 /** Trees loaded but not planted (another map meanwhile, or none on this one): no mesh's material frees their pictures. */
-export function disposeTrees({ near, billboards, crowns, impostor, impostorNormal }: Trees) {
-  for (const t of [near?.bark, near?.barkNormal, near?.sprigs, billboards, crowns, impostor, impostorNormal]) t?.dispose();
+export function disposeTrees({ near, models, billboards, crowns, impostor, impostorNormal }: Trees) {
+  for (const t of [...new Set(models?.flat().map((m) => m.texture)), near?.bark, near?.barkNormal, near?.sprigs, billboards, crowns, impostor, impostorNormal]) t?.dispose();
 }
 
 /** How a material draws trees (TreeLook). */
@@ -608,7 +640,7 @@ class TreeLook extends MaterialPluginBase {
     const { sides, tops } = this.trees.info;
     defines.TREE_SIDES = sides;
     defines.TREE_COLS = sides + (tops ? 1 : 0);
-    defines.TREE_HALF = BILLBOARD_HALF;
+    defines.TREE_HALF = this.trees.info.frame ?? BILLBOARD_HALF;
   }
   override getAttributes(attributes: string[]) {
     attributes.push('tint');
@@ -712,8 +744,10 @@ const LEVELS: Record<SceneryDetail, { near: number; billboards: number; quads: n
   high: { near: 150, billboards: 600, quads: 6, core: true, fine: true },
   ultra: { near: 300, billboards: 1200, quads: 6, core: true, fine: true },
 };
-/** A set to compare (dev/treeSet.ts) has no models, and a roof, with which 3 billboards look like 6. */
-const levelsOf = (scenery: SceneryDetail) => ({ ...LEVELS[scenery], ...(treeFolder() !== 'trees' && { near: 0, quads: 3, core: false }) });
+/** How many of the nearest trees are models, in a set that has them (nearestTrees.ts). */
+const NEAREST: Record<SceneryDetail, number> = { low: 8, medium: 12, high: 16, ultra: 24 };
+/** A set to compare (dev/treeSet.ts) has models for the nearest few only, and a roof, with which 3 billboards look like 6. */
+const levelsOf = (scenery: SceneryDetail) => ({ ...LEVELS[scenery], nearest: 0, ...(treeSet() !== GAME_TREES && { near: 0, quads: 3, core: false, nearest: treesNear() ?? NEAREST[scenery] }) });
 const BAND = 0.15;
 /** Tile sides per level, m: small near, where a tile's trees cost the most. */
 const SIDES = [125, 250, 500];
@@ -789,12 +823,12 @@ const BILLBOARD_HALF = 0.6;
  * of the roof) it is, and the shader (TreeLook merged) places it as that function would for the
  * tree's kind. Its box holds the whole views, which hold every kind's crops.
  */
-function mergedBillboards(scene: Scene, name: string, sides: number, quads: number, top: number | undefined) {
+function mergedBillboards(scene: Scene, name: string, sides: number, quads: number, top: number | undefined, half: number) {
   const positions: number[] = [], normals: number[] = [], uvs: number[] = [], corners: number[] = [], indices: number[] = [];
   /** last: of the roof, whether it is its middle; of a quad, whether cut along x. */
   const vertex = (view: number, x: number, y: number, last = 0) => {
-    const high = Math.max(0.5 + BILLBOARD_HALF, top ?? 0); // the box only: the shader places it
-    positions.push((2 * x - 1) * BILLBOARD_HALF, y * high + (1 - y) * (0.5 - BILLBOARD_HALF), (2 * y - 1) * BILLBOARD_HALF);
+    const high = Math.max(0.5 + half, top ?? 0); // the box only: the shader places it
+    positions.push((2 * x - 1) * half, y * high + (1 - y) * (0.5 - half), (2 * y - 1) * half);
     normals.push(0, 0, 1);
     uvs.push(x, y);
     corners.push(view, x, y, last);
@@ -909,7 +943,7 @@ export function createWorldTreeCasters(scene: Scene, impostors: TreeImpostors) {
  */
 export function treeMeshes(scene: Scene, trees: Trees, quads = trees.info.sides, fine = false): TreeMeshes {
   const sway = fine;
-  const { kinds, crops, outlines, radius, tops } = trees.info;
+  const { kinds, crops, outlines, radius, tops, frame: half = BILLBOARD_HALF } = trees.info;
   const bark = trees.near && treeMaterial(scene, 'treeBark', trees, trees.near.bark, { leaves: 'none', sway });
   if (bark && trees.near) bark.bumpTexture = trees.near.barkNormal;
   const leaves = trees.near && treeMaterial(scene, 'treeClusters', trees, trees.near.sprigs, { leaves: 'all', facing: true, through: 0.9, sway });
@@ -941,13 +975,30 @@ export function treeMeshes(scene: Scene, trees: Trees, quads = trees.info.sides,
       return m;
     }),
     billboards: kinds.map((k, i) => {
-      const m = crossedBillboards(scene, `treeBillboards_${k}`, crops.billboards[i], outlines.billboards[i], quads, 2 * i, 2 * kinds.length, BILLBOARD_HALF, tops?.[i]);
+      const m = crossedBillboards(scene, `treeBillboards_${k}`, crops.billboards[i], outlines.billboards[i], quads, 2 * i, 2 * kinds.length, half, tops?.[i]);
       m.material = billboard;
       return m;
     }),
-    merged: Object.assign(mergedBillboards(scene, 'treeBillboards', trees.info.sides, quads, tops && Math.max(...tops.map((t) => Math.max(t.middle, t.edge)))), { material: merged }),
+    merged: Object.assign(mergedBillboards(scene, 'treeBillboards', trees.info.sides, quads, tops && Math.max(...tops.map((t) => Math.max(t.middle, t.edge))), half), { material: merged }),
     impostor,
   };
+}
+
+/** A set's models as meshes, per kind: a material for each picture, whichever kinds use it. */
+function modelMeshes(scene: Scene, trees: Trees, models: NonNullable<Trees['models']>, sway: boolean): Mesh[][] {
+  const materials = new Map<Texture, StandardMaterial>();
+  return models.map((parts, k) => parts.map(({ data, texture, leaves }, i) => {
+    let material = materials.get(texture);
+    if (!material) {
+      if (leaves) texture.hasAlpha = true;
+      material = treeMaterial(scene, leaves ? 'treeNearLeaves' : 'treeNearWood', trees, texture, { leaves: leaves ? 'all' : 'none', sway });
+      materials.set(texture, material);
+    }
+    const mesh = new Mesh(`treeNear_${trees.info.kinds[k]}_${i}`, scene);
+    data.applyToMesh(mesh);
+    mesh.material = material;
+    return mesh;
+  }));
 }
 
 export interface Planted {
@@ -955,6 +1006,8 @@ export interface Planted {
   meshes: Mesh[];
   /** The near trees, made round the camera and the aircraft only (field.ts); none on Low. */
   closeUp?: CloseUp;
+  /** The nearest few as models, in a set that has them: field.ts moves them every frame. */
+  nearest?: NearestTrees;
   /**
    * The billboards' tiles, a mesh per kind, that cast the scenery's shadows: drawn only into its
    * maps (sceneryShade.ts shows them meanwhile), so never enabled, nor in a camera's candidates.
@@ -979,13 +1032,14 @@ export interface Planted {
  * drawn near only (add's near), in tiles of their own.
  */
 export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reach: number, split: boolean) {
-  const { near: end0, billboards: end1, quads, core, fine } = levelsOf(scenery);
+  const { near: end0, billboards: end1, quads, core, fine, nearest: count } = levelsOf(scenery);
   const meshes = treeMeshes(scene, trees, quads, fine);
   const nearMeshes = [meshes.trunks, meshes.clusters, ...core ? [meshes.cores] : []];
   const materials = (list: Mesh[][]) => [...new Set(list.flat().map((m) => m.material!))];
   if (end0) for (const m of materials(nearMeshes)) fadeWithDistance(m, end0 * (1 - BAND), end0);
   fadeWithDistance(meshes.merged.material!, end1 * (1 - BAND), end1, ...end0 ? [end0 * (1 - BAND), end0] : []);
   fadeWithDistance(meshes.impostor.material!, reach * (1 - BAND), reach, end1 * (1 - BAND), end1, true);
+  const nearest = trees.models && nearestTrees(modelMeshes(scene, trees, trees.models, fine), count, meshes.merged.material!);
   // Per level, per kind: the meshes of its trees.
   const close = end0 ? closeUp(meshes.trunks.map((t, k) => [t, meshes.clusters[k], ...core ? [meshes.cores[k]] : []]), end0, SIDES[0], 'tint') : undefined;
   const levels: { sources: Mesh[][]; end: number; side: number }[] = [
@@ -1014,6 +1068,7 @@ export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reac
       const tiles = nearOnly ? near : far, tinted = looks.map((c) => [c[0], c[1], c[2], kind]);
       for (const { sources } of levels) for (const source of sources[kind]) tiles.get(source)!.add(x, z, matrix, ...tinted);
       close?.add(x, z, kind, matrix, ...tinted);
+      nearest?.add(kind, matrix, ...tinted);
       casters[kind].add(x, z, matrix, tinted[0]);
     },
     /** Makes the tiles one at a time, yielding each mesh. Left halfway, the materials go too. */
@@ -1032,15 +1087,19 @@ export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reac
       } finally {
         for (const source of far.keys()) source.dispose(false, !whole); // whole: the tiles use the materials
         if (!whole) disposeCasters();
-        if (!whole && close) {
-          close.dispose();
-          for (const m of close.materials) m.dispose(true, true);
+        if (!whole) {
+          for (const models of [close, nearest]) {
+            models?.dispose();
+            for (const m of models?.materials ?? []) m.dispose(true, true);
+          }
         }
       }
+      nearest?.build();
       const parts = [...farParts, ...nearParts];
       return {
         meshes: parts.flatMap((p) => p.meshes),
         closeUp: close,
+        nearest,
         casters: {
           *steps() {
             const made: Mesh[] = [];
@@ -1054,6 +1113,7 @@ export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reac
         show: (look) => {
           for (const p of parts) p.show(look);
           close?.show(look);
+          nearest?.show(look);
         },
       };
     },
