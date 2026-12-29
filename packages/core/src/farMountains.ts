@@ -132,8 +132,11 @@ export function mountainMesh({ sectors, columns, rows, heights }: FarMountains) 
   return { positions, uvs, sides };
 }
 
-/** Between these distances from the eye the ground is fogged (nearly) to the sky's colour, m, and it is looked at every so many. */
-const FOG_FROM = 8_000, FOG_TO = 22_000, FOG_STEP = 250;
+/**
+ * The ground between these distances from the eye, m, looked at every so many, is fogged (nearly) to the sky's
+ * colour and still drawn before the mountains, which stand in front of all beyond.
+ */
+const FOG_FROM = 9_000, FOG_TO = 11_500, FOG_STEP = 250;
 
 /**
  * How steeply the eye looks up (or down, below 0) at the highest fogged ground along a bearing

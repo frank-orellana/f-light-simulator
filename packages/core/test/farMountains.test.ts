@@ -67,8 +67,8 @@ test('vertices stand at their bearing and distance, from 12 to 120 km', () => {
 });
 
 test('the fogged ground is as high as its steepest ridge, seen from the eye', () => {
-  const ridge = (x: number, z: number) => (z > 10_000 && z < 11_000 && Math.abs(x) < 2000 ? 400 : z > 20_500 ? undefined : 0);
+  const ridge = (x: number, z: number) => (z > 10_000 && z < 11_000 && Math.abs(x) < 2000 ? 400 : z > 11_250 ? undefined : 0);
   assert.ok(Math.abs(fogSlope(ridge, [0, 150, 0], 0) - 250 / 10_250) < 1e-9);
-  assert.ok(Math.abs(fogSlope(ridge, [0, 150, 0], Math.PI / 2) + 150 / 22_000) < 1e-9);
+  assert.ok(Math.abs(fogSlope(ridge, [0, 150, 0], Math.PI / 2) + 150 / 11_500) < 1e-9);
   assert.equal(fogSlope(() => undefined, [0, 150, 0], 1), -1);
 });

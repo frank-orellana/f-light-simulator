@@ -38,6 +38,7 @@ import { createSun } from './sun';
 import { buildsNeeded, createBuildQueue } from './buildQueue';
 import { slicesUnderWay } from './slices';
 import { tilesOnTheWay } from './worldFiles';
+import { createFarMountains } from './farMountains';
 import { createWorldTerrain } from './worldTerrain';
 import { createWorldTrees } from './worldTrees';
 import { createWorldBuildings } from './worldBuildings';
@@ -297,6 +298,7 @@ export function startRenderer(
   const sun = createSun(scene);
   const builds = createBuildQueue();
   const world = createWorldTerrain(scene, builds, (covered) => field?.showFallbackGround(!covered));
+  const farMountains = createFarMountains(scene);
   const worldTrees = createWorldTrees(scene, builds);
   const worldBuildings = createWorldBuildings(scene, builds);
   const worldPiers = createWorldPiers(scene, builds);
@@ -349,6 +351,7 @@ export function startRenderer(
     airfieldAids?.dispose();
     ({ scenery, season } = getGraphics());
     world.setMap(map, scenery, season);
+    farMountains.setMap(map, scenery === 'high' || scenery === 'ultra');
     sharpen();
     worldTrees.setMap(map, scenery, season);
     worldBuildings.setMap(map, scenery);
@@ -780,6 +783,7 @@ export function startRenderer(
     if (freeCamActive && freeCam) {
       const eye = freeCam.globalPosition;
       world.update(dt, eye.x, eye.z, eye.y);
+      farMountains.update(eye);
       worldTrees.update(dt, eye.x, eye.z);
       worldBuildings.update(dt, eye.x, eye.z);
       worldPiers.update(dt, eye.x, eye.z);
@@ -1046,6 +1050,7 @@ export function startRenderer(
       worldTunnels.dispose();
       worldAeroways.dispose();
       world.dispose();
+      farMountains.dispose();
       goggles.dispose();
       occlusion.dispose();
       engine.dispose();

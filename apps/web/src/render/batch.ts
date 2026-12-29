@@ -40,7 +40,8 @@ const late = new WeakSet<AbstractMesh>();
 export const isDrawnLate = (mesh: AbstractMesh) => late.has(mesh);
 /** Farther than anything: what is cut out is drawn from near to far (scene.ts), so these come after it. */
 const farthest = new BoundingInfo(new Vector3(0, -1e9, 0), new Vector3(0, -1e9, 0));
-const drawnLate = (host: Mesh) => {
+/** Draws a mesh after the rest. */
+export const drawnLate = (host: Mesh) => {
   late.add(host);
   for (const part of host.subMeshes) part.getBoundingInfo = () => farthest;
 };
