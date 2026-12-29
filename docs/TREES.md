@@ -164,8 +164,11 @@ of the best level.
 
 **In the game** (`render/nearestTrees.ts`): 8, 12, 16 or 24 trees are models on Low to Ultra, three quarters of them round
 the camera and the rest round the aircraft, never past 80 m. By count, so a wood costs what a field does. The hand-over is a
-dither over the outer quarter of the way to the first tree left out; that distance moves no faster than the camera, so
-nothing pops and nothing needs remembering. Copies are sent to the graphics card only when the list changes. Seasons, wind and
+dither of 4 m at most, in the widest gap between the distances of two trees among the last third of them, so between two
+thirds and all of the count are models. It moves to another gap in a moment (0.25 s), and with the camera still no tree is
+half and half: from the air, where all are about as far, that looked grainy. Of a map's trees only where each stands is
+kept for this (4 MB for 195,000); the rest is worked out as one comes near. Copies are sent to the graphics card only when
+the list changes. Trunks in the pictures are lit as upright and round, for a set with near models. Seasons, wind and
 the leaves' short program are those of the game's own trees; pictures cast the shadows, and near models take none.
 
 **What a tree must keep to** (the command says which it breaks; `LIMITS`, `models/treeSet.ts`):
@@ -180,9 +183,10 @@ the leaves' short program are those of the game's own trees; pictures cast the s
 The two sets have 420 to 3,640 triangles and 5.7 to 13.9 layers. The limits come from those, not yet from measurements
 on devices.
 
-**Known problems**, of the method: what is solid is still the kind's in core `trees.ts`, not the model's; trunks are darker in
-the pictures than near (in the game's own set too), since the pictures are lit as the crown is; from the air the dither shows in the
-nearest crowns. A near model has as many layers of leaves as the game's near trees, so the gain has to come from drawing few.
+**Known problems**, of the method: what is solid is still the kind's in core `trees.ts`, not the model's; the game's
+own set still draws trunks darker in its pictures than near, as they are lit as the crown is (`TREE_ROUND_WOOD`,
+`vegetation.ts`, would mend it there too). From 33 to 44 degrees above, each picture changes from upright to seen from the
+top with a dither, a little grainy, in the game's own set too. A near model has as many layers of leaves as the game's near trees, so the gain has to come from drawing few.
 
 ## In the model library
 
