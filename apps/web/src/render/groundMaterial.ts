@@ -125,33 +125,39 @@ vec3 groundBase(vec3 world) {
 }
 
 #ifdef STEEP_ROCK
-// The photos averaged over this many metres, the sharpest that covers the place first: usually one read.
-void addAverage(inout vec4 seen, sampler2D image, vec4 s, vec2 at, float metres) {
-  float left = (1.0 - seen.a) * coverage(s, at);
-  if (left < 0.01) return;
-  float lod = max(log2(metres * float(textureSize(image, 0).x) / (2.0 * s.z)), 0.0);
-  vec4 pixel = textureLod(image, (at - s.xy + s.z) / (2.0 * s.z), lod);
-#ifdef TILE_WINDOWS
-  left *= pixel.a;
+// The photos averaged over 24 m and over 200 m, the sharpest that covers the place first: usually one photo, two reads.
+void addAverages(inout vec4 near, inout vec4 wide, sampler2D image, vec4 s, vec2 at) {
+  float part = coverage(s, at);
+  if (part < 0.01) return;
+  vec2 uv = (at - s.xy + s.z) / (2.0 * s.z);
+  float lod = log2(24.0 * float(textureSize(image, 0).x) / (2.0 * s.z));
+  vec4 a = textureLod(image, uv, max(lod, 0.0)), b = textureLod(image, uv, max(lod + 3.06, 0.0)); // log2(200 / 24)
+#ifndef TILE_WINDOWS
+  a.a = b.a = 1.0;
 #endif
-  seen += vec4(pixel.rgb, 1.0) * left;
+  near += vec4(a.rgb, 1.0) * ((1.0 - near.a) * part * a.a);
+  wide += vec4(b.rgb, 1.0) * ((1.0 - wide.a) * part * b.a);
 }
-vec3 average(vec2 at, float metres) {
-  vec4 seen = vec4(0.0);
-  addAverage(seen, photo2, square2, at, metres);
-  addAverage(seen, photo1, square1, at, metres);
-  addAverage(seen, photo0, square0, at, metres);
+bool seenWhole(vec4 near, vec4 wide) { return min(near.a, wide.a) > 0.99; }
+void averages(vec2 at, out vec3 near, out vec3 wide) {
+  vec4 n = vec4(0.0), w = vec4(0.0);
+  addAverages(n, w, photo2, square2, at);
+  if (!seenWhole(n, w)) addAverages(n, w, photo1, square1, at);
+  if (!seenWhole(n, w)) addAverages(n, w, photo0, square0, at);
 #ifdef WORLD_BASE
-  if (worldReach > 0.0) addAverage(seen, worldBase, vec4(0.0, 0.0, worldReach, 1.0), at, metres);
+  if (!seenWhole(n, w) && worldReach > 0.0) addAverages(n, w, worldBase, vec4(0.0, 0.0, worldReach, 1.0), at);
 #endif
-  return seen.rgb + grass * (1.0 - seen.a);
+  near = n.rgb + grass * (1.0 - n.a);
+  wide = w.rgb + grass * (1.0 - w.a);
 }
 // A wall's colour. Seen from above it is a few pixels wide, often in the shadow it had that day, and those would be
 // stretched over all of it. So it takes the colour of the rock round it, no darker than a share of the ground further
 // round, and keeps only a little of the photo's own light and dark, which reads as cracks.
 vec3 wallColour(vec3 photo, vec2 at) {
   const vec3 light = vec3(0.3, 0.59, 0.11);
-  vec3 near = average(at, 24.0), least = average(at, 200.0) * 0.85;
+  vec3 near, least;
+  averages(at, near, least);
+  least *= 0.85;
   vec3 rock = mix(least, near, smoothstep(0.4, 1.0, dot(near, light) / max(dot(least, light), 0.01)));
   float own = dot(photo, light), mean = dot(near, light);
   return rock * (0.65 + 0.7 * own / max(own + mean, 0.01));
