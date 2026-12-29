@@ -12,7 +12,7 @@ function page() {
     HTMLCanvasElement: Canvas, addEventListener: (type: string, h: Handler) => handlers.set(type, h), removeEventListener: () => {},
   });
   const seen: string[] = [];
-  createViewGestures(() => true, () => seen.push('zoom'), () => seen.push('zoomed'), (x, y) => seen.push(`${x},${y}`), () => seen.push('drop'));
+  createViewGestures(() => true, () => seen.push('zoom'), () => seen.push('zoomed'), (x, y) => seen.push(`at ${x},${y}`), (x, y) => seen.push(`${x},${y}`), () => seen.push('drop'));
   const fire = (type: string, pointerId: number, clientX = 0, clientY = 0, target: unknown = new Canvas(), pointerType = 'touch', button = 0, buttons = 1) =>
     handlers.get(type)!({ pointerId, clientX, clientY, target, pointerType, button, buttons });
   return { seen, fire };
@@ -26,7 +26,7 @@ test('one finger dragged over the view looks around, once it has gone far enough
   fire('pointermove', 1, 112, 100);
   fire('pointermove', 1, 120, 95);
   fire('pointerup', 1);
-  assert.deepEqual(seen, ['8,-5', 'drop']);
+  assert.deepEqual(seen, ['at 100,100', '8,-5', 'drop']);
 });
 
 test('a finger on a stick does not look around', () => {
@@ -49,7 +49,7 @@ test('the mouse looks around with its left button held, not without, nor with an
   mouse('pointermove', 25, -1);
   mouse('pointerup', 25, 0, 0);
   mouse('pointermove', 60, -1, 0);
-  assert.deepEqual(seen, ['5,0', 'drop']);
+  assert.deepEqual(seen, ['at 0,0', '5,0', 'drop']);
 });
 
 test('the mouse let go out of the page stops looking around', () => {
@@ -58,7 +58,7 @@ test('the mouse let go out of the page stops looking around', () => {
   fire('pointermove', 1, 20, 0, new Canvas(), 'mouse', -1);
   fire('pointermove', 1, 90, 0, new Canvas(), 'mouse', -1, 0);
   fire('pointermove', 1, 99, 0, new Canvas(), 'mouse', -1, 1);
-  assert.deepEqual(seen, ['drop']);
+  assert.deepEqual(seen, ['at 0,0', 'drop']);
 });
 
 test('a second finger zooms instead, and the one left over does not look around', () => {
@@ -71,5 +71,5 @@ test('a second finger zooms instead, and the one left over does not look around'
   fire('pointerup', 2);
   fire('pointermove', 1, 90, 0);
   fire('pointerup', 1);
-  assert.deepEqual(seen, ['10,0', 'drop', 'zoom', 'zoomed']);
+  assert.deepEqual(seen, ['at 0,0', '10,0', 'drop', 'zoom', 'zoomed']);
 });

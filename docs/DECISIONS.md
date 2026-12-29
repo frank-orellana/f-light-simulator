@@ -388,7 +388,9 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   [Rotorflight](https://github.com/rotorflight/rotorflight-firmware), built on Betaflight 4.3, with the rotor's speed. An RC airplane's cockpit view is
   a pilot's seat, not video: no OSD there.
 - **A drag on the view moves the picture with the finger** (Frank, bug QSTTQ): in the RC (Ground) view it aims off the
-  aircraft it follows, by the lens's angle, and goes back as the player's look setting says; a headset's Ground view takes no look.
+  aircraft it follows, by the lens's angle, and goes back as the player's look setting says; a headset's Ground view takes
+  no look. In the Chase view, whose camera goes round the aircraft, a drag that begins below the aircraft, its near side,
+  turns the other way until let go.
 
 ## Controls
 

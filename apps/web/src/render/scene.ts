@@ -67,7 +67,7 @@ import { createTrainingVisuals, HIGHLIGHTED_PARTS } from './training';
 import { createRaceVisuals, type RaceLayers, type RaceProgress, type RaceVisuals } from './race';
 import type { Casters } from './sceneryShade';
 import type { RaceTrack } from '@f-light/core/race/track';
-import { lookAhead, type Look } from '@f-light/core/look';
+import { lookAhead, orbitSign, type Look } from '@f-light/core/look';
 import { loadModel as loadAircraftModel, type LoadedModel } from './modelLoad';
 import { debug, debugPilot } from '../platform/debug';
 
@@ -173,6 +173,8 @@ export interface Renderer {
   fieldOfView(view: FovView, changeDegrees: number): number;
   /** The main camera as last drawn: its vertical field of view and how far up it looks, rad. */
   aim(): { fov: number; pitch: number };
+  /** Which way a drag in the chase view turns that begins this high on the page (core orbitSign). */
+  orbitSign(clientY: number): 1 | -1;
   /**
    * Where a world point is on screen, as the main camera last saw it: x and y -1..1 from the
    * centre (right, up), stretched past 1 off screen; ahead false when it is behind the camera
@@ -1050,6 +1052,11 @@ export function startRenderer(
     fieldOfView: (view, changeDegrees) => (view === 'ground'
       ? groundFieldOfView(current, Vector3.Distance(PILOT, plane.position), changeDegrees)
       : fieldOfView(current, view, changeDegrees)) * (180 / Math.PI),
+    orbitSign(clientY) {
+      const { top, height } = canvas.getBoundingClientRect(), { x, y, z } = plane.position;
+      const aircraft = screenPoint([x, y, z], { x: 0, y: 0, ahead: false, bearing: 0, distance: 0 });
+      return orbitSign(1 - 2 * (clientY - top) / height, aircraft.y, main.camera.globalPosition.y > y);
+    },
     aim() {
       main.camera.getDirectionToRef(AHEAD, facing);
       return { fov: main.camera.fov, pitch: Math.atan2(facing.y, Math.hypot(facing.x, facing.z)) };

@@ -124,13 +124,18 @@ export function useViewControls(deps: ViewControlsDeps) {
     const name = t.views[deps.flownFpv() && current === 'cockpit' ? 'fpv' : current];
     showHint(t.zoomHint(name, t.graphics.degrees(angle.toFixed(places)), signedDegrees(current === 'ground' ? change : fov[current])));
   }
+  /** -1 while a drag turns the other way: in the chase view, one begun on the aircraft's near side (core orbitSign). */
+  let dragSign = 1;
+  function grabLook(_: number, y: number) {
+    dragSign = deps.view.value === 'chase' ? deps.getRenderer()?.orbitSign(y) ?? 1 : 1;
+  }
   /** The picture goes along with the finger or the mouse: dragged left, the view turns right. */
   function dragLook(x: number, y: number) {
     const renderer = deps.getRenderer();
     if (!deps.flying.value || !renderer) return;
     lookHeld = true;
     const turn = DRAG_TURN / Math.min(innerWidth, innerHeight);
-    let by = { right: -x * turn, up: y * turn };
+    let by = { right: -x * turn * dragSign, up: y * turn };
     if (deps.view.value === 'ground') { // its lens may be a few degrees: by the picture, not the screen's size
       const { fov, pitch } = renderer.aim();
       by = dragAim(x, y, fov, innerHeight, pitch);
@@ -144,7 +149,7 @@ export function useViewControls(deps: ViewControlsDeps) {
   }
 
   function attachGestures() {
-    gestures = createViewGestures(deps.canGesture, zoomBy, zoomDone, dragLook, () => { lookHeld = false; });
+    gestures = createViewGestures(deps.canGesture, zoomBy, zoomDone, grabLook, dragLook, () => { lookHeld = false; });
   }
 
   onBeforeUnmount(() => {

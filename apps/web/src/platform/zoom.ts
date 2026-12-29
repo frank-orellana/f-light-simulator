@@ -18,7 +18,7 @@ const LINE = 33; // pixels per line, for browsers that report the wheel in lines
  */
 export function createViewGestures(
   active: () => boolean, onZoom: (degrees: number) => void, onEnd: () => void,
-  onDrag: (x: number, y: number) => void, onDrop: () => void,
+  onGrab: (x: number, y: number) => void, onDrag: (x: number, y: number) => void, onDrop: () => void,
 ) {
   const fingers = new Map<number, { x: number; y: number }>();
   let spread = 0; // distance between the two fingers, 0 when not pinching
@@ -52,7 +52,8 @@ export function createViewGestures(
       if (e.pointerType === 'mouse' && !(e.buttons & 1)) return drop(); // let go where the page did not hear it
       const x = e.clientX - drag.x, y = e.clientY - drag.y;
       if (!drag.on && Math.hypot(x, y) < DRAG) return;
-      if (drag.on) onDrag(x, y); // not the first pixels, or the view would jump
+      if (drag.on) onDrag(x, y);
+      else onGrab(drag.x, drag.y); // where it began; not the first pixels, or the view would jump
       drag = { id: e.pointerId, x: e.clientX, y: e.clientY, on: true };
       return;
     }

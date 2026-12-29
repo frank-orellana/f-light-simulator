@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dragAim, isAhead, LOOK_DOWN, LOOK_RATE, LOOK_STAY, LOOK_UP, lookAhead, QUICK_UP, stepLook, turnedAim, turnLook } from '../src/look.ts';
+import { dragAim, isAhead, LOOK_DOWN, LOOK_RATE, LOOK_STAY, LOOK_UP, lookAhead, orbitSign, QUICK_UP, stepLook, turnedAim, turnLook } from '../src/look.ts';
 import { inputsTaken } from '../src/auxGroups.ts';
 import { readControls, type Binding } from '../src/input.ts';
 
@@ -97,4 +97,10 @@ test('a drag on a view that stands in one spot: the picture stays under the fing
   assert.ok(dragAim(10, 0, 0.8, 800, 0).right < 0, 'dragged right, the view turns left');
   near(dragAim(10, 0, 0.8, 800, 1).right, dragAim(10, 0, 0.8, 800, 0).right / Math.cos(1));
   near(dragAim(10, 0, 0.8, 800, 1.55).right, dragAim(10, 0, 0.8, 800, 0).right / 0.3); // never a spin straight up
+});
+
+test('a drag round the aircraft turns the other way where it begins on the near side, below it', () => {
+  assert.equal(orbitSign(0.4, -0.2, true), 1, 'above the aircraft: the far side');
+  assert.equal(orbitSign(-0.8, -0.2, true), -1, 'below it: the near side');
+  assert.equal(orbitSign(-0.8, -0.2, false), 1, 'from under it, the far side is below');
 });

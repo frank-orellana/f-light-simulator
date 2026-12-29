@@ -104,3 +104,13 @@ export function stepLook(look: Look, side: number, up: number, dt: number, mode:
   const left = Math.exp(-LOOK_BACK * dt), yaw = look.yaw * left, pitch = look.pitch * left;
   return Math.hypot(yaw, pitch) < LOOK_AHEAD ? lookAhead() : { yaw, pitch, still };
 }
+
+/**
+ * Which way a drag turns a camera that goes round the aircraft (the chase view). Seen from above, what
+ * is beyond the aircraft goes along with the finger and what is nearer, below it in the picture, goes
+ * against it: a drag that begins there turns the other way. From under the aircraft nothing below it is
+ * near. startY, aircraftY: -1 at the bottom of the picture, 1 at the top.
+ */
+export function orbitSign(startY: number, aircraftY: number, fromAbove: boolean): 1 | -1 {
+  return fromAbove && startY < aircraftY ? -1 : 1;
+}
