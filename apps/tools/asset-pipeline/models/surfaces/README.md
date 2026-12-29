@@ -17,3 +17,5 @@ source and licence are in that model's file.
 - `pineSpray.png`: our own
 - `openPineSpray.png`: our own
 - `leafClumps.png`: CC0, <https://ambientcg.com/view?id=LeafSet016>
+- `oakBarkCopy.jpg`: CC0, <https://ambientcg.com/view?id=Bark012>
+- `leafClumpsOakCopy2.png`: CC0, <https://ambientcg.com/view?id=LeafSet016>
