@@ -1,6 +1,6 @@
 {
   "kinds": {
-    "round": { "model": "blackOak" },
+    "round": { "model": "mapleTree" },
     "tall": { "model": "tallWhitePine" },
     "spread": { "model": "blackOak", "wide": 1.1, "turn": 70 },
     "spruce": { "model": "whitePine" },
