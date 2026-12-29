@@ -48,6 +48,8 @@ export type HandleChange = { at: Vec3; axes?: Axes } | { factors: Vec3 };
 export interface ModelViewEvents {
   /** A part was clicked, or empty space (null). */
   pick(part: string | null): void;
+  /** What a click would pick changed; null: nothing. */
+  hover(part: string | null): void;
   /** The picked part's handles moved, since the drag began; done: let go. */
   drag(change: HandleChange, done: boolean): void;
 }
@@ -58,6 +60,8 @@ export interface ModelView {
   /** What the outside model's pieces look like, for the next show. */
   setPieces(pieces: Pieces | undefined): void;
   select(part: string | null): void;
+  /** Marks the part under the pointer, here or in the page's list. */
+  hover(part: string | null): void;
   setMode(mode: HandleMode): void;
   setOptions(options: ViewOptions): void;
   /** Moves the camera to see the whole model. */
@@ -70,6 +74,8 @@ export interface ModelView {
 
 /** With snap on: 5 cm, 5°, and a tenth of a part's size. */
 const SNAP = { move: 0.05, turn: Math.PI / 36, resize: 0.1 };
+/** The outline of the picked part, and of the one under the pointer, which is tinted too: a thin edge alone is easy to miss. */
+const MARK = { picked: new Color3(1, 0.6, 0.1), under: new Color3(1, 1, 0.75), tint: 0.25 };
 const vec = (v: Vector3): Vec3 => [v.x, v.y, v.z];
 
 /** What is solid of a collision box, drawn round its middle. */
@@ -142,6 +148,7 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
   let model: Model | undefined;
   let pieces: Pieces | undefined;
   let picked: string | null = null;
+  let hovered: string | null = null;
   let mode: HandleMode = 'move';
   let options: ViewOptions = { detail: 'high', solids: false, person: true, snap: true, seat: false };
   let drawn: Mesh[] = [];
@@ -223,15 +230,19 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
     mark();
   }
 
-  /** Outlines the picked part, or all of a picked group. From outside, the cockpit shows only when picked. */
+  /** Outlines the picked part and the one under the pointer, or all of a group. From outside, the cockpit shows only then. */
   function mark() {
     const width = options.seat ? 0.0004 : camera.radius * 0.0008;
     for (const m of drawn) {
-      const path = m.metadata as string, on = picked !== null && (path === picked || path.startsWith(`${picked}/`));
-      m.renderOutline = on;
-      m.setEnabled(on || options.seat || !pilotOnly.has(m));
-      m.outlineColor = new Color3(1, 0.6, 0.1);
+      const path = m.metadata as string, isIn = (part: string | null) => part !== null && (path === part || path.startsWith(`${part}/`));
+      const on = isIn(picked), under = isIn(hovered);
+      m.renderOutline = on || under;
+      m.setEnabled(on || under || options.seat || !pilotOnly.has(m));
+      m.outlineColor = on ? MARK.picked : MARK.under;
       m.outlineWidth = width;
+      m.renderOverlay = under;
+      m.overlayColor = MARK.under;
+      m.overlayAlpha = MARK.tint;
     }
   }
 
@@ -283,10 +294,31 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
     });
   }
 
+  function partUnder(x: number, y: number) {
+    const hit = scene.pick(x, y, (m) => m.isPickable && typeof m.metadata === 'string');
+    return hit?.pickedMesh ? hit.pickedMesh.metadata as string : null;
+  }
   scene.onPointerObservable.add((info) => {
     if (info.type !== PointerEventTypes.POINTERTAP || info.event.button !== 0 || gizmos.isHovered || dragging) return;
-    const hit = scene.pick(scene.pointerX, scene.pointerY, (m) => m.isPickable && typeof m.metadata === 'string');
-    events.pick(hit?.pickedMesh ? hit.pickedMesh.metadata as string : null);
+    events.pick(partUnder(scene.pointerX, scene.pointerY));
+  });
+  // What a click would pick, under a pointer with no button down: looked up once a frame, as in the track builder.
+  let pointer: { x: number; y: number } | null = null;
+  let looked: { x: number; y: number } | null = null;
+  canvas.addEventListener('pointermove', (e) => {
+    pointer = e.pointerType === 'touch' || e.buttons ? null : { x: e.offsetX, y: e.offsetY };
+  });
+  // At once, not at the next frame: by then the pointer may be on a part in the page's list.
+  canvas.addEventListener('pointerleave', () => {
+    pointer = looked = null;
+    events.hover(null);
+  });
+  scene.onBeforeRenderObservable.add(() => {
+    if (looked === pointer) return;
+    looked = pointer;
+    const next = pointer && !gizmos.isHovered && !dragging ? partUnder(pointer.x, pointer.y) : null;
+    canvas.style.cursor = next === null ? '' : 'pointer';
+    if (next !== hovered) events.hover(next);
   });
   let zoom = 0;
   scene.onBeforeRenderObservable.add(() => {
@@ -326,6 +358,8 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
   }
   /** Draws one frame from there, and puts everything back before the page shows it. Undefined: not all is loaded. */
   function snap(side: Side): string | undefined {
+    const under = hovered;
+    hovered = null;
     const user = { options, picked, target: camera.target.clone(), look: { alpha: camera.alpha, beta: camera.beta, radius: camera.radius, fov: camera.fov } };
     if (side !== 'view') {
       // Seen from its side, the figure would stand in front of the model.
@@ -349,6 +383,8 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
       draw(true);
       placeAnchor();
     }
+    hovered = under;
+    mark();
     return ready ? copy.toDataURL('image/jpeg', 0.92) : undefined;
   }
   const resizing = new ResizeObserver(() => engine.resize());
@@ -365,6 +401,10 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
       picked = part;
       mark();
       placeAnchor();
+    },
+    hover(part) {
+      hovered = part;
+      mark();
     },
     setMode(next) {
       mode = next;

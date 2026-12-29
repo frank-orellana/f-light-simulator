@@ -128,7 +128,8 @@ at the top, or `http://localhost:5180/?model=<id>`. From an object picked on a m
 - Click a part, or pick it in the list; move, turn or resize it by handles or numbers; colour it;
   add, copy, group, mirror, repeat, delete; undo and redo. It can show the solid boxes, the low
   detail, and a person and any of the aircraft beside it for scale.
-- Groups collapse in the list, remembered by the browser for each model; picking a part inside one opens it.
+- Under the mouse, in 3D or in the list, a part (or all of a group) is tinted and outlined in both. Groups collapse in
+  the list, remembered by the browser for each model; picking a part inside one opens it.
 - **Unsaved changes are kept in the browser** (`unsaved.ts`, as the track builder's are), one copy for each model: after a crash, a
   reload, a hot reload or opening another model they come back when the model is opened, as one step to undo; the rest of the
   undo history does not. If the file changed meanwhile, it asks which to keep. A model never saved comes back at its own

@@ -79,7 +79,9 @@ button.danger { border-color: #8a3a32; color: #ffb0a6; }
 button.link { background: none; border: none; padding: 2px 0; text-align: left; flex: 1; }
 .steps { list-style: none; margin: 0; padding: 0; }
 .steps li { display: flex; align-items: center; gap: 4px; padding: 1px 4px; border-radius: 5px; }
+.steps li.under { background: #18293a; }
 .steps li.on { background: #1d3550; }
+.steps li.under.on { background: #264566; }
 .fold { flex: none; width: 16px; padding: 0; border: 0; background: none; color: #a9bac9; font-size: 15px; line-height: 1; text-align: center; }
 .steps li[draggable] { cursor: grab; }
 .steps li.drop { box-shadow: inset 0 2px #6cf; }

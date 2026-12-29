@@ -50,6 +50,8 @@ const newName = ref('');
 /** The file on disk, when it changed under unsaved work: which to keep is asked. */
 const conflict = shallowRef<Model | null>(null);
 const picked = ref<string | null>(null);
+/** Under the pointer, in the 3D view or in the list. */
+const hovered = ref<string | null>(null);
 /** The groups whose parts the list does not show. */
 const collapsed = ref(new Set<string>());
 const mode = ref<HandleMode>('move');
@@ -77,6 +79,7 @@ const rowsShown = computed(() => rows.value.filter((r) => !groupsOf(r.path).some
 /** The row of a part: its own, or the collapsed group it is in. */
 const rowOf = (path: string | null) => path && (groupsOf(path).find((group) => collapsed.value.has(group)) ?? path);
 const pickedRow = computed(() => rowOf(picked.value));
+const hoveredRow = computed(() => rowOf(hovered.value));
 const textOf = (e: unknown) => (e instanceof ModelError ? e.problems.join('; ') : e instanceof Error ? e.message : String(e));
 
 const counts = computed(() => ({ high: trianglesOf(model.value, 'high', pieces.value), low: trianglesOf(model.value, 'low', pieces.value) }));
@@ -129,6 +132,7 @@ function show(next: Model) {
   let path = picked.value;
   while (path && !partAt(next.parts, path)) path = path.split('/').slice(0, -1).join('/');
   if ((path || null) !== picked.value) pick(path || null);
+  if (hovered.value && !partAt(next.parts, hovered.value)) hover(null);
   readPieces(next).catch(console.error);
 }
 /** Every change goes through here: checked, kept for undo, drawn. False: refused, nothing changed. */
@@ -157,6 +161,10 @@ function pick(path: string | null) {
   view?.select(path);
   // Its row shows, whatever was collapsed.
   for (const group of path ? groupsOf(path) : []) if (collapsed.value.has(group)) toggleGroup(group);
+}
+function hover(path: string | null) {
+  hovered.value = path;
+  view?.hover(path);
 }
 function toggleGroup(path: string) {
   if (!collapsed.value.delete(path)) collapsed.value.add(path);
@@ -300,6 +308,7 @@ function start(next: Model, onDisk: boolean, fresh = false) {
     message.value = tm.value.draftBroken(textOf(e)); // left where it is, until this model is edited
   }
   pick(null);
+  hover(null);
   conflict.value = null;
   edits.reset(next);
   saved.value = onDisk ? next : null;
@@ -519,7 +528,7 @@ const beforeUnload = (e: BeforeUnloadEvent) => { if (!keepNow() || (dirty.value 
 
 onMounted(async () => {
   document.title = `f-light tracks: ${tm.value.title}`;
-  view = createModelView(canvas.value!, { pick, drag: onDrag });
+  view = createModelView(canvas.value!, { pick, hover, drag: onDrag });
   view.setOptions(options.value);
   view.setMode(mode.value);
   window.addEventListener('keydown', onKey);
@@ -590,7 +599,8 @@ onBeforeUnmount(() => {
         <h2>{{ tm.parts }}</h2>
         <ul class="steps">
           <li
-            v-for="r in rowsShown" :key="r.path" :class="{ on: r.path === pickedRow }" :style="{ paddingLeft: `${4 + r.depth * 14}px` }"
+            v-for="r in rowsShown" :key="r.path" :class="{ on: r.path === pickedRow, under: r.path === hoveredRow }" :style="{ paddingLeft: `${4 + r.depth * 14}px` }"
+            @pointerenter="$event.pointerType !== 'touch' && hover(r.path)" @pointerleave="hover(null)"
           >
             <button
               v-if="r.part.shape === 'group'" class="fold" :aria-expanded="!collapsed.has(r.path)" :title="collapsed.has(r.path) ? tm.tips.expand : tm.tips.collapse"
