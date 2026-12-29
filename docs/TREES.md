@@ -131,27 +131,39 @@ To see it: `/trees.html?solids=1` (`pnpm dev`) draws the solid parts in red over
 ## In the model library
 
 Nine trees are also models, in the model editor's category "Forest trees" (beside the spruce, made by
-hand there), to place one by one on a map. The game's forests don't use them. Rebuild with
-`pnpm --filter asset-pipeline forest-trees [id ...]` (`models/forestTrees.ts`); it writes over what was
-changed in the editor.
+hand there), to place one by one on a map. The game's forests don't use them. They are edited in the
+editor or their files. **Don't run `forest-trees`** (`models/forestTrees.ts`) for them: it made their
+first version, of outside pieces, and would write that over them.
 
 | Models | From |
 |---|---|
 | `blackOak`, `cambridgeOak`, `whitePine`, `tallWhitePine` | Blender's, in `../data/trees/review` (O1, O2, P1, P3), only on Frank's PC |
 | `mapleTree`, `birchTree`, `spreadingOak`, `cedarTree`, `forestBush` | The forests' own five kinds (`apps/web/public/trees`) |
 
-- `spreadingOakCopy` is the first made of our own shapes (MODELS.md, `foliage`), so its bunches, trunk and branches can
-  be edited: 262, 518, 734 and 1220 triangles in low, medium, high and ultra; 6.7, 9, 12 and 12 cards deep on average,
-  seen from the side. `spreadingOak`, the same tree as outside pieces, stays until the others are converted too.
-- Each of the nine has an outside piece for the wood and one for the leaves, in high (556 to 4546 triangles) and low
-  detail (at most 490), and simple solid shapes. The Blender oaks had about 30,000 triangles: they have
-  fewer, larger leaf cards.
+- All are made of our own shapes: `tube`s for the wood and one `foliage` for the leaves (MODELS.md), so their
+  bunches, trunk and branches can be edited. Small branches are left out in low (the group `twigs`). Triangles:
+
+  | Model | Low | Medium | High | Ultra |
+  |---|---|---|---|---|
+  | `mapleTree` | 334 | 494 | 710 | 1196 |
+  | `birchTree` | 280 | 420 | 608 | 1028 |
+  | `spreadingOak` | 332 | 524 | 746 | 1232 |
+  | `cedarTree` | 332 | 658 | 854 | 1370 |
+  | `forestBush` | 296 | 424 | 612 | 996 |
+  | `blackOak` | 442 | 2858 | 4584 | 7026 |
+  | `cambridgeOak` | 452 | 3262 | 4768 | 7318 |
+  | `whitePine` | 448 | 1678 | 2052 | 2910 |
+  | `tallWhitePine` | 478 | 2184 | 2584 | 3520 |
+  | `spreadingOakCopy` | 268 | 524 | 746 | 1232 |
+- `spreadingOakCopy` is `spreadingOak` with its own pictures.
+- Simple solid shapes, not drawn, are what can be hit. The Blender oaks had about 30,000 triangles: they have
+  fewer, larger leaf cards, and `upright` ones.
 - The model editor and the catalogue show them in each season (MODELS.md, "The catalogue"); the game has summer and
   autumn, for its forests only.
 - Leaves are cards with a see-through picture (MODELS.md, "Pictures"), shared by the trees, in
   `models/surfaces`. No normal maps: models have none.
 - The forests' leaf clumps turn to face the camera; a model's cannot. So the cedar's are set round a
-  cone, and the birch's outermost are pulled in. Each clump is three crossed cards in place of one, so
+  cone, and the birch's outermost are pulled in. Each clump is three crossed cards in high in place of one, so
   these five have about twice the triangles of the forests' near trees (276 to 444, High's core apart),
   with the same wood; and the forests draw those only near the camera ("The trees now").
 

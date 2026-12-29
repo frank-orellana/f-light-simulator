@@ -62,7 +62,8 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
   cards are made from it (`model/foliage.ts`), so one list serves every level of detail: 2 a bunch in medium, 3 in high, and 3 folded ones in ultra; low
   has 2 larger ones for at most 80 of the bunches (half of them or fewer), those that keep the crown's outline. A model
   with foliage has all four levels. A bunch's cards are 50 degrees apart or more and not quite through one point, each
-  turned its own way, the same each time.
+  turned its own way, the same each time. `upright` keeps the picture's top up instead, for a picture of a spray and not
+  of a round bunch (the oaks' and pines' from Blender).
   `crops` are the parts of the material's picture that hold a bunch each, as shares of it: left, top, right, bottom;
   the cards take them in turn. Its material needs a see-through picture and `bothSides`. The light takes the crown as
   one round mass. Made solid it is one box: add
@@ -443,8 +444,8 @@ place them, and save. Other formats (OBJ, FBX, `.gltf` with files beside it) go 
 ## What it is not for
 
 - **The forests' trees.** They are drawn by the thousand in their own way (TREES.md). A single tree to place on a map can
-  be a model: `tube`s with a list of radii for the wood and `foliage` for the leaves, as in `spreadingOakCopy`. The
-  others in "Forest trees" still have their wood and leaves as outside pieces (TREES.md, "In the model library").
+  be a model: `tube`s with a list of radii for the wood and `foliage` for the leaves, as in all of
+  "Forest trees" (TREES.md, "In the model library").
 - **People, animals, statues:** outside models.
 - **Not in the format, on purpose:** formulas, scripts, and cutting one shape out of another.
 
