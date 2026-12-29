@@ -109,6 +109,7 @@ void main() {
 }`;
 
 interface Packer { program: WebGLProgram; format: number; at: WebGLUniformLocation | null; level: WebGLUniformLocation | null; ready?: boolean }
+/** A context that was lost comes back as the same object, with nothing in it: its packer goes then. */
 const packers = new WeakMap<WebGL2RenderingContext, Packer | null>();
 
 /** null: this device cannot. Its shader compiles meanwhile: on Windows it took 0.6 s, which would stop the picture. */
@@ -213,52 +214,80 @@ export function* packing(gl: WebGL2RenderingContext, photo: WebGLTexture, width:
   }
 }
 
-const waiting = new WeakMap<Scene, Texture[]>();
+const lines = new WeakMap<Scene, Texture[]>();
 /** Whether photos are still being packed. */
-export const photosPacking = (scene: Scene) => waiting.has(scene);
+export const photosPacking = (scene: Scene) => !!lines.get(scene)?.length;
+const packed = new WeakSet<InternalTexture>();
+/** For the benchmark's count of texture memory: a byte a pixel, not four. */
+export const isPacked = (texture: InternalTexture) => packed.has(texture);
+
+const underlying = (texture: InternalTexture) => (texture._hardwareTexture?.underlyingResource ?? null) as WebGLTexture | null;
 
 /** Has a photo that is loaded packed over the next frames, one photo after another; it is drawn as it is until then. */
 export function packPhoto(scene: Scene, texture: Texture) {
-  const queue = waiting.get(scene);
-  if (queue) { queue.push(texture); return; }
-  const photos = [texture], engine = scene.getEngine() as ThinEngine & Engine, gl = engine._gl;
-  waiting.set(scene, photos);
-  let job: ReturnType<typeof packing> | undefined, internal: InternalTexture | null = null, from: WebGLTexture | null = null;
-  const underlying = () => (internal?._hardwareTexture?.underlyingResource ?? null) as WebGLTexture | null;
-  const stop = () => {
-    job?.return(undefined);
-    engine.onEndFrameObservable.remove(each);
-    waiting.delete(scene);
+  let line = lines.get(scene);
+  if (!line) lines.set(scene, line = lineOf(scene));
+  line.push(texture);
+}
+
+/** The scene's line of photos to pack, and what works through it. */
+function lineOf(scene: Scene): Texture[] {
+  const line: Texture[] = [], all = new Set<Texture>(), engine = scene.getEngine() as ThinEngine & Engine, gl = engine._gl;
+  let job: { steps: ReturnType<typeof packing>; internal: InternalTexture; from: WebGLTexture } | undefined, lost = false;
+  const drop = () => {
+    job?.steps.return(undefined);
+    job = undefined;
   };
   const each = engine.onEndFrameObservable.add(() => {
+    if (!line.length || lost) return;
+    const internal = line[0]._texture;
+    // Gone, or made anew (a new map): what was packed so far is of no use.
+    if (job && (job.internal !== internal || underlying(internal) !== job.from)) drop();
+    if (!internal || packed.has(internal)) { line.shift(); return; }
     if (!job) {
-      if (!photos.length) return stop();
-      internal = photos[0]._texture;
-      from = underlying();
-      if (!internal || !from) { photos.shift(); return; } // gone since
-      job = packing(gl, from, internal.width, internal.height);
+      const from = underlying(internal);
+      if (!internal.isReady || !from) { line.push(line.shift()!); return; } // read again after a lost context
+      job = { steps: packing(gl, from, internal.width, internal.height), internal, from };
     }
-    // Gone or made anew since (a new map, a lost context): what was packed so far is of no use.
-    const same = photos[0]._texture === internal && underlying() === from;
-    const { done, value } = same ? job.next() : job.return(undefined);
+    const { done, value } = job.steps.next();
     if (value) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, engine._currentFramebuffer);
       engine.wipeCaches(true); // what Babylon thinks is bound no longer is
     }
     if (!done) return;
-    if (value && internal) {
+    if (value) {
       internal._hardwareTexture!.set(value as WebGLTexture);
-      gl.deleteTexture(from);
+      gl.deleteTexture(job.from);
       internal._cachedWrapU = internal._cachedWrapV = internal._cachedAnisotropicFilteringLevel = null; // set again as it is drawn
       engine.updateTextureSamplingMode(internal.samplingMode, internal);
       packed.add(internal);
+      for (const photo of all) if (!photo._texture) all.delete(photo); // an earlier map's
+      all.add(line[0]);
     }
     job = undefined;
-    photos.shift();
+    line.shift();
   });
-  scene.onDisposeObservable.addOnce(stop);
+  const away = engine.onContextLostObservable.add(() => {
+    lost = true;
+    drop();
+  });
+  // Babylon has read the photos again, or is reading them, as they are in their files; onLoad is not called for that.
+  const back = engine.onContextRestoredObservable.add(() => {
+    lost = false;
+    packers.delete(gl);
+    for (const photo of all) {
+      if (!photo._texture) continue;
+      packed.delete(photo._texture);
+      line.push(photo);
+    }
+    all.clear();
+  });
+  scene.onDisposeObservable.addOnce(() => {
+    drop();
+    line.length = 0;
+    engine.onEndFrameObservable.remove(each);
+    engine.onContextLostObservable.remove(away);
+    engine.onContextRestoredObservable.remove(back);
+  });
+  return line;
 }
-
-const packed = new WeakSet<InternalTexture>();
-/** For the benchmark's count of texture memory: a byte a pixel, not four. */
-export const isPacked = (texture: InternalTexture) => packed.has(texture);
