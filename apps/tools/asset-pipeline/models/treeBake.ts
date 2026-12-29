@@ -47,11 +47,12 @@ export async function bake({ kinds, pictures, view: VIEW, cell: CELL, sides: SID
     void main() {
       vec4 t = texture(tex, st);
       if (t.a < .5) discard;
+      vec3 lit = min(t.rgb * paint, 1.);
       if (normals) {
         vec3 n = normalize(across);
         if (leaf) n = normalize(n * 1.6 + normalize(cross(dFdx(seen), dFdy(seen)))); // the cards show a little
-        colour = vec4(n.xy * .5 + .5, float(leaf), 1.);
-      } else colour = vec4(min(t.rgb * paint, 1.), 1.);
+        colour = vec4(n.xy * .5 + .5, leaf ? lit.r : 0., 1.); // leaves are grey
+      } else colour = vec4(lit, 1.);
     }`]] as const) {
     const s = gl.createShader(type)!;
     gl.shaderSource(s, `#version 300 es\nprecision highp float;${source}`);
@@ -168,7 +169,7 @@ export async function bake({ kinds, pictures, view: VIEW, cell: CELL, sides: SID
     views.slice(0, SIDES).forEach((v, i) => {
       for (let p = 0; p < v.length; p += 4) {
         cover += v[p + 3] / 255;
-        if (v[p + 3] > 127 && covers[i][p + 2] > 127) { bright += v[p]; many++; } // leaves are grey
+        if (v[p + 3] > 127 && covers[i][p + 2] > v[p] / 2) { bright += v[p]; many++; } // mostly leaves
       }
     });
     leaves.push(many ? bright / many / 255 : 0);

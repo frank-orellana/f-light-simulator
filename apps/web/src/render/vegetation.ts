@@ -104,11 +104,11 @@ export interface Trees {
   near?: { bark: Texture; barkNormal: Texture; sprigs: Texture };
   /** Per kind, the parts of the models of the nearest trees (nearestTrees.ts): what multiplies their pictures is in their colours. */
   models?: { data: VertexData; texture: Texture; leaves: boolean }[][];
-  /** Billboard views: per kind, a row of colour and above it a row of leaf cover. */
+  /** Billboard views: per kind, a row of colour and above it a row of leaf cover (with near models: of the leaves' own part of the colour, TREE_SET). */
   billboards: Texture;
   /** The same of the leaves alone, colour only. */
   crowns?: Texture;
-  /** The impostors' views: colour; normal (rg), leaves (b). Alpha: cover. Kinds left to right. */
+  /** The impostors' views: colour; normal (rg), leaves (b, as the row of leaf cover). Alpha: cover. Kinds left to right. */
   impostor: Texture;
   impostorNormal: Texture;
 }
@@ -550,7 +550,11 @@ const fragmentLeaves = /* glsl */ `
 #endif
     vec2 across = far.rg * 2.0 - 1.0;
     vec3 n = across.x * vImpostorRight + across.y * vImpostorUp + sqrt(max(0.0, 1.0 - dot(across, across))) * vImpostorView;
+#ifdef TREE_SET
+    vec3 leaf = seen.rgb + far.b * (vTint.rgb - 1.0);
+#else
     vec3 leaf = seen.rgb * mix(vec3(1.0), vTint.rgb, step(0.5, far.b));
+#endif
 #else
     vec4 seen = texture2D(diffuseSampler, vDiffuseUV);
     TREE_CUT(seen.a, alphaCutOff)
@@ -560,8 +564,14 @@ const fragmentLeaves = /* glsl */ `
     vec3 n = normalize(vNormalW);
     vec3 leaf = seen.rgb;
 #ifdef TREE_COVER
-    bool leafy = texture2D(diffuseSampler, vDiffuseUV + vec2(0.0, treeLook.w)).r >= 0.5;
-    if (leafy) leaf *= vTint.rgb;
+    float cover = texture2D(diffuseSampler, vDiffuseUV + vec2(0.0, treeLook.w)).r;
+#ifdef TREE_SET
+    // How much of the colour is the leaves' own grey: exact between two pixels too, where a picture's filter mixes wood and leaves.
+    vec3 wood = max(leaf - cover, 0.0);
+    leaf = cover * vTint.rgb;
+#else
+    if (cover >= 0.5) leaf *= vTint.rgb;
+#endif
 #else
     leaf *= vTint.rgb;
 #endif
@@ -570,17 +580,16 @@ const fragmentLeaves = /* glsl */ `
 #endif
 #endif
     float facing = dot(n, -treeSun.xyz);
-#ifdef TREE_ROUND_WOOD
+    vec3 light = min(mix(treeGround, treeSky, n.y * 0.5 + 0.5) + max(facing, 0.0) * treeSunColour, 1.0);
+#if defined(TREE_SET) && defined(TREE_COVER)
     // The normals are the crown's, which face the ground at its foot: wood is lit as an upright round trunk is
     // on the average of the side seen, by how far round it the sun is from the eye.
-    if (!leafy) {
-      float low = max(length(treeSun.xz), 0.0001);
-      float lit = 0.5 - 0.5 * dot(normalize(vEyePosition.xz - vPositionW.xz), treeSun.xz / low);
-      facing = 0.785 * lit * sqrt(max(lit, 0.0)) * low;
-      n.y = 0.0;
-    }
+    float low = max(length(treeSun.xz), 0.0001);
+    float lit = 0.5 - 0.5 * dot(normalize(vEyePosition.xz - vPositionW.xz), treeSun.xz / low);
+    vec3 woodLight = min(0.5 * (treeGround + treeSky) + 0.785 * lit * sqrt(max(lit, 0.0)) * low * treeSunColour, 1.0);
+    leaf = leaf * light + wood * woodLight;
+    light = vec3(1.0);
 #endif
-    vec3 light = min(mix(treeGround, treeSky, n.y * 0.5 + 0.5) + max(facing, 0.0) * treeSunColour, 1.0);
 #ifdef TREE_THROUGH
     float into = max(dot(normalize(vPositionW - vEyePosition.xyz), -treeSun.xyz), 0.0);
     into *= into;
@@ -616,7 +625,7 @@ class TreeLook extends MaterialPluginBase {
   constructor(material: Material, trees: Pick<Trees, 'info' | 'impostor' | 'impostorNormal'>, look: Look) {
     super(material, 'TreeLook', 220, {
       TREE_LOOK: false, TREE_LEAVES: false, TREE_COVER: false, TREE_IMPOSTOR: false, TREE_FACING: false, TREE_THROUGH: false, TREE_PLANES: false,
-      TREE_MERGED: false, TREE_SIDES: 0, TREE_COLS: 0, TREE_HALF: 0, TREE_SWAY: false, TREE_BLEND: false, TREE_SOFT: false, TREE_ROUND_WOOD: false,
+      TREE_MERGED: false, TREE_SIDES: 0, TREE_COLS: 0, TREE_HALF: 0, TREE_SWAY: false, TREE_BLEND: false, TREE_SOFT: false, TREE_SET: false,
     });
     this.trees = trees;
     this.look = look;
@@ -641,7 +650,7 @@ class TreeLook extends MaterialPluginBase {
     defines.TREE_LEAVES = this.look.leaves !== 'none';
     defines.SPECULARTERM = false; // bark does not shine
     defines.TREE_COVER = this.look.leaves === 'cover';
-    defines.TREE_ROUND_WOOD = this.look.leaves === 'cover' && !!this.trees.info.near; // the game's own have no models of this wood beside them
+    defines.TREE_SET = !!this.trees.info.near; // pictures as treeSet.ts makes them, and models of the same wood beside them; the game's own have neither
     defines.TREE_IMPOSTOR = this.impostor;
     defines.TREE_FACING = !!this.look.facing;
     defines.TREE_THROUGH = !!this.look.through;
