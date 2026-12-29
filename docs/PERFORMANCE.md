@@ -112,7 +112,7 @@ Babylon's version. It needs a computer with a GPU and Playwright's Chromium
 
 Options: `--preset high`, `--only flight,ground`, `--aircraft tourer`, `--season autumn` (a lower
 sun, so longer shadows), `--throttle 4` (the CPU slowed this many times), `--runs 3` (of each
-build, with `--against`), `--size 360x594`. `--software` draws with the processor: `work` then
+build, with `--against`), `--size 360x594`, `--tree-set` and `--tree-near` (other trees: "Tree sets on trial"). `--software` draws with the processor: `work` then
 shows what pixels cost, as on a phone with a slow GPU (with `--throttle 1`).
 
 **Regression checks** cover draw calls (median, and the
@@ -537,7 +537,8 @@ both eyes, and every change to a tree's look twice. High woods, script: S21 Ultr
 
 The method (TREES.md, "Tree sets"): a set made from any models draws its nearest few trees as those models and the
 rest as pictures. Not measured on any device yet. To measure: today's trees, `blender-models` and `game-models`, so
-that what belongs to the method shows apart from what belongs to these trees.
+that what belongs to the method shows apart from what belongs to these trees, and each set with `--tree-near 0`, which
+shows what the models cost apart from the pictures: `pnpm bench --on satellite --tree-set blender-models --tree-near 0`.
 
 What follows is of one set of pictures only, `?tree_set=blender`, with no models near: every preset draws three
 crossed pictures a tree from the camera out, with no leaf clusters, bark or core near. A picture seen edge-on is

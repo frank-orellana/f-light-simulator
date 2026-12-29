@@ -44,6 +44,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Know if a screen renders every frame when it should rest (flickering dropdowns, a busy computer) | `pnpm renders`; dev builds also say so in the console ([more](#render-guard)) |
 | Know if a change made drawing slower | `pnpm bench` |
 | Compare speed and pictures with another commit | `pnpm bench --against main~3` |
+| Measure another set of trees | `pnpm bench --tree-set blender-models`, here or with `--on`; `--tree-near 0`: its pictures only (TREES.md, "Tree sets") |
 | Know how long the start menu and the start of a flight take | `pnpm bench --menu`; `--against main~3` compares |
 | Find what makes it slow | `pnpm prof flight`: the functions, garbage, textures and meshes of one scene |
 | Know what the flight step allocates, per aircraft | `pnpm alloc` (`--aircraft whoop`, `--wind gusty`, `--field`, `--max 64` to fail above it; with `--field`, a run in which the aircraft crashes or lands, as heliPiston and tourer may, reads low): bytes and µs per step in Node; opt-in, too noisy for CI |

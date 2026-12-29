@@ -28,6 +28,8 @@
 // --throttle 4 (the CPU slowed this many times, nearer to a phone), --runs 3 (--against: of each),
 // --map kbos, ksfo, national-mall, grand-canyon, monument-valley or lszh (downtown Boston, San Francisco, Washington's Mall, the Grand Canyon, Monument Valley, Zurich and the Alps, the scenery from the geodata server on this computer),
 // --only flight,ground (scenes), --season summer (or autumn: a lower sun, longer shadows),
+// --tree-set blender-models (another set of trees: docs/TREES.md; also with --on), --tree-near 0 (how many of its
+// nearest are models); neither is checked against the baseline,
 // --size 360x594, --software (drawn by the processor: work then shows what the pixels cost,
 // as on a phone with a slow GPU; not checked against the baseline).
 import { execFileSync } from 'node:child_process';
@@ -60,13 +62,18 @@ const { values: args } = parseArgs({
     history: { type: 'boolean' }, servers: { type: 'boolean' }, station: { type: 'boolean' }, on: { type: 'string' }, layers: { type: 'boolean' }, commit: { type: 'string' }, note: { type: 'string' }, against: { type: 'string' },
     preset: { type: 'string' }, aircraft: { type: 'string', default: 'tourer' }, only: { type: 'string' }, season: { type: 'string', default: 'summer' },
     size: { type: 'string', default: '1600x900' }, software: { type: 'boolean' }, device: { type: 'string' }, map: { type: 'string' }, details: { type: 'boolean' },
-    app: { type: 'boolean' },
+    app: { type: 'boolean' }, 'tree-set': { type: 'string' }, 'tree-near': { type: 'string' },
     throttle: { type: 'string', default: '4' }, runs: { type: 'string', default: '3' },
   },
 });
 
 knownSeason(args.season);
-if (args.note) process.env.FLIGHT_PERF_NOTE = args.note; // what the results kept say of it (perfStore.ts)
+/** Another set of trees than the game's, as src/dev/treeSet.ts reads it. */
+const trees = { ...(args['tree-set'] && { tree_set: args['tree-set'] }), ...(args['tree-near'] && { tree_near: args['tree-near'] }) };
+const otherTrees = Object.values(trees).length > 0;
+if (args['tree-near'] && !/^\d{1,3}$/.test(args['tree-near'])) throw new Error('--tree-near: how many trees, such as 0 or 16');
+const note = [args.note, args['tree-set'] && `trees ${args['tree-set']}`, args['tree-near'] && `${args['tree-near']} near`].filter(Boolean).join(', ');
+if (note) process.env.FLIGHT_PERF_NOTE = note; // what the results kept say of it (perfStore.ts)
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url));
 const baselineFile = join(root, 'e2e', 'bench-baseline.json');
@@ -143,7 +150,7 @@ async function station() {
 async function onDevices(devices: string[], targets: { url: string; note?: string }[], presets: string[]) {
   const jobs: string[] = [], usb = usbDevices();
   const query = Object.fromEntries(Object.entries({
-    scenes: args.only, map: args.map, aircraft: args.aircraft, season: args.season, layers: args.layers ? '1' : undefined,
+    scenes: args.only, map: args.map, aircraft: args.aircraft, season: args.season, layers: args.layers ? '1' : undefined, ...trees,
   }).filter((pair): pair is [string, string] => !!pair[1]));
   const failed = (await Promise.all(devices.map(async (device) => {
     const wrong: string[] = [], onUsb = usb.includes(device);
@@ -169,7 +176,7 @@ async function onDevices(devices: string[], targets: { url: string; note?: strin
 /** One run of the scenes; shots: also takes a picture at the end of each, into this folder. */
 async function measure(browser: Browser, url: string, preset: string, shots?: string): Promise<BenchReport> {
   const [width, height] = args.size!.split('x').map(Number);
-  const { page, names: all, call } = await openGame(browser, url, { preset, aircraft: args.aircraft!, season: args.season!, size: { width, height }, ...(args.map && { map: args.map, world: true }) });
+  const { page, names: all, call } = await openGame(browser, url, { preset, aircraft: args.aircraft!, season: args.season!, size: { width, height }, ...trees, ...(args.map && { map: args.map, world: true }) });
   const cdp = await page.context().newCDPSession(page);
   try {
     const names = args.only ? args.only.split(',') : all;
@@ -248,7 +255,7 @@ function checkBaseline(reports: Reports) {
 
 /** The usual run, for the other copies to compare theirs with (--history); not one with options of its own. */
 function keep(reports: Reports) {
-  if (args.software || args.size !== '1600x900' || args.throttle !== '4' || args.aircraft !== 'tourer' || args.season !== 'summer') return;
+  if (otherTrees || args.software || args.size !== '1600x900' || args.throttle !== '4' || args.aircraft !== 'tourer' || args.season !== 'summer') return;
   const session = new Date().toISOString().slice(0, 19);
   for (const report of Object.values(reports)) saveResult({ ...report, session, name: hostname(), screen: 'bench' });
 }
@@ -351,6 +358,10 @@ try {
   // Each copy of the repo has its own port to serve on (cadet-env-1: 4321), so the address stays as it was.
   const { url, server } = await serve(here, args.serve ? 4320 + Number(/\d+$/.exec(thisCopy().copy)?.[0] ?? 9) : 4318, args.serve);
   servers.push(server);
+  if (trees.tree_set) {
+    const sets = await fetch(`${url}tree-set/`).then((res) => res.json() as Promise<string[]>);
+    if (!sets.includes(trees.tree_set)) throw new Error(`No tree set ${trees.tree_set}, so no trees would be drawn; there are ${sets.join(', ')} (pnpm tree-set makes one)`);
+  }
   if (args.serve) {
     console.log('\nOpen this in the device\'s browser (same Wi-Fi) and tap Start:\n');
     const urls = (server.resolvedUrls?.network ?? []).map((lan) => `${lan}${args.map === 'kbos' ? 'boston' : args.map ? `b?map=${args.map}` : 'b'}`);
@@ -375,6 +386,7 @@ try {
     keep(reports);
     console.log('');
     if (args.map) console.log('Not checked against the baseline, which is of the usual map.');
+    else if (otherTrees) console.log('Not checked against the baseline, which is of the game\'s own trees.');
     else if (args.save) saveBaseline(reports);
     else if (!args.software && args.size === '1600x900') failed = checkBaseline(reports);
   }

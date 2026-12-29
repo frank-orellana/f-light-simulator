@@ -468,6 +468,15 @@
           "default": "summer"
         },
         {
+          "name": "--tree-set <set>",
+          "description": "Another set of trees than the game's (made by tree-set), also with --on. Not checked against the baseline.",
+          "example": "--tree-set blender-models"
+        },
+        {
+          "name": "--tree-near <count>",
+          "description": "With --tree-set: how many of its nearest trees are models, 0 for pictures only."
+        },
+        {
           "name": "--throttle <n>",
           "description": "CPU slowdown multiplier to simulate slower mobile CPUs.",
           "default": "4"
