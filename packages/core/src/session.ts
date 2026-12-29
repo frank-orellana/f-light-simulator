@@ -220,9 +220,11 @@ export class FlightSession {
   /**
    * Called every frame with real elapsed seconds. While not running (paused by a menu) the
    * aircraft and the countdowns stand still, but status stays current. 'still': the same, but its
-   * parts follow the sticks (FlightModel.pose).
+   * parts follow the sticks (FlightModel.pose). An elapsed that is no number passes no time: a
+   * countdown it reached would never end.
    */
   update(elapsed: number, controls: Controls, run: boolean | 'still') {
+    if (!Number.isFinite(elapsed)) elapsed = 0;
     const running = run === true;
     const model = this.aircraft;
     const position = controls.aux?.flightMode === undefined ? undefined : Math.round(controls.aux.flightMode);

@@ -97,6 +97,26 @@ test('setSolids adds boxes to hit (a race\'s gates) and keeps them over setTrees
   assert.equal(hit(), false);
 });
 
+test('a frame whose time is no number passes none: the countdowns go on after it', () => {
+  const model = new Parked();
+  const session = new FlightSession(map, model);
+  for (const [put, left] of [
+    [() => { model.state.crashed = true; }, () => session.status.resetIn],
+    [() => { model.state.position = [map.perimeter.following + 20, 30, 0]; }, () => session.status.returnIn],
+  ] as const) {
+    put();
+    run(session, 0.5);
+    const before = left();
+    assert.ok(before > 0);
+    for (const bad of [NaN, Infinity, -Infinity]) session.update(bad, NEUTRAL, true);
+    assert.equal(left(), before);
+    run(session, before + 1);
+    assert.equal(left(), 0);
+    assert.equal(model.state.crashed, false);
+    assert.ok(model.state.position[0] < map.perimeter.following);
+  }
+});
+
 test('outside the perimeter: flying back cancels, staying out resets', () => {
   const model = new Parked();
   const session = new FlightSession(map, model);
