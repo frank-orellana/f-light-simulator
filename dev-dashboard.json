@@ -555,6 +555,10 @@
         { "name": "--look x,y,z", "description": "What the picture looks at, in meters." },
         { "name": "--preset <name>", "description": "Graphics preset.", "default": "high" },
         { "name": "--aircraft <id>", "description": "The aircraft.", "default": "tourer" },
+        { "name": "--crash", "description": "Crashes Chrome's GPU process instead: a real loss." },
+        { "name": "--on <serial>", "description": "In a flight on a USB phone.", "example": "--on R5CR92XQR4B" },
+        { "name": "--sleep", "description": "With --on: then turns its screen off for a minute; one with a PIN stays locked." },
+        { "name": "--home", "description": "With --on: then puts the game behind the home screen for a minute." },
         { "name": "--out <folder>", "description": "Where the pictures go." }
       ],
       "examples": ["--map kbos --eye=-900,350,-1500", "--times 4"]

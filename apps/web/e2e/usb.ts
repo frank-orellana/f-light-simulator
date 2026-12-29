@@ -23,9 +23,9 @@ export function usbDevices(): string[] {
 }
 
 /** Holds the device while `use` runs; one this copy held before stays held. */
-export async function withDevice<T>(serial: string, use: () => Promise<T>): Promise<T> {
+export async function withDevice<T>(serial: string, use: () => Promise<T>, why = 'pnpm bench'): Promise<T> {
   const held = devices('status').split('\n').some((one) => one.startsWith(serial) && /held by (\S+?),? /.exec(one)?.[1] === thisCopy().copy);
-  if (!held) devices('lock', serial, '--why', 'pnpm bench', '--for', '3h');
+  if (!held) devices('lock', serial, '--why', why, '--for', '3h');
   try {
     return await use();
   } finally {
@@ -33,9 +33,11 @@ export async function withDevice<T>(serial: string, use: () => Promise<T>): Prom
   }
 }
 
+export const adbOf = (serial: string) => (...args: string[]) => execFileSync('adb', ['-s', serial, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+
 /** What went wrong, a line each: none when every preset was measured. */
 export async function runOnUsb(run: UsbRun, say: (text: string) => void): Promise<string[]> {
-  const adb = (...args: string[]) => execFileSync('adb', ['-s', run.serial, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const adb = adbOf(run.serial);
   const undo: (() => unknown)[] = [];
   try {
     const search = new URLSearchParams({ bench: 'all', runs: 'full', presets: run.presets.join(','), ...run.query });
@@ -80,7 +82,8 @@ async function appPage(run: UsbRun, undo: (() => unknown)[]): Promise<Page> {
   return browser.contexts()[0].pages()[0];
 }
 
-async function browserTab(run: UsbRun, adb: (...args: string[]) => string, undo: (() => unknown)[]): Promise<Page> {
+/** A tab of its own in the device's browser, which reaches `run.url` over the cable; `undo` closes it. */
+export async function browserTab(run: Pick<UsbRun, 'url'>, adb: (...args: string[]) => string, undo: (() => unknown)[]): Promise<Page> {
   const quest = /Quest/.test(adb('shell', 'getprop', 'ro.product.model'));
   if (quest) { // draws with nobody wearing it (docs/TOOLS.md)
     const before = adb('shell', 'settings', 'get', 'global', 'stay_on_while_plugged_in');

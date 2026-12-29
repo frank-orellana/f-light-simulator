@@ -942,7 +942,11 @@ gives the context back, makes a new one on a new canvas (App.vue, `drawAgain`); 
 stands still meanwhile and goes on once the scenery is there. Babylon's own restore needs a copy in memory of all that is on the GPU, and what we
 draw most of has none: the shared buffers (`pool.ts`), the photos (`photoTexture.ts`). So new GPU-only data needs nothing for
 this, and the game's engine keeps no copies (`doNotHandleContextLost`). The menu's turntable and the track builder still use Babylon's
-restore: the builder's ground stays gone until its page is reloaded. Checks: `pnpm playthrough "lost context"`, `pnpm lost-context`.
+restore: the builder's ground stays gone until its page is reloaded.
+Meanwhile the sound is as in pause; after 10 s without it the player is told to reload; a headset that does not end its VR
+session is waited for 2 s. Chrome (PC) gives the context back after a first crash of its GPU process, and not after a second one
+soon after: then only a reload helps, and it does. Checks: `pnpm playthrough "lost context"` (also in VR), `pnpm lost-context`
+(`--crash`: a real loss; `--on SERIAL`: in a flight on a phone, with `--sleep` its screen off for a minute).
 
 The preview (`preview.ts`) and the flight (`scene.ts`) are two engines with a WebGL context each, so
 a model is still parsed and compiled twice.
