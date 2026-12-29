@@ -204,11 +204,16 @@ uses its own controls and "roll" for "bank").
      controller picture plays the movement in a loop.
   2. **Try:** as soon as the player moves that control, the picture follows the player's hand
      (a mirror), and the part on the aircraft glows and moves, all the way with the stick whatever
-     the assist level. An airplane's surfaces are asked for both ways, nearly full, then a line about
+     the assist level. An airplane's surfaces are asked for both ways, more than half, then a line about
      the part ("See the rudder swing?"), the airplane still all the while.
   3. **Apply:** the world runs again and the aircraft answers.
   4. **Notice:** one short line points at what just happened (at most one per control).
   5. **Done:** "Good!", a second, and a fade to the next scene.
+- **The player sets the pace** (Frank, 2026-12-28). A step passes as soon as its control has gone the right way
+  for a moment, and a line is not waited out by someone already making the next move: only `READ_SECONDS` (1 s),
+  so nothing flashes past. Five seconds without the move (`HELP_SECONDS`), in VR, bring the card with the moving
+  picture to the front of the view, under the aircraft so the part stays in sight; it goes back once it is done.
+  A flat screen has the picture in view all along.
 - **Few words, big.** At most about 8 words per message; no paragraphs anywhere. The remotes'
   guide (`vrGuide()` in `App.vue`, a drawing) does not open before this lesson, which replaces
   it; it opens on the first other flight in VR and from the pause menu.
@@ -305,7 +310,8 @@ screen the banner and card are HTML, the tags 3D).
   **controller picture**; no sentences.
 - VR: about 20° left and 12° above the line from the head to the aircraft, 1.2 m away, facing
   the eyes, following lazily as the aircraft moves (`follow()` in `xrPanels.ts`, aimed at the
-  aircraft). The grip moves it, and it then stays.
+  aircraft). The grip moves it, and it then stays, but for the help: `comeForward()` brings it to the front
+  while the snapshot says `helpInFront`, and back to its place in 0.8 s.
 - Flat: top left of the screen, beside the aircraft (chase view keeps the aircraft centred).
 - Hidden on banner-only steps (1, 15).
 
@@ -364,11 +370,14 @@ All optional, so other lessons are unchanged:
 - `StepFail` `{ kind: 'timeout', seconds }`; `LessonDefinition.hud: 'minimal'` (no flight
   readouts) and `lockView`.
 - The copy is resolved in the web app (`trainingCopy.ts`).
-- A control goal's `bothWays` (`LOOK_THROW`, 75 %, `LOOK_SECONDS` in all on each side; the hint then
+- A control goal's `bothWays` (`LOOK_THROW`, 60 %, `LOOK_SECONDS` in all on each side; the hint then
   asks for the side still missing) for a still step whose part is to be seen: keys and d-pads go
   to full throw then (`DigitalSticks.whole`).
 - `MEET_THROW` (35 %) for every "move it" goal while flying: keys reach it (pitch keys stop at 40 %), and
   the test "every control goal can be reached with keys" keeps it so.
+- In an `intro` step (meeting the controls): `READ_SECONDS`, the least a big message shows; the next step's
+  `controlHint` already done cuts the `after` line to that; `HELP_SECONDS` without the move sets the snapshot's
+  `helpInFront`.
 
 ### Build order
 

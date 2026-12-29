@@ -70,6 +70,8 @@ export interface VrCard {
     /** Flown with a gamepad or a radio: its two sticks drawn, not the remotes. */
     sticks?: boolean;
   };
+  /** The player has not done what the remotes show: the card comes to the front of the view, and goes back after. */
+  inFront?: boolean;
   /** Both remotes, each part labelled (the remotes' guide): drawn under the title, in place of the lines. */
   sheet?: { labels: Record<RemoteHand, Partial<Record<RemotePart, string>>>; titles: Record<RemoteHand, Record<RemoteView, string>> };
 }
@@ -178,6 +180,12 @@ const BANNER_WIDTH = 0.86, BANNER_HEIGHT = 0.34, BANNER_PX = 1280;
 const CARD_WIDTH = 0.4;
 /** The card beside the big message: this size of itself, and further left. */
 const CARD_SMALL = 0.8, CARD_SMALL_SIDE = -0.57;
+/**
+ * The card come to the front (VrCard.inFront), by the aircraft or where the player faces: right under what is
+ * looked at, this far below it (rad), so the part to watch stays in sight; at CARD_FRONT_DISTANCE m, this size of
+ * itself. There and back in CARD_FRONT_SECONDS.
+ */
+const CARD_FRONT_DOWN = 0.36, CARD_FRONT_DISTANCE = 0.7, CARD_FRONT_SIZE = 1.1, CARD_FRONT_SECONDS = 0.8;
 /** The card keeps at least this much under its words for the remotes, px. */
 const REMOTES_ROOM = 330;
 /** The guide's words against the sheet's own: large enough to read at arm's length. */
@@ -729,6 +737,35 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     cardAt.rotation.set(CARD_DROP, yaw, 0);
   }
 
+  /** How far the card has come to the front (0..1), and the place it left, to go back to. */
+  let ahead = 0;
+  const homeAt = new Vector3(), homeTurn = new Vector3(), frontAt = new Vector3();
+  const frontFaces: Heading = { yaw: null };
+  /** Call before the card is placed: back where follow() or the player's hand left it. */
+  function goHome() {
+    if (ahead === 0) return;
+    cardAt.position.copyFrom(homeAt);
+    cardAt.rotation.copyFrom(homeTurn);
+  }
+  /** Then on from there to the front of the view, as far as it has come; carried by the player, it stays in the hand. */
+  function comeForward(wanted: boolean, head: Vector3, facing: number, scale: number, dt: number, size: number, focus?: VrFocus) {
+    const step = dt / CARD_FRONT_SECONDS;
+    ahead = drag?.node === cardAt ? 0 : Math.min(1, Math.max(0, ahead + (wanted ? step : -step)));
+    if (ahead === 0) {
+      frontFaces.yaw = null;
+      return;
+    }
+    homeAt.copyFrom(cardAt.position);
+    homeTurn.copyFrom(cardAt.rotation);
+    const way = ahead * ahead * (3 - 2 * ahead);
+    const yaw = focus?.yaw ?? followHeading(frontFaces, facing, dt, CARD_LAZY), up = (focus?.pitch ?? 0) - CARD_FRONT_DOWN;
+    const level = Math.cos(up) * CARD_FRONT_DISTANCE;
+    frontAt.set(head.x / scale + Math.sin(yaw) * level, head.y / scale + Math.sin(up) * CARD_FRONT_DISTANCE, head.z / scale + Math.cos(yaw) * level);
+    Vector3.LerpToRef(homeAt, frontAt, way, cardAt.position);
+    cardAt.rotation.set(homeTurn.x + (-up - homeTurn.x) * way, homeTurn.y + turnTo(homeTurn.y, yaw) * way, 0);
+    cardAt.scaling.setAll(size + (CARD_FRONT_SIZE - size) * way);
+  }
+
   const headAt = new Vector3();
   /** The radio before the player, coming along lazily; not while it is carried. */
   function holdRadio(head: Vector3, facing: number, scale: number, dt: number) {
@@ -827,10 +864,18 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       stepBanner(frame.news ?? (open ? undefined : frame.card?.banner), head, facing, scale, dt, frame.news ? undefined : by);
       const small = !!frame.card?.banner;
       const coached = !!frame.card && (!small || !!frame.card.remotes);
-      if (coached) cardAt.scaling.setAll(small ? CARD_SMALL : 1);
       if (card.mesh.isEnabled(false) !== coached) card.mesh.setEnabled(coached);
       // With a menu up (a lesson's end) the card holds still, as the menu does, so they never cross.
-      if (coached && !open) follow(head, facing, scale, dt, small, by);
+      if (coached && !open) {
+        const size = small ? CARD_SMALL : 1;
+        goHome();
+        cardAt.scaling.setAll(size);
+        follow(head, facing, scale, dt, small, by);
+        comeForward(!!frame.card?.inFront, head, facing, scale, dt, size, by);
+      } else if (!coached) {
+        goHome(); // a step done takes the card away: the next one's is in its own place
+        ahead = 0;
+      }
       if (coached && frame.card && now - cardDrawnAt >= CARD_EVERY) {
         const cardKey = JSON.stringify([frame.card, solid]);
         // The flat remotes' arrows glide: redrawn as often as the card may be.

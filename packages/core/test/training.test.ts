@@ -4,8 +4,9 @@ import type { AircraftState } from '../src/flightModel.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
 import { fromAxisAngle, type Vec3 } from '../src/math.ts';
 import { TOWN_AIRFIELD as map } from '../src/town.ts';
+import { controlScene } from '../src/lessons/controller.ts';
 import {
-  FADE_HOLD_SECONDS, FADE_SECONDS, FAIL_RESET_DELAY, MEET_THROW, STEP_COMPLETE_PAUSE, TrainingRunner, resolveSpawnPose,
+  FADE_HOLD_SECONDS, FADE_SECONDS, FAIL_RESET_DELAY, HELP_SECONDS, LOOK_SECONDS, MEET_THROW, READ_SECONDS, STEP_COMPLETE_PAUSE, TrainingRunner, resolveSpawnPose,
   type LessonDefinition, type TrainingEvent,
 } from '../src/training.ts';
 
@@ -882,4 +883,36 @@ test('a controller-lesson beat: banner, freeze, tag, the after line, a faded sce
   assert.equal(snap.stepId, 'air');
   assert.equal(snap.fade, 1);
   assert.deepEqual(runner.currentCheckpoint().options, { agl: 60, speed: 15 });
+});
+
+test('meeting the controls: a player already making the next move goes on once the line is read, and help comes after 5 s without it', () => {
+  const steps = controlScene({
+    control: 'yaw', at: { anchor: 'rcStrip', offset: [0, 40, 0], speed: 15 }, fail: [], autopilot: ['speed'],
+    promptKey: 'yaw', banner: 'b.show', seen: 'b.seen', moves: [
+      { id: 'right', banner: 'b.right', direction: 1, after: 'b.notice', weight: 1 },
+      { id: 'left', banner: 'b.left', direction: -1, weight: 1 },
+    ],
+  });
+  const lesson: LessonDefinition = { id: 'x', track: 'rcPlane', recommendedView: 'ground', hud: 'minimal', spawn: { anchor: 'rcStrip' }, steps };
+  const runner = new TrainingRunner(lesson, map, flatGround);
+  runner.start();
+  const hold = (yaw: number, seconds: number) => {
+    for (let t = 0; t < seconds - 1e-6; t += 0.05) runner.update(0.05, makeState(), { ...NEUTRAL, yaw });
+    return runner.snapshot();
+  };
+  assert.equal(hold(0, HELP_SECONDS - 0.2).helpInFront, false);
+  assert.equal(hold(0, 0.3).helpInFront, true);
+  assert.equal(hold(1, 0.1).helpInFront, false, 'back while it is done');
+  hold(1, LOOK_SECONDS);
+  assert.equal(hold(1, HELP_SECONDS + 0.1).helpInFront, true, 'one way done and held: the other is asked for');
+  assert.equal(hold(-1, LOOK_SECONDS + 0.05).phase, 'step_complete');
+  assert.equal(runner.snapshot().helpInFront, false);
+
+  // The next move asks for right: still held left, the line stays; right, it goes on once read.
+  assert.equal(hold(-1, READ_SECONDS + 0.2).stepId, 'yaw-show');
+  assert.equal(hold(1, 0.1).stepId, 'right');
+  assert.equal(hold(1, READ_SECONDS - 0.2).phase, 'running', 'its message is readable, though done');
+  assert.equal(hold(1, 0.3).phase, 'step_complete');
+  assert.equal(hold(-1, READ_SECONDS - 0.2).stepId, 'right');
+  assert.equal(hold(-1, 0.3).stepId, 'left');
 });

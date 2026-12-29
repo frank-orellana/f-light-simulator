@@ -16,8 +16,6 @@ export interface Move {
   /** What to notice, once done ('Good!' when none). */
   after?: string;
   weight: number;
-  /** Seconds held (0.5). */
-  hold?: number;
 }
 
 /** One control's scene in the air: where it starts, what the autopilot flies, and its words. */
@@ -63,11 +61,11 @@ export function controlScene({ control, at, fail, autopilot, tag, promptKey, ban
     ...moves.map((m): LessonStep => ({
       ...shared, id: m.id, banner: m.banner,
       controlHint: { control, direction: m.direction },
-      after: { textKey: m.after ?? 'good', seconds: m.after ? 3 : 1.5 },
+      after: { textKey: m.after ?? 'good', seconds: m.after ? 3 : 1 },
       scoreWeight: m.weight, scoreLabelKey: 'controls',
       goal: m.direction > 0
-        ? { kind: 'control', control, min: MEET_THROW, holdSeconds: m.hold ?? 0.5 }
-        : { kind: 'control', control, max: -MEET_THROW, holdSeconds: m.hold ?? 0.5 },
+        ? { kind: 'control', control, min: MEET_THROW, holdSeconds: 0.5 }
+        : { kind: 'control', control, max: -MEET_THROW, holdSeconds: 0.5 },
     })),
   ];
 }
@@ -143,14 +141,14 @@ export function rotorController({ id, track, spawn, lift, hover, size, pilot }: 
       }),
       ...controlScene({
         ...scene, control: 'pitch', promptKey: 'rotorController.pitch', ...(disc ? { banner: 'discShow', seen: 'discSeen' } : { banner: 'tiltShow' }), moves: [
-          { id: 'tilt-forward', banner: 'tiltForward', direction: -1, after: 'tiltNotice', weight: 8, hold: 1 },
-          { id: 'tilt-back', banner: 'tiltBack', direction: 1, weight: 7, hold: 1 },
+          { id: 'tilt-forward', banner: 'tiltForward', direction: -1, after: 'tiltNotice', weight: 8 },
+          { id: 'tilt-back', banner: 'tiltBack', direction: 1, weight: 7 },
         ],
       }),
       ...controlScene({
         ...scene, control: 'roll', promptKey: 'rotorController.roll', ...(disc ? { banner: 'discShow', seen: 'discSideSeen' } : { banner: 'slideShow' }), moves: [
-          { id: 'slide-right', banner: 'slideRight', direction: 1, after: 'slideNotice', weight: 8, hold: 1 },
-          { id: 'slide-left', banner: 'slideLeft', direction: -1, weight: 7, hold: 1 },
+          { id: 'slide-right', banner: 'slideRight', direction: 1, after: 'slideNotice', weight: 8 },
+          { id: 'slide-left', banner: 'slideLeft', direction: -1, weight: 7 },
         ],
       }),
       // All together: three wide rings, its height held.

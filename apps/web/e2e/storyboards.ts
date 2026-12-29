@@ -98,6 +98,10 @@ async function playLesson(stage: Stage, lesson: string, vr: boolean, track?: str
     if (keys.length) await page.waitForTimeout(350); // the part moves; shorter than the step needs
     await keep(page, step, (await words()).trim());
     for (const key of keys) await page.keyboard.up(key);
+    if (vr && step === 'yaw-show') {
+      await page.waitForTimeout(5500);
+      await keep(page, `${step}-help`, 'Not done for 5 s: the card with the remotes in front');
+    }
     const heli = !!track?.endsWith('helicopters'); // its pedals show no part
     if (BOTH_WAYS[step] && (!track || track === 'Real planes' || (heli && step !== 'yaw-show'))) {
       const [one, other] = BOTH_WAYS[step];

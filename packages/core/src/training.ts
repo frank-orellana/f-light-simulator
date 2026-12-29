@@ -26,8 +26,17 @@ export const MEET_THROW = 0.35;
  * A part seen moving with the aircraft still: the stick nearly all the way (a worn one may not
  * reach the end), each way, for this long in all, s. Keys go all the way then (DigitalSticks.whole).
  */
-export const LOOK_THROW = 0.75;
-export const LOOK_SECONDS = 0.7;
+export const LOOK_THROW = 0.6;
+export const LOOK_SECONDS = 0.35;
+/**
+ * Meeting the controls (LessonStep.intro), every big message shows at least this long, s: a step done at once
+ * waits for it, and a player already making the next move cuts the line before it short to this.
+ */
+export const READ_SECONDS = 1;
+/** A step done with no line after it, and the next move already being made: only this pause, s. */
+const MOVING_ON_SECONDS = 0.4;
+/** A control asked for and not moved for this long, s: TrainingSnapshot.helpInFront. */
+export const HELP_SECONDS = 5;
 /** Slower than this on the ground, m/s, the aircraft has stopped. */
 const STOPPED = 0.2;
 /** Seconds of a scene change's fade out, and again of its fade in (LessonStep.fade). */
@@ -429,6 +438,8 @@ export interface TrainingSnapshot {
   /** The RC pilot's eyes for this step (LessonStep.pilot), world m; null: the usual spot. */
   pilot: Vec3 | null;
   controlHint: ControlHint | null;
+  /** Meeting a control, the player has not moved it as asked for HELP_SECONDS: show how, in front of them. */
+  helpInFront: boolean;
   /** LessonStep.alsoHints; empty when none. */
   alsoHints: readonly ControlHint[];
   /** Tutorial speed-band feedback for steps with speedGuide; null otherwise. */
@@ -1020,6 +1031,8 @@ export class TrainingRunner {
   private stepIndex = 0;
   private stepTime = 0;
   private phaseTimer = 0;
+  /** Seconds the control asked for has not been moved that way (helpInFront). */
+  private idleTime = 0;
   private elapsed = 0;
   private attempts = 1;
   private stepRetries = 0;
@@ -1192,6 +1205,23 @@ export class TrainingRunner {
     return plus === minus ? controlHint : { ...controlHint, direction: plus ? -1 : 1 };
   }
 
+  /** The player moves the step's control the way asked, as far as its goal wants. */
+  private moving(step: LessonStep, hint: ControlHint | null | undefined, controls: Controls): boolean {
+    const value = hint && readControlValue(controls, hint.control);
+    if (!hint || typeof value !== 'number') return false;
+    const { goal } = step;
+    const far = goal.kind !== 'control' ? MEET_THROW : goal.bothWays ?? goal.absMin ?? Math.abs(goal.min ?? goal.max ?? MEET_THROW);
+    return (hint.direction === 0 ? Math.abs(value) : value * hint.direction) >= far;
+  }
+
+  /** The step's line has been read and the player already makes the next step's move: no need to wait it out. */
+  private movingOn(controls: Controls): boolean {
+    const next = this.lesson.steps[this.stepIndex + 1], { after } = this.currentStep;
+    if (!next?.intro || next.fade || !next.controlHint) return false;
+    const shown = (after?.seconds ?? STEP_COMPLETE_PAUSE) - this.phaseTimer;
+    return shown >= (after ? READ_SECONDS : MOVING_ON_SECONDS) && this.moving(next, next.controlHint, controls);
+  }
+
   /** The controls with the step's locked ones neutral. */
   private lockedOut(controls: Controls): Controls {
     const locked = this.currentStep.lockControls;
@@ -1225,6 +1255,7 @@ export class TrainingRunner {
     this.phase = 'running';
     this.stepTime = 0;
     this.phaseTimer = 0;
+    this.idleTime = 0;
     this.failKey = null;
     this.prevPos = undefined;
     if (!keepRetries) this.stepRetries = 0;
@@ -1575,7 +1606,7 @@ export class TrainingRunner {
 
     if (this.phase === 'step_complete') {
       this.phaseTimer -= dt;
-      if (this.phaseTimer <= 0) {
+      if (this.phaseTimer <= 0 || this.movingOn(controls)) {
         if (this.stepIndex + 1 < this.lesson.steps.length) {
           this.enterStep(this.stepIndex + 1, true);
         } else {
@@ -1774,7 +1805,9 @@ export class TrainingRunner {
     // Never a cue for a control the player does not have on this step.
     const liveCue = cue?.hint && step.lockControls?.includes(cue.hint.control) ? null : cue;
 
-    if (evalRes.done) {
+    this.idleTime = this.moving(step, this.hintNow(), controls) ? 0 : this.idleTime + dt;
+    const readable = !step.intro || !step.banner || this.stepTime >= READ_SECONDS;
+    if (evalRes.done && readable) {
       this.recordStepScore(this.stepIndex, false);
       this.emit({ type: 'step_completed', stepIndex: this.stepIndex, stepId: step.id });
       if (this.stepIndex + 1 >= this.lesson.steps.length) {
@@ -2017,6 +2050,7 @@ export class TrainingRunner {
       partCallout: this.phase === 'running' || this.still() ? (step.callout ?? null) : null,
       pilot: step.pilot ? anchorToWorld(resolveAnchor(this.map, this.lesson.spawn), step.pilot, this.groundAt) : null,
       controlHint: this.hintNow(),
+      helpInFront: this.phase === 'running' && !!step.intro && !!step.controlHint && this.idleTime >= HELP_SECONDS,
       alsoHints: step.alsoHints ?? [],
       speedState: this.phase === 'running' ? speedState : null,
       steerCue: this.phase === 'running' ? steerCue : null,

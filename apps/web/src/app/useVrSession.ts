@@ -320,7 +320,7 @@ export function useVrSession(deps: VrSessionDeps) {
       const banner = s.phase === 'failed' ? copy.fail : copy.banner;
       return {
         title: copy.prompt, sub: '', head: { text: '', tone: 'plain' }, banner: { text: banner, tone: s.phase === 'failed' ? 'bad' : 'plain' },
-        lines: [],
+        lines: [], inFront: s.helpInFront,
         remotes: cues.length ? { cues, left: t.vrMenu.leftRemote, right: t.vrMenu.rightRemote, sticks: withPad && !deps.showingPause.value } : undefined,
       };
     }
