@@ -272,7 +272,7 @@ export function startRenderer(
   // Opaque (no alpha): nothing of the page shows through, and the browser need not blend the canvas over it.
   // Built again (antialiasing changed), the old one's context is given back, as a page may keep only so many.
   // A lost context: what only the GPU had (the ground's shared buffers, photos) Babylon cannot make again, so all is built
-  // anew (onLost), and it need not keep copies of the textures for that. The strong GPU is then to be asked for.
+  // anew (onLost), and it need not keep copies of the textures for that. Babylon asks for the strong GPU only when it handles the loss itself: asked for here.
   const engine = new FlightEngine(canvas, getGraphics().antialias, {
     useLargeWorldRendering: true, alpha: false, loseContextOnDispose: true, doNotHandleContextLost: !!onLost, powerPreference: 'high-performance',
   });
