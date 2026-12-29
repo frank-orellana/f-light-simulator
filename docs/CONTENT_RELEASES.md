@@ -331,6 +331,9 @@ Clear. The map and race of a flight under way cannot be removed.
   for 4 s, as the connection may be back.
 - Budget: 300 MB for maps not kept, least recently used out first (core `selectCacheEvictions`).
   Kept maps do not count. The browser is asked not to clear them (`storage.persist`); it may refuse.
+- An update of the game or the app leaves the maps here: nothing ties them to a build, and the Android app's address stays
+  the same. A new `PLACE_SCHEMA` or file format makes them unreadable until fetched again. Removing the app, clearing its
+  data, or changing between a dev and a release build (`http` and `https`, capacitor.config.ts) starts empty.
 - Whatever reads a place's own files must use `placeFetch`, not `fetch`, or it fails offline.
 - World tiles (`render/worldFiles.ts`): what was seen is used offline; after 4 requests in a row without an answer
   no more are sent for 5 s. Past 1,500 files (packs of tiles) the oldest go, down to 1,000.
