@@ -680,8 +680,9 @@ export async function trackBuilder(page: Page, note: Note) {
   if (!await editing(page)) note('track builder: adding a gate changes nothing');
   await press(page, 'Undo');
 }
-/** The model editor: every model's picture drawn, one of each category opened, a box added and undone. */
+/** The model editor: every model's picture drawn, one of each category opened, a box added and undone; then the same box on a phone. */
 export async function modelEditor(page: Page, note: Note) {
+  await page.setViewportSize({ width: 1280, height: 720 }); // wider than its view for phones (compact.css)
   await page.locator('.left .steps li').first().waitFor();
   const open = page.locator('.bar button.which'), cards = page.locator('.catalogue .card');
   await open.click();
@@ -708,6 +709,19 @@ export async function modelEditor(page: Page, note: Note) {
   await press(page, /^Box/i, '.bar button');
   if (!await editing(page)) note('model editor: adding a box changes nothing');
   await press(page, 'Undo');
+  // On a phone the tools and the parts open from the row at the bottom, one at a time.
+  await page.setViewportSize({ width: 412, height: 780 });
+  const rows = page.locator('.left .steps li'), undo = page.getByRole('button', { name: 'Undo' });
+  await press(page, 'Parts', '.sheets button');
+  await rows.first().waitFor();
+  const before = await rows.count();
+  await press(page, 'Tools', '.sheets button');
+  await rows.first().waitFor({ state: 'hidden' });
+  await press(page, /^Box/i, '.toolbox button');
+  await press(page, 'Parts', '.sheets button');
+  await rows.nth(before).waitFor({ timeout: SLOW }).catch(() => note('model editor, on a phone: adding a box does not list it'));
+  await undo.click();
+  await rows.nth(before).waitFor({ state: 'detached', timeout: SLOW }).catch(() => note('model editor, on a phone: undo leaves the box'));
 }
 
 /**
