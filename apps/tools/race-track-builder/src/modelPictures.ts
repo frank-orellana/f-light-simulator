@@ -11,10 +11,11 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Scene } from '@babylonjs/core/scene';
 import { withoutCovered } from '@f-light/core/model/covered';
-import { modelMeshes } from '@f-light/core/model/mesh';
+import { modelMeshes, type Pieces } from '@f-light/core/model/mesh';
 import type { Model } from '@f-light/core/model/model';
 import { modelBounds } from '@f-light/core/model/solids';
 import { createPaint } from './modelPaint';
+import { piecesOf } from './modelPieces';
 
 const SIZE = { width: 264, height: 192 };
 const FOV = 0.5;
@@ -30,7 +31,7 @@ function studio() {
   const engine = new Engine(canvas, true, { preserveDrawingBuffer: true, useHighPrecisionMatrix: true });
   new Scene(engine);
   /** One model, alone in a scene of its own. */
-  function stage(model: Model) {
+  function stage(model: Model, pieces: Pieces | undefined) {
     const scene = new Scene(engine);
     scene.clearColor = new Color4(0.16, 0.23, 0.3, 1);
     const sky = new HemisphericLight('sky', Vector3.Up(), scene);
@@ -38,7 +39,7 @@ function studio() {
     new DirectionalLight('sun', new Vector3(-0.35, -1, -0.65), scene).intensity = 2.2;
     const { materials, paint } = createPaint(scene);
     paint(model);
-    for (const part of withoutCovered(modelMeshes(model, 'high'), model.materials)) {
+    for (const part of withoutCovered(modelMeshes(model, 'high', pieces), model.materials)) {
       if (part.seen === 'never' || part.seen === 'pilot') continue;
       const mesh = new Mesh(part.part, scene);
       Object.assign(new VertexData(), { positions: part.positions, normals: part.normals, uvs: part.uvs, indices: part.indices }).applyToMesh(mesh);
@@ -56,7 +57,7 @@ function studio() {
   };
   return {
     async picture(model: Model): Promise<string> {
-      const { scene } = stage(model);
+      const { scene } = stage(model, await piecesOf(model));
       try {
         // Asked often: Babylon's own whenReadyAsync looks only every 100 ms.
         while (!scene.isReady()) await new Promise((soon) => { setTimeout(soon, 5); });
@@ -68,12 +69,13 @@ function studio() {
     },
     /** Shows the model turning on a canvas of the page; gives what ends it. */
     turning(model: Model, on: HTMLCanvasElement): () => void {
-      const { scene, camera } = stage(model), out = on.getContext('2d')!;
+      const out = on.getContext('2d')!;
       Object.assign(on, LARGE);
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let frame = 0, last: number | undefined;
+      let frame = 0, last: number | undefined, ended = false, staged: ReturnType<typeof stage> | undefined;
       const next = (now: number) => {
         frame = requestAnimationFrame(next);
+        const { scene, camera } = staged!;
         if (!scene.isReady()) return;
         // Shown at once; then it stands still while small pictures are to be drawn, which are wanted sooner.
         if (last !== undefined && (still || drawing)) { last = now; return; }
@@ -83,8 +85,12 @@ function studio() {
         draw(scene, LARGE);
         out.drawImage(canvas, 0, 0);
       };
-      frame = requestAnimationFrame(next);
-      return () => { cancelAnimationFrame(frame); scene.dispose(); };
+      piecesOf(model).then((pieces) => {
+        if (ended) return;
+        staged = stage(model, pieces);
+        frame = requestAnimationFrame(next);
+      }).catch(console.error);
+      return () => { ended = true; cancelAnimationFrame(frame); staged?.scene.dispose(); };
     },
   };
 }
