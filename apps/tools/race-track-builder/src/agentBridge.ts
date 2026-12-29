@@ -24,7 +24,7 @@ export function answerAgent(answers: Answers): () => void {
   const hot = (import.meta as ImportMeta & { hot?: Hot }).hot;
   if (!hot) return () => {};
   let used = document.hasFocus() ? Date.now() : 0;
-  const tell = () => hot.send('agent:editor', used);
+  const tell = () => hot.send('agent:editor', Date.now() - used); // how long ago: a phone's clock is not the PC's
   const use = () => {
     used = Date.now();
     tell();

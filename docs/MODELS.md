@@ -249,12 +249,20 @@ The builder's dev server speaks MCP, the protocol that lets agents use tools, at
   refused while it would lose unsaved changes.
 - **With no editor open**, reading, creating, editing and deleting work on the files at once, with no undo;
   `selection` and `picture` answer with the editor's address.
-- **Several editor windows:** the one last used on this PC answers. A paired phone's or tablet's does not.
+- **Several editor windows, on this PC and on paired phones and tablets:** the one last touched (or that last
+  got the focus) answers, on whichever device; `selection` says where (`on`). To watch an agent work on a phone: open the
+  builder there by the PC's network address, `?model`, and touch it; typing to the agent on the PC does not take it back,
+  a click in the PC's editor does. An edit shows only in the window that answers until it is saved; then the others
+  that show the model take it, or ask if they have changes of their own.
+- A phone that sleeps may not answer (20 s, then the agent is told) or may lose its connection: then the next window
+  last used answers, or the files with none open. It is back when its page is.
+- Vite's websocket does not pass the guard of the server's pages, so `editorWindows.ts` asks it itself, at each
+  call: an unpaired device's window never answers, nor one unpaired while open.
 - Saving or deleting a model restarts nothing: the page, its undo list and the agent's connection stay. If
   the builder itself starts again, a call waits up to 8 s for the page to come back. A change in
   `packages/core` code or in the builder's settings may load the page again, which loses unsaved work.
 - A revision is a hash of the model's file text, so the same for the open model and its file.
-- It answers only programs on this PC (`thisPc.ts`): not paired devices, and not web pages, by the
+- `/mcp` answers only programs on this PC (`thisPc.ts`): the agent runs here. Not paired devices, and not web pages, by the
   connection's address, `Host` and `Origin`.
 - The chat stays in the agent's own window (the builder can sit beside it in VS Code). No chat
   panel or VS Code extension for now.

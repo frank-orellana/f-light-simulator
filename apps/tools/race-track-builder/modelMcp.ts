@@ -82,7 +82,7 @@ export function modelTools({ dirs, windows, places, url }: ModelMcpOptions): Mcp
   const editor = async () => (await windows()).at(0);
   const openEditor = async () => {
     const found = await editor();
-    if (!found) throw new Error(`the model editor is not open: ask the user to open ${url()}`);
+    if (!found) throw new Error(`the model editor is not open: ask the user to open ${url()}, or the same page on a paired phone`);
     return found;
   };
   /** The model where it is now: in the editor, or its file. */
@@ -122,11 +122,11 @@ export function modelTools({ dirs, windows, places, url }: ModelMcpOptions): Mcp
   }));
 
   server.registerTool('selection', {
-    description: "What the user sees in the editor: the open model, the picked part's path, the camera, and whether there are unsaved changes.",
+    description: "What the user sees in the editor: the open model, the picked part's path, the camera, and whether there are unsaved changes; and where that editor is open (on). With several open, on this PC and paired phones or tablets, the one last touched answers all tools: to change another, the user touches it.",
     annotations: { readOnlyHint: true },
   }, async () => tried(async () => {
-    const state = await (await openEditor()).ask('state', {});
-    return text({ ...aboutState(state), neverSaved: state.neverSaved, picked: state.picked, camera: state.camera });
+    const open = await openEditor(), state = await open.ask('state', {});
+    return text({ ...aboutState(state), on: open.on, neverSaved: state.neverSaved, picked: state.picked, camera: state.camera });
   }));
 
   server.registerTool('open_model', {

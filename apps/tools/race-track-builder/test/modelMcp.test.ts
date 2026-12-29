@@ -29,6 +29,7 @@ const URL_OF_EDITOR = 'http://localhost:5180/?model';
 
 /** A window with a model open, as ModelEditor.vue answers. */
 class FakeWindow implements EditorWindow {
+  on = 'this PC' as const;
   asked: string[] = [];
   model: Model;
   unsaved: boolean;
