@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type FileTree } from '../src/map.ts';
-import { SCENERY_DETAILS, type SceneryDetail } from '../src/settings.ts';
 import { TREE_KINDS, treeGrid, treeLook, treeShape, treeSolids, type TreeKind } from '../src/trees.ts';
-import { levelFor } from '../src/treeLevels.ts';
 import { touch } from '../src/world.ts';
 
 /** A tree of this kind, 15 m tall at the origin, after others far away that fill the list up to it. */
@@ -100,16 +98,4 @@ test('a place without end, or that is no number, is in no tree and does not hang
     for (const [x, z] of [[far, 0], [0, far], [far, far]]) assert.equal(at(x, 1, z), false, `${x}, ${z}`);
   }
   assert.ok(at(0, 0.2, 0));
-});
-
-test("a near model's missing level falls back to the nearest it has", () => {
-  const drawn = (...has: SceneryDetail[]) => SCENERY_DETAILS.map((wanted) => levelFor(wanted, has)).join(' ');
-  assert.equal(drawn('medium', 'high'), 'medium medium high high');
-  assert.equal(drawn('high', 'medium'), 'medium medium high high', 'in any order');
-  assert.equal(drawn('high'), 'high high high high');
-  assert.equal(drawn('ultra'), 'ultra ultra ultra ultra');
-  assert.equal(drawn('low', 'ultra'), 'low low ultra ultra');
-  assert.equal(drawn('low', 'high'), 'low low high high', 'of two as near, the lighter');
-  assert.equal(drawn(...SCENERY_DETAILS), 'low medium high ultra');
-  assert.throws(() => levelFor('low', []));
 });

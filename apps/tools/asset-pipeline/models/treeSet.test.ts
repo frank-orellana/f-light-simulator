@@ -14,10 +14,13 @@ const library = (id: string) => {
 const triangles = ({ meshes }: ReturnType<typeof treeMeshes>) => meshes.reduce((sum, m) => sum + m.index.length / 3, 0);
 const maple = library('mapleTree');
 
-test("a library tree's high and low are the set's high and medium", () => {
+test("a library tree's levels are the set's, medium and ultra too once a part names them", () => {
   const levels = treeLevels('round', { model: 'mapleTree' }, maple, () => 0);
-  assert.deepEqual(levels.map(([level]) => level), ['medium', 'high']);
+  assert.deepEqual(levels.map(([level]) => level), ['low', 'high']);
   assert.ok(triangles(levels[0][1]) < triangles(levels[1][1]));
+  const more = maple.model.parts.map((part) => part.detail === 'high' ? { ...part, detail: ['high' as const, 'ultra' as const] } : part);
+  const parts = [...more, { ...more.find((part) => part.detail !== 'low')!, detail: 'ultra' as const }];
+  assert.deepEqual(treeLevels('round', { model: 'mapleTree' }, { ...maple, model: { ...maple.model, parts } }, () => 0).map(([level]) => level), ['low', 'high', 'ultra']);
 });
 
 test('a tree whose lower level is no lighter has one level', () => {

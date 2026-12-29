@@ -13,18 +13,18 @@
 //   woodTriangles  the most its trunk and limbs get, the largest first (1200)
 //
 // Writes, in ../data/trees/<set> (or $F_LIGHT_DATA/trees/<set>): near-<level>.glb, what the nearest trees are drawn
-// with, for each level of detail (low, medium, high, ultra) that any of the models has: a library model's high is
-// high and its low is medium, a .glb is high; billboards.png, impostor.png and impostor-normal.png, each tree's best
+// with, for each level of detail (low, medium, high, ultra) that any of the models has and that is lighter than the
+// better ones (a .glb has only high); billboards.png, impostor.png and impostor-normal.png, each tree's best
 // level seen from all sides; and trees.json, which says which levels each tree has. Then it says what each
 // tree costs, and which limits it breaks. To see it: ?tree_set=<set> in dev.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import sharp from 'sharp';
 import { help } from '../../../../scripts/help.ts';
+import { DETAILS, type Detail } from '../../../../packages/core/src/levels.ts';
 import { cross, dot, normalize, sub, type Vec3 } from '../../../../packages/core/src/math.ts';
-import { modelMeshes, type Detail, type PartMesh, type Pieces } from '../../../../packages/core/src/model/mesh.ts';
-import { parseModel, type Model } from '../../../../packages/core/src/model/model.ts';
-import { SCENERY_DETAILS, type SceneryDetail } from '../../../../packages/core/src/settings.ts';
+import { modelMeshes, type PartMesh, type Pieces } from '../../../../packages/core/src/model/mesh.ts';
+import { levelsOf, parseModel, type Model } from '../../../../packages/core/src/model/model.ts';
 import { treeSolids, type TreeKind } from '../../../../packages/core/src/trees.ts';
 import { launch } from '../../../web/e2e/game.ts';
 import { piecesOf, SURFACES_DIR } from './modelFiles.ts';
@@ -68,9 +68,6 @@ function load(name: string): Loaded {
   const { model, pictures } = importGlb(bytes, { id: basename(name, '.glb'), source: { origin: 'own', licence: 'own', file } });
   return { model, pieces: glbPieces(bytes, file), surface: (picture) => Buffer.from(pictures.find((p) => p.name === picture)!.bytes) };
 }
-
-/** The set's level that each level of a library model is. */
-const LEVELS: Record<Detail, SceneryDetail> = { high: 'high', low: 'medium' };
 
 const smooth = (from: number, to: number, v: number) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
 const rgb = (hex: string): Vec3 => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as unknown as Vec3;
@@ -137,9 +134,8 @@ type Tree = ReturnType<typeof treeMeshes>;
 const trianglesOf = ({ meshes }: Tree, leaf?: boolean) => meshes.reduce((sum, m) => sum + (leaf === undefined || m.leaf === leaf ? m.index.length / 3 : 0), 0);
 
 /** The levels a tree's model has, best last: one that is no lighter than a better one is none. */
-export function treeLevels(...[kind, source, loaded, picture]: Parameters<typeof treeMeshes>): [SceneryDetail, Tree][] {
-  const levels = (Object.keys(LEVELS) as Detail[]).map((detail): [SceneryDetail, Tree] => [LEVELS[detail], treeMeshes(kind, source, loaded, picture, detail)])
-    .sort(([a], [b]) => SCENERY_DETAILS.indexOf(a) - SCENERY_DETAILS.indexOf(b));
+export function treeLevels(...[kind, source, loaded, picture]: Parameters<typeof treeMeshes>): [Detail, Tree][] {
+  const levels = levelsOf(loaded.model).map((detail): [Detail, Tree] => [detail, treeMeshes(kind, source, loaded, picture, detail)]);
   return levels.filter(([, tree], i) => levels.slice(i + 1).every(([, better]) => trianglesOf(tree) < trianglesOf(better)));
 }
 
@@ -206,7 +202,7 @@ async function makeSet(name: string, page: { evaluate(f: typeof bake, options: B
     await sharp(Buffer.from(data, 'base64'), { raw: { width, height, channels: 4 } }).png({ compressionLevel: 9 }).toFile(join(out, `${image}.png`));
   }
   console.log(`${name}: ${out}`);
-  for (const level of SCENERY_DETAILS) {
+  for (const level of DETAILS) {
     const path = join(out, `near-${level}.glb`), of = levels.map((has) => has.find(([l]) => l === level)?.[1].meshes ?? []);
     rmSync(path, { force: true });
     if (!of.flat().length) continue;

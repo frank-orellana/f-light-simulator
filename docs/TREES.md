@@ -157,9 +157,9 @@ oak and pines).
 game's tints of species and season expect; each crown is shaded as one ball, darker inside.
 
 **Levels of the near models** are `low`, `medium`, `high` and `ultra`, all optional but one. `trees.json` lists them per kind
-(`"near": {"round": ["medium", "high"]}`). The scenery setting picks the level, not the distance; a missing one falls
-back to the nearest there is, of two as near the lighter (`levelFor`, core `treeLevels.ts`): Low draws medium, Ultra draws high.
-A library model's high is `high` and its low is `medium` (left out when no lighter); a `.glb` is `high`. The pictures are
+(`"near": {"round": ["low", "high"]}`). The scenery setting picks the level, not the distance; a missing one falls
+back to the nearest there is, of two as near the lighter (`levelFor`, core `levels.ts`): with low and high alone, Medium draws low and Ultra high.
+A library model keeps its own levels (MODELS.md, "Levels of detail"), but for one no lighter than a better one; a `.glb` has only `high`. The pictures are
 of the best level.
 
 **In the game** (`render/nearestTrees.ts`): 8, 12, 16 or 24 trees are models on Low to Ultra, three quarters of them round
