@@ -4,7 +4,8 @@
 //   pnpm alloc --aircraft whoop      one aircraft (an id from core aircraft.ts)
 //   pnpm alloc --wind gusty          in the wind setting's air (light, gusty: core wind.ts)
 //   pnpm alloc --field               over the town airfield's ground (fieldWorld), not flat ground
-//   pnpm alloc --steps 24000         steps measured per aircraft (default 24000, 100 s of flight)
+//   pnpm alloc --steps 200000        steps measured per aircraft (default 200000; far fewer measure V8
+//                                    still compiling, which it does anew for each kind of aircraft)
 //   pnpm alloc --max 64              fails (exit 1) if any aircraft allocates more bytes per step
 // Each aircraft flies a little in the air first (the JIT settles), then in blocks of 1000 steps
 // between garbage collections; blocks a collection ran in are left out. Bytes per step is the
@@ -32,7 +33,7 @@ if (!gc) {
   process.exit(1);
 }
 const STEP = 1 / 240, BLOCK = 1000;
-const steps = Math.max(BLOCK, Number(flag('steps') ?? 24000));
+const steps = Math.max(BLOCK, Number(flag('steps') ?? 200000));
 const max = flag('max') === undefined ? undefined : Number(flag('max'));
 const wind = (flag('wind') ?? 'off') as WindSetting;
 if (!WIND_SETTINGS.includes(wind)) {

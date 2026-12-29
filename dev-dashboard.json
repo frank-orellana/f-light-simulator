@@ -732,8 +732,8 @@
         },
         {
           "name": "--steps <n>",
-          "description": "Steps measured per aircraft.",
-          "default": "24000"
+          "description": "Steps measured per aircraft. Far fewer measure V8 still compiling.",
+          "default": "200000"
         },
         {
           "name": "--max <bytes>",
