@@ -13,12 +13,12 @@ registerHooks({ resolve: (id, context, next) => (
 const { createRadioModel, STICK_THROW, turnStick } = await import('../src/render/radioModel.ts');
 
 describe('the radio model', () => {
-  it('turns a stick by its place, none in the middle', () => {
-    const turn = { x: 1, y: 1 };
-    turnStick(turn, 0, 0);
-    assert.ok(turn.x === 0 && turn.y === 0);
-    turnStick(turn, 0.5, -1);
-    assert.deepEqual(turn, { x: STICK_THROW, y: -STICK_THROW / 2 });
+  it('turns a stick on its pivot by its place, none in the middle', () => {
+    const tip = new Float32Array([0, 0, 1]), at = [1, 2, 3], to = new Float32Array(3);
+    turnStick(tip, at, 0, 0, to);
+    assert.deepEqual([...to], [1, 2, 4]);
+    turnStick(tip, at, 0, 1, to);
+    assert.deepEqual([...to], [...Float32Array.of(1, 2 + Math.sin(STICK_THROW), 3 + Math.cos(STICK_THROW))]);
   });
 
   it('leans the tips as the pilot holding it sees, and reads its screen from the left', () => {
@@ -26,14 +26,17 @@ describe('the radio model', () => {
     // Held before a pilot who looks along +z, x to the right: turned half round.
     const hand = new TransformNode('hand', scene);
     hand.rotation.y = Math.PI;
-    const radio = createRadioModel(scene, hand, new RawTexture(null, 1, 1, 5, scene)), [, left, right, face] = radio.meshes;
-    const tip = (stick: typeof left) => Vector3.TransformCoordinates(new Vector3(0, 0, 0.037), stick.computeWorldMatrix(true));
+    const radio = createRadioModel(scene, hand, new RawTexture(null, 1, 1, 5, scene)), [body, face] = radio.meshes;
+    // The sticks' points come first, the left one's before the right one's; its tip is the one farthest out at rest.
+    const half = radio.stickPoints / 2, points = body.getVerticesData('position')!, out = points.filter((_, i) => i % 3 === 2);
+    const tips = [0, half].map((first) => out.indexOf(Math.max(...out.slice(first, first + half)), first));
+    const tip = (side: number) => Vector3.TransformCoordinates(Vector3.FromArray(body.getVerticesData('position')!, tips[side] * 3), body.computeWorldMatrix(true));
     hand.computeWorldMatrix(true);
     radio.pose([{ x: 0, y: 0 }, { x: 0, y: 0 }]);
-    const at = [tip(left), tip(right)];
+    const at = [tip(0), tip(1)];
     assert.ok(at[0].x < -0.04 && at[1].x > 0.04, 'the left stick at the left');
     radio.pose([{ x: 0, y: 1 }, { x: 1, y: 0 }]);
-    const up = tip(left).subtract(at[0]), aside = tip(right).subtract(at[1]);
+    const up = tip(0).subtract(at[0]), aside = tip(1).subtract(at[1]);
     assert.ok(up.y > 0.01 && Math.abs(up.x) < 1e-6, 'the left one up');
     assert.ok(aside.x > 0.01 && Math.abs(aside.y) < 1e-6, 'the right one to the right');
     const places = face.getVerticesData('position')!, uvs = face.getVerticesData('uv')!;

@@ -464,8 +464,8 @@ export function buildField(
   // out of reach. Babylon does some work for every candidate, disabled or not, before it
   // skips it: thousands of tiles cost milliseconds a frame on a phone.
   const candidates = { data: [] as AbstractMesh[], length: 0 };
-  // For a camera that sees none of the scenery's layers (the radio screen's display, which
-  // sees one square): only the meshes on layers of their own.
+  // For a camera that sees none of the scenery's layers (the one that draws the radio, which
+  // sees that alone): only the meshes on layers of their own.
   const special = { data: [] as AbstractMesh[], length: 0 };
   let stale = true;
   const streets = createStreets(scene, map, blocks, scenery, () => { stale = true; });

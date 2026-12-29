@@ -1,17 +1,19 @@
-// The RC pilot's radio drawn from its model file (core model/radio.ts): the body as one mesh, a mesh per
-// stick turning on its pivot, and the screen with a picture of the caller's. Its front faces +z with the
+// The RC pilot's radio drawn from its model file (core model/radio.ts): the body with its sticks as one
+// mesh, so one draw (the sticks' few points are written again when they move), and the screen with a
+// picture of the caller's. Its front faces +z with the
 // pilot's left at +x, as the model file has it. Its light is painted into the vertex colours: the same
 // however the pilot turns, by day, at night and in haze, and cheap to draw.
 import { Material } from '@babylonjs/core/Materials/material';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
-import { modelMeshes, type PartMesh } from '@f-light/core/model/mesh';
+import { modelMeshes } from '@f-light/core/model/mesh';
 import { radioModel } from '@f-light/core/model/radio';
 
 /** How far a stick leans at its end, rad. */
@@ -21,10 +23,16 @@ const STICKS = ['stickLeft', 'stickRight'] as const;
 const LIGHT = new Vector3(0.3, 0.8, 0.52).normalize(), HALF = LIGHT.add(new Vector3(0, 0.34, 0.94)).normalize();
 const AMBIENT = 0.45, DIRECT = 0.6, SHINE = 0.22;
 
-/** A stick's turn for its place (x to the pilot's right, y up, -1..1), written into turn. */
-export function turnStick(turn: { x: number; y: number }, x: number, y: number) {
-  turn.x = -y * STICK_THROW;
-  turn.y = -x * STICK_THROW;
+/** A stick's points for its place (x to the pilot's right, y up, -1..1): rest, from its pivot at, turned and written into to from first on. */
+export function turnStick(rest: Float32Array, at: readonly number[], x: number, y: number, to: Float32Array, first = 0) {
+  const pitch = -y * STICK_THROW, yaw = -x * STICK_THROW;
+  const sp = Math.sin(pitch), cp = Math.cos(pitch), sy = Math.sin(yaw), cy = Math.cos(yaw);
+  for (let i = 0; i < rest.length; i += 3) {
+    const px = rest[i], py = rest[i + 1], pz = rest[i + 2], z = py * sp + pz * cp;
+    to[first + i] = at[0] + px * cy + z * sy;
+    to[first + i + 1] = at[1] + py * cp - pz * sp;
+    to[first + i + 2] = at[2] + z * cy - px * sy;
+  }
 }
 
 /** Where the model's screen is: the middle of its front, the way it faces, and its size, m. */
@@ -52,21 +60,19 @@ export function createRadioModel(scene: Scene, parent: TransformNode, picture: B
   shown.emissiveTexture = picture;
   shown.freeze();
 
-  function build(name: string, from: readonly PartMesh[], at: readonly number[] = [0, 0, 0]): Mesh {
-    const data = { positions: [] as number[], colors: [] as number[], indices: [] as number[] };
-    const normal = new Vector3();
-    for (const part of from) {
-      const first = data.positions.length / 3, { colour, rough, glow } = model.materials[part.material], { r, g, b } = Color3.FromHexString(colour);
-      part.positions.forEach((v, i) => data.positions.push(v - at[i % 3]));
-      for (let i = 0; i < part.normals.length; i += 3) {
-        Vector3.FromArrayToRef(part.normals, i, normal);
-        const light = glow ?? AMBIENT + DIRECT * Math.max(0, Vector3.Dot(normal, LIGHT));
-        const shine = glow ? 0 : SHINE * (1 - (rough ?? 1)) * Math.max(0, Vector3.Dot(normal, HALF)) ** 12;
-        data.colors.push(Math.min(1, r * light + shine), Math.min(1, g * light + shine), Math.min(1, b * light + shine), 1);
-      }
-      for (const i of part.indices) data.indices.push(i + first);
+  // The sticks' points first, so that they alone are sent again.
+  const stickOf = (name: string) => parts.filter((p) => p.part.startsWith(`${name}/`));
+  const ofSticks = STICKS.map(stickOf);
+  const painted = [...ofSticks.flat(), ...parts.filter((p) => p.part !== 'screen' && !ofSticks.flat().includes(p))];
+  const colours: number[] = [], normal = new Vector3();
+  for (const part of painted) {
+    const { colour, rough, glow } = model.materials[part.material], { r, g, b } = Color3.FromHexString(colour);
+    for (let i = 0; i < part.normals.length; i += 3) {
+      Vector3.FromArrayToRef(part.normals, i, normal);
+      const light = glow ?? AMBIENT + DIRECT * Math.max(0, Vector3.Dot(normal, LIGHT));
+      const shine = glow ? 0 : SHINE * (1 - (rough ?? 1)) * Math.max(0, Vector3.Dot(normal, HALF)) ** 12;
+      colours.push(Math.min(1, r * light + shine), Math.min(1, g * light + shine), Math.min(1, b * light + shine), 1);
     }
-    return finish(name, data, paint);
   }
   function finish(name: string, data: Partial<VertexData>, look: Material): Mesh {
     const mesh = new Mesh(name, scene);
@@ -78,28 +84,46 @@ export function createRadioModel(scene: Scene, parent: TransformNode, picture: B
     return mesh;
   }
 
-  const stickOf = (part: PartMesh) => STICKS.findIndex((name) => part.part.startsWith(`${name}/`));
-  const body = build('radio', parts.filter((p) => stickOf(p) < 0 && p.part !== 'screen'));
-  const sticks = STICKS.map((name, side) => {
-    const at = model.parts.find((p) => p.id === name)!.at!;
-    const stick = build(`radio:${name}`, parts.filter((p) => stickOf(p) === side), at);
-    stick.position.set(...at);
-    return stick;
+  const indices: number[] = [];
+  let points = 0;
+  for (const part of painted) {
+    for (const i of part.indices) indices.push(i + points);
+    points += part.positions.length / 3;
+  }
+  const body = finish('radio', { indices, colors: colours }, paint);
+  const positions = Float32Array.from(painted.flatMap((p) => [...p.positions]));
+  body.setVerticesData(VertexBuffer.PositionKind, positions, true); // keeps the array: a lost GPU gets it back as it is then
+  let end = 0;
+  const sticks = STICKS.map((name, i) => {
+    const at = model.parts.find((p) => p.id === name)!.at!, first = end;
+    const rest = Float32Array.from(ofSticks[i].flatMap((p) => [...p.positions]), (v, k) => v - at[k % 3]);
+    end += rest.length;
+    return { at, rest, first, x: 0, y: 0 };
   });
+  const moving = positions.subarray(0, end);
 
-  const place = radioScreenPlace(), { positions, indices } = parts.find((p) => p.part === 'screen')!, uvs: number[] = [];
-  for (let i = 0; i < positions.length; i += 3) {
-    const from = Vector3.FromArray(positions, i).subtractInPlace(place.middle);
+  const place = radioScreenPlace(), screen = parts.find((p) => p.part === 'screen')!, uvs: number[] = [];
+  for (let i = 0; i < screen.positions.length; i += 3) {
+    const from = Vector3.FromArray(screen.positions, i).subtractInPlace(place.middle);
     uvs.push(0.5 - from.x / place.width, 0.5 + Vector3.Dot(from, place.up) / place.height); // from the pilot's left, the model's +x
   }
-  const face = finish('radio:screen', { positions, indices, uvs }, shown);
+  const face = finish('radio:screen', { positions: screen.positions, indices: screen.indices, uvs }, shown);
 
-  const meshes: readonly Mesh[] = [body, ...sticks, face];
+  const meshes: readonly Mesh[] = [body, face];
   return {
     meshes,
+    /** How many of the first mesh's points are the sticks', the left one's first. */
+    stickPoints: end / 3,
     /** Each stick's place: x to the pilot's right, y up, -1..1. */
     pose(gimbals: readonly { x: number; y: number }[]) {
-      for (let i = 0; i < sticks.length; i++) turnStick(sticks[i].rotation, gimbals[i].x, gimbals[i].y);
+      let moved = false;
+      for (let i = 0; i < sticks.length; i++) {
+        const stick = sticks[i], { x, y } = gimbals[i];
+        if (x === stick.x && y === stick.y) continue;
+        turnStick(stick.rest, stick.at, stick.x = x, stick.y = y, positions, stick.first);
+        moved = true;
+      }
+      if (moved) scene.getEngine().updateDynamicVertexBuffer(body.getVertexBuffer(VertexBuffer.PositionKind)!.getBuffer()!, moving);
     },
     dispose() {
       for (const mesh of meshes) mesh.dispose();
