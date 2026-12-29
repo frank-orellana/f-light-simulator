@@ -1086,7 +1086,7 @@ function frame(elapsed: number) {
     frameStats.add(elapsed, radioScreen.value !== null);
     if (renderer) {
       viewCosts.add(view.value, elapsed, renderer.cost());
-      hitches?.(elapsed, renderer, view.value);
+      hitches?.(elapsed, renderer, view.value, trainingSnapshot.value?.fade);
     }
     maybeKeepReport();
   }
@@ -1172,6 +1172,7 @@ const {
 } = useFrameTelemetry({
   profile, session, previewSlug, previewTelemetry,
   getRenderer: () => renderer,
+  fading: () => !!trainingSnapshot.value?.fade,
   getVr,
   takeHottest: (ended) => {
     const out = hottest;

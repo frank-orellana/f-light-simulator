@@ -24,8 +24,8 @@ export function createHitches() {
     renderer.scene.getEngine().onAfterShaderCompilationObservable.add(() => { shaders++; });
   }
 
-  /** Each frame while flying: s seconds after the last one, drawn in this view. */
-  return (s: number, renderer: Renderer, view: View) => {
+  /** Each frame while flying: s seconds after the last one, drawn in this view, this dark (a lesson's scene change). */
+  return (s: number, renderer: Renderer, view: View, fade = 0) => {
     if (watched !== renderer) watch(renderer);
     const ms = s * 1000, { scene } = renderer;
     const nowMeshes = scene.meshes.length, nowTextures = scene.getEngine().getLoadedTexturesCache().length;
@@ -37,6 +37,7 @@ export function createHitches() {
           at: Date.now(), view, ms: round(ms), usual: round(usual), cpu: round(cpu), sim: round(sim), scenery: round(scenery),
           gpu: gpu && round(gpu), draws, triangles: Math.round(triangles / 1000),
           shaders, meshes: nowMeshes - meshes, textures: nowTextures - textures,
+          fade: fade ? Math.round(fade * 100) / 100 : undefined,
           eye: renderer.cameraPosition().map(Math.round),
         });
       }

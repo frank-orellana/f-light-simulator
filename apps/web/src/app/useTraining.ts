@@ -233,7 +233,7 @@ export function useTraining(deps: TrainingDeps) {
     if (!trainingRunner) return;
     reportLessonEnd();
     trainingUnlocked.value = [];
-    trainingRunner.start();
+    trainingRunner.goTo('start');
     if (lessonRun.choice) reportLessonStart(lessonRun.choice, lessonRun.lesson);
     trainingSnapshot.value = trainingRunner.snapshot();
     showTraining(trainingSnapshot.value);
@@ -241,14 +241,14 @@ export function useTraining(deps: TrainingDeps) {
 
   function retryTrainingStep() {
     if (!trainingRunner) return;
-    trainingRunner.restartStep();
+    trainingRunner.goTo('retry');
     trainingSnapshot.value = trainingRunner.snapshot();
     showTraining(trainingSnapshot.value);
   }
 
   function skipTrainingStep() {
     if (!trainingRunner) return;
-    trainingRunner.skipStep();
+    trainingRunner.goTo('next');
     trainingSnapshot.value = trainingRunner.snapshot();
     showTraining(trainingSnapshot.value);
   }

@@ -43,6 +43,12 @@ const STOPPED = 0.2;
 export const FADE_SECONDS = 0.4;
 /** Seconds the view stays dark between them, once the aircraft has moved: a jump seen in VR makes dizzy. */
 export const FADE_HOLD_SECONDS = 0.25;
+/** The most of a fade one frame moves, s: a long frame (the new place's first ones are) makes it later, never a jump. */
+export const FADE_STEP = 1 / 30;
+/** It clears only after this many frames in a row under STEADY_FRAME seconds, or dark for DARK_MOST. */
+const STEADY_FRAMES = 3;
+const STEADY_FRAME = 0.04;
+const DARK_MOST = 1;
 /** Seconds a passed or missed ring stays visible in green/red before hiding. */
 const GATE_FLASH_SECONDS = 1.6;
 
@@ -1043,8 +1049,10 @@ export class TrainingRunner {
   private failKey: string | null = null;
   /** Seconds since the scene began (LessonStep.sceneStart), for the timeout fail. */
   private sceneTime = 0;
-  /** The step began dark (a scene change): it fades in over its first FADE_SECONDS. */
-  private fadingIn = false;
+  /** The scene began dark: seconds so, frames in a row that were steady, and seconds of its fade in, which its next steps don't cut. */
+  private fadingIn: { dark: number; steady: number; clear: number } | null = null;
+  /** The player asked to go elsewhere: done once the view is dark, `left` seconds from now. */
+  private leaving: { to: 'next' | 'retry' | 'start'; left: number } | null = null;
   private lastSnapshot!: TrainingSnapshot;
   private readonly autopilot = new Autopilot();
   /** The pause menu was opened during the step (the 'pause' goal). */
@@ -1110,7 +1118,7 @@ export class TrainingRunner {
     const scene = this.sceneStartOf(this.stepIndex);
     const faded = this.lessonFades();
     this.enterStep(scene ?? this.stepIndex, false, true);
-    if (faded) this.fadingIn = true;
+    if (faded) this.fadeIn();
     const spawn = this.currentCheckpoint();
     this.emit({ type: 'spawn_requested', spawn });
     return spawn;
@@ -1132,13 +1140,60 @@ export class TrainingRunner {
     return this.lesson.steps.some((step) => step.fade);
   }
 
-  /** How dark the view is now (TrainingSnapshot.fade). */
+  /**
+   * The player skips the step, tries it again or starts the lesson over: at once, or once the
+   * view has gone dark where that changes the scene.
+   */
+  goTo(to: 'next' | 'retry' | 'start') {
+    if (this.leaving) return;
+    const next = this.lesson.steps.find((step, i) => i > this.stepIndex && (this.headset || !step.headsetOnly));
+    if (this.phase === 'lesson_complete' || !(to === 'next' ? next?.fade : this.lessonFades())) this.arrive(to);
+    else this.leaving = { to, left: FADE_SECONDS * (1 - this.darkness()) };
+  }
+
+  private arrive(to: 'next' | 'retry' | 'start') {
+    this.leaving = null;
+    if (to === 'next') this.skipStep();
+    else if (to === 'retry') this.restartStep();
+    else {
+      this.start();
+      if (this.lessonFades()) this.fadeIn();
+    }
+  }
+
+  private fadeIn() {
+    this.fadingIn = { dark: 0, steady: 0, clear: 0 };
+    this.lastSnapshot = { ...this.lastSnapshot, fade: 1 };
+  }
+
+  private stepFadeIn(dt: number) {
+    const f = this.fadingIn;
+    if (!f) return;
+    f.dark += dt;
+    f.steady = dt <= STEADY_FRAME ? f.steady + 1 : 0;
+    if (f.clear > 0 || f.dark >= DARK_MOST || (f.dark >= FADE_HOLD_SECONDS && f.steady >= STEADY_FRAMES)) f.clear += Math.min(dt, FADE_STEP);
+    if (f.clear >= FADE_SECONDS) this.fadingIn = null;
+  }
+
+  /** The seconds left of a wait that ends in the dark, dt later: its last frame, at 0, is drawn black before anything moves. */
+  private fadeOut(left: number, dt: number): number {
+    return Math.max(0, left - dt, Math.min(left, FADE_SECONDS) - FADE_STEP);
+  }
+
+  /** How dark the view is now (TrainingSnapshot.fade): slow to begin and to end. */
   private fadeNow(): number {
+    const x = this.darkness();
+    return x * x * (3 - 2 * x);
+  }
+
+  /** The same, even over time. */
+  private darkness(): number {
     const out = (left: number) => Math.min(1, Math.max(0, 1 - left / FADE_SECONDS));
-    if (this.phase === 'step_complete' && this.lesson.steps[this.stepIndex + 1]?.fade) return out(this.phaseTimer);
-    if (this.phase === 'failed' && this.lessonFades()) return out(this.phaseTimer);
-    if (this.phase === 'running' && this.fadingIn) return Math.min(1, Math.max(0, 1 - (this.stepTime - FADE_HOLD_SECONDS) / FADE_SECONDS));
-    return 0;
+    if (this.leaving) return out(this.leaving.left);
+    if (this.phase === 'lesson_complete') return 0;
+    const clearing = this.fadingIn ? 1 - this.fadingIn.clear / FADE_SECONDS : 0;
+    const goes = this.phase === 'step_complete' ? this.lesson.steps[this.stepIndex + 1]?.fade : this.phase === 'failed' && this.lessonFades();
+    return goes ? Math.max(clearing, out(this.phaseTimer)) : clearing;
   }
 
   /** The big message now. */
@@ -1262,7 +1317,8 @@ export class TrainingRunner {
     const step = this.lesson.steps[index];
     this.pausedInStep = false;
     if (step.sceneStart) this.sceneTime = 0;
-    this.fadingIn = !!step.fade;
+    this.leaving = null;
+    if (step.fade) this.fadingIn = { dark: 0, steady: 0, clear: 0 };
     // Moved by the lesson: the autopilot's aims are taken again where it now is.
     if (step.sceneStart || step.teleportOnEnter || index === 0) this.autopilot.reset();
     this.goalRt = createGoalRuntime(step.goal);
@@ -1604,9 +1660,21 @@ export class TrainingRunner {
       return this.lastSnapshot;
     }
 
+    if (this.leaving) {
+      if (this.leaving.left <= 0) this.arrive(this.leaving.to);
+      else {
+        this.leaving.left = this.fadeOut(this.leaving.left, dt);
+        this.lastSnapshot = { ...this.lastSnapshot, fade: this.fadeNow() };
+      }
+      return this.lastSnapshot;
+    }
+
+    this.stepFadeIn(dt);
+
     if (this.phase === 'step_complete') {
-      this.phaseTimer -= dt;
-      if (this.phaseTimer <= 0 || this.movingOn(controls)) {
+      const fades = this.lesson.steps[this.stepIndex + 1]?.fade, dark = this.phaseTimer <= 0;
+      this.phaseTimer = fades ? this.fadeOut(this.phaseTimer, dt) : this.phaseTimer - dt;
+      if ((fades ? dark : this.phaseTimer <= 0) || this.movingOn(controls)) {
         if (this.stepIndex + 1 < this.lesson.steps.length) {
           this.enterStep(this.stepIndex + 1, true);
         } else {
@@ -1619,8 +1687,9 @@ export class TrainingRunner {
     }
 
     if (this.phase === 'failed') {
-      this.phaseTimer -= dt;
-      if (this.phaseTimer <= 0) {
+      const fades = this.lessonFades(), dark = this.phaseTimer <= 0;
+      this.phaseTimer = fades ? this.fadeOut(this.phaseTimer, dt) : this.phaseTimer - dt;
+      if (fades ? dark : this.phaseTimer <= 0) {
         this.restartStep();
       } else {
         this.lastSnapshot = this.buildSnapshot(0, this.lastSnapshot.markers, {}, null);

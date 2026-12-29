@@ -289,7 +289,7 @@ Navigating between builds in a reused tab can leave a blank canvas: use a fresh 
   The files in `~/.f-light-sim/perf/results` have more: every frame's times, the browser and GPU's details,
   texture formats, memory. Small differences (1 ms or so) are noise.
 - **Stutters while playing** (`pnpm dev` only): frames of over 20 ms that also took twice the
-  usual time go to `~/.f-light-sim/perf/hitches.jsonl` (`pnpm bench --results` sums them up), with the view, the place, what the script did
+  usual time go to `~/.f-light-sim/perf/hitches.jsonl` (`pnpm bench --results` sums them up), with the view, the place, how dark a lesson's scene change was (`fade`), what the script did
   and whether shaders, meshes or textures were made just then. A long frame with a low `cpu` and
   nothing made was the GPU, the garbage collector or the device itself.
 - **On screen** (`pnpm dev` only): under the frame rate, the script's and GPU's time, draw calls

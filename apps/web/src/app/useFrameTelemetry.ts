@@ -29,6 +29,8 @@ export interface FrameTelemetryDeps {
   previewSlug: Ref<string>;
   previewTelemetry: Ref<boolean>;
   getRenderer: () => Renderer | undefined;
+  /** A lesson's view is going dark or clearing: building the scenery again would make it stutter. */
+  fading: () => boolean;
   getVr: () => Awaited<ReturnType<typeof enterVr>> | null;
   takeHottest: (ended: boolean) => Heat;
   applyGraphics: (graphics: GraphicsSettings) => Promise<void>;
@@ -79,7 +81,7 @@ export function useFrameTelemetry(deps: FrameTelemetryDeps) {
     if (recentFps.length > FRAME_RATE_SECONDS) recentFps.shift();
     const g = deps.profile.value.graphics;
     // With a frame-rate limit, slow is what the player asked for.
-    if (!g.autoPreset || g.fpsLimit) return;
+    if (!g.autoPreset || g.fpsLimit || deps.fading()) return;
     const vr = deps.getVr();
     const verdict = frameRateVerdict(recentFps, vr ? VR_SLOW_SHARE * (vr.session.frameRate ?? 72) : SLOW_FPS);
     if (!verdict) return;

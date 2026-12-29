@@ -862,15 +862,22 @@ test('a controller-lesson beat: banner, freeze, tag, the after line, a faded sce
   assert.equal(snap.banner, 'b.good');
   assert.equal(snap.fade, 0);
   // Into the next scene: the view darkens over the last FADE_SECONDS, stays dark a moment, then clears.
-  snap = runner.update(2 + FADE_SECONDS / 2, ground, right);
+  const frames = (seconds: number, state = ground) => {
+    for (let t = 0; t < seconds - 1e-6; t += 0.01) snap = runner.update(0.01, state, NEUTRAL);
+  };
+  snap = runner.update(2, ground, right);
+  frames(FADE_SECONDS / 2);
   assert.ok(snap.fade > 0.4 && snap.fade < 0.6, `half dark, got ${snap.fade}`);
-  snap = runner.update(FADE_SECONDS, ground, NEUTRAL);
+  frames(FADE_SECONDS / 2);
+  assert.equal(snap.stepId, 'apply');
+  assert.equal(snap.fade, 1, 'black is drawn before anything moves');
+  frames(0.02);
   assert.equal(snap.stepId, 'air');
   assert.equal(snap.fade, 1);
-  snap = runner.update(FADE_HOLD_SECONDS * 0.9, ground, NEUTRAL);
+  frames(FADE_HOLD_SECONDS * 0.8);
   assert.equal(snap.fade, 1, 'still dark while held');
-  snap = runner.update(FADE_HOLD_SECONDS * 0.1 + FADE_SECONDS / 2, ground, NEUTRAL);
-  assert.ok(Math.abs(snap.fade - 0.5) < 0.01);
+  frames(FADE_HOLD_SECONDS * 0.2 + FADE_SECONDS / 2);
+  assert.ok(Math.abs(snap.fade - 0.5) < 0.1, `half clear, got ${snap.fade}`);
 
   // A timeout late in the scene goes back to its start, faded, at its checkpoint.
   runner.update(0.1, makeState({ position: [0, 60, 0], onGround: false }), { ...NEUTRAL, roll: 0.5 });
@@ -879,10 +886,52 @@ test('a controller-lesson beat: banner, freeze, tag, the after line, a faded sce
   snap = runner.update(90, makeState({ position: [0, 60, 0], onGround: false }), NEUTRAL);
   assert.equal(snap.phase, 'failed');
   assert.equal(snap.failKey, 'timeout');
-  snap = runner.update(FAIL_RESET_DELAY + 0.01, ground, NEUTRAL);
+  frames(FAIL_RESET_DELAY + 0.03);
   assert.equal(snap.stepId, 'air');
   assert.equal(snap.fade, 1);
   assert.deepEqual(runner.currentCheckpoint().options, { agl: 60, speed: 15 });
+});
+
+test('a scene change fades out and in whoever asks for it, and long frames make it later, not a jump', () => {
+  const step = (id: string, fade: boolean) => ({
+    id, promptKey: id, goal: { kind: 'control' as const, control: 'yaw' as const, min: MEET_THROW },
+    ...(fade ? { fade, sceneStart: true, teleportOnEnter: true, checkpoint: { anchor: 'rcStrip' as const } } : {}),
+  });
+  const lesson: LessonDefinition = {
+    id: 'x', track: 'rcPlane', recommendedView: 'ground', spawn: { anchor: 'rcStrip' },
+    steps: [step('a', false), step('b', true), step('c', false)],
+  };
+  for (const to of ['next', 'retry', 'start'] as const) {
+    const runner = new TrainingRunner(lesson, map, flatGround);
+    runner.start();
+    const from = runner.snapshot().stepId;
+    let last = 0, moved = -1, darkFor = 0;
+    runner.on((e) => { if (e.type === 'spawn_requested') moved = last; });
+    runner.goTo(to);
+    assert.equal(runner.snapshot().stepId, from, 'nothing moves yet');
+    for (let i = 0; i < 90; i++) {
+      // Every fifth frame is long, and so are the first six at the new place.
+      const long = i % 5 === 0 || (moved >= 0 && darkFor < 6);
+      const { fade } = runner.update(long ? 0.1 : 1 / 72, makeState(), NEUTRAL);
+      assert.ok(Math.abs(fade - last) < 0.13, `${to}: frame ${i} from ${last} to ${fade}`);
+      if (moved >= 0 && fade === 1) darkFor++;
+      last = fade;
+    }
+    assert.equal(moved, 1, `${to}: moved while black`);
+    assert.ok(darkFor >= 8, `${to}: waits for steady frames, got ${darkFor}`);
+    assert.equal(last, 0);
+    assert.equal(runner.snapshot().stepId, to === 'next' ? 'b' : 'a');
+  }
+  // To a step of the same scene: at once.
+  const runner = new TrainingRunner(lesson, map, flatGround);
+  runner.start();
+  runner.skipStep();
+  for (let i = 0; i < 30; i++) runner.update(1 / 72, makeState(), NEUTRAL);
+  const { fade } = runner.snapshot();
+  runner.goTo('next');
+  assert.equal(runner.snapshot().stepId, 'c');
+  assert.ok(fade > 0 && fade < 1);
+  assert.ok(Math.abs(runner.update(1 / 72, makeState(), NEUTRAL).fade - fade) < 0.13, 'the fade in goes on in the next step');
 });
 
 test('meeting the controls: a player already making the next move goes on once the line is read, and help comes after 5 s without it', () => {
