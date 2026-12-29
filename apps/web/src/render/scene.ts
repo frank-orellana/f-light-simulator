@@ -796,7 +796,7 @@ export function startRenderer(
       const shown = getView();
       // In VR the App lets the chase through only for a lesson that holds it (the comfort chase).
       const view = shown;
-      main.update(view, dt, graphics.fov, state.crashed, look, buffetOf(state), state.onGround);
+      main.update(view, dt, graphics.fov, state.crashed, look, buffetOf(state), state.onGround, !!vr);
       if (vr) {
         // The player's size there: the eyes and head movement scale with it.
         const scale = main.seat(vrSeat, view, vrRecentre, dt);

@@ -372,9 +372,12 @@ const osdShown = computed(() => {
 
 const groundAt = (x: number, z: number) => session.sim.world.heightAt(x, z);
 const touched = newTouch(), touchedPoint: [number, number, number] = [0, 0, 0];
+/** As drawn, for the FPV camera: aeroways lie up to this far above the ground that is hit (worldAeroways.ts), m. */
+const PAVED_LIFT = 0.04;
 const solidAt = (x: number, y: number, z: number) => {
   setVec(touchedPoint, x, y, z);
-  return session.sim.world.touchAt(touchedPoint, touched).depth > 0;
+  const { depth } = session.sim.world.touchAt(touchedPoint, touched);
+  return depth > 0 || (depth > -PAVED_LIFT && !!session.map.world?.surfaceAt(x, z));
 };
 
 const race = useRace({

@@ -16,7 +16,7 @@ function stepsLeft(z: number, near: number) {
   return steps - Math.min(units * Math.min(1, wholeTo / z) ** 2, steps / 2);
 }
 
-// 0.01: FPV landed. 0.015: VR in an RC aircraft of 10 cm (0.15 m by its scale). 0.02: onboard. 0.05: an RC cockpit.
+// 0.01: FPV landed in a headset, or with something solid at the lens. 0.015: VR in an RC aircraft of 10 cm (0.15 m by its scale). 0.02: onboard. 0.05: an RC cockpit.
 for (const near of [0.01, 0.015, 0.02, 0.05]) {
   test(`ground farther away lies deeper out to the haze's end, with a near plane of ${near} m`, () => {
     const least = near < 0.015 ? 0.4 : 1;

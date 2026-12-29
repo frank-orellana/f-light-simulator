@@ -77,7 +77,7 @@ export interface CameraRig {
    * (look.ts): from the cockpit and onboard the head turns, behind it the chase camera goes
    * round the aircraft and up over it. The ground view always follows the aircraft.
    */
-  update(view: CameraView, dt: number, fov: Record<FovView, number>, crashed?: boolean, look?: Look, shake?: number, landed?: boolean): void;
+  update(view: CameraView, dt: number, fov: Record<FovView, number>, crashed?: boolean, look?: Look, shake?: number, landed?: boolean, headset?: boolean): void;
   /**
    * Immersive VR (xr.ts): puts the headset's seat for this view, the place the head moves
    * from. Ground: the pilot's eyes, level, facing where the aircraft was when the view began
@@ -115,8 +115,10 @@ export const FAR_END = 60_000;
  * The near plane of a drone's FPV camera in flight, m: at 1 cm the ground past about 4 km had no depth
  * left. Low down it comes in to this share of the height above the ground, which nothing seen of the
  * ground is nearer than, however the drone is turned (the picture's corners look 66 degrees aside).
+ * Landed or crashed it comes in by this step at a time until nothing solid reaches past it: at 1 cm a hill 7 km
+ * away has holes, at 2 cm none.
  */
-const FPV_NEAR = 0.05, FPV_NEAR_SHARE = 0.4;
+const FPV_NEAR = 0.05, FPV_NEAR_SHARE = 0.4, FPV_NEAR_STEP = 0.7;
 /** Whether a place, world axes, is inside something solid: a wall, a gate, a tree. */
 export type SolidAt = (x: number, y: number, z: number) => boolean;
 /** The most a buffet turns the view on board, rad (about 0.6°). */
@@ -242,8 +244,9 @@ export function createCameraRig(
   /**
    * shake: a wing's buffet, 0..1 (core buffetOf): the views on board shake with it, up to
    * SHAKE rad, at a few uneven beats a second so it reads as buffeting, not a wobble.
+   * headset: the picture is a headset's, whose eyes look another way than this camera.
    */
-  function update(view: CameraView, dt: number, fov: Record<FovView, number>, crashed = false, turn: Look = AHEAD, shake = 0, landed = false) {
+  function update(view: CameraView, dt: number, fov: Record<FovView, number>, crashed = false, turn: Look = AHEAD, shake = 0, landed = false, headset = false) {
     shakeTime += dt;
     if (view !== 'chase') chasing = false;
     camera.layerMask = DEFAULT_LAYERS | (view === 'cockpit' ? COCKPIT_LAYER : EXTERIOR_LAYER);
@@ -262,7 +265,12 @@ export function createCameraRig(
     }
     if (view === 'cockpit') {
       mounted(aircraft.cockpit.eye, -(aircraft.cockpit.fpv?.tilt ?? 0), turn);
-      if (cockpit?.fpv && !landed && !crashed) { // landed, perhaps on a roof: what it stands on is near
+      if (cockpit?.fpv && (landed || crashed)) {
+        // What it stands on or leans on is near, perhaps a roof. A head turns to where this camera does not look: 1 cm.
+        let near = headset ? OWN_NEAR : FPV_NEAR;
+        while (near > OWN_NEAR && touches(near)) near *= FPV_NEAR_STEP;
+        camera.minZ = Math.max(near, OWN_NEAR);
+      } else if (cockpit?.fpv) {
         const { x, y, z } = camera.position;
         const near = Math.min(FPV_NEAR, FPV_NEAR_SHARE * (y - groundAt(x, z)));
         camera.minZ = near <= OWN_NEAR || touches(near) ? OWN_NEAR : near;
