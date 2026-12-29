@@ -20,7 +20,7 @@ import { defaultTutorialAircraft, defaultTutorialMap, isTutorialPlayable, TUTORI
 import { help } from '../../../scripts/help.ts';
 import { devServer, launch, root, withoutWorld } from './game.ts';
 import { geodata, geodataApi, geodataServer } from './geodata.ts';
-import { controlsCard, lostContext, dPad, FAILS_AS, failedFlight, bugReport, menuAgainFlat, menuAgainVr, vrQuestionLate, vrQuestionStarting, flightRecording, goggles, starts, modelEditor, secondThumb, settings, silentServer, guided, powerInputs, setup, trackBuilder } from './screens.ts';
+import { controlsCard, lostContext, lostContextVr, dPad, FAILS_AS, failedFlight, bugReport, menuAgainFlat, menuAgainVr, vrQuestionLate, vrQuestionStarting, flightRecording, goggles, starts, modelEditor, secondThumb, settings, silentServer, guided, powerInputs, setup, trackBuilder } from './screens.ts';
 
 help(import.meta.url);
 const { positionals, values: args } = parseArgs({
@@ -39,7 +39,7 @@ const LONGEST = process.env.CI ? 600_000 : 150_000;
 /** More steps than any lesson has: skipping that never ends is a fault. */
 const MOST_STEPS = 40;
 interface Run { name: string; kind: 'free' | 'mission' | 'race' | 'lesson' | 'screen' | 'tool'; menu: RegExp; flight: Profile['flight'] }
-const SCREENS = { 'screen lost context': lostContext, 'screen menu again': menuAgainFlat, 'screen menu again in VR': menuAgainVr, 'screen VR question': vrQuestionStarting, 'screen VR question too late': vrQuestionLate, 'screen settings': settings, 'screen controller setup': setup, 'screen guided calibration': guided, 'screen power inputs': powerInputs, 'screen d-pad': dPad, 'screen second thumb': secondThumb, 'screen controls card': controlsCard, 'screen failed flight': failedFlight, 'screen silent server': silentServer, 'screen flight recording': flightRecording, 'screen bug report': bugReport, 'screen goggles': goggles, 'screen starts': starts };
+const SCREENS = { 'screen lost context': lostContext, 'screen lost context in VR': lostContextVr, 'screen menu again': menuAgainFlat, 'screen menu again in VR': menuAgainVr, 'screen VR question': vrQuestionStarting, 'screen VR question too late': vrQuestionLate, 'screen settings': settings, 'screen controller setup': setup, 'screen guided calibration': guided, 'screen power inputs': powerInputs, 'screen d-pad': dPad, 'screen second thumb': secondThumb, 'screen controls card': controlsCard, 'screen failed flight': failedFlight, 'screen silent server': silentServer, 'screen flight recording': flightRecording, 'screen bug report': bugReport, 'screen goggles': goggles, 'screen starts': starts };
 /** The tools' pages: whose server, where, and what is done there. */
 const TOOLS = {
   'tool track builder': { of: 'builder', at: '', play: trackBuilder },
@@ -148,12 +148,15 @@ async function play(run: Run) {
   let leaving = false;
   page.on('request', (r) => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) leaving = true; });
   page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) leaving = false; });
-  page.on('pageerror', (err) => { if (!leaving) note(run, `page error: ${(err.stack ?? err.message).split('\n').slice(0, 3).join(' | ')}`); });
+  /** The emulated headset, whose session outlives the GPU there, asks the lost context for its colours. */
+  const emulatorLost = (text: string) => run.name === 'screen lost context in VR' && text.includes('iwer.js');
+  page.on('pageerror', (err) => { if (!leaving && !emulatorLost(err.stack ?? '')) note(run, `page error: ${(err.stack ?? err.message).split('\n').slice(0, 3).join(' | ')}`); });
   page.on('console', (m) => {
     if (leaving) return;
     if (run.name === 'screen failed flight' && m.text().includes(FAILS_AS)) return;
-    if (run.name === 'screen lost context' && /webgl_context_lost|CONTEXT_LOST_WEBGL|WebGL context (lost|successfully restored)/.test(m.text())) return; // told, as in the wild
-    if (run.name === 'screen menu again in VR' && m.text().includes('matching motion controller')) return; // the remotes' models are on the internet
+    if (run.name.startsWith('screen lost context') && /webgl_context_lost|CONTEXT_LOST_WEBGL|WebGL context (lost|successfully restored)/.test(m.text())) return; // told, as in the wild
+    if (emulatorLost(m.text())) return;
+    if (/^screen .* in VR$/.test(run.name) && m.text().includes('matching motion controller')) return; // the remotes' models are on the internet
     // The world's tiles are left out (withoutWorld), the graphics driver has its own remarks, and only one page at a time may fill the screen.
     if (['error', 'warning'].includes(m.type()) && !/404|Failed to load resource|GPU stall|GL Driver|JavaScript Warning: "(WebGL|WEBGL|Request for fullscreen was denied|.*bounce tracker)/.test(m.text())) note(run, `${m.type()}: ${m.text().slice(0, 260)}`);
   });

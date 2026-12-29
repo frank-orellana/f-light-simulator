@@ -968,7 +968,9 @@ export const vrQuestionLate = Object.assign((page: Page, note: Note) => vrQuesti
 /** The GPU taken away and given back (a phone that slept, a driver that restarted): in the menu, while a flight loads, twice in flight and once paused. */
 export const lostContext = Object.assign(async (page: Page, note: Note) => {
   const graphics = () => page.evaluate(() => (globalThis as unknown as { __graphics: () => Graphics }).__graphics());
-  const lose = () => page.evaluate(() => (globalThis as unknown as { __takeGraphics: (away: number) => void }).__takeGraphics(500));
+  const lose = (away = 500) => page.evaluate((ms) => (globalThis as unknown as { __takeGraphics: (away: number) => void }).__takeGraphics(ms), away);
+  const loud = () => page.evaluate(() => (globalThis as unknown as { __loud: () => number }).__loud());
+  const reload = page.locator('.graphics-error');
   const fly = page.locator('button.fly'), loading = page.locator('.race-loading');
   const drawn = async (when: string) => {
     await page.waitForTimeout(1000);
@@ -1005,6 +1007,18 @@ export const lostContext = Object.assign(async (page: Page, note: Note) => {
     await drawn(when);
     await goesOn(when);
   }
+  // Not given back for long: the engine is quiet, the player is told to reload, and no more once it is back.
+  const flying = await loud();
+  await lose(13_000);
+  await page.waitForTimeout(3000);
+  const still = await loud();
+  if (!(flying > 0.001) || still > flying / 20) note(`lost context: heard at ${flying} in flight, ${still} while it stands still`);
+  if (await reload.count()) note('lost context: told to reload after 3 s');
+  await reload.waitFor({ timeout: 9000 }).catch(() => note('lost context: not told to reload after 12 s'));
+  await page.waitForTimeout(3000);
+  await drawn('given back late');
+  if (await reload.count()) note('lost context: still told to reload once it is back');
+  await goesOn('given back late');
   await page.keyboard.press('Escape');
   await fly.first().waitFor();
   await page.waitForTimeout(700); // the turntable's too
@@ -1017,4 +1031,42 @@ export const lostContext = Object.assign(async (page: Page, note: Note) => {
   const after = await graphics();
   if (after.buffers > before.buffers * 1.1 || after.textures > before.textures * 1.1) note(`lost context: what was drawn is kept: ${JSON.stringify({ before, after })}`);
   if (after.buffers < before.buffers * 0.8 || after.textures < before.textures * 0.8) note(`lost context: not all is drawn again: ${JSON.stringify({ before, after })}`);
-}, { before: (page: Page) => page.addInitScript(countGraphics) });
+}, { before: async (page: Page) => { await page.addInitScript(countGraphics); await page.addInitScript(hearSound); } });
+
+/** How loud the page is now (rms of what goes to the speakers): __loud(). */
+function hearSound() {
+  const meters: AnalyserNode[] = [];
+  const connect = AudioNode.prototype.connect as (this: AudioNode, ...args: unknown[]) => unknown;
+  AudioNode.prototype.connect = function (this: AudioNode, ...args: unknown[]) {
+    if (args[0] instanceof AudioDestinationNode) {
+      const meter = this.context.createAnalyser();
+      meters.push(meter);
+      connect.call(this, meter);
+    }
+    return connect.apply(this, args);
+  } as typeof AudioNode.prototype.connect;
+  Object.assign(globalThis, { __loud: () => Math.max(0, ...meters.map((meter) => {
+    const wave = new Float32Array(meter.fftSize);
+    meter.getFloatTimeDomainData(wave);
+    return Math.sqrt(wave.reduce((sum, v) => sum + v * v, 0) / wave.length);
+  })) });
+}
+
+/** The GPU taken away in VR, by a headset that never says its session ended: the flight goes on, on the flat screen. */
+export const lostContextVr = Object.assign(async (page: Page, note: Note) => {
+  await page.locator('button.fly').first().click();
+  await page.locator('.race-loading').waitFor({ state: 'detached' });
+  await page.evaluate(() => {
+    const xr = (navigator as unknown as { xr: { requestSession(...args: unknown[]): Promise<{ end(): Promise<void> }> } }).xr, ask = xr.requestSession.bind(xr);
+    xr.requestSession = async (...args) => Object.assign(await ask(...args), { end: () => new Promise<void>(() => {}) });
+  });
+  await page.locator('.immersive').click();
+  await page.waitForTimeout(3500); // the session, and the remotes' models
+  if (await page.locator('.vr-enter').count()) note('lost context in VR: not in VR');
+  await page.evaluate(() => (globalThis as unknown as { __takeGraphics: (away: number) => void }).__takeGraphics(3000)); // longer than the headset is waited for
+  await page.waitForTimeout(6500);
+  const lost = () => page.evaluate(() => (globalThis as unknown as { __graphics: () => Graphics }).__graphics().lost);
+  for (const until = Date.now() + SLOW; await lost() && Date.now() < until;) await page.waitForTimeout(250);
+  if (await lost()) note('lost context in VR: the game never draws again');
+  await page.locator('.vr-enter').waitFor({ timeout: SLOW }).catch(() => note('lost context in VR: the game still takes itself to be in VR'));
+}, { before: (page: Page) => page.addInitScript(countGraphics), at: '?xr=1' });
