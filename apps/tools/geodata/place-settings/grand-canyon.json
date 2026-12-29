@@ -1,0 +1,29 @@
+{
+  "slug": "grand-canyon",
+  "kind": "nature",
+  "name": "Grand Canyon, South Rim",
+  "lat": 36.088,
+  "lon": -112.1,
+  "origin": { "lat": 36.088, "lon": -112.1, "elevation_m": 2400 },
+  "imagerySourceId": "us-az-naip-2019",
+  "sharpAreas": [
+    { "shape": "circle", "zoom": 18, "bundled": true, "points": [[1694, -3360], [1844, -3360]] },
+    { "shape": "circle", "zoom": 17, "bundled": true, "points": [[775, 1287], [875, 1287]] },
+    { "shape": "circle", "zoom": 18, "bundled": false, "points": [[1694, -3360], [2144, -3360]] },
+    { "shape": "circle", "zoom": 17, "bundled": false, "points": [[1694, -3000], [2894, -3000]] },
+    { "shape": "circle", "zoom": 17, "bundled": false, "points": [[775, 1287], [1225, 1287]] },
+    { "shape": "circle", "zoom": 17, "bundled": false, "points": [[-2640, 520], [-2240, 520]] },
+    { "shape": "circle", "zoom": 16, "bundled": false, "points": [[-600, -600], [3600, -600]] },
+    { "shape": "circle", "zoom": 15, "bundled": false, "points": [[0, 0], [7500, 0]] }
+  ],
+  "featureAreas": {
+    "treeless": [
+      { "centre": [1694, -3360], "heading_deg": 15, "along": [-20, 90], "across": [-14, 14] }
+    ]
+  },
+  "sunHour": 11,
+  "spots": {
+    "rcAirplane": { "start": [1694, -3360], "heading_deg": 15, "pilot": [1686, -3361] },
+    "airplane": { "start": [1300, -4300], "heading_deg": 10 }
+  }
+}

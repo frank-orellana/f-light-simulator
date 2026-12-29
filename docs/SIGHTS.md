@@ -193,6 +193,40 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm build-place n
   of the Capitol, 6.9 → 6.6 at the White House, the same at the WWII Memorial (6.0) and from the air (5.7). On phones: PERFORMANCE.md, "National Mall".
 - **Open:** the paths. The photo shows the works at the Lincoln Memorial of 2025.
 
+## The Grand Canyon
+
+Built 2026-12-29, not published: `pnpm build-place grand-canyon`, settings in `place-settings/grand-canyon.json`; pictures by `pnpm shot`,
+scenes `canyonRim`, `canyonFromAir`, `canyonRiver` and `canyonFlight` of `pnpm bench`, with `--map grand-canyon`. Heights and photo only.
+
+- **Area:** 14.3 km square, its middle on the Tonto platform between rim and river (36.088, -112.100), so that all of it is worth flying over: the South Rim from
+  Hopi Point to Yaki Point, both rim trails, Plateau Point, the river from both sides of Phantom Ranch, and O'Neill Butte, Zoroaster, Cheops and Isis.
+- **Start:** Yaki Point, on open ground that stays level within 0.3 m for 15 m and then falls away over the rim, with O'Neill Butte straight ahead. Mather Point
+  was tried first: its flat top hides the canyon from a pilot's eye height, and trees stand close. Other starts: Boat Beach on the river, Plateau Point 390 m above it, and
+  in the air over the rim for full-size airplanes (no runway).
+- **The origin's height is 2,400 m,** not the ground's at the origin (about 1,000): the distant mountains are looked for, and fade, from the origin's height, so
+  from down there the North Rim hung in the air as an upside-down strip (TERRAIN.md, "Distant mountains"). At 2,218 m, the start's, a hairline was left. The game's height readout still starts at 0.
+- **Heights** (US 10 m grid), ours against published ones; no false pits:
+
+  | Place | Ours | Published |
+  |---|---|---|
+  | Phantom Ranch | 776 m | 776 m |
+  | Cheops Pyramid | 5,401 ft | 5,401 ft |
+  | O'Neill Butte | 6,069 ft | 6,071 ft |
+  | Zoroaster Temple | 7,115 ft | 7,123 ft |
+  | Isis Temple | 6,973 ft (grid 6,997) | 7,006 ft |
+  | Bright Angel trailhead | 2,084 m, 2,091 within 100 m | 2,093 m |
+  | South Kaibab trailhead | 2,195 m, 2,205 within 100 m | 2,213 m |
+
+  Published: the [National Park Service](https://www.nps.gov/grca/planyourvisit/trail-distances.htm) for trailheads and ranch, Wikipedia for the tops. A top is the highest within 100 m.
+- **Photo:** NAIP of 2019, the only year without black shadows on the walls ("Choosing a photo's year"). It is at its best from the air and at the river; close to a wall it runs down in streaks,
+  and the walls that look north are dark (todo/maps.md).
+- **Trees:** the land cover's, dense on the rim, cottonwoods at Boat Beach; none on the strip in front of the start (`featureAreas.treeless`). **Water:** the USGS's river outline.
+- **Sun:** at eleven, near the hour of the photo.
+- **Cost:** 3.1 MB packaged, 22 files. Ground of 682,000 triangles (the Mall: 246,000): rough ground cannot be simplified. Keep packaged photos of zoom 17 and more small in such a place, as each gets
+  ground 4 m apart and a ring of 8 m: with four of up to 1.2 km it was 1,459,000 triangles and 12 MB and looked the same, the heights being 10 m apart. The wider sharp photos are streamed.
+  On the game's readout at the start: 837,000 triangles in 109 draws on Medium, 552,000 in 52 on Low (Lake Tahoe, Medium: 330,000 in 114). Not yet measured on devices.
+- **Not included:** the airport, KGCN, is 15 km south of the middle, outside the square: it would be a map of its own, or this one moved off the river.
+
 ## Choosing a photo's year
 
 Our national source for the US (`us-naip`, the USGS basemap) shows one flight, whichever is newest there. In steep country the hour of that flight
