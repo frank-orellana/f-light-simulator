@@ -9,6 +9,7 @@ import { SHIPPED_DB } from '@f-light/core/controllers/shipped';
 import { systemFromUserAgent } from '@f-light/core/controllers/system';
 import type { StickMode } from '@f-light/core/input';
 import type { PadSeen } from '@f-light/core/controllers/match';
+import { API } from '../platform/api';
 
 /** Where the game runs, coarse: browser family and major version, OS, platform. */
 export const system = systemFromUserAgent(navigator.userAgent, false, navigator.maxTouchPoints);
@@ -19,7 +20,6 @@ export const knownDb = shallowRef<ControllerDb>(SHIPPED_DB);
 // Under pnpm dev, the local server's shipped models replace the same built-in ones, so a mapping
 // shipped on the controller manager is tried at once, before `pnpm controllers:export`. A model
 // this server never shipped (another copy did) keeps its built-in setup.
-const API = import.meta.env.VITE_API_URL;
 if (import.meta.env.DEV && API && !navigator.webdriver) {
   // Never the browser's copy: a mapping just changed in the controllers app shows on reload.
   fetch(`${API}/v1/controllers/shipped`, { cache: 'no-store' })
