@@ -1,0 +1,9 @@
+{
+  "kinds": {
+    "round": { "model": "mapleTree" },
+    "tall": { "model": "birchTree" },
+    "spread": { "model": "spreadingOak" },
+    "spruce": { "model": "cedarTree" },
+    "bush": { "model": "forestBush" }
+  }
+}

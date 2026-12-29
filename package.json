@@ -51,6 +51,7 @@
     "controllers:sdl-names": "node scripts/import-sdl-names.ts",
     "models": "pnpm --filter asset-pipeline models",
     "trees": "pnpm --filter asset-pipeline trees",
+    "tree-set": "pnpm --filter asset-pipeline tree-set",
     "measure-trees": "pnpm --filter geodata measure-trees",
     "ground": "pnpm --filter asset-pipeline ground",
     "knip": "knip",

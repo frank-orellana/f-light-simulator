@@ -10,11 +10,12 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp, { type OverlayOptions, type Sharp } from 'sharp';
 import { help } from '../../../../scripts/help.ts';
-import { add, cross, normalize, scale, sub, type Vec3 } from '../../../../packages/core/src/math.ts';
+import { add, normalize, scale, sub, type Vec3 } from '../../../../packages/core/src/math.ts';
 import { modelToJson } from '../../../../packages/core/src/model/modelJson.ts';
 import { MODEL_VERSION, parseModel, type ModelMaterial, type ModelPart } from '../../../../packages/core/src/model/model.ts';
 import { treeSolids, type TreeKind } from '../../../../packages/core/src/trees.ts';
 import { addSurface, listSurfaces, saveModel, type ModelDirs } from '../../race-track-builder/modelFiles.ts';
+import { glb, limbs, pieces, woodNormals, type Mesh } from './treeMesh.ts';
 import { GLB_DIR, IMPORTED_DIR, SURFACES_DIR } from './modelFiles.ts';
 
 const root = join(import.meta.dirname, '../../../..'), REVIEW = join(root, '../data/trees/review'), PHOTOS = join(import.meta.dirname, 'textures'), GAME = join(root, 'apps/web/public/trees');
@@ -49,8 +50,6 @@ const TREES: Record<string, Tree> = {
   forestBush: { spanish: 'Arbusto de bosque', height: 2.2, from: { game: 'bush' }, leaves: 'leafClumps', colour: '#6a8c3e', crown: 'ball' },
 };
 
-/** A mesh in glTF's axes (y up, x to our left), the tree's foot at the origin. */
-interface Mesh { at: Vec3[]; uv: [number, number][]; index: number[] }
 /** A leaf card: its middle, and from there to its right side and its top. Its part of the picture: left, top, right, bottom. */
 interface Card { at: Vec3; right: Vec3; up: Vec3; crop: [number, number, number, number] }
 
@@ -66,7 +65,7 @@ async function cutout(picture: Sharp): Promise<Uint8Array> {
   return sharp(data, { raw: info }).png({ palette: true, quality: 90, effort: 10 }).toBuffer();
 }
 
-/** A spray of oak leaves from the leaf photos, as tree-review/bakeSet.mjs makes it: shoots fanning up from the foot. */
+/** A spray of oak leaves from the leaf photos: shoots fanning up from the foot. */
 async function oakSpray(): Promise<Sharp> {
   const cover = await sharp(join(PHOTOS, 'LeafSet016_Opacity.jpg')).extractChannel(0).toBuffer();
   const sheet = await sharp(join(PHOTOS, 'LeafSet016_Color.jpg')).joinChannel(cover).png().toBuffer(), { width, height } = await sharp(sheet).metadata();
@@ -103,37 +102,6 @@ const pictureFile = (id: string) => listSurfaces(SURFACES_DIR).find((f) => f.sta
 
 // Shapes -----------------------------------------------------------------------------------------
 
-/** Triangles joined by corners in the same place, each such piece with its surface, the largest first. */
-function pieces({ at, index }: Mesh): { triangles: number[]; area: number }[] {
-  const parent = at.map((_, i) => i), first = new Map<string, number>(), out = new Map<number, { triangles: number[]; area: number }>();
-  const top = (i: number) => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
-  at.forEach((p, i) => {
-    const key = p.map((v) => v.toFixed(5)).join();
-    if (first.has(key)) parent[i] = top(first.get(key)!); else first.set(key, i);
-  });
-  for (let t = 0; t < index.length; t += 3) for (const k of [1, 2]) parent[top(index[t + k])] = top(index[t]);
-  for (let t = 0; t < index.length; t += 3) {
-    const id = top(index[t]), piece = out.get(id) ?? { triangles: [], area: 0 }, [a, b, c] = [0, 1, 2].map((k) => at[index[t + k]]);
-    piece.triangles.push(t);
-    piece.area += Math.hypot(...cross(sub(b, a), sub(c, a))) / 2;
-    out.set(id, piece);
-  }
-  return [...out.values()].sort((a, b) => b.area - a.area);
-}
-
-/** The largest limbs that `most` triangles are enough for. */
-function limbs(wood: Mesh, most: number): Mesh {
-  const index: number[] = [], out: Mesh = { at: [], uv: [], index }, moved = new Map<number, number>();
-  for (const { triangles } of pieces(wood)) {
-    if (index.length / 3 + triangles.length > most) continue;
-    for (const t of triangles) for (const i of wood.index.slice(t, t + 3)) {
-      if (!moved.has(i)) { moved.set(i, out.at.length); out.at.push(wood.at[i]); out.uv.push(wood.uv[i]); }
-      index.push(moved.get(i)!);
-    }
-  }
-  return out;
-}
-
 /** Cards spread over the crown: `count` of them, larger where there are fewer. */
 function fewer(cards: readonly Card[], count: number): Card[] {
   if (cards.length <= count) return [...cards];
@@ -146,16 +114,6 @@ const cardsMesh = (cards: readonly Card[]): Mesh => ({
   uv: cards.flatMap(({ crop: [left, top, right, bottom] }): [number, number][] => [[left, bottom], [right, bottom], [right, top], [left, top]]),
   index: cards.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map((k) => i * 4 + k)),
 });
-
-/** Round limbs: each corner faces as the triangles round it do. */
-function woodNormals({ at, index }: Mesh): Vec3[] {
-  const sums = new Map<string, Vec3>(), key = (p: Vec3) => p.map((v) => v.toFixed(5)).join();
-  for (let t = 0; t < index.length; t += 3) {
-    const [a, b, c] = [0, 1, 2].map((k) => at[index[t + k]]), n = cross(sub(b, a), sub(c, a));
-    for (const p of [a, b, c]) sums.set(key(p), add(sums.get(key(p)) ?? [0, 0, 0], n));
-  }
-  return at.map((p) => { const n = sums.get(key(p)); return n && Math.hypot(...n) > 0 ? normalize(n) : [0, 1, 0]; });
-}
 
 /** Leaves face out of the crown and a little up, so that it is lit as one round thing and not as many cards. */
 function leafNormals({ at }: Mesh): Vec3[] {
@@ -234,34 +192,6 @@ function gameTree(kind: TreeKind, each: number): { wood: Mesh; cards: Card[]; tr
     });
   });
   return { wood, cards, trunk: trunk.map((w) => w.map((n) => n / height)) };
-}
-
-// Files ------------------------------------------------------------------------------------------
-
-/** A .glb of these meshes, a node each. */
-function glb(meshes: Record<string, Mesh & { normals: Vec3[] }>): Uint8Array {
-  const chunks: Buffer[] = [], accessors: object[] = [], bufferViews: object[] = [];
-  let length = 0;
-  const put = (type: string, numbers: number[], count: number, limits: object = {}) => {
-    const data = Buffer.from(type === 'SCALAR' ? Uint32Array.from(numbers).buffer : Float32Array.from(numbers).buffer);
-    bufferViews.push({ buffer: 0, byteOffset: length, byteLength: data.length });
-    accessors.push({ bufferView: bufferViews.length - 1, componentType: type === 'SCALAR' ? 5125 : 5126, count, type, ...limits });
-    chunks.push(data);
-    length += data.length;
-    return accessors.length - 1;
-  };
-  const list = Object.entries(meshes).map(([name, { at, uv, normals, index }]) => {
-    const [min, max] = [Math.min, Math.max].map((f) => [0, 1, 2].map((k) => at.reduce((v, p) => f(v, Math.fround(p[k])), Math.fround(at[0][k]))));
-    return { name, primitives: [{ attributes: { POSITION: put('VEC3', at.flat(), at.length, { min, max }), NORMAL: put('VEC3', normals.flat(), at.length), TEXCOORD_0: put('VEC2', uv.flat(), at.length) }, indices: put('SCALAR', index, index.length) }] };
-  });
-  const text = JSON.stringify({
-    asset: { version: '2.0', generator: 'f-light forest-trees' }, scene: 0, scenes: [{ nodes: list.map((_, i) => i) }], nodes: list.map(({ name }, mesh) => ({ name, mesh })), meshes: list,
-    accessors, bufferViews, buffers: [{ byteLength: length }],
-  });
-  const json = Buffer.from(text.padEnd(Math.ceil(text.length / 4) * 4)), head = Buffer.alloc(20), middle = Buffer.alloc(8);
-  [0x46546c67, 2, 28 + json.length + length, json.length, 0x4e4f534a].forEach((n, i) => head.writeUInt32LE(n, i * 4));
-  [length, 0x004e4942].forEach((n, i) => middle.writeUInt32LE(n, i * 4));
-  return Buffer.concat([head, json, middle, ...chunks]);
 }
 
 const round = (v: number) => Number(v.toFixed(3)) + 0;

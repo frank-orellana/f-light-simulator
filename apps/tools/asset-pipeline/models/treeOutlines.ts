@@ -1,6 +1,7 @@
 // The eight-sided outline of what each of the trees' billboards and impostors shows, added to their trees.json as
 // `outlines`. Only that is drawn: of a whole quad's pixels two in three were empty, and trees overlap many
-// deep. Not the leaf clusters' sprigs: tried, and their triangles cost more than the empty pixels. Run by trees.ts and tree-review/bakeSet.mjs, or by itself after changing the pictures:
+// deep. Not the leaf clusters' sprigs: tried, and their triangles cost more than the empty pixels. Run by trees.ts
+// and treeSet.ts, or by itself after changing the pictures:
 //
 //   node apps/tools/asset-pipeline/models/treeOutlines.ts [folder]
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -10,7 +11,7 @@ import sharp from 'sharp';
 /** A picture's cover, 0 to 255, its rows from the bottom up. */
 export interface Cover { width: number; height: number; at(x: number, y: number): number }
 
-/** A picture's alpha, any PNG sharp reads (Blender's and bakeSet.mjs's are 8-bit RGBA). */
+/** A picture's alpha, any PNG sharp reads (Blender's and treeSet.ts's are 8-bit RGBA). */
 export async function readCover(png: Buffer): Promise<Cover> {
   const { data, info } = await sharp(png).ensureAlpha().extractChannel('alpha').raw({ depth: 'uchar' }).toBuffer({ resolveWithObject: true });
   const { width, height } = info;
