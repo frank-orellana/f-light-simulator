@@ -46,7 +46,7 @@ import { TREE_KINDS, treeLook, treeRandom, treeShape, type TreeKind, type TreeSp
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { coverByAlpha, defineSoft, softEdges } from './softEdges';
-import { GAME_TREES, treeFolder, treeSet, treesNear } from '../dev/treeSet';
+import { GAME_TREES, OLD_TREES, treeFolder, treeMargin, treeReach, treeSet, treesNear } from '../dev/treeSet';
 import { nearestTrees, type DrawnTree, type NearestTrees } from './nearestTrees';
 import { closeUp, tiled, type CloseUp } from './tiles';
 import { inSlices } from './slices';
@@ -249,7 +249,7 @@ function treeGeometry(info: TreesInfo, container: AssetContainer) {
 
 /** Load only the levels the planter draws. The tree viewer uses all levels. */
 export async function loadTrees(scene: Scene, scenery: SceneryDetail = 'high'): Promise<Trees> {
-  const { near, core, nearest } = levelsOf(scenery), folder = treeFolder();
+  const { near: end, core, nearest } = levelsOf(scenery), folder = treeFolder(), near = end || (treeSet() === OLD_TREES && nearest);
   const [info, container] = await Promise.all([
     fetch(`${folder}/trees.json`).then((r) => r.json() as Promise<TreesInfo>),
     near ? LoadAssetContainerAsync('trees/trees.glb', scene) : undefined,
@@ -797,7 +797,9 @@ const LEVELS: Record<SceneryDetail, { near: number; billboards: number; quads: n
   ultra: { near: 300, billboards: 1200, quads: 6, core: true, fine: true },
 };
 /** How many of the nearest trees are models, in a set that has them (nearestTrees.ts). */
-const NEAREST: Record<SceneryDetail, number> = { low: 8, medium: 12, high: 16, ultra: 24 };
+const NEAREST: Record<SceneryDetail, number> = { low: 16, medium: 32, high: 64, ultra: 120 };
+/** Past this from the camera or the aircraft no tree is a model, m; nor where the billboards give way to impostors, which it does not hide. */
+const NEAREST_REACH = 300;
 /** A set to compare (dev/treeSet.ts) has models for the nearest few only, and a roof, with which 3 billboards look like 6. */
 const levelsOf = (scenery: SceneryDetail) => ({ ...LEVELS[scenery], nearest: 0, ...(treeSet() !== GAME_TREES && { near: 0, quads: 3, core: false, nearest: treesNear() ?? NEAREST[scenery] }) });
 const BAND = 0.15;
@@ -1093,7 +1095,8 @@ function planter(
   if (end0) for (const m of materials(nearMeshes)) fadeWithDistance(m, end0 * (1 - BAND), end0);
   fadeWithDistance(meshes.merged.material!, end1 * (1 - BAND), end1, ...end0 ? [end0 * (1 - BAND), end0] : []);
   fadeWithDistance(meshes.impostor.material!, reach * (1 - BAND), reach, end1 * (1 - BAND), end1, true);
-  const nearest = trees.models && nearestTrees(modelMeshes(scene, trees, trees.models, fine), count, meshes.merged.material!, all, treeAt);
+  const nearModel = trees.models ? modelMeshes(scene, trees, trees.models, fine) : !end0 && count && trees.near ? meshes.trunks.map((t, k) => [t, meshes.clusters[k]]) : undefined;
+  const nearest = nearModel && nearestTrees(nearModel, count, meshes.merged.material!, all, treeAt, Math.min(treeReach() ?? NEAREST_REACH, end1 * (1 - BAND)), treeMargin());
   // Per level, per kind: the meshes of its trees.
   const close = end0 ? closeUp(meshes.trunks.map((t, k) => [t, meshes.clusters[k], ...core ? [meshes.cores[k]] : []]), end0, SIDES[0], 'tint') : undefined;
   const levels: { sources: Mesh[][]; end: number; side: number }[] = [

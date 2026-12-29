@@ -4,6 +4,9 @@
 // one another, and halved a slow phone's frame rate; the nearest dozen cost the same in a wood as
 // in a field. A picture beside the camera also fills the screen with several layers of it, so each
 // one a model replaces is saved.
+// In view first: a tree out of the camera's view counts as farther away the farther out of it (Sight: the picture's own shape, so not the ground under it), so most
+// of the models are ahead and reach farther there, and the closest ones all round stay models. The shader
+// measures the same way as the search, so a tree gives way as gradually when the camera turns as when it moves.
 // The hand-over: over a few metres a tree's model gives way to its picture, dot by dot (the dither of
 // distanceFade.ts). Those metres lie in the widest gap between one tree's distance and the next one's, among
 // the last third of the nearest, so with the camera still no tree is half and half: from the air, where all
@@ -11,20 +14,50 @@
 // no tree pops; they are never past the first tree that is not among the nearest, which has no model.
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
+import { Camera } from '@babylonjs/core/Cameras/camera';
 import type { Material } from '@babylonjs/core/Materials/material';
-import type { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Vector3, type Matrix } from '@babylonjs/core/Maths/math.vector';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { BAYER } from './distanceFade';
 
-/** Past this from the camera or the aircraft no tree is a model, however few there are, m. */
-const REACH = 80;
 /** The share of the nearest that are models wherever the widest gap is. */
-const SURE = 2 / 3;
+const SURE = 0.85;
 /** The hand-over is at most this wide, m, and follows its gap at this pace, s. */
 const BAND = 4, FOLLOW = 0.25;
 /** The aircraft's share of the models: seen from the ground, it may fly by trees far from the camera. */
 const AIRCRAFT = 0.25;
+/** The aircraft has its whole share from this far from the camera, m: beside it, the camera's trees are its trees too. */
+const APART = 80;
+/** A tree counts as this many metres farther for each metre it is out of view. */
+const OUTSIDE = 6;
+/** A tree is taken as a ball this wide from its middle, standing on the ground, m: in view while any of it is. */
+const BALL = 8;
+/** The view is taken this much wider on each side, for turning, and never wider than WIDEST; in VR, as wide as a headset's. All from its middle, rad. */
+const WIDER = 0.17, WIDEST = 1.4, HEADSET = 1.05;
 const CELL = 16;
+
+/** What a camera sees: which way is ahead of it and up (3 numbers each, length 1), then the cosine and sine of the angle from its middle to its sides, and to its top and bottom. */
+export type Sight = Float32Array;
+export const newSight = (): Sight => Float32Array.of(0, 0, 1, 0, 1, 0, 0, 1, 0, 1);
+
+const AHEAD = Vector3.Forward(), UP = Vector3.Up(), way = new Vector3();
+/** What a camera sees, the shape of its picture, and wider by as much on every side, rad. */
+export function sightOf(camera: Camera, sight: Sight, wider = WIDER) {
+  camera.getDirectionToRef(AHEAD, way);
+  way.normalize().toArray(sight, 0);
+  camera.getDirectionToRef(UP, way);
+  way.normalize().toArray(sight, 3);
+  const aspect = camera.getEngine().getAspectRatio(camera), side = Math.tan(camera.fov / 2), vr = camera.rigCameras.length > 0;
+  const up = camera.fovMode === Camera.FOVMODE_HORIZONTAL_FIXED ? side / aspect : side;
+  const across = Math.min((vr ? HEADSET : Math.atan(up * aspect)) + wider, WIDEST), high = Math.min((vr ? HEADSET : Math.atan(up)) + wider, WIDEST);
+  sight[6] = Math.cos(across);
+  sight[7] = Math.sin(across);
+  sight[8] = Math.cos(high);
+  sight[9] = Math.sin(high);
+  return sight;
+}
+
+const NONE = newSight();
 
 /** Finds the few places nearest a point, with no memory of its own made at each search. */
 export class NearestPlaces {
@@ -71,9 +104,12 @@ export class NearestPlaces {
     for (let i = 0; i < count; i++) this.order[next[cellOf(i)]++] = i;
   }
 
-  /** The nearest `most` to a point within reach, in `found`: how many. */
-  search(x: number, y: number, z: number, most: number, reach: number) {
-    const { found, far, cell } = this, column = Math.floor((x - this.x0) / cell), row = Math.floor((z - this.z0) / cell);
+  /** The nearest `most` to a point within reach, in `found`: how many. sight: those out of it count as farther (as nearestFar in the shader). */
+  search(x: number, y: number, z: number, most: number, reach: number, sight?: Sight) {
+    const { found, far, cell } = this;
+    // Its numbers by name, the way to its side among them: asked for each tree near.
+    const [ax, ay, az, ux, uy, uz, cosAcross, sinAcross, cosHigh, sinHigh] = sight ?? NONE, sx = uy * az - uz * ay, sy = uz * ax - ux * az, sz = ux * ay - uy * ax;
+    const column = Math.floor((x - this.x0) / cell), row = Math.floor((z - this.z0) / cell);
     let count = 0;
     for (let ring = 0; (ring - 1) * cell < reach; ring++) {
       // Rings of cells round the point's own: nothing in this one is nearer than the rings inside it are wide.
@@ -86,7 +122,14 @@ export class NearestPlaces {
           const at = r * this.across + c;
           for (let i = this.starts[at]; i < this.starts[at + 1]; i++) {
             const id = this.order[i], dx = this.places[3 * id] - x, dy = this.places[3 * id + 1] - y, dz = this.places[3 * id + 2] - z;
-            const d = dx * dx + dy * dy + dz * dz;
+            let d = dx * dx + dy * dy + dz * dz;
+            if (sight && d < reach * reach) {
+              const middle = dy + BALL, along = dx * ax + middle * ay + dz * az;
+              const across = Math.abs(dx * sx + middle * sy + dz * sz) * cosAcross - along * sinAcross;
+              const high = Math.abs(dx * ux + middle * uy + dz * uz) * cosHigh - along * sinHigh;
+              const out = Math.max(across, high) - BALL;
+              if (out > 0) d = (Math.sqrt(d) + OUTSIDE * out) ** 2;
+            }
             if (d >= reach * reach || count > most && d >= far[most]) continue;
             let k = count > most ? most : count++;
             for (; k > 0 && far[k - 1] > d; k--) { far[k] = far[k - 1]; found[k] = found[k - 1]; }
@@ -117,7 +160,7 @@ class NearestFade extends MaterialPluginBase {
 
   /**
    * spheres: where the models are, about the camera and about the aircraft: x, y, z and how far out (0: none), m; then
-   * how far out each one's hand-over to the pictures starts.
+   * how far out each one's hand-over to the pictures starts; then the camera's Sight.
    */
   constructor(material: Material, spheres: Float32Array, models: boolean) {
     super(material, 'NearestFade', 211, { NEAREST_FADE: false, NEAREST_MODELS: false }); // before the leaves' short program, which ends the shader
@@ -135,10 +178,13 @@ class NearestFade extends MaterialPluginBase {
     const declarations = `#ifdef NEAREST_FADE
 uniform vec4 nearestEye;
 uniform vec4 nearestAircraft;
-uniform vec2 nearestStarts;
+uniform vec4 nearestStarts;
+uniform vec4 nearestView;
+uniform vec3 nearestAhead;
+uniform vec3 nearestUp;
 #endif`;
     return {
-      ubo: [{ name: 'nearestEye', size: 4, type: 'vec4' }, { name: 'nearestAircraft', size: 4, type: 'vec4' }, { name: 'nearestStarts', size: 2, type: 'vec2' }],
+      ubo: [{ name: 'nearestEye', size: 4, type: 'vec4' }, { name: 'nearestAircraft', size: 4, type: 'vec4' }, { name: 'nearestStarts', size: 4, type: 'vec4' }, { name: 'nearestView', size: 4, type: 'vec4' }, { name: 'nearestAhead', size: 3, type: 'vec3' }, { name: 'nearestUp', size: 3, type: 'vec3' }],
       vertex: declarations,
       fragment: declarations,
     };
@@ -147,7 +193,10 @@ uniform vec2 nearestStarts;
     const s = this.spheres, o = this._material.getScene().floatingOriginOffset; // as the shader's positions
     ubo.updateFloat4('nearestEye', s[0] - o.x, s[1] - o.y, s[2] - o.z, s[3]);
     ubo.updateFloat4('nearestAircraft', s[4] - o.x, s[5] - o.y, s[6] - o.z, s[7]);
-    ubo.updateFloat2('nearestStarts', s[8], s[9]);
+    ubo.updateFloat4('nearestStarts', s[8], s[9], 0, 0);
+    ubo.updateFloat3('nearestAhead', s[10], s[11], s[12]);
+    ubo.updateFloat3('nearestUp', s[13], s[14], s[15]);
+    ubo.updateFloat4('nearestView', s[16], s[17], s[18], s[19]);
   }
   override getCustomCode(shaderType: string): Record<string, string> {
     if (shaderType !== 'fragment') {
@@ -155,14 +204,23 @@ uniform vec2 nearestStarts;
         CUSTOM_VERTEX_DEFINITIONS: `
 #ifdef NEAREST_FADE
 varying float vNearest;
-float nearestIn(vec4 sphere, float start, vec3 foot) {
-  return sphere.w > 0.0 ? clamp((sphere.w - distance(foot, sphere.xyz)) / (sphere.w - start), 0.0, 1.0) : 0.0;
+float nearestIn(vec4 sphere, float start, float far) {
+  return sphere.w > 0.0 ? clamp((sphere.w - far) / (sphere.w - start), 0.0, 1.0) : 0.0;
+}
+// How far a tree counts as from the camera: farther out of its view (NearestPlaces.search).
+float nearestFar(vec3 to) {
+  vec3 middle = to + vec3(0.0, ${BALL.toFixed(1)}, 0.0);
+  float along = dot(middle, nearestAhead);
+  float across = abs(dot(middle, cross(nearestUp, nearestAhead))) * nearestView.x - along * nearestView.y;
+  float high = abs(dot(middle, nearestUp)) * nearestView.z - along * nearestView.w;
+  return length(to) + ${OUTSIDE.toFixed(1)} * max(max(across, high) - ${BALL.toFixed(1)}, 0.0);
 }
 #endif`,
         // The same all over a tree. All of its corners at one point: nothing is drawn.
         CUSTOM_VERTEX_MAIN_END: `
 #ifdef NEAREST_FADE
-  vNearest = max(nearestIn(nearestEye, nearestStarts.x, finalWorld[3].xyz), nearestIn(nearestAircraft, nearestStarts.y, finalWorld[3].xyz));
+  vNearest = max(nearestIn(nearestEye, nearestStarts.x, nearestFar(finalWorld[3].xyz - nearestEye.xyz)),
+    nearestIn(nearestAircraft, nearestStarts.y, distance(finalWorld[3].xyz, nearestAircraft.xyz)));
 #ifdef NEAREST_MODELS
   if (vNearest <= 0.0) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
 #else
@@ -201,7 +259,7 @@ export interface NearestTrees {
   add(matrix: Matrix): void;
   build(): void;
   /** Every frame: the models to where the camera and the aircraft are now. */
-  update(eye: Vector3, aircraft: Vector3): void;
+  update(eye: Vector3, aircraft: Vector3, camera: Camera): void;
   /** Shows look i of the tints. */
   show(look: number): void;
   showAll(shown: boolean): void;
@@ -214,8 +272,8 @@ export interface NearestTrees {
  * treeAt: one of them, by its place in the order they are added. Only where each stands is kept, and the rest
  * asked for again as it comes near: kept, it was 23 MB in a map of 195,000 trees.
  */
-export function nearestTrees(models: Mesh[][], count: number, pictures: Material, all: number, treeAt: (i: number) => DrawnTree): NearestTrees {
-  const spheres = new Float32Array(10), forAircraft = Math.round(count * AIRCRAFT), forEye = count - forAircraft;
+export function nearestTrees(models: Mesh[][], count: number, pictures: Material, all: number, treeAt: (i: number) => DrawnTree, reach: number, wider = WIDER): NearestTrees {
+  const spheres = new Float32Array(20), sight: Sight = spheres.subarray(10);
   const materials = [...new Set(models.flat().map((m) => m.material!))];
   for (const m of materials) new NearestFade(m, spheres, true);
   new NearestFade(pictures, spheres, false);
@@ -238,8 +296,8 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
     return { meshes, matrix, tint, count: 0 };
   });
   /** The nearest to a point join `now`, and its sphere holds them. follow: how much of the way its hand-over goes to where it should be. */
-  function gather(p: Vector3, most: number, sphere: number, follow: number) {
-    const n = most ? places!.search(p.x, p.y, p.z, most, REACH) : 0, old = drawn;
+  function gather(p: Vector3, most: number, sphere: number, follow: number, sight?: Sight) {
+    const n = most ? places!.search(p.x, p.y, p.z, most, reach, sight) : 0, old = drawn;
     spheres[sphere] = p.x;
     spheres[sphere + 1] = p.y;
     spheres[sphere + 2] = p.z;
@@ -289,13 +347,15 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
       for (let k = 12; k < 15; k++) feet[added++] = m[k];
     },
     build() { places = new NearestPlaces(feet, count); },
-    update(eye, aircraft) {
+    update(eye, aircraft, camera) {
       if (!places) return;
       const were = drawn;
       drawn = 0;
       if (shown) {
         const follow = 1 - Math.exp(-pictures.getScene().getEngine().getDeltaTime() / 1000 / FOLLOW);
-        gather(eye, forEye, 0, follow);
+        const forAircraft = Math.round(count * AIRCRAFT * Math.min(Vector3.Distance(eye, aircraft) / APART, 1));
+        sightOf(camera, sight, wider);
+        gather(eye, count - forAircraft, 0, follow, sight);
         gather(aircraft, forAircraft, 4, follow);
       } else spheres[3] = spheres[7] = 0;
       changed ||= drawn !== were;

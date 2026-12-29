@@ -10,6 +10,7 @@ import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import type { Camera } from '@babylonjs/core/Cameras/camera';
 import type { Scene } from '@babylonjs/core/scene';
 import { cityOf, cityZones } from '@f-light/core/cityModels';
 import {
@@ -327,7 +328,7 @@ export interface Field {
    * checks cost more than drawing what is in reach); worked out again once either has moved
    * MOVED.
    */
-  update(eye: Vector3, aircraft: Vector3): void;
+  update(eye: Vector3, aircraft: Vector3, camera: Camera): void;
   /** Shows or hides every tree (developers' readout, treeStats.ts). */
   showTrees(shown: boolean): void;
   /** Shows or hides buildings, houses, and hangars (dev preview). */
@@ -622,8 +623,8 @@ export function buildField(
     trees,
     get version() { return version; },
     tileBeyond: (mesh, x, z, reach) => (isTree.has(mesh) || isHouse.has(mesh) || !!streets?.meshes.has(mesh as Mesh)) && levelDistance(mesh, x, z) > reach,
-    update(eye, aircraft) {
-      nearest?.update(eye, aircraft);
+    update(eye, aircraft, camera) {
+      nearest?.update(eye, aircraft, camera);
       const moved = Vector3.DistanceSquared(eye, lastEye) >= MOVED ** 2 || Vector3.DistanceSquared(aircraft, lastAircraft) >= MOVED ** 2;
       if (moved) streets?.look(eye, MOVED);
       streets?.build();
