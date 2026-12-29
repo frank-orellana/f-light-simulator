@@ -471,8 +471,8 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     let y = pad + 110;
     ctx.fillStyle = TONES[l.head.tone];
     ctx.font = '700 54px system-ui, sans-serif';
-    if (l.banner) y -= 40; // no words here: the remotes right under the title
-    else for (const text of wrap(ctx, l.head.text, width).slice(0, l.remotes ? 2 : 3)) {
+    // With a banner no words here: the remotes under the title, clear of their arrows.
+    if (!l.banner) for (const text of wrap(ctx, l.head.text, width).slice(0, l.remotes ? 2 : 3)) {
       y += 62;
       ctx.fillText(text, pad, y);
     }
@@ -694,7 +694,10 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       aiming.add(i);
       if (at && !drag && !gripsWere[i]) {
         drag = { ...at, ray: i, distance, from: at.node.position.clone() };
-        if (at.node === cardAt) cardPinned = true;
+        if (at.node === cardAt) {
+          cardPinned = true;
+          ahead = 0; // from the hand now, not back to where it came forward from
+        }
       }
       beam(ray, i, at ? distance : LASER_REACH * scale, scale);
     });
@@ -755,19 +758,21 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   function comeForward(wanted: boolean, head: Vector3, facing: number, scale: number, dt: number, size: number, focus?: VrFocus) {
     const step = dt / CARD_FRONT_SECONDS;
     ahead = drag?.node === cardAt ? 0 : Math.min(1, Math.max(0, ahead + (wanted ? step : -step)));
+    const way = ahead * ahead * (3 - 2 * ahead);
+    // Faster than it ever grows on its way: only a card taken in the hand while in front is held to it.
+    const was = cardAt.scaling.x, most = step * 2 * (CARD_FRONT_SIZE - CARD_SMALL);
+    cardAt.scaling.setAll(was + Math.min(most, Math.max(-most, size + (CARD_FRONT_SIZE - size) * way - was)));
     if (ahead === 0) {
       frontFaces.yaw = null;
       return;
     }
     homeAt.copyFrom(cardAt.position);
     homeTurn.copyFrom(cardAt.rotation);
-    const way = ahead * ahead * (3 - 2 * ahead);
     const yaw = focus?.yaw ?? followHeading(frontFaces, facing, dt, CARD_LAZY), up = (focus?.pitch ?? 0) - CARD_FRONT_DOWN;
     const level = Math.cos(up) * CARD_FRONT_DISTANCE;
     frontAt.set(head.x / scale + Math.sin(yaw) * level, head.y / scale + Math.sin(up) * CARD_FRONT_DISTANCE, head.z / scale + Math.cos(yaw) * level);
     Vector3.LerpToRef(homeAt, frontAt, way, cardAt.position);
     cardAt.rotation.set(homeTurn.x + (-up - homeTurn.x) * way, homeTurn.y + turnTo(homeTurn.y, yaw) * way, 0);
-    cardAt.scaling.setAll(size + (CARD_FRONT_SIZE - size) * way);
   }
 
   const headAt = new Vector3();
@@ -868,12 +873,14 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       stepBanner(frame.news ?? (open ? undefined : frame.card?.banner), head, facing, scale, dt, frame.news ? undefined : by);
       const small = !!frame.card?.banner;
       const coached = !!frame.card && (!small || !!frame.card.remotes);
-      if (card.mesh.isEnabled(false) !== coached) card.mesh.setEnabled(coached);
+      const size = small ? CARD_SMALL : 1;
+      if (card.mesh.isEnabled(false) !== coached) {
+        card.mesh.setEnabled(coached);
+        cardAt.scaling.setAll(size);
+      }
       // With a menu up (a lesson's end) the card holds still, as the menu does, so they never cross.
       if (coached && !open) {
-        const size = small ? CARD_SMALL : 1;
         goHome();
-        cardAt.scaling.setAll(size);
         follow(head, facing, scale, dt, small, by);
         comeForward(!!frame.card?.inFront, head, facing, scale, dt, size, by);
       } else if (!coached) {
