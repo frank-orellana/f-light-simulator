@@ -267,7 +267,7 @@ export const flight = {
       twinPeaks: 'Twin Peaks',
       doloresPark: 'Dolores Park',
       treasureIsland: 'Treasure Island',
-      overRim: 'In the air, over the South Rim', yakiPoint: 'Yaki Point', boatBeach: 'Boat Beach, by the Colorado River', plateauPoint: 'Plateau Point',
+      overRim: 'In the air, over the South Rim', hopiPoint: 'Hopi Point', boatBeach: 'Boat Beach, by the Colorado River', plateauPoint: 'Plateau Point',
       overPotomac: 'In the air, over the Potomac',
       potomac: 'On the Potomac',
       monumentLawn: 'Lawn by the Washington Monument',

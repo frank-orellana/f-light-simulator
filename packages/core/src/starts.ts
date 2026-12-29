@@ -49,7 +49,7 @@ const LISTED: Record<string, readonly Listed[]> = {
     geo('ellipse', 38.8938, -77.0365, 180), geo('mallLawn', 38.88973, -77.0171, 90),
   ],
   'grand-canyon': [
-    local('overRim', 1300, -4300, 10, 'air'), local('yakiPoint', 1694, -3360, 15), local('boatBeach', 775, 1287, 250),
+    local('overRim', 1300, -4300, 10, 'air'), local('hopiPoint', -4950, -1520, 30), local('boatBeach', 775, 1287, 250),
     local('plateauPoint', -2640, 520, 0),
   ],
 };
