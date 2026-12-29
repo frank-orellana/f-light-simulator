@@ -1,6 +1,6 @@
 // The ground's look on maps with aerial photos (FieldMap.imagery): each photo covers a square,
 // the sharper ones drawn over the wider; beyond them, plain grass. Close to the camera the
-// ground's own detail is added (groundDetail.ts), finer than any photo: the eye judges height by it. One material for the
+// ground's own detail is added (groundDetail.ts), finer than any photo: the eye judges height by it. A wall gets it laid along it. One material for the
 // whole ground (and runway tops), picked by world position, so it is one draw call and the
 // photos line up across meshes. Ground at sea level is sea, as on the world's terrain
 // (worldTerrain.ts). A standard material whose colour comes from a plugin, so the
@@ -78,6 +78,31 @@ vec3 windowLayer(vec3 under, sampler2D image, vec4 s, vec2 at) {
 }
 #endif
 
+// How much ground is a wall, by its normal: from 41 degrees on, wholly from 57. Exactly 0 on the rest.
+float steepness(vec3 up) { return 1.0 - smoothstep(0.55, 0.75, up.y); }
+
+// The pattern on a wall, laid along it and by height: from above it would run down it in streaks. Drawn out
+// sideways, as rock lies in layers, and larger than on the ground: walls are seen from further away. From the
+// south or the west, whichever the wall faces, and both in between.
+// The slopes across the picture are given, so that flat ground can skip all of this.
+float wallLayer(vec2 at, vec2 across, vec2 down, float size) {
+  const mat2 turn = mat2(0.985, 0.174, -0.174, 0.985); // else where it repeats would lie level
+  vec3 p = textureGrad(groundDetail, turn * at / size, turn * across / size, turn * down / size).rgb - 0.5;
+  return p.g + p.b * 0.5;
+}
+float wallSide(vec2 at, vec2 across, vec2 down) {
+  const vec2 lay = vec2(0.4, 1.0);
+  at *= lay; across *= lay; down *= lay;
+  return wallLayer(at, across, down, 5.0) * 0.5 + wallLayer(at, across, down, 31.0) * 0.7;
+}
+float wallPattern(vec3 world, vec3 up, vec3 across, vec3 down) {
+  vec2 facing = up.xz * up.xz;
+  float east = smoothstep(0.3, 0.7, facing.x / max(facing.x + facing.y, 1e-4)), pattern = 0.0;
+  if (east > 0.0) pattern += wallSide(world.zy, across.zy, down.zy) * east;
+  if (east < 1.0) pattern += wallSide(world.xy, across.xy, down.xy) * (1.0 - east);
+  return pattern * detailOn;
+}
+
 vec3 groundBase(vec3 world) {
   // Sea: at sea level, not below it (skirts hanging below the ground stay grass).
   vec3 base = abs(world.y - sea.w) <= 0.05 ? sea.rgb : grass;
@@ -97,7 +122,7 @@ vec3 groundBase(vec3 world) {
   return base;
 }
 
-vec3 groundColour(vec3 world, vec3 eye) {
+vec3 groundColour(vec3 world, vec3 up, vec3 eye) {
 #ifdef TILE_WINDOWS
   // Some windows extend past the available tiles. Alpha reveals the coarser ground there.
   vec3 colour = groundBase(world);
@@ -123,9 +148,11 @@ vec3 groundColour(vec3 world, vec3 eye) {
   float wet = waterMask(world);
   // Not on the skirts between pieces of terrain (terrain.ts): seen through a joint, upright, they
   // would show the pattern sharp among its averaged neighbours, as a dotted line.
-  vec3 face = cross(dFdx(world), dFdy(world));
-  float level = step(0.2 * length(face), abs(face.y));
-  colour = detailedPhoto(colour, world.xz, (1.0 - wet) * level);
+  vec3 across = dFdx(world), down = dFdy(world), face = cross(across, down);
+  float level = step(0.2 * length(face), abs(face.y)), steep = steepness(up) * (1.0 - wet);
+  colour = detailedPhoto(colour, world.xz, (1.0 - wet) * level * (1.0 - steep));
+  // A skirt is upright to a hair; a wall of the terrain, a height for each place, never is.
+  if (steep > 0.0 && abs(face.y) > 0.03 * length(face)) colour *= 1.0 + wallPattern(world, up, across, down) * steep;
   if (wet > 0.01) colour = shadeWater(colour, world, eye, wet);
   return colour;
 }
@@ -234,7 +261,7 @@ uniform float detailOn;
 #ifdef PHOTO_GROUND
   // Shader positions are relative to the floating origin (scene.ts); the photos are placed
   // in the map's own.
-  diffuseColor = groundColour(vPositionW + origin, vEyePosition.xyz + origin);
+  diffuseColor = groundColour(vPositionW + origin, normalW, vEyePosition.xyz + origin);
 #endif`,
     };
   }

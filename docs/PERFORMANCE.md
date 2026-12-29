@@ -797,6 +797,9 @@ The close-up pattern on photo ground (`groundDetail.ts`) costs 0.6-3 ms a frame 
 filtering 2×, the setting on every preset (8× cost the S21 3.7 ms); Ultra raises it to 16×. Under 0.3 ms in VR. No gain from
 skipping the pattern far away or simpler sums.
 
+On a wall (`steepness` in `groundMaterial.ts`: from 41° on, wholly from 57°) the pattern is laid along it and by height.
+Flat ground skips it.
+
 ### Water
 
 - **A texture of one's own is read with Babylon's anisotropy of 4** unless told otherwise (`anisotropicFilteringLevel`): on

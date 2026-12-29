@@ -123,8 +123,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Its photos (Utah 2011, Arizona 2017) from the USGS or AWS, as for the Grand Canyon.
 - [ ] Streets have no surface (OpenStreetMap's `surface`): dirt roads, such as Monument Valley's drive, are drawn as asphalt on Medium and up.
 - [ ] The haze round RC flying (`render/boundary.ts`) stands on the origin's height: where the ground is lower it floats, with a hard lower edge. Let it reach down to the lowest ground along it.
-- [ ] Steep walls: the photo from above, and the ground's pattern (`detailedPhoto` in `groundDetail.ts`), run down them in streaks. Waits for a decision.
-      Idea: on steep ground lay the pattern along the wall (by height) instead of from above, in the same shader, without a new draw.
+- [ ] Steep walls: the photo from above runs down them in streaks, and its shadows make them black.
 - [ ] Distant mountains with a flat top (the Grand Canyon's North Rim) fade from below until a hairline floats (`render/farMountains.ts`).
 
 ## Ground close up

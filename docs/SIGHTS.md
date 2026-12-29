@@ -220,7 +220,7 @@ scenes `canyonRim`, `canyonFromAir`, `canyonRiver` and `canyonFlight` of `pnpm b
   | South Kaibab trailhead | 2,195 m, 2,205 within 100 m | 2,213 m |
 
   Published: the [National Park Service](https://www.nps.gov/grca/planyourvisit/trail-distances.htm) for trailheads and ranch, Wikipedia for the tops. A top is the highest within 100 m.
-- **Photo:** NAIP of 2019, the only year without black shadows on the walls ("Choosing a photo's year"). It is at its best from the air and at the river; close to a wall it runs down in streaks,
+- **Photo:** NAIP of 2019, the only year without black shadows on the walls ("Choosing a photo's year"). It is at its best from the air and at the river; close to a wall its shadows run down in streaks,
   and the walls that look north are dark (todo/maps.md).
 - **Trees:** the land cover's, dense on the rim, cottonwoods at Boat Beach; none on slopes over 45°, a rule for every place (`steep.ts`), which took 10,697 of 94,270 off the walls;
   none on the strip in front of the start (`featureAreas.treeless`). **Water:** the USGS's river outline.
@@ -258,7 +258,7 @@ Built 2026-12-29, not published: `pnpm build-place monument-valley`, settings in
   | Rain God Mesa | 5,927 | 5,921 |
 
 - **Photo:** NAIP of 2011 (Utah), the least shadow on the buttes of the years flown. It ends just south of the square, and Arizona's of 2017 goes on, redder: from the air a straight line
-  across the desert 7 km south of the middle. The walls are steeper than the canyon's: near ones are smooth streaks, and the Mittens' west sides are dark (todo/maps.md).
+  across the desert 7 km south of the middle. The walls are steeper than the canyon's: near ones show the photo's shadows drawn out, and the Mittens' west sides are dark (todo/maps.md).
 - **Trees:** the land cover's 7,373, scattered junipers. **Water:** none; the USGS outline's one pond, dry in the photo, is taken out (`sceneryFixes`).
 - **Roads:** the valley's drive is a dirt road, drawn as asphalt on Medium and up: our streets have no surface (todo/maps.md).
 - **Sun:** at three in the afternoon, from behind the start's right shoulder.
