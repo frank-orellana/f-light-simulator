@@ -94,7 +94,9 @@ async function browserTab(run: UsbRun, adb: (...args: string[]) => string, undo:
   }
   if (/mDreamingLockscreen=true|isKeyguardShowing=true/.test(adb('shell', 'dumpsys', 'window'))) throw new Error('at its lock screen: ask Frank to unlock it');
   const answers = () => adb('shell', 'cat', '/proc/net/unix').includes('@chrome_devtools_remote');
-  if (!quest || !answers()) adb('shell', 'monkey', '-p', quest ? 'com.oculus.browser' : 'com.android.chrome', '-c', 'android.intent.category.LAUNCHER', '1');
+  // On a phone not with `monkey`: it turns auto-rotate back on, and the lock had turned the screen to landscape.
+  if (!quest) adb('shell', 'am', 'start', '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER', '-p', 'com.android.chrome');
+  else if (!answers()) adb('shell', 'monkey', '-p', 'com.oculus.browser', '-c', 'android.intent.category.LAUNCHER', '1');
   for (let i = 0; i < 20 && !answers(); i++) await new Promise((done) => setTimeout(done, 500));
   const port = `tcp:${new URL(run.url).port}`;
   adb('reverse', '--no-rebind', port, port);
@@ -109,7 +111,11 @@ async function browserTab(run: UsbRun, adb: (...args: string[]) => string, undo:
   for (const { id, url } of tabs) if (/[?&]bench=/.test(url)) await fetch(`${devtools}/json/close/${id}`);
   const browser = await chromium.connectOverCDP(devtools, { timeout: 15_000 });
   undo.push(() => browser.close()); // only lets go of it
-  const page = await browser.contexts()[0].newPage();
+  const context = browser.contexts()[0];
+  // Without a tab Chrome shows its list of them, and one opened from here would stay hidden behind it: Android opens the first.
+  const first = !quest && !context.pages().length ? context.waitForEvent('page', { timeout: 15_000 }) : undefined;
+  if (first) adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'about:blank', '-p', 'com.android.chrome');
+  const page = await (first ?? context.newPage());
   undo.push(() => page.close());
   await page.bringToFront();
   return page;
