@@ -108,6 +108,9 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Graphics inside a race: view distance from the haze and more detail near the eye
             (todo/screen.md, Graphics presets); a race scene in `pnpm bench`.
       - [ ] Race packages that carry only the area (todo/geodata.md, Places bundled per build).
+- [ ] Track builder: after a lost graphics context (a phone that slept, a driver that restarted) the ground and the photos stay
+      gone till its page is reloaded: Babylon's restore cannot make them again. Build its view anew, as the game does
+      (PERFORMANCE.md, "A lost graphics context").
 - [ ] Test field: more reference objects (buildings, hangar; the town airfield has a windsock) once textures and
       models are in; measure each with the `performance` reports.
 
