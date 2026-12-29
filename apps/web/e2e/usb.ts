@@ -104,6 +104,9 @@ async function browserTab(run: UsbRun, adb: (...args: string[]) => string, undo:
   const devtools = `http://127.0.0.1:${forward}`;
   // A browser that has just started hangs up for some seconds first.
   for (let i = 0; i < 20 && !await fetch(`${devtools}/json/version`).then((r) => r.ok, () => false); i++) await new Promise((done) => setTimeout(done, 1000));
+  // A run whose device dropped off USB could not close its tab, and open it slows this one. The device is ours, so none of these is in use.
+  const tabs = await fetch(`${devtools}/json/list`).then((r) => r.json() as Promise<{ id: string; url: string }[]>);
+  for (const { id, url } of tabs) if (/[?&]bench=/.test(url)) await fetch(`${devtools}/json/close/${id}`);
   const browser = await chromium.connectOverCDP(devtools, { timeout: 15_000 });
   undo.push(() => browser.close()); // only lets go of it
   const page = await browser.contexts()[0].newPage();
