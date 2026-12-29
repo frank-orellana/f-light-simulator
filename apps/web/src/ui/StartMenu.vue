@@ -1022,6 +1022,10 @@ h3.label { font-size: 17px; }
 @container (orientation: portrait) and (max-width: 500px) {
   .mode, .long { display: none; }
   .short { display: inline; }
+  /* Resume and New flight fill the bar: what it says goes above them. */
+  .bar:has(.second) { flex-wrap: wrap; }
+  .bar:has(.second) [role='status'] { flex-basis: 100%; }
+  .bar:has(.second) .fly { flex: 1; padding: 0 12px; white-space: nowrap; }
 }
 /* Phones: a slim header and bar, leaving the room to the content. */
 @container ((orientation: portrait) and (max-width: 500px)) or ((orientation: landscape) and (max-height: 500px)) {

@@ -867,6 +867,18 @@ function countGraphics() {
 }
 interface Graphics { made: number; live: number; lost: boolean; buffers: number; textures: number }
 
+/** On a phone held upright, what the menu's bar says stands above Resume and New flight, not in a narrow column beside them. */
+async function barUpright(page: Page, note: Note) {
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 412, height: 915 });
+  await page.keyboard.press('Escape');
+  await page.locator('button.fly.second').waitFor();
+  const said = (await page.locator('.bar [role=status]').boundingBox())!, resume = (await page.locator('button.fly').first().boundingBox())!;
+  if (said.y + said.height > resume.y) note(`upright, the menu's text is squeezed beside Resume: ${Math.round(said.width)} px wide`);
+  await page.keyboard.press('Escape');
+  await page.setViewportSize(size);
+}
+
 /** The pause menu opened and closed again and again: a browser takes the oldest graphics context, the game's, from a page that keeps too many. */
 async function menuAgain(page: Page, note: Note, vr: boolean) {
   const graphics = () => page.evaluate(() => (globalThis as unknown as { __graphics: () => Graphics }).__graphics());
@@ -896,6 +908,7 @@ async function menuAgain(page: Page, note: Note, vr: boolean) {
   if (vr && after.made > before.made) note(`in VR the menu made ${after.made - before.made} graphics contexts`);
   // The scenery still coming in adds a few buffers; the menu's own would be hundreds.
   if (after.buffers > before.buffers * 1.1 || after.textures > before.textures * 1.1) note(`the menu keeps what it draws: ${JSON.stringify({ before, after })}`);
+  if (!vr) await barUpright(page, note);
 }
 export const menuAgainFlat = Object.assign((page: Page, note: Note) => menuAgain(page, note, false), { before: (page: Page) => page.addInitScript(countGraphics) });
 export const menuAgainVr = Object.assign((page: Page, note: Note) => menuAgain(page, note, true), { before: (page: Page) => page.addInitScript(countGraphics), at: '?xr=1' });
