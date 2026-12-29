@@ -46,6 +46,7 @@ export const es: Readonly<Record<string, string>> = {
   // Nature
   boulder: 'Peñasco', cactus: 'Cactus', campfire: 'Hoguera', fallenLog: 'Tronco caído', flowerBed: 'Parterre de flores',
   pondReeds: 'Estanque con juncos', rockPile: 'Montón de rocas', roundBale: 'Bala redonda', snowman: 'Muñeco de nieve', treeStump: 'Tocón',
+  spruceTree: 'Pícea',
   // Japanese garden
   bambooFence: 'Valla de bambú', bambooFountain: 'Fuente de bambú', bambooGrove: 'Bosquecillo de bambú', bonsai: 'Bonsái',
   cherryBlossom: 'Cerezo en flor', cloudPine: 'Pino podado en nubes', gardenGate: 'Portal de jardín japonés', gardenWall: 'Muro con tejas',
