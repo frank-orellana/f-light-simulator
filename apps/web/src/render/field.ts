@@ -417,7 +417,8 @@ export function buildField(
 
   const photo = map.imagery?.length || worldBase
     ? groundMaterial(
-      scene, map.imagery ?? [], GRASS, map.origin ? -map.origin.elevation : -Infinity, water, worldBase,
+      scene, map.imagery ?? [], GRASS, map.origin ? -map.origin.elevation : -Infinity, water,
+      scenery !== 'low', worldBase, // it costs every pixel, flat ground's too
     )
     : undefined;
   const groundPaint = photo ?? (() => {

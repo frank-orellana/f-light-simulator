@@ -78,6 +78,7 @@ vec3 windowLayer(vec3 under, sampler2D image, vec4 s, vec2 at) {
 }
 #endif
 
+#ifdef STEEP_ROCK
 // How much ground is a wall, by its normal: from 41 degrees on, wholly from 57. Exactly 0 on the rest.
 float steepness(vec3 up) { return 1.0 - smoothstep(0.55, 0.75, up.y); }
 
@@ -102,6 +103,7 @@ float wallPattern(vec3 world, vec3 up, vec3 across, vec3 down) {
   if (east < 1.0) pattern += wallSide(world.xy, across.xy, down.xy) * (1.0 - east);
   return pattern * detailOn;
 }
+#endif
 
 vec3 groundBase(vec3 world) {
   // Sea: at sea level, not below it (skirts hanging below the ground stay grass).
@@ -122,6 +124,7 @@ vec3 groundBase(vec3 world) {
   return base;
 }
 
+#ifdef STEEP_ROCK
 // The photos averaged over this many metres, the sharpest that covers the place first: usually one read.
 void addAverage(inout vec4 seen, sampler2D image, vec4 s, vec2 at, float metres) {
   float left = (1.0 - seen.a) * coverage(s, at);
@@ -153,6 +156,7 @@ vec3 wallColour(vec3 photo, vec2 at) {
   float own = dot(photo, light), mean = dot(near, light);
   return rock * (0.65 + 0.7 * own / max(own + mean, 0.01));
 }
+#endif
 
 vec3 groundColour(vec3 world, vec3 up, vec3 eye) {
 #ifdef TILE_WINDOWS
@@ -182,11 +186,15 @@ vec3 groundColour(vec3 world, vec3 up, vec3 eye) {
   // would show the pattern sharp among its averaged neighbours, as a dotted line.
   vec3 across = dFdx(world), down = dFdy(world), face = cross(across, down);
   float level = step(0.2 * length(face), abs(face.y));
+#ifdef STEEP_ROCK
   // By the normal, so that a skirt goes with the wall it hangs from. A made edge is upright, the terrain never.
   float steep = steepness(up) * (1.0 - wet) * step(0.02, up.y);
   if (steep > 0.0) colour = mix(colour, wallColour(colour, world.xz), steep);
   colour = detailedPhoto(colour, world.xz, (1.0 - wet) * level * (1.0 - steep));
   if (steep > 0.0) colour *= 1.0 + wallPattern(world, up, across, down) * steep;
+#else
+  colour = detailedPhoto(colour, world.xz, (1.0 - wet) * level);
+#endif
   if (wet > 0.01) colour = shadeWater(colour, world, eye, wet);
   return colour;
 }
@@ -203,17 +211,19 @@ class PhotoGround extends MaterialPluginBase {
   private readonly sea: Vector4;
   private readonly detail: Texture;
   private readonly worldBase?: WorldBaseTexture;
+  private readonly walls: boolean;
 
   constructor(
     material: StandardMaterial, textures: Texture[], squares: Vector4[], grass: Color3, sea: Vector4, detail: Texture,
-    worldBase?: WorldBaseTexture,
+    walls: boolean, worldBase?: WorldBaseTexture,
   ) {
-    super(material, 'PhotoGround', 200, { PHOTO_GROUND: false, WORLD_BASE: false, SHARP_WINDOW: false, TILE_WINDOWS: false });
+    super(material, 'PhotoGround', 200, { PHOTO_GROUND: false, WORLD_BASE: false, SHARP_WINDOW: false, TILE_WINDOWS: false, STEEP_ROCK: false });
     this.textures = textures;
     this.squares = squares;
     this.grass = grass;
     this.sea = sea;
     this.detail = detail;
+    this.walls = walls;
     this.worldBase = worldBase;
     this._enable(true);
   }
@@ -224,6 +234,7 @@ class PhotoGround extends MaterialPluginBase {
     defines.SPECULARTERM = false; // the lights would have every pixel work out a shine that is black
     defines.TILE_WINDOWS = !!this.worldBase?.windows.length;
     defines.WORLD_BASE = !!this.worldBase;
+    defines.STEEP_ROCK = this.walls;
     defines.SHARP_WINDOW = !!this.worldBase?.sharp.length;
   }
   override getSamplers(samplers: string[]) {
@@ -303,7 +314,8 @@ uniform float detailOn;
 
 /**
  * The material for a map's images, widest first. grass: the colour beyond the photos;
- * seaLevel: the sea's height in the map's frame (ground within 5 cm of it is sea).
+ * seaLevel: the sea's height in the map's frame (ground within 5 cm of it is sea);
+ * walls: steep ground is drawn as rock, not as the photo stretched down it.
  */
 export function groundMaterial(
   scene: Scene,
@@ -311,6 +323,7 @@ export function groundMaterial(
   grass: Color3,
   seaLevel: number,
   water: WorldWater,
+  walls: boolean,
   worldBase?: WorldBaseTexture,
 ) {
   const material = new StandardMaterial('ground', scene);
@@ -347,6 +360,7 @@ export function groundMaterial(
     grass,
     new Vector4(SEA.r, SEA.g, SEA.b, Math.max(-1e9, seaLevel)),
     detailTexture(scene),
+    walls,
     worldBase,
   );
   material.onDisposeObservable.add(() => {

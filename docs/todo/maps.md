@@ -123,7 +123,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Its photos (Utah 2011, Arizona 2017) from the USGS or AWS, as for the Grand Canyon.
 - [ ] Streets have no surface (OpenStreetMap's `surface`): dirt roads, such as Monument Valley's drive, are drawn as asphalt on Medium and up.
 - [ ] The haze round RC flying (`render/boundary.ts`) stands on the origin's height: where the ground is lower it floats, with a hard lower edge. Let it reach down to the lowest ground along it.
-- [ ] Steep walls: the photo's black shadow on the slope at a wall's foot stays (West Mitten), and rock has no layers or cracks of its own.
+- [ ] Steep walls: Low still draws them black and streaked; on the rest the photo's black shadow on the slope at a wall's foot stays (West Mitten), and rock has no layers or cracks of its own.
 - [ ] Distant mountains with a flat top (the Grand Canyon's North Rim) fade from below until a hairline floats (`render/farMountains.ts`).
 
 ## Ground close up
