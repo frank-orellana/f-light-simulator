@@ -260,5 +260,7 @@ export const model = {
       bends: 'Whether a map may curve it along its length (front to back) to follow a corner; not with turned solid boxes',
     },
     help: 'Drag to look around, right-drag to move, wheel to zoom. The blue arrow is the front. Click a part to pick it. Keys: W move, E turn, R resize, G snap, F see it all, Ctrl+D duplicate, Delete, Esc, Ctrl+Z undo, Ctrl+Y redo.',
+    helpTouch: 'One finger turns the view; two move it and zoom. Tap a part to pick it.',
+    sheets: { tools: 'Tools', part: 'Picked part' },
   },
 };

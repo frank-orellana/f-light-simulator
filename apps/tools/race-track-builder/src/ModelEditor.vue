@@ -346,6 +346,9 @@ function start(next: Model, onDisk: boolean, fresh = false) {
 }
 /** The catalogue is open: to open a model, or to add a copy of one. */
 const browsing = ref<'open' | 'add' | null>(null);
+/** On a phone (compact.css) the tools and the panels open one at a time, beside a view that is always there. */
+const sheet = ref<'tools' | 'parts' | 'part' | null>(null);
+const toggleSheet = (name: NonNullable<typeof sheet.value>) => { sheet.value = sheet.value === name ? null : name; };
 function onBrowsed(id: string) {
   const what = browsing.value;
   browsing.value = null;
@@ -573,45 +576,49 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="builder">
+  <div class="builder" :class="sheet && `with-${sheet}`">
     <header class="bar">
-      <b class="title">{{ tm.title }}</b>
-      <a href="?" :title="tm.tips.tracks">{{ tm.tracks }}</a>
-      <span class="group" :title="tm.tips.model">
-        <span>{{ tm.model }}</span>
+      <b class="title wide">{{ tm.title }}</b>
+      <a href="?" class="wide" :title="tm.tips.tracks">{{ tm.tracks }}</a>
+      <span class="group model" :title="tm.tips.model">
+        <span class="wide">{{ tm.model }}</span>
         <button class="which" @click="browsing = 'open'">{{ modelName(model.id) }} ▾</button>
       </span>
       <span class="group">
-        <button :disabled="!canUndo" :title="tb.tips.undo" @click="undo">↶ {{ tb.undo }}</button>
-        <button :disabled="!canRedo" :title="tb.tips.redo" @click="redo">↷ {{ tb.redo }}</button>
+        <button :disabled="!canUndo" :title="tb.tips.undo" :aria-label="tb.undo" @click="undo">↶ <span class="wide">{{ tb.undo }}</span></button>
+        <button :disabled="!canRedo" :title="tb.tips.redo" :aria-label="tb.redo" @click="redo">↷ <span class="wide">{{ tb.redo }}</span></button>
       </span>
-      <span class="group" role="group">
-        <button :aria-pressed="mode === 'move'" :title="tm.tips.move" @click="setMode('move')">{{ tb.move }} (W)</button>
-        <button :aria-pressed="mode === 'turn'" :title="tm.tips.turn" @click="setMode('turn')">{{ tb.turn }} (E)</button>
-        <button :aria-pressed="mode === 'resize'" :title="tm.tips.resize" @click="setMode('resize')">{{ tm.resize }} (R)</button>
-        <button :aria-pressed="options.snap" :title="tm.tips.snap" @click="setOption({ snap: !options.snap })">{{ tm.snap }} (G)</button>
-      </span>
-      <span class="group">
-        <span>{{ tb.add }}:</span>
-        <button v-for="s in shapesToAdd" :key="s" :title="`${tm.tips.shapes[s]}. ${tm.tips.add}`" @click="add(s)">{{ tm.shapes[s] }}</button>
-        <button v-if="others.length" :title="tm.tips.addModel" @click="browsing = 'add'">{{ tm.addModel }}</button>
-      </span>
-      <span class="group" role="group">
-        <button :aria-pressed="modelShown" :title="tm.tips.showModel" @click="toggleModel">{{ tm.showModel }}</button>
-        <button :aria-pressed="options.triangles" :title="tm.tips.triangles" @click="setOption({ triangles: !options.triangles })">{{ tm.showTriangles }}</button>
-        <button :aria-pressed="options.solids" :disabled="!hasSolids" :title="hasSolids ? tm.tips.solids : model.aircraft ? tm.tips.solidsAircraft : tm.tips.solidsNone" @click="setOption({ solids: !options.solids })">{{ tm.solids }}</button>
-        <button :aria-pressed="options.detail === 'low'" :title="tm.tips.low" @click="setOption({ detail: options.detail === 'low' ? 'high' : 'low' })">{{ tm.low }}</button>
-        <button :aria-pressed="options.shadows" :title="tm.tips.shadows" @click="setOption({ shadows: !options.shadows })">{{ tm.shadows }}</button>
-        <button :aria-pressed="options.person" :title="tm.tips.person" @click="setOption({ person: !options.person })">{{ tm.person }}</button>
-        <select v-model="besideId" :title="tm.tips.beside" :aria-label="tm.tips.beside">
-          <option value="">{{ tm.noAircraft }}</option>
-          <option v-for="m in aircraft" :key="m.id" :value="m.id">{{ modelName(m.id) }}</option>
-        </select>
-        <SeasonSelect v-if="hasSeasons(model)" />
-        <button v-if="hasSeat || options.seat" :aria-pressed="options.seat" :title="tm.tips.fromSeat" @click="setOption({ seat: !options.seat })">{{ tm.fromSeat }}</button>
-      </span>
+      <div class="toolbox">
+        <span class="group" role="group">
+          <button :aria-pressed="mode === 'move'" :title="tm.tips.move" @click="setMode('move')">{{ tb.move }} <span class="wide">(W)</span></button>
+          <button :aria-pressed="mode === 'turn'" :title="tm.tips.turn" @click="setMode('turn')">{{ tb.turn }} <span class="wide">(E)</span></button>
+          <button :aria-pressed="mode === 'resize'" :title="tm.tips.resize" @click="setMode('resize')">{{ tm.resize }} <span class="wide">(R)</span></button>
+          <button :aria-pressed="options.snap" :title="tm.tips.snap" @click="setOption({ snap: !options.snap })">{{ tm.snap }} <span class="wide">(G)</span></button>
+        </span>
+        <span class="group">
+          <span>{{ tb.add }}:</span>
+          <button v-for="s in shapesToAdd" :key="s" :title="`${tm.tips.shapes[s]}. ${tm.tips.add}`" @click="add(s)">{{ tm.shapes[s] }}</button>
+          <button v-if="others.length" :title="tm.tips.addModel" @click="browsing = 'add'">{{ tm.addModel }}</button>
+        </span>
+        <span class="group" role="group">
+          <button :aria-pressed="modelShown" :title="tm.tips.showModel" @click="toggleModel">{{ tm.showModel }}</button>
+          <button :aria-pressed="options.triangles" :title="tm.tips.triangles" @click="setOption({ triangles: !options.triangles })">{{ tm.showTriangles }}</button>
+          <button :aria-pressed="options.solids" :disabled="!hasSolids" :title="hasSolids ? tm.tips.solids : model.aircraft ? tm.tips.solidsAircraft : tm.tips.solidsNone" @click="setOption({ solids: !options.solids })">{{ tm.solids }}</button>
+          <button :aria-pressed="options.detail === 'low'" :title="tm.tips.low" @click="setOption({ detail: options.detail === 'low' ? 'high' : 'low' })">{{ tm.low }}</button>
+          <button :aria-pressed="options.shadows" :title="tm.tips.shadows" @click="setOption({ shadows: !options.shadows })">{{ tm.shadows }}</button>
+          <button :aria-pressed="options.person" :title="tm.tips.person" @click="setOption({ person: !options.person })">{{ tm.person }}</button>
+          <select v-model="besideId" :title="tm.tips.beside" :aria-label="tm.tips.beside">
+            <option value="">{{ tm.noAircraft }}</option>
+            <option v-for="m in aircraft" :key="m.id" :value="m.id">{{ modelName(m.id) }}</option>
+          </select>
+          <SeasonSelect v-if="hasSeasons(model)" />
+          <button v-if="hasSeat || options.seat" :aria-pressed="options.seat" :title="tm.tips.fromSeat" @click="setOption({ seat: !options.seat })">{{ tm.fromSeat }}</button>
+        </span>
+        <p class="hint narrow">{{ tm.helpTouch }}</p>
+        <a href="?" class="narrow">{{ tm.tracks }}</a>
+      </div>
       <span class="spacer" />
-      <span v-if="dirty" class="dirty" :title="tm.tips.unsaved">{{ tb.unsaved }}</span>
+      <span v-if="dirty" class="dirty wide" :title="tm.tips.unsaved">{{ tb.unsaved }}</span>
       <button class="primary" :disabled="busy || !dirty" :title="tm.tips.save" @click="save">{{ tm.save }}</button>
     </header>
 
@@ -678,7 +685,7 @@ onBeforeUnmount(() => {
 
     <main class="view">
       <canvas ref="canvas" />
-      <p class="help">{{ size }} · {{ triangles }}<br>{{ tm.help }}</p>
+      <p class="help">{{ size }} · {{ triangles }}<span class="wide"><br>{{ tm.help }}</span></p>
       <div v-if="conflict" class="message">
         {{ tm.fileConflict }}
         <div class="buttons">
@@ -697,6 +704,11 @@ onBeforeUnmount(() => {
       />
       <p v-else class="hint">{{ tm.nothingPicked }}</p>
     </aside>
+    <nav class="sheets narrow">
+      <button :aria-expanded="sheet === 'tools'" @click="toggleSheet('tools')">{{ tm.sheets.tools }}</button>
+      <button :aria-expanded="sheet === 'parts'" @click="toggleSheet('parts')">{{ tm.parts }}</button>
+      <button :aria-expanded="sheet === 'part'" @click="toggleSheet('part')">{{ part?.id ?? tm.sheets.part }}</button>
+    </nav>
     <ModelCatalogue v-if="browsing" :models="browsing === 'add' ? others : models" :current="model.id" :title="browsing === 'add' ? tc.addTitle : tc.open" @pick="onBrowsed" @close="browsing = null" />
   </div>
 </template>
@@ -705,3 +717,4 @@ onBeforeUnmount(() => {
 html, body, #app { margin: 0; height: 100%; background: #0d141b; color: #e6edf3; font: 13px/1.4 system-ui, sans-serif; }
 </style>
 <style scoped src="./panels.css"></style>
+<style scoped src="./compact.css"></style>

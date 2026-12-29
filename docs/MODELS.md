@@ -157,6 +157,9 @@ at the top, or `http://localhost:5180/?model=<id>`. From an object picked on a m
   and zoom, one finger over the view's height is half a turn. The camera stops 3 cm from the point it turns about, never
   passing through it. To test touch by script, give Chrome more than one finger first (CDP `Emulation.setTouchEmulationEnabled`,
   `maxTouchPoints: 5`): with Playwright's `hasTouch` alone Babylon ignores the second.
+- **On a phone** (`compact.css`: up to 900 px wide or 500 high) the view fills the page, under one row with the model, undo, redo
+  and Save. Tools, Parts and the picked part open one at a time from the row at the bottom: under the view, or
+  beside it when the phone lies down.
 - What only an aircraft has (wing parts, roles, controls, masses, what only the pilot sees) shows once its category is
   Aircraft.
 - Under the mouse, in 3D or in the list, a part (or all of a group) is tinted and outlined in both. Groups collapse in

@@ -260,5 +260,7 @@ export const model = {
       bends: 'Si un mapa puede curvarlo a lo largo (de atrás al frente) para seguir una esquina; no con cajas sólidas giradas',
     },
     help: 'Arrastra para mirar, arrastra con el botón derecho para moverte, la rueda para acercarte. La flecha azul es el frente. Haz clic en una parte para elegirla. Teclas: W mover, E girar, R tamaño, G ajustar, F verlo todo, Ctrl+D duplicar, Supr borrar, Esc, Ctrl+Z deshacer, Ctrl+Y rehacer.',
+    helpTouch: 'Un dedo gira la vista; dos la mueven y la acercan. Toca una parte para elegirla.',
+    sheets: { tools: 'Herramientas', part: 'Parte elegida' },
   },
 };
