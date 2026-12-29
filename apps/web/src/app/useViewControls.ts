@@ -52,7 +52,9 @@ export function useViewControls(deps: ViewControlsDeps) {
   function stepViewLook(side: number, up: number, elapsed: number) {
     if (!lookHeld && (side || up || !isAhead(viewLook))) {
       // At real speed, not the sim's: fast forward does not spin the head.
-      viewLook = stepLook(viewLook, side, up, Math.min(elapsed, 0.1), deps.profile.value.lookMode);
+      // The RC view's lens may be a few degrees: there the turn goes by it. A headset's takes no look.
+      const lens = deps.view.value === 'ground' && !deps.inVr() ? deps.getRenderer()?.aim().fov : undefined;
+      viewLook = stepLook(viewLook, side, up, Math.min(elapsed, 0.1), deps.profile.value.lookMode, lens);
       deps.getRenderer()?.setLook(viewLook);
     }
   }

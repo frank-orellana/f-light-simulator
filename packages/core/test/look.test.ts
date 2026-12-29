@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dragAim, isAhead, LOOK_DOWN, LOOK_RATE, LOOK_STAY, LOOK_UP, lookAhead, orbitSign, QUICK_UP, stepLook, turnedAim, turnLook } from '../src/look.ts';
+import { dragAim, isAhead, LOOK_DOWN, LOOK_RATE, LOOK_STAY, LOOK_UP, lookAhead, NORMAL_FOV, orbitSign, QUICK_UP, stepLook, turnedAim, turnLook } from '../src/look.ts';
 import { inputsTaken } from '../src/auxGroups.ts';
 import { readControls, type Binding } from '../src/input.ts';
 
@@ -117,4 +117,14 @@ test('a drag round the aircraft turns the other way only on ground nearer than t
   assert.equal(orbitSign(low, down(30), up, 2), 1, 'the camera under the plane taken for the ground: none to see');
   // Far to the side counts by how far towards the aircraft it is, not by its distance.
   assert.equal(orbitSign({ x: 0, y: 2, z: -4 }, { x: 2, y: -1, z: 1 }, { x: 0, y: 0.5, z: 0 }, 0), -1);
+});
+
+test('in the RC view the look controls turn by the lens, and quick views act as back', () => {
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is ${b}`);
+  const held = (mode: 'back' | 'quick', lens: number) => stepLook(lookAhead(), 1, 0, 0.1, mode, lens);
+  near(held('back', NORMAL_FOV / 10).yaw, LOOK_RATE * 0.1 / 10);
+  near(held('back', NORMAL_FOV * 2).yaw, LOOK_RATE * 0.1); // never faster than the other views
+  near(held('quick', NORMAL_FOV / 10).yaw, LOOK_RATE * 0.1 / 10); // no snap to the side
+  const letGo = stepLook(held('quick', NORMAL_FOV), 0, 0, 0.1, 'quick', NORMAL_FOV);
+  near(letGo.yaw, LOOK_RATE * 0.1); // nor straight back: it stays a moment
 });

@@ -18,6 +18,8 @@ export const lookAhead = (): Look => ({ yaw: 0, pitch: 0, still: 0 });
 
 /** How fast a control held fully off centre turns the view, rad/s (a quarter turn in 1 s). */
 export const LOOK_RATE = Math.PI / 2;
+/** The vertical field of view of a normal view, rad (the chase view's own): see stepLook's lens. */
+export const NORMAL_FOV = 0.9;
 /** How far up and down the view goes, rad. */
 export const LOOK_UP = 1.2;
 export const LOOK_DOWN = -1.0;
@@ -91,12 +93,15 @@ function quickView(side: number, up: number): Look {
 
 /**
  * The look after dt seconds with the controls held at side (right +) and up (up +), -1..1,
- * in the player's look mode.
+ * in the player's look mode. lens: given for a view that aims off what it follows (the RC view),
+ * its vertical field of view (rad): a narrower one than normal turns more slowly, to cross the
+ * picture in the same time, and quick views, which would throw the aircraft out of it, act as back.
  */
-export function stepLook(look: Look, side: number, up: number, dt: number, mode: LookMode = 'back'): Look {
-  if (mode === 'quick') return quickView(side, up);
+export function stepLook(look: Look, side: number, up: number, dt: number, mode: LookMode = 'back', lens?: number): Look {
+  if (mode === 'quick' && lens === undefined) return quickView(side, up);
   const stays = mode === 'stay';
-  const turn = (v: number) => (Math.abs(v) > LOOK_DEAD ? Math.max(-1, Math.min(1, v)) * LOOK_RATE * dt : 0);
+  const rate = LOOK_RATE * (lens === undefined ? 1 : Math.min(1, lens / NORMAL_FOV));
+  const turn = (v: number) => (Math.abs(v) > LOOK_DEAD ? Math.max(-1, Math.min(1, v)) * rate * dt : 0);
   const right = turn(side), higher = turn(up);
   if (right || higher) {
     return turnLook(look, right, higher);
