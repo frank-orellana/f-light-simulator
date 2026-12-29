@@ -141,7 +141,7 @@ const READOUTS_TURN = Math.atan2(0.4, 0.45), READOUTS_TILT = 0.5;
 const RADIO_AT = { at: [0, -0.47, 0.36], tilt: 1.25, yaw: 0 } as const, RADIO_EVERY = 50;
 const RADIO_LAZY = { margin: 0.26, rest: 0.03, aim: 0 }, RADIO_LEAN = 0.15;
 /** Its size against the real one, so its screen reads easily; and what of it a remote points at, m on the model: all but the antennas, its middle this high. */
-const RADIO_SIZE = 1.25, RADIO_WIDTH = 0.19, RADIO_HEIGHT = 0.226, RADIO_MIDDLE = 0.113;
+const RADIO_SIZE = 1.25, RADIO_WIDTH = 0.19, RADIO_HEIGHT = 0.226, RADIO_MIDDLE = 0.113, RADIO_SCREEN_PX = 640;
 /** A board carried less than this, m, was only touched: it is not kept there. */
 const MOVED = 0.03;
 /** The menu: this far ahead of the head when it opens, at eye height; or where the player carries it, from there. */
@@ -253,9 +253,13 @@ function radioBoard(scene: Scene, parent: TransformNode) {
   node.rotation.y = Math.PI;
   node.scaling.setAll(RADIO_SIZE);
   node.position.y = -RADIO_MIDDLE * RADIO_SIZE;
-  const { meshes, screen, pose, dispose } = createRadioModel(scene, node);
+  const w = RADIO_SCREEN_PX, h = Math.round(w * 0.06 / 0.108);
+  const texture = new DynamicTexture('vr-radio-screen', { width: w, height: h }, scene, true);
+  texture.anisotropicFilteringLevel = 8; // seen tilted
+  const screen = { ctx: texture.getContext() as unknown as CanvasRenderingContext2D, texture, w, h };
+  const { meshes, pose, dispose } = createRadioModel(scene, node, texture);
   for (const part of meshes) part.renderingGroupId = PANEL_GROUP;
-  return { mesh, width, height, screen, pose, dispose() { dispose(); mesh.dispose(); } };
+  return { mesh, width, height, screen, pose, dispose() { dispose(); texture.dispose(); mesh.dispose(); } };
 }
 
 /** Text that fits width: shrunk, never under 60% of size. */

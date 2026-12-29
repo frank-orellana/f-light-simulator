@@ -1,6 +1,7 @@
 // The RC pilot's radio as a model: its sticks lean where the pilot's do, and its screen is not mirrored.
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { Scene } from '@babylonjs/core/scene.js';
 import assert from 'node:assert/strict';
@@ -21,13 +22,11 @@ describe('the radio model', () => {
   });
 
   it('leans the tips as the pilot holding it sees, and reads its screen from the left', () => {
-    const ctx = { fillRect() {} };
-    Object.assign(globalThis, { OffscreenCanvas: class { width = 1; height = 1; getContext = () => ctx; } });
     const scene = new Scene(new NullEngine());
     // Held before a pilot who looks along +z, x to the right: turned half round.
     const hand = new TransformNode('hand', scene);
     hand.rotation.y = Math.PI;
-    const radio = createRadioModel(scene, hand), [, left, right, face] = radio.meshes;
+    const radio = createRadioModel(scene, hand, new RawTexture(null, 1, 1, 5, scene)), [, left, right, face] = radio.meshes;
     const tip = (stick: typeof left) => Vector3.TransformCoordinates(new Vector3(0, 0, 0.037), stick.computeWorldMatrix(true));
     hand.computeWorldMatrix(true);
     radio.pose([{ x: 0, y: 0 }, { x: 0, y: 0 }]);
@@ -38,8 +37,10 @@ describe('the radio model', () => {
     assert.ok(up.y > 0.01 && Math.abs(up.x) < 1e-6, 'the left one up');
     assert.ok(aside.x > 0.01 && Math.abs(aside.y) < 1e-6, 'the right one to the right');
     const places = face.getVerticesData('position')!, uvs = face.getVerticesData('uv')!;
-    const first = [...uvs.keys()].filter((i) => i % 2 === 0 && uvs[i] === 0 && places[i / 2 * 3 + 1] > 0.15);
+    const first = [...uvs.keys()].filter((i) => i % 2 === 0 && Math.abs(uvs[i]) < 1e-6);
     assert.ok(first.length > 0 && first.every((i) => places[i / 2 * 3] > 0), "the text starts at the pilot's left, the model's +x");
+    const down = [...uvs].filter((_, i) => i % 2);
+    assert.ok(Math.min(...down) > -0.01 && Math.max(...down) < 1.01, 'the whole picture, none of it cut off');
     scene.dispose();
   });
 });
