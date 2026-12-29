@@ -1,5 +1,6 @@
 // Loads built places (place.json manifests and their data files) into FieldMaps.
 // Bundled places live under public/places/index.json; remote/dev places are merged in later.
+import { API } from './api';
 import { mapScenery } from './courseContent';
 import { SHOW_DRAFTS } from './devFeatures';
 import { describeError, reportMissing } from './errors';
@@ -71,7 +72,6 @@ export function getBasicAirport(slug: string): BasicAirportSpec | undefined {
   return basicAirports.get(slug);
 }
 
-const API: string | undefined = import.meta.env.VITE_API_URL;
 /** An answer of the API's place search; undefined: it is not reached, or this build has none. */
 async function askPlaces<T>(path: string): Promise<T | undefined> {
   if (!API) return undefined;

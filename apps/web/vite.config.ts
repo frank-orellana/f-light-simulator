@@ -223,6 +223,8 @@ export default defineConfig(({ command, mode }) => ({
       'import.meta.env.VITE_PLACES_BASE_URL': JSON.stringify('places-dev'),
       ...devFeatureDefines(process.env.F_LIGHT_DEV_FEATURES),
     }),
+    // pnpm bench --serve: a build opened to be played (e2e/bench.ts, PLAYED).
+    ...(mode === 'bench' && devFeatureDefines(process.env.F_LIGHT_DEV_FEATURES)),
     ...((mode === 'offline' || mode === 'android') && {
       'import.meta.env.VITE_API_URL': JSON.stringify(appApi),
       'import.meta.env.APP_BUILD': JSON.stringify(appChannel),

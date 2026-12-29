@@ -1,10 +1,9 @@
 // Browser client for player accounts (/v1/auth/* and /v1/account/*).
 // Offline-first: every call degrades cleanly when VITE_API_URL is unset or the server is unreachable.
 
+import { API } from './api';
 import { apiSession } from './apiSession';
 import type { AppSignInSwap } from './signInFlow';
-
-const API: string | undefined = import.meta.env.VITE_API_URL;
 
 export interface AccountUser {
   id: string;

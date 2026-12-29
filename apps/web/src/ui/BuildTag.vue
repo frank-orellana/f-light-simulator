@@ -13,7 +13,7 @@ const where = native === 'android' || native === 'ios'
   ? `${native}-app`
   : systemFromUserAgent(navigator.userAgent, false, navigator.maxTouchPoints).platform;
 const mode = import.meta.env.MODE;
-const stage = import.meta.env.DEV ? 'dev' : mode === 'production' ? '' : mode === 'android' ? import.meta.env.APP_BUILD : mode === 'offline' ? import.meta.env.APP_BUILD || mode : SNAPSHOT ? 'snapshot' : mode;
+const stage = import.meta.env.DEV ? 'dev' : mode === 'production' ? '' : mode === 'android' ? import.meta.env.APP_BUILD : mode === 'offline' ? import.meta.env.APP_BUILD || mode : mode !== 'bench' && SNAPSHOT ? 'snapshot' : mode;
 const tag = stage && `${where}-${stage}`;
 const version = __APP_VERSION__;
 const build = mode === 'bench' ? '' : buildLabel(version);

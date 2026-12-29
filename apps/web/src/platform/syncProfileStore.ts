@@ -1,6 +1,7 @@
 // Offline-first ProfileStore that keeps the local profile in localStorage and syncs it with
 // /v1/profile when signed in: on startup, on sign-in, after a short debounce following edits,
 // and whenever the browser comes back online. Conflicts resolve through core mergeProfile.
+import { API } from './api';
 import { apiSession } from './apiSession';
 import { reportAsyncError } from './errors';
 import { cloudProfile, guestProfile, migrateProfile, profileForDevice, type CloudProfile, type Profile, type ProfileStore } from '@f-light/core/profile';
@@ -11,7 +12,6 @@ import { localProfileStore, type LocalProfileStore } from './localProfileStore';
 import { reportError, resetTelemetryInstall } from './telemetry';
 import { clearGhosts } from './ghostStore';
 
-const API: string | undefined = import.meta.env.VITE_API_URL;
 const BASE_KEY = 'f-light.profile.syncBase';
 const META_KEY = 'f-light.profile.syncMeta';
 const SAVE_DEBOUNCE_MS = 1500;

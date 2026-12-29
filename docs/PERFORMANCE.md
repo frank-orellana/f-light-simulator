@@ -103,7 +103,7 @@ Babylon's version. It needs a computer with a GPU and Playwright's Chromium
 | `pnpm bench --save` | Keeps these numbers as the baseline (`apps/web/e2e/bench-baseline.json`, in git). Say why in the commit |
 | `pnpm bench --against main~3` | Builds that commit too, runs both in turns and compares times and pictures (High unless `--preset`) |
 | `pnpm bench --on SERIAL` | Measures on a phone, a tablet or a Quest on USB, untouched (On a phone or a headset); a laptop's name: at the station (below) |
-| `pnpm bench --serve` | Serves the build on the LAN, for a device that is not on USB (below) |
+| `pnpm bench --serve` | Serves the build on the LAN, for a device that is not on USB, to measure or to play with bug reports (below) |
 | `pnpm bench --results` | Shows what each device measured last, in any copy of the repo, and the stutters noted while playing |
 | `pnpm bench --history` | A line for each run kept, with its commit and copy, to compare a change with earlier ones: `--device s21 --preset high --only woods`, `--commit 6b492e5f` |
 | `pnpm bench --servers` | The benchmark servers running now in any copy, and the commit each serves |
@@ -277,6 +277,10 @@ Navigating between builds in a reused tab can leave a blank canvas: use a fresh 
   Any browser on the network gets the scenery from the bench server, not paired in the dashboard; if the
   geodata server is off, the page says so, as bare ground does 60 fps on anything.
   `/b?presets=low&runs=window&scenes=woods,ground` does less, and `?bench=1` works with `pnpm dev`.
+- **To play that same build on the device:** the address `--serve` prints, without `/b`. There it has "Report a bug" with the
+  log and the flight log, and sends telemetry, to this computer's API through its own server (`/api`, as `pnpm preview` does):
+  `pnpm bug-reports` and `pnpm stats` read them, with the build's commit. With `?bench` in the address, and in every other
+  `pnpm bench` run, the page has no API (`src/platform/api.ts`), so it loads and sends nothing more. Signing in needs `pnpm dev`.
 
   | Column | What it says |
   |---|---|

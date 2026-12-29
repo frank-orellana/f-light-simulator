@@ -8,7 +8,8 @@
 //                                 times and the pictures
 //   pnpm bench --menu             how long the aircraft take to show in the start menu, and the
 //                                 flight to start; with --against, before and after
-//   pnpm bench --serve            serves the build on the LAN, for a phone or a headset
+//   pnpm bench --serve            serves the build on the LAN, for a phone or a headset: to measure, or
+//                                 without /b to play, with bug reports and telemetry to this computer's API
 //   pnpm bench --station          an address for a laptop to keep open in full screen, where it waits
 //   pnpm bench --on satellite     measures there: no one has to touch it. Builds this copy, waits its turn,
 //                                 shows the results; satellite,pavilion: on both; with --against: that commit first,
@@ -77,15 +78,21 @@ type Gated = keyof typeof GATED;
 type Baseline = Record<string, Record<string, Record<Gated, number>>>;
 
 /** pnpm and npx are scripts on Windows: they need a shell, so nothing here comes from outside but the ref, checked first. */
-const run = (cwd: string, command: string) => execFileSync(command, { cwd, shell: true, stdio: ['ignore', 'ignore', 'inherit'] });
+const run = (cwd: string, command: string, env: Record<string, string> = {}) => execFileSync(command, { cwd, shell: true, stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, ...env } });
+
+/**
+ * --serve: without ?bench in the address the game is there to be played, with bug reports, the flight log and telemetry, to
+ * this computer's API through the page's own server, as pnpm preview does. With ?bench it has none of them (src/platform/api.ts).
+ */
+const PLAYED = { VITE_API_URL: '/api', F_LIGHT_DEV_FEATURES: 'flight-log' };
 
 const builds = join(perf, 'builds');
 const made: string[] = [];
-function build(web: string, name: string) {
+function build(web: string, name: string, env?: Record<string, string>) {
   // Its process in the name: other runs here leave it alone, and the next one after it deletes it.
   const outDir = join(builds, `${name}-${process.pid}`);
   console.log(`Building ${name}…`);
-  run(web, `pnpm exec vite build --mode bench --logLevel error --emptyOutDir --outDir "${outDir}"`);
+  run(web, `pnpm exec vite build --mode bench --logLevel error --emptyOutDir --outDir "${outDir}"`, env);
   made.push(outDir);
   return outDir;
 }
@@ -113,9 +120,10 @@ function removeTree(tree: string) {
   execFileSync('git', ['worktree', 'prune'], { cwd: repo });
 }
 
-/** On this port, or the next free one: another may be serving to a device. */
-async function serve(outDir: string, port: number, host = '127.0.0.1') {
-  const server = await preview({ root, logLevel: 'warn', build: { outDir }, preview: { port, host, proxy: openPlaces() } });
+/** On this port, or the next free one: another may be serving to a device. lan: to other devices too, with the API (PLAYED). */
+async function serve(outDir: string, port: number, lan = false) {
+  // Left out, the proxy is the dev server's (vite.config.ts), which has the API.
+  const server = await preview({ root, logLevel: 'warn', build: { outDir }, preview: { port, host: lan ? '0.0.0.0' : '127.0.0.1', ...(!lan && { proxy: openPlaces() }) } });
   return { url: server.resolvedUrls!.local[0], server };
 }
 
@@ -339,14 +347,15 @@ try {
   }
   const refBuild = args.against ? buildRef(args.against) : undefined;
   const version = currentVersion(); // as the build stamps it
-  const here = build(root, args.serve ? 'serve' : 'here');
+  const here = args.serve ? build(root, 'serve', PLAYED) : build(root, 'here');
   // Each copy of the repo has its own port to serve on (cadet-env-1: 4321), so the address stays as it was.
-  const { url, server } = await serve(here, args.serve ? 4320 + Number(/\d+$/.exec(thisCopy().copy)?.[0] ?? 9) : 4318, args.serve ? '0.0.0.0' : undefined);
+  const { url, server } = await serve(here, args.serve ? 4320 + Number(/\d+$/.exec(thisCopy().copy)?.[0] ?? 9) : 4318, args.serve);
   servers.push(server);
   if (args.serve) {
     console.log('\nOpen this in the device\'s browser (same Wi-Fi) and tap Start:\n');
     const urls = (server.resolvedUrls?.network ?? []).map((lan) => `${lan}${args.map === 'kbos' ? 'boston' : args.map ? `b?map=${args.map}` : 'b'}`);
     for (const lan of urls) console.log(`    ${lan}`);
+    console.log('\nTo play instead, with bug reports and the flight log (pnpm bug-reports, pnpm stats): the same address without its last part.');
     announce(urls, version);
     showServers();
     console.log('\nIt says when it is done; then: pnpm bench --results. Ctrl+C stops this.');

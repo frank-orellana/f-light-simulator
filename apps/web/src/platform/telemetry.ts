@@ -2,6 +2,7 @@ import {
   browserSummaryOf, LIMITS, TELEMETRY_VERSION, validEvent, type ErrorLevel, type TelemetryBatch, type TelemetryEvent,
 } from '@f-light/core/telemetry';
 import { batchesToSend, holdEvents, parseOutbox, sortReports, type HeldBatch, type KeptReports } from '@f-light/core/telemetryOutbox';
+import { API } from './api';
 import { logLine } from './bugLog';
 import { debug, debugLog, errorLog } from './debug';
 import { runtime } from './runtime';
@@ -12,7 +13,6 @@ import { runtime } from './runtime';
 
 type NewEvent = TelemetryEvent extends infer E ? (E extends TelemetryEvent ? Omit<E, 'at'> : never) : never;
 
-const API = import.meta.env.VITE_API_URL;
 const INSTALL_KEY = 'f-light.install';
 const SEEN_KEY = 'f-light.seen'; // controller key -> last controller_seen time
 const OUTBOX_KEY = 'f-light.telemetry-outbox';

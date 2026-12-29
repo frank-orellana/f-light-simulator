@@ -53,7 +53,7 @@ writes it into `_headers`), with breadcrumbs from `crashCrumb()` (screen, flight
 Those need a secure page: localhost or https, not a phone on the LAN over http.
 See apps/server/README.md for queries and deploying.
 
-**Bug reports** (`POST /v1/bugs`): the tab at the screen's left edge, or F9, wherever the build has an API. The path is the
+**Bug reports** (`POST /v1/bugs`): the tab at the screen's left edge, or F9, wherever the build has an API (`platform/api.ts`; never with `?bench`). The path is the
 same in dev, on the test server and for players: only the API's address and where it keeps files differ.
 - `ui/BugReport.vue` is a Vue app of its own beside the game's (main.ts), so it works when the game's has failed. It pauses
   the game (`bugOpen`), shows a picture of the screen to draw on, and gives a number to name the report by (`1226-K7FQ2`). The player can add four files (pictures,

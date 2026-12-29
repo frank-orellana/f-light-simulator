@@ -7,6 +7,7 @@ import {
 } from '@f-light/core/bugReport';
 import { joinPieces, type FlightPiece, type FlightRecording } from '@f-light/core/flightRecording';
 import { fetchSession } from './account';
+import { API } from './api';
 import { apiSession } from './apiSession';
 import { goesWithAccount } from './bugContact';
 import { logLine, pageLog } from './bugLog';
@@ -17,9 +18,8 @@ import { runtime } from './runtime';
 import { screenPicture } from './screenPicture';
 import { browserSummary, onReported, telemetryInstallId } from './telemetry';
 
-const API = import.meta.env.VITE_API_URL;
-/** Wherever there is a server to send them to; the benchmark measures without them. */
-export const BUG_REPORTS = !!API && import.meta.env.MODE !== 'bench' && !new URLSearchParams(location.search).has('bench');
+/** Wherever there is a server to send them to. */
+export const BUG_REPORTS = !!API;
 
 /** How the game is doing, asked when a report is made and every few seconds for the page's record. */
 export interface BugSources {
