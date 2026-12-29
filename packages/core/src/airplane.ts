@@ -18,7 +18,7 @@ import {
   ElectricPower, PistonPower, type BatterySpec, type MotorSpec, type PistonSpec, type PropDrive, type PropSpec,
 } from './propulsion.ts';
 import { airplaneInertia, integrate, type Body } from './rigidBody.ts';
-import type { World } from './world.ts';
+import type { Air, World } from './world.ts';
 import type { AssistLevel } from './assist.ts';
 import { Stabiliser } from './stabiliser.ts';
 
@@ -200,7 +200,7 @@ function buildPanels(spec: AirplaneSpec): Panel[] {
 }
 
 // Scratch, reused every step (the simulation is single-threaded).
-const airVelocity = vec3(), u = vec3(), lift = vec3(), f = vec3(), arm = vec3(), fromProp = vec3();
+const airVelocity = vec3(), f = vec3(), arm = vec3(), fromProp = vec3();
 const force = vec3(), moment = vec3(), worldForce = vec3();
 const cf: [number, number] = [0, 0];
 const out = surfaces();
@@ -346,6 +346,62 @@ export class ComponentAirplane implements FlightModel {
     if (left < 1e-3) this.posed = undefined;
   }
 
+  /**
+   * The panels' lift and drag, added to `force` and `moment` (body axes). A method of its own, with
+   * its arithmetic written out: inside step, V8 no longer inlines the vector helpers, and boxes
+   * every number that goes in or out of them (pnpm alloc).
+   */
+  private panelForces(vb: Vec3, air: Air, spoilers: number) {
+    const s = this.state, w = s.rates, prop = this.spec.motor.at;
+    const { washSpeed, washRadius } = this.power;
+    const swirl = this.spin * this.power.washSwirl * SWIRL_EFFECT;
+    const halfRho = 0.5 * air.density;
+    // Wing first, so the stabiliser knows the wing's lift for the downwash.
+    let wingLift = 0, wingArea = 0, stall = 0;
+    for (let i = 0; i < this.panels.length; i++) {
+      const p = this.panels[i], at = p.at, along = p.span, n = p.normal, chord = p.chord;
+      // The panel's velocity through the air.
+      let ux = w[1] * at[2] - w[2] * at[1] + vb[0];
+      let uy = w[2] * at[0] - w[0] * at[2] + vb[1];
+      let uz = w[0] * at[1] - w[1] * at[0] + vb[2];
+      const share = washSpeed > 0 ? this.inWash(p, prop, washRadius) : 0;
+      if (share > 0) {
+        // The slipstream: faster air from ahead, twisting the way the prop turns.
+        uz += washSpeed * share;
+        ux += swirl * fromProp[1] * share;
+        uy -= swirl * fromProp[0] * share;
+      }
+      const across = -(ux * along[0] + uy * along[1] + uz * along[2]); // spanwise flow makes no lift
+      ux += along[0] * across; uy += along[1] * across; uz += along[2] * across;
+      const v2 = ux * ux + uy * uy + uz * uz;
+      if (v2 < 1e-4) continue;
+      const speed = Math.sqrt(v2);
+      let alpha = Math.atan2(-(ux * n[0] + uy * n[1] + uz * n[2]), ux * chord[0] + uy * chord[1] + uz * chord[2]) + p.incidence;
+      if (p.control) alpha += p.authority * out[p.control];
+      if (p.inDownwash && wingArea > 0) alpha -= 2 * (wingLift / wingArea) / (Math.PI * this.wingAspect);
+      coefficients(alpha, p.foil, p.aspect, cf, p.flapLift * out.flap);
+      cf[1] += p.flapDrag * out.flap;
+      if (p.isWing && spoilers) {
+        cf[0] *= 1 - (this.spec.spoilers?.lift ?? SPOILER_LIFT) * spoilers;
+        cf[1] += (this.spec.spoilers?.drag ?? SPOILER_DRAG) * spoilers;
+      }
+      if (p.isWing) {
+        wingLift += cf[0] * p.area; wingArea += p.area;
+        stall = Math.max(stall, Math.abs(alpha) / p.foil.stall);
+      }
+      const qS = halfRho * v2 * p.area, up = qS * cf[0] / speed, back = -qS * cf[1] / speed;
+      // Lift: perpendicular to the airflow, along u × span. Drag: along u.
+      const fx = (uy * along[2] - uz * along[1]) * up + ux * back;
+      const fy = (uz * along[0] - ux * along[2]) * up + uy * back;
+      const fz = (ux * along[1] - uy * along[0]) * up + uz * back;
+      force[0] += fx; force[1] += fy; force[2] += fz;
+      moment[0] += at[1] * fz - at[2] * fy;
+      moment[1] += at[2] * fx - at[0] * fz;
+      moment[2] += at[0] * fy - at[1] * fx;
+    }
+    s.stall = stall;
+  }
+
   step(sticks: Controls, dt: number, world: World, time = 0) {
     const s = this.state;
     if (s.crashed) {
@@ -401,8 +457,6 @@ export class ComponentAirplane implements FlightModel {
     parts.cutoff = stopped !== undefined;
     const thrust = this.power.step(stopped ?? out.throttle, dot(vb, this.thrustLine), air.density, dt);
     parts.prop = (parts.prop + this.spin * this.power.omega * dt) % (2 * Math.PI);
-    const { washSpeed, washRadius } = this.power;
-    const swirl = this.spin * this.power.washSwirl * SWIRL_EFFECT;
     addScaled(force, this.thrustLine, thrust);
     setVec(f, this.thrustLine[0] * thrust, this.thrustLine[1] * thrust, this.thrustLine[2] * thrust);
     addScaled(moment, crossInto(arm, prop, f), 1);
@@ -413,45 +467,7 @@ export class ComponentAirplane implements FlightModel {
     moment[0] -= s.rates[1] * h;
     moment[1] += s.rates[0] * h;
 
-    // Panels: wing first, so the stabiliser knows the wing's lift for the downwash.
-    let wingLift = 0, wingArea = 0, stall = 0;
-    for (const p of this.panels) {
-      crossInto(u, s.rates, p.at); // the panel's velocity through the air
-      addScaled(u, vb, 1);
-      const share = washSpeed > 0 ? this.inWash(p, prop, washRadius) : 0;
-      if (share > 0) {
-        // The slipstream: faster air from ahead, twisting the way the prop turns.
-        u[2] += washSpeed * share;
-        u[0] += swirl * fromProp[1] * share;
-        u[1] -= swirl * fromProp[0] * share;
-      }
-      addScaled(u, p.span, -dot(u, p.span)); // spanwise flow makes no lift
-      const v2 = dot(u, u);
-      if (v2 < 1e-4) continue;
-      const speed = Math.sqrt(v2);
-      let alpha = Math.atan2(-dot(u, p.normal), dot(u, p.chord)) + p.incidence;
-      if (p.control) alpha += p.authority * out[p.control];
-      if (p.inDownwash && wingArea > 0) alpha -= 2 * (wingLift / wingArea) / (Math.PI * this.wingAspect);
-      coefficients(alpha, p.foil, p.aspect, cf, p.flapLift * out.flap);
-      cf[1] += p.flapDrag * out.flap;
-      if (p.isWing && spoilers) {
-        cf[0] *= 1 - (this.spec.spoilers?.lift ?? SPOILER_LIFT) * spoilers;
-        cf[1] += (this.spec.spoilers?.drag ?? SPOILER_DRAG) * spoilers;
-      }
-      if (p.isWing) {
-        wingLift += cf[0] * p.area; wingArea += p.area;
-        stall = Math.max(stall, Math.abs(alpha) / p.foil.stall);
-      }
-      const qS = halfRho * v2 * p.area;
-      crossInto(lift, u, p.span); // perpendicular to the airflow, length = speed
-      setVec(f, 0, 0, 0);
-      addScaled(f, lift, qS * cf[0] / speed);
-      addScaled(f, u, -qS * cf[1] / speed);
-      addScaled(force, f, 1);
-      addScaled(moment, crossInto(arm, p.at, f), 1);
-    }
-
-    s.stall = stall;
+    this.panelForces(vb, air, spoilers);
 
     // Fuselage drag along each body axis.
     for (let i = 0; i < 3; i++) force[i] -= halfRho * this.bodyDrag[i] * this.bodyAreas[i] * vb[i] * Math.abs(vb[i]);
