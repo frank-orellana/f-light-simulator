@@ -110,7 +110,8 @@ then open http://localhost:5173 on the phone (localhost counts as secure). Lock 
 5. Then open the menu and start a new flight (Fly, not Resume): "Graphics quality raised to High: this device has room for
    it" shows as it begins, and the flight does not stutter more than the first. If High is too slow there (under 54 fps
    of 60, or 72 of 120, for 30 s), the flight after that is back on Medium with the hint, and stays there. To start over:
-   clear the site's data. Not tried on a phone yet.
+   clear the site's data. A script saw the step up on the S21 Ultra (Chrome, 2026-12-29): Medium to High,
+   60 fps on both, with the aircraft standing on the runway. Still to try there: flying about, and a phone too slow for High.
 
 ## 10. Chrome 160: the game starts, with its shadows (for Frank)
 
