@@ -21,16 +21,35 @@ test('foliage: 3 folded cards a bunch in ultra, 3 flat in high, 2 in medium, and
   assert.deepEqual(DETAILS.map((d) => trianglesOf(tree(), d).get('')), [2 * 2 * 2, 4 * 2 * 2, 4 * 3 * 2, 4 * 3 * 4]);
 });
 
-test('foliage: flat cards are square-cornered, of the picture\'s proportions, and square to each other in a bunch', () => {
-  const quads = leafQuads({ clumps, crops }, 'high');
-  quads.forEach(([a, b, , d], i) => {
-    const [, , , r] = clumps[Math.floor(i / 3)], wide = crops[Math.floor(i / 3) % 2][3] === 0.25;
+test('foliage: flat cards are square-cornered and of their picture\'s proportions, which a bunch\'s cards take in turn', () => {
+  leafQuads({ clumps, crops }, 'high').forEach(([a, b, , d], n) => {
+    const i = Math.floor(n / 3), r = clumps[i][3], wide = (i + (n % 3)) % 2 === 0;
     assert.ok(Math.abs(length(a.p, b.p) - 2 * r) < 1e-6, 'its longer side is twice the reach');
     assert.ok(Math.abs(length(a.p, d.p) - 2 * r * (wide ? 0.5 : 1)) < 1e-6);
     assert.ok(Math.abs(dot(sub(b.p, a.p), sub(d.p, a.p))) < 1e-6);
   });
-  const out = quads.slice(0, 3).map(([a, b, , d]) => cross(sub(b.p, a.p), sub(d.p, a.p)));
-  for (const [i, j] of [[0, 1], [1, 2], [0, 2]]) assert.ok(Math.abs(dot(out[i], out[j])) < 1e-6);
+});
+
+test('foliage: a bunch\'s cards are 48 degrees apart or more, near its middle and even round it', () => {
+  const many = Array.from({ length: 500 }, (_, i): FoliagePart['clumps'][number] => [i * 3, 0, 0, 1]);
+  for (const [level, count] of [['medium', 2], ['high', 3]] as const) {
+    const quads = leafQuads({ clumps: many }, level), larger = length(quads[0][0].p, quads[0][1].p) / 2;
+    many.forEach(([x], i) => {
+      const own = quads.slice(i * count, (i + 1) * count);
+      const out = own.map(([a, b, , d]) => cross(sub(b.p, a.p), sub(d.p, a.p)).map((v) => v / (4 * larger * larger)) as Vec3);
+      for (let j = 0; j < count; j++) for (let k = 0; k < j; k++) assert.ok(Math.abs(dot(out[j], out[k])) <= Math.cos((48 * Math.PI) / 180));
+      const middles = own.map((q) => [0, 1, 2].map((k) => q.reduce((sum, c) => sum + c.p[k], 0) / 4 - (k ? 0 : x)) as Vec3);
+      for (const m of middles) assert.ok(Math.hypot(...m) < 0.4 && Math.hypot(...m) > 0);
+      for (const k of [0, 1, 2]) assert.ok(Math.abs(middles.reduce((sum, m) => sum + m[k], 0)) < 1e-6);
+    });
+  }
+});
+
+test('foliage: low keeps the crown\'s outline, with 80 bunches or fewer', () => {
+  const many = Array.from({ length: 400 }, (_, i): FoliagePart['clumps'][number] => [Math.cos(i * 2.4) * Math.sqrt(i) / 4, 5 + (i % 7), Math.sin(i * 2.4) * Math.sqrt(i) / 4, 0.8]);
+  const size = (level: 'low' | 'medium') => { const xs = leafQuads({ clumps: many }, level).flat().map(({ p }) => p[0]); return Math.max(...xs) - Math.min(...xs); };
+  assert.ok(leafQuads({ clumps: many }, 'low').length <= 160);
+  assert.ok(Math.abs(size('low') / size('medium') - 1) < 0.1, `${size('low')} m beside ${size('medium')}`);
 });
 
 test('foliage: its places in the picture are the crops\', whatever size the texture says', () => {

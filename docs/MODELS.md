@@ -59,10 +59,12 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
   through rounded sections), `foliage` (a tree's leaves, below), `mesh` (a piece of an outside model, "Importing models") and `group`
   (parts that move together).
 - **`foliage`** is a list of bunches of leaves (`clumps`, each x, y, z and how far it reaches, m) and not of cards. The
-  cards are made from it (`model/foliage.ts`), so one list serves every level of detail: 2 larger cards for every second
-  bunch in low, 2 a bunch in medium, 3 in high, and 3 folded ones in ultra. A model with foliage has all four levels.
+  cards are made from it (`model/foliage.ts`), so one list serves every level of detail: 2 a bunch in medium, 3 in high, and 3 folded ones in ultra; low
+  has 2 larger ones for at most 80 of the bunches (half of them or fewer), those that keep the crown's outline. A model
+  with foliage has all four levels. A bunch's cards are 50 degrees apart or more and not quite through one point, each
+  turned its own way, the same each time.
   `crops` are the parts of the material's picture that hold a bunch each, as shares of it: left, top, right, bottom;
-  the bunches take them in turn. Its material needs a see-through picture and `bothSides`. The light takes the crown as
+  the cards take them in turn. Its material needs a see-through picture and `bothSides`. The light takes the crown as
   one round mass. Made solid it is one box: add
   a hidden ball or egg for what can be hit instead.
 - **`sides`** on a cylinder, a ball, a tube or a lathe: how round it is. Missing: by its size, which is coarse on something as

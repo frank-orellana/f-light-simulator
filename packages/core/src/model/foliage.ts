@@ -1,6 +1,6 @@
 // The leaf cards of a foliage part, from its bunches. The file has the bunches alone, so every level
 // of detail comes from the same list, and a tree looks the same in each but for how full it is.
-import { normalize, type Vec3 } from '../math.ts';
+import { add, cross, dot, normalize, scale, sub, type Vec3 } from '../math.ts';
 import type { Detail } from '../levels.ts';
 import type { FoliagePart, PictureCrop } from './model.ts';
 
@@ -9,24 +9,33 @@ export interface LeafCorner { p: Vec3; n: Vec3; uv: [number, number] }
 /** Left to right along the bottom, then back along the top. */
 export type LeafQuad = [LeafCorner, LeafCorner, LeafCorner, LeafCorner];
 
-/**
- * The cards of a bunch in each level; one bunch in how many has them; how much larger each is where there are fewer, so
- * that the crown covers as much of the view as in high (tried on the oak); whether they are folded.
- */
-const LEVELS: Record<Detail, { cards: 2 | 3; every: number; larger: number; folded?: true }> = {
-  low: { cards: 2, every: 2, larger: 1.28 }, medium: { cards: 2, every: 1, larger: 1.05 },
-  high: { cards: 3, every: 1, larger: 1 }, ultra: { cards: 3, every: 1, larger: 1, folded: true },
+/** How many cards a bunch has in each level, how much larger each is where there are fewer, and whether they are folded. */
+const LEVELS: Record<Detail, { cards: 2 | 3; larger: number; folded?: true }> = {
+  low: { cards: 2, larger: 0.9 }, medium: { cards: 2, larger: 1.05 }, high: { cards: 3, larger: 1 }, ultra: { cards: 3, larger: 1, folded: true },
 };
+/** Low has at most this many bunches, and half of all or fewer; the fewer, the larger, so that the crown stays as full. */
+const LOW_BUNCHES = 80;
 /** How far each half of a folded card bends back, rad. */
 const FOLD = (25 * Math.PI) / 180;
 /** How much the light takes the leaves to face up, beside out of the crown. */
 const UP = 0.25;
+/** How far a card leans at most from square to its bunch's others, rad: two stay 50 degrees apart or more. */
+const LEAN = (20 * Math.PI) / 180;
+/** How far a card's middle is from the bunch's at most, before they are evened out, as a share of its reach. */
+const OFF = 0.2;
 const WHOLE: PictureCrop = [0, 0, 1, 1];
 
-/** Three directions square to each other, turned some way that is the bunch's own: even over many, and the same each time. */
+/** A share from 0 to 1 for the nth of a list: even over many, and the same each time. step: another for each use. */
+const share = (n: number, step: number) => ((n + 1) * step) % 1;
+/** A direction for the nth, any way. */
+function direction(n: number, a: number, b: number): Vec3 {
+  const y = 2 * share(n, a) - 1, turn = 2 * Math.PI * share(n, b), flat = Math.sqrt(1 - y * y);
+  return [flat * Math.cos(turn), y, flat * Math.sin(turn)];
+}
+
+/** Three directions square to each other, turned some way that is the bunch's own. */
 function axesOf(i: number): [Vec3, Vec3, Vec3] {
-  const share = (step: number) => ((i + 1) * step) % 1; // spread evenly in three at once (the R3 sequence)
-  const u = share(0.8191725134), v = share(0.6710436067) * 2 * Math.PI, w = share(0.5497004779) * 2 * Math.PI;
+  const u = share(i, 0.8191725134), v = share(i, 0.6710436067) * 2 * Math.PI, w = share(i, 0.5497004779) * 2 * Math.PI; // the R3 sequence
   const [x, y, z, q] = [Math.sqrt(1 - u) * Math.sin(v), Math.sqrt(1 - u) * Math.cos(v), Math.sqrt(u) * Math.sin(w), Math.sqrt(u) * Math.cos(w)];
   return [
     [1 - 2 * (y * y + z * z), 2 * (x * y + z * q), 2 * (x * z - y * q)],
@@ -35,21 +44,55 @@ function axesOf(i: number): [Vec3, Vec3, Vec3] {
   ];
 }
 
+/**
+ * The cards of a bunch: which way each faces, and its middle from the bunch's, for a reach of 1. Not quite square to each
+ * other nor through one point, or every bunch would show the same star of three crossed cards.
+ */
+function cardsOf(i: number, count: number): { out: Vec3; across: Vec3; up: Vec3; off: Vec3 }[] {
+  const axes = axesOf(i), offs = Array.from({ length: count }, (_, k) => scale(direction(i * 3 + k, 0.7548776662, 0.5698402910), OFF));
+  const mean = scale(offs.reduce(add), 1 / count);
+  return offs.map((off, k) => {
+    const n = i * 3 + k, way = direction(n, 0.6180339887, 0.4142135624), side = sub(way, scale(axes[k], dot(way, axes[k])));
+    const out = normalize(add(axes[k], scale(normalize(side), Math.tan(LEAN * share(n, 0.7320508076)))));
+    const flat = normalize(cross(axes[(k + 2) % 3], out)), rise = cross(out, flat), roll = 2 * Math.PI * share(n, 0.2360679775);
+    const across = add(scale(flat, Math.cos(roll)), scale(rise, Math.sin(roll)));
+    return { out, across, up: cross(out, across), off: sub(off, mean) };
+  });
+}
+
+/** So many of the bunches, each the farthest from those before it, so that the crown keeps its outline; by their place in the list. */
+function sparse(clumps: FoliagePart['clumps'], count: number, middle: Vec3): Set<number> {
+  const far = (i: number, [x, y, z]: readonly number[]) => Math.hypot(clumps[i][0] - x, clumps[i][1] - y, clumps[i][2] - z);
+  const gaps = clumps.map((_, i) => far(i, middle)), taken = new Set<number>();
+  while (taken.size < count) {
+    const next = gaps.indexOf(Math.max(...gaps)), first = !taken.size;
+    taken.add(next);
+    gaps.forEach((gap, i) => { gaps[i] = taken.has(i) ? -1 : first ? far(i, clumps[next]) : Math.min(gap, far(i, clumps[next])); });
+  }
+  return taken;
+}
+
 export function leafQuads({ clumps, crops = [WHOLE] }: Pick<FoliagePart, 'clumps' | 'crops'>, detail: Detail): LeafQuad[] {
-  const { cards, every, larger, folded } = LEVELS[detail];
+  const { cards, folded } = LEVELS[detail], every = detail === 'low' ? Math.max(2, Math.ceil(clumps.length / LOW_BUNCHES)) : 1;
+  const larger = LEVELS[detail].larger * Math.sqrt(every);
   const ends = (k: number) => [Math.min(...clumps.map((c) => c[k] - c[3])), Math.max(...clumps.map((c) => c[k] + c[3]))];
-  const box = [0, 1, 2].map(ends);
+  const box = [0, 1, 2].map(ends), middle = box.map(([from, to]) => (from + to) / 2) as Vec3;
+  const drawn = every > 1 ? sparse(clumps, Math.ceil(clumps.length / every), middle) : undefined;
   /** Out of the crown and a little up, so it is lit as one round mass and not card by card. */
-  const outwards = (p: Vec3) => normalize(p.map((v, k) => (v - (box[k][0] + box[k][1]) / 2) / (box[k][1] - box[k][0]) + (k === 1 ? UP : 0)) as Vec3);
+  const outwards = (p: Vec3) => normalize(p.map((v, k) => (v - middle[k]) / (box[k][1] - box[k][0]) + (k === 1 ? UP : 0)) as Vec3);
   return clumps.flatMap(([x, y, z, r], i) => {
-    if (i % every) return [];
-    const [left, top, right, bottom] = crops[i % crops.length], long = Math.max(right - left, bottom - top);
-    const wide = (r * larger * (right - left)) / long, high = (r * larger * (bottom - top)) / long, axes = axesOf(i);
-    return Array.from({ length: cards }, (_, k) => [axes[k], axes[(k + 1) % 3], axes[(k + 2) % 3]]).flatMap(([out, across, up]) => {
+    if (drawn && !drawn.has(i)) return [];
+    // A larger one moves in by what it grew, not to stick out of the crown.
+    const inwards = sub(middle, [x, y, z]), way = Math.hypot(...inwards), grown = drawn && way ? Math.min(1, (r * (larger - 1)) / way) : 0;
+    const at = add([x, y, z], scale(inwards, grown));
+    return cardsOf(i, cards).flatMap(({ out, across, up, off }, k) => {
+      const [left, top, right, bottom] = crops[(i + k) % crops.length], long = Math.max(right - left, bottom - top);
+      const wide = (r * larger * (right - left)) / long, high = (r * larger * (bottom - top)) / long;
+      const [mx, my, mz] = add(at, scale(off, r));
       /** s: -1 its left edge, 1 its right; t: -1 its bottom, 1 its top. */
       const corner = (s: number, t: number): LeafCorner => {
         const a = s * wide * (folded ? Math.cos(FOLD) : 1), b = t * high, back = folded ? -Math.abs(s) * wide * Math.sin(FOLD) : 0;
-        const p: Vec3 = [x + across[0] * a + up[0] * b + out[0] * back, y + across[1] * a + up[1] * b + out[1] * back, z + across[2] * a + up[2] * b + out[2] * back];
+        const p: Vec3 = [mx + across[0] * a + up[0] * b + out[0] * back, my + across[1] * a + up[1] * b + out[1] * back, mz + across[2] * a + up[2] * b + out[2] * back];
         return { p, n: outwards(p), uv: [left + ((s + 1) / 2) * (right - left), top + ((1 - t) / 2) * (bottom - top)] };
       };
       const quad = (s0: number, s1: number): LeafQuad => [corner(s0, -1), corner(s1, -1), corner(s1, 1), corner(s0, 1)];
