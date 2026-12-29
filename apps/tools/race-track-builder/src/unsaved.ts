@@ -1,5 +1,6 @@
 // Edits not saved yet, kept in this browser so that a reload or a crash does not lose them. One
-// copy for each course, and for each map's own scenery.
+// copy for each course, for each map's own scenery, and for each model of the model editor.
+import { parseModel, type Model } from '@f-light/core/model/model';
 import type { RaceTrack } from '@f-light/core/race/track';
 
 export interface Unsaved {
@@ -13,6 +14,16 @@ export interface Unsaved {
   from: RaceTrack | null;
 }
 
+export interface UnsavedModel {
+  /** When it was kept, ms. */
+  at: number;
+  /** The revision of the file it was edited from; null: it had none. */
+  base: string | null;
+  model: Model;
+  /** The Spanish name typed for a model never saved. */
+  spanishName: string;
+}
+
 const PREFIX = 'f-light.builder.unsaved.';
 export const unsavedKey = (track: Pick<RaceTrack, 'id'> & Partial<RaceTrack>, mapOnly: boolean) => PREFIX + (mapOnly ? `map:${track.map}` : `race:${track.id}`);
 
@@ -24,8 +35,19 @@ export function readUnsaved(key: string): Unsaved | null {
     return null;
   }
 }
+export const unsavedModelKey = (id: string) => `${PREFIX}model:${id}`;
+/** Throws a ModelError when what was kept is no longer a model the editor can show. */
+export function readUnsavedModel(id: string): UnsavedModel | null {
+  let kept: UnsavedModel | null;
+  try {
+    kept = JSON.parse(localStorage.getItem(unsavedModelKey(id)) ?? 'null') as UnsavedModel | null;
+  } catch {
+    return null;
+  }
+  return kept && { ...kept, model: parseModel(kept.model) };
+}
 /** false: the browser would not keep it (full, or not allowed). */
-export function keepUnsaved(key: string, kept: Unsaved): boolean {
+export function keepUnsaved(key: string, kept: Unsaved | UnsavedModel): boolean {
   try {
     localStorage.setItem(key, JSON.stringify(kept));
     return true;

@@ -23,6 +23,7 @@ import ModelCatalogue from './ModelCatalogue.vue';
 import { createModelView, type HandleChange, type HandleMode, type ModelView, type ViewOptions } from './modelView';
 import { deleteModel, importModel, loadModels, loadPieces, loadSurfaces, onModelsChanged, saveModel } from './modelsServer';
 import PartPanel from './PartPanel.vue';
+import { dropUnsaved, keepUnsaved, readUnsavedModel, unsavedModelKey, type UnsavedModel } from './unsaved';
 
 setLanguage(null);
 const tm = computed(() => t.model);
@@ -230,6 +231,30 @@ const aircraft = computed(() => models.value.filter((m) => m.category === 'aircr
 const besideId = ref('');
 watch([besideId, aircraft], () => setOption({ beside: aircraft.value.find((m) => m.id === besideId.value) }));
 
+// ---- Changes not saved yet (unsaved.ts) ----
+
+/** The model whose kept changes are this window's: those of another window are not dropped here. */
+let keptId: string | null = null;
+let keepTimer: ReturnType<typeof setTimeout> | undefined;
+/** Keeps this browser's copy as the model is now; false when it is not safe there. */
+function keepNow() {
+  clearTimeout(keepTimer);
+  const { id } = edits.value;
+  if (dirty.value) {
+    keptId = id;
+    return keepUnsaved(unsavedModelKey(id), { at: Date.now(), base: saved.value && revisionOf(saved.value), model: edits.value, spanishName: newName.value });
+  }
+  if (keptId === id) dropUnsaved(unsavedModelKey(id));
+  keptId = null;
+  return true;
+}
+watch([model, saved, newName], () => {
+  clearTimeout(keepTimer);
+  keepTimer = setTimeout(keepNow, 400);
+});
+/** Kept changes come back when the model is opened again. One never saved is in no list to open it from: that is asked. */
+const mayClose = () => (keepNow() && (!dirty.value || !!saved.value)) || confirm(tb.value.leave);
+
 // ---- Files ----
 
 /** Until they are here, or if they cannot be read, mesh parts show as boxes. */
@@ -251,14 +276,27 @@ async function readPieces(of: Model) {
     message.value = tm.value.loadFailed(textOf(e));
   }
 }
-function start(next: Model, onDisk: boolean) {
+/** Opens a model, with the changes this browser kept to it as one step to undo; fresh: without them. */
+function start(next: Model, onDisk: boolean, fresh = false) {
+  let kept: UnsavedModel | null = null;
+  try {
+    if (!fresh) kept = readUnsavedModel(next.id);
+  } catch (e) {
+    message.value = tm.value.draftBroken(textOf(e)); // left where it is, until this model is edited
+  }
   pick(null);
   conflict.value = null;
   edits.reset(next);
   saved.value = onDisk ? next : null;
-  newName.value = spanishName(next.id) ?? '';
+  newName.value = spanishName(next.id) ?? kept?.spanishName ?? '';
   if (options.value.seat) setOption({ seat: false });
-  show(next);
+  keptId = kept && next.id;
+  if (kept && modelToJson(kept.model) !== modelToJson(next)) {
+    edits.apply(kept.model);
+    message.value = tm.value.draftRestored(new Date(kept.at).toLocaleString());
+    if (onDisk && kept.base !== revisionOf(next)) conflict.value = next;
+  }
+  show(edits.value);
   view?.frame();
   const url = new URL(location.href);
   url.searchParams.set('model', next.id);
@@ -274,7 +312,7 @@ function onBrowsed(id: string) {
 }
 function onPickModel(id: string) {
   const next = models.value.find((m) => m.id === id);
-  if (!next || (dirty.value && !confirm(tb.value.leave))) return;
+  if (!next || !mayClose()) return;
   message.value = '';
   start(next, true);
 }
@@ -283,19 +321,19 @@ function create() {
   const id = newId.value.trim();
   if (!MODEL_ID.test(id)) return void (message.value = tm.value.newModelId);
   if (models.value.some((m) => m.id.toLowerCase() === id.toLowerCase())) return void (message.value = tm.value.idTaken);
-  if (dirty.value && !confirm(tb.value.leave)) return;
+  if (!mayClose()) return;
   message.value = '';
   newId.value = '';
   start(newModel(id), false);
 }
 async function bringIn(id: string, file: File, about: Record<string, string>) {
-  if (busy.value || (dirty.value && !confirm(tb.value.leave))) return;
+  if (busy.value || !mayClose()) return;
   busy.value = true;
   message.value = tm.value.importing;
   try {
     const next = await importModel(id, file, about);
     surfaces.value = await loadSurfaces();
-    start(next, false);
+    start(next, false, true);
     message.value = tm.value.imported;
   } catch (e) {
     const why = textOf(e), known: Record<string, string> = { id: tm.value.newModelId, taken: tm.value.idTaken, credit: tm.value.creditNeeded };
@@ -351,6 +389,7 @@ async function remove() {
 }
 /** The open model is gone: another takes its place. */
 async function onDeleted(text: string) {
+  dropUnsaved(unsavedModelKey(model.value.id));
   await load();
   start(models.value[0] ?? newModel('new'), true);
   message.value = text;
@@ -416,7 +455,7 @@ const startAgent = () => answerAgent({
   },
   create({ model: next, spanishName: name }) {
     mayLeave();
-    start(next, false);
+    start(next, false, true);
     newName.value = name;
     message.value = tm.value.agentCreated;
     return stateForAgent();
@@ -460,7 +499,7 @@ function onKey(e: KeyboardEvent) {
   else return;
   e.preventDefault();
 }
-const beforeUnload = (e: BeforeUnloadEvent) => { if (dirty.value) e.preventDefault(); };
+const beforeUnload = (e: BeforeUnloadEvent) => { if (!keepNow() || (dirty.value && !saved.value)) e.preventDefault(); };
 
 onMounted(async () => {
   document.title = `f-light tracks: ${tm.value.title}`;
@@ -477,10 +516,13 @@ onMounted(async () => {
   }
   const wanted = new URL(location.href).searchParams.get('model');
   const first = models.value.find((m) => m.id === wanted) ?? models.value[0];
-  if (first) start(first, true);
+  // One never saved is only in this browser.
+  if (first && wanted && first.id !== wanted && localStorage.getItem(unsavedModelKey(wanted))) start(newModel(wanted), false);
+  else if (first) start(first, true);
   stopAgent = startAgent();
 });
 onBeforeUnmount(() => {
+  keepNow(); // the code was changed: the page goes on with a new editor
   stopAgent?.();
   window.removeEventListener('keydown', onKey);
   window.removeEventListener('beforeunload', beforeUnload);

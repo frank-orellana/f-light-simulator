@@ -128,6 +128,10 @@ at the top, or `http://localhost:5180/?model=<id>`. From an object picked on a m
 - Click a part, or pick it in the list; move, turn or resize it by handles or numbers; colour it;
   add, copy, group, mirror, repeat, delete; undo and redo. It can show the solid boxes, the low
   detail, and a person and any of the aircraft beside it for scale.
+- **Unsaved changes are kept in the browser** (`unsaved.ts`, as the track builder's are), one copy for each model: after a crash, a
+  reload, a hot reload or opening another model they come back when the model is opened, as one step to undo; the rest of the
+  undo history does not. If the file changed meanwhile, it asks which to keep. A model never saved comes back at its own
+  address (`?model=<id>`), or by typing its name again under "New model". Saving, or undoing them all, drops the copy.
 - An edit that would break the model is refused, saying why: what is on screen can be saved.
 - **Save** writes the model file and its `.glb` files, and lists a new model in
   `model/models.ts`. Commit them together. An open track builder shows them once loaded again.
