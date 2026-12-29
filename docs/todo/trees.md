@@ -2,12 +2,37 @@
 
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Rendering and performance. Finished items go to [DONE.md](../others/DONE.md).
 
+- [ ] **THIS WEEK: the forests drawn from the model editor's trees** (Frank, 2026-12-29). Each tree model gives every
+      distance: near, its ultra, high or medium by preset; then its low; far, a picture made from it.
+      - **The far pictures are a level below low that nobody models.** Low is 270 to 480 triangles, so 10,000 far trees
+        would be 3 to 5 million; an eight-sided picture is 6 triangles, 60,000 in all.
+      - **Made by the model build, not the geodata builder:** they depend on the tree alone, so a changed tree must not
+        mean building every map again. Geodata says which tree stands where, and how big. The model format should not need to change.
+      - **Photographed from high, not low:** a picture costs the same to draw either way. Low keeps the crown's outline,
+        so the change from one to the other should show little.
+      - **One image file a tree, several views in it,** with the crown from above and a normal map for the sun, as today's
+        have (`apps/web/public/trees`), so that most of the code that draws them can stay.
+
+      Steps:
+      - [ ] A baseline of today's trees on each device (PERFORMANCE.md, "A baseline before a big change").
+      - [ ] The pictures of one tree, `mapleTree`, from the model build.
+      - [ ] A forest of it in the game, beside today's trees: `pnpm bench` on the kPad, the S21 Ultra and the Quest 3.
+      - [ ] Answer the open questions below, and Frank looks at it near and far.
+      - [ ] The other trees, and what is solid (`core/src/trees.ts` reads `data/trees.json`) from the model files.
+
+      Open questions:
+      - [ ] **What is drawn in the middle distance?** Today crossed billboards, far cheaper than low. Is low light enough there on
+        phones and the Quest? If not, the pictures start closer, where they are easier to spot, or a cheaper level goes between.
+      - [ ] At what distance does each level take over, by preset?
+      - [ ] How many views does a picture need, and how large, before it looks flat or wrong from the air? Today: 6 sides, and the crown.
+      - [ ] What draws the pictures in the build? It has no renderer of its own; the model editor's (Babylon in a browser)
+        already makes the catalogue's pictures.
+      - [ ] Are autumn's leaves a tint over the same picture, or a picture of their own?
+      - [ ] Is medium of the four Blender trees (1,678 to 3,262 triangles) too heavy near the camera? Their wood keeps every ring.
 - [ ] **IMPORTANT: remove all code of the old trees** (Frank, 2026-12-29). If the model editor's trees work out in the
       game, they are its only trees: `tube`s and `foliage` in `packages/core/src/data/models` (TREES.md, "In the model
       library"). Until then build nothing new on what is listed here. In this order:
-      - [ ] First, the forests drawn from the editor's trees: their far pictures (billboards, impostors), and what is
-        solid (`core/src/trees.ts` reads `data/trees.json`), made from the model files. Measured with `pnpm bench`
-        on the devices against today's trees, and Frank says yes to the change.
+      - [ ] First, the item above, whole: measured on the devices against today's trees, and Frank says yes to the change.
       - [ ] Then delete how the old ones are made: in `apps/tools/asset-pipeline`, `models/trees.py`, `trees.ts`,
         `tree_views.py`, `forestTrees.ts` (it would write over the new trees) and all of `tree-review/`, with their
         scripts in `package.json`. `treeOutlines.ts` only if the new far pictures don't use it.
