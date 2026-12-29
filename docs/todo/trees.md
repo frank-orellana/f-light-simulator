@@ -68,8 +68,9 @@ Stopped on 2026-12-29 and taken off this list (in git before that day): the Blen
       (PERFORMANCE.md, "Tree sets on trial"), not on the Quest:
       - [ ] Frank looks at it, near and far, beside today's trees: `?tree_set=library-models`.
       - [ ] Low on the kPad is dearer than today's over the woods (58 frames, not 60): fewer near models there, or cheaper pictures.
-      - [ ] Measure the drawing with the trees in the picture first, up to 300 m, on the devices: the numbers in PERFORMANCE.md are from before it.
-      - [ ] Trees hidden by the aircraft or the cockpit take near models too: the ones in sight first.
+      - [ ] Frank flies the shape that the models fill (TREES.md, "Where the models go") and settles its numbers; then perhaps "Fill from" as a function of height.
+      - [ ] Measure that drawing, up to 500 m, on the devices: the numbers in PERFORMANCE.md are from before it.
+      - [ ] VR and panning the camera: they still have the nearest trees in view.
       - [ ] A tree's near models by what they cost (`NEAREST`, `render/vegetation.ts`, is a fixed count by preset): few of a heavy tree, more of a light one.
       - [ ] A set of any number of trees, not five kinds: each with the species it stands for and its share, chosen in
         core so that physics and drawing agree (the choice is now in core `trees.ts` and again in `render/worldTrees.ts`).

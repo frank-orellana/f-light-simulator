@@ -146,8 +146,11 @@ pnpm tree-set <set>                              writes ../data/trees/<set>, and
 ?tree_set=<set>                                  shows it in dev and in benchmark builds; also in Geodata's 3D preview
 ?tree_set=old-trees                              the game's own trees, drawn as a set is: only the nearest few as models
 ?tree_near=0                                     how many trees are models (none: pictures only)
-?tree_reach=150                                  how far from the camera a tree can be a model, m (300)
+?tree_reach=150                                  how far from the camera a tree can be a model, m (500)
 ?tree_margin=20                                  how far past each side of the screen trees count as in view, degrees (10)
+?tree_shape=off                                  the nearest trees in view are models, not those in the shape of "Where the models go"
+?tree_fill=75                                    one number of that shape, for every view; the table there has them all
+?tree_cover=off                                  trees the cockpit hides take their share of the models too
 ?rings=1                                         a circle on the ground every 100 m from the camera, to judge distances
 pnpm shot --at=-450,-120 --away 45 --up 8 --sun behind --tree-set <set>
 ```
@@ -170,19 +173,49 @@ A library model keeps its own levels (MODELS.md, "Levels of detail"), but for on
 of the best level.
 
 **In the game** (`render/nearestTrees.ts`): 16, 32, 64 or 120 trees are models on Low to Ultra. By count, so a wood costs what
-a field does, and never past 300 m or where billboards become impostors (170 m on Low). Those in the picture come first: a tree
+a field does, and never past 500 m or close to where billboards become impostors (170 m on Low, 425 m on Medium). Which ones, from
+the cockpit and the chase view: "Where the models go", below. In VR, from the ground and with the free camera: the nearest to the
+camera. In every view those in the picture come first: a tree
 outside it counts as 6 m farther for each metre it is out (`Sight`: the screen's own shape, 10° wider on each side), in
-the search and in the shader alike, so a tree gives way as gradually when the camera turns as when it moves. Trees behind the
-aircraft or its cockpit still take their share. Up to a quarter are the nearest to the aircraft instead, the more the farther it
+the search and in the shader alike, so a tree gives way as gradually when the camera turns as when it moves. Up to a quarter are the nearest to the aircraft instead, the more the farther it
 is from the camera (all of the quarter from 80 m). The hand-over is a
 dither of 4 m at most, in the widest gap between the distances of two trees among the last 15 % of them, so between 85 %
 and all of the count are models. It moves to another gap in a moment (0.25 s), and with the camera still no tree is
 half and half: from the air, where all are about as far, that looked grainy. Of a map's trees only where each stands is
-kept for this (4 MB for 195,000); the rest is worked out as one comes near. Copies are sent to the graphics card only when
+kept for this (6 MB for 195,000); the rest is worked out as one comes near. Copies are sent to the graphics card only when
 the list changes. For a set with near models (`TREE_SET`, `vegetation.ts`), a crown's pictures are lit by where on the crown a
 point is and where the eye is, not by which picture it is on, so no line shows down the trunk where two cross; trunks are lit
 as upright and round, and limbs above the crown's foot as the leaves round them. Seasons, wind and
 the leaves' short program are those of the game's own trees; pictures cast the shadows, and near models take none.
+
+### Where the models go
+
+Models near the camera are wasted in flight: the eyes are farther ahead, and in a turn on its inner side. So the models fill a
+parabola on the ground that opens toward us, with its focal point (the focus of the parabola) on the ground the pilot looks at
+(`render/treeFocus.ts`). A tree counts as far as the smallest copy of that parabola that holds it reaches (`curveFar`, the same in
+the search and the shader); the count of the preset decides how large the last copy gets. The numbers, Frank's of 2026-12-29 and
+likely to change, are `FOCUS` in that file:
+
+| | Cockpit | Chase | To try another | What it does |
+|---|---:|---:|---|---|
+| Look into turn | 2.5 s | 2 s | `?tree_lead=` s | The focal point lies where the aircraft will point in this long |
+| Closer in a turn | 100 % | 0 % | `?tree_closer=` % | How much of the way the focal point comes nearer when banked, as the ground on the inner side does |
+| Minimum focal width | 100 m | 200 m | `?tree_width=` m | The parabola is at least this wide, measured through its focal point |
+| Fill from | 75 % | 50 % | `?tree_fill=` % | The models spread from this far along the line from us to the focal point |
+| Cross sides above | 0 % | 5 % | `?tree_edge=` % | The parabola widens until it leaves the picture by its sides no lower than this, of its height |
+| Focus at most | 1,000 m | 1,000 m | `?tree_far=` m | The focal point is no farther than this |
+
+An option applies to every view. Each number is eased over 0.35 s, so a gust does not throw the shape about. Level flight in the
+cockpit looks at the horizon: the focal point is then at its 1,000 m and the models would spread from 750 m, past their reach
+of 500 m, so they lie in a narrow strip straight ahead and the trees close to the sides are pictures. A lower `?tree_far=` brings them back;
+"Fill from" as a function of the height is an idea not built yet.
+
+**Trees the cockpit hides** are left out, and others take their place (`render/cockpitCover.ts`, `coverGrid.ts`). The still parts of the
+aircraft are drawn once into 128 x 80 squares and read back without waiting, again only when the head turns 7 degrees or the
+aircraft changes. A tree is hidden if every square that its upright box touches is covered; what is below the drawing counts as
+covered. It errs on the safe side, so some trees just behind the cowl's edge stay models. Measured on Frank's PC (High, 128
+trees, Tahoe and Marshfield): the whole search takes 0.10 to 0.24 ms a frame with the check and without it; at Tahoe 47 to 107
+trees were left out. The chase view has no such check, and WebGL 1 cannot have it.
 
 **What a tree must keep to** (the command says which it breaks; `LIMITS`, `models/treeSet.ts`):
 
