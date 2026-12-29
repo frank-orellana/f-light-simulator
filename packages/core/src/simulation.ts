@@ -17,6 +17,8 @@ export class Simulation {
   time = 0;
   private pending = 0;
   private aircraft = new Map<string, FlightModel>();
+  /** The same, as pairs made once: going through the map makes one for each step (64 bytes, pnpm alloc). */
+  private pairs: [string, FlightModel][] = [];
   private listeners = new Set<(e: SimEvent) => void>();
 
   /** The ground and air every aircraft flies in. */
@@ -24,7 +26,10 @@ export class Simulation {
 
   constructor(world: World = FLAT_WORLD) { this.world = world; }
 
-  add(id: string, model: FlightModel) { this.aircraft.set(id, model); }
+  add(id: string, model: FlightModel) {
+    this.aircraft.set(id, model);
+    this.pairs = [...this.aircraft];
+  }
 
   get(id: string): FlightModel {
     const model = this.aircraft.get(id);
@@ -52,7 +57,8 @@ export class Simulation {
     while (this.pending >= STEP) {
       this.pending -= STEP;
       this.time += STEP;
-      for (const [id, model] of this.aircraft) {
+      for (let i = 0; i < this.pairs.length; i++) {
+        const id = this.pairs[i][0], model = this.pairs[i][1];
         const { onGround, crashed } = model.state;
         model.step(controlsFor(id), STEP, this.world, this.time);
         const now = model.state;
