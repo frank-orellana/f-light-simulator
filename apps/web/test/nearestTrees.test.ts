@@ -60,13 +60,18 @@ test('the nearest trees are drawn by count, sent to the graphics card only when 
     mesh.material = new StandardMaterial(`leaves${k}`, scene);
     return [mesh];
   });
-  const trees = nearestTrees(kinds, 8, new StandardMaterial('pictures', scene));
+  let asked = 0;
+  const treeAt = (i: number) => {
+    asked++;
+    return { kind: i % 2, matrix: Matrix.Translation(5 * (i % 20), 0, 5 * Math.floor(i / 20)), looks: [[0, 1, 0, 1], [1, 0, 0, 1]] };
+  };
+  const trees = nearestTrees(kinds, 8, new StandardMaterial('pictures', scene), 400, treeAt);
   let sent = 0;
   for (const [mesh] of kinds) {
     const send = mesh.thinInstanceBufferUpdated.bind(mesh);
     mesh.thinInstanceBufferUpdated = (kind) => { sent++; send(kind); };
   }
-  for (let i = 0; i < 400; i++) trees.add(i % 2, Matrix.Translation(5 * (i % 20), 0, 5 * Math.floor(i / 20)), [0, 1, 0, 1], [1, 0, 0, 1]);
+  for (let i = 0; i < 400; i++) trees.add(treeAt(i).matrix);
   trees.build();
   const drawn = () => kinds.reduce((sum, [mesh]) => sum + (mesh.isVisible ? mesh.thinInstanceCount : 0), 0);
 
@@ -74,12 +79,13 @@ test('the nearest trees are drawn by count, sent to the graphics card only when 
   assert.equal(drawn(), 8, 'six round the camera and two round the aircraft');
   trees.update(new Vector3(21, 2, 21), new Vector3(21, 2, 21));
   assert.equal(drawn(), 6, 'a tree near both is drawn once');
-  sent = 0;
+  sent = asked = 0;
   trees.update(new Vector3(21.01, 2, 21), new Vector3(21, 2, 21));
   assert.equal(sent, 0, 'the same trees: nothing to send');
   trees.show(1);
   trees.update(new Vector3(21, 2, 21), new Vector3(21, 2, 21));
   assert.ok(sent > 0, 'another season: other tints');
+  assert.equal(asked, 0, 'a tree still near is not made again');
 
   trees.update(new Vector3(5000, 2, 0), new Vector3(5000, 2, 0));
   assert.equal(drawn(), 0, 'none within reach');

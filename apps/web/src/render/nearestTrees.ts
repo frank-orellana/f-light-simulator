@@ -191,11 +191,14 @@ varying float vNearest;
   }
 }
 
+/** A tree as it is drawn: of kind k, its matrix (from a tree 1 m tall at the origin to its place), its tints per look (r, g, b, k). */
+export interface DrawnTree { kind: number; matrix: Matrix; looks: number[][] }
+
 export interface NearestTrees {
   /** The models' materials, which dispose leaves. */
   materials: Material[];
-  /** A tree of kind k, before build: from a tree 1 m tall at the origin to its place, and its tints per look. */
-  add(kind: number, matrix: Matrix, ...tints: number[][]): void;
+  /** Where the next tree stands, before build. */
+  add(matrix: Matrix): void;
   build(): void;
   /** Every frame: the models to where the camera and the aircraft are now. */
   update(eye: Vector3, aircraft: Vector3): void;
@@ -207,16 +210,19 @@ export interface NearestTrees {
 
 /**
  * models: per kind, the meshes that make a tree 1 m tall at the origin; count: how many trees are drawn
- * with them; pictures: the material that draws those trees farther away.
+ * with them; pictures: the material that draws those trees farther away; all: how many trees there are, and
+ * treeAt: one of them, by its place in the order they are added. Only where each stands is kept, and the rest
+ * asked for again as it comes near: kept, it was 23 MB in a map of 195,000 trees.
  */
-export function nearestTrees(models: Mesh[][], count: number, pictures: Material): NearestTrees {
+export function nearestTrees(models: Mesh[][], count: number, pictures: Material, all: number, treeAt: (i: number) => DrawnTree): NearestTrees {
   const spheres = new Float32Array(10), forAircraft = Math.round(count * AIRCRAFT), forEye = count - forAircraft;
   const materials = [...new Set(models.flat().map((m) => m.material!))];
   for (const m of materials) new NearestFade(m, spheres, true);
   new NearestFade(pictures, spheres, false);
-  const kinds: number[] = [], matrices: number[] = [], tints: number[][] = [];
-  let places: NearestPlaces | undefined, placed = new Float32Array(0), coloured: Float32Array[] = [];
-  let look = 0, all = true, drawn = 0, changed = false;
+  const feet = new Float32Array(3 * all);
+  let places: NearestPlaces | undefined, added = 0, look = 0, shown = true, drawn = 0, changed = false;
+  /** The trees drawn now, by number. */
+  let trees = new Map<number, DrawnTree>(), old = new Map<number, DrawnTree>();
   const now = new Int32Array(count), before = new Int32Array(count);
   // Per kind, the copies' matrices and tints: every mesh of it draws the same ones.
   const copies = models.map((meshes) => {
@@ -253,15 +259,18 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
   }
   function upload() {
     for (const kind of copies) kind.count = 0;
+    [old, trees] = [trees, old];
+    trees.clear();
     // Copies stand about the nearest tree: their places in the whole map would shake in a float.
-    const first = drawn ? 16 * now[0] + 12 : 0, x = placed[first], y = placed[first + 1], z = placed[first + 2];
+    const first = drawn ? 3 * now[0] : 0, x = feet[first], y = feet[first + 1], z = feet[first + 2];
     for (let i = 0; i < drawn; i++) { // near to far, so the near ones hide what is behind them
-      const id = now[i], kind = copies[kinds[id]], at = 16 * kind.count, from = 4 * kind.count++;
-      for (let k = 0; k < 16; k++) kind.matrix[at + k] = placed[16 * id + k];
-      kind.matrix[at + 12] -= x;
-      kind.matrix[at + 13] -= y;
-      kind.matrix[at + 14] -= z;
-      for (let k = 0; k < 4; k++) kind.tint[from + k] = coloured[look][4 * id + k];
+      const id = now[i], tree = old.get(id) ?? treeAt(id), kind = copies[tree.kind], at = 16 * kind.count;
+      trees.set(id, tree);
+      tree.matrix.copyToArray(kind.matrix, at);
+      kind.matrix[at + 12] = feet[3 * id] - x;
+      kind.matrix[at + 13] = feet[3 * id + 1] - y;
+      kind.matrix[at + 14] = feet[3 * id + 2] - z;
+      kind.tint.set(tree.looks[look], 4 * kind.count++);
     }
     for (const kind of copies) {
       for (const mesh of kind.meshes) {
@@ -276,29 +285,20 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
   }
   return {
     materials,
-    add(kind, matrix, ...looks) {
-      kinds.push(kind);
-      for (let k = 0; k < 16; k++) matrices.push(matrix.m[k]);
-      looks.forEach((c, i) => (tints[i] ??= []).push(...c));
+    add({ m }) {
+      for (let k = 12; k < 15; k++) feet[added++] = m[k];
     },
-    build() {
-      placed = Float32Array.from(matrices);
-      coloured = tints.map((t) => Float32Array.from(t));
-      matrices.length = tints.length = 0;
-      const feet = new Float32Array(3 * kinds.length);
-      for (let i = 0; i < kinds.length; i++) feet.set(placed.subarray(16 * i + 12, 16 * i + 15), 3 * i);
-      places = new NearestPlaces(feet, count);
-    },
+    build() { places = new NearestPlaces(feet, count); },
     update(eye, aircraft) {
       if (!places) return;
-      const old = drawn;
+      const were = drawn;
       drawn = 0;
-      if (all) {
+      if (shown) {
         const follow = 1 - Math.exp(-pictures.getScene().getEngine().getDeltaTime() / 1000 / FOLLOW);
         gather(eye, forEye, 0, follow);
         gather(aircraft, forAircraft, 4, follow);
       } else spheres[3] = spheres[7] = 0;
-      changed ||= drawn !== old;
+      changed ||= drawn !== were;
       for (let i = 0; i < drawn && !changed; i++) changed = now[i] !== before[i];
       if (!changed) return;
       changed = false;
@@ -306,7 +306,7 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
       upload();
     },
     show(next) { look = next; changed = true; },
-    showAll(shown) { all = shown; },
+    showAll(show) { shown = show; },
     dispose() { for (const mesh of models.flat()) mesh.dispose(false, false); },
   };
 }

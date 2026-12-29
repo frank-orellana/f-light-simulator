@@ -47,7 +47,7 @@ import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { coverByAlpha, defineSoft, softEdges } from './softEdges';
 import { GAME_TREES, treeFolder, treeSet, treesNear } from '../dev/treeSet';
-import { nearestTrees, type NearestTrees } from './nearestTrees';
+import { nearestTrees, type DrawnTree, type NearestTrees } from './nearestTrees';
 import { closeUp, tiled, type CloseUp } from './tiles';
 import { inSlices } from './slices';
 
@@ -1041,9 +1041,11 @@ export interface Planted {
 
 /**
  * Plants trees at this scenery detail, reaching reach metres. split: whether some trees are
- * drawn near only (add's near), in tiles of their own.
+ * drawn near only, in tiles of their own. all: how many trees there are; treeAt: one of them, the same each time.
  */
-export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reach: number, split: boolean) {
+function planter(
+  scene: Scene, trees: Trees, scenery: SceneryDetail, reach: number, split: boolean, all: number, treeAt: (i: number) => DrawnTree & { nearOnly: boolean },
+) {
   const { near: end0, billboards: end1, quads, core, fine, nearest: count } = levelsOf(scenery);
   const meshes = treeMeshes(scene, trees, quads, fine);
   const nearMeshes = [meshes.trunks, meshes.clusters, ...core ? [meshes.cores] : []];
@@ -1051,7 +1053,7 @@ export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reac
   if (end0) for (const m of materials(nearMeshes)) fadeWithDistance(m, end0 * (1 - BAND), end0);
   fadeWithDistance(meshes.merged.material!, end1 * (1 - BAND), end1, ...end0 ? [end0 * (1 - BAND), end0] : []);
   fadeWithDistance(meshes.impostor.material!, reach * (1 - BAND), reach, end1 * (1 - BAND), end1, true);
-  const nearest = trees.models && nearestTrees(modelMeshes(scene, trees, trees.models, fine), count, meshes.merged.material!);
+  const nearest = trees.models && nearestTrees(modelMeshes(scene, trees, trees.models, fine), count, meshes.merged.material!, all, treeAt);
   // Per level, per kind: the meshes of its trees.
   const close = end0 ? closeUp(meshes.trunks.map((t, k) => [t, meshes.clusters[k], ...core ? [meshes.cores[k]] : []]), end0, SIDES[0], 'tint') : undefined;
   const levels: { sources: Mesh[][]; end: number; side: number }[] = [
@@ -1075,13 +1077,13 @@ export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reac
   };
   const far = sets(), near = split ? sets() : far;
   return {
-    /** A tree of kind k: its matrix (a tree 1 m tall at the origin to its place), its tints per look. */
-    add(x: number, z: number, matrix: Matrix, nearOnly: boolean, kind: number, ...looks: number[][]) {
-      const tiles = nearOnly ? near : far, tinted = looks.map((c) => [c[0], c[1], c[2], kind]);
-      for (const { sources } of levels) for (const source of sources[kind]) tiles.get(source)!.add(x, z, matrix, ...tinted);
-      close?.add(x, z, kind, matrix, ...tinted);
-      nearest?.add(kind, matrix, ...tinted);
-      casters[kind].add(x, z, matrix, tinted[0]);
+    /** Tree i: each once, in order. */
+    add(i: number, { x, z }: Tree) {
+      const { matrix, nearOnly, kind, looks } = treeAt(i), tiles = nearOnly ? near : far;
+      for (const { sources } of levels) for (const source of sources[kind]) tiles.get(source)!.add(x, z, matrix, ...looks);
+      close?.add(x, z, kind, matrix, ...looks);
+      nearest?.add(matrix);
+      casters[kind].add(x, z, matrix, looks[0]);
     },
     /** Makes the tiles one at a time, yielding each mesh. Left halfway, the materials go too. */
     *build(): Generator<Mesh, Planted> {
@@ -1167,10 +1169,9 @@ export async function plantTrees(
   scene: Scene, trees: readonly (Tree & { seed?: number })[], map: FieldMap, share: number, reach: number, scenery: SceneryDetail, models: Trees,
   stopped: () => boolean,
 ) {
-  const planted = planter(scene, models, scenery, reach, share < 1);
   const turn = new Quaternion(), size = new Vector3(), centre = new Vector3();
-  function plant(i: number, t: Tree & { seed?: number }) {
-    const look = treeLook(i, t), r = (k: number) => treeRandom(look, k), ground = heightAt(map, t.x, t.z);
+  function treeAt(i: number) {
+    const t = trees[i], look = treeLook(i, t), r = (k: number) => treeRandom(look, k), ground = heightAt(map, t.x, t.z);
     const { species, kind, yaw, pitch, roll, size: [wide, tall, deep] } = treeShape(i, t), leaves = LEAVES[species];
     // Leaves a little lighter or darker; in autumn some trees turn late, half green still.
     const shade = 0.82 + r(5) * 0.36, late = r(6) < 0.25 ? 0.5 : 1;
@@ -1179,11 +1180,13 @@ export async function plantTrees(
     const autumn = turned.map((c, k) => (leaves.summer[k] + (c - leaves.summer[k]) * late) * shade);
     Quaternion.RotationYawPitchRollToRef(yaw, pitch, roll, turn);
     const matrix = Matrix.Compose(size.set(wide, tall, deep), turn, centre.set(t.x, ground, t.z));
-    planted.add(t.x, t.z, matrix, !treeShown(i, share), TREE_KINDS.indexOf(kind), summer, autumn);
+    const k = TREE_KINDS.indexOf(kind);
+    return { kind: k, matrix, looks: [[...summer, k], [...autumn, k]], nearOnly: !treeShown(i, share) };
   }
+  const planted = planter(scene, models, scenery, reach, share < 1, trees.length, treeAt);
   function* steps() {
     for (const [i, t] of trees.entries()) {
-      plant(i, t);
+      planted.add(i, t);
       if (i % 100 === 99) yield; // a tree is a few hundredths of a millisecond on a phone
     }
     return yield* planted.build();
