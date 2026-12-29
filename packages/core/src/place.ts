@@ -10,6 +10,7 @@ import {
   type FieldMap, type GeoPoint, type GroundImage, type Poi, type RunwayMarkingKind, type Structure,
   type SurfaceKind, type VgsiSpec, type WaterGrid,
 } from './map.ts';
+import type { MOUNTAIN_FORMAT } from './farMountains.ts';
 import type { Vec3 } from './math.ts';
 import type { Street, STREET_FILE_FORMAT } from './streetFile.ts';
 import type { TREE_FILE_FORMAT } from './treeFile.ts';
@@ -80,6 +81,8 @@ export interface PlaceManifest {
     tileJob: string | null;
   };
   terrain?: { file: string; format: 'FLTR'; sourceId: string };
+  /** The mountains in sight beyond the drawn ground (farMountains.ts) and their one photo; absent: none. */
+  mountains?: { file: string; format: typeof MOUNTAIN_FORMAT; sourceId: string; photo: string; photoSourceId: string };
   features?: {
     trees?: PlaceFeatureFile & { format: typeof TREE_FILE_FORMAT };
     buildings?: PlaceFeatureFile;
@@ -390,6 +393,7 @@ export function fieldMapFromManifest(place: PlaceManifest, basePath: string, dat
     ...(imagery ? { imagery, imageryCredit: credits(place, place.imagery!.rings.map((r) => r.sourceId)) } : {}),
     pois: place.flatten,
     ...(place.terrain ? { terrainFile: at(place.terrain.file), terrainCredit: credits(place, [place.terrain.sourceId]) } : {}),
+    ...(place.mountains ? { mountains: { file: at(place.mountains.file), photo: at(place.mountains.photo) } } : {}),
     ...(airportMeta ? { airportMeta } : {}),
   };
 }

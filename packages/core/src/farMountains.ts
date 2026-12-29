@@ -1,0 +1,154 @@
+// The mountains beyond the drawn ground (docs/TERRAIN.md, "Distant mountains"): which part of the
+// skyline a place keeps, the file geodata bakes for it (mountains.bin, with a photo beside it), and how
+// high the fogged ground in front of them stands from where the eye is now.
+//
+// Binary format ('FLMT', little-endian, one version until launch):
+//   Header (8 bytes): 'FLMT' (4 ASCII), sectors Uint16, vertices Uint16
+//   Triangle count, Uint32
+//   Sectors: start and width, Float32 each (degrees from north, clockwise)
+//   Vertices, sector by sector: column Uint16 (across all sectors side by side, MOUNTAIN_COLUMNS + 1 each),
+//     row Uint16, height Int16 (m over the place's origin, the earth's curve taken off)
+//   Triangles: vertex indices, Uint16 x 3, the farthest first: they are drawn without depth
+import type { Vec3 } from './math.ts';
+
+/** Where they start and end, m from the place's origin. */
+export const MOUNTAIN_NEAR = 12_000, MOUNTAIN_FAR = 120_000;
+/** A sector's grid: steps across it, and from near to far (each the same part farther than the last). */
+export const MOUNTAIN_COLUMNS = 512, MOUNTAIN_ROWS = 512;
+/** The height over the field that the skyline is judged from, m. */
+export const MOUNTAIN_EYE = 150;
+export const MOUNTAIN_FORMAT = 'FLMT' as const;
+const MAGIC = [0x46, 0x4c, 0x4d, 0x54];
+const RAD = Math.PI / 180;
+
+/** Degrees from north, clockwise. */
+export interface MountainSector { start: number; width: number }
+
+export interface FarMountains {
+  sectors: MountainSector[];
+  /** Column, row and height of each vertex. */
+  columns: Uint16Array;
+  rows: Uint16Array;
+  heights: Int16Array;
+  triangles: Uint16Array;
+}
+
+/** How far the earth curves away under a level line of sight, m, with the air's usual bending of light (0.13 of it). */
+export const earthDrop = (distance: number) => distance * distance * 0.87 / (2 * 6_371_000);
+
+/** A grid row's distance from the origin, m. */
+export const mountainDistance = (row: number) => MOUNTAIN_NEAR * (MOUNTAIN_FAR / MOUNTAIN_NEAR) ** (row / MOUNTAIN_ROWS);
+
+/** A stretch of skyline is kept from this angle over the flat horizon, degrees, if it is this wide, and then as far as the ridge stays over the low one. */
+const HIGH = 0.75, WIDE = 2, LOW = 0.4;
+
+/**
+ * The sectors worth drawing, from the skyline's angle over the flat horizon in degrees, at even
+ * bearings from north, clockwise. None: the place has no mountains.
+ */
+export function mountainSectors(skyline: ArrayLike<number>): MountainSector[] {
+  const n = skyline.length, step = 360 / n, keep = new Uint8Array(n);
+  const at = (i: number) => skyline[((i % n) + n) % n];
+  for (let i = 0; i < n; i++) {
+    if (at(i) < HIGH || (at(i - 1) >= HIGH && i > 0)) continue; // a run's start; one across north is met from its first part too
+    let from = i, to = i;
+    while (to - from < n - 1 && at(to + 1) >= HIGH) to++;
+    while (to - from < n - 1 && at(from - 1) >= HIGH) from--;
+    if ((to - from + 1) * step < WIDE) continue;
+    while (to - from < n - 1 && at(to + 1) >= LOW) to++;
+    while (to - from < n - 1 && at(from - 1) >= LOW) from--;
+    for (let k = from; k <= to; k++) keep[((k % n) + n) % n] = 1;
+  }
+  const gap = keep.indexOf(0);
+  if (gap < 0) return [{ start: 0, width: 360 }];
+  const sectors: MountainSector[] = [];
+  for (let i = gap + 1; i <= gap + n; i++) {
+    if (!keep[i % n] || keep[(i - 1) % n]) continue;
+    let count = 1;
+    while (keep[(i + count) % n]) count++;
+    sectors.push({ start: (i % n) * step, width: count * step });
+  }
+  return sectors.sort((a, b) => a.start - b.start);
+}
+
+export function encodeMountains({ sectors, columns, rows, heights, triangles }: FarMountains): Uint8Array {
+  const count = columns.length;
+  if (count > 65535 || rows.length !== count || heights.length !== count || triangles.length % 3) throw new Error('mountain file: wrong counts');
+  const bytes = new Uint8Array(12 + sectors.length * 8 + count * 6 + triangles.length * 2), view = new DataView(bytes.buffer);
+  bytes.set(MAGIC, 0);
+  view.setUint16(4, sectors.length, true);
+  view.setUint16(6, count, true);
+  view.setUint32(8, triangles.length / 3, true);
+  let at = 12;
+  for (const { start, width } of sectors) {
+    view.setFloat32(at, start, true);
+    view.setFloat32(at + 4, width, true);
+    at += 8;
+  }
+  for (let i = 0; i < count; i++, at += 6) {
+    view.setUint16(at, columns[i], true);
+    view.setUint16(at + 2, rows[i], true);
+    view.setInt16(at + 4, heights[i], true);
+  }
+  for (const v of triangles) { view.setUint16(at, v, true); at += 2; }
+  return bytes;
+}
+
+export function decodeMountains(buffer: ArrayBuffer): FarMountains {
+  const bytes = new Uint8Array(buffer), view = new DataView(buffer);
+  if (bytes.length < 12 || MAGIC.some((b, i) => bytes[i] !== b)) throw new Error('mountain file: bad magic');
+  const parts = view.getUint16(4, true), count = view.getUint16(6, true), corners = view.getUint32(8, true) * 3;
+  if (bytes.length !== 12 + parts * 8 + count * 6 + corners * 2) throw new Error('mountain file: wrong size');
+  let at = 12;
+  const sectors = Array.from({ length: parts }, (_, i) => ({ start: view.getFloat32(at + i * 8, true), width: view.getFloat32(at + i * 8 + 4, true) }));
+  at += parts * 8;
+  const columns = new Uint16Array(count), rows = new Uint16Array(count), heights = new Int16Array(count), triangles = new Uint16Array(corners);
+  for (let i = 0; i < count; i++, at += 6) {
+    columns[i] = view.getUint16(at, true);
+    rows[i] = view.getUint16(at + 2, true);
+    heights[i] = view.getInt16(at + 4, true);
+    if (columns[i] > parts * (MOUNTAIN_COLUMNS + 1) - 1 || rows[i] > MOUNTAIN_ROWS) throw new Error('mountain file: a vertex off its grid');
+  }
+  for (let i = 0; i < corners; i++, at += 2) {
+    triangles[i] = view.getUint16(at, true);
+    if (triangles[i] >= count) throw new Error('mountain file: a triangle without its vertex');
+  }
+  return { sectors, columns, rows, heights, triangles };
+}
+
+/** What a renderer needs of them: positions in the map's frame, places in the photo, and degrees to each side of the sector. */
+export function mountainMesh({ sectors, columns, rows, heights }: FarMountains) {
+  const n = columns.length, positions = new Float32Array(n * 3), uvs = new Float32Array(n * 2), sides = new Float32Array(n * 2);
+  const total = sectors.reduce((sum, s) => sum + s.width, 0), before: number[] = [];
+  sectors.reduce((sum, s) => { before.push(sum); return sum + s.width; }, 0);
+  for (let i = 0; i < n; i++) {
+    const part = Math.floor(columns[i] / (MOUNTAIN_COLUMNS + 1)), { start, width } = sectors[part];
+    const across = columns[i] % (MOUNTAIN_COLUMNS + 1) / MOUNTAIN_COLUMNS * width;
+    const bearing = (start + across) * RAD, d = mountainDistance(rows[i]);
+    positions.set([Math.sin(bearing) * d, heights[i], Math.cos(bearing) * d], i * 3);
+    uvs.set([(before[part] + across) / total, rows[i] / MOUNTAIN_ROWS], i * 2);
+    sides.set(width >= 360 ? [360, 360] : [across, width - across], i * 2); // all round: no sides
+  }
+  return { positions, uvs, sides };
+}
+
+/** Between these distances from the eye the ground is fogged (nearly) to the sky's colour, m, and it is looked at every so many. */
+const FOG_FROM = 8_000, FOG_TO = 22_000, FOG_STEP = 250;
+
+/**
+ * How steeply the eye looks up (or down, below 0) at the highest fogged ground along a bearing
+ * (radians, clockwise from north): rise over distance. ground: undefined where none is drawn. -1: nothing there.
+ */
+export function fogSlope(ground: (x: number, z: number) => number | undefined, [x, y, z]: Readonly<Vec3>, bearing: number): number {
+  const east = Math.sin(bearing), north = Math.cos(bearing);
+  let most = -1;
+  for (let d = FOG_FROM; d <= FOG_TO; d += FOG_STEP) {
+    const h = ground(x + east * d, z + north * d);
+    if (h !== undefined && (h - y) / d > most) most = (h - y) / d;
+  }
+  return most;
+}
+
+/** Whether a bearing (degrees) is in one of the sectors, or this near to it. */
+export const inSectors = (sectors: readonly MountainSector[], bearing: number, near = 0) =>
+  sectors.some(({ start, width }) => ((bearing - start + near) % 360 + 360) % 360 <= width + near * 2);

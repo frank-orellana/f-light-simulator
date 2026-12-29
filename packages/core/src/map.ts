@@ -242,6 +242,8 @@ export interface FieldMap {
   terrainFile?: string;
   /** Who the heights are from, as they ask to be credited (a name: not translated). */
   terrainCredit?: string;
+  /** The mountains in sight beyond all of it (farMountains.ts) and their photo, under the web app's public folder; absent: none. */
+  mountains?: { file: string; photo: string };
   /** The terrain file once loaded (withTerrain): the ground's heights, in place of hills. */
   terrain?: Terrain;
   /**

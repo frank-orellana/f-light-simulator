@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import * as fc from 'fast-check';
+import {
+  decodeMountains, earthDrop, encodeMountains, fogSlope, inSectors, MOUNTAIN_COLUMNS, MOUNTAIN_FAR, MOUNTAIN_NEAR, MOUNTAIN_ROWS, mountainDistance, mountainMesh, mountainSectors,
+} from '../src/farMountains.ts';
+
+/** A skyline every half degree: 0.1 but for [from, to, angle] stretches. */
+const skyline = (...parts: [number, number, number][]) => {
+  const line = new Float64Array(720).fill(0.1);
+  for (const [from, to, angle] of parts) for (let b = from; b < to; b += 0.5) line[((b + 360) % 360) * 2] = angle;
+  return line;
+};
+
+test('no mountains without a wide enough stretch over 0.75 degrees', () => {
+  assert.deepEqual(mountainSectors(skyline()), []);
+  assert.deepEqual(mountainSectors(skyline([10, 200, 0.74])), []);
+  assert.deepEqual(mountainSectors(skyline([10, 11.5, 3])), []); // 1.5 degrees wide
+  assert.deepEqual(mountainSectors(skyline([10, 11.5, 3], [11.5, 40, 0.5])), []); // wide only where it is low
+});
+
+test('a sector goes on as far as the ridge stays over 0.4 degrees, across north too', () => {
+  assert.deepEqual(mountainSectors(skyline([100, 102, 0.8])), [{ start: 100, width: 2 }]);
+  assert.deepEqual(mountainSectors(skyline([100, 104, 1], [90, 100, 0.41], [104, 105, 0.39])), [{ start: 90, width: 14 }]);
+  assert.deepEqual(mountainSectors(skyline([-3, 5, 1], [5, 8, 0.5])), [{ start: 357, width: 11 }]);
+  assert.deepEqual(mountainSectors(skyline([-1, 1, 1])), [{ start: 359, width: 2 }]);
+  assert.deepEqual(mountainSectors(skyline([10, 20, 1], [20, 30, 0.5], [30, 40, 1])), [{ start: 10, width: 30 }]);
+  assert.deepEqual(mountainSectors(skyline([0, 360, 1])), [{ start: 0, width: 360 }]);
+});
+
+test('inSectors goes round north', () => {
+  const sectors = [{ start: 350, width: 20 }];
+  assert.ok(inSectors(sectors, 355) && inSectors(sectors, 5) && !inSectors(sectors, 15) && inSectors(sectors, 12, 3) && inSectors(sectors, 348, 3));
+});
+
+test('a mountain file reads back as written; a broken one throws', () => {
+  fc.assert(fc.property(
+    fc.integer({ min: 1, max: 3 }).chain((parts) => fc.record({
+      parts: fc.constant(parts),
+      points: fc.array(fc.tuple(fc.nat(parts * (MOUNTAIN_COLUMNS + 1) - 1), fc.nat(MOUNTAIN_ROWS), fc.integer({ min: -32768, max: 32767 })), { minLength: 3, maxLength: 40 }),
+      picks: fc.array(fc.nat(2), { maxLength: 10 }),
+    })), ({ parts, points, picks }) => {
+      const given = {
+        sectors: Array.from({ length: parts }, (_, i) => ({ start: i * 90.5, width: 60 })),
+        columns: Uint16Array.from(points, (p) => p[0]), rows: Uint16Array.from(points, (p) => p[1]), heights: Int16Array.from(points, (p) => p[2]),
+        triangles: Uint16Array.from(picks.flatMap((k) => [k, (k + 1) % 3, (k + 2) % 3])),
+      };
+      const bytes = encodeMountains(given);
+      assert.deepEqual(decodeMountains(bytes.buffer as ArrayBuffer), given);
+      assert.throws(() => decodeMountains(bytes.slice(0, -1).buffer));
+    }));
+  assert.throws(() => decodeMountains(new ArrayBuffer(12)));
+});
+
+test('vertices stand at their bearing and distance, from 12 to 120 km', () => {
+  assert.equal(mountainDistance(0), MOUNTAIN_NEAR);
+  assert.ok(Math.abs(mountainDistance(MOUNTAIN_ROWS) - MOUNTAIN_FAR) < 1e-6);
+  const { positions, uvs, sides } = mountainMesh({
+    sectors: [{ start: 90, width: 90 }, { start: 270, width: 30 }],
+    columns: Uint16Array.of(0, MOUNTAIN_COLUMNS, MOUNTAIN_COLUMNS + 1), rows: Uint16Array.of(0, MOUNTAIN_ROWS, 0), heights: Int16Array.of(500, 0, -20), triangles: new Uint16Array(),
+  });
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.02, `${a} ${b}`);
+  [12000, 500, 0, 0, 0, -120000, -12000, -20, 0].forEach((v, i) => near(positions[i], v));
+  [0, 0, 0.75, 1, 0.75, 0].forEach((v, i) => near(uvs[i], v));
+  assert.deepEqual([...sides], [0, 90, 90, 0, 0, 30]);
+  near(earthDrop(120_000), 983.2);
+});
+
+test('the fogged ground is as high as its steepest ridge, seen from the eye', () => {
+  const ridge = (x: number, z: number) => (z > 10_000 && z < 11_000 && Math.abs(x) < 2000 ? 400 : z > 20_500 ? undefined : 0);
+  assert.ok(Math.abs(fogSlope(ridge, [0, 150, 0], 0) - 250 / 10_250) < 1e-9);
+  assert.ok(Math.abs(fogSlope(ridge, [0, 150, 0], Math.PI / 2) + 150 / 22_000) < 1e-9);
+  assert.equal(fogSlope(() => undefined, [0, 150, 0], 1), -1);
+});
