@@ -40,8 +40,8 @@ interface Tree {
 const TREES: Record<string, Tree> = {
   blackOak: { spanish: 'Roble negro', height: 17.4, from: { blender: 'O1' }, leaves: 'oakSpray', colour: '#8fa47c', crown: 'ball' },
   cambridgeOak: { spanish: 'Roble de Cambridge', height: 10.8, from: { blender: 'O2' }, leaves: 'oakSpray', colour: '#9cac80', crown: 'ball' },
-  whitePine: { spanish: 'Pino blanco', height: 19.4, from: { blender: 'P1' }, leaves: 'pineSpray', colour: '#ffffff', crown: 'cone' },
-  tallWhitePine: { spanish: 'Pino blanco alto', height: 22.7, from: { blender: 'P3' }, leaves: 'openPineSpray', colour: '#ffffff', crown: 'ball' },
+  whitePine: { spanish: 'Pino blanco', height: 19.4, from: { blender: 'P1' }, leaves: 'coniferNeedles', colour: '#ffffff', crown: 'cone' },
+  tallWhitePine: { spanish: 'Pino blanco alto', height: 22.7, from: { blender: 'P3' }, leaves: 'coniferNeedles', colour: '#ffffff', crown: 'ball' },
   mapleTree: { spanish: 'Arce', height: 14, from: { game: 'round' }, leaves: 'leafClumps', colour: '#6f9440', crown: 'ball' },
   birchTree: { spanish: 'Abedul', height: 13, from: { game: 'tall' }, leaves: 'leafClumps', colour: '#87a848', crown: 'ball' },
   spreadingOak: { spanish: 'Roble ancho', height: 11, from: { game: 'spread' }, leaves: 'leafClumps', colour: '#62843a', crown: 'ball' },
@@ -98,8 +98,6 @@ const PICTURES: Record<string, { make: () => Promise<Uint8Array>; page?: string 
   oakSpray: { make: async () => cutout(await oakSpray()), page: LEAF_PHOTOS },
   leafClumps: { make: () => cutout(sharp(join(GAME, 'sprigs.png'))), page: LEAF_PHOTOS },
   coniferNeedles: { make: async () => readFileSync(join(SURFACES_DIR, 'coniferNeedles.png')) }, // drawn for all conifers, kept as it is
-  pineSpray: { make: () => cutout(sharp(join(REVIEW, 'P1/spray.png'))) }, // painted by tree-review/generate.py
-  openPineSpray: { make: () => cutout(sharp(join(REVIEW, 'P3/spray.png'))) },
 };
 const pictureFile = (id: string) => listSurfaces(SURFACES_DIR).find((f) => f.startsWith(`${id}.`));
 
