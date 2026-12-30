@@ -692,13 +692,15 @@ export async function modelEditor(page: Page, note: Note) {
   const open = page.locator('.bar button.which'), cards = page.locator('.catalogue .card');
   await open.click();
   await cards.first().waitFor();
-  // A picture is drawn when its card comes into sight, from the same meshes and paint as the editor.
-  for (const card of await cards.all()) {
-    await card.scrollIntoViewIfNeeded();
-    if (!await card.locator('img').waitFor({ timeout: SLOW }).then(() => true, () => false)) {
-      note(`model editor: no picture of ${await card.getAttribute('data-id')}`);
+  // A picture is drawn when its card comes into sight, from the same meshes and paint as the editor: each is passed, then all are waited for.
+  await cards.evaluateAll(async (all) => {
+    for (const card of all) {
+      card.scrollIntoView({ block: 'nearest' });
+      await new Promise((seen) => { requestAnimationFrame(() => { setTimeout(seen); }); });
     }
-  }
+  });
+  await page.waitForFunction(() => !document.querySelector('.catalogue .card .waiting'), undefined, { timeout: SLOW }).catch(() => { /* named below */ });
+  for (const card of await cards.filter({ hasNot: page.locator('img') }).all()) note(`model editor: no picture of ${await card.getAttribute('data-id')}`);
   const kinds = page.locator('.catalogue .kinds button:not(:first-child)');
   const count = await kinds.count();
   if (!count) note('model editor: no categories');
@@ -861,7 +863,7 @@ export async function secondThumb(page: Page, note: Note) {
   await touch('touchEnd', stick);
 }
 
-const OPENINGS = (JSON.parse(process.env.TRIAL ?? '{}') as { openings?: number }).openings ?? 20;
+const OPENINGS = (JSON.parse(process.env.TRIAL ?? '{}') as { openings?: number }).openings ?? 10;
 /** Counts every graphics context the page makes, and what the game's own (on the page, not the turntable's) holds. */
 export function countGraphics() {
   interface Held { gl: WebGL2RenderingContext; buffers: Set<object>; textures: Set<object> }

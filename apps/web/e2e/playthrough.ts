@@ -17,6 +17,7 @@ import { AIRCRAFT, isFlyable } from '@f-light/core/aircraft';
 import { MISSIONS, missionAircraft } from '@f-light/core/mission/missions';
 import { defaultProfile, type Profile } from '@f-light/core/profile';
 import { raceAircraft, TRACKS } from '@f-light/core/race/tracks';
+import { withPreset } from '@f-light/core/settings';
 import { defaultTutorialAircraft, defaultTutorialMap, isTutorialPlayable, TUTORIALS } from '@f-light/core/tutorials';
 import { help } from '../../../scripts/help.ts';
 import { devServer, launch, root, withoutWorld } from './game.ts';
@@ -216,7 +217,7 @@ async function play(run: Run) {
   if (args.browser === 'firefox') await page.addInitScript(logInWords);
   await page.addInitScript(pretend);
   await page.addInitScript((text) => { if (!localStorage.getItem('f-light.profile')) localStorage.setItem('f-light.profile', text); },
-    JSON.stringify({ ...defaultProfile(), updatedAt: 1, showWelcome: false, flight: run.flight, graphics: { ...defaultProfile().graphics, ...TRIAL.graphics } }));
+    JSON.stringify({ ...defaultProfile(), updatedAt: 1, showWelcome: false, flight: run.flight, graphics: run.name.startsWith('screen lost context') || run.kind === 'tool' ? defaultProfile().graphics : { ...withPreset(defaultProfile().graphics, 'low', false), renderScale: 0.5 } }));
   await withoutWorld(page, run.kind === 'tool' ? tools[toolOf(run).of]!.url : server.url);
   if (run.kind === 'tool' && toolOf(run).of === 'geodata') await geodataApi(page, tools.geodata!.url);
   try {

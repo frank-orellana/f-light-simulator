@@ -13,15 +13,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { browser: firefox, name: base, trial: '{"only": ["screen menu again in VR", "screen lost context", "screen menu again", "screen guided calibration", "screen power inputs", "screen flight recording"]}' }
-          - { browser: firefox, name: half, trial: '{"graphics": {"renderScale": 0.5}, "only": ["screen menu again in VR", "screen lost context", "screen menu again", "screen guided calibration", "screen power inputs", "screen flight recording"]}' }
-          - { browser: firefox, name: low, trial: '{"graphics": {"renderScale": 0.5, "antialias": false, "radioVideo": "low", "scenery": "low", "shadows": "off"}, "only": ["screen menu again in VR", "screen lost context", "screen menu again", "screen guided calibration", "screen power inputs", "screen flight recording"]}' }
-          - { browser: firefox, name: nopack, trial: '{"noPack": true, "only": ["screen menu again in VR", "screen lost context", "screen menu again", "screen guided calibration", "screen power inputs", "screen flight recording"]}' }
-          - { browser: firefox, name: lownopack, trial: '{"noPack": true, "graphics": {"renderScale": 0.5, "antialias": false, "radioVideo": "low", "scenery": "low", "shadows": "off"}, "only": ["screen menu again in VR", "screen lost context", "screen menu again", "screen guided calibration", "screen power inputs", "screen flight recording"]}' }
-          - { browser: chromium, name: base, trial: '{"only": ["screen menu again in VR", "screen lost context", "screen menu again", "screen guided calibration", "screen power inputs", "screen flight recording", "tool model editor"]}' }
-          - { browser: chromium, name: low, trial: '{"graphics": {"renderScale": 0.5, "antialias": false, "radioVideo": "low", "scenery": "low", "shadows": "off"}, "only": ["screen menu again in VR", "screen lost context", "screen menu again", "screen guided calibration", "screen power inputs", "screen flight recording"]}' }
-          - { browser: chromium, name: nopack, trial: '{"noPack": true, "only": ["screen menu again in VR", "screen lost context", "screen menu again", "screen guided calibration", "screen power inputs", "screen flight recording"]}' }
-          - { browser: chromium, name: lownopack, trial: '{"noPack": true, "graphics": {"renderScale": 0.5, "antialias": false, "radioVideo": "low", "scenery": "low", "shadows": "off"}, "only": ["screen menu again in VR", "screen lost context", "screen menu again", "screen guided calibration", "screen power inputs", "screen flight recording"]}' }
+          - { browser: chromium, name: '1/3', part: 1/3, trial: '{}' }
+          - { browser: chromium, name: '2/3', part: 2/3, trial: '{}' }
+          - { browser: chromium, name: '3/3', part: 3/3, trial: '{}' }
+          - { browser: firefox, name: '1/2', part: 1/2, trial: '{}' }
+          - { browser: firefox, name: '2/2', part: 2/2, trial: '{}' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -36,6 +32,6 @@ jobs:
           bash .github/apt.sh sh -c 'apt-get update && apt-get install -y pulseaudio'
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink
-      - run: xvfb-run -a node apps/web/e2e/playthrough.ts screen tool --browser ${{ matrix.browser }}
+      - run: xvfb-run -a node apps/web/e2e/playthrough.ts screen tool --browser ${{ matrix.browser }} --part ${{ matrix.part }}
         env:
           TRIAL: ${{ matrix.trial }}
