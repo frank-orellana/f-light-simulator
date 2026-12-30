@@ -7,9 +7,9 @@
   "origin": { "lat": 36.088, "lon": -112.1, "elevation_m": 2400 },
   "imagerySourceId": "us-az-naip-2019",
   "sharpAreas": [
-    { "shape": "circle", "zoom": 18, "bundled": true, "points": [[-4950, -1520], [-4800, -1520]] },
+    { "shape": "circle", "zoom": 18, "bundled": true, "points": [[-5034, -1624], [-4884, -1624]] },
     { "shape": "circle", "zoom": 17, "bundled": true, "points": [[775, 1287], [875, 1287]] },
-    { "shape": "circle", "zoom": 18, "bundled": false, "points": [[-4950, -1520], [-4500, -1520]] },
+    { "shape": "circle", "zoom": 18, "bundled": false, "points": [[-5034, -1624], [-4584, -1624]] },
     { "shape": "circle", "zoom": 17, "bundled": false, "points": [[-4940, -1300], [-3740, -1300]] },
     { "shape": "circle", "zoom": 17, "bundled": false, "points": [[775, 1287], [1225, 1287]] },
     { "shape": "circle", "zoom": 17, "bundled": false, "points": [[-2640, 520], [-2240, 520]] },
@@ -19,12 +19,12 @@
   ],
   "featureAreas": {
     "treeless": [
-      { "centre": [-4950, -1520], "heading_deg": 30, "along": [-20, 60], "across": [-14, 14] }
+      { "centre": [-5034, -1624], "heading_deg": 330, "along": [-20, 60], "across": [-14, 14] }
     ]
   },
   "sunHour": 11,
   "spots": {
-    "rcAirplane": { "start": [-4945, -1518], "heading_deg": 40, "pilot": [-4947.8, -1518.2] },
+    "rcAirplane": { "start": [-5034, -1624], "heading_deg": 330, "pilot": [-5034.7, -1626.7] },
     "airplane": { "start": [1300, -4300], "heading_deg": 10 }
   }
 }

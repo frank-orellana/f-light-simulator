@@ -199,8 +199,11 @@ scenes `canyonRim`, `canyonFromAir`, `canyonRiver` and `canyonFlight` of `pnpm b
 
 - **Area:** 14.3 km square, its middle on the Tonto platform between rim and river (36.088, -112.100), so that all of it is worth flying over: the South Rim from
   Hopi Point to Yaki Point, both rim trails, Plateau Point, the river from both sides of Phantom Ranch, and O'Neill Butte, Zoroaster, Cheops and Isis.
-- **Start:** Hopi Point, at the edge of its asphalt loop, with Cheops, Isis and Zoroaster across the canyon. It is level for 2 m, slopes down for 8 (1.6 m) and then falls away over the rim: the RC trainer
-  is in the air after 6 m at full throttle, 10 m at half (then 3 m lower than it stood, as the ground falls away), and stays where it is with the motor off (1 m nearer to the edge it rolls over it). Found by calculation over the 1 m heights: level enough, room to take off, no trees, and the ground in front hiding as little of the canyon as possible. A start decides the first view: from eyes 1.7 m up, ten metres further back the flat ground hides
+- **Start:** Hopi Point, on the tarmac of its loop's west side, looking north-west down the canyon and its river. It is level for 4 m, then falls away over the rim: the RC trainer
+  is in the air after 6 m at full throttle, 9 m at half (then 5 m lower than it stood). A parked airplane, small or full-size, settles in a shallow dip there and stays: under 1 m in 3 minutes, in the trainer
+  mode and in acro. That is rare on the rim, and a metre or two decides it: airplanes have no parking brake, so on 1° they creep until the slope takes them. Found by calculation over the 1 m heights, with the flight model standing for 3 minutes at
+  each spot: it stays, room to take off, no trees, and the ground in front hiding as little of the canyon as possible. The finer ground and the trees' square follow the pilot, so after moving a start build with
+  `--only=ground,terrain,features`, and check it again on the new ground. A start decides the first view: from eyes 1.7 m up, ten metres further back the flat ground hides
   all the depth, as it did at Yaki and Mather Point (compared from the behind-the-plane camera and the pilot's eye). Other starts: Boat Beach on the river, Plateau Point 390 m above it, and
   in the air over the rim for full-size airplanes (no runway).
 - **The origin's height is 2,400 m,** not the ground's at the origin (about 1,000): the distant mountains are looked for, and fade, from the origin's height, so
