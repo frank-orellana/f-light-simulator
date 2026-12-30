@@ -77,18 +77,33 @@ export class Footing {
   private ground: readonly TerrainChunk[];
   private next: readonly TerrainChunk[] | undefined;
   private since = 0;
-  /** x, z and height of each. */
-  private readonly places: number[] = [];
+  /** x, z and height of each, so many of them. */
+  private places: Float64Array;
+  private count = 0;
   /** Asks the ground's height, to build something there. */
   readonly heightAt: HeightAt;
 
-  constructor(ground: readonly TerrainChunk[], heightAt: HeightAt) {
+  /** about: how many places will be asked for; more are fine. */
+  constructor(ground: readonly TerrainChunk[], heightAt: HeightAt, about = 64) {
     this.ground = ground;
+    this.places = new Float64Array(3 * about);
     this.heightAt = (x, z) => {
       const y = heightAt(x, z);
-      this.places.push(x, z, y);
+      this.keep(x, z, y);
       return y;
     };
+  }
+
+  private keep(x: number, z: number, y: number) {
+    const at = 3 * this.count++;
+    if (at + 3 > this.places.length) {
+      const more = new Float64Array(2 * at + 3);
+      more.set(this.places);
+      this.places = more;
+    }
+    this.places[at] = x;
+    this.places[at + 1] = z;
+    this.places[at + 2] = y;
   }
 
   /** Whether the ground, now this, is more than `by` metres higher or lower somewhere than built on, and stays so. */
@@ -103,7 +118,7 @@ export class Footing {
     }
     if (now - this.since < STILL) return false;
     const { places: p } = this;
-    for (let i = 0; i < p.length; i += 3) if (Math.abs(heightAt(p[i], p[i + 1]) - p[i + 2]) > by) return true;
+    for (let i = 0; i < 3 * this.count; i += 3) if (Math.abs(heightAt(p[i], p[i + 1]) - p[i + 2]) > by) return true;
     this.ground = ground;
     this.next = undefined;
     return false;

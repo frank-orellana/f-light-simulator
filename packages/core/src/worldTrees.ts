@@ -79,34 +79,46 @@ export const isWorldTrees = (bytes: Uint8Array) => bytes.length >= HEADER_BYTES
 /** Whether a tile was made from a place's own land cover: only building that place makes it again. */
 export const isOwnWorldTrees = (bytes: Uint8Array) => bytes[6] === 1;
 
-/** Decodes an FLWT v1 binary buffer back into normalized WorldTree records. */
+/** A tile's trees as its file has them, 8 bytes each, read one at a time: as objects, a forest's took ten times the room. */
+export class WorldTreeTile {
+  readonly length: number;
+  private readonly view: DataView;
+
+  /** From an FLWT v1 file, which it goes on reading. */
+  constructor(buffer: ArrayBuffer | ArrayBufferView) {
+    const bytes = buffer instanceof ArrayBuffer
+      ? new Uint8Array(buffer)
+      : new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    if (bytes.byteLength < HEADER_BYTES) throw new Error('world trees: truncated header');
+    if (bytes[0] !== 0x46 || bytes[1] !== 0x4c || bytes[2] !== 0x57 || bytes[3] !== 0x54) {
+      throw new Error('world trees: bad magic');
+    }
+    if (bytes[4] !== WORLD_TREE_VERSION) {
+      throw new Error(`world trees: unsupported version ${bytes[4]}`);
+    }
+    const payload = bytes.byteLength - HEADER_BYTES;
+    if (payload % RECORD_BYTES !== 0) throw new Error('world trees: truncated record');
+    this.length = payload / RECORD_BYTES;
+    this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  }
+
+  /** Tree i, into out. */
+  read(i: number, out: WorldTree): WorldTree {
+    const { view } = this, off = HEADER_BYTES + i * RECORD_BYTES, kind = view.getUint8(off + 6);
+    out.u = view.getUint16(off, true) / MAX_U16;
+    out.v = view.getUint16(off + 2, true) / MAX_U16;
+    out.height = view.getUint16(off + 4, true) / 10;
+    out.kind = kind < TREE_KIND_COUNT ? kind : 0;
+    return out;
+  }
+}
+/** One to read trees into. */
+export const worldTree = (): WorldTree => ({ u: 0, v: 0, height: 0, kind: 0 });
+
+/** Decodes an FLWT v1 binary buffer back into normalized WorldTree records, all of them. */
 export function decodeWorldTrees(buffer: ArrayBuffer | ArrayBufferView): WorldTree[] {
-  const bytes = buffer instanceof ArrayBuffer
-    ? new Uint8Array(buffer)
-    : new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
-  if (bytes.byteLength < HEADER_BYTES) throw new Error('world trees: truncated header');
-  if (bytes[0] !== 0x46 || bytes[1] !== 0x4c || bytes[2] !== 0x57 || bytes[3] !== 0x54) {
-    throw new Error('world trees: bad magic');
-  }
-  if (bytes[4] !== WORLD_TREE_VERSION) {
-    throw new Error(`world trees: unsupported version ${bytes[4]}`);
-  }
-  const payload = bytes.byteLength - HEADER_BYTES;
-  if (payload % RECORD_BYTES !== 0) throw new Error('world trees: truncated record');
-  const count = payload / RECORD_BYTES;
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const out: WorldTree[] = new Array(count);
-  for (let i = 0; i < count; i++) {
-    const off = HEADER_BYTES + i * RECORD_BYTES;
-    const rawKind = view.getUint8(off + 6);
-    out[i] = {
-      u: view.getUint16(off, true) / MAX_U16,
-      v: view.getUint16(off + 2, true) / MAX_U16,
-      height: view.getUint16(off + 4, true) / 10,
-      kind: rawKind < TREE_KIND_COUNT ? rawKind : 0,
-    };
-  }
-  return out;
+  const tile = new WorldTreeTile(buffer);
+  return Array.from({ length: tile.length }, (_, i) => tile.read(i, worldTree()));
 }
 
 /**
