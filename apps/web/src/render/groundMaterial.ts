@@ -7,7 +7,7 @@
 // scene's sun, sky and shadows light it like everything else.
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector4 } from '@babylonjs/core/Maths/math.vector';
@@ -15,6 +15,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { GroundImage } from '@f-light/core/map';
 import { HAZE_FROM_EYE } from './haze';
 import { DETAIL_SHADER, detailTexture } from './groundDetail';
+import { photoTextureFrom } from './photoTexture';
 import { setBack } from './groundOffset';
 import { packPhoto } from './packPhoto';
 import type { WorldWater } from './worldWater';
@@ -299,10 +300,7 @@ export function groundMaterial(
   // while staying ahead of world terrain (+42), so neither ground nor aprons bleed through walls.
   setBack(material, 2.5, 36);
   const loaded = images.map((image) => {
-    const t: Texture = new Texture(image.file, scene, { onLoad: () => packPhoto(scene, t) });
-    t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE;
-    t.anisotropicFilteringLevel = 8; // sharp when looked at low across the ground
-    return t;
+    return photoTextureFrom(scene, image.file, (texture) => packPhoto(scene, texture));
   });
   const textures: Texture[] = [], squares: Vector4[] = [];
   for (let i = 0; i < LAYERS; i++) {

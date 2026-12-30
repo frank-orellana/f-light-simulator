@@ -1461,6 +1461,9 @@ The 20 s from the first moment the player sees it, Fly pressed 1.5 s after the m
       shadows are not the scene's now (`sceneryShade.ts`): 8 shaders fewer.
     - Two material plugins with the same priority go in by which was made first, and each order is a shader of its own.
       Every plugin has its own number.
+- **A picture given to WebGL as an image is decoded there and then**, on the page's own thread: 200 ms for each of a map's two photos.
+  `photoTexture.ts` has it decoded before: in Firefox `img.decode()` (a bitmap is decoded on the page there), elsewhere
+  `createImageBitmap` (Chrome decodes a decoded image again). A new photo goes through it, not through `new Texture(url)`.
 
 From Fly, it waits for what is left of the scenery, in the menu; a player who looks longer waits less.
 `pnpm bench --menu`, CPU 4× slower (2026-12-15), Low / Medium, s: the first aircraft shows 1.9 / 1.9, another picked
