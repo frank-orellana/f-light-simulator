@@ -594,9 +594,10 @@ async function slowWater(page: Page, note: Note, box: { width: number; height: n
   const tapped = async (x: number) => {
     await onMap(box.width * x, box.height * 0.45);
     await page.locator('.facing').waitFor({ timeout: SLOW }).catch(() => note('starts: a place tapped is not shown before its water is known'));
+    // Looked for from before the press: the game waits 3 s for the file at most (StartPicker.vue), and on a busy computer the press itself can take that long to return.
+    const waits = page.locator('.starts .done[aria-busy=true]').waitFor({ timeout: SLOW }).catch(() => note('starts: "Start here" does not say that it waits')).then(() => { answer(); });
     await done.click();
-    await page.locator('.starts .done[aria-busy=true]').waitFor({ timeout: 2000 }).catch(() => note('starts: "Start here" does not say that it waits'));
-    answer();
+    await waits;
   };
   for (let i = 0; i < 4; i++) await page.locator('.starts .zoom button').last().click();
   await held(Buffer.from(encodeWorldWater(new Uint8Array(WATER_SIDE ** 2).fill(1))));

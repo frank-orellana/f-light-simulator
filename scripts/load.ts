@@ -43,7 +43,9 @@ function programs(): string {
   const script = `$a=@{}; Get-Process | % { $a[$_.Id]=$_.TotalProcessorTime.TotalSeconds }; Start-Sleep -Milliseconds 1500
     $c=@{}; Get-Process | % { $c[$_.Id]=@((($_.TotalProcessorTime.TotalSeconds-$a[$_.Id])/1.5), ($_.PrivateMemorySize64/1GB)) }
     ConvertTo-Json -Compress @(Get-CimInstance Win32_Process | % { $u=$c[[int]$_.ProcessId]; if($u){ @{ id=$_.ProcessId; parent=$_.ParentProcessId; name=$_.Name; line=[string]$_.CommandLine; cores=[math]::Round($u[0],1); gb=[math]::Round($u[1],1) } } })`;
-  const all = JSON.parse(execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8', maxBuffer: 2 ** 26, windowsHide: true })) as Program[];
+  const json = execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8', maxBuffer: 2 ** 26, windowsHide: true });
+  // The console's code page turns some characters of a command line (an arrow) into control characters.
+  const all = JSON.parse(json.replace(/\p{Cc}/gu, ' ')) as Program[];
   const byId = new Map(all.map((p) => [p.id, p]));
   /** The repo copy named by the program's command or by one that started it. */
   const copy = (p: Program | undefined, depth = 0): string => {

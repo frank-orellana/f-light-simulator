@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import type { Terrain } from '../src/terrain.ts';
 import { terrainHeight } from '../src/terrain.ts';
 import { farBlock, terrainBlocks } from '../src/terrainMesh.ts';
@@ -96,4 +99,34 @@ test('far away the ground takes fewer triangles, off by no more than it says, an
     }
     assert.ok(Math.abs(area - (count * chunk) ** 2) < 10, `${area}`);
   }
+});
+
+test('blocks worked out at once, after others or after one left halfway are what they are alone', () => {
+  // Chunks of two grids, rough enough for more edges, corners and triangles than the lists have room for at first.
+  const count = 4, chunk = 512, rough = (size: number, n: number) => ({ size, heights: Float32Array.from({ length: size * size }, (_, k) => 40 + 30 * Math.sin(k * 12.9898 + n) + (k % 7)) });
+  const terrain = (): Terrain => ({ count, chunk, step: 0.01, chunks: Array.from({ length: count * count }, (_, i) => rough(i % 3 ? 65 : 33, i)) });
+  type Making = ReturnType<typeof farBlock>;
+  const finish = (making: Making) => { for (;;) { const step = making.next(); if (step.done) return step.value; } };
+  const alone = [0, 1, 2, 3].map((i) => finish(farBlock(terrain(), i))), exact = terrainBlocks(terrain());
+  const t = terrain(), left = farBlock(t, 2), one = farBlock(t, 0), other = farBlock(t, 1);
+  for (let k = 0; k < 5; k++) { left.next(); one.next(); other.next(); }
+  assert.deepEqual(terrainBlocks(t), exact);
+  assert.deepEqual(finish(other), alone[1]);
+  assert.deepEqual(finish(one), alone[0]);
+  assert.deepEqual(finish(farBlock(t, 3)), alone[3]);
+  assert.deepEqual(terrainBlocks({ ...t, chunks: t.chunks.map(() => rough(3, 1)) }).map((b) => b.indices.length > 0), [true, true, true, true], 'a smaller map after it');
+  assert.ok(exact[0].positions.length > 3 * 8192 && exact[0].indices.length > 3 * 8192);
+});
+
+test('a map left behind goes from memory, though the lists its ground was worked out in are kept', async () => {
+  setFlagsFromString('--expose-gc');
+  const collect = runInNewContext('gc') as () => void;
+  const left = (() => {
+    const terrain: Terrain = { count: 2, chunk: 100, step: 0.01, chunks: Array.from({ length: 4 }, () => ({ size: 9, heights: new Float32Array(81).fill(5) })) };
+    assert.equal(terrainBlocks(terrain).length, 1);
+    return new WeakRef(terrain);
+  })();
+  await setImmediate(); // a WeakRef holds on until then
+  collect();
+  assert.equal(left.deref(), undefined);
 });

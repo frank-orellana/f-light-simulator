@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type FileTree } from '../src/map.ts';
-import { forestOf, TREE_KINDS, treeGrid, treeLook, treeShape, treeSolids, type SpeciesKinds } from '../src/trees.ts';
+import { forestOf, TREE_KINDS, treeGrid, treeLook, treeRandom, treeShape, treeSolids, type SpeciesKinds } from '../src/trees.ts';
 import { touch } from '../src/world.ts';
 
 /** A tree of this kind, 15 m tall at the origin, after others far away that fill the list up to it. */
@@ -109,4 +109,16 @@ test('a forest may have any kinds: each species is drawn as those it names, as o
   assert.ok(Math.abs(tall.length / 400 - 0.75) < 0.1);
   assert.ok(tall.every((p) => p.size[1] === 5) && pines.every((p) => p.species === 'pine'));
   assert.throws(() => forestOf(['a'], [1], species), /none of a/);
+});
+
+test("the streamed forests' trees, numbered in the millions, keep the looks that the plain sum gives", () => {
+  const plain = (index: number, k: number) => { const v = Math.sin((index + k * 0.137) * 12.9898) * 43758.5453; return v - Math.floor(v); };
+  let worst = 0;
+  for (let i = 0; i < 300_000; i++) {
+    const index = i % 3 ? i * 12 : i, k = i % 12, is = treeRandom(index, k), was = plain(index, k);
+    worst = Math.max(worst, Math.abs(is - was));
+    // What is chosen by it, one of up to ten: which species, which model, which autumn colour.
+    for (const choices of [10, 7, 4, 3, 2]) assert.equal(Math.floor(is * choices), Math.floor(was * choices), `${index}, ${k}`);
+  }
+  assert.ok(worst < 1e-10, `${worst}`);
 });
