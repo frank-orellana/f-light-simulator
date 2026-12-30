@@ -49,6 +49,9 @@ export const training = {
       tiltYours: 'Ahora también lo inclinas; la altura se mantiene',
       turnsYours: 'Ahora diriges tú; la altura se mantiene',
       pedalsYours: 'Ahora los pedales; la altura se mantiene',
+      turnYours: 'Ahora el giro; la altura se mantiene',
+      rollYours: 'Ahora la inclinación: se queda donde la dejas',
+      pitchYours: 'Ahora también el morro: se queda donde lo dejas',
       sidesSwap: 'Viene hacia ti: izquierda y derecha se invierten',
       flareYours: 'Ahora el morro: aterriza suave',
       allYours: 'Ahora todo, por tu cuenta',
@@ -330,49 +333,121 @@ export const training = {
         prompt: 'Corta la potencia, tira suavemente y deja que se detenga.',
         hint: 'Tira solo justo encima de la pista.',
       },
+      'fpvHover.lift': {
+        prompt: 'Sube el acelerador suavemente: hasta el anillo bajo.',
+        hint: 'El dron se mantiene nivelado solo. Para en el anillo.',
+      },
+      'fpvHover.higher': {
+        prompt: 'Un poco más de acelerador: hasta el anillo de arriba.',
+        hint: 'Afloja para parar ahí.',
+      },
+      'fpvHover.lookRight': {
+        prompt: 'Guiñada a la derecha: gira un cuarto de vuelta.',
+        hint: 'Gira en el sitio y la vista gira con él.',
+      },
+      'fpvHover.lookLeft': {
+        prompt: 'Guiñada a la izquierda: vuelve a mirar donde antes.',
+        hint: 'Suelta la palanca justo antes de llegar.',
+      },
+      'fpvHover.ahead': {
+        prompt: 'Cabeceo un poco adelante: entra en el anillo de delante y para.',
+        hint: 'Suelta para nivelarlo, un poco atrás para parar.',
+      },
       'fpvHover.lowHover': {
-        prompt: 'Da un poco de gas y mantén estacionario en el aro bajo.',
-        hint: 'Sube suavemente dentro del cilindro luminoso y aguanta 2,5 s.',
+        prompt: 'Despega y quédate en el anillo bajo.',
+        hint: 'Sube el acelerador suavemente.',
       },
       'fpvHover.highHover': {
-        prompt: 'Sube al aro superior y mantén el estacionario.',
-        hint: 'Añade algo más de gas hasta estabilizarte entre 4 m y 8 m.',
+        prompt: 'Sube al anillo de arriba y quédate ahí.',
+        hint: 'Más acelerador para subir, menos para parar.',
       },
-      'fpvHover.yawSpot': {
-        prompt: 'Gira 180° en el sitio para observar el aeródromo.',
-        hint: 'Usa guiñada suave mientras mantienes constante la altura.',
+      'fpvHover.turnRight': {
+        prompt: 'Gira media vuelta a la derecha.',
+        hint: 'Solo guiñada, despacio, sin salir de la plataforma.',
+      },
+      'fpvHover.turnLeft': {
+        prompt: 'Ahora media vuelta a la izquierda, de regreso.',
+        hint: 'Solo guiñada, despacio, sin salir de la plataforma.',
+      },
+      'fpvForward.pitchDown': {
+        prompt: 'Cabeceo un poco adelante: pasa por los dos anillos.',
+        hint: 'La altura se mantiene. Cuanto más se inclina, más corre.',
+      },
+      'fpvForward.turnRight': {
+        prompt: 'Gira a la derecha: alabeo y guiñada a la derecha a la vez.',
+        hint: 'Mantén un poco de cabeceo adelante, por los dos anillos.',
+      },
+      'fpvForward.turnLeft': {
+        prompt: 'Ahora a la izquierda: alabeo y guiñada a la izquierda a la vez.',
+        hint: 'Mantén un poco de cabeceo adelante, por los dos anillos.',
+      },
+      'fpvForward.climb': {
+        prompt: 'Más acelerador: sube por los dos anillos.',
+        hint: 'Súbelo un poco y sigue volando hacia delante.',
       },
       'fpvForward.pitchForward': {
-        prompt: 'Inclina suave el morro y cruza la primera puerta.',
-        hint: 'Empuja un poco el cabeceo hacia delante y ajusta el gas para no perder altura.',
+        prompt: 'Despega y pasa por el anillo.',
+        hint: 'Acelerador arriba y luego un poco de cabeceo adelante.',
       },
       'fpvForward.slalom': {
-        prompt: 'Coordina alabeo y guiñada por las tres puertas de slalom.',
-        hint: 'Combina pequeños toques de alabeo y guiñada al mismo lado para girar plano.',
+        prompt: 'Derecha, izquierda, derecha: pasa por los tres anillos.',
+        hint: 'Alabeo y guiñada a la vez en cada giro.',
       },
       'fpvForward.orbChase': {
-        prompt: 'Sigue la esfera luminosa suavemente por el recorrido.',
-        hint: 'Iguala el ritmo de la esfera siguiendo la estela azul hasta llenar el anillo.',
+        prompt: 'Sigue la esfera.',
+        hint: 'Mira hacia dónde va y gira pronto.',
+      },
+      'fpvAcro.holdHeight': {
+        prompt: 'Solo el acelerador: mantén la altura.',
+        hint: 'Movimientos pequeños. Un poco más si baja, un poco menos si sube.',
+      },
+      'fpvAcro.bankRight': {
+        prompt: 'Toca el alabeo a la derecha y céntralo: se queda inclinado. Guiñada a la derecha para girar.',
+        hint: 'Un cuarto de vuelta. Un poco más de acelerador mientras está inclinado.',
+      },
+      'fpvAcro.bankLeft': {
+        prompt: 'Alabeo a la izquierda pasando el nivel y céntralo. Guiñada a la izquierda para girar.',
+        hint: 'Luego alabeo a la derecha hasta que el horizonte quede nivelado.',
+      },
+      'fpvAcro.noseDown': {
+        prompt: 'Toca el cabeceo adelante y céntralo: acelera.',
+        hint: 'El morro se queda abajo hasta que tiras de él. Mantén la altura.',
       },
       'fpvAcro.holdLevel': {
-        prompt: 'Mantén el vuelo nivelado a mano sin autonivelado.',
-        hint: 'En Acro, centra el stick al nivelar: el dron mantendrá su ángulo.',
-      },
-      'fpvAcro.bankTurn': {
-        prompt: 'Alabea 90° a la izquierda y nivela de nuevo a mano.',
-        hint: 'Alabea a la izquierda, centra y luego alabea a la derecha para nivelar.',
+        prompt: 'Vuela nivelado y mantén la altura.',
+        hint: 'Corrige con toques pequeños y centra las palancas.',
       },
       'fpvAcro.airGates': {
-        prompt: 'Cruza limpiamente las tres puertas aéreas en Acro.',
-        hint: 'Haz movimientos pequeños y anticipa el siguiente aro naranja.',
+        prompt: 'Pasa por los tres anillos: izquierda y luego derecha.',
+        hint: 'Inclina, gira y vuelve a nivelar cada vez.',
+      },
+      'fpvAcro.turnLeft': {
+        prompt: 'Un cuarto de vuelta a la izquierda.',
+        hint: 'Alabeo a la izquierda, centra, guiñada a la izquierda; luego nivela.',
+      },
+      'fpvAcro.turnRight': {
+        prompt: 'Ahora un cuarto de vuelta a la derecha.',
+        hint: 'Alabeo a la derecha, centra, guiñada a la derecha; luego nivela.',
+      },
+      'fpvLanding.easeAhead': {
+        prompt: 'Cabeceo un poco adelante: vuela despacio hasta el anillo.',
+        hint: 'La altura se mantiene.',
+      },
+      'fpvLanding.comeDown': {
+        prompt: 'Un poco menos de acelerador: baja por los dos anillos.',
+        hint: 'Despacio hacia delante. Un poco atrás si corre mucho.',
+      },
+      'fpvLanding.settle': {
+        prompt: 'Para sobre la plataforma y pósalo.',
+        hint: 'Un poco atrás para parar y luego menos acelerador, a cero en el suelo.',
       },
       'fpvLanding.approach': {
-        prompt: 'Reduce gas y desciende por ambas puertas de aproximación.',
-        hint: 'Tira ligeramente atrás para frenar mientras bajas hacia la plataforma.',
+        prompt: 'Baja despacio por los dos anillos hacia la plataforma.',
+        hint: 'Menos acelerador, un poco de cabeceo adelante.',
       },
       'fpvLanding.touchdown': {
-        prompt: 'Pósate suave en la zona y corta el gas a cero.',
-        hint: 'Frena sobre el círculo luminoso, baja despacio y lleva el gas al mínimo.',
+        prompt: 'Para sobre la plataforma y pósalo.',
+        hint: 'Acelerador a cero cuando esté en el suelo.',
       },
       'realPlaneCockpit.rollAhead': {
         prompt: 'Un poco de potencia: rueda por la calle de rodaje.',

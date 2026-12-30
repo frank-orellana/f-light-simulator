@@ -48,6 +48,9 @@ export const training = {
       tiltYours: 'Now you tilt it too; the height is held',
       turnsYours: 'Now you steer; the height is held',
       pedalsYours: 'Now the pedals; the height is held',
+      turnYours: 'Now the turn; the height is held',
+      rollYours: 'Now the bank: it stays where you leave it',
+      pitchYours: 'Now the nose too: it stays where you leave it',
       sidesSwap: 'Coming towards you, left and right swap',
       flareYours: 'Now the nose: a soft landing',
       allYours: 'Now all of it, on your own',
@@ -330,49 +333,121 @@ export const training = {
         prompt: 'Cut the power, pull back gently and let it stop.',
         hint: 'Pull back only just above the strip.',
       },
+      'fpvHover.lift': {
+        prompt: 'Raise the throttle gently: up into the low ring.',
+        hint: 'The drone holds itself level. Stop in the ring.',
+      },
+      'fpvHover.higher': {
+        prompt: 'A little more throttle: up to the higher ring.',
+        hint: 'Ease off to stop there.',
+      },
+      'fpvHover.lookRight': {
+        prompt: 'Yaw right: turn a quarter turn.',
+        hint: 'It turns on the spot; the view turns with it.',
+      },
+      'fpvHover.lookLeft': {
+        prompt: 'Yaw left: turn back to where you looked before.',
+        hint: 'Let go of the stick just before you get there.',
+      },
+      'fpvHover.ahead': {
+        prompt: 'Pitch forward a little: into the ring ahead, and stop.',
+        hint: 'Let go to level it, a little back to stop.',
+      },
       'fpvHover.lowHover': {
-        prompt: 'Add gentle throttle and hover inside the low ring.',
-        hint: 'Rise smoothly into the glowing cylinder and hold steady for 2.5 s.',
+        prompt: 'Take off and hover in the low ring.',
+        hint: 'Raise the throttle gently.',
       },
       'fpvHover.highHover': {
-        prompt: 'Climb into the higher hover ring and hold steady.',
-        hint: 'Add a touch more throttle until you settle between 4 m and 8 m.',
+        prompt: 'Climb to the higher ring and stay there.',
+        hint: 'More throttle to go up, less to stop.',
       },
-      'fpvHover.yawSpot': {
-        prompt: 'Yaw slowly 180° in place to scan the airfield.',
-        hint: 'Use gentle yaw inputs while keeping your height steady.',
+      'fpvHover.turnRight': {
+        prompt: 'Turn right, half a turn.',
+        hint: 'Yaw only, slowly, staying over the pad.',
+      },
+      'fpvHover.turnLeft': {
+        prompt: 'Now half a turn left, back again.',
+        hint: 'Yaw only, slowly, staying over the pad.',
+      },
+      'fpvForward.pitchDown': {
+        prompt: 'Pitch forward a little: fly through both rings.',
+        hint: 'The height is held. The more it tilts, the faster it goes.',
+      },
+      'fpvForward.turnRight': {
+        prompt: 'Turn right: roll and yaw right together.',
+        hint: 'Keep a little forward pitch, through both rings.',
+      },
+      'fpvForward.turnLeft': {
+        prompt: 'Now left: roll and yaw left together.',
+        hint: 'Keep a little forward pitch, through both rings.',
+      },
+      'fpvForward.climb': {
+        prompt: 'More throttle: climb through both rings.',
+        hint: 'Raise it a little and keep flying forward.',
       },
       'fpvForward.pitchForward': {
-        prompt: 'Pitch nose down gently and fly through the first gate.',
-        hint: 'Tilt forward a little and add just enough throttle to stay level.',
+        prompt: 'Take off and fly through the ring.',
+        hint: 'Throttle up, then pitch forward a little.',
       },
       'fpvForward.slalom': {
-        prompt: 'Coordinate roll and yaw through the three slalom gates.',
-        hint: 'Mix small roll and yaw inputs in the same direction for flat turns.',
+        prompt: 'Right, left, right: fly through the three rings.',
+        hint: 'Roll and yaw together in every turn.',
       },
       'fpvForward.orbChase': {
-        prompt: 'Follow the glowing orb smoothly around the course.',
-        hint: 'Match the orb’s pace along the blue ribbon to fill the ring.',
+        prompt: 'Follow the orb.',
+        hint: 'Look where it goes and turn early.',
+      },
+      'fpvAcro.holdHeight': {
+        prompt: 'Throttle only: keep its height.',
+        hint: 'Small moves. A little more when it sinks, a little less when it climbs.',
+      },
+      'fpvAcro.bankRight': {
+        prompt: 'Tap roll right, then centre it: it stays banked. Yaw right to turn.',
+        hint: 'A quarter turn. A little more throttle while banked.',
+      },
+      'fpvAcro.bankLeft': {
+        prompt: 'Roll left past level, then centre it. Yaw left to turn.',
+        hint: 'Then roll right until the horizon is level again.',
+      },
+      'fpvAcro.noseDown': {
+        prompt: 'Tap pitch forward, then centre it: it speeds up.',
+        hint: 'The nose stays down until you pull it back. Keep the height.',
       },
       'fpvAcro.holdLevel': {
-        prompt: 'Hold level flight manually without self-levelling.',
-        hint: 'In Acro, centre the stick once level — the quad holds its angle.',
-      },
-      'fpvAcro.bankTurn': {
-        prompt: 'Bank left 90°, then counter-roll back to level.',
-        hint: 'Roll left to start the turn, centre, then roll right to level the wings.',
+        prompt: 'Fly level and keep the height.',
+        hint: 'Correct with small taps, then centre the sticks.',
       },
       'fpvAcro.airGates': {
-        prompt: 'Fly smoothly through all three sky gates in Acro.',
-        hint: 'Keep small stick inputs and look ahead to the next orange ring.',
+        prompt: 'Fly through the three rings: left, then right.',
+        hint: 'Bank, turn, and roll back to level each time.',
+      },
+      'fpvAcro.turnLeft': {
+        prompt: 'A quarter turn left.',
+        hint: 'Roll left, centre, yaw left; then roll back to level.',
+      },
+      'fpvAcro.turnRight': {
+        prompt: 'Now a quarter turn right.',
+        hint: 'Roll right, centre, yaw right; then roll back to level.',
+      },
+      'fpvLanding.easeAhead': {
+        prompt: 'Pitch forward a little: fly slowly to the ring.',
+        hint: 'The height is held.',
+      },
+      'fpvLanding.comeDown': {
+        prompt: 'A little less throttle: come down through both rings.',
+        hint: 'Slowly forward. A little back if it gets fast.',
+      },
+      'fpvLanding.settle': {
+        prompt: 'Stop over the pad and set it down.',
+        hint: 'A little back to stop, then less throttle, to zero on the ground.',
       },
       'fpvLanding.approach': {
-        prompt: 'Ease throttle and descend through both approach gates.',
-        hint: 'Pitch back gently to slow down while dropping toward the pad.',
+        prompt: 'Come down slowly through both rings to the pad.',
+        hint: 'Less throttle, a little pitch forward.',
       },
       'fpvLanding.touchdown': {
-        prompt: 'Set down softly on the pad and cut throttle to zero.',
-        hint: 'Slow over the glowing circle, ease down, and pull throttle all the way down.',
+        prompt: 'Stop over the pad and set it down.',
+        hint: 'Throttle to zero once it is down.',
       },
       'realPlaneCockpit.rollAhead': {
         prompt: 'A little power: it rolls along the taxiway.',

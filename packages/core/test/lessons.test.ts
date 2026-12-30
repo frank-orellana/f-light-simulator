@@ -229,15 +229,15 @@ test('RC and real helicopter lessons have aligned orb starts, tail-in guides, an
 test('FPV drone lessons have forward-curving orb exit and monotonic landing guide into DRONE_PAD', () => {
   // fpv-drone-forward: orb starts ahead of slalom's final gate and continues forward (no immediate hairpin back).
   const fwd = findLesson('fpv-drone-forward')!;
-  const slalom = fwd.steps[1].goal;
-  const orb = fwd.steps[2].goal;
+  const slalom = fwd.steps.find((s) => s.id === 'slalom')!.goal;
+  const orb = fwd.steps.find((s) => s.id === 'orb-chase')!.goal;
   assert.equal(slalom.kind, 'gateSequence');
   assert.equal(orb.kind, 'pursuit');
   const lastSlalom = slalom.gates[slalom.gates.length - 1].at;
   assert.ok(orb.waypoints[0][2] - lastSlalom[2] >= 12, 'orb should start cleanly ahead of final slalom gate');
   assert.ok(orb.waypoints[1][2] > orb.waypoints[0][2], 'orb initial segment should continue forward instead of reversing');
 
-  // fpv-drone-landing: monotonic forward guide starting 1 m ahead of spawn down into rcPad [0, 0, -10].
+  // fpv-drone-landing: monotonic forward guide from the practice's start down into rcPad [0, 0, -10].
   const land = findLesson('fpv-drone-landing')!;
   const runner = new TrainingRunner(land, TOWN_AIRFIELD, () => 0);
   runner.start();
