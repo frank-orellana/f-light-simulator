@@ -12,20 +12,20 @@ import type { BuildQueue } from './buildQueue';
 const FAR_PIXELS = 0.8;
 
 /** The corners and triangles of a mesh, from its place; uvs and colors as the mesh has them or not. */
-export interface GroundPart { positions: ArrayLike<number>; normals: ArrayLike<number>; uvs?: ArrayLike<number>; colors?: ArrayLike<number>; indices: ArrayLike<number> }
+export interface GroundPart { positions: Float32Array; normals: Float32Array; uvs?: Float32Array; colors?: Float32Array; indices: Uint32Array }
 /** The coarser versions, in one part with corners of their own, the coarsest first. */
 export type FarPart = GroundPart & { versions: readonly FarVersion[] };
 /** A version, and the mesh whose indices it is in. */
 export type KeptVersion = FarVersion & { mesh: Mesh };
 
-/** Puts the part into the mesh, with the kinds of data that it has. */
+/** Puts the part into the mesh, with the kinds of data that it has. The mesh keeps these very arrays. */
 export function fillGround(mesh: Mesh, part: GroundPart) {
   const data = new VertexData();
-  data.positions = Float32Array.from(part.positions);
-  data.normals = Float32Array.from(part.normals);
-  if (part.uvs) data.uvs = Float32Array.from(part.uvs);
-  if (part.colors) data.colors = Float32Array.from(part.colors);
-  data.indices = Uint32Array.from(part.indices);
+  data.positions = part.positions;
+  data.normals = part.normals;
+  if (part.uvs) data.uvs = part.uvs;
+  if (part.colors) data.colors = part.colors;
+  data.indices = part.indices;
   data.applyToMesh(mesh);
 }
 

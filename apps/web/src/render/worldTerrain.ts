@@ -16,7 +16,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { applyPoiFlatten, type FieldMap } from '@f-light/core/map';
 import { FLAT, rtinFor, type GridMesh } from '@f-light/core/rtin';
-import { cutGround } from '@f-light/core/tunnels';
+import { GroundBuilder, type GridGround } from '@f-light/core/groundBuilder';
 import { decodeTerrain, terrainHeight, terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import {
   ancestorTile, COARSE_ZOOMS, MAX_TERRAIN_ZOOM, TILE_K, sampleSubChunk, skirtDepth, tileName, tileRect, tilesAround, WORLD_TILES, type DetailZone, type TileChoice, type TileKey,
@@ -168,6 +168,14 @@ function heightsFor(map: FieldMap, tile: TileKey, { size, heights }: TerrainChun
   return meshHeights;
 }
 
+/** Adds a grid's triangles, a thousand at a time (buildQueue.ts, Job). */
+function* adding(builder: GroundBuilder, grid: GridMesh) {
+  for (let t = 0; t < grid.triangles.length; t += 3000) {
+    builder.add(grid, t, t + 3000);
+    yield;
+  }
+}
+
 /** A tile's ground as a mesh placed at its centre; triangles inside skip (the map's own terrain) left out. */
 function* tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile: TileKey, chunk: TerrainChunk, skip: number, builds: BuildQueue) {
   const r = tileRect(map.origin!, tile), base = map.origin!.elevation;
@@ -180,88 +188,40 @@ function* tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile
   yield;
   const fine = rtin.mesh(errors, FLAT + 0.01);
   yield;
-  const yAt = (col: number, row: number) => {
-    const c = Math.min(max, Math.max(0, col)), rw = Math.min(max, Math.max(0, row));
-    return meshHeights[rw * size + c] - base;
-  };
-  let positions: number[] = [], normals: number[] = [], uvs: number[] = [], colors: number[] = [], indices: number[] = [];
   // Skirts hang below the tile's edges, deeper on coarser tiles, whose neighbours disagree more.
-  const skirt = skirtDepth(r.x1 - r.x0, size);
-  /** The corners made, by grid point; those of the skirts' lower edge after all of the ground's. */
-  let made = new Int32Array(2 * size * size).fill(-1);
-  const corner = (col: number, row: number, low: boolean) => {
-    const at = row * size + col, key = low ? size * size + at : at;
-    if (made[key] >= 0) return made[key];
-    positions.push(col * dx - (cx - r.x0), yAt(col, row) - (low ? skirt : 0), row * dz - (cz - r.z0));
-    const sx = (yAt(col + 1, row) - yAt(col - 1, row)) / (2 * dx), sz = (yAt(col, row + 1) - yAt(col, row - 1)) / (2 * dz);
-    const l = Math.hypot(sx, 1, sz);
-    normals.push(-sx / l, 1 / l, -sz / l);
-    // col 0..max = west..east (u 0..1); row 0..max = south..north (v 0..1 with invertY = true).
-    uvs.push(col / max, row / max);
-    const c = heights[at] <= SEA_LEVEL ? SEA : GRASS;
-    colors.push(c.r, c.g, c.b, 1);
-    return made[key] = positions.length / 3 - 1;
-  };
-  const addTriangles = function* ({ vertices, triangles }: GridMesh) {
-    const col = (i: number) => vertices[2 * i], row = (i: number) => vertices[2 * i + 1];
-    const inside = (i: number) => Math.abs(r.x0 + col(i) * dx) < skip && Math.abs(r.z0 + row(i) * dz) < skip;
-    const onBorder = (p: number, q: number) => (col(p) === col(q) && (col(p) === 0 || col(p) === max))
-      || (row(p) === row(q) && (row(p) === 0 || row(p) === max));
-    const at = (i: number, low = false) => corner(col(i), row(i), low);
-    const add = (t: number) => {
-      const a = triangles[t];
-      let b = triangles[t + 1], c = triangles[t + 2];
-      if (inside(a) && inside(b) && inside(c)) return;
-      // Clockwise seen from above in Babylon's left-handed axes (as in terrain.ts).
-      if ((col(b) - col(a)) * (row(c) - row(a)) - (row(b) - row(a)) * (col(c) - col(a)) <= 0) [b, c] = [c, b];
-      indices.push(at(a), at(b), at(c));
-      for (const [p, q] of [[a, b], [b, c], [c, a]]) {
-        // Seen from outside the tile only: from inside its own ground hides it.
-        if (onBorder(p, q)) indices.push(at(p), at(p, true), at(q), at(q), at(p, true), at(q, true));
-      }
-    };
-    for (let t = 0; t < triangles.length; t += 3) {
-      add(t);
-      if (t % 3000 === 0) yield;
-    }
+  const shape: GridGround = {
+    rect: r, size, heights: meshHeights, base, skirt: skirtDepth(r.x1 - r.x0, size), skip,
+    colour: { heights, sea: SEA_LEVEL, below: SEA.asArray(), above: GRASS.asArray() },
   };
   const bores = map.world?.bores.filter((b) => b.x > r.x0 - NEAR_BORE && b.x < r.x1 + NEAR_BORE && b.z > r.z0 - NEAR_BORE && b.z < r.z1 + NEAR_BORE) ?? [];
-  /** The triangles added since `start`, with the tunnels' ways cut out of them. */
-  const cut = (start: number) => {
-    if (!bores.length) return;
-    const own = indices.splice(start);
-    for (const k of cutGround(bores, cx, cz, [{ data: positions, size: 3 }, { data: normals, size: 3 }, { data: uvs, size: 2 }, { data: colors, size: 4 }], own) ?? own) indices.push(k);
-  };
-  yield* addTriangles(fine);
+  const builder = GroundBuilder.take(shape);
+  yield* adding(builder, fine);
   yield;
-  cut(0);
-  const mesh = new Mesh(`world ${tileName(tile)}`, scene);
-  fillGround(mesh, { positions, normals, uvs, colors, indices });
+  builder.cut(0, bores);
+  const part = builder.done(), mesh = new Mesh(`world ${tileName(tile)}`, scene);
+  fillGround(mesh, part);
   mesh.position.set(cx, 0, cz);
   mesh.material = material;
   mesh.isPickable = false;
   mesh.freezeWorldMatrix();
-  const hasGeometry = indices.length > 0;
+  const hasGeometry = part.indices.length > 0;
   const pick = pickFar(mesh, far, builds, function* () {
     // As exact as ever beside the map's own terrain: larger triangles reach farther in under it, and showed through.
     const edge = skip + EDGE_BLEND, beside = skip > 0 && r.x0 <= edge && r.x1 >= -edge && r.z0 <= edge && r.z1 >= -edge;
     const exact = beside ? Float32Array.from(meshHeights, (_, i) => (
       Math.abs(r.x0 + (i % size) * dx) <= edge && Math.abs(r.z0 + Math.floor(i / size) * dz) <= edge ? 1 / (FLAT + 0.01) : 0)) : undefined;
-    positions = []; normals = []; uvs = []; colors = []; indices = [];
-    made = new Int32Array(2 * size * size).fill(-1);
-    const versions: FarVersion[] = [];
+    const builder = GroundBuilder.take(shape), versions: FarVersion[] = [];
     for (const times of FAR_TIMES) {
-      const start = indices.length, error = far * times;
+      const start = builder.indexCount, error = far * times;
       const errors = rtin.errors(meshHeights, error, exact?.map((w) => Math.max(1, w * error)));
       yield;
-      yield* addTriangles(rtin.mesh(errors, error));
+      yield* adding(builder, rtin.mesh(errors, error));
       yield;
-      cut(start);
-      versions.push({ error, start, count: indices.length - start });
+      builder.cut(start, bores);
+      versions.push({ error, start, count: builder.indexCount - start });
     }
-    return { positions, normals, uvs, colors, indices, versions };
+    return { ...builder.done(), versions };
   });
-  positions = []; normals = []; uvs = []; colors = []; indices = []; made = new Int32Array(0); // the mesh has them now
   return { mesh, pick, hasGeometry, chunk: meshHeights === heights ? chunk : { size, heights: meshHeights } };
 }
 
