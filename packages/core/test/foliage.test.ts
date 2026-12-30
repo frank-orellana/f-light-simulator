@@ -90,6 +90,18 @@ test('foliage: measured by its bunches; one resized whole is larger, one pulled 
   assert.deepEqual(after([2, 1, 1]), [4, 5, 0, 1]);
 });
 
+test('foliage: a draped one hangs nearly vertical and keeps card centres across levels', () => {
+  const many = Array.from({ length: 120 }, (_, i): FoliagePart['clumps'][number] => [i * 2, 5, 0, 1]);
+  const [med, high, ultra] = (['medium', 'high', 'ultra'] as const).map((level) => leafQuads({ clumps: many, crops: [[0, 0, 0.25, 1]], drape: true }, level));
+  for (const [a, , , d] of high) {
+    const up = sub(d.p, a.p);
+    assert.ok(up[1] / Math.hypot(...up) > 0.95, `expected vertical card, got ${up}`);
+  }
+  const middle = (corners: LeafCorner[]) => [0, 1, 2].map((k) => corners.reduce((sum, c) => sum + c.p[k], 0) / corners.length) as Vec3;
+  med.forEach((q, n) => assert.ok(length(middle(q), middle(high[Math.floor(n / 2) * 3 + (n % 2)])) < 1e-6));
+  high.forEach((q, n) => assert.ok(length(middle(q), middle([...ultra[n * 2], ...ultra[n * 2 + 1]])) < 1e-6));
+});
+
 test('foliage: bunches without a reach, and pieces outside the picture or empty, are refused', () => {
   for (const bad of [{ clumps: [] }, { clumps: [[0, 1, 0]] }, { clumps: [[0, 1, 0, 0]] }, { crops: [[0, 0, 1, 1.2]] }, { crops: [[0.5, 0, 0.5, 1]] }]) assert.throws(() => tree(bad), ModelError, JSON.stringify(bad));
 });

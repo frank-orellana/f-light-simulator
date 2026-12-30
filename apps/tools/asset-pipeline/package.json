@@ -13,6 +13,7 @@
     "forest-trees": "node models/forestTrees.ts",
     "leaf-atlas": "node models/leafAtlas.ts",
     "needle-atlas": "node models/needleAtlas.ts",
+    "willow-atlas": "node models/willowAtlas.ts",
     "tree-set": "node models/treeSet.ts"
   },
   "devDependencies": {
