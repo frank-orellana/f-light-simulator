@@ -40,7 +40,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] The Castle and the museums look like offices: shapes of their own, and walls that differ (big buildings with no record of their colour all get
             nearly the same pale grey, `cityWalls.ts`). The most work of these.
       - [ ] Hide the drawn streets where the photo is sharp: they lie over it as patches, their dashes beside the photo's. Where the photo is poor it would be a blur.
-      - [ ] `worldTerrain.ts` walks its tiles twice a second even when the camera stands still: 3 KB of garbage a frame on the field (2026-12-29); not measured on the city maps, which have more tiles.
       - [ ] Frank decides: walls in the shade are dark, on every map alike (Boston too; it is the light, not the Mall's data). A brighter `groundColor` in
             `sun.ts` (0.5 -> 0.9) would take them from 0.32 to about 0.40, by calculation; it changes all maps.
       - [ ] The other copies of the repo have the old memorials, Capitol, White House and Potomac bridges (one that did this

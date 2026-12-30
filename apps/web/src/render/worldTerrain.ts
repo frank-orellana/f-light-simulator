@@ -19,8 +19,9 @@ import { FLAT, rtinFor, type GridMesh } from '@f-light/core/rtin';
 import { cutGround } from '@f-light/core/tunnels';
 import { decodeTerrain, terrainHeight, terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import {
-  ancestorTile, COARSE_ZOOMS, MAX_TERRAIN_ZOOM, TILE_K, sampleSubChunk, skirtDepth, tileName, tileRect, tilesAround, WORLD_TILES, type DetailZone, type TileChoice, type TileKey,
+  ancestorTile, COARSE_ZOOMS, MAX_TERRAIN_ZOOM, TILE_K, sampleSubChunk, skirtDepth, tileName, tileRect, WORLD_TILES, type DetailZone, type TileChoice, type TileKey,
 } from '@f-light/core/worldTiles';
+import { TileTree, type TileNode } from '@f-light/core/tileTree';
 import type { FarVersion } from '@f-light/core/terrainMesh';
 import { cityZones } from '@f-light/core/cityModels';
 import type { SceneryDetail, Season } from '@f-light/core/settings';
@@ -93,7 +94,7 @@ class PhotoAt extends MaterialPluginBase {
 }
 
 interface Loaded {
-  tile: TileKey;
+  tile: TileNode;
   status: 'loading' | 'ok' | 'missing';
   /** Its file is here, though its mesh may still be waiting to be built: finer tiles may be asked for. */
   arrived?: boolean;
@@ -105,6 +106,8 @@ interface Loaded {
   pick?: Hooks['pick'];
   imageryKey?: string;
   used: number;
+  /** The last time tiles were chosen (chosen) that it was among those to show. */
+  shown: number;
 }
 
 interface CoarseTerrainEntry {
@@ -298,6 +301,12 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   const loaded = new Map<string, Loaded>();
   const coarseTerrain = new Map<string, CoarseTerrainEntry>();
   const imagery = new Map<string, ImageryEntry>();
+  let tiles: TileTree | undefined;
+  /** Of each wanted tile, the photos to ask for: photoChain, which looks for each of them by its file's name. */
+  let photosOf = new WeakMap<TileNode, readonly TileNode[]>();
+  /** How often tiles were chosen, and which are to be shown: a list used again. */
+  let chosen = 0;
+  const toShow: Loaded[] = [];
   let map: FieldMap | undefined, skip = 0, wait = 0, asked = 0, choice: TileChoice = WORLD_TILES, clock = 0, enabled = true, coversOrigin = false;
   const setCoversOrigin = (next: boolean) => {
     if (coversOrigin === next) return;
@@ -368,7 +377,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   function applyImagery(entry: Loaded) {
     if (!entry.mesh || !entry.hasGeometry) return;
     let found: ImageryEntry | undefined;
-    for (let t = entry.tile; t.z >= WORLD_TILES.minZoom; t = parent(t)) {
+    for (let t: TileKey = entry.tile; t.z >= WORLD_TILES.minZoom; t = parent(t)) {
       const candidate = imagery.get(tileName(t));
       if (candidate?.status === 'ok' && candidate.texture) {
         found = candidate;
@@ -476,6 +485,11 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
 
   function scheduleBaseFlush() {
     if (base) baseFlushTimer ??= setTimeout(flushBaseTexture, 60);
+  }
+
+  /** The tiles to choose from, for the map and the graphics as they are now. */
+  function treeOf({ origin, detailZones, detailPolygons, detailTiles }: FieldMap) {
+    return origin && new TileTree(origin, choice, { zones: cities.length ? [...detailZones ?? [], ...cities] : detailZones, polygons: detailPolygons, tiles: detailTiles });
   }
 
   function insideLocal(r: ReturnType<typeof tileRect>) {
@@ -596,9 +610,9 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     applyCoarseTerrain(entry);
   }
 
-  function load(tile: TileKey) {
-    const name = tileName(tile), forMap = map!;
-    const entry: Loaded = { tile, status: 'loading', used: clock };
+  function load(tile: TileNode) {
+    const { name } = tile, forMap = map!;
+    const entry: Loaded = { tile, status: 'loading', used: clock, shown: 0 };
     loaded.set(name, entry);
     // The top-down loader keeps the z15 ancestor resident. Each split halves the
     // sample count per side, so z19 has only 9 x 9 heights and never needs a fetch.
@@ -692,7 +706,10 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     setMap(next: FieldMap | undefined, scenery: SceneryDetail, season: Season) {
       water.setMap(next, season);
       choice = scenery === 'ultra' ? { ...WORLD_TILES, split: WORLD_TILES.split * ULTRA_SPLIT } : WORLD_TILES;
-      if (next === map) return;
+      if (next === map) {
+        tiles = map && treeOf(map);
+        return;
+      }
       for (const name of [...loaded.keys()]) drop(name);
       for (const name of [...imagery.keys()]) dropImagery(name);
       for (const [name, c] of [...coarseTerrain.entries()]) {
@@ -720,6 +737,9 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
         const ground = base;
         baseHandle = { texture: base.texture, reach, windows, sharp, active: () => enabled && ground.ready };
       }
+      tiles = map && treeOf(map);
+      photosOf = new WeakMap();
+      toShow.length = 0;
       wait = 0;
     },
     setEnabled(on: boolean) {
@@ -743,25 +763,21 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       eyeZ = z;
       if (windows.some((w) => w.ready && leaves(w))) scheduleBaseFlush();
       paintSharp();
-      const wanted = tilesAround(map.origin!, x, z, Math.max(0, height), choice, {
-        zones: cities.length ? [...map.detailZones ?? [], ...cities] : map.detailZones, polygons: map.detailPolygons, tiles: map.detailTiles,
-      });
+      // Twice a second, for hundreds of tiles: what was there the last time is not made anew (tileTree.ts).
+      const wanted = tiles!.around(x, z, Math.max(0, height));
       // Each wanted tile, or the nearest loaded parent standing in for it.
-      const shown = new Map<string, Mesh>();
-      const ask: [TileKey, (tile: TileKey) => void][] = [];
+      chosen++;
+      toShow.length = 0;
+      const ask: [TileNode, (tile: TileNode) => void][] = [];
       for (const tile of wanted) {
         // Walk top-down from minZoom (z9) -> tile.z so unbaked regions stop at the coarse parent
         // instead of firing dozens of 404s for z10..z13 children. Where one level's file has come, all
         // those below are asked for at once: one level after the other took seconds of the loading screen.
-        const chain: TileKey[] = [];
-        for (let t = tile; t.z >= WORLD_TILES.minZoom; t = parent(t)) chain.push(t);
-        chain.reverse();
-        const localOnly = skip > 0 && insideLocal(tileRect(map.origin!, tile));
+        const { chain } = tile, localOnly = skip > 0 && insideLocal(tile.rect);
         let baked = false;
         for (const t of chain) {
-          if (localOnly && insideLocal(tileRect(map.origin!, t))) break;
-          const name = tileName(t);
-          const entry = loaded.get(name);
+          if (localOnly && insideLocal(t.rect)) break;
+          const entry = loaded.get(t.name);
           if (entry) entry.used = clock;
           else ask.push([t, load]);
           if (entry?.status === 'missing') break;
@@ -770,13 +786,14 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
           if (!baked || (t.z >= MAX_TERRAIN_ZOOM && entry?.status !== 'ok')) break;
         }
         baked = false;
-        for (const t of photoChain(chain, map.bundledTiles)) {
-          const name = tileName(t);
-          const img = imagery.get(name);
+        let photos = photosOf.get(tile);
+        if (!photos) photosOf.set(tile, photos = photoChain(chain, map.bundledTiles));
+        for (const t of photos) {
+          const img = imagery.get(t.name);
           if (img) img.used = clock;
           else ask.push([t, loadImagery]);
           if (img?.status === 'missing') {
-            if (map.bundledTiles?.has(`tiles/imagery/${tileName(tile)}.jpg`)) continue;
+            if (map.bundledTiles?.has(`tiles/imagery/${tile.name}.jpg`)) continue;
             break;
           }
           baked ||= !!img?.arrived;
@@ -784,35 +801,31 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
         }
         if (localOnly) continue;
         for (let i = chain.length - 1; i >= 0; i--) {
-          const name = tileName(chain[i]), entry = loaded.get(name);
+          const entry = loaded.get(chain[i].name);
           if (!entry) continue;
           entry.used = clock;
           if (entry.mesh) {
-            shown.set(name, entry.mesh);
+            if (entry.shown !== chosen) toShow.push(entry);
+            entry.shown = chosen;
             break;
           }
         }
       }
       // The coarser first: they stand in for the rest. Several wanted tiles share a parent: once each.
-      for (const [t, loads] of ask.sort((a, b) => a[0].z - b[0].z)) if (!(loads === load ? loaded : imagery).has(tileName(t))) loads(t);
+      for (const [t, loads] of ask.sort((a, b) => a[0].z - b[0].z)) if (!(loads === load ? loaded : imagery).has(t.name)) loads(t);
       // A parent standing in hides its children, so the two never overlap.
-      for (const name of [...shown.keys()]) {
-        let t = loaded.get(name)!.tile;
-        while (t.z > WORLD_TILES.minZoom) {
-          t = parent(t);
-          if (shown.has(tileName(t))) {
-            shown.delete(name);
-            break;
-          }
+      for (const entry of toShow) {
+        const { chain } = entry.tile;
+        for (let i = chain.length - 2; i >= 0; i--) {
+          if (loaded.get(chain[i].name)?.shown !== chosen) continue;
+          entry.shown = 0;
+          break;
         }
       }
-      for (const [name, entry] of loaded) show(entry, shown.has(name));
-      if (skip === 0 && map?.origin) {
+      for (const entry of loaded.values()) show(entry, entry.shown === chosen);
+      if (skip === 0) {
         let covered = false;
-        for (const name of shown.keys()) {
-          const r = tileRect(map.origin, loaded.get(name)!.tile);
-          if (r.x0 <= 0 && r.x1 >= 0 && r.z0 <= 0 && r.z1 >= 0) { covered = true; break; }
-        }
+        for (const { shown, tile: { rect: r } } of toShow) if (shown === chosen && r.x0 <= 0 && r.x1 >= 0 && r.z0 <= 0 && r.z1 >= 0) covered = true;
         setCoversOrigin(covered);
       }
       if (loaded.size > KEEP) {
@@ -822,18 +835,16 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       if (imagery.size > KEEP_IMAGERY) {
         // Missing world tiles have no image memory. Keep their negative entries
         // separately so probing empty regions cannot evict a real photograph.
-        const missing = [...imagery.entries()].filter(([, e]) => e.status === 'missing');
-        const excess = imagery.size - missing.length - KEEP_IMAGERY;
-        if (missing.length > KEEP_IMAGERY) {
-          const stale = missing.filter(([, e]) => e.used !== clock).sort((a, b) => a[1].used - b[1].used);
-          for (const [name] of stale.slice(0, missing.length - KEEP_IMAGERY)) dropImagery(name);
+        let missing = 0;
+        for (const e of imagery.values()) if (e.status === 'missing') missing++;
+        const excess = imagery.size - missing - KEEP_IMAGERY;
+        if (missing > KEEP_IMAGERY) {
+          const stale = [...imagery.entries()].filter(([, e]) => e.status === 'missing' && e.used !== clock).sort((a, b) => a[1].used - b[1].used);
+          for (const [name] of stale.slice(0, missing - KEEP_IMAGERY)) dropImagery(name);
         }
         if (excess <= 0) return;
         const inUse = new Set<string>();
-        for (const name of shown.keys()) {
-          const k = loaded.get(name)?.imageryKey;
-          if (k) inUse.add(k);
-        }
+        for (const { shown, imageryKey } of toShow) if (shown === chosen && imageryKey) inUse.add(imageryKey);
         const old = [...imagery.entries()]
           .filter(([name, e]) => e.status === 'ok' && e.used !== clock && !inUse.has(name) && (!e.overlapsBase || e.tile.z > WORLD_TILES.maxZoom) && e.tile.z >= WORLD_TILES.minZoom)
           .sort((a, b) => a[1].used - b[1].used);

@@ -7,7 +7,7 @@
 //
 // Which tiles to draw around a camera is a quadtree: a tile splits into its four children
 // while the camera is close to it compared with its size, so the ground is fine nearby and
-// coarse far away (tilesAround).
+// coarse far away (tileTree.ts).
 import type { CitySolids } from './citySolids.ts';
 import { inRing } from './math.ts';
 import { BEACH_SLOPE, geoToLocal, localToGeo, MAX_WATER_DEPTH, type GeoPoint, type Structure } from './map.ts';
@@ -218,48 +218,6 @@ export function detailCap({ zones, polygons, tiles }: DetailAreas, tile: TileKey
   if (tiles) for (const t of tiles) if (t.maxZoom > cap && tilesNest(tile, t)) cap = deeper(cap, Math.min(t.maxZoom, t.z));
   return cap;
 }
-
-/**
- * The tiles to draw around a camera at x, z in the map's local frame, height metres above
- * the ground: they cover reach around it without gaps or overlaps, each as fine as its
- * distance asks (TileChoice.split), at most maxZoom (or a higher zoom inside any overlapping
- * DetailZone, DetailPolygon or painted DetailTile, capped at MAX_DETAIL_ZOOM).
- */
-export function tilesAround(
-  origin: GeoPoint,
-  x: number,
-  z: number,
-  height: number,
-  choice: TileChoice,
-  detail?: readonly DetailZone[] | DetailAreas,
-): TileKey[] {
-  const { minZoom, maxZoom, reach, split } = choice;
-  const areas: DetailAreas = Array.isArray(detail) ? { zones: detail } : (detail ?? {}) as DetailAreas;
-  const out: TileKey[] = [];
-  const visit = (tile: TileKey) => {
-    const r = tileRect(origin, tile);
-    const dx = Math.max(r.x0 - x, 0, x - r.x1), dz = Math.max(r.z0 - z, 0, z - r.z1);
-    if (Math.hypot(dx, dz) > reach) return; // out of reach
-    const cap = detailCap(areas, tile, r, maxZoom);
-    const side = r.x1 - r.x0;
-    if (tile.z < cap && Math.hypot(dx, dz, height) < split * side) {
-      for (let k = 0; k < 4; k++) visit({ z: tile.z + 1, x: tile.x * 2 + (k & 1), y: tile.y * 2 + (k >> 1) });
-    } else out.push(tile);
-  };
-  // The coarsest tiles around the camera: as many as reach needs.
-  const [lat, lon] = localToGeo(origin, x, z);
-  const centre = tileOf(lat, lon, minZoom);
-  const n = 2 ** minZoom;
-  const side = tileRect(origin, centre);
-  const across = Math.ceil(reach / Math.min(side.x1 - side.x0, side.z1 - side.z0)) + 1;
-  for (let j = -across; j <= across; j++) {
-    const y = centre.y + j;
-    if (y < 0 || y >= n) continue;
-    for (let i = -across; i <= across; i++) visit({ z: minZoom, x: (((centre.x + i) % n) + n) % n, y });
-  }
-  return out;
-}
-
 
 /** Ground at most this high above sea level is sea, m (the terrain tools clamp the sea to 0). */
 export const SEA_LEVEL = 0.05;
