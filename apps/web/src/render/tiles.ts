@@ -3,7 +3,8 @@
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { Buffer, VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import type { DataArray } from '@babylonjs/core/types';
-import type { Matrix } from '@babylonjs/core/Maths/math.vector';
+import type { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
+import { Vector3, type Matrix } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Geometry } from '@babylonjs/core/Meshes/geometry';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -30,8 +31,50 @@ function packed(transforms: readonly Matrix[]) {
 /** Copies of mesh at each transform, drawn in one call. */
 export function instances(mesh: Mesh, transforms: readonly Matrix[] | Float32Array) {
   const buffer = transforms instanceof Float32Array ? transforms : packed(transforms);
-  // Setting the matrix buffer also computes the tile bounds across all instances.
+  if (mesh.rawBoundingInfo) return void mesh.thinInstanceSetBuffer('matrix', buffer, 16, true); // had copies before: Babylon finds their bounds
+  const still = mesh.doNotSyncBoundingInfo;
+  mesh.doNotSyncBoundingInfo = true;
   mesh.thinInstanceSetBuffer('matrix', buffer, 16, true);
+  mesh.doNotSyncBoundingInfo = still;
+  // Of none of them, Babylon only keeps the mesh's own box, which their bounds are worked out from, now and later.
+  mesh.thinInstanceCount = 0;
+  mesh.thinInstanceRefreshBoundingInfo();
+  mesh.thinInstanceCount = buffer.length / 16;
+  const own = (mesh.rawBoundingInfo as BoundingInfo | null)!, low = new Vector3(), high = new Vector3();
+  if (!around(buffer, own.minimum, own.maximum, low, high)) return void mesh.thinInstanceRefreshBoundingInfo();
+  mesh.getBoundingInfo().reConstruct(low, high);
+  mesh._updateBoundingInfo();
+}
+
+/**
+ * Into low and high, the box around a box's copies, to the last bit the one that Babylon finds by putting all eight corners of each
+ * through its matrix: that held a frame for as long as a forest's tile took, 30,000 trees at once. Each of a corner's
+ * coordinates is a sum of three products, one per side of the box, so the least sum is that of the least products.
+ * False if a matrix is not a plain one (turned, sized and moved).
+ */
+function around(matrices: Float32Array, min: Vector3, max: Vector3, low: Vector3, high: Vector3) {
+  const x0 = min.x, y0 = min.y, z0 = min.z, x1 = max.x, y1 = max.y, z1 = max.z;
+  let lowX = Infinity, lowY = Infinity, lowZ = Infinity, highX = -Infinity, highY = -Infinity, highZ = -Infinity;
+  for (let i = 0; i < matrices.length; i += 16) {
+    if (matrices[i + 3] !== 0 || matrices[i + 7] !== 0 || matrices[i + 11] !== 0 || matrices[i + 15] !== 1) return false;
+    const xx = matrices[i], xy = matrices[i + 1], xz = matrices[i + 2], yx = matrices[i + 4], yy = matrices[i + 5], yz = matrices[i + 6];
+    const zx = matrices[i + 8], zy = matrices[i + 9], zz = matrices[i + 10], x = matrices[i + 12], y = matrices[i + 13], z = matrices[i + 14];
+    const ax = (xx < 0 ? x1 : x0) * xx + (yx < 0 ? y1 : y0) * yx + (zx < 0 ? z1 : z0) * zx + x;
+    const ay = (xy < 0 ? x1 : x0) * xy + (yy < 0 ? y1 : y0) * yy + (zy < 0 ? z1 : z0) * zy + y;
+    const az = (xz < 0 ? x1 : x0) * xz + (yz < 0 ? y1 : y0) * yz + (zz < 0 ? z1 : z0) * zz + z;
+    const bx = (xx < 0 ? x0 : x1) * xx + (yx < 0 ? y0 : y1) * yx + (zx < 0 ? z0 : z1) * zx + x;
+    const by = (xy < 0 ? x0 : x1) * xy + (yy < 0 ? y0 : y1) * yy + (zy < 0 ? z0 : z1) * zy + y;
+    const bz = (xz < 0 ? x0 : x1) * xz + (yz < 0 ? y0 : y1) * yz + (zz < 0 ? z0 : z1) * zz + z;
+    if (ax < lowX) lowX = ax;
+    if (ay < lowY) lowY = ay;
+    if (az < lowZ) lowZ = az;
+    if (bx > highX) highX = bx;
+    if (by > highY) highY = by;
+    if (bz > highZ) highZ = bz;
+  }
+  low.set(lowX, lowY, lowZ);
+  high.set(highX, highY, highZ);
+  return true;
 }
 
 /**
