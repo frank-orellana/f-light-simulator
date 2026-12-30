@@ -5,8 +5,9 @@
 // build's. Downloads are cached in data/cache/build, so building again fetches nothing.
 //   pnpm build-place marshfield               by slug, or by airport code (KGHG); a new airport gets settings
 //   pnpm build-place KGHG --offline           only what is cached; a missing tile is an error
-//   pnpm build-place KGHG --only=terrain      some steps: ground, terrain, features, mountains
-//   pnpm build-place KGHG --only=mountains    only the mountains in sight, in the place as it is built (place/addMountains.ts)
+//   pnpm build-place KGHG --only=terrain      some steps: ground, terrain, features, mountains, skyline
+//   pnpm build-place KGHG --only=mountains    only the mountains in sight, in the place as it is built (place/addToPlace.ts)
+//   pnpm build-place KBOS --only=skyline      only the tall buildings of a city in sight, the same way (place/skyline.ts)
 //   pnpm build-place KGHG --world[=km]        also the shared world tiles (default: the settings' reach)
 //   pnpm build-place KGHG --out=D:/places     another places folder (default data/places, or F_LIGHT_PLACES)
 // --source=id|none, --tier, --pilot-half, --near-half, --far-half, --detail-radius, --detail-zoom and
@@ -22,11 +23,12 @@ import { elevation, TERRAIN_SOURCE } from './place/elevation.ts';
 import { nearSwitzerland } from './place/swissGround.ts';
 import { nearUnitedStates } from './place/usgsGround.ts';
 import { cleanerFor } from './place/onDemandTiles.ts';
+import { buildSkyline, placeSkyline, SKYLINE_FILE } from './place/skyline.ts';
 import { attribution, listFiles, placeSource, sourceRow as rowOf } from './place/placeSources.ts';
 import { buildFeatures, FEATURE_FILES, STREETS_SOURCE_ID, typesForest, type FeatureRecipe } from './place/features.ts';
 import { FOREST_TYPE_SOURCE_ID } from './place/forestTypes.ts';
 import { buildImage } from './place/ground.ts';
-import { addMountains } from './place/addMountains.ts';
+import { addMountains, addSkyline } from './place/addToPlace.ts';
 import { buildMountains, MOUNTAIN_FILES, MOUNTAIN_PHOTO_SOURCE, placeMountains } from './place/farMountains.ts';
 import {
   BUILDER_ID, ftToM, PLACE_SCHEMA, type PlaceDetailZone, type PlaceTier,
@@ -53,7 +55,7 @@ import { bakeSingleTerrainTile, bakeWorldTiles } from './place/worldTerrain.ts';
 import { bakeWorldTrees } from './place/worldTrees.ts';
 
 const BUILDER = BUILDER_ID;
-type Step = 'ground' | 'terrain' | 'features' | 'mountains';
+type Step = 'ground' | 'terrain' | 'features' | 'mountains' | 'skyline';
 
 // --- Arguments ---------------------------------------------------------------------------
 
@@ -64,7 +66,7 @@ const flag = (name: string) => {
 };
 const code = args.find((a) => !a.startsWith('--'));
 if (!code) {
-  console.error('usage: build-place <slug | ICAO> [--source=id|none] [--offline] [--no-cache] [--clean] [--only=ground,terrain,features,mountains] [--world[=km]] [--flying-area=x,z,half|auto] [--tier=hero|high|medium|low] [--out=dir]');
+  console.error('usage: build-place <slug | ICAO> [--source=id|none] [--offline] [--no-cache] [--clean] [--only=ground,terrain,features,mountains,skyline] [--world[=km]] [--flying-area=x,z,half|auto] [--tier=hero|high|medium|low] [--out=dir]');
   process.exit(1);
 }
 network.offline = flag('offline') !== undefined;
@@ -114,11 +116,12 @@ const lookupCode = (saved?.code ?? code).toUpperCase();
 
 const db = openIndex();
 ensureSourcesSeeded(db, DEFAULT_SOURCES);
-if (only?.join() === 'mountains') {
+const part = only?.join();
+if (part === 'mountains' || part === 'skyline') {
   const slug = saved?.slug ?? slugFor(code);
-  if (!readManifest(slug)) throw new Error(`${slug} is not built in ${placesDir}: --only=mountains adds to a built place`);
-  console.log(`${slug}: mountains`);
-  const built = await addMountains(db, join(placesDir, slug));
+  if (!readManifest(slug)) throw new Error(`${slug} is not built in ${placesDir}: --only=${part} adds to a built place`);
+  console.log(`${slug}: ${part}`);
+  const built = await (part === 'mountains' ? addMountains : addSkyline)(db, join(placesDir, slug));
   console.log(`place.json: version ${built.version}, ${built.files.length} files\nindex.json: ${writePlacesIndex(placesDir)} places`);
   process.exit(0);
 }
@@ -397,6 +400,7 @@ const plannedSteps = [
   ...(features && doStep('features') ? ['Features'] : []),
   ...(doStep('terrain') ? ['Terrain'] : []),
   ...(doStep('mountains') ? ['Mountains'] : []),
+  ...(doStep('skyline') ? ['Skyline'] : []),
   ...(worldKm !== undefined ? ['World terrain'] : []),
   ...(worldImagerySources.length ? ['World imagery'] : []),
   ...(doWorldTrees ? ['World trees'] : []),
@@ -474,6 +478,10 @@ if (doStep('mountains')) {
   markStep('Mountains');
   await buildMountains(origin, resolveSourcesById(db, [MOUNTAIN_PHOTO_SOURCE])[0], outDir);
 }
+if (doStep('skyline')) {
+  markStep('Skyline');
+  await buildSkyline(db, origin, outDir);
+}
 
 if (worldKm !== undefined) {
   markStep('World terrain');
@@ -524,6 +532,7 @@ const imagery = imageryPlan?.rings.every((r) => has(`${r.name}.jpg`))
   : undefined;
 const terrain = has('terrain.bin') ? { file: 'terrain.bin', format: 'FLTR' as const, sourceId: TERRAIN_SOURCE } : undefined;
 const mountains = has(MOUNTAIN_FILES.mesh) ? placeMountains() : undefined;
+const skyline = has(SKYLINE_FILE) ? placeSkyline(origin) : undefined;
 const featureFiles = features && {
   ...(has(FEATURE_FILES.trees) ? { trees: { file: FEATURE_FILES.trees, format: TREE_FILE_FORMAT, sourceId: features.landCoverSourceId } } : {}),
   ...(has(FEATURE_FILES.buildings) && features.footprintsSourceId
@@ -551,6 +560,7 @@ const used = [...new Set([
   ...photoCredits,
   ...(terrain || plan.terrain.length ? [TERRAIN_SOURCE, ...(nearSwitzerland(origin.lat, origin.lon) ? ['ch-swissalti3d'] : []), ...(nearUnitedStates(origin.lat, origin.lon) ? ['us-3dep-dem-10m'] : [])] : []),
   ...(mountains ? [mountains.sourceId, mountains.photoSourceId] : []),
+  ...(skyline ? [skyline.sourceId] : []),
   ...Object.values(featureFiles ?? {}).map((f) => f.sourceId),
   ...(features && featureFiles?.trees && typesForest(features) ? [FOREST_TYPE_SOURCE_ID] : []),
   ...landmarks.flatMap((l) => (l.sourceId ? [l.sourceId] : [])),
@@ -613,6 +623,7 @@ const manifest: PlaceManifest = {
   ...(imagery ? { imagery } : {}),
   ...(terrain ? { terrain } : {}),
   ...(mountains ? { mountains } : {}),
+  ...(skyline ? { skyline } : {}),
   ...(featureFiles ? { features: featureFiles } : {}),
   landmarks,
   worldReach_m,

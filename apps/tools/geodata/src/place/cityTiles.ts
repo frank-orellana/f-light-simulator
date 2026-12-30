@@ -178,7 +178,7 @@ function upward([a, b, c]: (readonly [number, number, number])[]): number {
 }
 
 /** Marks the cells whose middle is in a triangle of tile coordinates. */
-function fill(cover: Uint8Array, [a, b, c]: (readonly [number, number])[]) {
+export function fill(cover: Uint8Array, [a, b, c]: (readonly [number, number])[]) {
   const side = (p: readonly [number, number], q: readonly [number, number], u: number, v: number) => (q[0] - p[0]) * (v - p[1]) - (q[1] - p[1]) * (u - p[0]);
   const from = (k: 0 | 1) => Math.max(0, Math.floor(Math.min(a[k], b[k], c[k]) * COVER)), to = (k: 0 | 1) => Math.min(COVER - 1, Math.ceil(Math.max(a[k], b[k], c[k]) * COVER));
   for (let y = from(1); y <= to(1); y++) for (let x = from(0); x <= to(0); x++) {

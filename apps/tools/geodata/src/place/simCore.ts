@@ -23,7 +23,7 @@ export {
   encodeWorldBuildings, isWorldBuildings, WORLD_BUILDING_ZOOM, worldBuildingTilesAround, type WorldBuilding,
 } from '@f-light/core/worldBuildings';
 export {
-  cityOf, COVER, covered, emptyCover, encodeCityTile, isCityTile, setCover, type CityBuilding, type CityFace, type CityId, type Facade,
+  cityOf, COVER, covered, decodeCityTile, emptyCover, encodeCityTile, isCityTile, LANDMARK, setCover, type CityBuilding, type CityFace, type CityId, type CityTile, type Facade,
 } from '@f-light/core/cityModels';
 export {
   decodeWorldAeroways, defaultTaxiwayWidth, encodeWorldAeroways, isWorldAeroways, WORLD_AEROWAY_ZOOM, worldAerowayTilesAround,

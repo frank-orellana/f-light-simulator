@@ -96,6 +96,8 @@ export interface PlaceManifest {
   terrain?: { file: string; format: 'FLTR'; sourceId: string };
   /** The mountains in sight beyond the drawn ground (core farMountains.ts) and their one photo; absent: none. */
   mountains?: { file: string; format: 'FLMT'; sourceId: string; photo: string; photoSourceId: string };
+  /** The tall buildings of a city in sight (skyline.ts); absent: none. */
+  skyline?: { file: string; format: 'FLWP'; sourceId: string };
   features?: {
     /** The simulator's tree file (core treeFile.ts). */
     trees?: FeatureFile & { format: 'FLTE' };
