@@ -184,8 +184,10 @@ export const ORIENTATIONS: Orientation[] = ['landscape', 'portrait'];
 /**
  * Where an OSD element sits, as fractions of the screen (0..1). The same fraction of the
  * element's own size is its anchor, so x = 0 is flush left, 0.5 centred, 1 flush right.
+ * The radio screen alone is placed by its middle, and has its size (OSD_SCALE) here too, each
+ * window shape its own (apps/web ui/osd/radioPlace.ts); without a size it is at its default.
  */
-export interface OsdPlacement { x: number; y: number }
+export interface OsdPlacement { x: number; y: number; scale?: number }
 
 /** One kind of aircraft's layout: where its elements sit, and how large they are drawn. */
 export interface OsdLayout {
@@ -290,7 +292,9 @@ function normalizeLayout(places: unknown, itemScale: unknown): OsdLayout {
     const out: Partial<Record<PlacedOsdItem, OsdPlacement>> = {};
     for (const item of PLACED_OSD_ITEMS) {
       const p = obj(l[item]);
-      if (typeof p.x === 'number' && typeof p.y === 'number') out[item] = { x: num(p.x, 0, 1, 0), y: num(p.y, 0, 1, 0) };
+      if (typeof p.x !== 'number' || typeof p.y !== 'number') continue;
+      out[item] = { x: num(p.x, 0, 1, 0), y: num(p.y, 0, 1, 0) };
+      if (item === 'radioScreen' && typeof p.scale === 'number') out[item].scale = num(p.scale, OSD_SCALE.min, OSD_SCALE.max, 1);
     }
     return out;
   };

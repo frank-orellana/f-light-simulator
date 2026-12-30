@@ -137,6 +137,12 @@ test('OSD size per element: within its range, else its usual size; unknown and i
   assert.deepEqual(normalizeOsd({}).layouts, {});
 });
 
+test('the radio screen keeps a size with its place, within the range; the other elements none', () => {
+  const at = (scale: unknown) => ({ x: 0.2, y: 0.4, scale });
+  const { places } = normalizeOsd({ layouts: { drone: { places: { landscape: { radioScreen: at(1.5), attitude: at(2) }, portrait: { radioScreen: at(9) } } } } }).layouts.drone!;
+  assert.deepEqual(places, { landscape: { radioScreen: at(1.5), attitude: { x: 0.2, y: 0.4 } }, portrait: { radioScreen: at(OSD_SCALE.max) } });
+});
+
 test('OSD layouts are per kind of aircraft; one saved before that becomes each kind\'s own', () => {
   const old = { layouts: { landscape: { attitude: { x: 0.2, y: 0.1 } }, portrait: {} }, itemScale: { race: 1.5 } };
   const osd = normalizeOsd(old);
