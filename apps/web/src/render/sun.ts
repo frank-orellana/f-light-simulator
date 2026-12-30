@@ -81,7 +81,12 @@ export function createSun(scene: Scene) {
       }
       if (!generator) return;
       if (listed !== aircraft) {
-        generator.getShadowMap()!.renderList = [...aircraft];
+        const map = generator.getShadowMap()!;
+        // Babylon takes a disposed aircraft's meshes out of the list; what it readies while the list is
+        // empty is built without shadows, and a new list does not tell it.
+        const wasEmpty = !map.renderList?.length;
+        map.renderList = [...aircraft];
+        if (wasEmpty) for (const material of scene.materials) material.markDirty(true);
         listed = aircraft;
       }
       plane.copyFrom(at);
