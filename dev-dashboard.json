@@ -349,7 +349,7 @@
         },
         {
           "name": "--browser",
-          "description": "Only what --full adds: the web build, brand check, smoke test, screens, tools and renders. GitHub runs it beside lint, types and tests."
+          "description": "Only what --full adds: the web build, brand check, smoke test, screens, tools and renders (GitHub skips the renders). GitHub runs it beside lint, types and tests."
         }
       ],
       "examples": ["", "--full", "--browser"]

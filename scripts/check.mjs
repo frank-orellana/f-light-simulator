@@ -19,7 +19,7 @@ import { takeTurn } from './turn.ts';
 help(import.meta.url);
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const browser = process.argv.includes('--browser');
+const browser = process.argv.includes('--browser') && !process.argv.includes('--full');
 const full = browser || process.argv.includes('--full');
 
 // GitHub checks everything, whatever its command says.
