@@ -124,7 +124,7 @@ export function useFrameTelemetry(deps: FrameTelemetryDeps) {
     planned = undefined;
     lowered = { from: g, fps: average, trials: getTrials() };
     if (!vr) remember(withFailed(getTrials(), presetOf(g) as GraphicsPreset)); // VR has its own preset, and draws two eyes
-    deps.applyGraphics(withPreset(g, lower, true)).catch(reportAsyncError);
+    deps.applyGraphics(withPreset(g, lower, true, prefersTouch())).catch(reportAsyncError);
     deps.showHint(t.graphics.lowered(t.graphics.presets[lower]), 4000);
   }
 

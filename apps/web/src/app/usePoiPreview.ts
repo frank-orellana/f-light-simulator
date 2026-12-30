@@ -6,6 +6,7 @@ import { raceMap } from '@f-light/core/race/scenery';
 import type { MapObjects } from '@f-light/core/props';
 import type { FlightSession } from '@f-light/core/session';
 import { presetOf, withPreset, type GraphicsPreset, type GraphicsSettings, type Season } from '@f-light/core/settings';
+import { prefersTouch } from '../platform/device';
 import type { PreviewStats } from '../dev/PoiPreviewHud.vue';
 import { findTrack, isTestTrack, mapScenery } from '../platform/courseContent';
 import { reportAsyncError } from '../platform/errors';
@@ -131,7 +132,7 @@ export function usePoiPreview(deps: PoiPreviewDeps) {
   }
 
   function setPreviewPreset(p: GraphicsPreset) {
-    previewGraphics.value = withPreset(previewGraphics.value, p, false);
+    previewGraphics.value = withPreset(previewGraphics.value, p, false, prefersTouch());
   }
 
   function refreshPreviewTrees() {

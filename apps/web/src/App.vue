@@ -1396,7 +1396,7 @@ onMounted(async () => {
   }
   const linkedPlace = previewSlug.value ? '' : new URLSearchParams(location.search).get('place')?.trim();
   if (linkedPlace) welcomeUp.value = false;
-  if (!profile.value.updatedAt && g.autoPreset) profile.value.graphics = withPreset(g, guessPreset(), true);
+  if (!profile.value.updatedAt && g.autoPreset) profile.value.graphics = withPreset(g, guessPreset(), true, prefersTouch());
   loaded.value = true;
   attachGestures();
   findPlaces();
