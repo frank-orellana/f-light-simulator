@@ -121,6 +121,10 @@ computer and on what else it is doing, so they are shown, not checked; to compar
 `--against`. There a `*` marks a difference larger than the runs of one build have among
 themselves. Commits from before the benchmark can't be compared.
 
+A build against itself (`--against HEAD`, High, 8 runs each, 2026-12-30) still differed by up to 0.55 ms in `cpu`, 1 ms in
+`work` and 1.3 ms in `cpu p95`: a smaller difference shows nothing. Its pictures of `woods` differed by 0.83 %, as they
+come out in one of two ways on any build, and a parked airplane may have rolled a little between two pictures.
+
 The scenes are in `apps/web/src/dev/bench.ts`: the game's views with the aircraft parked, the
 densest houses and woods of Marshfield (`inWoods`: from among the trunks), and a flight over both by the same steps each time.
 Desktop flight runs all 700 frames, even when throttled. Phone and headset scenes still stop
