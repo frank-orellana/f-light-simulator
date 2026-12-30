@@ -371,49 +371,101 @@ export const training = {
         prompt: 'Pósate suave en la zona y corta el gas a cero.',
         hint: 'Frena sobre el círculo luminoso, baja despacio y lleva el gas al mínimo.',
       },
+      'realPlaneCockpit.rollAhead': {
+        prompt: 'Un poco de potencia: rueda por la calle de rodaje.',
+        hint: 'Sube la potencia con suavidad. Va recto por ti.',
+      },
+      'realPlaneCockpit.steer': {
+        prompt: 'Dirige con el timón: sigue la línea y gira a la izquierda.',
+        hint: 'Toques cortos, y vuelve a centrarlo. La potencia se mantiene.',
+      },
+      'realPlaneCockpit.stop': {
+        prompt: 'Potencia abajo del todo: detente en el recuadro.',
+        hint: '¿Muy rápido? Usa los frenos de las ruedas.',
+      },
       'realPlaneCockpit.taxiRunway': {
-        prompt: 'Da un poco de gas y sigue la calle de rodaje hacia la pista.',
-        hint: 'Sigue la guía luminosa desde la plataforma por la calle de rodaje con toques suaves de timón.',
+        prompt: 'Por tu cuenta: rueda hacia la pista siguiendo la línea.',
+        hint: 'Un poco de potencia y luego toques cortos de timón.',
       },
       'realPlaneCockpit.holdShort': {
-        prompt: 'Reduce a ralentí y frena dentro del punto de espera.',
-        hint: 'Baja el acelerador a cero: el freno te detendrá dentro del recuadro.',
+        prompt: 'Gira a la derecha y detente en el recuadro, antes de la pista.',
+        hint: 'Potencia abajo del todo y luego los frenos de las ruedas.',
       },
       'realPlaneTakeoff.fullPower': {
-        prompt: 'Aplica potencia máxima y mantén el eje por la puerta.',
-        hint: 'Lleva el gas a fondo y compensa el desvío con timón derecho.',
+        prompt: 'Toda la potencia: corre por la pista.',
+        hint: 'Potencia al máximo. Va recto por ti.',
       },
       'realPlaneTakeoff.rotate': {
-        prompt: 'Tira suavemente de los cuernos para despegar.',
-        hint: 'Cuando ganes velocidad, levanta el morro con suavidad sin entrar en pérdida.',
+        prompt: 'Tira suavemente hacia atrás y mantén: despega cuando va rápido.',
+        hint: 'Mantén la potencia. Las alas se mantienen niveladas por ti.',
       },
       'realPlaneTakeoff.climbOut': {
-        prompt: 'Mantén un ascenso estable por ambas puertas de salida.',
-        hint: 'Conserva potencia máxima y vigila la velocidad para evitar la pérdida.',
+        prompt: 'Mantén el morro un poco arriba por los dos aros.',
+        hint: '¿Pierde velocidad? Baja un poco el morro.',
+      },
+      'realPlaneTakeoff.levelOut': {
+        prompt: 'Deja que el morro baje hasta nivelar.',
+        hint: 'Centra los mandos y déjalos ahí.',
+      },
+      'realPlaneTakeoff.powerBack': {
+        prompt: 'Baja la potencia a unos tres cuartos.',
+        hint: 'Volar nivelado pide menos potencia que subir.',
+      },
+      'realPlaneTakeoff.soloTakeoff': {
+        prompt: 'Por tu cuenta: despega y sube por los aros.',
+        hint: 'Toda la potencia, poco timón para ir recto y luego morro arriba con suavidad.',
+      },
+      'realPlaneTakeoff.soloLevel': {
+        prompt: 'Nivela y mantén la altura.',
+        hint: 'Baja el morro hasta nivelar y la potencia a tres cuartos.',
+      },
+      'realPlaneCircuit.turnLeft': {
+        prompt: 'Alabea a la izquierda y sigue los aros.',
+        hint: 'Inclina las alas para girar. La altura se mantiene por ti.',
+      },
+      'realPlaneCircuit.turnRight': {
+        prompt: 'Ahora alabea a la derecha, un toque atrás para no bajar.',
+        hint: 'Un ala inclinada sustenta menos: tira un poco.',
+      },
+      'realPlaneCircuit.descend': {
+        prompt: 'Menos potencia: baja.',
+        hint: 'Deja el morro casi nivelado. Las alas se mantienen niveladas por ti.',
       },
       'realPlaneCircuit.crosswind': {
-        prompt: 'Gira a la izquierda a viento cruzado por la puerta.',
-        hint: 'Haz un giro suave de 90° a la izquierda manteniendo la altura del circuito.',
+        prompt: 'Por tu cuenta: alabea a la izquierda por el aro.',
+        hint: 'Nivela las alas cuando la pista quede detrás.',
       },
       'realPlaneCircuit.downwind': {
-        prompt: 'Gira a viento en cola y cruza ambas puertas.',
-        hint: 'Ajusta el gas a crucero y vuela paralelo a la pista a altura constante.',
+        prompt: 'Gira otra vez a la izquierda y vuela junto a la pista, por los dos aros.',
+        hint: 'Mantén la altura: la pista queda a tu izquierda.',
       },
       'realPlaneCircuit.baseFinal': {
-        prompt: 'Gira a base y final alineándote con la pista principal.',
-        hint: 'Reduce potencia poco a poco al girar a la izquierda por ambos aros.',
+        prompt: 'Menos potencia, y dos giros más a la izquierda hasta ver la pista de frente.',
+        hint: 'Baja con suavidad. Alas niveladas con la pista delante.',
       },
       'realPlaneLanding.setFlaps': {
-        prompt: 'Despliega flaps o baja de 35 m/s para final.',
-        hint: 'Baja los flaps un punto y reduce ligeramente el acelerador.',
+        prompt: 'Baja los flaps un punto: puede volar más despacio.',
+        hint: 'Luego reduce la potencia.',
+      },
+      'realPlaneLanding.followDown': {
+        prompt: 'Poca potencia: baja por los aros.',
+        hint: '¿Muy bajo? Un poco más de potencia. Va alineado por ti.',
+      },
+      'realPlaneLanding.flare': {
+        prompt: 'Sobre la pista: corta la potencia y tira suavemente hacia atrás.',
+        hint: 'Deja que se pose en las ruedas y frena hasta parar.',
+      },
+      'realPlaneLanding.soloFlaps': {
+        prompt: 'Por tu cuenta: flaps un punto y más despacio.',
+        hint: 'El mismo aterrizaje, ahora también lo alineas tú.',
       },
       'realPlaneLanding.glideslope': {
-        prompt: 'Sigue la senda por las tres puertas de aproximación.',
-        hint: 'Regula el descenso con el gas y la velocidad con el cabeceo.',
+        prompt: 'Baja por los tres aros.',
+        hint: 'La potencia para la altura, el morro para la velocidad.',
       },
       'realPlaneLanding.touchdown': {
-        prompt: 'Recoge suave sobre la pista y frena hasta detenerte.',
-        hint: 'Corta gas sobre el umbral, sube un poco el morro y mantente centrado.',
+        prompt: 'Corta la potencia, tira suavemente y frena hasta parar.',
+        hint: 'Mantente en el eje con poco timón.',
       },
       'rcHeliHover.liftHover': {
         prompt: 'Sube colectivo suave hasta un estacionario bajo de cola.',

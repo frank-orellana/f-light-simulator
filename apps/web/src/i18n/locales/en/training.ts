@@ -371,49 +371,101 @@ export const training = {
         prompt: 'Set down softly on the pad and cut throttle to zero.',
         hint: 'Slow over the glowing circle, ease down, and pull throttle all the way down.',
       },
+      'realPlaneCockpit.rollAhead': {
+        prompt: 'A little power: it rolls along the taxiway.',
+        hint: 'Push the power up gently. It is kept straight for you.',
+      },
+      'realPlaneCockpit.steer': {
+        prompt: 'Steer with the rudder: follow the line, then turn left.',
+        hint: 'Small pushes, and centre it again. The power is held.',
+      },
+      'realPlaneCockpit.stop': {
+        prompt: 'Power all the way down: stop in the box.',
+        hint: 'Too fast? Use the wheel brakes.',
+      },
       'realPlaneCockpit.taxiRunway': {
-        prompt: 'Add gentle power and follow the taxiway toward the runway.',
-        hint: 'Follow the glowing guide and markers from the apron onto the taxiway using small rudder inputs.',
+        prompt: 'On your own: taxi to the runway along the line.',
+        hint: 'A little power, then small pushes of the rudder.',
       },
       'realPlaneCockpit.holdShort': {
-        prompt: 'Cut power to idle and brake inside the hold-short box.',
-        hint: 'Bring throttle to zero — the brakes will bring you to a stop inside the box.',
+        prompt: 'Turn right and stop in the box before the runway.',
+        hint: 'Power all the way down, then the wheel brakes.',
       },
       'realPlaneTakeoff.fullPower': {
-        prompt: 'Apply full power and hold centerline through the gate.',
-        hint: 'Push throttle full forward and use right rudder to keep straight.',
+        prompt: 'Full power: it rolls down the runway.',
+        hint: 'Push the power all the way. It is kept straight for you.',
       },
       'realPlaneTakeoff.rotate': {
-        prompt: 'Pull back smoothly on the yoke to lift off.',
-        hint: 'Once speed builds, raise the nose gently without stalling.',
+        prompt: 'Pull back gently and hold: it lifts off when it is fast enough.',
+        hint: 'Keep the power up. The wings are kept level for you.',
       },
       'realPlaneTakeoff.climbOut': {
-        prompt: 'Hold a steady climb through both departure gates.',
-        hint: 'Keep full power and watch airspeed so you stay clear of the stall warning.',
+        prompt: 'Hold the nose a little up through both rings.',
+        hint: 'Slowing down? Lower the nose a little.',
+      },
+      'realPlaneTakeoff.levelOut': {
+        prompt: 'Let the nose come down to level.',
+        hint: 'Centre the yoke and leave it there.',
+      },
+      'realPlaneTakeoff.powerBack': {
+        prompt: 'Ease the power back to about three quarters.',
+        hint: 'Level flight needs less power than a climb.',
+      },
+      'realPlaneTakeoff.soloTakeoff': {
+        prompt: 'On your own: take off and climb through the rings.',
+        hint: 'Full power, small rudder to stay straight, then the nose up gently.',
+      },
+      'realPlaneTakeoff.soloLevel': {
+        prompt: 'Level out and hold the height.',
+        hint: 'Lower the nose to level and ease the power back to three quarters.',
+      },
+      'realPlaneCircuit.turnLeft': {
+        prompt: 'Bank left and follow the rings around.',
+        hint: 'Tilt the wings to turn. The height is held for you.',
+      },
+      'realPlaneCircuit.turnRight': {
+        prompt: 'Now bank right, with a touch of back pull to hold the height.',
+        hint: 'A banked wing lifts less: pull a little.',
+      },
+      'realPlaneCircuit.descend': {
+        prompt: 'Less power: it comes down.',
+        hint: 'Leave the nose near level. The wings are kept level for you.',
       },
       'realPlaneCircuit.crosswind': {
-        prompt: 'Bank left onto crosswind through the first sky gate.',
-        hint: 'Make a smooth 90° left turn while holding circuit height.',
+        prompt: 'On your own: bank left through the ring.',
+        hint: 'Level the wings again when the runway is behind you.',
       },
       'realPlaneCircuit.downwind': {
-        prompt: 'Turn left onto downwind and fly through both gates.',
-        hint: 'Ease throttle to cruise and fly parallel to the runway at steady height.',
+        prompt: 'Turn left again and fly beside the runway, through both rings.',
+        hint: 'Hold the height: the runway is on your left.',
       },
       'realPlaneCircuit.baseFinal': {
-        prompt: 'Turn base and final, lining up with the main runway.',
-        hint: 'Reduce power slightly as you turn left through both approach rings.',
+        prompt: 'Less power, and two more left turns to face the runway.',
+        hint: 'Come down gently. Wings level when the runway is ahead.',
       },
       'realPlaneLanding.setFlaps': {
-        prompt: 'Deploy flaps or slow below 35 m/s for final approach.',
-        hint: 'Lower the flaps a notch and ease back the throttle.',
+        prompt: 'Flaps down one notch: it can fly slower.',
+        hint: 'Then ease the power back.',
+      },
+      'realPlaneLanding.followDown': {
+        prompt: 'Little power: come down through the rings.',
+        hint: 'Too low? A little more power. It is kept in line for you.',
+      },
+      'realPlaneLanding.flare': {
+        prompt: 'Over the runway: cut the power and pull back gently.',
+        hint: 'Let it sink onto the wheels, then brake to a stop.',
+      },
+      'realPlaneLanding.soloFlaps': {
+        prompt: 'On your own: flaps down one notch and slow down.',
+        hint: 'The same landing, now you keep it in line too.',
       },
       'realPlaneLanding.glideslope': {
-        prompt: 'Follow the glideslope through all three approach gates.',
-        hint: 'Use throttle to control descent rate and pitch to hold approach speed.',
+        prompt: 'Come down through the three rings.',
+        hint: 'Power for the height, the nose for the speed.',
       },
       'realPlaneLanding.touchdown': {
-        prompt: 'Flare gently over the runway and brake to a stop.',
-        hint: 'Cut throttle over the threshold, lift the nose slightly, and stay centered.',
+        prompt: 'Cut the power, pull back gently and brake to a stop.',
+        hint: 'Stay on the centre line with small rudder.',
       },
       'rcHeliHover.liftHover': {
         prompt: 'Raise collective smoothly into a low tail-in hover.',

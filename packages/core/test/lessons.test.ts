@@ -129,15 +129,15 @@ test('rc-plane-controls and real-plane-cockpit start off the runway and guide al
   const rcLast = rcGuide.points[rcGuide.points.length - 1];
   assert.ok(Math.abs(rcLast[0]) < 1 && rcLast[2] > 30, `RC taxi guide should finish inside the RC strip stop box (got ${rcLast})`);
 
-  // Real plane cockpit & taxi: starts on the main apron (x=102, off the x=70 runway) and leads onto connector A2 hold-short.
+  // Real plane cockpit & taxi: starts on the main apron (x=102, off the x=70 runway) and leads north to the connector where it turns left; alone, it goes south to A2.
   const cockpit = findLesson('real-plane-cockpit')!;
-  assert.equal(cockpit.spawn.anchor, 'apronTaxi');
+  assert.equal(cockpit.spawn.anchor, 'apron');
   const realRunner = new TrainingRunner(cockpit, TOWN_AIRFIELD, () => 0);
   const realSpawn = realRunner.start();
   assert.ok(realSpawn.at[0] > 95, `real-plane-cockpit should start on the apron off the main runway, got x=${realSpawn.at[0]}`);
   // The control checks are in real-plane-controller: the cockpit lesson starts at its taxi.
   const realSnap = realRunner.snapshot();
-  assert.equal(realSnap.stepId, 'taxi-runway');
+  assert.equal(realSnap.stepId, 'roll-ahead');
   const realGuide = realSnap.markers.find((m) => m.kind === 'guide');
   assert.ok(realGuide?.points && realGuide.points.length >= 10, 'real-plane taxiing lesson should emit a guide tube');
   const expectedRealX = realSpawn.at[0] + Math.sin(realSpawn.heading);
@@ -147,11 +147,11 @@ test('rc-plane-controls and real-plane-cockpit start off the runway and guide al
     `real taxi guide should start 1 m ahead of apron spawn (${expectedRealX}, ${expectedRealZ}), got (${realGuide.points[0][0]}, ${realGuide.points[0][2]})`,
   );
   const realLast = realGuide.points[realGuide.points.length - 1];
-  assert.ok(realLast[0] < 92 && realLast[0] > 80 && Math.abs(realLast[2] - -180) < 3, `real taxi guide should end at connector A2 hold-short box (got ${realLast})`);
+  assert.ok(realLast[0] < 92 && realLast[0] > 80 && Math.abs(realLast[2] - 180) < 3, `real taxi guide should end at the practice's stop box (got ${realLast})`);
 });
 
 test('real-plane takeoff, circuit and landing guides match Tourer climb, turn and glideslope geometry', () => {
-  // Takeoff: smooth guide from wheel level up to ~72 m departure gate (within Tourer's ~10:1 climb).
+  // Takeoff: smooth guide from wheel level up to the last ring, at the climb the Tourer has (3 m/s at 34 m/s).
   const takeoff = findLesson('real-plane-takeoff')!;
   const toRunner = new TrainingRunner(takeoff, TOWN_AIRFIELD, () => 0);
   toRunner.start();
@@ -159,11 +159,11 @@ test('real-plane takeoff, circuit and landing guides match Tourer climb, turn an
   assert.ok(toGuide?.points && toGuide.points.length >= 15);
   assert.ok(toGuide.points[0][1] <= 0.3, 'takeoff guide starts at wheel level');
   const toEnd = toGuide.points[toGuide.points.length - 1];
-  assert.ok(toEnd[1] >= 65 && toEnd[1] <= 85, `takeoff departure height should be reachable by Tourer (got ${toEnd[1]})`);
+  assert.ok(toEnd[1] >= 45 && toEnd[1] <= 60, `takeoff departure height should be reachable by Tourer (got ${toEnd[1]})`);
 
   // Circuit: base gate lies south of final gate so the left turn onto final curves north without an S-kink.
   const circuit = findLesson('real-plane-circuit')!;
-  const baseFinal = circuit.steps[2].goal;
+  const baseFinal = circuit.steps.find((s) => s.id === 'base-final')!.goal;
   assert.equal(baseFinal.kind, 'gateSequence');
   assert.ok(baseFinal.gates[1].at[2] > baseFinal.gates[0].at[2], 'final gate should lie north (ahead) of base turn');
 
