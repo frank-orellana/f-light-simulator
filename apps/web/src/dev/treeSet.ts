@@ -44,5 +44,13 @@ export function focusAsked(): Partial<Focus> | null {
   }
   return focus;
 }
+/**
+ * ?tree_dissolve=8: each tree goes from one level of detail to the next at a distance of its own in the band, over this many m,
+ * instead of all of them over the whole band (render/distanceFade.ts).
+ */
+export function treeDissolve(): number | undefined {
+  const over = asked('tree_dissolve');
+  return over === null || !/^\d{1,3}$/.test(over) ? undefined : Math.max(Number(over), 0.1);
+}
 /** ?tree_cover=off: trees the cockpit hides take their share of the models too. */
 export const treeCover = () => asked('tree_cover') !== 'off';

@@ -5,6 +5,8 @@
 // A level of detail can also fade in, between inFrom and inTo: with the same range as the
 // fade-out of the level before it, the two dithers are each other's complement, so every
 // pixel shows one or the other.
+// To try (?tree_dissolve=8, m): a tree dissolves as a whole within those metres, at a distance of its own in the band.
+// All over the whole band, every tree in it (45 m on Medium, 60 on High) is half dots, also with the camera still.
 // With trees as thin instances, a tile holds trees near and far, so most are wholly out of one
 // level's range. Those are dropped in the vertex shader: left to the pixels, the trees beside the
 // camera were drawn as large as the screen in the far levels too, only to discard every pixel
@@ -27,17 +29,20 @@ float bayer = (16.0 * (2.0 * mod(b0.x + b0.y, 2.0) + b0.y) + 4.0 * (2.0 * mod(b1
 class DistanceFade extends MaterialPluginBase {
   private readonly range: [number, number, number, number];
   private readonly soft: boolean;
+  private readonly dissolve?: number;
 
-  constructor(material: Material, range: [number, number, number, number], soft: boolean) {
-    super(material, 'DistanceFade', 210, { DISTANCE_FADE: false, FADE_SOFT: false });
+  constructor(material: Material, range: [number, number, number, number], soft: boolean, dissolve?: number) {
+    super(material, 'DistanceFade', 210, { DISTANCE_FADE: false, FADE_BY_TREE: false, FADE_SOFT: false });
     this.range = range;
     this.soft = soft;
+    this.dissolve = dissolve;
     this._enable(true);
   }
 
   override getClassName() { return 'DistanceFade'; }
   override prepareDefines(defines: Record<string, unknown>, scene: Scene) {
     defines.DISTANCE_FADE = true;
+    defines.FADE_BY_TREE = this.dissolve !== undefined;
     if (this.soft) defineSoft(defines, 'FADE_SOFT', softEdges(scene));
   }
   override getUniforms() {
@@ -57,6 +62,14 @@ uniform vec4 fadeRange;
   override getCustomCode(shaderType: string): Record<string, string> {
     if (shaderType !== 'fragment') {
       return {
+        CUSTOM_VERTEX_DEFINITIONS: `
+#ifdef FADE_BY_TREE
+varying vec2 vFade; // how far in, how far out: the same all over a tree
+float fadeOver(float seen, float from, float to, float own) {
+  float over = min(${(this.dissolve ?? 1).toFixed(1)}, to - from);
+  return (seen - from - own * (to - from - over)) / over;
+}
+#endif`,
         // A tree is 1 m tall in its own axes, and no part of its pictures is farther from its
         // foot than 1.6 times its height. Every corner at one point: nothing is drawn.
         CUSTOM_VERTEX_MAIN_END: `
@@ -64,6 +77,12 @@ uniform vec4 fadeRange;
   {
     float seen = distance(finalWorld[3].xyz, vEyePosition.xyz), size = 1.6 * length(finalWorld[1].xyz);
     if (seen - size > fadeRange.w || seen + size < fadeRange.x) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+#ifdef FADE_BY_TREE
+    // Its own number comes of its height and turn: the same in every level, wherever the floating origin is.
+    float own = fract(17.31 * length(finalWorld[1].xyz) + 23.17 * finalWorld[0].x + 29.53 * finalWorld[0].z);
+    vFade = vec2(fadeOver(seen, fadeRange.x, fadeRange.y, own), fadeOver(seen, fadeRange.z, fadeRange.w, own));
+    if (vFade.x <= 0.0 || vFade.y >= 1.125) gl_Position = vec4(0.0, 0.0, 2.0, 1.0); // soft, an eighth past its end (fadeSoft)
+#endif
   }
 #endif`,
       };
@@ -73,13 +92,20 @@ uniform vec4 fadeRange;
       CUSTOM_FRAGMENT_DEFINITIONS: `
 #ifdef FADE_SOFT
 float fadeSoft = 1.0;
+#endif
+#ifdef FADE_BY_TREE
+varying vec2 vFade;
 #endif`,
       CUSTOM_FRAGMENT_MAIN_BEGIN: `
 #ifdef DISTANCE_FADE
   {
+#ifdef FADE_BY_TREE
+    float shown = vFade.x, gone = vFade.y;
+#else
     float seen = distance(vPositionW, vEyePosition.xyz);
     float shown = (seen - fadeRange.x) / (fadeRange.y - fadeRange.x);
     float gone = (seen - fadeRange.z) / (fadeRange.w - fadeRange.z);
+#endif
     if (shown < 1.0 || gone > 0.0) {
       ${BAYER}
 #ifdef FADE_SOFT
@@ -108,9 +134,10 @@ export const drawnBetween = (material: Material | null): Drawn => material && dr
  * and inTo (by default it is there from the start). For trees (vegetation.ts): instances of a
  * mesh 1 m tall standing at its origin. soft: where edges are (softEdges.ts), it fades out by
  * coverage: only for the last level, and a shader that writes fadeSoft in its alpha.
+ * dissolve: each tree by itself, over this many m; without it, all over the whole range.
  */
-export function fadeWithDistance(material: Material, from: number, to: number, inFrom = -2, inTo = -1, soft = false) {
-  new DistanceFade(material, [inFrom, inTo, from, to], soft);
+export function fadeWithDistance(material: Material, from: number, to: number, inFrom = -2, inTo = -1, soft = false, dissolve?: number) {
+  new DistanceFade(material, [inFrom, inTo, from, to], soft, dissolve);
   // Soft, the dots carry it an eighth of the fade past its end (fadeSoft).
   drawn.set(material, { near: inFrom, far: soft ? to + (to - from) / 8 : to });
 }

@@ -46,7 +46,7 @@ import { TREE_KINDS, treeLook, treeRandom, treeShape, type TreeKind, type TreeSp
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { coverByAlpha, defineSoft, softEdges } from './softEdges';
-import { GAME_TREES, OLD_TREES, treeFolder, treeMargin, treeReach, treeSet, treesNear } from '../dev/treeSet';
+import { treeDissolve, GAME_TREES, OLD_TREES, treeFolder, treeMargin, treeReach, treeSet, treesNear } from '../dev/treeSet';
 import { nearestTrees, type DrawnTree, type NearestTrees } from './nearestTrees';
 import { closeUp, tiled, type CloseUp } from './tiles';
 import { inSlices } from './slices';
@@ -807,9 +807,9 @@ const LEVELS: Record<SceneryDetail, { near: number; billboards: number; quads: n
   ultra: { near: 300, billboards: 1200, quads: 6, core: true, fine: true },
 };
 /** How many of the nearest trees are models, in a set that has them (nearestTrees.ts). */
-const NEAREST: Record<SceneryDetail, number> = { low: 32, medium: 64, high: 128, ultra: 128 };
-/** Where the billboards end in such a set, m: sooner on Medium, where impostors cost less and look the same (docs/PERFORMANCE.md, "Impostors sooner"). */
-const NEAREST_BILLBOARDS: Record<SceneryDetail, number> = { low: 200, medium: 300, high: 600, ultra: 1200 };
+const NEAREST: Record<SceneryDetail, number> = { low: 32, medium: 64, high: 256, ultra: 256 };
+/** Where the billboards end in such a set, m: sooner on Medium and High, where impostors cost less and look the same (docs/PERFORMANCE.md, "Impostors sooner"). */
+const NEAREST_BILLBOARDS: Record<SceneryDetail, number> = { low: 200, medium: 300, high: 400, ultra: 1200 };
 /** Past this from the camera or the aircraft no tree is a model, m; nor where the billboards give way to impostors, which it does not hide. */
 const NEAREST_REACH = 500;
 /** A set to compare (dev/treeSet.ts) has models for the nearest few only, and a roof, with which 3 billboards look like 6. */
@@ -948,7 +948,7 @@ export function createWorldImpostorTemplate(scene: Scene, impostors: TreeImposto
   material.specularColor = Color3.Black();
   material.backFaceCulling = false;
   new TreeLook(material, impostors, { leaves: 'impostor', blend });
-  fadeWithDistance(material, reach * (1 - BAND), reach, -2, -1, true);
+  fadeWithDistance(material, reach * (1 - BAND), reach, -2, -1, true, treeDissolve());
   quad.material = material;
   quad.setEnabled(false);
   return { quad, material };
@@ -1105,9 +1105,9 @@ function planter(
   const meshes = treeMeshes(scene, trees, quads, fine);
   const nearMeshes = [meshes.trunks, meshes.clusters, ...core ? [meshes.cores] : []];
   const materials = (list: Mesh[][]) => [...new Set(list.flat().map((m) => m.material!))];
-  if (end0) for (const m of materials(nearMeshes)) fadeWithDistance(m, end0 * (1 - BAND), end0);
-  fadeWithDistance(meshes.merged.material!, end1 * (1 - BAND), end1, ...end0 ? [end0 * (1 - BAND), end0] : []);
-  fadeWithDistance(meshes.impostor.material!, reach * (1 - BAND), reach, end1 * (1 - BAND), end1, true);
+  if (end0) for (const m of materials(nearMeshes)) fadeWithDistance(m, end0 * (1 - BAND), end0, -2, -1, false, treeDissolve());
+  fadeWithDistance(meshes.merged.material!, end1 * (1 - BAND), end1, ...end0 ? [end0 * (1 - BAND), end0] as const : [-2, -1] as const, false, treeDissolve());
+  fadeWithDistance(meshes.impostor.material!, reach * (1 - BAND), reach, end1 * (1 - BAND), end1, true, treeDissolve());
   const nearModel = trees.models ? modelMeshes(scene, trees, trees.models, fine) : !end0 && count && trees.near ? meshes.trunks.map((t, k) => [t, meshes.clusters[k]]) : undefined;
   const nearest = nearModel && nearestTrees(nearModel, count, meshes.merged.material!, all, treeAt, Math.min(treeReach() ?? NEAREST_REACH, end1 * (1 - BAND)), treeMargin());
   // Per level, per kind: the meshes of its trees.
@@ -1116,7 +1116,8 @@ function planter(
     { sources: meshes.billboards.map(() => [meshes.merged]), end: end1, side: SIDES[1] },
     { sources: meshes.billboards.map(() => [meshes.impostor]), end: reach, side: SIDES[2] },
   ];
-  const casters = meshes.billboards.map((b) => tiled(b, end1, SIDES[1], 'tint'));
+  // As far as ever, also where impostors, which cast none, take over sooner.
+  const casters = meshes.billboards.map((b) => tiled(b, LEVELS[scenery].billboards, SIDES[1], 'tint'));
   // Never drawn, only copied.
   for (const mesh of meshes.billboards) scene.removeMesh(mesh);
   const disposeCasters = () => { for (const mesh of meshes.billboards) mesh.dispose(false, true); };

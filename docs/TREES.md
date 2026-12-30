@@ -151,6 +151,7 @@ pnpm tree-set <set>                              writes ../data/trees/<set>, and
 ?tree_shape=off                                  the nearest trees in view are models, not those in the shape of "Where the models go"
 ?tree_fill=75                                    one number of that shape, for every view; the table there has them all
 ?tree_cover=off                                  trees the cockpit hides take their share of the models too
+?tree_dissolve=8                                 a tree goes from one level of detail to the next as a whole, within these m, each at its own distance
 ?rings=1                                         a circle on the ground every 100 m from the camera, to judge distances
 pnpm shot --at=-450,-120 --away 45 --up 8 --sun behind --tree-set <set>
 ```
@@ -172,7 +173,7 @@ back to the nearest there is, of two as near the lighter (`levelFor`, core `leve
 A library model keeps its own levels (MODELS.md, "Levels of detail"), but for one no lighter than a better one; a `.glb` has only `high`. The pictures are
 of the best level.
 
-**In the game** (`render/nearestTrees.ts`): 32 trees are models on Low, 64 on Medium, 128 on High and Ultra (Frank, 2026-12-30; what that costs on slow devices: PERFORMANCE.md, "What the near trees cost"). By count, so a wood costs what
+**In the game** (`render/nearestTrees.ts`): 32 trees are models on Low, 64 on Medium, 256 on High and Ultra (Frank, 2026-12-30; what that costs on slow devices: PERFORMANCE.md, "What the near trees cost"). By count, so a wood costs what
 a field does, and never past 500 m or close to where billboards become impostors (170 m on Low, 255 m on Medium). Which ones, from
 the cockpit and the chase view: "Where the models go", below. In VR, from the ground and with the free camera: the nearest to the
 camera. In every view those in the picture come first: a tree
@@ -227,7 +228,7 @@ trees were left out. The chase view has no such check, and WebGL 1 cannot have i
 
 | | At most | Why |
 |---|---:|---|
-| Triangles | 4,500 | 128 of them (High and Ultra) are about 576,000 |
+| Triangles | 4,500 | 256 of them (High and Ultra) are about 1,150,000 |
 | Materials | 2 | One for wood and one for leaves: a draw each per kind |
 | Layers of leaves | 14 | Leaf cards over one another, seen from the side: what fills the screen with pixels |
 | Pictures in a file | 4, of 512 px | Memory |
@@ -243,7 +244,7 @@ top with a dither, a little grainy, in the game's own set too. A near model has 
 
 ## In the model library
 
-Nine trees are also models, in the model editor's category "Forest trees" (beside the spruce, made by
+Twelve trees are also models, in the model editor's category "Forest trees" (beside the spruce, made by
 hand there), to place one by one on a map. The game's forests don't use them, only the tree sets on
 trial (above). They are edited in the editor or their files. **Don't run `forest-trees`**
 (`models/forestTrees.ts`) for them: it made their first version, of outside pieces, and would write that
@@ -253,6 +254,7 @@ over them.
 |---|---|
 | `blackOak`, `cambridgeOak`, `whitePine`, `tallWhitePine` | Blender's, in `../data/trees/review` (O1, O2, P1, P3), only on Frank's PC |
 | `mapleTree`, `birchTree`, `spreadingOak`, `cedarTree`, `forestBush` | The forests' own five kinds (`apps/web/public/trees`) |
+| `tallMaple`, `birchClump`, `lombardyPoplar` | Broadleaf variants and species made in text (`oakBark.jpg`, `leafClumps.png`) |
 
 - All are made of our own shapes: `tube`s for the wood and one `foliage` for the leaves (MODELS.md), so their
   bunches, trunk and branches can be edited. Low has its own few straight limbs (the group
@@ -261,7 +263,10 @@ over them.
   | Model | Low | Medium | High | Ultra |
   |---|---|---|---|---|
   | `mapleTree` | 199 | 433 | 708 | 1044 |
+  | `tallMaple` | 208 | 477 | 771 | 1119 |
   | `birchTree` | 175 | 374 | 606 | 906 |
+  | `birchClump` | 173 | 415 | 696 | 984 |
+  | `lombardyPoplar` | 198 | 446 | 743 | 1097 |
   | `spreadingOak` | 207 | 470 | 758 | 1094 |
   | `cedarTree` | 249 | 609 | 838 | 1282 |
   | `forestBush` | 175 | 375 | 522 | 834 |

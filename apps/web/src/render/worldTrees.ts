@@ -19,7 +19,7 @@ import type { SceneryDetail, Season } from '@f-light/core/settings';
 import { terrainReach } from '@f-light/core/terrain';
 import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
 import { inMouth } from '@f-light/core/tunnels';
-import { decodeWorldTrees, WORLD_TREE_ZOOM, worldTreeTilesAround, type WorldTree } from '@f-light/core/worldTrees';
+import { WORLD_TREE_ZOOM, worldTree, WorldTreeTile, worldTreeTilesAround } from '@f-light/core/worldTrees';
 import { reportMissing } from '../platform/errors';
 import { Footing, type BuildQueue } from './buildQueue';
 import { fetchTileFile, groundUnder, onPaving, pavingOf, type Clearance } from './worldFiles';
@@ -53,7 +53,7 @@ const MOVED = 0.1;
 interface TileEntry {
   tile: TileKey;
   status: 'loading' | 'ready' | 'missing';
-  trees?: WorldTree[];
+  trees?: WorldTreeTile;
   mesh?: Mesh;
   /** Per kind with trees here: the shadows' (casts). */
   casters?: Mesh[];
@@ -145,10 +145,12 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     const width = r.x1 - r.x0, depth = r.z1 - r.z0;
     const planted = TreeTile.take(LOOKS.length), tree = standingTree(LOOKS.length);
     const seedBase = entry.tile.x * 31 + entry.tile.y * 97;
-    const forMap = map, footing = new Footing(map.world?.chunksIn(r) ?? [], (x, z) => heightAt(forMap, x, z));
+    const forMap = map, { trees: all } = entry, footing = new Footing(map.world?.chunksIn(r) ?? [], (x, z) => heightAt(forMap, x, z), all.length);
+    const bores = map.world?.bores ?? [], t = worldTree();
 
-    const plant = (t: WorldTree, i: number) => {
+    const plant = (i: number) => {
       if (share < 1 && !treeShown(i, share)) return;
+      all.read(i, t);
       const x = r.x0 + t.u * width;
       const z = r.z0 + t.v * depth;
       // Skip trees inside the POI's own dense trees.bin square or on runways/taxiways/aprons.
@@ -156,15 +158,15 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
       if (paving.length && onPaving(paving, x, z, CLEAR)) return;
       // The map's own water may come from other data than the tiles'.
       if (forMap.water && waterAt(forMap.water, x, z)) return;
-      if (forMap.world?.surfaceAt(x, z, 6) || (forMap.world && inMouth(forMap.world.bores, x, z))) return;
+      if (forMap.world?.surfaceAt(x, z, 6) || (bores.length && inMouth(bores, x, z))) return;
 
       const ground = footing.heightAt(x, z);
       lookOf(t, seedBase + i, tree);
       // Local offset relative to the tile's centre (cx, 0, cz) for float32 floating-origin precision.
       planted.add(tree, x - cx, ground, z - cz);
     };
-    for (let i = 0; i < entry.trees.length; i++) {
-      plant(entry.trees[i], i);
+    for (let i = 0; i < all.length; i++) {
+      plant(i);
       if (i % STEP < STEP - 1) continue;
       yield;
       if (map !== forMap || template !== like || scenery !== forScenery || loaded.get(tileName(entry.tile)) !== entry) return; // built anew, or gone
@@ -236,7 +238,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
           return;
         }
         try {
-          entry.trees = decodeWorldTrees(buf);
+          entry.trees = new WorldTreeTile(buf);
           entry.status = 'ready';
           queueBuild(entry);
         } catch {

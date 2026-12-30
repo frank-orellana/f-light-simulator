@@ -9,6 +9,7 @@
 //                                       tool (the track builder, the model editor and the Geodata tool), an id
 // Options: --browser firefox (the screens only: it draws the flights in software, too slowly);
 //   --part 2/3 (the second of three parts, for as many machines: parts.ts).
+// GitHub draws the screens on Low, which its processor manages, but the lost graphics contexts on Medium (graphicsOf).
 // On CI a run whose page lost a file of the game is played once more; right the second time, it passes with a warning (playAgain).
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -26,22 +27,6 @@ import { partOf } from './parts.ts';
 import { controlsCard, lostContext, lostContextVr, dPad, FAILS_AS, failedFlight, bugReport, menuAgainFlat, menuAgainVr, vrQuestionLate, vrQuestionStarting, flightRecording, goggles, starts, modelEditor, secondThumb, settings, silentServer, guided, powerInputs, setup, trackBuilder } from './screens.ts';
 
 help(import.meta.url);
-const TRIAL = JSON.parse(process.env.TRIAL ?? '{}') as { graphics?: object; size?: { width: number; height: number }; noPack?: boolean; only?: string[]; openings?: number };
-const spent = new Map<string, { ms: number; n: number }>();
-/** Trial: how long each line of the screens waits. */
-function timeLines(proto: Record<string, unknown>) {
-  for (const name of ['click', 'waitFor', 'count', 'isVisible', 'evaluate', 'waitForTimeout', 'goto', 'reload', 'innerText', 'waitForFunction', 'press', 'all', 'scrollIntoViewIfNeeded', 'setViewportSize', 'getAttribute', 'boundingBox', 'waitForEvent', 'selectOption', 'fill']) {
-    const real = proto[name];
-    if (typeof real !== 'function') continue;
-    proto[name] = async function (this: unknown, ...args: unknown[]) {
-      const at = /e2e\/((?:screens|playthrough|geodata)\.ts:\d+)/.exec((new Error().stack ?? '').split('\n').slice(2, 3).join(''))?.[1];
-      const from = Date.now();
-      try { return await (real as (...a: unknown[]) => unknown).apply(this, args); } finally {
-        if (at) { const key = `${at} ${name}`, had = spent.get(key) ?? { ms: 0, n: 0 }; had.ms += Date.now() - from; had.n++; spent.set(key, had); }
-      }
-    };
-  }
-}
 const { positionals, values: args } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== '--'), allowPositionals: true,
   options: { browser: { type: 'string', default: 'chromium' }, part: { type: 'string' } },
@@ -77,8 +62,18 @@ const all: Run[] = [
 ].filter((r) => (args.browser === 'chromium' || (r.kind === 'screen' && r.name !== 'screen second thumb')) // its touches are Chromium's to send
   && (!positionals.length || positionals.some((words) => r.name.includes(words))));
 if (!all.length) throw new Error(`Nothing is called ${positionals.join(', ')}`);
-if (TRIAL.only) all.splice(0, all.length, ...all.filter((r) => TRIAL.only!.includes(r.name)));
 const runs = args.part === undefined ? all : partOf(all, args.part);
+
+/**
+ * GitHub's computers have no graphics card: on Medium, the default, every click waited for a slow picture, and six
+ * screens took 619 s in Firefox against 225 on Low with half the pixels a side. The screens are about what happens, not how
+ * it looks. A lost graphics context stays on Medium, whose shadows and packed photos must come back too, and the smoke test
+ * (smoke.ts) starts on it. On a computer of one's own every run does.
+ */
+const graphicsOf = (run: Run): Profile['graphics'] => {
+  const usual = defaultProfile().graphics;
+  return process.env.CI && !process.env.USUAL && !run.name.startsWith('screen lost context') ? { ...withPreset(usual, 'low', false), renderScale: 0.5 } : usual;
+};
 
 interface Pretend { __axes: number[]; __down: number[]; __trigger: number; __pad: { id: string; mapping: GamepadMappingType; buttons: number } }
 /** In the page, before its scripts: one controller (__pad), moved by __axes, __down and __trigger (the right one, part way too). */
@@ -181,18 +176,7 @@ async function limited(run: Run) {
 }
 async function play(run: Run) {
   const started = Date.now();
-  const page = await browser.newPage({ viewport: TRIAL.size ?? { width: 900, height: 560 }, locale: 'en-US', ...(process.env.CI && { userAgent: WINDOWS }) });
-  if (!spent.size) { spent.set('-', { ms: 0, n: 0 }); timeLines(Object.getPrototypeOf(page)); timeLines(Object.getPrototypeOf(page.locator('a'))); timeLines(Object.getPrototypeOf(page.keyboard)); }
-  await page.addInitScript(() => {
-    const t = { frames: 0, from: 0 };
-    const each = () => { t.from ||= performance.now(); t.frames++; requestAnimationFrame(each); };
-    requestAnimationFrame(each);
-    Object.assign(globalThis, { __fps: () => `${t.frames} frames in ${Math.round((performance.now() - t.from) / 1000)} s` });
-  });
-  if (TRIAL.noPack) await page.addInitScript(() => {
-    const real = WebGL2RenderingContext.prototype.getExtension as (this: WebGL2RenderingContext, name: string) => unknown;
-    WebGL2RenderingContext.prototype.getExtension = function (this: WebGL2RenderingContext, name: string) { return /bptc|astc/.test(name) ? null : real.call(this, name); } as typeof WebGL2RenderingContext.prototype.getExtension;
-  });
+  const page = await browser.newPage({ viewport: { width: 900, height: 560 }, locale: 'en-US', ...(process.env.CI && { userAgent: WINDOWS }) });
   page.setDefaultTimeout(process.env.CI ? 60_000 : 25_000);
   // From the moment the page goes to another address (a reload too) until the new one is in, all it says is the old
   // page's: Firefox reports each file the move stops as failed to load, and the game, still running, a shader that
@@ -217,35 +201,16 @@ async function play(run: Run) {
   if (args.browser === 'firefox') await page.addInitScript(logInWords);
   await page.addInitScript(pretend);
   await page.addInitScript((text) => { if (!localStorage.getItem('f-light.profile')) localStorage.setItem('f-light.profile', text); },
-    JSON.stringify({ ...defaultProfile(), updatedAt: 1, showWelcome: false, flight: run.flight, graphics: run.name.startsWith('screen lost context') || run.kind === 'tool' ? defaultProfile().graphics : { ...withPreset(defaultProfile().graphics, 'low', false), renderScale: 0.5 } }));
+    JSON.stringify({ ...defaultProfile(), updatedAt: 1, showWelcome: false, flight: run.flight, graphics: graphicsOf(run) }));
   await withoutWorld(page, run.kind === 'tool' ? tools[toolOf(run).of]!.url : server.url);
   if (run.kind === 'tool' && toolOf(run).of === 'geodata') await geodataApi(page, tools.geodata!.url);
-  if (process.env.LEAK) await page.route('**/render/preview.ts*', async (route) => {
-    const answer = await route.fetch(), body = await answer.text();
-    if (!body.includes('engine.dispose();')) throw new Error('trial: nothing to break');
-    await route.fulfill({ response: answer, body: body.replace('engine.dispose();', process.env.LEAK === 'all' ? '' : 'if ((globalThis.__shut = (globalThis.__shut ?? 0) + 1) % 5) engine.dispose();') });
-  });
   try {
     if (run.kind === 'tool') {
       const { of, at, play } = toolOf(run);
       // It writes this repository's files: nothing it sends gets there.
       await page.route('**/builder-api/**', (route) => (route.request().method() === 'GET' ? route.fallback() : route.abort()));
       await page.goto(tools[of]!.url + at);
-      const cdp = args.browser === 'chromium' && process.env.PROF ? await page.context().newCDPSession(page) : undefined;
-      await cdp?.send('Profiler.enable'); await cdp?.send('Profiler.setSamplingInterval', { interval: 1000 }); await cdp?.send('Profiler.start');
       await play(page, (text) => note(run, text));
-      if (cdp) {
-        const { profile } = await cdp.send('Profiler.stop'), nodes = new Map(profile.nodes.map((n) => [n.id, n])), parent = new Map<number, number>();
-        for (const n of profile.nodes) for (const c of n.children ?? []) parent.set(c, n.id);
-        const self = new Map<string, number>(), whole = new Map<string, number>();
-        profile.samples!.forEach((id, i) => {
-          const ms = profile.timeDeltas![i] / 1000, name = (n: number) => { const c = nodes.get(n)!.callFrame; return `${c.functionName || '(anon)'} ${c.url.split('/').at(-1)!.split('?')[0]}:${c.lineNumber + 1}`; };
-          self.set(name(id), (self.get(name(id)) ?? 0) + ms);
-          const seen = new Set<string>();
-          for (let n: number | undefined = id; n !== undefined; n = parent.get(n)) { const k = name(n); if (!seen.has(k)) { seen.add(k); whole.set(k, (whole.get(k) ?? 0) + ms); } }
-        });
-        for (const [title, map] of [['self', self], ['whole', whole]] as const) for (const [k, ms] of [...map].sort((a, b) => b[1] - a[1]).slice(0, title === 'self' ? 25 : 60)) console.log(`prof ${title} ${(ms / 1000).toFixed(1)} s ${k}`);
-      }
       return;
     }
     // What a screen sets up before the game opens (silentServer.before), so as not to reload it for that.
@@ -281,7 +246,6 @@ async function play(run: Run) {
     const at = /(?:screens|geodata|playthrough)\.ts:\d+/.exec((err as Error).stack ?? '')?.[0];
     note(run, `stuck${at ? ` at ${at}` : ''}: ${String(err).split('\n')[0]}: ${await words(page).catch(() => 'the page is gone')}`);
   } finally {
-    console.log(`fps  ${run.name}: ${await Promise.race([page.evaluate(() => (globalThis as unknown as { __fps: () => string }).__fps()).catch(() => '?'), new Promise((d) => { setTimeout(d, 5000, 'frozen'); })])}`);
     await page.close();
     console.log(`${[...problems.values()].some((names) => names.has(run.name)) ? 'FAIL' : 'ok  '} ${run.name.padEnd(28)} ${Math.round((Date.now() - started) / 1000)} s`);
   }
@@ -335,6 +299,5 @@ const annotation = (text: string) => text.replace(/%/g, '%25').replace(/\r/g, '%
 for (const [text, where] of flaky) {
   console.log(`${process.env.GITHUB_ACTIONS ? '::warning::' : ''}${annotation(`right the second time: ${[...where].join(', ')}: ${text}`)}`);
 }
-for (const [key, { ms, n }] of [...spent].sort((a, b) => b[1].ms - a[1].ms).slice(0, 40)) console.log(`line ${(ms / 1000).toFixed(1).padStart(6)} s ${String(n).padStart(4)} x ${key}`);
 console.log(problems.size ? `\n${problems.size} problems in ${runs.length} runs` : `Played ${runs.length} runs, nothing wrong`);
 process.exit(problems.size ? 1 : 0);

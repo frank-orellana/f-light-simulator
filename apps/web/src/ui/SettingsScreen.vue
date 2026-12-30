@@ -14,7 +14,7 @@ import {
 } from '@f-light/core/profile';
 import {
   groundZoom, FLIGHT_DATA_FIELDS, FOV_RANGE, FOV_VIEWS, FPS_LIMITS, GRAPHICS_PRESETS, OSD_ITEMS, PLACED_OSD_ITEMS, RENDER_SCALES, SCENERY_DETAILS,
-  GOGGLES_VIEWS, SEASONS, SHADOW_DETAILS, STEADY_TREES, UNITS, VIDEO_QUALITIES, osdOpacity, presetOf, withPreset, type FlightDataField, type FovView,
+  ANTIALIASES, GOGGLES_VIEWS, SEASONS, SHADOW_DETAILS, STEADY_TREES, UNITS, VIDEO_QUALITIES, osdOpacity, presetOf, withPreset, type FlightDataField, type FovView,
   type GraphicsSettings, type OsdItem, type OsdSettings, type PlacedOsdItem, type RenderScale,
 } from '@f-light/core/settings';
 import { languages, signedDegrees, t } from '../i18n';
@@ -427,7 +427,9 @@ async function importFile(e: Event) {
             </div>
             <div class="row">
               <div class="rl"><b>{{ t.graphics.antialias }}</b><span class="hp">{{ t.graphics.antialiasNote }}</span></div>
-              <button class="sw" role="switch" :aria-checked="profile.graphics.antialias" :aria-label="t.graphics.antialias" @click="setGraphics({ antialias: !profile.graphics.antialias })"><i /></button>
+              <div class="seg ctl wide" role="group" :aria-label="t.graphics.antialias">
+                <button v-for="a in ANTIALIASES" :key="a" :aria-pressed="profile.graphics.antialias === a" @click="setGraphics({ antialias: a })">{{ t.graphics.antialiases[a] }}</button>
+              </div>
             </div>
           </section>
           <section class="card">

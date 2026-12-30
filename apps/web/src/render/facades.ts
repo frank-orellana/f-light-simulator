@@ -53,14 +53,16 @@ const short = (n: number) => Math.min(32767, Math.max(-32768, Math.round(n)));
 /**
  * Where a corner is on its wall, along it (m) and up from the ground, as the shader has it: in windows and
  * floors (WALL_UNITS), then how many windows the wall has (fewer than none: too short), its floors and kind.
+ * Written into out, from at: asked for every corner of a city.
  */
-export function wallCorner(along: number, up: number, length: number, tall: number, facade: Facade): [number, number, number, number] {
+export function wallCorner(along: number, up: number, length: number, tall: number, facade: Facade, out = new Int16Array(4), at = 0) {
   const { floor, bay, margin } = LOOKS[facade], room = length - 2 * margin;
   const windows = Math.max(1, Math.floor(room / bay + 0.3)), floors = Math.min(4095, Math.max(1, Math.floor(tall / floor + 0.3)));
-  return [
-    short((along - margin) * windows / Math.max(room, 0.5) * WALL_UNITS), short(up * floors / Math.max(tall, 0.1) * WALL_UNITS),
-    facade === 'plain' || room < 1.2 ? -1000 : windows, floors * 8 + FACADES.indexOf(facade),
-  ];
+  out[at] = short((along - margin) * windows / Math.max(room, 0.5) * WALL_UNITS);
+  out[at + 1] = short(up * floors / Math.max(tall, 0.1) * WALL_UNITS);
+  out[at + 2] = facade === 'plain' || room < 1.2 ? -1000 : windows;
+  out[at + 3] = floors * 8 + FACADES.indexOf(facade);
+  return out;
 }
 
 export type Colour = readonly [number, number, number];

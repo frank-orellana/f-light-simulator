@@ -11,8 +11,9 @@ export {
 } from '@f-light/core/farMountains';
 export { flattenToMesh, rtinFor, squareTo } from '@f-light/core/rtin';
 export { decodeTerrain, encodeTerrain, type TerrainChunk } from '@f-light/core/terrain';
+export { tilesAround } from '@f-light/core/tileTree';
 export {
-  MAX_TERRAIN_ZOOM, ancestorTile, tileOf, polygonMeetsRect, MAX_DETAIL_ZOOM, TILE_K, tileBounds, tileName, tileRect, tilesAround, WORLD_PHOTO_VERSION, WORLD_TILES,
+  MAX_TERRAIN_ZOOM, ancestorTile, tileOf, polygonMeetsRect, MAX_DETAIL_ZOOM, TILE_K, tileBounds, tileName, tileRect, WORLD_PHOTO_VERSION, WORLD_TILES,
   type TileKey,
 } from '@f-light/core/worldTiles';
 export {
