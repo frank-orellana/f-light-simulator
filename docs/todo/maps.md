@@ -126,7 +126,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       models are in; measure each with the `performance` reports.
 
 - [ ] Grand Canyon (SIGHTS.md, "The Grand Canyon"), before it is published:
-      - [ ] Fewer triangles round packaged sharp photos: the ground there is 4 m apart, though the heights are 10 m apart (geodata `terrain.ts`).
+      - [ ] Fewer triangles round packaged sharp photos: the ground there is 4 m apart, also where it is level and the heights are 10 m apart (geodata `terrain.ts`).
       - [ ] Take the 2019 photos from the USGS (free) or AWS (an account, likely cents) instead of Planetary Computer, whose terms leave publishing open: Frank decides (SIGHTS.md, "Choosing a photo's year").
 - [ ] Monument Valley (SIGHTS.md, "Monument Valley"), before it is published:
       - [ ] Its photos (Utah 2011, Arizona 2017) from the USGS or AWS, as for the Grand Canyon.
@@ -149,7 +149,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] A helipad on a pier is laid on the water below it, not on the deck: Boston, (-3611, 640) on kbos (`render/worldAeroways.ts`).
 - [ ] The first parked airliners take 26 to 41 ms in one frame, and the first taxiway signs 15 (kbos, desktop, High; `render/parkedAirliners.ts`,
       `taxiwaySigns.ts`): they are made as the first tile with some comes near. Make them at load, or in steps.
-- [ ] Steep walls, what is left: the photo's black shadow on the slope at a wall's foot stays (West Mitten), as the tiles' builder paints steep ground only (geodata `photoWalls.ts`); and rock has no layers or cracks of its own.
+- [ ] Steep walls, what is left: a shadow longer than 60 m from a wall's foot stays (geodata `photoWalls.ts`); upright rock has no thin layers, as neither the photo from above nor the heights show them; and Monument Valley south of 37.0 (the Mittens, Merrick Butte) waits for the USGS's 1 m heights of Arizona there.
 - [ ] Distant mountains seen from close by, far from the field, hang in the air with a sharp end: Lake Tahoe, 31 km north of ktvl's runway, looking north-east (`render/farMountains.ts`: a sector's edge, and its foot faded).
 - [ ] Free the photo tiles' textures once the windows round the camera are painted (`letGo` in `render/worldTerrain.ts` keeps those): some 40 MB (29 tiles of 1.4 MB, computed, not measured). Painting a window again then decodes its tiles again.
 
