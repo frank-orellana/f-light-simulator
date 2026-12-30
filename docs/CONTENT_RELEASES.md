@@ -247,7 +247,7 @@ Test is connected since 2026-12-24. On it (2026-12-27): Marshfield v29, Boston v
 MSLP v17, Washington v6 and Zurich v5, with all the scenery in reach of them, in packs; the Android test app reads it. The public store waits
 for the LLC's account and domain: the address is built into each version of the game.
 
-- `place/stores.ts` lists the stores; a store is `get`, `put` and `copy` (`releaseStore.ts`).
+- `place/stores.ts` lists the stores; a store is `get`, `put` and `copy`, and says whether it `takesDrafts` (`releaseStore.ts`).
   `cacheControlOf` says how long each file may be cached.
 - `place/r2Store.ts`: R2 over its S3 API, signed by `aws4fetch`. A busy store (429, 5xx) or a lost
   connection is tried again. The index is replaced with `If-Match`, so two releases cannot overwrite
@@ -289,6 +289,27 @@ for the LLC's account and domain: the address is built into each version of the 
   online keeps its old trees until it is released again.
 - To do: a public store beside Test, and downloads of races (`content/<digest>.json`).
 
+### Maps that are not released, in test builds
+
+**Upload as draft**, under Release to players, puts the build in the store picked there for test builds alone. Players keep
+what they have.
+
+- Who sees it: builds that show drafts (`SHOW_DRAFTS`, `platform/devFeatures.ts`) and get their maps from that store: the Android
+  and Windows test apps, the game's dev server, `pnpm preview --drafts` or `--dev`. The list of maps marks it **Draft**, and it
+  stands in for the released map of the same name. A players' app has no developer features, whatever
+  `F_LIGHT_DEV_FEATURES` says (`vite.config.ts`), and never asks for the list of drafts.
+- To take it away: **Remove draft**. A release of the map ends its draft too. The files stay in the store, as a release's do.
+- Drafts have a list of their own, `drafts.json` beside `index.json`, in the same format; each names its own set of
+  distant scenery (`tiles`). A store without one, or one that does not answer, leaves the released maps as they are. Geodata serves
+  both: `/places/index.json` has the published places, `/places/drafts.json` its other builds.
+- **A store for players takes none**: `takesDrafts` has no default, so whoever adds a store must say it, and with `false`
+  the store's own `put` and `copy` refuse `drafts.json` (`checkKey`), before any file of the map is sent.
+- Refused as well: a map whose licence is not cleared (`release.shippable` in its `place.json`), because the Test store is
+  open to anyone, and a build that players already have.
+- A draft's number counts: its release gets that number or a higher one, so test builds take it.
+- A draft that is kept offline stays on that device after it is removed, still marked Draft.
+- Not covered: results, ghosts and telemetry of flights on a draft map count as on any other.
+
 Connecting a store, as done for Test in Cloudflare:
 
 1. R2, a bucket `f-light-maps-test`; in its settings, Custom Domains, `maps-test.frank-orellana.com`.
@@ -328,7 +349,7 @@ builds nothing, gives no place another version and has nobody download a map aga
   autumn. Keep the horizon in the upper third, and what makes the place known in the middle: the menu also crops
   the picture to a wide strip. A map not in `views.json` is shown from behind and above its start: enough to begin with.
 - **Give players a new one**: Release to players takes it along, also when nothing else changed. Only the pictures, of every
-  map a store lists: `pnpm map-previews --release practice` (or `test`, which is online).
+  map a store lists, drafts too: `pnpm map-previews --release practice` (or `test`, which is online).
 - How it gets there (`place/previews.ts`): an index names a map's picture by its contents (`preview`:
   `previews/kbos-1f0c9a2e.webp`, beside the index), so its address never holds another. Geodata adds it as it serves its index.
   The game shows a packed map's from its own files, any other's from where the map comes from; a map kept for offline
