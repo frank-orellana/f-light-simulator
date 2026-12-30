@@ -346,7 +346,7 @@ function stepFacts(lesson: LessonDefinition, index: number, ctx: Ctx, baseView: 
   if (step.tag) {
     labels.push(L.tagOn(L.parts[step.tag.part], gameText(ctx, (T.training.tags as Record<string, unknown>)[step.tag.textKey], `training.tags.${step.tag.textKey}`)));
   }
-  if (step.callout) labels.push(L.arrowOn(L.parts[step.callout]));
+  if (step.callout) labels.push(step.callout === 'radio' ? L.radioLit : L.arrowOn(L.parts[step.callout]));
   const goalWeight = step.goal.kind === 'gateSequence' || step.goal.kind === 'pursuit' ? step.goal.weight : undefined;
   const weight = goalWeight ?? step.scoreWeight ?? 10;
   const labelKey = step.scoreLabelKey ?? (step.goal.kind === 'gateSequence' || step.goal.kind === 'pursuit' ? step.goal.labelKey : undefined);

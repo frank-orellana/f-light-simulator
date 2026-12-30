@@ -383,7 +383,7 @@ export interface LessonStep {
 }
 
 /** A label pointing at a part of the aircraft, textKey its i18n key. */
-export interface StepTag { part: PartCallout | 'propeller'; textKey: string }
+export interface StepTag { part: Exclude<PartCallout, 'radio'> | 'propeller'; textKey: string }
 /** speed: airspeed as it was; height: as it was; wings: level; hover: a helicopter's or drone's height;
  *  straight: along the line it began on, on the ground and in the air; taxi: on the ground, a walking pace; easy: nothing, but the easy level flies whatever the player chose. */
 export type AutopilotHold = 'speed' | 'height' | 'wings' | 'hover' | 'straight' | 'taxi' | 'easy';

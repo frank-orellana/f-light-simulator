@@ -21,6 +21,7 @@ export interface Labels {
   parts: Record<'propeller' | 'rudder' | 'elevator' | 'ailerons' | 'throttle', string>;
   tagOn: (part: string, text: string) => string;
   arrowOn: (part: string) => string;
+  radioLit: string;
   none: string;
   autopilotHolds: Record<'speed' | 'height' | 'wings' | 'hover' | 'straight' | 'taxi' | 'easy', string>;
   stickLeft: string;
@@ -111,6 +112,7 @@ export const LABELS: Record<Lang, Labels> = {
     parts: { propeller: 'the propeller', rudder: 'the rudder', elevator: 'the elevator', ailerons: 'the ailerons', throttle: 'the throttle' },
     tagOn: (part, text) => `"${text}" on ${part}`,
     arrowOn: (part) => `an arrow on ${part}`,
+    radioLit: 'a lit frame round the radio\'s screen',
     none: 'none',
     autopilotHolds: { speed: 'the airspeed', height: 'the height', wings: 'the wings level', hover: 'the hover', straight: 'the line straight ahead', taxi: 'a slow taxi speed', easy: 'the easy level' },
     stickLeft: 'left stick',
@@ -196,6 +198,7 @@ export const LABELS: Record<Lang, Labels> = {
     parts: { propeller: 'la hélice', rudder: 'el timón de dirección', elevator: 'el timón de profundidad', ailerons: 'los alerones', throttle: 'el acelerador' },
     tagOn: (part, text) => `«${text}» en ${part}`,
     arrowOn: (part) => `una flecha en ${part}`,
+    radioLit: 'un marco encendido en la pantalla de la radio',
     none: 'ninguno',
     autopilotHolds: { speed: 'la velocidad', height: 'la altura', wings: 'las alas niveladas', hover: 'el vuelo estacionario', straight: 'la línea recta', taxi: 'una velocidad lenta de rodaje', easy: 'el nivel fácil' },
     stickLeft: 'palanca izquierda',
