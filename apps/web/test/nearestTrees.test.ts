@@ -225,3 +225,47 @@ test('the nearest trees are drawn by count, sent to the graphics card only when 
   trees.dispose();
   assert.equal(scene.meshes.length, 0);
 });
+
+test('in flight each tree is asked for once as it comes near, and stands and looks as it should', () => {
+  const scene = new Scene(new NullEngine()), camera = new FreeCamera('camera', Vector3.Zero(), scene), places = wood(3000, 900), KINDS = 3, sent = new Map<string, Float32Array>();
+  const kinds = Array.from({ length: KINDS }, (_, k) => {
+    const mesh = MeshBuilder.CreateBox(`tree${k}`, {}, scene);
+    mesh.material = new StandardMaterial(`leaves${k}`, scene);
+    const set = mesh.thinInstanceSetBuffer.bind(mesh);
+    mesh.thinInstanceSetBuffer = (name, data, ...rest) => { sent.set(`${name}${k}`, data!); set(name, data, ...rest); };
+    return [mesh];
+  });
+  let asked: number[] = [];
+  const treeAt = (i: number) => {
+    asked.push(i);
+    return { kind: i % KINDS, matrix: Matrix.Scaling(1 + i % 7, 5 + i % 11, 1).setTranslationFromFloats(places[3 * i], places[3 * i + 1], places[3 * i + 2]), looks: [[i, 0, 0, 1], [0, i, 0, 1]] };
+  };
+  const trees = nearestTrees(kinds, 24, new StandardMaterial('pictures', scene), 3000, treeAt, 150);
+  for (let i = 0; i < 3000; i++) trees.add(treeAt(i).matrix, i % KINDS);
+  trees.build();
+  let before = new Set<number>(), came = 0;
+  for (let frame = 0; frame < 400; frame++) {
+    const look = frame < 200 ? 0 : 1, eye = new Vector3(2.5 * frame - 500, 20, 100 * Math.sin(frame / 30)); // in from outside the wood, and out again
+    if (frame === 200) trees.show(1);
+    asked = [];
+    trees.update(eye, eye.add(new Vector3(frame % 90, 0, 0)), camera);
+    const drawn = new Set<number>();
+    for (const [i, [mesh]] of kinds.entries()) {
+      const matrices = sent.get(`matrix${i}`)!, tint = sent.get(`tint${i}`)!;
+      for (let n = 0; mesh.isVisible && n < mesh.thinInstanceCount; n++) {
+        const id = tint[4 * n + look], { matrix: { m } } = treeAt(id);
+        asked.pop();
+        assert.ok(i === id % KINDS && !drawn.has(id));
+        drawn.add(id);
+        for (let k = 0; k < 16; k++) {
+          const from = k === 12 ? mesh.position.x : k === 13 ? mesh.position.y : k === 14 ? mesh.position.z : 0;
+          assert.ok(Math.abs(matrices[16 * n + k] + from - m[k]) < 1e-3, `tree ${id}, ${k}`);
+        }
+      }
+    }
+    assert.deepEqual(asked.toSorted((a, b) => a - b), [...drawn].filter((id) => !before.has(id)).sort((a, b) => a - b), `frame ${frame}: the newcomers only`);
+    came += asked.length;
+    before = drawn;
+  }
+  assert.ok(came > 200, `${came} came`);
+});

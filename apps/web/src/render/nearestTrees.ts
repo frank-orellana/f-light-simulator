@@ -322,8 +322,8 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
     return { half: high / 2, wide };
   });
   let places: NearestPlaces | undefined, added = 0, look = 0, shown = true, drawn = 0, changed = false, shaped = false;
-  /** The trees drawn now, by number. */
-  let trees = new Map<number, DrawnTree>(), old = new Map<number, DrawnTree>();
+  /** The trees sent last and their numbers, how many, and room for the next: a Map emptied and filled again at each of them was the most of the garbage here. */
+  let trees = new Array<DrawnTree>(count), old = new Array<DrawnTree>(count), ids = new Int32Array(count), oldIds = new Int32Array(count), had = 0;
   const now = new Int32Array(count), before = new Int32Array(count), away = new Float32Array(count);
   // Per kind, the copies' matrices and tints: every mesh of it draws the same ones.
   const copies = models.map((meshes) => {
@@ -371,18 +371,23 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
   function upload() {
     for (const kind of copies) kind.count = 0;
     [old, trees] = [trees, old];
-    trees.clear();
+    [oldIds, ids] = [ids, oldIds];
     // Copies stand about the nearest tree: their places in the whole map would shake in a float.
     const first = drawn ? 3 * now[0] : 0, x = feet[first], y = feet[first + 1], z = feet[first + 2];
     for (let i = 0; i < drawn; i++) {
-      const id = now[i], tree = old.get(id) ?? treeAt(id), kind = copies[tree.kind], at = 16 * kind.count;
-      trees.set(id, tree);
+      const id = now[i];
+      let k = 0;
+      while (k < had && oldIds[k] !== id) k++;
+      const tree = k < had ? old[k] : treeAt(id), kind = copies[tree.kind], at = 16 * kind.count;
+      trees[i] = tree;
+      ids[i] = id;
       tree.matrix.copyToArray(kind.matrix, at);
       kind.matrix[at + 12] = feet[3 * id] - x;
       kind.matrix[at + 13] = feet[3 * id + 1] - y;
       kind.matrix[at + 14] = feet[3 * id + 2] - z;
       kind.tint.set(tree.looks[look], 4 * kind.count++);
     }
+    had = drawn;
     const last = drawn ? 3 * now[drawn - 1] : 0;
     for (const kind of copies) {
       for (const mesh of kind.meshes) {
