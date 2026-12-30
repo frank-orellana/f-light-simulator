@@ -21,7 +21,8 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
   runway stays level over water, 75 m to each side and 60 m past its ends; banks lie in the water, in squares of 16 m). Every other POI, such as a canyon or a mountain, keeps
   its shape.
 - **Chunks.** The area is 28 × 28 chunks of 512 m. Each chunk has its own grid of
-  2^k + 1 samples a side, and its own tolerance (how far the mesh may stray from the data):
+  2^k + 1 samples a side, and its own tolerance (how far the mesh may stray from the data, square to the ground:
+  up and down it would keep a cliff exact at any distance, core `squareTo`):
 
   | Distance from the nearest POI | Sample spacing | Tolerance |
   | --- | --- | --- |
@@ -29,6 +30,10 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
   | Up to 1.5 km | 8 m | 0.3 m → 1.3 m |
   | Up to 4 km | 16 m | 2 m |
   | Farther | 32 m | 4 m |
+
+  A chunk with more than 2 % of its ground steeper than 41° (canyon walls, buttes) gets a step finer, at the same tolerance (6 m for the farthest),
+  but no finer than its heights know: 8 m in the United States (10 m heights), 4 m in Switzerland, 16 m elsewhere
+  (`finerForWalls` in `place/terrain.ts`).
 
 - **Simplification.** RTIN (`core/rtin.ts`, the Martini method) leaves out as many samples
   as the tolerance allows. Each triangle's error is the worst of all the samples under it,

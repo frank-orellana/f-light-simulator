@@ -1,6 +1,6 @@
 // Real ground heights for a place (the simulator's FieldMap.terrainFile, its core terrain.ts):
 // elevation tiles (elevation.ts) resampled onto square chunks around the place's origin, finer
-// near its places that matter (the manifest's flatten) and coarser far away. Airports are
+// near its places that matter (the manifest's flatten) and where it has walls, coarser far away. Airports are
 // levelled, but for the water beside them; the sea is clamped to sea level. Each chunk is then simplified to as few triangles
 // as its tolerance allows, and the grid made to match (core rtin.ts), so the physics flies over
 // what is drawn. The players' devices get this file, never the tiles.
@@ -10,8 +10,10 @@ import { dirname, join } from 'node:path';
 import { elevation, MAX_ZOOM } from './elevation.ts';
 import { easeBanks, levelSamples, openWater, waterWeights, WIDE } from './levelWater.ts';
 import type { RunwayAxes } from './recipes.ts';
-import { applyPoiFlatten, encodeTerrain, flattenToMesh, geoToLocal, localToGeo, type GeoPoint, type Poi, type TerrainChunk, waterAt, type WaterGrid } from './simCore.ts';
+import { applyPoiFlatten, encodeTerrain, flattenToMesh, geoToLocal, localToGeo, squareTo, type GeoPoint, type Poi, type TerrainChunk, waterAt, type WaterGrid } from './simCore.ts';
+import { nearSwitzerland } from './swissGround.ts';
 import { mercatorPixel, zoomFor } from './tiles.ts';
+import { nearUnitedStates } from './usgsGround.ts';
 
 /** Chunk side, m, and how many a side: 28 x 512 m covers the 14 km the scenery draws. */
 const CHUNK = 512;
@@ -19,16 +21,44 @@ const COUNT = 28;
 /** Half the side of the square the terrain covers, m. */
 export const TERRAIN_HALF = COUNT * CHUNK / 2;
 
-/**
- * How fine a chunk is, by how far it is from the nearest place that matters (0 when it
- * overlaps one): samples a side (2^k + 1) and how far the mesh may stray from the ground (m).
- */
-function detail(distance: number): { k: number; tolerance: number } {
+/** How fine a chunk is: samples a side (2^k + 1) and how far the mesh may stray from the ground, square to it (m). */
+export interface Detail { k: number; tolerance: number }
+
+/** By how far the chunk is from the nearest place that matters (0 when it overlaps one). */
+function detail(distance: number): Detail {
   if (distance <= 0) return { k: 7, tolerance: 0.3 }; // 4 m apart
   if (distance < 1500) return { k: 6, tolerance: 0.3 + distance / 1500 }; // 8 m
   if (distance < 4000) return { k: 5, tolerance: 2 }; // 16 m
   return { k: 4, tolerance: 4 }; // 32 m
 }
+
+/** Ground steeper than this, as rise over run (41 degrees), is a wall: the photo from above says nothing of it, its shape says all. */
+export const WALL = 0.87;
+/** A chunk with more of its ground than this in walls is made finer. */
+const WALLS = 0.02;
+/** How much of a square grid of heights (size a side, spacing m apart) is steeper than WALL, 0 to 1. */
+export function wallShare(heights: ArrayLike<number>, size: number, spacing: number): number {
+  let walls = 0;
+  for (let j = 0; j < size - 1; j++) for (let i = 0; i < size - 1; i++) {
+    const at = j * size + i, a = heights[at], b = heights[at + 1], c = heights[at + size], d = heights[at + size + 1];
+    if (Math.hypot(b - a + d - c, c - a + d - b) / (2 * spacing) > WALL) walls++;
+  }
+  return walls / (size - 1) ** 2;
+}
+
+/**
+ * Where the mesh may stray more than this, m, it may stray half as much again once finer: the canyon's far walls then keep to
+ * the ground better than before (at worst half as far off) for a third more triangles, not twice as many.
+ */
+const MUCH = 2;
+/** A chunk with walls gets a step finer, but no finer than `finest`, a k: more would show nothing that the heights know. */
+export function finerForWalls(plain: Detail, walls: number, finest: number): Detail {
+  if (walls <= WALLS || plain.k >= finest) return plain;
+  return { k: plain.k + 1, tolerance: plain.tolerance > MUCH ? plain.tolerance * 1.5 : plain.tolerance };
+}
+
+/** The finest k that the heights at a place are good for: Switzerland's every 2 m, the United States' every 10 m, elsewhere every 30 m. */
+const finestAt = (lat: number, lon: number) => nearSwitzerland(lat, lon) ? 7 : nearUnitedStates(lat, lon) ? 6 : 5;
 
 /** Distance from a chunk (its square) to the edge of the nearest place, 0 if they overlap. */
 function nearest(pois: readonly Poi[], x0: number, z0: number) {
@@ -108,30 +138,40 @@ export async function buildTerrain(
   const known = water ?? { cell: 1, reach: 0, rows: [] };
   const reach = TERRAIN_HALF;
   const chunks: TerrainChunk[] = [];
+  const finest = finestAt(origin.lat, origin.lon);
+  /** The walls are looked for in a grid of this many squares a side: 8 m each, 16 where the heights are coarse. */
+  const look = 2 ** Math.min(finest, 6);
+  /** The ground above the origin, across a side, spacing m apart from x0, z0. */
+  const sampled = async (x0: number, z0: number, across: number, spacing: number) => {
+    const raw = new Float32Array(across * across), zoom = zoomFor(origin.lat, spacing, MAX_ZOOM);
+    for (let j = 0; j < across; j++) {
+      for (let i = 0; i < across; i++) {
+        const x = x0 + i * spacing, z = z0 + j * spacing, [px, py] = mercatorPixel(...localToGeo(origin, x, z), zoom);
+        // The sea (and its floor) at sea level.
+        raw[j * across + i] = applyPoiFlatten(flat, x, z, Math.max(0, await elevation(zoom, px, py)) - origin.elevation);
+      }
+    }
+    return raw;
+  };
   let triangles = 0, samples = 0;
   for (let cj = 0; cj < COUNT; cj++) {
     for (let ci = 0; ci < COUNT; ci++) {
       const x0 = -reach + ci * CHUNK, z0 = -reach + cj * CHUNK;
-      const { k, tolerance } = detail(nearest(pois, x0, z0));
+      const plain = detail(nearest(pois, x0, z0));
+      const { k, tolerance } = plain.k < finest ? finerForWalls(plain, wallShare(await sampled(x0, z0, look + 1, CHUNK / look), look + 1, CHUNK / look), finest) : plain;
       const size = 2 ** k + 1, spacing = CHUNK / (size - 1);
-      const zoom = zoomFor(origin.lat, spacing, MAX_ZOOM);
       // Where it is levelled, some squares past its edges too: water across an edge is water in both chunks.
       const levelled = pois.some((p) => p.flatten !== undefined && nearest([p], x0, z0) < (p.blend ?? 300));
       const past = levelled ? (Math.ceil(WIDE / SHORE) + 1) * SHORE / spacing : 0, across = size + 2 * past;
-      const raw = new Float32Array(across * across);
-      for (let j = 0; j < across; j++) {
-        for (let i = 0; i < across; i++) {
-          const x = x0 + (i - past) * spacing, z = z0 + (j - past) * spacing, [px, py] = mercatorPixel(...localToGeo(origin, x, z), zoom);
-          // Above the origin; the sea (and its floor) at sea level.
-          raw[j * across + i] = applyPoiFlatten(flat, x, z, Math.max(0, await elevation(zoom, px, py)) - origin.elevation);
-        }
-      }
+      const raw = await sampled(x0 - past * spacing, z0 - past * spacing, across, spacing);
       const ground = levelled ? levelChunk(pois, runways, known, -origin.elevation, raw, across, spacing, x0 - past * spacing, z0 - past * spacing) : undefined;
       const inner = <T extends Float32Array | Uint8Array>(all: T, own: T) => own.map((_, n) => all[(Math.floor(n / size) + past) * across + n % size + past]) as T;
       const heights = ground ? inner(ground.heights, new Float32Array(size * size)) : raw;
       const weights = waterWeights(levelSamples(heights, size), tolerance);
       const eased = ground ? easeBanks(weights, heights, inner(ground.water, new Uint8Array(size * size)), size, spacing, tolerance) : weights;
-      triangles += flattenToMesh(heights, size, tolerance, eased).triangles.length / 3;
+      // Water keeps to its own height; the rest strays by the tolerance, square to the ground.
+      const square = squareTo(heights, size, spacing), counts = eased.map((weight, n) => (weight > 1 ? weight : Math.min(weight, square[n])));
+      triangles += flattenToMesh(heights, size, tolerance, counts).triangles.length / 3;
       samples += heights.length;
       chunks.push({ size, heights });
     }
