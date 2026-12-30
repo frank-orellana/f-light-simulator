@@ -692,6 +692,10 @@ export async function modelEditor(page: Page, note: Note) {
   const open = page.locator('.bar button.which'), cards = page.locator('.catalogue .card');
   await open.click();
   await cards.first().waitFor();
+  if (process.env.OLD) for (const card of await cards.all()) {
+    await card.scrollIntoViewIfNeeded();
+    if (!await card.locator('img').waitFor({ timeout: SLOW }).then(() => true, () => false)) note('no picture');
+  }
   // A picture is drawn when its card comes into sight, from the same meshes and paint as the editor: each is passed, then all are waited for.
   await cards.evaluateAll(async (all) => {
     for (const card of all) {
@@ -947,6 +951,7 @@ async function menuAgain(page: Page, note: Note, vr: boolean) {
   // at most (render/preview.ts, dispose): with WebGL in software, after the last closing. One never given back stays.
   let after = await graphics();
   for (const until = Date.now() + 10_000; after.live > before.live && Date.now() < until; after = await graphics()) await page.waitForTimeout(250);
+  console.log(`graphics ${JSON.stringify({ vr, before, after })}`);
   if (after.lost) note('the game lost its graphics context');
   if (after.live > before.live) note(`the menu keeps graphics contexts: ${before.live} live before, ${after.live} after ${OPENINGS} openings`);
   if (vr && after.made > before.made) note(`in VR the menu made ${after.made - before.made} graphics contexts`);

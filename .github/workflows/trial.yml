@@ -13,8 +13,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { browser: chromium, name: editor, trial: '{"only":["tool model editor"]}' }
-          - { browser: chromium, name: guided, trial: '{"only":["screen guided calibration"]}' }
+          - { browser: chromium, name: leak all, leak: all, trial: '{"only":["screen menu again"]}' }
+          - { browser: chromium, name: leak fifth, leak: fifth, trial: '{"only":["screen menu again"]}' }
+          - { browser: chromium, name: whole, trial: '{"only":["screen menu again","screen menu again in VR"]}' }
+          - { browser: firefox, name: leak all, leak: all, trial: '{"only":["screen menu again"]}' }
+          - { browser: firefox, name: leak fifth, leak: fifth, trial: '{"only":["screen menu again"]}' }
+          - { browser: firefox, name: whole, trial: '{"only":["screen menu again","screen menu again in VR"]}' }
+          - { browser: chromium, name: editor old, old: 1, trial: '{"only":["tool model editor"]}' }
+          - { browser: chromium, name: editor new, trial: '{"only":["tool model editor"]}' }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -32,4 +38,5 @@ jobs:
       - run: xvfb-run -a node apps/web/e2e/playthrough.ts screen tool --browser ${{ matrix.browser }}
         env:
           TRIAL: ${{ matrix.trial }}
-          PROF: 1
+          LEAK: ${{ matrix.leak }}
+          OLD: ${{ matrix.old }}

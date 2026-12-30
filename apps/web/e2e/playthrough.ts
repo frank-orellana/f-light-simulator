@@ -220,6 +220,11 @@ async function play(run: Run) {
     JSON.stringify({ ...defaultProfile(), updatedAt: 1, showWelcome: false, flight: run.flight, graphics: run.name.startsWith('screen lost context') || run.kind === 'tool' ? defaultProfile().graphics : { ...withPreset(defaultProfile().graphics, 'low', false), renderScale: 0.5 } }));
   await withoutWorld(page, run.kind === 'tool' ? tools[toolOf(run).of]!.url : server.url);
   if (run.kind === 'tool' && toolOf(run).of === 'geodata') await geodataApi(page, tools.geodata!.url);
+  if (process.env.LEAK) await page.route('**/render/preview.ts*', async (route) => {
+    const answer = await route.fetch(), body = await answer.text();
+    if (!body.includes('engine.dispose();')) throw new Error('trial: nothing to break');
+    await route.fulfill({ response: answer, body: body.replace('engine.dispose();', process.env.LEAK === 'all' ? '' : 'if ((globalThis.__shut = (globalThis.__shut ?? 0) + 1) % 5) engine.dispose();') });
+  });
   try {
     if (run.kind === 'tool') {
       const { of, at, play } = toolOf(run);
