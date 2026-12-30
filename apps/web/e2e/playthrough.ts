@@ -25,6 +25,22 @@ import { partOf } from './parts.ts';
 import { controlsCard, lostContext, lostContextVr, dPad, FAILS_AS, failedFlight, bugReport, menuAgainFlat, menuAgainVr, vrQuestionLate, vrQuestionStarting, flightRecording, goggles, starts, modelEditor, secondThumb, settings, silentServer, guided, powerInputs, setup, trackBuilder } from './screens.ts';
 
 help(import.meta.url);
+const TRIAL = JSON.parse(process.env.TRIAL ?? '{}') as { graphics?: object; size?: { width: number; height: number }; noPack?: boolean; only?: string[]; openings?: number };
+const spent = new Map<string, { ms: number; n: number }>();
+/** Trial: how long each line of the screens waits. */
+function timeLines(proto: Record<string, unknown>) {
+  for (const name of ['click', 'waitFor', 'count', 'isVisible', 'evaluate', 'waitForTimeout', 'goto', 'reload', 'innerText', 'waitForFunction', 'press', 'all', 'scrollIntoViewIfNeeded', 'setViewportSize', 'getAttribute', 'boundingBox', 'waitForEvent', 'selectOption', 'fill']) {
+    const real = proto[name];
+    if (typeof real !== 'function') continue;
+    proto[name] = async function (this: unknown, ...args: unknown[]) {
+      const at = /e2e\/((?:screens|playthrough|geodata)\.ts:\d+)/.exec((new Error().stack ?? '').split('\n').slice(2, 3).join(''))?.[1];
+      const from = Date.now();
+      try { return await (real as (...a: unknown[]) => unknown).apply(this, args); } finally {
+        if (at) { const key = `${at} ${name}`, had = spent.get(key) ?? { ms: 0, n: 0 }; had.ms += Date.now() - from; had.n++; spent.set(key, had); }
+      }
+    };
+  }
+}
 const { positionals, values: args } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== '--'), allowPositionals: true,
   options: { browser: { type: 'string', default: 'chromium' }, part: { type: 'string' } },
@@ -60,6 +76,7 @@ const all: Run[] = [
 ].filter((r) => (args.browser === 'chromium' || (r.kind === 'screen' && r.name !== 'screen second thumb')) // its touches are Chromium's to send
   && (!positionals.length || positionals.some((words) => r.name.includes(words))));
 if (!all.length) throw new Error(`Nothing is called ${positionals.join(', ')}`);
+if (TRIAL.only) all.splice(0, all.length, ...all.filter((r) => TRIAL.only!.includes(r.name)));
 const runs = args.part === undefined ? all : partOf(all, args.part);
 
 interface Pretend { __axes: number[]; __down: number[]; __trigger: number; __pad: { id: string; mapping: GamepadMappingType; buttons: number } }
@@ -163,7 +180,18 @@ async function limited(run: Run) {
 }
 async function play(run: Run) {
   const started = Date.now();
-  const page = await browser.newPage({ viewport: { width: 900, height: 560 }, locale: 'en-US', ...(process.env.CI && { userAgent: WINDOWS }) });
+  const page = await browser.newPage({ viewport: TRIAL.size ?? { width: 900, height: 560 }, locale: 'en-US', ...(process.env.CI && { userAgent: WINDOWS }) });
+  if (!spent.size) { spent.set('-', { ms: 0, n: 0 }); timeLines(Object.getPrototypeOf(page)); timeLines(Object.getPrototypeOf(page.locator('a'))); timeLines(Object.getPrototypeOf(page.keyboard)); }
+  await page.addInitScript(() => {
+    const t = { frames: 0, from: 0 };
+    const each = () => { t.from ||= performance.now(); t.frames++; requestAnimationFrame(each); };
+    requestAnimationFrame(each);
+    Object.assign(globalThis, { __fps: () => `${t.frames} frames in ${Math.round((performance.now() - t.from) / 1000)} s` });
+  });
+  if (TRIAL.noPack) await page.addInitScript(() => {
+    const real = WebGL2RenderingContext.prototype.getExtension as (this: WebGL2RenderingContext, name: string) => unknown;
+    WebGL2RenderingContext.prototype.getExtension = function (this: WebGL2RenderingContext, name: string) { return /bptc|astc/.test(name) ? null : real.call(this, name); } as typeof WebGL2RenderingContext.prototype.getExtension;
+  });
   page.setDefaultTimeout(process.env.CI ? 60_000 : 25_000);
   // From the moment the page goes to another address (a reload too) until the new one is in, all it says is the old
   // page's: Firefox reports each file the move stops as failed to load, and the game, still running, a shader that
@@ -188,7 +216,7 @@ async function play(run: Run) {
   if (args.browser === 'firefox') await page.addInitScript(logInWords);
   await page.addInitScript(pretend);
   await page.addInitScript((text) => { if (!localStorage.getItem('f-light.profile')) localStorage.setItem('f-light.profile', text); },
-    JSON.stringify({ ...defaultProfile(), updatedAt: 1, showWelcome: false, flight: run.flight }));
+    JSON.stringify({ ...defaultProfile(), updatedAt: 1, showWelcome: false, flight: run.flight, graphics: { ...defaultProfile().graphics, ...TRIAL.graphics } }));
   await withoutWorld(page, run.kind === 'tool' ? tools[toolOf(run).of]!.url : server.url);
   if (run.kind === 'tool' && toolOf(run).of === 'geodata') await geodataApi(page, tools.geodata!.url);
   try {
@@ -233,6 +261,7 @@ async function play(run: Run) {
     const at = /(?:screens|geodata|playthrough)\.ts:\d+/.exec((err as Error).stack ?? '')?.[0];
     note(run, `stuck${at ? ` at ${at}` : ''}: ${String(err).split('\n')[0]}: ${await words(page).catch(() => 'the page is gone')}`);
   } finally {
+    console.log(`fps  ${run.name}: ${await Promise.race([page.evaluate(() => (globalThis as unknown as { __fps: () => string }).__fps()).catch(() => '?'), new Promise((d) => { setTimeout(d, 5000, 'frozen'); })])}`);
     await page.close();
     console.log(`${[...problems.values()].some((names) => names.has(run.name)) ? 'FAIL' : 'ok  '} ${run.name.padEnd(28)} ${Math.round((Date.now() - started) / 1000)} s`);
   }
@@ -286,5 +315,6 @@ const annotation = (text: string) => text.replace(/%/g, '%25').replace(/\r/g, '%
 for (const [text, where] of flaky) {
   console.log(`${process.env.GITHUB_ACTIONS ? '::warning::' : ''}${annotation(`right the second time: ${[...where].join(', ')}: ${text}`)}`);
 }
+for (const [key, { ms, n }] of [...spent].sort((a, b) => b[1].ms - a[1].ms).slice(0, 40)) console.log(`line ${(ms / 1000).toFixed(1).padStart(6)} s ${String(n).padStart(4)} x ${key}`);
 console.log(problems.size ? `\n${problems.size} problems in ${runs.length} runs` : `Played ${runs.length} runs, nothing wrong`);
 process.exit(problems.size ? 1 : 0);

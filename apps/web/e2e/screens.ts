@@ -861,7 +861,7 @@ export async function secondThumb(page: Page, note: Note) {
   await touch('touchEnd', stick);
 }
 
-const OPENINGS = 20;
+const OPENINGS = (JSON.parse(process.env.TRIAL ?? '{}') as { openings?: number }).openings ?? 20;
 /** Counts every graphics context the page makes, and what the game's own (on the page, not the turntable's) holds. */
 export function countGraphics() {
   interface Held { gl: WebGL2RenderingContext; buffers: Set<object>; textures: Set<object> }
