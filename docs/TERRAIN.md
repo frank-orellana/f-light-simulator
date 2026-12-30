@@ -50,8 +50,7 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
   (3DEP, "Digital Elevation Model (DEM) 1 meter", public domain, credit as for the 10 m heights), found through its
   [index](https://tnmaccess.nationalmap.gov/api/v1/products) by itself, for any place; only the pieces that are needed are read, into the shared build cache. They count from a slope of
   19° on and wholly from 31°, worked out every second of arc and evened out between, and not where nobody measured: so no step shows where they
-  start or end. For a map's grids of 16 m and finer and
-  the photo's walls from z15 on (SIGHTS.md); the streamed ground, a sample every 60 m, stays by the 10 m ones. Covered: all of the Grand Canyon's
+  start or end. For a map's grids of 16 m and finer (SIGHTS.md); the streamed ground, a sample every 60 m, stays by the 10 m ones. Covered: all of the Grand Canyon's
   steep ground within 7 km of the middle; of Monument Valley's a third, as the lidar ends at the state line (37.0): the mesas in Utah, not the Mittens and Merrick Butte in Arizona.
   The whole files of these two places, with their addresses and SHA-256, are on Frank's PC (`data/usgs-1m/`).
 

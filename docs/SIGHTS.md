@@ -222,7 +222,7 @@ scenes `canyonRim`, `canyonFromAir`, `canyonRiver` and `canyonFlight` of `pnpm b
 
   Published: the [National Park Service](https://www.nps.gov/grca/planyourvisit/trail-distances.htm) for trailheads and ranch, Wikipedia for the tops. A top is the highest within 100 m.
 - **Photo:** NAIP of 2019, the only year without black shadows on the walls ("Choosing a photo's year"). A wall keeps the photo's
-  detail, and its ledges and clefts come from the 1 m heights ("Sheer walls smear"). Thin rock layers on an upright wall are in neither: it is fluted, not banded.
+  detail, and its shape comes from the 1 m heights ("Sheer walls smear"). Thin rock layers on an upright wall are in neither: it is fluted, not banded.
 - **Trees:** the land cover's, dense on the rim, cottonwoods at Boat Beach; none on slopes over 45°, a rule for every place (`steep.ts`), which took 10,697 of 94,270 off the walls;
   none on the strip in front of the start (`featureAreas.treeless`). **Water:** the USGS's river outline.
 - **Sun:** at eleven, near the hour of the photo.
@@ -346,8 +346,7 @@ and the shadow at its foot, up to 60 m out, but not a longer one, and where all 
 
 - **Sheer walls smear.** A photo from above has almost nothing of a wall: El Capitan's 900 m are a strip a few pixels wide.
   It hurts Yosemite, Zion, Verdon, Étretat, Moher and Milford Sound most. The photo tiles are lifted there
-  out of the shadow to the light of the ground round it, with their own detail but without the sky's blue, and, the steeper the more, shaded by what stands out and lies back in the heights, where those are 1 or 2 m
-  apart (`photoWalls.ts`): not yet looked at in any of these.
+  out of the shadow to the light of the ground round it, with their own detail but without the sky's blue (`photoWalls.ts`): not yet looked at in any of these.
 - **Falls, arches and overhangs** are in no height grid: Niagara, Arches and Étretat need models by hand.
 - **Pits:** the finest heights (zooms 14 and 15) have false holes, down to 32 km deep (Rio, Hong Kong, Cape Town, Iguazu,
   Halong, the Cliffs of Moher, Auyán-tepui, Boston's harbour). The builder fills them from zoom 13 (`elevation.ts`
