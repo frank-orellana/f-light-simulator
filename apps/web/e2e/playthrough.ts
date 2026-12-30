@@ -7,7 +7,7 @@
 //   pnpm playthrough lesson             the runs whose name has this: free, mission, race, lesson,
 //                                       screen (settings, controller setup, a flight that fails or waits, a flight recorded, a bug reported),
 //                                       tool (the track builder, the model editor and the Geodata tool), an id
-// Options: --browser firefox (the screens only: it draws the flights in software, too slowly);
+// Options: --browser firefox (the screens only, without VR: it draws the flights in software, too slowly);
 //   --part 2/3 (the second of three parts, for as many machines: parts.ts).
 // On CI a run whose page lost a file of the game is played once more; right the second time, it passes with a warning (playAgain).
 import { join } from 'node:path';
@@ -42,6 +42,8 @@ const LONGEST = process.env.CI ? 600_000 : 150_000;
 const MOST_STEPS = 40;
 interface Run { name: string; kind: 'free' | 'mission' | 'race' | 'lesson' | 'screen' | 'tool'; menu: RegExp; flight: Profile['flight'] }
 const SCREENS = { 'screen lost context': lostContext, 'screen lost context in VR': lostContextVr, 'screen menu again': menuAgainFlat, 'screen menu again in VR': menuAgainVr, 'screen VR question': vrQuestionStarting, 'screen VR question too late': vrQuestionLate, 'screen settings': settings, 'screen controller setup': setup, 'screen guided calibration': guided, 'screen power inputs': powerInputs, 'screen d-pad': dPad, 'screen second thumb': secondThumb, 'screen controls card': controlsCard, 'screen failed flight': failedFlight, 'screen silent server': silentServer, 'screen flight recording': flightRecording, 'screen bug report': bugReport, 'screen goggles': goggles, 'screen starts': starts };
+/** Not in Firefox: it has no VR on a computer nor a phone, and the second thumb's touches are Chromium's to send. */
+const CHROMIUM_ONLY = /\bVR\b|second thumb/;
 /** The tools' pages: whose server, where, and what is done there. */
 const TOOLS = {
   'tool track builder': { of: 'builder', at: '', play: trackBuilder },
@@ -57,7 +59,7 @@ const all: Run[] = [
   ...MISSIONS.map((m): Run => ({ name: `mission ${m.id}`, kind: 'mission', menu: /mission/i, flight: { aircraft: missionAircraft(m)[0]?.id ?? 'cadet', mode: 'mission', map: m.map, track: m.id } })),
   ...TRACKS.map((r): Run => ({ name: `race ${r.id}`, kind: 'race', menu: /against the clock/, flight: { aircraft: raceAircraft(r)[0]?.id ?? 'racer', mode: 'race', map: r.map, track: r.id } })),
   ...TUTORIALS.filter(isTutorialPlayable).map((l): Run => ({ name: `lesson ${l.id}`, kind: 'lesson', menu: /Guided lessons/, flight: { aircraft: defaultTutorialAircraft(l) ?? 'cadet', mode: 'training', map: defaultTutorialMap(l), tutorial: l.id, assist: l.assist } })),
-].filter((r) => (args.browser === 'chromium' || (r.kind === 'screen' && r.name !== 'screen second thumb')) // its touches are Chromium's to send
+].filter((r) => (args.browser === 'chromium' || (r.kind === 'screen' && !CHROMIUM_ONLY.test(r.name)))
   && (!positionals.length || positionals.some((words) => r.name.includes(words))));
 if (!all.length) throw new Error(`Nothing is called ${positionals.join(', ')}`);
 const runs = args.part === undefined ? all : partOf(all, args.part);
