@@ -682,7 +682,26 @@ the impostors start, at the distance on the left. Not built in yet.
   0.4 and 1.4 %. From 350 m up the dots of the crossfade are gone, as no billboard is in view. Stills only: how a tree turns to
   the viewer in motion is still to be judged by eye.
 - **The woods' cost is elsewhere**: the Satellite's trees take 4.8 ms on Low and 26.8 on Medium, and neither the number of near models nor
-  this distance explains it. The ground grows too (1.0 to 3.3 ms). Medium's antialiasing (4 samples a pixel) is the main suspect, to be measured alone.
+  this distance explains it. The ground grows too (1.0 to 3.3 ms). It is Medium's antialiasing: next section.
+
+### Antialiasing over the woods
+
+2026-12-30, two runs each, only the canvas's antialiasing (4 samples a pixel) switched (`&antialias=on` or `off`). Frames a second (60 is the cap),
+and in brackets ms a frame for the trees alone.
+
+| | Woods, on | off | In the woods, on | off | Chase, 40 m up, on | off | From high, on | off |
+|---|---|---|---|---|---|---|---|---|
+| Satellite Medium, `game-models` | 26 (26.7) | 60 (5.9) | 26 (28.3) | 60 (8.0) | 52 (3.4) | 60 (3.0) | 58 (5.2) | 60 (3.8) |
+| Satellite Medium, today's trees | 16 (53.8) | 41 (14.5) | 17 (51.5) | 51 (11.6) | | | | |
+| Satellite Low, `game-models` | 29 (23.4) | 60 (6.1) | 30 (23.1) | 60 (4.9) | 55 | 60 (1.7) | 60 (1.4) | 60 (1.4) |
+| kPad Medium, `game-models` | 45 (27.8) | 48 (25.0) | 49 (29.0) | 55 (22.8) | 55 (12.5) | 57 (11.3) | 57 (18.4) | 59 (16.5) |
+| kPad Low, `game-models` | 52 (23.3) | 53 (21.5) | 60 (21.2) | 60 (15.4) | 60 (4.5) | 60 (5.1) | 60 (8.2) | 60 (7.7) |
+
+- **On the Satellite (Intel HD 5500, Chrome on Linux) it is nearly all of the woods' cost**, whichever trees are drawn: 3.5 to 5 times the trees' time.
+  Without it Medium runs as fast as Low there. The kPad loses 2 to 6 frames a second on Medium.
+- Not our shader: alpha to coverage is off on a screen (`steadyTrees` is `vr`). Why this GPU pays so much was not looked into, nor
+  whether newer Intel ones do; the leaves, cut out and many deep, are where it shows.
+- Low has it off already. How Medium looks without it, and a cheaper smoothing after the picture is drawn (FXAA), are not tried.
 
 ### Distant trees that flicker
 

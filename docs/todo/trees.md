@@ -32,7 +32,9 @@ too, may change or be gone tomorrow. All other tree work is stopped ([DECISIONS.
       - **Where each takes over**: near models by count, not distance (32, 64, 128, 128 on Low to Ultra, those where the pilot looks first, within 500 m); billboards
         become impostors at 200, 500, 600 and 1,200 m, as today's trees do. On Medium 300 or 200 m
         is cheaper in chase and from high, and looks the same in stills; Frank to judge it in motion (PERFORMANCE.md, "Impostors sooner on Medium
-        and Low: tried"). Then: Medium's antialiasing alone, the main suspect for what the woods cost.
+        and Low: tried"). What the woods cost on the
+        Satellite is Medium's antialiasing, with any trees (26 frames a second with it, 60 without; PERFORMANCE.md, "Antialiasing over the woods"):
+        to try, FXAA in its place, and whether other Intel graphics pay as much.
       - **Views**: 6 sides and the crown from above at 256 px, then 8 x 8 views at 96 px. Fewer or smaller were not tried.
       - **What draws them**: Babylon in Chromium, about 25 s a set, no Blender.
       - **Autumn** is a tint over the same grey picture.
