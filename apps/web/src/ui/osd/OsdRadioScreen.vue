@@ -57,9 +57,9 @@ function drawOsd(now: number) {
 const CLEAR = 0.25, MOST = 0.95;
 const snow = computed(() => MOST * Math.max(0, Math.min(1, (status.reach - CLEAR) / (1 - CLEAR))));
 
-// Where it is. In its default place the screen grows as the aircraft goes away and is harder to see itself: slowly
-// at first and at the end, and gliding, also when the aircraft jumps back. Once the player has moved or sized it,
-// it keeps the size they left it at. at is what the renderer draws by: written here alone, so nobody reads the layout.
+// Where it is. The screen grows as the aircraft goes away and is harder to see itself: slowly at first and at the
+// end, and gliding, also when the aircraft jumps back; from the usual size, or from the one the player gave it, which
+// is saved as it would be with the aircraft near. at is what the renderer draws by: written here alone, so nobody reads the layout.
 const GROWN = 1.4, FROM = 60, OVER = 340, GLIDE_MS = 350, STICKS_MS = 1000;
 const at = { x: 0, y: 0, width: 0 };
 const root = ref<HTMLElement>();
@@ -76,7 +76,7 @@ function put(to: Readonly<typeof at>) {
   root.value!.style.transform = `translate(${at.x - at.width / 2}px, ${at.y - at.width * RADIO_SHAPE / 2}px) scale(${by})`;
 }
 /** To the player's place, or the default one. */
-const place = () => put(props.place?.scale ? placedRadio(props.place, area, usual, sticks) : defaultRadio(area, innerWidth, innerHeight, grown));
+const place = () => put(props.place?.scale ? placedRadio(props.place, area, usual * grown, sticks) : defaultRadio(area, innerWidth, innerHeight, grown));
 /** Every frame, reading no layout; the sticks, which come and go, once a second. */
 function settle(now: number) {
   const dt = Math.min(100, now - settledAt), to = wanted();
@@ -90,7 +90,7 @@ function settle(now: number) {
   }
   if (Math.abs(to - grown) < 0.001) return;
   grown += (to - grown) * (1 - Math.exp(-dt / GLIDE_MS));
-  if (!fingers.length && !sizing && !props.place?.scale) place();
+  if (!fingers.length && !sizing) place();
 }
 /** The window or the OSD's area changed: in portrait it ends above the sticks and below a lesson's card. */
 function measure() {
@@ -136,7 +136,7 @@ function move(e: PointerEvent) {
   f.x = e.clientX; f.y = e.clientY;
   if (!moved && fingers.length < 2 && Math.hypot(f.x - from[0].x, f.y - from[0].y) < TAP) return;
   moved = true;
-  put(keepIn(carried(start, from, fingers, usual), area, sticks));
+  put(keepIn(carried(start, from, fingers, usual * grown), area, sticks));
 }
 function up(e: PointerEvent) {
   if (!fingers.some((f) => f.id === e.pointerId)) return;
@@ -155,12 +155,12 @@ function up(e: PointerEvent) {
 }
 function save() {
   tappedAt = -Infinity;
-  emit('place', savedRadio(at, area, usual));
+  emit('place', savedRadio(at, area, usual * grown));
 }
 /** The wheel over it sizes it round the pointer; kept once it rests. */
 function wheel(e: WheelEvent) {
   const by = Math.exp(-e.deltaY * (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_LINE : 1) * WHEEL), point = { x: e.clientX, y: e.clientY };
-  put(keepIn(sized(at, by, point, point, usual), area, sticks));
+  put(keepIn(sized(at, by, point, point, usual * grown), area, sticks));
   regrip();
   clearTimeout(sizing);
   sizing = window.setTimeout(() => { sizing = 0; if (!fingers.length) save(); }, WHEEL_DONE_MS);

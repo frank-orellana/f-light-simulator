@@ -54,7 +54,8 @@ First, on the branch: `pnpm install` if the lockfile moved, then `pnpm check`.
 2. Pass: the radio screen shows the onboard camera; drag it, pinch or wheel over it, or resize
    the window, and the video, its text and its snow stay together; change Video quality (low, medium, high) and it stays sharp and live. Fail:
    a frozen, black or stretched video.
-3. Turn the radio screen off. Pass: no errors; `pnpm prof` in the ground view shows no
+3. Size the radio, then fly away: from 60 to 400 m it grows from your size, up to 1.4 times, and shrinks again on the way back.
+4. Turn the radio screen off. Pass: no errors; `pnpm prof` in the ground view shows no
    `getBoundingClientRect` each frame.
 
 ## 5. Fewer objects made each frame (`scene.ts`, `sun.ts`, `sceneryShade.ts`, `cabin.ts`)
