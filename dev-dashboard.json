@@ -614,6 +614,18 @@
       ],
       "examples": ["--backends gl", "--on T102664GB21394591939"]
     },
+    "map-previews": {
+      "summary": "Takes the pictures of the maps shown in the game's menu, each from its own view, without building or releasing a map.",
+      "details": "Opens the game at Ultra with the maps of the Geodata server (GEODATA_PORT: another than 8790). Saves apps/tools/geodata/previews/<slug>.webp and updates the maps in the app; the views are in views.json there. Requires Playwright Chromium.",
+      "category": "perf",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "[map ...]", "description": "Which maps; one without a view in views.json is shown from its start.", "default": "all in views.json", "example": "kbos" },
+        { "name": "--release <store>", "description": "Takes none: gives the players of a store (practice, or test, which is online) the pictures there are now.", "example": "--release practice" }
+      ],
+      "examples": ["kbos", "--release practice"]
+    },
     "shot": {
       "summary": "Captures clean PNG screenshots of the 3D game from any view, benchmark scene, or world coordinates (without menus).",
       "details": "Saves PNGs into apps/web/.perf. Requires Playwright Chromium. World coordinates are in meters (x = right/east, y = up/altitude, z = forward/north).",

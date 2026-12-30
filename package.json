@@ -31,6 +31,7 @@
     "workers": "node scripts/workers.ts",
     "bench": "node apps/web/e2e/bench.ts",
     "shot": "node apps/web/e2e/shot.ts",
+    "map-previews": "node apps/web/e2e/mapPreviews.ts",
     "lost-context": "node apps/web/e2e/lostContext.ts",
     "chrome-next": "node apps/web/e2e/chromeNext.ts",
     "storyboard": "node apps/web/e2e/storyboard.ts",
