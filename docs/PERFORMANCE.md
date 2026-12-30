@@ -609,6 +609,17 @@ alone. One run a row, and rows of the same code differed by up to 5 ms over the 
   6.04 to 6.30 inside a wood and, in the default game, 20.2 to 20.1 and 14.1 to 14.5: no change beyond the noise. In the pictures,
   0.4 % of the pixels of the overview differ by more than 24 of 255, and steps of 2 m change as much as before.
   Dropped: the normal from one view only (7.78 ms, no better than the trial's 7.66, and the light can jump), and one view for all (6.72 ms, trees switch view).
+- **With the slimmed oaks and pines** (684ed65e and the sets built on 2026-12-30), mean of four runs each, in turn, whole frame and trees alone:
+
+  | | Over the woods | Inside a wood |
+  |---|---:|---:|
+  | `game-models` | 60 fps, 18.9 ms, trees 8.0 | 60 fps, 15.6 ms, trees 6.4 |
+  | `library-models` | 60 fps, 19.9 ms, trees 8.7 | 60 fps, 12.5 ms, trees 3.8 |
+  | The default game | 40.5 fps, 31.4 ms, trees 19.0 | 55.1 fps, 24.7 ms, trees 13.9 |
+
+  Not run in turn with the fuller models, so what the slimming alone gives isn't proven.
+- **The default game is no slower for this work**: 0789e6cd (main) and 556b0faa (the trees' branch), two runs each: 34.8 and 36.9 against
+  38.9 and 36.2 fps over the woods, 60 and 60 against 59.7 and 60 in the overview, 54.4 and 55.8 against 55.8 and 54.3 in flight.
 - Near wood was 3.7 to 4.2 ms over the woods and is 0.4 at most: it was drawn first, then covered by leaves.
 - Tried and dropped, no gain that could be measured: lighter models for trees small on the screen (under 150 or 250 px), a
   shorter program for the wood, and the outer leaves of each tree first.

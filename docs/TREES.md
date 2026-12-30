@@ -232,9 +232,8 @@ trees were left out. The chase view has no such check, and WebGL 1 cannot have i
 | Layers of leaves | 14 | Leaf cards over one another, seen from the side: what fills the screen with pixels |
 | Pictures in a file | 4, of 512 px | Memory |
 
-Each tree's triangles and layers, level by level: `pnpm tree-set <set>` prints them. With the library as of 19cc0528, `library-models`'
-maple keeps to all of it (200 to 1,044 triangles, 7.3 layers at most); its oak and pines are over the layers on High and
-Ultra (18 to 20), the oak's Ultra over the triangles too, and its files hold 5 pictures.
+Each tree's triangles and layers, level by level: `pnpm tree-set <set>` prints them. On 2026-12-30 every tree of both
+sets keeps to all of it: `library-models` at most 1,596 triangles, 8.9 layers and 4 pictures, `game-models` 1,282, 9.0 and 3.
 
 **Known problems**, of the method: what is solid is still the kind's in core `trees.ts`, not the model's; the game's
 own set still draws trunks darker in its pictures than near, as they are lit as the crown is, and has the pale edges and
