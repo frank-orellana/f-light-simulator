@@ -339,6 +339,9 @@ function createMap(scene: Scene, { reach, size }: { reach: number; size: number 
   light.shadowFrustumSize = 2 * reach;
   light.shadowMinZ = 0;
   light.shadowMaxZ = 2 * (reach + HEIGHT);
+  // Not one of the scene's: Babylon's glTF loader has every material make room for as many lights as those,
+  // and so each shader made again once a model is in (docs/PERFORMANCE.md, Loading).
+  scene.removeLight(light);
   const generator = new SceneryShadow(size, light);
   generator.bias = 0.0001; // the rest is OFF's
   const map = generator.getShadowMap()!, engine = scene.getEngine() as Engine;
