@@ -105,7 +105,7 @@ const banner = computed(() => (props.asking ? '' : props.snapshot.phase === 'fai
 <style scoped>
 /* "Your controller": the big message, the scene change's fade. */
 .banner {
-  position: fixed; left: 50%; top: max(22vh, calc(env(safe-area-inset-top) + 112px)); /* below the card on a phone */ transform: translateX(-50%); z-index: 6;
+  position: fixed; left: 50%; top: max(22vh, calc(var(--card-bottom, 0px) + 8px)); /* below the card on a phone */ transform: translateX(-50%); z-index: 6;
   box-sizing: border-box; margin: 0; padding: 8px 16px; width: max-content; max-width: min(90vw, 26em); text-align: center; text-wrap: balance; pointer-events: none;
   /* App.vue's .hint, larger. */
   border-radius: 8px; background: #000a; color: #fff; font: 600 clamp(18px, 3.4vh, 30px)/1.3 system-ui, sans-serif;
