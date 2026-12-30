@@ -31,7 +31,8 @@ if (process.send) {
   const origin = point ? { lat: +point[1], lon: +point[2] } : placeLocation(where)?.origin ?? await findAirportByCode(where.toUpperCase(), db);
   if (!origin) throw new Error(`${where}: not a place here, nor an airport`);
   const all = worldBuildingTilesAround({ lat: origin.lat, lon: origin.lon, elevation: 0 }, 0, 0, +km * 1000, WORLD_BUILDING_ZOOM).filter((t) => cityOf(t));
-  const wanted = all.filter((t) => !keptWorldTile('city', join(PLACES_DIR, 'tiles', 'city', `${tileName(t)}.bin`)));
+  const there = await Promise.all(all.map((t) => keptWorldTile('city', join(PLACES_DIR, 'tiles', 'city', `${tileName(t)}.bin`))));
+  const wanted = all.filter((_, i) => !there[i]);
   console.log(`${all.length} city tiles within ${km} km, ${wanted.length} to make`);
   let failed = 0;
   await Promise.all(Array.from({ length: Math.min(LANES, wanted.length) }, () => new Promise<void>((done) => {

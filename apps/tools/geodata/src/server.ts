@@ -813,7 +813,7 @@ app.get('/places/tiles/:kind{terrain|imagery|trees|buildings|aeroways|streets|wa
   const f = path.resolve(PLACES_DIR, 'tiles', kind, String(z), String(x), `${y}.${ext}`);
   if (!f.startsWith(PLACES_DIR + path.sep)) return send(403, { error: 'forbidden' });
   const mime = MIME[`.${ext}`] || 'application/octet-stream';
-  const tile = keptWorldTile(kind, f)
+  const tile = await keptWorldTile(kind, f)
     ?? (process.env.GEODATA_ON_DEMAND_TILES === '0' ? null : await getOrBakeWorldTile(db, kind, { z, x, y }, PLACES_DIR));
   if (!tile) return send(404, { error: 'not found' });
   return new Response(tile as BodyInit, { headers: { 'Content-Type': mime, 'Cache-Control': 'public, max-age=600' } }); // they are remade while we work on them

@@ -53,7 +53,7 @@ function setup(t: TestContext) {
     assert.equal(JSON.parse(read(entry.path)!).version, entry.version);
     return [entry.version, read(entry.path.replace('place.json', 'a.bin'))];
   };
-  const release = (slug = 'testfield', to: ReleaseStore = store, sees = (_name: string) => true) => releaseToPlayers(to, slug, async ({ kind, name }) => (sees(name) ? keptWorldTile(kind, join(built, 'tiles', name)) : undefined) ?? null, root, built);
+  const release = (slug = 'testfield', to: ReleaseStore = store, sees = (_name: string) => true) => releaseToPlayers(to, slug, async ({ kind, name }) => (sees(name) ? await keptWorldTile(kind, join(built, 'tiles', name)) : undefined) ?? null, root, built);
   return { store, build, tile, read, packed, played, release, tiles: () => JSON.parse(read('index.json')!).tiles as string };
 }
 

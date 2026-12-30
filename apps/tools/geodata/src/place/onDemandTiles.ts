@@ -145,11 +145,11 @@ export function isValidDynamicTile(kind: DynamicTileKind, tile: TileKey): boolea
  * The tile in the cache; none for one of before (in another format, trees placed or a photo cleaned by other rules),
  * which is baked again (from OpenFreeMap's own cached tile). Trees from a place's own land cover are its builder's to make.
  */
-export function keptWorldTile(kind: DynamicTileKind, file: string): Buffer | undefined {
+export async function keptWorldTile(kind: DynamicTileKind, file: string): Promise<Buffer | undefined> {
   if (!existsSync(file)) return undefined;
   const bytes = readFileSync(file);
   const photo = () => { const [z = 0, x = 0, y = 0] = (/(\d+)[\\/](\d+)[\\/](\d+)\.jpg$/.exec(file) ?? []).slice(1).map(Number); return { z, x, y }; };
-  const old = (kind === 'imagery' && !isPhotoToday(bytes, photo())) || (kind === 'buildings' && !isWorldBuildings(bytes)) || (kind === 'city' && !isCityTile(bytes))
+  const old = (kind === 'imagery' && !await isPhotoToday(bytes, photo())) || (kind === 'buildings' && !isWorldBuildings(bytes)) || (kind === 'city' && !isCityTile(bytes))
     || (kind === 'water' && !isWorldWater(bytes)) || (kind === 'piers' && !isWorldPiers(bytes)) || (kind === 'streets' && !isStreetFile(bytes)) || (kind === 'aeroways' && !isWorldAeroways(bytes))
     || (kind === 'trees' && !isWorldTrees(bytes) && !isOwnWorldTrees(bytes));
   return old ? undefined : bytes;
@@ -185,7 +185,7 @@ export async function getOrBakeWorldTile(
   const ext = kind === 'imagery' ? 'jpg' : 'bin';
   const name = tileName(tile);
   const file = join(placesDir, 'tiles', kind, `${name}.${ext}`);
-  const kept = keptWorldTile(kind, file);
+  const kept = await keptWorldTile(kind, file);
   if (kept) return kept;
 
   const key = `${kind}/${name}`;
@@ -193,7 +193,7 @@ export async function getOrBakeWorldTile(
   if (pending) return pending;
 
   const task = limiters[kind].run(async () => {
-    const kept = keptWorldTile(kind, file);
+    const kept = await keptWorldTile(kind, file);
     if (kept) return kept;
     try {
       let out: Buffer | Uint8Array | undefined;

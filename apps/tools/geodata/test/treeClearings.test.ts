@@ -25,13 +25,13 @@ test('the server makes its own old tree tiles again, and leaves a place\'s', asy
   const { keptWorldTile } = await import('../src/place/onDemandTiles.ts');
   const { encodeWorldTrees } = await import('../src/place/simCore.ts');
   const file = join(cache, 'trees.bin');
-  const kept = (own: boolean, rules?: number) => {
+  const kept = async (own: boolean, rules?: number) => {
     const bytes = encodeWorldTrees([], own);
     if (rules !== undefined) bytes[5] = rules;
     writeFileSync(file, bytes);
-    return keptWorldTile('trees', file) !== undefined;
+    return await keptWorldTile('trees', file) !== undefined;
   };
-  assert.deepEqual([kept(false), kept(true), kept(false, 0), kept(true, 0)], [true, true, false, true]);
+  assert.deepEqual([await kept(false), await kept(true), await kept(false, 0), await kept(true, 0)], [true, true, false, true]);
 });
 
 test('streetsIn: a street over two tiles is whole and there once, a railway is none', () => {
@@ -56,9 +56,9 @@ test('the server keeps street tiles of today\'s format only', async () => {
   const { encodeStreetTile } = await import('../src/place/simCore.ts');
   const file = join(cache, 'streets.bin'), bytes = encodeStreetTile([]);
   writeFileSync(file, bytes);
-  assert.ok(keptWorldTile('streets', file));
+  assert.ok(await keptWorldTile('streets', file));
   bytes[4]++;
   writeFileSync(file, bytes);
-  assert.equal(keptWorldTile('streets', file), undefined);
+  assert.equal(await keptWorldTile('streets', file), undefined);
   assert.deepEqual([isValidDynamicTile('streets', tile), isValidDynamicTile('streets', { z: 13, x: 1, y: 1 })], [true, false]);
 });

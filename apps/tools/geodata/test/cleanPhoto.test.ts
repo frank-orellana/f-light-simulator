@@ -51,7 +51,7 @@ test('a river without the photo of our bridge, with that of the one we have no m
     }
     return rgb;
   };
-  const clean = photoCleaner({ bridges: async (t) => (here(t) ? [ours] : []), terrain: async () => terrain }, async (_z, x, y) => (here({ x, y }) ? photo() : undefined));
+  const clean = photoCleaner({ bridges: async (t) => (here(t) ? [ours] : []), terrain: async () => terrain }, async (_z, x, y) => (here({ x, y }) ? photo() : undefined), async () => {});
   const rgb = photo();
   await clean(rgb, home.z, home.x, home.y);
   const at = (x: number, y: number) => rgb[(Math.floor(y * 256) * 256 + Math.floor(x * 256)) * 3];

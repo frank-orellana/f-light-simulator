@@ -249,6 +249,9 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   than gone. OpenStreetMap says where water and bridges are; it changes pictures only, and stays out of the terrain
   and the city models. A place may take its water's outlines from it (`waterSource` in its settings), for a sharp shore
   round pools seen close by; they come in its own `water.json`, not in the terrain. Changing the rules: raise `WORLD_PHOTO_VERSION` (core `worldTiles.ts`), and old tiles are made again. One large thing's shadow (the Washington Monument's) is lifted by `photoShadows.ts`, which has a `VERSION` of its own: only the tiles it lies on are made again.
+  **Steep ground takes the colour of the rock round it** (2026-12-29, `photoWalls.ts`, with its own `VERSION` too): from above a cliff is a few pixels, often in shadow, and the game
+  stretches those over the whole of it. By the heights' steepness, from 41° on and wholly from 57°, for every place, in zooms 12 and up. In the tiles and not in the shader, where it cost the
+  phones up to a third of their frames.
 - **Water is level, by the ground's own heights** (2026-12-25). A mesh of the ground may stray metres from it where it is
   coarse; water in it, no more than 0.3 m (geodata `place/levelWater.ts`, for maps and streamed tiles alike).
   Elevation data has water dead level, so the heights themselves say where it is: not OpenStreetMap, which stays out
