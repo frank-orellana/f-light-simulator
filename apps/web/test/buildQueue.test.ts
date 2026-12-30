@@ -16,6 +16,22 @@ test('what stands on a tile is built again only where the ground has moved, and 
   assert.equal(footing.isLeft(finer, () => 9, 0.1, 9000), false, 'found where it was: known from now on');
 });
 
+test('every place asked for is looked at again, however many there are', () => {
+  const before = [chunk()], after = [chunk()], height = (x: number, z: number) => x + z;
+  for (const about of [undefined, 1, 300]) {
+    for (const moved of [0, 1, 150, 299]) {
+      const footing = new Footing(before, height, about);
+      for (let i = 0; i < 300; i++) assert.equal(footing.heightAt(i, 0.5), i + 0.5);
+      footing.isLeft(after, height, 0.1, 0);
+      assert.equal(footing.isLeft(after, (x, z) => height(x, z) + (x === moved ? 1 : 0), 0.1, 2000), true, `place ${moved}, room for ${about}`);
+    }
+    const still = new Footing(before, height, about);
+    for (let i = 0; i < 300; i++) still.heightAt(i, 0.5);
+    still.isLeft(after, height, 0.1, 0);
+    assert.equal(still.isLeft(after, height, 0.1, 2000), false);
+  }
+});
+
 /** Work of a few ms: longer than a frame's share. */
 const work = () => { const end = performance.now() + 3; while (performance.now() < end); };
 

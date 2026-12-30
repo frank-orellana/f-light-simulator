@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  decodeWorldTrees, encodeWorldTrees, WORLD_TREE_ZOOM, worldTreeTilesAround, type WorldTree,
+  decodeWorldTrees, encodeWorldTrees, WORLD_TREE_ZOOM, worldTree, WorldTreeTile, worldTreeTilesAround, type WorldTree,
 } from '../src/worldTrees.ts';
 import { tileOf, tileRect } from '../src/worldTiles.ts';
 import { treeShape } from '../src/trees.ts';
@@ -22,6 +22,19 @@ test('FLWT world trees round-trip encodes and decodes positions, heights and kin
     assert.ok(Math.abs(decoded[i].height - input[i].height) < 0.06);
     assert.equal(decoded[i].kind, input[i].kind);
   }
+});
+
+test('a tile read a tree at a time, into the same one, has the trees of its file', () => {
+  const input = Array.from({ length: 500 }, (_, i): WorldTree => ({ u: (i * 0.618) % 1, v: (i * 0.755) % 1, height: 2 + i % 40, kind: i % 6 })), file = encodeWorldTrees(input);
+  file[8 + 3 * 8 + 6] = 200; // a kind of a later version
+  // Not at the start of its buffer, as in a pack of tiles.
+  const packed = new Uint8Array(file.length + 5);
+  packed.set(file, 5);
+  const tile = new WorldTreeTile(packed.subarray(5)), all = decodeWorldTrees(file), one = worldTree();
+  assert.equal(tile.length, 500);
+  for (let i = 0; i < 500; i++) assert.deepEqual({ ...tile.read(i, one) }, all[i]);
+  assert.equal(all[3].kind, 0);
+  assert.throws(() => new WorldTreeTile(file.subarray(0, 21)), /truncated record/);
 });
 
 test('FLWT handles empty tree tiles and rejects bad headers', () => {
