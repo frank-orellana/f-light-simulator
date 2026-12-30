@@ -3,12 +3,13 @@
 //   pnpm world-terrain KGHG                    the place's worldReach (its recipe), or 10 km
 //   pnpm world-terrain 41.909,-70.729 10       around a point, radius in km
 //   pnpm world-terrain KGHG --out=D:/tiles/terrain --offline
+//   pnpm world-terrain --check [--fix]         the tiles in the output folder with false peaks or holes (--fix: bakes them again)
 // Default output: places/tiles/terrain (data/places, or F_LIGHT_PLACES).
 import { join } from 'node:path';
 import { PLACES_DIR } from './paths.ts';
 import { placeLocation } from './place/settings.ts';
 import { network } from './place/tiles.ts';
-import { bakeWorldTiles } from './place/worldTerrain.ts';
+import { bakeWorldTiles, checkWorldTiles } from './place/worldTerrain.ts';
 import { openIndex } from './db.ts';
 
 const args = process.argv.slice(2);
@@ -22,7 +23,7 @@ function locate(arg: string | undefined) {
   if (arg?.includes(',') && Number.isFinite(lat) && Number.isFinite(lon)) {
     return { name: `${lat},${lon}`, origin: { lat, lon, elevation: 0 }, reach: undefined };
   }
-  if (!arg) throw new Error('usage: world-terrain <ICAO | lat,lon> [radius km] [--out=dir] [--offline]');
+  if (!arg) throw new Error('usage: world-terrain <ICAO | lat,lon> [radius km] [--out=dir] [--offline], or --check [--fix]');
   const recipe = placeLocation(arg);
   const code = (recipe?.icao ?? arg).toUpperCase();
   const row = openIndex().prepare('SELECT lat, lon FROM airports WHERE icao = ? OR id = ? ORDER BY (icao = ?) DESC LIMIT 1')
@@ -34,5 +35,8 @@ function locate(arg: string | undefined) {
   return { name: recipe?.slug ?? code, origin, reach: recipe?.worldReach_m };
 }
 
-const { name, origin, reach } = locate(where);
-await bakeWorldTiles(name, origin, km ? Number(km) * 1000 : reach ?? 10000, out);
+if (args.includes('--check')) await checkWorldTiles(out, args.includes('--fix'));
+else {
+  const { name, origin, reach } = locate(where);
+  await bakeWorldTiles(name, origin, km ? Number(km) * 1000 : reach ?? 10000, out);
+}

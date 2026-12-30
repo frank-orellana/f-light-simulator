@@ -1,5 +1,6 @@
 // Heights above sea level from Terrain Tiles on AWS (Mapzen's terrarium PNGs, free, no key),
-// fetched once into the build cache (tiles.ts), the finest zooms' false holes filled. Where a country has measured its own ground better than
+// fetched once into the build cache (tiles.ts), the finest zooms' false holes filled and the coarse ones' false peaks
+// and holes taken off by finer ones. Where a country has measured its own ground better than
 // those tiles know it, the finer zooms take that instead: Switzerland (swissGround.ts), which has 30 m from
 // space there, with the roofs and the bridges in it, and the United States (usgsGround.ts), whose data there is old.
 // The players' devices never get these tiles.
@@ -75,8 +76,49 @@ export const terrarium = (z: number, x: number, y: number): Promise<Float32Array
   return data;
 };
 
-/** Height above sea level (m) at a Web Mercator pixel of zoom z, between the tiles' pixels. */
-export async function elevation(z: number, px: number, py: number) {
+/** The zooms with false peaks and holes, up to kilometres high, and the finer one without them that they are held to. */
+export const COARSE_ZOOMS = [9, 10, 11];
+const TRUE_ZOOM = 12;
+/** Heights past these are no ground, m: z11 has a block of 32,767 near Boston. */
+const DEEPEST = -500, HIGHEST = 9000;
+export const isGround = (h: number) => h >= DEEPEST && h <= HIGHEST;
+
+/** The lowest and the highest ground in each square of `by` pixels of a tile and in those around it; none: low over high. */
+export function groundRanges(heights: Float32Array, by: number) {
+  const n = TILE / by, low = new Float32Array(n * n).fill(Infinity), high = new Float32Array(n * n).fill(-Infinity);
+  heights.forEach((h, i) => {
+    if (!isGround(h)) return;
+    const u = Math.floor(i % TILE / by), v = Math.floor(i / TILE / by);
+    for (let y = Math.max(0, v - 1); y <= Math.min(n - 1, v + 1); y++) for (let x = Math.max(0, u - 1); x <= Math.min(n - 1, u + 1); x++) {
+      const k = y * n + x;
+      low[k] = Math.min(low[k], h);
+      high[k] = Math.max(high[k], h);
+    }
+  });
+  return { low, high };
+}
+
+const ranges = new Map<string, Promise<ReturnType<typeof groundRanges>>>();
+/** The lowest and highest ground, by the finer zoom, about a pixel of a coarse one. undefined: a zoom that is not checked, or no ground there. */
+export async function groundRange(z: number, x: number, y: number): Promise<{ low: number; high: number } | undefined> {
+  if (!COARSE_ZOOMS.includes(z)) return undefined;
+  // A pixel's own finer tile is enough, though its neighbours may lie in the next: that would be more to download.
+  const by = 2 ** (TRUE_ZOOM - z), n = TILE / by, tx = Math.floor(x / n) % 2 ** TRUE_ZOOM, ty = Math.floor(y / n), key = `${tx}/${ty}/${by}`;
+  let range = ranges.get(key);
+  if (!range) {
+    range = terrarium(TRUE_ZOOM, tx, ty).then((heights) => groundRanges(heights, by));
+    ranges.set(key, range);
+    if (ranges.size > 512) ranges.delete(ranges.keys().next().value!);
+  }
+  const { low, high } = await range, k = (y % n) * n + (x % n);
+  return low[k] <= high[k] ? { low: low[k], high: high[k] } : undefined;
+}
+
+/**
+ * Height above sea level (m) at a Web Mercator pixel of zoom z, between the tiles' pixels. A coarse zoom's stays
+ * within what a finer one has there, so no false peak is left and no real one lost; `checked` false: as it comes.
+ */
+export async function elevation(z: number, px: number, py: number, checked = true) {
   const n = TILE * 2 ** z;
   if (z >= OWN_ZOOM) {
     const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * py / n))) * 180 / Math.PI, lon = px / n * 360 - 180;
@@ -88,7 +130,8 @@ export async function elevation(z: number, px: number, py: number) {
   const at = async (x: number, y: number) => {
     x = ((x % n) + n) % n; // across the antimeridian
     const data = await terrarium(z, Math.floor(x / TILE), Math.floor(y / TILE));
-    return data[(y % TILE) * TILE + (x % TILE)];
+    const h = data[(y % TILE) * TILE + (x % TILE)], range = checked ? await groundRange(z, x, y) : undefined;
+    return range ? Math.min(range.high, Math.max(range.low, h)) : h;
   };
   const [a, b, c, d] = await Promise.all([at(x0, y0), at(x0 + 1, y0), at(x0, y0 + 1), at(x0 + 1, y0 + 1)]);
   return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;

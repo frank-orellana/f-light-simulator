@@ -7,13 +7,13 @@
 // rtin.ts). Tiles already written are skipped. Shared by every place: written to
 // <out>/z/x/y.bin (places/tiles/terrain by default), which the game reads as tiles/terrain/.
 // Moved here from the simulator's old tools/maps (see git history).
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { elevation } from './elevation.ts';
+import { COARSE_ZOOMS, elevation, groundRange } from './elevation.ts';
 import { levelSamples, waterLevel, waterWeights } from './levelWater.ts';
 import {
-  encodeTerrain, flattenToMesh, TILE_K, tileBounds, tileName, tileRect, tilesAround, WORLD_TILES,
-  type GeoPoint, type TileKey,
+  decodeTerrain, encodeTerrain, flattenToMesh, TILE_K, tileBounds, tileName, tileRect, tilesAround, WORLD_TILES,
+  type GeoPoint, type TerrainChunk, type TileKey,
 } from './simCore.ts';
 import { mercatorPixel } from './tiles.ts';
 
@@ -82,11 +82,15 @@ async function bake(tile: TileKey, tolerance: number) {
   return { chunk, triangles };
 }
 
-/** Bakes a single origin-independent world terrain tile (z/x/y -> FLTR .bin bytes). */
-export async function bakeSingleTerrainTile(tile: TileKey): Promise<Uint8Array> {
+/** A tile's width at its middle, m. */
+function tileWidth(tile: TileKey) {
   const { south, north } = tileBounds(tile);
   const midLat = ((south + north) / 2) * Math.PI / 180;
-  const width = Math.max(200, (40075017 * Math.cos(midLat)) / 2 ** tile.z);
+  return Math.max(200, (40075017 * Math.cos(midLat)) / 2 ** tile.z);
+}
+
+/** Bakes a single origin-independent world terrain tile (z/x/y -> FLTR .bin bytes). */
+export async function bakeSingleTerrainTile(tile: TileKey, width = tileWidth(tile)): Promise<Uint8Array> {
   const made = await bake(tile, (width / 2 ** TILE_K) * TOLERANCE);
   return encodeTerrain(1, width, [made.chunk]);
 }
@@ -116,4 +120,48 @@ export async function bakeWorldTiles(
   }
   console.log(`\n${name}: ${tiles.length} world tiles within ${radius / 1000} km, ${written} written, `
     + `${(bytes / 1e6).toFixed(2)} MB, ${triangles} triangles`);
+}
+
+/** A baked height this far over or under all the ground a finer zoom has there is false, m. */
+const FALSE_BY = 40;
+
+/** How far a coarse baked tile's heights stand over and under the finer zoom's ground at most, m. */
+export async function offGround(tile: TileKey, { size, heights }: TerrainChunk) {
+  const { west, east, south, north } = tileBounds(tile);
+  let over = 0, under = 0;
+  await Promise.all(Array.from(heights, async (h, n) => {
+    const i = n % size, j = (n - i) / size;
+    const [px, py] = mercatorPixel(south + (north - south) * j / (size - 1), west + (east - west) * i / (size - 1), tile.z);
+    const x = Math.floor(px - 0.5), y = Math.floor(py - 0.5); // the pixels it was read between, as elevation() does
+    const near = (await Promise.all([[0, 0], [1, 0], [0, 1], [1, 1]].map(([u, v]) => groundRange(tile.z, x + u, y + v)))).filter((r) => r !== undefined);
+    if (!near.length) return;
+    over = Math.max(over, h - Math.max(0, ...near.map((r) => r.high)));
+    under = Math.max(under, Math.max(0, Math.min(...near.map((r) => r.low))) - h);
+  }));
+  return { over, under };
+}
+
+/** Looks for false peaks and holes in the coarse tiles baked in a folder, and with `fix` bakes those that have any again. */
+export async function checkWorldTiles(dir: string, fix: boolean) {
+  let tiles = 0, bad = 0;
+  for (const z of COARSE_ZOOMS) {
+    const folder = join(dir, String(z));
+    if (!existsSync(folder)) continue;
+    for (const name of readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.bin'))) {
+      const [x, y] = name.replace('.bin', '').split(/[\\/]/).map(Number), tile = { z, x, y }, file = join(folder, name);
+      const read = (data: Uint8Array) => decodeTerrain(Uint8Array.from(data).buffer);
+      const old = read(readFileSync(file)), { over, under } = await offGround(tile, old.chunks[0]);
+      tiles++;
+      if (Math.max(over, under) <= FALSE_BY) continue;
+      bad++;
+      let line = `${tileName(tile)}: ${over.toFixed()} m over the ground, ${under.toFixed()} m under it`;
+      if (fix) {
+        const data = await bakeSingleTerrainTile(tile, old.chunk), now = await offGround(tile, read(data).chunks[0]);
+        writeFileSync(file, data);
+        line += `; baked again: ${now.over.toFixed()} and ${now.under.toFixed()} m`;
+      }
+      console.log(line);
+    }
+  }
+  console.log(`${dir}: ${tiles} coarse tiles, ${bad} with false heights${fix ? ', baked again' : ''}`);
 }

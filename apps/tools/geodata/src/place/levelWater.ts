@@ -2,7 +2,7 @@
 // river then climbed its banks: the Charles stood 2 m too high at the Longfellow Bridge. Elevation data has lakes,
 // rivers and the sea dead level, and no other ground is, so the heights themselves say where water is. Not the map
 // (OpenStreetMap): its data stays out of the terrain (docs/DECISIONS.md).
-import { elevation } from './elevation.ts';
+import { elevation, isGround } from './elevation.ts';
 import { mercatorPixel } from './tiles.ts';
 
 /** How far a mesh may stray from the water, m. */
@@ -49,9 +49,9 @@ export const waterWeights = (level: Uint8Array, tolerance: number) =>
 export async function waterLevel(lat: number, lon: number, zoom: number): Promise<number | undefined> {
   if (zoom >= FINE_ZOOM) return undefined;
   const fine = Math.min(FINE_ZOOM, zoom + FINER), [x, y] = mercatorPixel(lat, lon, fine);
-  const h = await Promise.all([[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => elevation(fine, x + i, y + j)));
+  const h = await Promise.all([[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => elevation(fine, x + i, y + j, false)));
   const sea = h.map((v) => Math.max(0, v));
-  return Math.max(...sea) - Math.min(...sea) <= LEVEL ? sea[0] : undefined;
+  return isGround(sea[0]) && Math.max(...sea) - Math.min(...sea) <= LEVEL ? sea[0] : undefined;
 }
 
 /** The water this near a bank this high may stray this much from its height, all m. */

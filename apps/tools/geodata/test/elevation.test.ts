@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fillHoles } from '../src/place/elevation.ts';
+import { fillHoles, groundRanges } from '../src/place/elevation.ts';
 import { TILE } from '../src/place/tiles.ts';
 
 const at = (x: number, y: number) => y * TILE + x;
@@ -21,4 +21,14 @@ test('fillHoles: real low ground stays: a cliff by a fjord, the sea floor, a val
   const heights = real.slice();
   fillHoles(heights, (x) => [400, 300, -20, -60][x % 4]);
   assert.deepEqual(heights, real);
+});
+
+test('groundRanges: the lowest and highest ground in a coarse pixel and those around it, no ground at 32 km', () => {
+  const heights = new Float32Array(TILE * TILE).fill(100), by = 4, n = TILE / by;
+  heights[at(41, 42)] = 900; // in the coarse pixel 10, 10
+  heights[at(80, 80)] = -20;
+  heights[at(120, 120)] = 32767;
+  const { low, high } = groundRanges(heights, by), k = (x: number, y: number) => y * n + x;
+  assert.deepEqual([high[k(10, 10)], high[k(9, 11)], high[k(12, 10)], low[k(20, 20)], low[k(22, 20)], high[k(30, 30)]], [900, 900, 100, -20, 100, 100]);
+  assert.ok(groundRanges(new Float32Array(TILE * TILE).fill(32767), by).low[0] === Infinity);
 });

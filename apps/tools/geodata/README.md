@@ -41,6 +41,7 @@ pnpm build-place plymouth          # a place by slug or airport code, from place
 pnpm build-place KPYM              # a new airport gets a settings file, all on Default
 pnpm build-place KGHG --offline    # only what is cached in data/cache/build
 pnpm world-terrain KGHG            # shared world terrain tiles around it
+pnpm world-terrain --check --fix   # finds baked tiles with false peaks or holes, and bakes those again
 pnpm scan-buildings logan          # an airport's buildings from a public laser scan: scans/logan.json -> logan.solids.json (in Git)
                                    # a scan that marks no buildings: "unmarked": true (place/unmarkedRoofs.ts); a whole city of one: place/scanCities.ts
 pnpm city-tiles KSFO               # the city tiles round a place beforehand, three at once: out of a scan each takes a minute or two

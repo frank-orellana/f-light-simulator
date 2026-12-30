@@ -124,6 +124,10 @@ the aircraft approaches, and some POIs ship with the app.
    (geodata) bakes every tile a camera within that radius may draw into
    `apps/web/public/tiles/terrain` (not in git; 216 tiles, about 5 MB, for the 10 km square round
    Marshfield): zoom 9 to 13 (a sample every 28 m), drawn to 12 km.
+   - *False peaks:* the source's zooms 9 to 11 have spikes and pits up to kilometres high that zoom 12 lacks, so each of
+     their pixels is kept within the zoom 12 ground there (geodata `place/elevation.ts`; a zoom 9 tile reads some 64
+     tiles of zoom 12, kept in the download cache). `pnpm world-terrain --check` (in `apps/tools/geodata`) lists the baked tiles that stand over 40 m
+     off that ground, `--check --fix` bakes just those again; `--out=dir` for another folder than `data/places/tiles/terrain`.
    - *Anywhere unbaked:* `WORLD_TILES.minZoom` stays `9`; `worldTerrain.ts` falls back to
      `COARSE_ZOOMS = [6, 3]`: it fetches the enclosing `z6` (server) or `z3` (bundled) chunk and
      imagery tile, makes a `z9` chunk with `sampleSubChunk()` and crops the coarse tile's UVs, so
