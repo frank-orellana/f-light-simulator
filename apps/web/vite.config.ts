@@ -237,7 +237,8 @@ export default defineConfig(({ command, mode }) => ({
       'import.meta.env.APP_UPDATES': JSON.stringify(appUpdates),
       'import.meta.env.APP_ADDRESSES': JSON.stringify(appAddresses),
       'import.meta.env.VITE_PLACES_BASE_URL': JSON.stringify(appStore),
-      ...devFeatureDefines(process.env.F_LIGHT_DEV_FEATURES),
+      // Never in the players' own, whatever the environment has.
+      ...devFeatureDefines(appChannel && process.env.F_LIGHT_DEV_FEATURES),
     }),
   },
   // Babylon is plain ES modules and loads its shaders by dynamic import. Pre-bundled, the

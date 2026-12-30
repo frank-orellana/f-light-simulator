@@ -10,3 +10,15 @@ test('a preview build has no developer features unless asked', () => {
   assert.deepEqual(Object.entries(one).filter(([, v]) => v === 'true').map(([k]) => k), ['import.meta.env.DEV_DRAFTS']);
   assert.throws(() => devFeaturesOf(['--draft']), /Unknown developer feature/);
 });
+
+test('the players\' app and the site have no developer feature, whatever the environment asks for; the test app has', async (t) => {
+  const before = { ...process.env };
+  t.after(() => { process.env = before; });
+  process.env.F_LIGHT_DEV_FEATURES = 'drafts';
+  for (const [channel, drafts] of [['', 'false'], ['test', 'true']]) {
+    process.env.F_LIGHT_APP_BUILD = channel;
+    const { default: config } = await import(`../vite.config.ts?${channel}`) as typeof import('../vite.config.ts');
+    for (const mode of ['android', 'offline']) assert.equal(config({ command: 'build', mode }).define?.['import.meta.env.DEV_DRAFTS'], drafts, `${mode} ${channel}`);
+    assert.equal(config({ command: 'build', mode: 'production' }).define?.['import.meta.env.DEV_DRAFTS'], undefined);
+  }
+});
