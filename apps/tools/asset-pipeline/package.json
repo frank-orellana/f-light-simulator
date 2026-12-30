@@ -10,7 +10,8 @@
     "models": "node models/build.ts",
     "trees": "node models/trees.ts",
     "ground": "node models/ground.ts",
-    "forest-trees": "node models/forestTrees.ts"
+    "forest-trees": "node models/forestTrees.ts",
+    "leaf-atlas": "node models/leafAtlas.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
