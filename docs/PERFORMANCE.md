@@ -428,10 +428,14 @@ Ultra and the Pavilion in Firefox: 5dd22866; the Pavilion in Edge and the Satell
 | Blackview, Low | 16.9 / 39.8 | 13.3 / 60.0 | 12.8 / 59.2 |
 | kPad, Low (1cedbabb) | 6.5 / 42.7-44.2 | 4.5 / 60 | |
 | Pavilion, Medium | 9.0 / 37.3 | 6.2 / 60 | |
-| Satellite, Medium | 15.0 / 13.8 | 10.0 / 31.9 | |
+| Satellite, Chromium, Low (7ccb0ef2) | 3.3 / 59.9 | 1.5 / 59.7 | 2.5 / 60 |
+| Satellite, Chromium, Medium (7ccb0ef2) | 6.9 / 15.9 | 3.8 / 34.5 | 4.9 / 37.9 |
+| Satellite, Chromium, High (7ccb0ef2) | 8.6 / 13.3 | 5.0 / 31.3 | 6.2 / 32.5 |
 | PC, CPU 4x slower, High | 14.8 / 54.8 | 12.3 / 58.7 | 14.2 / 54.8 |
 
 - The woods are the slow scene on nearly every device on Medium or High.
+- The Satellite's woods wait for the graphics card: 52 ms of pixels a frame on Medium, 64 on High. Its other scenes: 59-60 fps, but `sunBehind` 47 on Medium
+  and 46 on High, `overview` 46 on High (one run each).
 - Quest 3 browser window 1280×670 (cap 90), not VR, 2026-12-23 (099f4932): woods 89 / 90 / 76 / 52 on
   Low / Medium / High / Ultra, the RC view (`ground`) 90 / 90 / 90 / 38, the rest 90 (Ultra 41-90).
 - **Quest 3 in VR**, 72 Hz, both eyes in one pass: High at the runway 72 fps, script 5.6 ms, GPU 7.6 ms a frame;
