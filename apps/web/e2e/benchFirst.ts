@@ -17,9 +17,9 @@ const MENU_MS = 10_000, FLIGHT_MS = 30_000;
 const FRAME = 1000 / 60;
 
 export interface FirstOptions {
-  browser: string; preset: string; map: string; aircraft: string; /** Chromium's; Firefox fills the screen. */ size: { width: number; height: number }; why: boolean;
+  browser: string; preset: string; map: string; aircraft: string; /** Chromium's; Firefox fills the screen. */ size: { width: number; height: number }; why: boolean; /** Not warm after it. */ coldOnly: boolean;
 }
-interface Part { longest: number; /** When the longest began, ms after it showed. */ at: number; over17: number; over33: number; over50: number; lost: number }
+interface Part { longest: number; /** When the longest began, ms after it showed. */ at: number; over17: number; over25: number; over33: number; over50: number; lost: number }
 /** turns: ms after it showed until the menu's aircraft turns, and turning: from then on. */
 export interface FirstTimes { shown: number; menu: Part; turns: number; turning: Part; playable: number; flight: Part }
 /** What the page keeps: each frame's time, when things showed, and what each frame's WebGL calls took. */
@@ -88,7 +88,7 @@ function between(frames: number[], from: number, ms: number) {
 function part(frames: number[], from: number, ms: number): Part {
   const list = between(frames, from, ms).map((f) => f.ms), over = (limit: number) => list.filter((f) => f > limit).length;
   // A little over: a frame on time is measured up to a millisecond late.
-  return { longest: Math.max(0, ...list), at: (between(frames, from, ms).find((f) => f.ms === Math.max(...list))?.at ?? from) - from, over17: over(FRAME + 2), over33: over(2 * FRAME + 2), over50: over(3 * FRAME + 2), lost: list.reduce((sum, f) => sum + Math.max(0, f - FRAME - 1), 0) };
+  return { longest: Math.max(0, ...list), at: (between(frames, from, ms).find((f) => f.ms === Math.max(...list))?.at ?? from) - from, over17: over(FRAME + 2), over25: over(25), over33: over(2 * FRAME + 2), over50: over(3 * FRAME + 2), lost: list.reduce((sum, f) => sum + Math.max(0, f - FRAME - 1), 0) };
 }
 
 /** When the aircraft begins to turn for good: from then on it is drawn in every frame, for half a second at least. */
@@ -165,11 +165,11 @@ async function visit(page: Page, url: string, options: FirstOptions) {
 }
 
 /** Opens the game cold and then warm in one new browser profile. */
-export async function measureFirst(url: string, options: FirstOptions): Promise<Record<'cold' | 'warm', FirstTimes>> {
+export async function measureFirst(url: string, options: FirstOptions): Promise<Record<string, FirstTimes>> {
   const folder = mkdtempSync(join(tmpdir(), 'f-light-first-'));
-  const out = {} as Record<'cold' | 'warm', FirstTimes>;
+  const out: Record<string, FirstTimes> = {};
   try {
-    for (const state of ['cold', 'warm'] as const) {
+    for (const state of options.coldOnly ? ['cold'] : ['cold', 'warm']) {
       const gecko = join(folder, `${state}.gecko.json`), context = await open(join(folder, 'profile'), options, gecko);
       let samples: Sample[] = [], seen: Awaited<ReturnType<typeof visit>>;
       try {
@@ -190,11 +190,11 @@ export async function measureFirst(url: string, options: FirstOptions): Promise<
         console.log(`  ${options.browser}: ${seen.gpu}`);
         console.log(`  window ${inner.join('x')} at ${at.join(',')}${options.browser === 'firefox' ? ` on a screen of ${screen[0]}x${screen[1]}` : ''}, scale ${scale}; the flight drawn ${drawn.join('x')}`);
       }
-      if (!options.why) continue;
-      if (options.browser === 'firefox') samples = geckoSamples(JSON.parse(readFileSync(gecko, 'utf8')), url, seen.origin);
+      if (options.why && options.browser === 'firefox') samples = geckoSamples(JSON.parse(readFileSync(gecko, 'utf8')), url, seen.origin);
       const kept = join(perf, 'first', `${options.browser}-${options.map}-${options.preset}-${state}`);
       mkdirSync(join(perf, 'first'), { recursive: true });
       writeFileSync(`${kept}.json`, JSON.stringify({ ...seen, samples }));
+      if (!options.why) continue;
       for (const [name, from, ms] of [['menu', marks.shown, MENU_MS], ['flight', marks.playable, FLIGHT_MS]] as const) {
         console.log(`\n${state}, ${name}: the longest frames (ms after it showed)`);
         console.log(explain(between(frames, from, ms), from, samples, calls));
@@ -207,8 +207,8 @@ export async function measureFirst(url: string, options: FirstOptions): Promise<
   return out;
 }
 
-const COLUMNS = ['longest', 'at s', '>17 ms', '>33 ms', '>50 ms', 'lost ms'];
-const cells = (p: Part) => [String(Math.round(p.longest)), (p.at / 1000).toFixed(1), ...[p.over17, p.over33, p.over50, p.lost].map((v) => String(Math.round(v)))];
+const COLUMNS = ['longest', 'at s', '>17 ms', '>25 ms', '>33 ms', '>50 ms', 'lost ms'];
+const cells = (p: Part) => [String(Math.round(p.longest)), (p.at / 1000).toFixed(1), ...[p.over17, p.over25, p.over33, p.over50, p.lost].map((v) => String(Math.round(v)))];
 export function showFirst(seen: Record<string, FirstTimes>) {
   console.log(line(['menu, first 10 s', 'shown s', ...COLUMNS]));
   for (const [name, r] of Object.entries(seen)) console.log(line([name, (r.shown / 1000).toFixed(2), ...cells(r.menu)]));
