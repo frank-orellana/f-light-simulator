@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Street } from '@f-light/core/streetFile';
-import { groundUnder, layRibbons, streetTiles, type GroundPart, type Stretch } from '../src/render/streetRibbons.ts';
+import { groundUnder, layRibbons, streetTiles, type GroundPart, type Ribbons, type Stretch } from '../src/render/streetRibbons.ts';
 
 const street = (points: [number, number][], more: Partial<Street> = {}): Street => ({ kind: 'minor', width_m: 8, points, ...more });
 const nowhere = () => false;
@@ -20,7 +20,7 @@ function ground(height: (x: number, z: number) => number, cell: number): GroundP
 const lay = (tiles: Map<string, Stretch[]>, part: GroundPart, lift = 0) =>
   [...tiles].map(([key, list]) => layRibbons(list, 0, 0, groundUnder([part], ...key.split(',').map(Number) as [number, number], 125), lift));
 /** The area of its triangles from above, m2: negative for one that faces down. */
-function areas({ positions: p, indices }: { positions: number[]; indices: number[] }) {
+function areas({ positions: p, indices }: Ribbons) {
   return Array.from({ length: indices.length / 3 }, (_, t) => {
     const [a, b, c] = [0, 1, 2].map((k) => 3 * indices[3 * t + k]);
     return ((p[b] - p[a]) * (p[c + 2] - p[a + 2]) - (p[b + 2] - p[a + 2]) * (p[c] - p[a])) / 2;
@@ -34,7 +34,7 @@ test('a straight street on flat ground faces up, whole and at its height', () =>
   const { positions, normals } = ribbons, all = areas(ribbons);
   assert.ok(all.every((area) => area > 0)); // counter-clockwise from above: Babylon draws no other side
   assert.ok(Math.abs(all.reduce((a, b) => a + b) - 8 * 40) < 1e-6);
-  for (let i = 0; i < positions.length; i += 3) assert.ok(Math.abs(positions[i + 1] - 3.02) < 1e-9 && normals[i + 1] > 0.999);
+  for (let i = 0; i < positions.length; i += 3) assert.ok(Math.abs(positions[i + 1] - 3.02) < 1e-6 && normals[i + 1] > 0.999);
 });
 
 test('a street lies on the ground as drawn: on the triangles, not on what they stand for', () => {
@@ -68,4 +68,13 @@ test('a line that turns straight back or repeats a point is drawn without gaps i
     for (const n of ribbons.positions) assert.ok(Number.isFinite(n));
     assert.ok(areas(ribbons).every((area) => area >= 0));
   }
+});
+
+test('each square\'s ribbons are its own, however large the one laid before or after', () => {
+  const height = (x: number, z: number) => Math.sin(x / 9) + Math.cos(z / 7), fine = ground(height, 2), coarse = ground(height, 50);
+  const small = streetTiles([street([[20, 5], [37, 60]])], 125, nowhere), large = streetTiles([street([[-190, -20], [190, 40]], { width_m: 60 })], 125, nowhere);
+  const [first] = lay(small, coarse), kept = structuredClone(first);
+  assert.ok(Math.max(...lay(large, fine).map(({ indices }) => indices.length)) > 3 * 4096); // past the room there is at first
+  assert.deepEqual(first, kept);
+  assert.deepEqual(lay(small, coarse)[0], kept);
 });
