@@ -50,9 +50,12 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [P] Phase 6: in-world WebXR board (`render/xrPanels.ts`): the step, the cue, the result
         and its choices, Restart step and Skip, the achievement over the result; untried on a headset.
         - [ ] After Frank's first try of "How to fly" in VR (2026-12-27; flat and VR unless it says otherwise):
-          - [ ] The same for every lesson: each moment shows and asks only what it teaches. Done for "How to fly" and
-                the four RC airplane lessons (docs/TRAINING.md, "Taxi, landing and the rest"); the other 15
-                after Frank has tried these.
+          - [ ] Left from the other 15 lessons (2026-12-29):
+            - [ ] Fly them by hand with a gamepad, a real radio, touch and in VR; so far they were played by tests and with keys.
+            - [ ] Phone on its side (844×390): the rotor and stall warning lies over the top of the radio's screen.
+            - [ ] Keys, helicopter: holding W climbs quickly once the held aircraft is handed over.
+            - [ ] The radio covers low rings in the RC helicopter lessons; the panel hides rings below the nose in the real
+                  helicopter's cockpit steps.
           - [ ] *(ideas, each needs more than a lesson)* Still steps for the swashplate and the blades' pitch: parts to
                 model and to move, as nothing drawn moves with them today (`parts.collective` is there). For the
                 drone's four rotor speeds: a state for each rotor, and a way to draw it.
