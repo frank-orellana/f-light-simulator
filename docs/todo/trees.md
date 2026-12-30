@@ -72,11 +72,13 @@ Stopped on 2026-12-29 and taken off this list (in git before that day): the Blen
       - [ ] Measure that drawing, up to 500 m, on the devices: the numbers in PERFORMANCE.md are from before it.
       - [ ] VR and panning the camera: they still have the nearest trees in view.
       - [ ] A tree's near models by what they cost (`NEAREST`, `render/vegetation.ts`, is a fixed count by preset): few of a heavy tree, more of a light one.
-      - [ ] A set of any number of trees, not five kinds: each with the species it stands for and its share, chosen in
+      - [ ] A set of any number of trees, not five kinds (Frank, 2026-12-30: several models of one type are "ideal"; first work out
+        the pictures' memory and the extra draws for each model added): each with the species it stands for and its share, chosen in
         core so that physics and drawing agree (the choice is now in core `trees.ts` and again in `render/worldTrees.ts`).
       - [ ] The pictures made when the editor saves a tree: one file a tree, and a hash of the model to know which are old.
       - [ ] If chosen: make it the game's only set, and delete what it replaces and the `tree_set` switch.
       - [ ] Check that what is solid matches its shapes.
+- [ ] Measure 32 near trees on Low and 64 on Medium with a tree set (Frank asked for these, 2026-12-30): kPad, Blackview, Satellite.
 - [ ] Distant trees still sparkle a little in VR with "Steady distant trees" on, though much better than before
       (Frank, Quest 3, 2026-12-25). For when the trees are improved; causes and what was done: PERFORMANCE.md,
       "Distant trees that flicker".
