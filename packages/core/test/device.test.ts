@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formFactorFor, isHeadsetUserAgent, isIosUserAgent, presetFor } from '../src/device.ts';
+import { formFactorFor, isHeadsetUserAgent, isIosUserAgent, memoryRoomFor, presetFor } from '../src/device.ts';
 
 const QUEST = 'Mozilla/5.0 (X11; Linux x86_64; Quest 3) AppleWebKit/537.36 (KHTML, like Gecko) OculusBrowser/40.1.0 Chrome/140.0.0.0 VR Safari/537.36';
 const PICO = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) PicoBrowser/3.3.22 Chrome/105.0.5195.68 VR Safari/537.36';
@@ -21,6 +21,13 @@ test('iPhones and iPods are iOS; an iPad saying Macintosh only with a touch scre
   assert.equal(isIosUserAgent(MAC, 5), true);
   assert.equal(isIosUserAgent(MAC, 0), false);
   assert.equal(isIosUserAgent(CHROME_WIN, 10), false);
+});
+
+test('room to keep things: by the memory told, else by the kind of device', () => {
+  const pc = { headset: false, touch: false }, phone = { headset: false, touch: true }, headset = { headset: true, touch: false };
+  assert.deepEqual([2, 4, 8, 16, 32].map((memory) => memoryRoomFor({ ...pc, memory })), ['little', 'little', 'some', 'plenty', 'plenty']);
+  assert.equal(memoryRoomFor({ ...phone, memory: 8 }), 'some');
+  assert.deepEqual([pc, phone, headset].map(memoryRoomFor), ['some', 'little', 'little']);
 });
 
 test('the first preset: headsets by chip, computers by cores and memory', () => {

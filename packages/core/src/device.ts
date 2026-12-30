@@ -51,6 +51,15 @@ export function presetFor(device: DeviceHints): GraphicsPreset {
   return memory === undefined && isWeakMobileGpu(device.gpu) ? 'low' : 'medium';
 }
 
+/** How much memory there is to keep things in that may be wanted again. */
+export type MemoryRoom = 'little' | 'some' | 'plenty';
+/**
+ * From the memory the browser tells (GB): up to 4 little, up to 8 some. One that does not tell (Firefox, Safari): little on
+ * a phone, tablet or headset, whose system closes a page that takes too much, some on a computer.
+ */
+export const memoryRoomFor = ({ headset, touch, memory }: DeviceHints): MemoryRoom =>
+  memory === undefined ? (headset || touch ? 'little' : 'some') : memory <= 4 ? 'little' : memory <= 8 ? 'some' : 'plenty';
+
 export type FormFactor = 'xr' | 'desktop' | 'tablet' | 'phone';
 
 /** The layout: a touch screen's short side (CSS pixels, the same either way up) tells a tablet from a phone. */
