@@ -264,9 +264,9 @@ over them.
   | `mapleTree` | 199 | 433 | 708 | 1044 |
   | `tallMaple` | 208 | 477 | 771 | 1119 |
   | `birchTree` | 175 | 374 | 606 | 906 |
-  | `birchClump` | 197 | 447 | 744 | 1080 |
+  | `birchClump` | 173 | 415 | 696 | 984 |
   | `lombardyPoplar` | 198 | 446 | 743 | 1097 |
-  | `weepingWillow` | 181 | 444 | 725 | 1013 |
+  | `weepingWillow` | 414 | 1393 | 2229 | 3327 |
   | `spreadingOak` | 207 | 470 | 758 | 1094 |
   | `cedarTree` | 249 | 609 | 838 | 1282 |
   | `forestBush` | 175 | 375 | 522 | 834 |
