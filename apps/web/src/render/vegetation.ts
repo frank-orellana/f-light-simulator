@@ -177,26 +177,36 @@ export interface TreeImpostors {
   impostorNormal: Texture;
 }
 
-async function treesInfo(folder: string): Promise<TreesInfo> {
-  const file = `${folder}/trees.json`, answer = await fetch(file);
-  if (!answer.ok) throw new Error(`no trees: ${file} is missing (docs/TREES.md, "Tree sets")`);
-  const info = await answer.json() as TreesInfo;
-  if (!info.species) throw new Error(`no trees: ${file} does not say which kinds each species is; build the set again with pnpm tree-set`);
-  return info;
+const treesInfos = new Map<string, Promise<Pick<Trees, 'info' | 'forest'>>>();
+/** A set's trees.json: read once, for the map's own trees and the streamed forests alike. */
+function treesInfo(folder: string) {
+  const file = `${folder}/trees.json`;
+  let reading = treesInfos.get(file);
+  if (!reading) {
+    reading = (async () => {
+      const answer = await fetch(file);
+      if (!answer.ok) throw new Error(`no trees: ${file} is missing (docs/TREES.md, "Tree sets")`);
+      const info = await answer.json() as TreesInfo;
+      if (!info.species) throw new Error(`no trees: ${file} does not say which kinds each species is; build the set again with pnpm tree-set`);
+      return { info, forest: forestOf(info.kinds, info.heights, info.species) };
+    })();
+    treesInfos.set(file, reading);
+    reading.catch(() => treesInfos.delete(file)); // the next map asks again
+  }
+  return reading;
 }
-const forestIn = ({ kinds, heights, species }: TreesInfo) => forestOf(kinds, heights, species);
 
 /** Loads only the impostor atlas and metadata for distant world trees (owned by the caller). */
 export async function loadTreeImpostors(scene: Scene): Promise<TreeImpostors> {
   const folder = treeFolder();
-  const info = await treesInfo(folder);
+  const told = await treesInfo(folder);
   const picture = (file: string) => {
     const t = new Texture(`${folder}/${file}`, scene);
     t.hasAlpha = true;
     t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE;
     return t;
   };
-  return { info, forest: forestIn(info), impostor: picture('impostor.png'), impostorNormal: picture('impostor-normal.png') };
+  return { ...told, impostor: picture('impostor.png'), impostorNormal: picture('impostor-normal.png') };
 }
 
 /** A loaded mesh's geometry in the game's axes. */
@@ -255,7 +265,7 @@ function treeGeometry(info: TreesInfo, container: AssetContainer) {
 /** Load only the levels the planter draws. The tree viewer uses all levels. */
 export async function loadTrees(scene: Scene, scenery: SceneryDetail = 'high'): Promise<Trees> {
   const { near, core, nearest } = levelsOf(scenery), folder = treeFolder();
-  const [info, container] = await Promise.all([
+  const [{ info, forest }, container] = await Promise.all([
     treesInfo(folder),
     near ? LoadAssetContainerAsync(`${folder}/trees.glb`, scene) : undefined,
   ]);
@@ -274,7 +284,7 @@ export async function loadTrees(scene: Scene, scenery: SceneryDetail = 'high'): 
     textures = { sprigs, bark: new Texture(`${folder}/bark.jpg`, scene), barkNormal: new Texture(`${folder}/bark-normal.jpg`, scene) };
   }
   return {
-    info, forest: forestIn(info), ...geometry, near: textures, models,
+    info, forest, ...geometry, near: textures, models,
     billboards: picture('billboards.png'),
     crowns: core ? picture('crowns.png') : undefined,
     impostor: picture('impostor.png'),
