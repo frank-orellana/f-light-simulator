@@ -219,11 +219,21 @@ function byCell<T>(extent: number, shapes: readonly T[], points: (shape: T) => L
   return (x: number, y: number): readonly T[] => grid.get(cellOf(y) * CELLS + cellOf(x)) ?? [];
 }
 
-/** Even-odd over the rings, so a courtyard is outside its building. */
-function inside(rings: Rings, x: number, y: number) {
-  let odd = false;
-  for (const ring of rings) if (inRing(ring, x, y)) odd = !odd;
-  return odd;
+/**
+ * Whether a point is in any of the shapes: even-odd over a shape's rings, so a courtyard is outside its building.
+ * Each ring lies in the cells by itself: one shape can be all the buildings of a town, thousands of rings.
+ */
+function inAny(extent: number, shapes: readonly Rings[]) {
+  const rings = byCell(extent, shapes.flatMap((shape) => shape.map((ring) => ({ shape, ring }))), (r) => r.ring, () => 0);
+  return (x: number, y: number) => {
+    let last: Rings | undefined, odd = false;
+    for (const { shape, ring } of rings(x, y)) { // a shape's rings one after another
+      if (shape !== last && odd) return true;
+      last = shape;
+      if (inRing(ring, x, y)) odd = !odd;
+    }
+    return odd;
+  };
 }
 
 /** How far a point is from a line, squared. */
@@ -241,10 +251,10 @@ function distance2(line: Line, x: number, y: number) {
 
 /** Whether no tree may stand at a point, in the tile's vector-tile units. */
 export function treeBlocker(c: TreeClearings): (x: number, y: number) => boolean {
-  const buildings = byCell(c.extent, c.buildings, (b) => b.flat(), () => 0);
+  const buildings = inAny(c.extent, c.buildings);
   const roads = byCell(c.extent, c.roads, (r) => r.line, (r) => r.half);
-  const green = byCell(c.extent, c.green, (g) => g.flat(), () => 0);
-  const water = byCell(c.extent, c.water, (w) => w.flat(), () => 0);
+  const green = inAny(c.extent, c.green);
+  const water = inAny(c.extent, c.water);
   return (x, y) => {
     let beside = false;
     for (const { line, half, paved } of roads(x, y)) {
@@ -252,6 +262,6 @@ export function treeBlocker(c: TreeClearings): (x: number, y: number) => boolean
       if (d2 <= paved * paved) return true;
       beside ||= d2 <= half * half;
     }
-    return (beside && !green(x, y).some((g) => inside(g, x, y))) || buildings(x, y).some((b) => inside(b, x, y)) || water(x, y).some((w) => inside(w, x, y));
+    return (beside && !green(x, y)) || buildings(x, y) || water(x, y);
   };
 }
