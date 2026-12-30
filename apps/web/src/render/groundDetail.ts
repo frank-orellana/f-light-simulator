@@ -45,7 +45,12 @@ vec3 detailedPhoto(vec3 colour, vec2 at, float amount) {
   vec3 near = groundPattern(at, 2.6, 0.0);
   vec3 broad = groundPattern(at, 13.0, 0.0); // clods and tufts: what is left of it from the chase view
   float close = mix(mix(near.g, near.r, grass), near.b * 0.6, grey);
-  return colour * (1.0 + (close * 0.8 + (broad.g * 0.55 + broad.r * 0.25) * (1.0 - grey)) * amount);
+  vec3 light = vec3(close * 0.8 + (broad.g * 0.55 + broad.r * 0.25) * (1.0 - grey));
+  // Green grass differs in hue too: its light blades are straw, its shade is a deep green, and patches of it are drier.
+  // Its mean is nothing in each colour, so from afar a lawn is as green as its photo.
+  float green = smoothstep(0.0, 0.05, colour.g - colour.r) * (1.0 - grey);
+  vec3 blades = (near.r * 1.05 + broad.r * 0.4) * vec3(1.12, 1.0, 1.04) + broad.g * vec3(0.48, 0.36, 0.44);
+  return colour * (1.0 + mix(light, blades, green) * amount);
 }
 `;
 
