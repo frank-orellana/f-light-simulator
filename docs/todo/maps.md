@@ -115,15 +115,13 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       models are in; measure each with the `performance` reports.
 
 - [ ] Grand Canyon (SIGHTS.md, "The Grand Canyon"), before it is published:
-      - [ ] Measure on devices, the kPad above all: 587,000 triangles at the start on Medium.
-      - [ ] Fewer triangles in rough ground: a chunk is drawn at one fineness from every distance, and its spacing goes by the place's packaged areas, though the heights are 10 m apart.
+      - [ ] Fewer triangles round packaged sharp photos: the ground there is 4 m apart, though the heights are 10 m apart (geodata `terrain.ts`).
       - [ ] Take the 2019 photos from the USGS (free) or AWS (an account, likely cents) instead of Planetary Computer, whose terms leave publishing open: Frank decides (SIGHTS.md, "Choosing a photo's year").
 - [ ] Monument Valley (SIGHTS.md, "Monument Valley"), before it is published:
-      - [ ] Measure on devices.
       - [ ] Its photos (Utah 2011, Arizona 2017) from the USGS or AWS, as for the Grand Canyon.
 - [ ] Streets have no surface (OpenStreetMap's `surface`): dirt roads, such as Monument Valley's drive, are drawn as asphalt on Medium and up.
 - [ ] The haze round RC flying (`render/boundary.ts`) stands on the origin's height: where the ground is lower it floats, with a hard lower edge. Let it reach down to the lowest ground along it.
-- [ ] Steep walls: every preset but Ultra draws them black and streaked, for drawing them right cost the S21 14-30 % of its fps on High at the canyon (PERFORMANCE.md, Ground detail). Next: the wall's colour worked into the photo tiles when a place is built, so it costs nothing to draw and every preset gets it, and only the pattern is left to the shader. Also, on the rest the photo's black shadow on the slope at a wall's foot stays (West Mitten), and rock has no layers or cracks of its own.
+- [ ] Steep walls, what is left: the photo's black shadow on the slope at a wall's foot stays (West Mitten), as the tiles' builder paints steep ground only (geodata `photoWalls.ts`); and rock has no layers or cracks of its own.
 - [ ] Distant mountains with a flat top (the Grand Canyon's North Rim) fade from below until a hairline floats (`render/farMountains.ts`).
 
 ## Ground close up

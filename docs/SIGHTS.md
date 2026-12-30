@@ -221,13 +221,13 @@ scenes `canyonRim`, `canyonFromAir`, `canyonRiver` and `canyonFlight` of `pnpm b
 
   Published: the [National Park Service](https://www.nps.gov/grca/planyourvisit/trail-distances.htm) for trailheads and ranch, Wikipedia for the tops. A top is the highest within 100 m.
 - **Photo:** NAIP of 2019, the only year without black shadows on the walls ("Choosing a photo's year"). It is at its best from the air and at the river; a near wall is
-  plain rock in the photo's colours, without its layers; on Low and Medium the photo runs down it in streaks.
+  plain rock in the photo's colours, without its layers.
 - **Trees:** the land cover's, dense on the rim, cottonwoods at Boat Beach; none on slopes over 45°, a rule for every place (`steep.ts`), which took 10,697 of 94,270 off the walls;
   none on the strip in front of the start (`featureAreas.treeless`). **Water:** the USGS's river outline.
 - **Sun:** at eleven, near the hour of the photo.
-- **Cost:** 2.9 MB packaged, 25 files. Ground of 720,000 triangles (the Mall: 246,000): rough ground cannot be simplified. Keep packaged photos of zoom 17 and more small in such a place, as each gets
+- **Cost:** 4.8 MB packaged, 25 files. Ground of 850,000 triangles (the Mall: 246,000): rough ground cannot be simplified. Keep packaged photos of zoom 17 and more small in such a place, as each gets
   ground 4 m apart and a ring of 8 m: with four of up to 1.2 km it was 1,459,000 triangles and 12 MB and looked the same, the heights being 10 m apart. The wider sharp photos are streamed.
-  On the game's readout at the start: 587,000 triangles in 86 draws on Medium, 549,000 in 52 on Low (Lake Tahoe, Medium: 330,000 in 114). Not yet measured on devices.
+  Drawn from the rim, the river and in flight: 562,000, 407,000 and 431,000 triangles on Medium. The kPad does 47, 60 and 51 fps on Medium, the S21 Ultra 100, 102 and 87 on High.
 - **Not included:** the airport, KGCN, is 15 km south of the middle, outside the square: it would be a map of its own, or this one moved off the river.
 
 ## Monument Valley
@@ -262,15 +262,15 @@ Built 2026-12-29, not published: `pnpm build-place monument-valley`, settings in
 - **Trees:** the land cover's 7,373, scattered junipers. **Water:** none; the USGS outline's one pond, dry in the photo, is taken out (`sceneryFixes`).
 - **Roads:** the valley's drive is a dirt road, drawn as asphalt on Medium and up: our streets have no surface (todo/maps.md).
 - **Sun:** at three in the afternoon, from behind the start's right shoulder.
-- **Cost:** 2.1 MB packaged, 21 files; ground of 287,000 triangles, flat desert being simplified well. On the game's readout at the start: 138,000 triangles in 60 draws on Medium, 131,000 in 33
-  on Low, a quarter of the canyon's. Not yet measured on devices.
+- **Cost:** 2.5 MB packaged, 21 files; ground of 304,000 triangles, flat desert being simplified well. Drawn from the start: 130,000 triangles in 46 draws on Medium,
+  a quarter of the canyon's. The kPad does 57-60 fps on Medium, the S21 Ultra 116-120 on High.
 - **Not included:** Goulding's airstrip, [UT25](https://airnav.com/airport/UT25) (4,000 ft of asphalt), 2.3 km outside the square to the west. To have it, move the square 3 km west, which loses
   Spearhead and the eastern edge, and build its runway.
 
 ## Choosing a photo's year
 
 Our national source for the US (`us-naip`, the USGS basemap) shows one flight, whichever is newest there. In steep country the hour of that flight
-decides everything: on Ultra the game lightens a wall in shadow from the ground round it (`wallColour` in `groundMaterial.ts`),
+decides everything: the tiles' builder lightens a wall in shadow from the ground round it (geodata `place/photoWalls.ts`),
 but not the shadow on the slopes below, and where all is dark for 200 m the wall is too. So look at the years before building, at the place's darkest wall.
 
 - **Where:** Microsoft's [Planetary Computer](https://planetarycomputer.microsoft.com/dataset/naip) serves each NAIP year as map tiles, free and without a key.
@@ -317,8 +317,8 @@ but not the shadow on the slopes below, and where all is dark for 200 m the wall
   | Tre Cime | 2820 | 2999 | 179 m cut off: no towers left |
 
 - **Sheer walls smear.** A photo from above has almost nothing of a wall: El Capitan's 900 m are a strip a few pixels wide.
-  It hurts Yosemite, Zion, Verdon, Étretat, Moher and Milford Sound most. The ground's shader draws a wall as plain rock,
-  in the colour of the ground round it (PERFORMANCE.md, Ground detail; on Ultra): not yet looked at in any of these.
+  It hurts Yosemite, Zion, Verdon, Étretat, Moher and Milford Sound most. The photo tiles are painted there as plain rock,
+  in the colour of the ground round it (`photoWalls.ts`): not yet looked at in any of these.
 - **Falls, arches and overhangs** are in no height grid: Niagara, Arches and Étretat need models by hand.
 - **Pits:** the finest heights (zooms 14 and 15) have false holes, down to 32 km deep (Rio, Hong Kong, Cape Town, Iguazu,
   Halong, the Cliffs of Moher, Auyán-tepui, Boston's harbour). The builder fills them from zoom 13 (`elevation.ts`
