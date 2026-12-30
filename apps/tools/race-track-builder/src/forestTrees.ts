@@ -28,7 +28,7 @@ const EVERGREEN: Turns = { spring: [1.35, 1.3, 1], autumn: [1, 0.96, 0.92], wint
 const TURNS: Readonly<Record<string, Turns>> = {
   mapleTree: BROADLEAF.maple, tallMaple: BROADLEAF.maple,
   birchTree: BROADLEAF.birch, birchClump: BROADLEAF.birch,
-  lombardyPoplar: BROADLEAF.birch, weepingWillow: BROADLEAF.birch,
+  lombardyPoplar: BROADLEAF.birch,
   cedarTree: EVERGREEN, whitePine: EVERGREEN, tallWhitePine: EVERGREEN,
 };
 
