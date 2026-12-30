@@ -478,6 +478,9 @@ and the two pines, 2026-12-29), polish and optimize it without changing the file
     transparent `discard` fragment work). Measure each quadrant's tight opaque bounding box (`alpha >= 32`,
     `+2 px` pad, clamped inside its quadrant) and write those four UV boxes into the foliage part's `crops`. List
     the texture's source in `surfaces/README.md`.
+  - `pnpm --filter asset-pipeline broadleaf-atlas` rebuilds `leafClumps.png`, `oakSpray.png`, and the neutral
+    `256 × 256` `oakBark.jpg` from the CC0 sources in `models/textures/` (via `leafAtlas.ts`), keeping the leaves
+    bright and neutral-tinted so species greens and autumn colours stay vivid.
   - `pnpm --filter asset-pipeline leaf-atlas OUT.png A.png B.png C.png D.png` does the specks, borders, colour under the
     clear pixels and packing, and prints the `crops`; with one picture it cleans that one in its place.
   - Conifers share `coniferNeedles.png` (four branches of needles, near white): give each its colour in the material.
@@ -513,7 +516,8 @@ and the two pines, 2026-12-29), polish and optimize it without changing the file
   radius above the foot's flare and goes up into the crown. A trunk that forks low gets a solid, unseen `tube` for each leader.
 - **Budgets and check:** target **`low <= 220` tris** (core test allows `500`) and **`ultra <= 1,200–1,500`**
   (`spreadingOak`: **`207` low / `470` medium / `758` high / `1,094` ultra**). `foliage.ts` handles
-  non-orthogonal card jitter, balanced center offsets, cycled `crops`, in-plane roll, and folded ultra cards
+  non-orthogonal card jitter, balanced center offsets, cycled `crops`, in-plane roll, folded ultra cards, and
+  volumetric crown ambient occlusion (`COLOR_0`, cooler/dimmer deep inside and warm-bright on the sunlit crest)
   automatically across all four levels. Check all four LODs (`low`, `medium`, `high`, `ultra`) from `corner`,
   `front`, `top`, and `bottom` in the editor, then run `pnpm check`.
   *(To bump an existing texture cleanly while the editor is open, use a new filename; delete the old one once saved.)*

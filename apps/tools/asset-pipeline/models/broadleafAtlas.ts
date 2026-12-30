@@ -298,7 +298,7 @@ async function buildBark(outFile: string): Promise<void> {
     out[i * 3 + 1] = Math.round(Math.max(0, Math.min(255, val * (1 - keep) + (g / lum) * val * keep)));
     out[i * 3 + 2] = Math.round(Math.max(0, Math.min(255, val * (1 - keep) + (b / lum) * val * keep)));
   }
-  await sharp(out, { raw: { width: w, height: h, channels: 3 } }).sharpen(0.9).jpeg({ quality: 76, mozjpeg: true }).toFile(outFile);
+  await sharp(out, { raw: { width: w, height: h, channels: 3 } }).sharpen({ sigma: 0.9 }).jpeg({ quality: 76, mozjpeg: true }).toFile(outFile);
 }
 
 const outDir = process.argv[2] ?? join(import.meta.dirname, 'surfaces');

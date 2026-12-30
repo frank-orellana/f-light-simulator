@@ -72,6 +72,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Rebuild the props' models from their model files | `pnpm models --files` (no Blender; the model editor does it when it saves) |
 | Put our trees in the model library as outside pieces, over the ones there (don't: TREES.md) | `pnpm --filter asset-pipeline forest-trees [id ...]` (TREES.md, "In the model library") |
 | Clean a leaf picture (specks, border, colour under the clear pixels), or pack four into one, and print the `crops` | `pnpm --filter asset-pipeline leaf-atlas OUT.png IN.png` or `OUT.png A.png B.png C.png D.png` (MODELS.md, "Polishing a forest tree") |
+| Rebuild the broadleaf leaf pictures (`leafClumps.png`, `oakSpray.png`) and neutral `256 × 256` `oakBark.jpg`, and print the `crops` | `pnpm --filter asset-pipeline broadleaf-atlas [OUT_DIR]`; then the `crops` into each tree and rebuild it (MODELS.md, "Polishing a forest tree") |
 | Redraw the conifers' needle branches (`coniferNeedles.png`), and print the `crops` | `pnpm --filter asset-pipeline needle-atlas [OUT.png]`; then the `crops` into each conifer and rebuild it (MODELS.md, "Polishing a forest tree") |
 | Build a real place, terrain or world tiles | `pnpm --filter geodata build-place <ICAO>` and others (TERRAIN.md) |
 | Count the trees on streets and buildings, and what the places weigh | `pnpm --filter geodata measure-trees` (or `pnpm measure-trees`), `[slug ...] [--reach=km]` |
