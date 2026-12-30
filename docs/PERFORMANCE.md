@@ -101,7 +101,7 @@ Babylon's version. It needs a computer with a GPU and Playwright's Chromium
 |---|---|
 | `pnpm bench` | Builds the game, runs the scenes on Low, Medium and High, checks them against the baseline and fails if one got worse |
 | `pnpm bench --save` | Keeps these numbers as the baseline (`apps/web/e2e/bench-baseline.json`, in git). Say why in the commit |
-| `pnpm bench --against main~3` | Builds that commit too, runs both in turns and compares times and pictures (High unless `--preset`) |
+| `pnpm bench --against main~3` | Builds that commit too, runs both in turns (4 runs of each, each build first every second time) and compares times and pictures (High unless `--preset`) |
 | `pnpm bench --on SERIAL` | Measures on a phone, a tablet or a Quest on USB, untouched (On a phone or a headset); a laptop's name: at the station (below) |
 | `pnpm bench --serve` | Serves the build on the LAN, for a device that is not on USB, to measure or to play with bug reports (below) |
 | `pnpm bench --results` | Shows what each device measured last, in any copy of the repo, and the stutters noted while playing |
@@ -307,7 +307,7 @@ Navigating between builds in a reused tab can leave a blank canvas: use a fresh 
   and triangles.
 
 How to compare on a device:
-- **From the same temperature:** `--against` always runs the older build first, so the newer one gets a warmer phone. On the S21 Ultra that
+- **From the same temperature:** `--against` with `--on` always runs the older build first, so the newer one gets a warmer phone. On the S21 Ultra that
   alone cost 6 of 88 fps (Logan, High, started at 29.5 C and at about 33). Before believing a small loss, run each build by itself once
   `adb -s SERIAL shell dumpsys battery` says the same `temperature` (tenths of a degree),
   or run the pair a second time the other way round (the newer build checked out, `--against` the older; then the older, `--against` the newer)

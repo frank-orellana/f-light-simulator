@@ -25,7 +25,7 @@
 //                                 --note "no normal map", with any run or --serve, is shown there
 //   pnpm bench --servers          the benchmark servers running now, and the commit each serves
 // Options: --preset low,medium,high (all; with --against: high), --aircraft tourer,
-// --throttle 4 (the CPU slowed this many times, nearer to a phone), --runs 3 (--against: of each),
+// --throttle 4 (the CPU slowed this many times, nearer to a phone), --runs 3 (--against: 4 of each, in turns first and second),
 // --map kbos, ksfo, national-mall, grand-canyon, monument-valley or lszh (downtown Boston, San Francisco, Washington's Mall, the Grand Canyon, Monument Valley, Zurich and the Alps, the scenery from the geodata server on this computer),
 // --only flight,ground (scenes), --season summer (or autumn: a lower sun, longer shadows),
 // --tree-set library-models (another set of trees: docs/TREES.md; also with --on), --tree-near 0 (how many of its
@@ -63,7 +63,7 @@ const { values: args } = parseArgs({
     preset: { type: 'string' }, aircraft: { type: 'string', default: 'tourer' }, only: { type: 'string' }, season: { type: 'string', default: 'summer' },
     size: { type: 'string', default: '1600x900' }, software: { type: 'boolean' }, device: { type: 'string' }, map: { type: 'string' }, details: { type: 'boolean' },
     app: { type: 'boolean' }, 'tree-set': { type: 'string' }, 'tree-near': { type: 'string' },
-    throttle: { type: 'string', default: '4' }, runs: { type: 'string', default: '3' },
+    throttle: { type: 'string', default: '4' }, runs: { type: 'string' },
   },
 });
 
@@ -274,15 +274,25 @@ function saveBaseline(reports: Reports) {
   console.log(`\nSaved ${baselineFile}`);
 }
 
-/** Both builds in turns, so the computer's own ups and downs fall on both. */
+/** How often each build is measured: an even number for two, so each is as often first as second. */
+const runs = Number(args.runs ?? (args.against ? 4 : 3));
+/** The builds in the order of this run: the other way round every second time. */
+const inTurn = <T>(builds: readonly T[], run: number) => (run % 2 ? [...builds].reverse() : builds);
+/** The median; of an even number of runs, halfway between the middle two. */
+const middle = (values: number[]) => {
+  const sorted = [...values].sort((a, b) => a - b), half = sorted.length / 2;
+  return Math.round((sorted[Math.ceil(half) - 1] + sorted[Math.floor(half)]) * 50) / 100;
+};
+
+/** Both builds in turns, so the computer's own ups and downs fall on both; and in turns first, as whichever runs second measures slower. */
 async function compare(browser: Browser, before: string, after: string, presets: string[]) {
-  const runs = Number(args.runs), shots = { before: join(perf, 'shots', 'before'), after: join(perf, 'shots', 'after') };
+  const shots = { before: join(perf, 'shots', 'before'), after: join(perf, 'shots', 'after') };
   rmSync(join(perf, 'shots'), { recursive: true, force: true });
   const page = await browser.newPage();
   for (const preset of presets) {
     const seen: Record<'before' | 'after', BenchReport[]> = { before: [], after: [] };
     for (let i = 0; i < runs; i++) {
-      for (const [side, url] of [['before', before], ['after', after]] as const) {
+      for (const [side, url] of inTurn([['before', before], ['after', after]] as const, i)) {
         console.log(`${preset}: run ${i + 1} of ${runs}, ${side}`);
         seen[side].push(await measure(browser, url, preset, i ? undefined : shots[side]));
       }
@@ -297,7 +307,7 @@ async function compare(browser: Browser, before: string, after: string, presets:
       ] as [string, (r: BenchResult) => number][]) {
         const a = seen.before.map((r) => of(r.scenes[name])), b = seen.after.map((r) => of(r.scenes[name]));
         const apart = Math.min(...a) > Math.max(...b) || Math.min(...b) > Math.max(...a);
-        cells.push(`${label} ${median(a)} → ${median(b)}${apart ? '*' : ''}`);
+        cells.push(`${label} ${middle(a)} → ${middle(b)}${apart ? '*' : ''}`);
       }
       const file = `${preset}-${name}.png`;
       const differs = await difference(page, join(shots.before, file), join(shots.after, file));
@@ -312,15 +322,15 @@ async function menu(browser: Browser, urls: Record<string, string>, presets: str
   const [width, height] = args.size!.split('x').map(Number);
   for (const preset of presets) {
     const seen: Record<string, MenuTimes[]> = {};
-    for (let i = 0; i < Number(args.runs); i++) {
-      for (const [side, url] of Object.entries(urls)) {
+    for (let i = 0; i < runs; i++) {
+      for (const [side, url] of inTurn(Object.entries(urls), i)) {
         (seen[side] ??= []).push(await measureMenu(browser, url, { preset, throttle: Number(args.throttle), size: { width, height } }));
       }
     }
-    console.log(`\n${preset}, CPU ${args.throttle}× slower: median of ${args.runs} runs, s`);
+    console.log(`\n${preset}, CPU ${args.throttle}× slower: median of ${runs} runs, s`);
     console.log(line(['', 'preview', 'next one', 'to flying', 'its model', 'held', 'longest']));
-    for (const [side, runs] of Object.entries(seen)) {
-      console.log(line([side, ...(['preview', 'next', 'fly', 'model', 'held', 'longest'] as const).map((key) => (median(runs.map((r) => r[key])) / 1000).toFixed(2))]));
+    for (const [side, times] of Object.entries(seen)) {
+      console.log(line([side, ...(['preview', 'next', 'fly', 'model', 'held', 'longest'] as const).map((key) => (middle(times.map((r) => r[key])) / 1000).toFixed(2))]));
     }
   }
 }
