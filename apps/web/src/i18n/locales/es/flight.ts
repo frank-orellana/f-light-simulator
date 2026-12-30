@@ -268,7 +268,7 @@ export const flight: typeof enFlight = {
       doloresPark: 'Dolores Park',
       treasureIsland: 'Treasure Island',
       goldenGateBridge: 'Puente Golden Gate, en medio de la calzada', alcatraz: 'Alcatraz, patio de armas', overGoldenGate: 'En el aire, frente al Golden Gate',
-      overRim: 'En el aire, sobre el borde sur', hopiPoint: 'Hopi Point', boatBeach: 'Boat Beach, junto al río Colorado', plateauPoint: 'Plateau Point',
+      overRim: 'En el aire, sobre el borde sur', shoshoneTrail: 'Junto al sendero de Shoshone Point', boatBeach: 'Boat Beach, junto al río Colorado', plateauPoint: 'Plateau Point',
       overValley: 'En el aire, sobre Monument Valley', visitorCentre: 'Centro de visitantes, frente a los Mittens', johnFordPoint: "John Ford's Point",
       overLakeMead: 'En el aire, sobre el lago Mead', lakeMead: 'En el lago Mead', damCarPark: 'Aparcamiento sobre la presa, lado de Arizona', powerhouseRoof: 'Techo de la central, al pie de la presa',
       overPotomac: 'En el aire, sobre el Potomac',

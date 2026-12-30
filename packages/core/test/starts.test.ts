@@ -125,7 +125,7 @@ test('at the Grand Canyon a full-size airplane starts flying over the rim, all e
   assert.deepEqual(startPoints(canyon, 'airplane').map((p) => p.id), ['overRim']);
   assert.ok(usualStart(canyon, 'airplane')?.spawn?.agl);
   for (const kind of ['helicopter', 'rcAirplane', 'rcHelicopter', 'drone'] as const) {
-    assert.deepEqual(startPoints(canyon, kind).map((p) => p.id), ['hopiPoint', 'boatBeach', 'plateauPoint'], kind);
+    assert.deepEqual(startPoints(canyon, kind).map((p) => p.id), ['shoshoneTrail', 'boatBeach', 'plateauPoint'], kind);
   }
   assert.deepEqual(startPoints(canyon, 'seaplane'), []); // rapids, not water to take off from
 });

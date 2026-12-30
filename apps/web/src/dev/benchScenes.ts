@@ -74,7 +74,7 @@ const NATIONAL_MALL: Record<string, Scene> = {
 };
 /** With ?map=grand-canyon: from the South Rim's start, from the airplane's, by the river, and out over the rim. */
 const GRAND_CANYON: Record<string, Scene> = {
-  canyonRim: { eye: [-5033.2, -249.3, -1625.3], look: [-5181, -300, -1369] },
+  canyonRim: { eye: [2256.2, -178.8, -3674], look: [2398, -200, -3533] },
   canyonFromAir: { eye: [1300, -82, -4300], look: [1700, -682, 0] },
   canyonRiver: { eye: [900, -1628, 1340], look: [300, -1603, 1150] },
   canyonFlight: { from: [1300, -4300], to: [1900, -1000], up: 100, frames: 900 },

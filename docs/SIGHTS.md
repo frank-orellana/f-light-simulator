@@ -199,13 +199,13 @@ scenes `canyonRim`, `canyonFromAir`, `canyonRiver` and `canyonFlight` of `pnpm b
 
 - **Area:** 14.3 km square, its middle on the Tonto platform between rim and river (36.088, -112.100), so that all of it is worth flying over: the South Rim from
   Hopi Point to Yaki Point, both rim trails, Plateau Point, the river from both sides of Phantom Ranch, and O'Neill Butte, Zoroaster, Cheops and Isis.
-- **Start:** Hopi Point, on the tarmac of its loop's west side, looking north-west down the canyon and its river. It is level for 4 m, then falls away over the rim: the RC trainer
-  is in the air after 6 m at full throttle, 9 m at half (then 5 m lower than it stood). A parked airplane, small or full-size, settles in a shallow dip there and stays: under 1 m in 3 minutes, in the trainer
-  mode and in acro. That is rare on the rim, and a metre or two decides it: airplanes have no parking brake, so on 1° they creep until the slope takes them. Found by calculation over the 1 m heights, with the flight model standing for 3 minutes at
-  each spot: it stays, room to take off, no trees, and the ground in front hiding as little of the canyon as possible. The finer ground and the trees' square follow the pilot, so after moving a start build with
+- **Start:** on the rim north-west of Shoshone Point, 9 m from its trail (OpenStreetMap; the spot itself has no name: 36.05489, -112.07492), looking north-east along the canyon and its temples.
+  The ground hides nothing lower than 21° below the pilot's eye and 14° below the camera behind the airplane. It is level for 4 m, then falls away: the RC trainer
+  is in the air after 4 m at full throttle (1 m lower than it stood), 8 m at half (6 m lower). A parked RC airplane stays: it moves 0.2 m in 3 minutes in the trainer mode, 0.6 m in acro.
+  That is rare on the rim, and a metre or two decides it: airplanes have no parking brake, so on 1° they creep until the slope takes them. Found by calculation over the finest ground, with the flight model standing for 3 minutes at
+  each spot: it stays, room to take off, no trees, and the ground in front hiding as little of the canyon as possible; the best of four viewpoints were then compared in pictures. The finer ground and the trees' square follow the pilot, so after moving a start build with
   `--only=ground,terrain,features`, and check it again on the new ground. A start decides the first view: from eyes 1.7 m up, ten metres further back the flat ground hides
-  all the depth, as it did at Yaki and Mather Point (compared from the behind-the-plane camera and the pilot's eye). Other starts: Boat Beach on the river, Plateau Point 390 m above it, and
-  in the air over the rim for full-size airplanes (no runway).
+  all the depth. Other starts: Boat Beach on the river, Plateau Point 390 m above it, and in the air over the rim for full-size airplanes (no runway).
 - **The origin's height is 2,400 m,** not the ground's at the origin (about 1,000): the distant mountains are looked for, and fade, from the origin's height, so
   from down there the North Rim hung in the air as an upside-down strip (TERRAIN.md, "Distant mountains"). Built with 2,218 m, the rim's, it is too low over it and is not drawn. The game's height readout still starts at 0.
 - **Heights** (US 10 m grid; the 1 m heights moved the tops by 3 ft or less), ours against published ones; no false pits:
@@ -223,12 +223,12 @@ scenes `canyonRim`, `canyonFromAir`, `canyonRiver` and `canyonFlight` of `pnpm b
   Published: the [National Park Service](https://www.nps.gov/grca/planyourvisit/trail-distances.htm) for trailheads and ranch, Wikipedia for the tops. A top is the highest within 100 m.
 - **Photo:** NAIP of 2019, the only year without black shadows on the walls ("Choosing a photo's year"). A wall keeps the photo's
   detail, and its shape comes from the 1 m heights ("Sheer walls smear"). Thin rock layers on an upright wall are in neither: it is fluted, not banded.
-- **Trees:** the land cover's, dense on the rim, cottonwoods at Boat Beach; none on slopes over 45°, a rule for every place (`steep.ts`), which took 10,697 of 94,270 off the walls;
-  none on the strip in front of the start (`featureAreas.treeless`). **Water:** the USGS's river outline.
+- **Trees:** the land cover's, dense on the rim, cottonwoods at Boat Beach; none on slopes over 45°, a rule for every place (`steep.ts`);
+  115,000 in all. None on the strip in front of the start (`featureAreas.treeless`). **Water:** the USGS's river outline.
 - **Sun:** at eleven, near the hour of the photo.
-- **Cost:** 4.8 MB packaged, 25 files. Ground of 850,000 triangles (the Mall: 246,000): rough ground cannot be simplified. Keep packaged photos of zoom 17 and more small in such a place, as each gets
+- **Cost:** 5.0 MB packaged, 23 files. Ground of 726,000 triangles (the Mall: 246,000): rough ground cannot be simplified. Keep packaged photos of zoom 17 and more small in such a place, as each gets
   ground 4 m apart and a ring of 8 m: with four of up to 1.2 km it was 1,459,000 triangles and 12 MB and looked the same. The wider sharp photos are streamed.
-  Drawn from the rim, the river and in flight: 562,000, 407,000 and 431,000 triangles on Medium. The kPad does 47, 60 and 51 fps on Medium, the S21 Ultra 100, 102 and 87 on High.
+  Measured with the start still at Hopi Point and 850,000 triangles of ground, drawn from the rim, the river and in flight: 562,000, 407,000 and 431,000 triangles on Medium. The kPad does 47, 60 and 51 fps on Medium, the S21 Ultra 100, 102 and 87 on High.
 - **Not included:** the airport, KGCN, is 15 km south of the middle, outside the square: it would be a map of its own, or this one moved off the river.
 
 ## Monument Valley
