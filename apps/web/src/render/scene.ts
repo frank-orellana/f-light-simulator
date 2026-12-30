@@ -794,9 +794,7 @@ export function startRenderer(
 
     plane.position.set(...position);
     plane.rotationQuaternion!.set(...orientation);
-    if (fieldMap) {
-      boundary.update(getArea(), plane.position);
-    }
+    if (fieldMap) boundary.update(getArea(), plane.position, raceGround);
 
     shadowCasters ??= plane.getChildMeshes().filter(castsShadow);
     if (freeCamActive && freeCam) {

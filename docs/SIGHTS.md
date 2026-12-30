@@ -240,9 +240,8 @@ Built 2026-12-29, not published: `pnpm build-place monument-valley`, settings in
 - **Start:** the visitor centre's rim, with West Mitten, East Mitten and Merrick Butte side by side, the view of the postcards. The RC trainer is off the ground after 6 m, at full or half throttle.
   Other starts: John Ford's Point (16 m at full throttle, 20 m at half; the car park beside it slopes, and an airplane left alone there rolls away), and in the air to the west
   for full-size airplanes (no runway).
-- **The origin's height is 1,550 m,** the lowest ground round the starts, though the ground at the origin is higher and the visitor centre is at 1,712 m. The haze that walls in RC flying
-  (`render/boundary.ts`) stands from 8 m under the origin's height upwards: at 1,700 m it hung over the valley floor and its lower edge cut across the buttes. The distant mountains, which
-  made the canyon's origin high, stand well from here. The game's height readout still starts at 0.
+- **The origin's height is 1,550 m,** the lowest ground round the starts, though the ground at the origin is higher and the visitor centre is at 1,712 m. The distant mountains,
+  which made the canyon's origin high, stand well from here. The game's height readout still starts at 0.
 - **Heights** (US 10 m grid), ours (the highest within 100 m) against [published ones](https://en.wikipedia.org/wiki/List_of_rock_formations_in_Monument_Valley), in feet; no false pits:
 
   | Place | Ours | Published |
