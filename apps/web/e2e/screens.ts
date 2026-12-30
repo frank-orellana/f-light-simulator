@@ -912,7 +912,16 @@ async function menuAgain(page: Page, note: Note, vr: boolean) {
     await page.mouse.click(450, 280); // the remotes' guide, the first time
   }
   await page.waitForTimeout(2500);
-  const before = await graphics();
+  // The loading screen goes after 12 s at most (App.vue, START_WAIT): on a slow computer scenery still comes in
+  // for a while then, up to 1900 buffers. Counted once there are no more for 3 s.
+  const until = Date.now() + 40_000;
+  let before = await graphics(), still = Date.now();
+  while (Date.now() < Math.min(until, still + 3000)) {
+    await page.waitForTimeout(250);
+    const now = await graphics();
+    if (now.buffers !== before.buffers) still = Date.now();
+    before = now;
+  }
   for (let i = 0; i < OPENINGS; i++) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(700); // time to load the aircraft on the turntable
