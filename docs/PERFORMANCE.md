@@ -100,7 +100,7 @@ Babylon's version. It needs a computer with a GPU and Playwright's Chromium
 | Command | What it does |
 |---|---|
 | `pnpm bench` | Builds the game, runs the scenes on Low, Medium and High, checks them against the baseline and fails if one got worse |
-| `pnpm bench --save` | Keeps these numbers as the baseline (`apps/web/e2e/bench-baseline.json`, in git). Say why in the commit |
+| `pnpm bench --save` | Keeps these numbers as the baseline (`apps/web/e2e/bench-baseline.json`, in git). Say why in the commit. The one in git is still of the old trees: until it is saved again, `pnpm bench` says how the new ones differ from them |
 | `pnpm bench --against main~3` | Builds that commit too, runs both in turns (4 runs of each, each build first every second time) and compares times and pictures (High unless `--preset`) |
 | `pnpm bench --on SERIAL` | Measures on a phone, a tablet or a Quest on USB, untouched (On a phone or a headset); a laptop's name: at the station (below) |
 | `pnpm bench --serve` | Serves the build on the LAN, for a device that is not on USB, to measure or to play with bug reports (below) |

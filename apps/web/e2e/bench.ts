@@ -28,8 +28,8 @@
 // --throttle 4 (the CPU slowed this many times, nearer to a phone), --runs 3 (--against: 4 of each, in turns first and second),
 // --map kbos, ksfo, national-mall, grand-canyon, monument-valley or lszh (downtown Boston, San Francisco, Washington's Mall, the Grand Canyon, Monument Valley, Zurich and the Alps, the scenery from the geodata server on this computer),
 // --only flight,ground (scenes), --season summer (or autumn: a lower sun, longer shadows),
-// --tree-set library-models (another set of trees: docs/TREES.md; also with --on), --tree-near 0 (how many of its
-// nearest are models); neither is checked against the baseline,
+// --tree-set old-trees (another set of trees than the game's: docs/TREES.md; also with --on), --tree-near 0 (how many of
+// its nearest are models); neither is checked against the baseline,
 // --size 360x594, --software (drawn by the processor: work then shows what the pixels cost,
 // as on a phone with a slow GPU; not checked against the baseline).
 import { execFileSync } from 'node:child_process';
@@ -42,6 +42,7 @@ import { parseArgs } from 'node:util';
 import type { Browser, Page } from 'playwright';
 import { preview, type Plugin } from 'vite';
 import type { BenchReport, BenchResult } from '../src/dev/bench.ts';
+import { GAME_TREES } from '../src/dev/treeSet.ts';
 import { currentVersion } from '../version.ts';
 import { help } from '../../../scripts/help.ts';
 import { measureMenu, type MenuTimes } from './benchMenu.ts';
@@ -69,10 +70,11 @@ const { values: args } = parseArgs({
 
 knownSeason(args.season);
 /** Another set of trees than the game's, as src/dev/treeSet.ts reads it. */
-const trees = { ...(args['tree-set'] && { tree_set: args['tree-set'] }), ...(args['tree-near'] && { tree_near: args['tree-near'] }) };
+const set = args['tree-set'] === GAME_TREES ? undefined : args['tree-set'];
+const trees = { ...(set && { tree_set: set }), ...(args['tree-near'] && { tree_near: args['tree-near'] }) };
 const otherTrees = Object.values(trees).length > 0;
 if (args['tree-near'] && !/^\d{1,3}$/.test(args['tree-near'])) throw new Error('--tree-near: how many trees, such as 0 or 16');
-const note = [args.note, args['tree-set'] && `trees ${args['tree-set']}`, args['tree-near'] && `${args['tree-near']} near`].filter(Boolean).join(', ');
+const note = [args.note, set && `trees ${set}`, args['tree-near'] && `${args['tree-near']} near`].filter(Boolean).join(', ');
 if (note) process.env.FLIGHT_PERF_NOTE = note; // what the results kept say of it (perfStore.ts)
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url));

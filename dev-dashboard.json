@@ -473,8 +473,8 @@
         },
         {
           "name": "--tree-set <set>",
-          "description": "Another set of trees than the game's (made by tree-set), also with --on. Not checked against the baseline.",
-          "example": "--tree-set library-models"
+          "description": "Another set of trees than the game's (made by tree-set; old-trees: those before it), also with --on. Not checked against the baseline.",
+          "example": "--tree-set old-trees"
         },
         {
           "name": "--tree-near <count>",
@@ -969,8 +969,8 @@
       "examples": ["", "--files", "cadet"]
     },
     "trees": {
-      "summary": "Rebuilds 3D tree models and billboard/impostor textures via the asset pipeline.",
-      "details": "Requires Blender installed and on PATH.",
+      "summary": "Rebuilds the trees the game had before its set, only to compare them (docs/TREES.md, Tree sets).",
+      "details": "Writes to ../data/trees/old-trees. Requires Blender.",
       "category": "assets",
       "runnable": true
     },
