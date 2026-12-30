@@ -25,6 +25,8 @@ export class Rtin {
   /** Every triangle's long side (ax, ay, bx, by), finest first when read backwards. */
   private readonly sides: Uint16Array;
   private readonly parents: number;
+  /** mesh()'s, kept from one to the next. */
+  private index: Int32Array | undefined;
 
   constructor(size: number) {
     const cells = size - 1;
@@ -83,19 +85,25 @@ export class Rtin {
     return errors;
   }
 
-  /** The fewest triangles that keep every sample within tolerance (same units as the heights). */
+  /**
+   * The fewest triangles that keep every sample within tolerance (same units as the heights). Gone through
+   * twice, to count and then to fill: growing lists made megabytes of garbage a tile, as one flies.
+   */
   mesh(errors: Float32Array, tolerance: number): GridMesh {
     const { size } = this;
     const max = size - 1;
-    const index = new Int32Array(size * size).fill(-1);
-    const vertices: number[] = [], triangles: number[] = [];
+    /** Each grid point's vertex, by the order they come in. */
+    const index = (this.index ??= new Int32Array(size * size)).fill(-1);
+    let corners = 0, count = 0;
+    let vertices: Uint16Array | undefined, triangles: Uint32Array | undefined;
     const vertex = (x: number, y: number) => {
       const i = y * size + x;
-      if (index[i] < 0) {
-        index[i] = vertices.length / 2;
-        vertices.push(x, y);
-      }
-      return index[i];
+      if (index[i] < 0) index[i] = corners++;
+      if (!vertices || !triangles) { count++; return; }
+      const v = index[i];
+      vertices[2 * v] = x;
+      vertices[2 * v + 1] = y;
+      triangles[count++] = v;
     };
     const visit = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) => {
       const mx = (ax + bx) >> 1, my = (ay + by) >> 1;
@@ -103,12 +111,20 @@ export class Rtin {
         visit(cx, cy, ax, ay, mx, my);
         visit(bx, by, cx, cy, mx, my);
       } else {
-        triangles.push(vertex(ax, ay), vertex(bx, by), vertex(cx, cy));
+        vertex(ax, ay);
+        vertex(bx, by);
+        vertex(cx, cy);
       }
     };
-    visit(0, 0, max, max, max, 0);
-    visit(max, max, 0, 0, 0, max);
-    return { vertices: Uint16Array.from(vertices), triangles: Uint32Array.from(triangles) };
+    const both = () => {
+      visit(0, 0, max, max, max, 0);
+      visit(max, max, 0, 0, 0, max);
+    };
+    both();
+    const mesh = { vertices: vertices = new Uint16Array(2 * corners), triangles: triangles = new Uint32Array(count) };
+    count = 0;
+    both();
+    return mesh;
   }
 }
 
