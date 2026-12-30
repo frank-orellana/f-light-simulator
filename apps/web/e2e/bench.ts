@@ -2,7 +2,11 @@
 // the scenes of src/dev/bench.ts in headless Chromium on this computer's GPU and
 //   pnpm bench                    checks what does not depend on the computer (draw calls,
 //                                 triangles, shadow maps redrawn, texture memory) against
-//                                 e2e/bench-baseline.json, and shows the times
+//                                 e2e/bench-baseline.json, and shows the times. That run has the bundled
+//                                 scenery only; after each preset, chase, ground, woods and flight once more
+//                                 with Marshfield's scenery streamed from the geodata server, as a player has
+//                                 it: not checked, never failing. --no-streamed, --map, --against and
+//                                 --software leave it out; --only: of those scenes, the ones it names
 //   pnpm bench --save             keeps these as the new baseline
 //   pnpm bench --against main~3   builds that commit too, runs both in turns, and compares the
 //                                 times and the pictures
@@ -63,7 +67,7 @@ const { values: args } = parseArgs({
     history: { type: 'boolean' }, servers: { type: 'boolean' }, station: { type: 'boolean' }, on: { type: 'string' }, layers: { type: 'boolean' }, commit: { type: 'string' }, note: { type: 'string' }, against: { type: 'string' },
     preset: { type: 'string' }, aircraft: { type: 'string', default: 'tourer' }, only: { type: 'string' }, season: { type: 'string', default: 'summer' },
     size: { type: 'string', default: '1600x900' }, software: { type: 'boolean' }, device: { type: 'string' }, map: { type: 'string' }, details: { type: 'boolean' },
-    app: { type: 'boolean' }, 'tree-set': { type: 'string' }, 'tree-near': { type: 'string' },
+    app: { type: 'boolean' }, 'tree-set': { type: 'string' }, 'tree-near': { type: 'string' }, 'no-streamed': { type: 'boolean' },
     throttle: { type: 'string', default: '4' }, runs: { type: 'string' },
   },
 });
@@ -75,6 +79,20 @@ const otherTrees = Object.values(trees).length > 0;
 if (args['tree-near'] && !/^\d{1,3}$/.test(args['tree-near'])) throw new Error('--tree-near: how many trees, such as 0 or 16');
 const note = [args.note, args['tree-set'] && `trees ${args['tree-set']}`, args['tree-near'] && `${args['tree-near']} near`].filter(Boolean).join(', ');
 if (note) process.env.FLIGHT_PERF_NOTE = note; // what the results kept say of it (perfStore.ts)
+
+/** The home field once more, with the scenery around it streamed: the baseline's run has none, so it draws less than a player sees. */
+const STREAMED = { map: 'marshfield', scenes: ['chase', 'ground', 'woods', 'flight'] };
+/** Those to measure in this run: none with options that are about another map, or about comparing. */
+const streamed = args['no-streamed'] || args.map || args.against || args.software ? []
+  : STREAMED.scenes.filter((name) => args.only?.split(',').includes(name) ?? true);
+
+/** Why this computer's places server can't give a map's scenery; undefined when it can. */
+async function noScenery(map: string) {
+  const index = await fetch(`http://127.0.0.1:${process.env.GEODATA_PORT ?? 8790}/places/index.json?drafts`, { signal: AbortSignal.timeout(5000) })
+    .then((res) => res.json() as Promise<{ places: { slug: string }[] }>).catch(() => undefined);
+  if (!index) return 'The scenery\'s server does not answer: pnpm --filter geodata dev';
+  return index.places.some(({ slug }) => slug === map) ? undefined : `The places server has no map ${map}; it has ${index.places.map(({ slug }) => slug).join(', ')}`;
+}
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url));
 const baselineFile = join(root, 'e2e', 'bench-baseline.json');
@@ -154,16 +172,24 @@ async function onDevices(devices: string[], targets: { url: string; note?: strin
   const query = Object.fromEntries(Object.entries({
     scenes: args.only, map: args.map, aircraft: args.aircraft, season: args.season, layers: args.layers ? '1' : undefined, ...trees,
   }).filter((pair): pair is [string, string] => !!pair[1]));
+  // A second job for each build: the home field with its scenery streamed (STREAMED).
+  const leftOut = streamed.length ? await noScenery(STREAMED.map) : undefined;
+  if (leftOut) console.log(`No run with the scenery streamed. ${leftOut}`);
+  const queries = streamed.length && !leftOut ? [query, { ...query, map: STREAMED.map, scenes: streamed.join() }] : [query];
   const failed = (await Promise.all(devices.map(async (device) => {
     const wrong: string[] = [], onUsb = usb.includes(device);
     const measureAll = async () => {
       for (const { url, note } of targets) {
-        const id = randomUUID().slice(0, 8), from = thisCopy();
-        const say = (text: string) => console.log(`${device}, ${note ? `${note}, ` : ''}${text}`);
-        jobs.push(id);
-        from.note = [note, from.note].filter(Boolean).join(', ') || undefined;
-        wrong.push(...onUsb ? await runOnUsb({ id, serial: device, url: new URL(url).origin, presets, query, from, app: !!args.app }, say)
-          : await runOnStation({ id, device, port: Number(new URL(url).port), presets, query, from }, say));
+        for (const [second, asked] of queries.entries()) {
+          const id = randomUUID().slice(0, 8), from = thisCopy();
+          const say = (text: string) => console.log(`${device}, ${note ? `${note}, ` : ''}${second ? 'scenery streamed, ' : ''}${text}`);
+          jobs.push(id);
+          from.note = [note, from.note].filter(Boolean).join(', ') || undefined;
+          const bad = onUsb ? await runOnUsb({ id, serial: device, url: new URL(url).origin, presets, query: asked, from, app: !!args.app }, say)
+            : await runOnStation({ id, device, port: Number(new URL(url).port), presets, query: asked, from }, say);
+          if (second) bad.forEach((one) => say(`failed: ${one}`)); // shown, but it fails nothing
+          else wrong.push(...bad);
+        }
       }
     };
     if (onUsb) await withDevice(device, measureAll).catch((err) => wrong.push(err instanceof Error ? err.message : String(err))); // held by another copy
@@ -175,13 +201,14 @@ async function onDevices(devices: string[], targets: { url: string; note?: strin
   return !failed.length;
 }
 
-/** One run of the scenes; shots: also takes a picture at the end of each, into this folder. */
-async function measure(browser: Browser, url: string, preset: string, shots?: string): Promise<BenchReport> {
+/** One run of the scenes; shots: also takes a picture at the end of each, into this folder. around: the run of STREAMED. */
+async function measure(browser: Browser, url: string, preset: string, shots?: string, around = false): Promise<BenchReport> {
   const [width, height] = args.size!.split('x').map(Number);
-  const { page, names: all, call } = await openGame(browser, url, { preset, aircraft: args.aircraft!, season: args.season!, size: { width, height }, ...trees, ...(args.map && { map: args.map, world: true }) });
+  const map = around ? STREAMED.map : args.map;
+  const { page, names: all, call } = await openGame(browser, url, { preset, aircraft: args.aircraft!, season: args.season!, size: { width, height }, ...trees, ...(map && { map, world: true }) });
   const cdp = await page.context().newCDPSession(page);
   try {
-    const names = args.only ? args.only.split(',') : all;
+    const names = around ? streamed : args.only?.split(',') ?? all;
     const wrong = names.filter((name) => !all.includes(name));
     if (wrong.length) throw new Error(`No scene ${wrong.join(', ')}; there are ${all.join(', ')}`);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(args.throttle) });
@@ -190,7 +217,7 @@ async function measure(browser: Browser, url: string, preset: string, shots?: st
       scenes[name] = await call<BenchResult>('runWhole', name);
       if (shots) {
         mkdirSync(shots, { recursive: true });
-        await page.screenshot({ path: join(shots, `${preset}-${name}.png`) });
+        await page.screenshot({ path: join(shots, `${preset}-${name}${around ? '-streamed' : ''}.png`) });
       }
     }
     return await call<BenchReport>('report', scenes);
@@ -220,7 +247,8 @@ async function difference(page: Page, a: string, b: string) {
 }
 
 function showTimes(report: BenchReport) {
-  console.log(`\n${report.preset}, ${report.aircraft}, CPU ${args.throttle}× slower, ${report.width}×${report.height}, ${report.gpu}`);
+  const map = report.map ? `, ${report.map} with the scenery around it streamed (not in the baseline)` : '';
+  console.log(`\n${report.preset}${map}, ${report.aircraft}, CPU ${args.throttle}× slower, ${report.width}×${report.height}, ${report.gpu}`);
   console.log(`loaded in ${(report.loaded / 1000).toFixed(1)} s`);
   console.log(line(['ms', 'cpu', 'cpu p95', 'cpu max', 'sim', 'scenery', 'culling', 'work', 'draws', 'k tris', 'tex MB', 'KB/frame', 'trees', 'buildings', 'ground']));
   for (const [name, r] of Object.entries(report.scenes)) {
@@ -256,10 +284,10 @@ function checkBaseline(reports: Reports) {
 }
 
 /** The usual run, for the other copies to compare theirs with (--history); not one with options of its own. */
-function keep(reports: Reports) {
+function keep(reports: BenchReport[]) {
   if (otherTrees || args.software || args.size !== '1600x900' || args.throttle !== '4' || args.aircraft !== 'tourer' || args.season !== 'summer') return;
   const session = new Date().toISOString().slice(0, 19);
-  for (const report of Object.values(reports)) saveResult({ ...report, session, name: hostname(), screen: 'bench' });
+  for (const report of reports) saveResult({ ...report, session, name: hostname(), screen: 'bench' });
 }
 
 function saveBaseline(reports: Reports) {
@@ -359,11 +387,8 @@ try {
     const usb = usbDevices(), atStation = devices.some((device) => !usb.includes(device));
     const pages = atStation ? await waitingPages() : [];
     if (!pages) throw new Error(`Not on USB: ${devices.filter((device) => !usb.includes(device)).join(', ')}; and no station runs on this computer: pnpm bench --station`);
-    if (args.map) {
-      const index = await fetch(`http://127.0.0.1:${process.env.GEODATA_PORT ?? 8790}/places/index.json?drafts`).then((res) => res.json() as Promise<{ places: { slug: string }[] }>, () => undefined);
-      if (!index) throw new Error('The scenery\'s server does not answer, so the city would be missing: pnpm --filter geodata dev');
-      if (!index.places.some(({ slug }) => slug === args.map)) throw new Error(`The places server has no map ${args.map}; it has ${index.places.map(({ slug }) => slug).join(', ')}`);
-    }
+    const missing = args.map ? await noScenery(args.map) : undefined;
+    if (missing) throw new Error(missing);
     for (const { name, browser, ready, noGraphics, busy } of pages) console.log(`At the station: ${name}, ${browser}${noGraphics ? ', graphics off: restart that browser' : busy ? ', measuring' : ready ? ', waiting' : ', not in full screen'}`);
   }
   const refBuild = args.against ? buildRef(args.against) : undefined;
@@ -393,11 +418,24 @@ try {
   else if (args.menu) await menu(browser!, other ? { before: other.url, after: url } : { now: url }, presets);
   else if (other) await compare(browser!, other.url, url, presets);
   else {
-    const reports: Reports = {};
-    for (const preset of presets) showTimes(reports[preset] = await measure(browser!, url, preset, join(perf, 'shots', 'last')));
+    const reports: Reports = {}, around: BenchReport[] = [];
+    const leftOut = streamed.length ? await noScenery(STREAMED.map) : undefined;
+    const shots = join(perf, 'shots', 'last');
+    for (const preset of presets) {
+      showTimes(reports[preset] = await measure(browser!, url, preset, shots));
+      if (!streamed.length || leftOut) continue;
+      try {
+        const report = await measure(browser!, url, preset, shots, true);
+        showTimes(report);
+        around.push(report);
+      } catch (err) {
+        console.log(`\n${preset}: the run with the scenery streamed failed. ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    if (leftOut) console.log(`\nNo table with the scenery streamed. ${leftOut}`);
     mkdirSync(perf, { recursive: true });
     writeFileSync(join(perf, 'last.json'), `${JSON.stringify(reports, null, 1)}\n`);
-    keep(reports);
+    keep([...Object.values(reports), ...around]);
     console.log('');
     if (args.map) console.log('Not checked against the baseline, which is of the usual map.');
     else if (otherTrees) console.log('Not checked against the baseline, which is of the game\'s own trees.');
