@@ -658,7 +658,27 @@ alone. One run a row, and rows of the same code differed by up to 5 ms over the 
   leaves too: the most there is to win) costs the Satellite 3 ms over the woods (26.4 to 28.8 fps), the kPad 2.8, and about 1 from high.
 - Without it lone trees float, from 350 m up too (1.7 % of the pixels on Medium); in closed forest it hardly shows. So it would need to be
   told which trees stand in forest.
-- Not measured: the billboards between the near models and the impostors, which is where the rest of the woods' cost most likely is.
+- The billboards between the near models and the impostors are not where the rest of the woods' cost is either: next section.
+
+### Impostors sooner on Medium and Low: tried
+
+2026-12-30, `game-models`, two runs each, in ms a frame for the trees alone (frames a second in brackets). The crossed billboards end, and
+the impostors start, at the distance on the left. Not built in yet.
+
+| Medium | kPad, woods | in the woods | chase, 40 m up | from high | Satellite, woods | in the woods | chase | from high |
+|---|---|---|---|---|---|---|---|---|
+| 500 m (now) | 27.7 (45) | 28.7 (49) | 12.5 (54) | 18.3 (55) | 26.8 (26) | 28.3 (26) | 2.7 (52) | 4.5 (58) |
+| 300 m | 27.3 (46) | 28.3 (49) | 7.9 (55) | 12.0 (60) | 26.5 (26) | 28.1 (26) | 0.8 (52) | 3.6 (60) |
+| 200 m | 26.0 (46) | 27.4 (49) | 6.0 (58) | 12.3 (60) | 26.8 (26) | 27.8 (26) | 0.7 (53) | 2.9 (60) |
+| 120 m | 27.6 (43) | 29.1 (47) | 5.9 (58) | 12.1 (60) | 28.8 (24) | 29.6 (25) | 0.4 (52) | 2.0 (60) |
+
+- **Medium wins from 300 or 200 m** in chase and from high (kPad 5 to 6 ms), nothing over or in the woods; 120 m is worse there.
+- **Low wins nothing** from 120 or 60 m in place of 200 (kPad and Satellite, all four scenes): it stays.
+- Pictures against 500 m, share of pixels that change clearly: from 300 m 0.4 % over the woods and in chase, 1.4 % from high; from 200 m 0.5,
+  0.4 and 1.4 %. From 350 m up the dots of the crossfade are gone, as no billboard is in view. Stills only: how a tree turns to
+  the viewer in motion is still to be judged by eye.
+- **The woods' cost is elsewhere**: the Satellite's trees take 4.8 ms on Low and 26.8 on Medium, and neither the number of near models nor
+  this distance explains it. The ground grows too (1.0 to 3.3 ms). Medium's antialiasing (4 samples a pixel) is the main suspect, to be measured alone.
 
 ### Distant trees that flicker
 
