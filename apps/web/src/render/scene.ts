@@ -152,6 +152,8 @@ export interface Renderer {
   setPilot(at: Vec3): void;
   /** What is solid in the world flown in, for how near a drone's FPV camera draws (cameras.ts); nothing without it. */
   setSolid(at: SolidAt): void;
+  /** The wind of the world flown in, at a point, for the windsock; still air without it. */
+  setWind(at: (point: Vec3) => Vec3): void;
   /** Dev preview: enables free orbit/pan/zoom ArcRotateCamera over the map. */
   setFreeCamera(on: boolean, resetTarget?: Vec3): void;
   /** Dev preview: resets the free camera back over the airport (or a target, from radius m away). */
@@ -561,6 +563,8 @@ export function startRenderer(
   }
 
   let solidAt: SolidAt = () => false;
+  let windAt: ((point: Vec3) => Vec3) | undefined;
+  const sockWind = () => airfieldAids?.windsockAt && windAt?.(airfieldAids.windsockAt);
   const main = createCameraRig(scene, plane, () => current, 'camera', (x, z) => raceGround(x, z), (x, y, z) => solidAt(x, y, z));
   const goggles = createGoggles(scene, main.camera);
   const occlusion = createAmbientOcclusion(scene);
@@ -806,7 +810,7 @@ export function startRenderer(
       worldPiers.update(dt, eye.x, eye.z);
       worldTunnels.update(dt, eye.x, eye.z);
       worldAeroways.update(dt, eye.x, eye.z);
-      airfieldAids?.update(eye, dt);
+      airfieldAids?.update(eye, dt, sockWind());
       previewMarkers?.update(eye);
       field?.update(eye, freeCam.target);
     } else {
@@ -869,7 +873,7 @@ export function startRenderer(
       worldPiers.update(dt, eye.x, eye.z);
       worldTunnels.update(dt, eye.x, eye.z);
       worldAeroways.update(dt, eye.x, eye.z);
-      airfieldAids?.update(eye, dt);
+      airfieldAids?.update(eye, dt, sockWind());
       previewMarkers?.update(eye);
       field?.update(eye, plane.position);
     }
@@ -1002,6 +1006,7 @@ export function startRenderer(
     putVrBoardsBack: () => vrPanels?.putBack(),
     vrPointed: () => vrPointed,
     setSolid(at) { solidAt = at; },
+    setWind(at) { windAt = at; },
     setPilot(at) {
       if (debugPilot) return; // a test spot stays put
       if (PILOT.x === at[0] && PILOT.y === at[1] && PILOT.z === at[2]) return;

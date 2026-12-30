@@ -1225,6 +1225,7 @@ function startRendering(): Renderer | undefined {
   }
   if (look) renderer.setAircraft(look);
   renderer.setSolid(solidAt);
+  renderer.setWind((point) => session.sim.world.air(point, session.sim.time).wind);
   if (mapLoaded) renderer.setMap(session.map);
   if (previewSlug.value) {
     renderer.setDebugLayers(previewLayers);

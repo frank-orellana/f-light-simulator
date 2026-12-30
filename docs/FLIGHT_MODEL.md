@@ -61,7 +61,8 @@ interface FlightModel {
 ```
 
 The session (core `session.ts`) owns the `World`: `fieldWorld(map)` for the ground and
-structures, `windyWorld` (`wind.ts`) for the wind setting.
+structures, `windyWorld` (`wind.ts`) for the wind setting. An airfield's windsock shows that wind
+(`render/airfieldAids.ts`, given by the renderer's `setWind`).
 
 Realism is a preset over separate profile settings (core `profile.ts`, `REALISM_PRESETS`): the
 wind, flight time and fuel (`realBattery`) and the cold start (`coldStart`: engines stopped,

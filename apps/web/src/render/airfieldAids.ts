@@ -89,6 +89,8 @@ interface WindsockRig {
 }
 
 export interface AirfieldAids {
+  /** Where the windsock hangs, for the wind it is to show; nothing on a map without one. */
+  readonly windsockAt?: Vec3;
   update(eye: Vector3, dt: number, wind?: Vec3): void;
   setVisible(on: boolean): void;
   dispose(): void;
@@ -101,6 +103,7 @@ export function createAirfieldAids(scene: Scene, map: FieldMap): AirfieldAids {
   let windsock: WindsockRig | undefined;
   let visible = true;
   let clock = 0;
+  let flutterPhase = 0, ripplePhase = 0; // integrated: their rates follow a wind that changes
   const colour = new Color3();
 
   const housingMat = new StandardMaterial('papiHousing', scene);
@@ -289,6 +292,7 @@ export function createAirfieldAids(scene: Scene, map: FieldMap): AirfieldAids {
   }
 
   return {
+    windsockAt: windsock && [windsock.x, windsock.root.position.y + windsock.yawNode.position.y, windsock.z],
     update(eye: Vector3, dt: number, wind?: Vec3) {
       if (!visible) return;
       clock += dt;
@@ -319,19 +323,21 @@ export function createAirfieldAids(scene: Scene, map: FieldMap): AirfieldAids {
       }
       lights?.send();
 
-      // Animate windsock from wind vector (or subtle calm droop + gentle breeze sway)
+      // The windsock points downwind and lifts with the wind's speed; in still air it hangs, swaying a little.
       if (windsock) {
         const wx = wind ? wind[0] : 0;
         const wz = wind ? wind[2] : 0;
         const speed = Math.hypot(wx, wz);
-        // Point downwind; when calm, drift gently in a slow natural breeze around west-northwest.
+        // Calm: it turns slowly around west-northwest.
         const baseYaw = speed > 0.25 ? Math.atan2(wx, wz) : 1.15 + Math.sin(clock * 0.22) * 0.18;
-        const flutter = (0.04 + Math.min(0.08, speed * 0.01)) * Math.sin(clock * (2.6 + speed * 0.7));
+        flutterPhase += dt * (2.6 + speed * 0.7);
+        ripplePhase += dt * (3.1 + speed * 0.9);
+        const flutter = (0.04 + Math.min(0.08, speed * 0.01)) * Math.sin(flutterPhase);
         windsock.yawNode.rotation.y = baseYaw + flutter;
 
-        // Droop ~62° when calm, lifting smoothly to ~4° at 7.5 m/s (~15 kt)
+        // Droop ~80° when calm, lifting smoothly to ~4° at 7.5 m/s (~15 kt)
         const fill = Math.min(1, speed / 7.5);
-        const droop = (1 - fill) * 1.08 + 0.07 + Math.sin(clock * (3.1 + speed * 0.9)) * (0.025 + fill * 0.04);
+        const droop = (1 - fill) * 1.33 + 0.07 + Math.sin(ripplePhase) * (0.025 + fill * 0.04);
         windsock.droopNode.rotation.x = droop;
       }
     },

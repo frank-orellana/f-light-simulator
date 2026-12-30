@@ -20,7 +20,8 @@ roll, H throttle hold, R reset. Core unit tests: `pnpm test` (all pass).
 5. Free flight, Cadet 140, Gusty: take off from the start; the climb-out is into the wind (the
    speed over the ground is lower, it climbs steeper). Fly level downwind and upwind: the ground
    speed differs by about 12 to 15 m/s. Turbulence bumps the wings now and then. Set Off: smooth again.
-6. Known: the windsock does not show the wind yet (render lane; todo/flight.md).
+6. Free flight at Town & Country, Gusty: the windsock by the runway points downwind (away from where
+   the start faces), nearly level, and moves with the gusts. Wind Off: it hangs, swaying a little.
 
 ## 2. A quad's Easy and Trainer rates (aircraft setup)
 1. Start screen, Free flight, pick Whoop 75, press "Set up Whoop 75". Under Rates, a new
