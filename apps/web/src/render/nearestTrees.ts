@@ -320,9 +320,11 @@ varying float vNearest;
 /** A tree as it is drawn: of kind k, its matrix (from a tree 1 m tall at the origin to its place), its tints per look (r, g, b, k). */
 export interface DrawnTree { kind: number; matrix: Matrix; looks: number[][] }
 
-/** One among the nearest. round: the last choice it was in; away: how far it was from the camera when last measured, squared, m2;
- * out: how far out of the view, m (below 0: in it); past: the same, less by its STAY; sent: whether it is among those drawn. */
-interface NearTree extends DrawnTree { id: number; round: number; away: number; out: number; past: number; sent: boolean }
+/** One among the nearest. round: the last choice it was in; sent: whether it is among those drawn; far: what is measured of it each
+ * frame (AWAY, OUT, PAST), in an array because a fraction written to an object is a new one in memory each time. */
+interface NearTree extends DrawnTree { id: number; round: number; sent: boolean; far: Float64Array }
+/** How far a near tree is from the camera, squared, m2; how far out of the view, m (below 0: in it); the same, less by its STAY. */
+const AWAY = 0, OUT = 1, PAST = 2;
 
 export interface NearestTrees {
   /** The models. */
@@ -401,7 +403,7 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
     for (let i = 0; i < n; i++) {
       const id = places!.found[i], known = drawn.get(id);
       if (known) { known.round = round; continue; }
-      const tree = { ...treeAt(id), id, round, away: 0, out: 0, past: 0, sent: false }, kind = copies[tree.kind];
+      const tree = { ...treeAt(id), id, round, sent: false, far: new Float64Array(3) }, kind = copies[tree.kind];
       drawn.set(id, tree);
       kind.trees.push(tree);
     }
@@ -416,14 +418,15 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
   }
   /** How far each tree is out of the view. */
   function measure() {
-    const [ax, ay, az, ux, uy, uz, cosAcross, sinAcross, cosHigh, sinHigh, x, y, z] = spheres.subarray(25);
+    const ax = view[0], ay = view[1], az = view[2], ux = view[3], uy = view[4], uz = view[5], cosAcross = view[6], sinAcross = view[7], cosHigh = view[8], sinHigh = view[9];
+    const x = spheres[35], y = spheres[36], z = spheres[37];
     const sx = uy * az - uz * ay, sy = uz * ax - ux * az, sz = ux * ay - uy * ax;
-    for (const tree of drawn.values()) {
-      const { id } = tree, half = rooms[2 * id], room = Math.hypot(half, rooms[2 * id + 1]) + IN_VIEW;
+    for (const { trees } of copies) for (const { id, far } of trees) {
+      const half = rooms[2 * id], wide = rooms[2 * id + 1], room = Math.sqrt(half * half + wide * wide) + IN_VIEW;
       const dx = feet[3 * id] - x, dy = feet[3 * id + 1] + half - y, dz = feet[3 * id + 2] - z, along = dx * ax + dy * ay + dz * az;
       const side = Math.abs(dx * sx + dy * sy + dz * sz) * cosAcross - along * sinAcross, high = Math.abs(dx * ux + dy * uy + dz * uz) * cosHigh - along * sinHigh;
-      tree.out = Math.max(side, high) - room;
-      tree.past = tree.out - STAY * Math.hypot(dx, dy, dz);
+      far[OUT] = Math.max(side, high) - room;
+      far[PAST] = far[OUT] - STAY * Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
   }
   /** The trees no longer chosen go, and each kind with others to draw, or other tints, is sent again. */
@@ -435,22 +438,22 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
       let left = 0;
       for (const tree of trees) {
         if (tree.round !== round) { drawn.delete(tree.id); kind.changed ||= tree.sent; continue; }
-        kind.changed ||= tree.out < 0 && !tree.sent;
+        kind.changed ||= tree.far[OUT] < 0 && !tree.sent;
         const at = 3 * tree.id;
-        tree.away = (feet[at] - eye.x) ** 2 + (feet[at + 1] - eye.y) ** 2 + (feet[at + 2] - eye.z) ** 2;
-        if (!farthest || tree.away > farthest.away) farthest = tree;
+        tree.far[AWAY] = (feet[at] - eye.x) ** 2 + (feet[at + 1] - eye.y) ** 2 + (feet[at + 2] - eye.z) ** 2;
+        if (!farthest || tree.far[AWAY] > farthest.far[AWAY]) farthest = tree;
         trees[left++] = tree;
       }
       trees.length = left;
       if (!kind.changed) continue;
       near.length = 0;
-      for (const tree of trees) if (tree.sent = tree.past < 0) near.push(tree);
+      for (const tree of trees) if (tree.sent = tree.far[PAST] < 0) near.push(tree);
       left = near.length;
       // Near to far, whatever shape or place each was chosen by: the near ones hide what is behind them. Another order alone is not worth sending.
       for (let i = 1; i < left; i++) {
         const tree = near[i];
         let k = i;
-        for (; k > 0 && near[k - 1].away > tree.away; k--) near[k] = near[k - 1];
+        for (; k > 0 && near[k - 1].far[AWAY] > tree.far[AWAY]; k--) near[k] = near[k - 1];
         near[k] = tree;
       }
       // Copies stand about the nearest of them: their places in the whole map would shake in a float.
