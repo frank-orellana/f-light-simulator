@@ -109,6 +109,8 @@ test('a forest may have any kinds: each species is drawn as those it names, as o
   assert.ok(Math.abs(tall.length / 400 - 0.75) < 0.1);
   assert.ok(tall.every((p) => p.size[1] === 5) && pines.every((p) => p.species === 'pine'));
   assert.throws(() => forestOf(['a'], [1], species), /none of a/);
+  assert.throws(() => forestOf(['a', 'b', 'c'], [1, 1, 2], { ...species, cedar: undefined } as unknown as SpeciesKinds), /draw cedar as/);
+  assert.throws(() => forestOf(['a', 'b', 'c'], [1, 1, 2], { ...species, scrub: {} }), /draw scrub as/);
 });
 
 test("the streamed forests' trees, numbered in the millions, keep the looks that the plain sum gives", () => {

@@ -10,8 +10,9 @@ import { setVec, type Vec3 } from './math.ts';
 import data from './data/trees.json' with { type: 'json' };
 
 export type TreeSpecies = 'oak' | 'maple' | 'birch' | 'redMaple' | 'pine' | 'cedar';
+const PLANTED = ['oak', 'maple', 'birch', 'redMaple', 'pine', 'cedar', 'scrub'] as const;
 /** What a forest is planted with: a species, or the low growth of any. */
-export type Planted = TreeSpecies | 'scrub';
+export type Planted = (typeof PLANTED)[number];
 
 /**
  * A kind's solid parts, for a tree 1 m wide: wood, tapered limbs (x, y, z, radius at either
@@ -35,8 +36,9 @@ export interface Forest { kinds: readonly string[]; heights: readonly number[]; 
 
 /** heights: how tall each kind's model is, for a tree 1 m tall. */
 export function forestOf(kinds: readonly string[], heights: readonly number[], species: SpeciesKinds): Forest {
-  const shares = Object.fromEntries(Object.entries(species).map(([planted, weights]) => {
-    const all = Object.values(weights).reduce((sum, w) => sum + w, 0);
+  const shares = Object.fromEntries(PLANTED.map((planted) => {
+    const weights = species[planted] ?? {}, all = Object.values(weights).reduce((sum, w) => sum + w, 0);
+    if (!(all > 0)) throw new Error(`trees: no kind to draw ${planted} as; the set's species must name one`);
     let share = 0;
     return [planted, Object.entries(weights).map(([kind, weight]) => {
       if (!kinds.includes(kind)) throw new Error(`trees: ${planted} is drawn as ${kind}, which is none of ${kinds.join(', ')}`);
