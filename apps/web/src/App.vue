@@ -115,7 +115,7 @@ import { useRecordings } from './app/useRecordings';
 import { useTraining } from './app/useTraining';
 import { useViewControls } from './app/useViewControls';
 import { useVrSession } from './app/useVrSession';
-import { coverTurntable } from './ui/turntable';
+import { coverTurntable, restTurntable } from './ui/turntable';
 
 /** The aircraft was put somewhere (any reset): a race must not count gates across the jump. */
 let movedByReset = false;
@@ -1276,6 +1276,7 @@ watch(startMenuUp, (up) => {
 });
 watch(drawing, (on) => renderer?.setDrawing(on));
 watch(() => settingsOpen.value || calibrating.value, coverTurntable); // the menu's aircraft, under them
+restTurntable(() => !graphicsFailed.value && (!renderer || renderer.readying()));
 /**
  * The 3D view with the last map and aircraft, parked behind the start menu. It waits till the
  * player has the menu's aircraft in view and picks no other for a moment: built on the same
@@ -1292,7 +1293,7 @@ async function startScene() {
     return useMap(undefined); // only behind the menu: Fly says what is wrong
   });
 }
-const BROWSING_MS = 2000;
+const BROWSING_MS = 500;
 let browsing: ReturnType<typeof setTimeout> | undefined;
 let menuModel: string | undefined; // of the aircraft the menu shows
 /** The menu's aircraft is on its way, or in: its flight model next, while the player looks at it. */

@@ -40,6 +40,12 @@ Known issues, to deal with later:
                     same way. Then the ground, a block at a time, and the houses, a tile at a time (`Houses` is per tile already).
                   - What to keep: solid meshes are drawn in the order they came into the scene (PERFORMANCE.md, Loading, 4), so the order must stay the same; the
                     loading screen must wait for the pieces (`sceneryWaits`); a map left halfway must take its pieces with it.
+            - [ ] Behind the menu, Boston still holds single frames for 100-150 ms, 3 to 6 s after opening (`pnpm bench --first --why --map kbos
+              --preset ultra`, 2026-12-30). The aircraft stands still meanwhile (PERFORMANCE.md, Loading), the menu answers late: several
+              `inSlices` begin in one frame with up to 40 ms each, and a city tile decoded is one piece.
+            - [ ] Pictures still decoded on the page as WebGL takes them (PERFORMANCE.md, "What makes the first seconds stutter"; Firefox, ms):
+              the trees' (`billboards.png` 47, the impostors' 34 and 26) and the far mountains' photo (`farMountains.ts`). Through `photoTexture.ts`.
+              In Chrome a worker would decode a photo with 42 ms of the page's time instead of 91.
             - [ ] Smaller tree pictures: `billboards.png` is 1.7 MB; KTX2, below.
       - [ ] The woods on Medium and High, slow on nearly every device (HP Pavilion 30 fps, S21 Ultra
         on High 10-15; Quest 3 flat 90 and 76 on 2026-12-23): on Medium, mostly the near trees' leaf
