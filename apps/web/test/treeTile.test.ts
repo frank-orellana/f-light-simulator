@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
-import { TREE_KINDS } from '@f-light/core/trees';
+import { TREE_KINDS, treeRandom } from '@f-light/core/trees';
 import type { WorldTree } from '@f-light/core/worldTrees';
 registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : id, context) });
 const { Matrix, Quaternion, Vector3 } = await import('@babylonjs/core/Maths/math.vector');
@@ -22,7 +22,6 @@ const BROADLEAF = [
   [RED_MAPLE, RED_MAPLE, RED_MAPLE, RED_MAPLE, RED_MAPLE, RED_MAPLE, BIRCH],
   [OAK],
 ];
-const pick = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 const packed = (matrices: readonly InstanceType<typeof Matrix>[]) => {
   const all = new Float32Array(16 * matrices.length);
   matrices.forEach((m, i) => m.copyToArray(all, 16 * i));
@@ -31,7 +30,7 @@ const packed = (matrices: readonly InstanceType<typeof Matrix>[]) => {
 function plantedBefore(trees: readonly WorldTree[], seedBase: number, spots: readonly Spot[]) {
   const turn = new Quaternion(), matrices: InstanceType<typeof Matrix>[] = [], byKind: InstanceType<typeof Matrix>[][] = TREE_KINDS.map(() => []), summer: number[] = [], autumn: number[] = [];
   trees.forEach((t, i) => {
-    const rn = (k: number) => pick(seedBase + i + k * 0.137);
+    const rn = (k: number) => treeRandom(seedBase + i, k);
     const conifer = t.kind % 2 === 1, where = Math.min(2, Math.floor(t.kind / 2)), yaw = rn(1) * Math.PI * 2, lean = rn(2) * 0.08, leanTo = rn(3) * Math.PI * 2;
     const leaves = conifer ? (where === 1 ? CEDAR : PINE) : BROADLEAF[where][Math.floor(rn(4) * BROADLEAF[where].length)];
     const shade = 0.82 + rn(5) * 0.36, late = rn(6) < 0.25 ? 0.5 : 1, turned = leaves.autumn[Math.floor(rn(7) * leaves.autumn.length)];
