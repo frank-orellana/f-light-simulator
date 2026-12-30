@@ -684,6 +684,22 @@ the impostors start, at the distance on the left. **Medium has 300 m** in a tree
 - **The woods' cost is elsewhere**: the Satellite's trees take 4.8 ms on Low and 26.8 on Medium, and neither the number of near models nor
   this distance explains it. The ground grows too (1.0 to 3.3 ms). It is Medium's antialiasing: next section.
 
+### Impostors sooner on High
+
+2026-12-30, `game-models`, two runs each. High has 600 m; the shadows kept today's distance in the trial, as the billboards cast them. Pavilion: ms a
+frame for the trees alone (60 frames a second throughout, but for one run at 300 m: 53 over the woods). S21 Ultra, in the app: frames a second.
+
+| High | Pavilion, woods | in the woods | chase, 40 m up | from high | S21, woods | in the woods | chase | from high |
+|---|---|---|---|---|---|---|---|---|
+| 600 m (now) | 8.3 | 6.8 | 3.4 | 6.9 | 66 | 91 | 81 | 48 |
+| 400 m | 8.8 | 6.7 | 3.7 | 6.1 | 66 | 93 | 76 | 53 |
+| 300 m | 8.3 | 6.7 | 3.4 | 5.8 | 64 | 93 | 77 | 54 |
+
+- **It wins from high only**: about 1 ms on the Pavilion and 5 frames a second on the S21, nearly all of it by 400 m. The rest is within what two
+  runs differ by: the S21 warmed to 40 °C and its second runs were up to 17 frames a second slower.
+- Pictures against 600 m, share of pixels that change clearly: 3.0 % from high (the same at 400 and 300 m), 0.4 % in chase, under 0.2 % in the woods
+  and by the houses. Over the woods 1.8 to 2.0 %, but two identical runs differ by 1.5 % there. From high the nearest woods turn from light models into impostors.
+
 ### Antialiasing over the woods
 
 2026-12-30, two runs each, only the canvas's antialiasing (4 samples a pixel) switched (`&antialias=on` or `off`). Frames a second (60 is the cap),
@@ -701,7 +717,31 @@ and in brackets ms a frame for the trees alone.
   Without it Medium runs as fast as Low there. The kPad loses 2 to 6 frames a second on Medium.
 - Not our shader: alpha to coverage is off on a screen (`steadyTrees` is `vr`). Why this GPU pays so much was not looked into, nor
   whether newer Intel ones do; the leaves, cut out and many deep, are where it shows.
-- Low has it off already. How Medium looks without it, and a cheaper smoothing after the picture is drawn (FXAA), are not tried.
+- Low has it off already.
+
+**FXAA in its place** (one pass over the finished picture; Babylon's `FxaaPostProcess`), a trial of the same day, `game-models`, two runs each:
+ms of work a frame, all of it, and frames a second in brackets.
+
+| | | Woods | In the woods | Chase, 40 m up | From high |
+|---|---|---|---|---|---|
+| Satellite, Medium | 4 samples (now) | 40.5 (26) | 41.1 (26) | 15.5 (52) | 16.6 (60) |
+| | FXAA | 19.7 (60) | 19.6 (60) | 14.3 (60) | 15.1 (60) |
+| | none | 17.9 (60) | 17.6 (60) | 14.2 (60) | 14.6 (60) |
+| Pavilion, High | 4 samples (now) | 20.5 (60) | 16.2 (60) | 14.0 (60) | 18.3 (60) |
+| | FXAA | 13.3 (60) | 10.8 (60) | 10.9 (60) | 14.0 (60) |
+| | none | 12.2 (59) | 10.9 (59) | 10.2 (60) | 14.4 (59) |
+| kPad, Medium | 4 samples (now) | 42.2 (46) | 42.5 (49) | 30.7 (57) | 31.6 (60) |
+| | FXAA | 43.2 (44) | 40.6 (51) | 31.7 (56) | 31.6 (60) |
+| | none | 40.1 (49) | 38.2 (57) | 28.2 (58) | 29.4 (59) |
+| S21 Ultra, High (app) | 4 samples (now) | 35.0 (66) | 25.3 (91) | 24.5 (81) | 34.2 (48) |
+| | FXAA | 31.2 (63) | 27.0 (78) | 25.9 (72) | 33.1 (45) |
+| | none | 30.8 (65) | 24.0 (87) | 22.4 (88) | 30.4 (56) |
+
+- **Laptops win, phones and tablets don't**: FXAA more than doubles the Satellite's frame rate in the woods and saves the Pavilion 3 to 7 ms, for
+  at most 2 ms more than no smoothing. The kPad is even, and the S21 loses 3 to 13 frames a second.
+- **Looks** (stills, Medium): it also softens the edges of the leaves, which the 4 samples leave jagged, and breaks very thin lines up a little
+  (the runway's edge line). Clearly changed pixels: 3.4 % from high, 0.3 to 0.8 % elsewhere. How it looks in motion was not judged.
+- A canvas takes its samples when it is made, so a switch needs a new canvas or a reload.
 
 ### Distant trees that flicker
 
