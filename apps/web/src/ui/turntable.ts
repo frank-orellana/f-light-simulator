@@ -16,7 +16,7 @@ export interface Turntable {
   onLoading?: (on: boolean) => void;
 }
 
-let current: Turntable | undefined, covered = false;
+let current: Turntable | undefined, covered = false, rests: () => boolean = () => false;
 
 /** The menu's turntable, made when there is none. Throws when there is no 3D here. */
 export function turntable(): Turntable {
@@ -28,7 +28,7 @@ export function turntable(): Turntable {
     preview: createPreview(canvas, (on) => {
       table.loading = on;
       table.onLoading?.(on);
-    }),
+    }, () => rests()),
   };
   table.preview.setCovered(covered);
   return (current = table);
@@ -39,6 +39,9 @@ export function coverTurntable(on: boolean) {
   covered = on;
   current?.preview.setCovered(on);
 }
+
+/** Has it stand still whenever this says that something goes on that would hold its frames: the flight behind the menu, being made ready. */
+export function restTurntable(when: () => boolean) { rests = when; }
 
 /** Puts this aircraft on it, unless it is the one there. */
 export function putOn(table: Turntable, aircraft: AircraftSpec) {
