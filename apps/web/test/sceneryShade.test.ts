@@ -13,7 +13,9 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
 import { Scene } from '@babylonjs/core/scene.js';
 
 registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/\w+$/.test(id) ? `${id}.ts` : id, context) });
-const { createSceneryShade } = await import('../src/render/sceneryShade.ts');
+const { createSceneryShade, receiveShade } = await import('../src/render/sceneryShade.ts');
+const { noShine } = await import('../src/render/noShine.ts');
+const receive = (material: InstanceType<typeof StandardMaterial>) => receiveShade(material, false);
 
 test('hidden casters are hidden again, also when asking for the map binds it', () => {
   const scene = new Scene(new NullEngine()), tree = MeshBuilder.CreateBox('caster', {}, scene);
@@ -62,4 +64,22 @@ test('the shadow shader has no function that takes an array: Chrome 160 on Andro
   assert.match(shader, /float computeShadowWithPCF3\(/, 'what draws our shadows is there');
   assert.doesNotMatch(shader, /^float \w+\([^)]*\[/m);
   assert.equal(shader.match(/^#if/gm)?.length, shader.match(/^#endif/gm)?.length, 'and every #if ends');
+});
+
+test('its lights are not the scene\'s: Babylon\'s glTF loader would have every shader made again for that many', () => {
+  const scene = new Scene(new NullEngine()), sun = new DirectionalLight('sun', new Vector3(-1, -2, 1), scene);
+  const shade = createSceneryShade(scene, sun, false);
+  assert.deepEqual(scene.lights, [sun]);
+  shade.dispose();
+  assert.deepEqual(scene.lights, [sun]);
+});
+
+test('the same plugins make the same shader, whichever a material was given first', () => {
+  const scene = new Scene(new NullEngine());
+  const names = [[noShine, receive], [receive, noShine]].map((plugins, i) => {
+    const material = new StandardMaterial(`m${i}`, scene);
+    for (const plugin of plugins) plugin(material);
+    return material.pluginManager!['_plugins'].map((plugin) => plugin.name);
+  });
+  assert.deepEqual(names[0], names[1]);
 });
