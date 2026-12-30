@@ -32,6 +32,12 @@ test('a place with distant mountains credits their photo too', () => {
   assert.doesNotMatch(fieldMapFromManifest({ ...place, sources }, 'places/trial/').imageryCredit!, /Far photo/);
 });
 
+test('a place with a city in sight has its skyline', () => {
+  const skyline = { file: 'skyline.bin', format: 'FLWP', sourceId: 'x' } as const;
+  assert.equal(fieldMapFromManifest({ ...place, skyline }, 'places/trial/').skyline, 'places/trial/skyline.bin');
+  assert.equal(fieldMapFromManifest(place, 'places/trial/').skyline, undefined);
+});
+
 test('a built place becomes the field map it was built from', () => {
   const map = fieldMapFromManifest(place, 'places/marshfield/');
   assert.equal(map.id, 'marshfield');
