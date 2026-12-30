@@ -302,6 +302,8 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   triggers in separate versioned files. Resolve each against the stable map id (place id
   for a built POI), never a build timestamp. Reject missing references in the editor so
   rebuilding imagery cannot silently move a start or drop a trigger.
+- **A city's skyline comes with the place** (Frank's idea, 2026-12-30: Logan offline should see downtown): only what is over 60 m within
+  7 km, by one rule at the build, in the streamed tiles' own format and shapes, 372 kB for Logan (TERRAIN.md, Skylines).
 - **Engine-neutral content.** glTF models, JSON maps, places and tracks; no Babylon-only formats.
 - **Models are files of named parts** (2026-12-22; [MODELS.md](MODELS.md)). Our own small JSON
   format is the source; glTF is built from it and never edited. One mesh builder in core serves

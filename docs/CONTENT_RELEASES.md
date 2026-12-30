@@ -457,6 +457,9 @@ parent, places too.
   versions. Full SHA-256 digests pin payloads. File sizes cover serialized data, not already
   shared model code. All plans include the base map and any permanent layer required by a
   selected course. Run pnpm places:bundle --target android to inspect them.
+- One part of a built place can be made anew alone: `pnpm build-place <ID> --only=mountains` or `--only=skyline`, with
+  `--out=<repo>/apps/web/public/places` for the bundled copy. It counts the place's version up and brings place.json and index.json up to
+  date. Do the same in the places folder that is published, or the next sync brings the place back without it.
 - Models are assets (2026-12-23). Each model file that a released map layer or a race's scenery
   places is a payload, asset:<model id>, required by it. So the planner counts it once, a
   build carries the models of its own maps and races, and a download brings the ones it lacks.

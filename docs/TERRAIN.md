@@ -114,6 +114,22 @@ coarse mesh with one small photo, drawn on High and Ultra. A flat place gets no 
 - **The triangles face the other way** from Babylon's default (`sideOrientation`): without it only the slopes turned away are drawn, each
   range cut off below in a straight line.
 
+## Skylines
+
+A city's own 3D model streams (below, `tiles/city`). Its tall buildings also come with the place, so that downtown Boston
+stands across the harbour from Logan before the tiles arrive, and without a connection.
+- **The rule** (geodata `src/place/skyline.ts`), at the build, for any place with a city model near by: what is taller than 60 m
+  (core `LANDMARK`, what the streamed skyline shows on every preset) within 7 km of the field (High's skyline), each as the shape that
+  stands for it far away in the streamed tile, unchanged. No such building, no file.
+- **The file**, named in place.json (`skyline`): `skyline.bin`, gzip over one pack (FLWP) of the same `FLCM` tiles, 25 kB of cover each before
+  gzip. Its cover is only the ground under those buildings, so the map's own houses beside them stay. Logan: 149 buildings in 8 tiles,
+  38,000 triangles, 372 kB. From 40 m up it would be 0.7 MB, from 100 m up 0.15 MB with 51 buildings; what is long but low
+  (High's skyline shows that too) comes to 1.2 MB, for piers and terminals that hardly show.
+- For a place already built: `pnpm build-place <ID> --only=skyline` changes nothing else in it. Again after the city's tiles are made anew.
+- **Drawing** (`render/worldBuildings.ts`): a tile of the file is a city's tile that is there at once, with the same facades, night, seasons, and
+  walls to crash into. When the streamed one comes, its meshes are built out of sight and take over in one frame (`cityMeshes`'
+  `before`); if it is there first, the file's is not built. Seen from close by, a tower of the file stays its far shape.
+
 ## Plan: fly anywhere
 
 The goal: the whole world is flyable at coarse detail, finer terrain loads near a POI as
