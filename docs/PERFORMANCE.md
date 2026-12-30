@@ -673,6 +673,11 @@ alone. One run a row, and rows of the same code differed by up to 5 ms over the 
 - **Choosing the near trees** (2026-12-30): once a frame instead of twice, and only the kinds that changed are sent. The script alone (Node, no
   graphics card, 256 models, 60 frames a second): chase 0.34 to 0.18 ms a frame and 240 to 29 KB sent, ground 0.12 to 0.11 ms, with the cull included.
   In `pnpm bench` (High, processor 4x slower) `scenery` is 1.1 ms in chase, 1.3 in the cockpit and 0.7 on the ground; chase was 1.4 to 1.8 before.
+- **Each material of the near models is bound once** (2026-12-30, `ModelHost`), for whichever kinds use it; before, each kind's wood and leaves were a
+  mesh to Babylon, which did all its work for each: with five kinds in view, 10 meshes, now 3, on every preset. The draws stay 10, and
+  the pictures the same. Low's old trees had no near models, so there it all came on top. Marshfield's woods, Low, PC with the processor 4x slower,
+  while other work ran, 2 to 5 runs each, middle: script 7.1 ms with the old trees, 7.9 before, 7.0 after. Searching and sending is
+  not the cause: 0.04 ms a frame in flight (Node, 32 models), under one kind sent a frame, and none with nothing moving.
 - **On maps with a streamed world** (2026-12-30, desktop, processor at full speed): only the map's own trees become models, never those of
   `worldTrees.ts`, so the count holds however many forests are loaded. Models drawn, `scenery` ms, and streamed trees loaded:
 

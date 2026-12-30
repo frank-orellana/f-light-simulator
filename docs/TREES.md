@@ -65,7 +65,8 @@ what their pictures show (`crops` in `trees.json`) and have 3 quads a tree; bill
 **Draw calls.** Cameras draw the billboards of all kinds in one mesh a tile (`mergedBillboards`): each vertex names a corner of
 a quad or of the roof, and the shader places it from the kind's crops (the kind in the tint's w), as `crossedBillboards` does on
 the processor. The shadows use a mesh per kind (Babylon's shadow pass would not run that shader), in tiles of their own that
-only the scenery shade draws. The impostor is one mesh for all kinds too. The near models are two draws a kind, wood and leaves.
+only the scenery shade draws. The impostor is one mesh for all kinds too. The near models are two draws a kind in view, wood and leaves,
+with each material bound once for all its kinds (`ModelHost`, `nearestTrees.ts`).
 
 **Tiles.** Babylon does some work for every mesh, per camera, every frame, even disabled ones. So `field.ts` disables the
 tiles out of their level's reach from both the camera and the aircraft, again each time either has moved 10 m, and gives the
@@ -208,9 +209,10 @@ as upright and round, and limbs above the crown's foot as the leaves round them.
 the leaves' short program are those of the old trees; pictures cast the shadows, and near models take none.
 
 **The order they are drawn in** decides what they cost: a pixel that something nearer already covers is not worked out again.
-First the near leaves, the nearest kind first; then the near wood, which they mostly hide; then the pictures of the farther trees.
+First the near leaves, a material at a time, that of the nearest tree first, and in each the nearest kind first; then the near wood, which
+they mostly hide; then the pictures of the farther trees.
 Babylon draws solid materials before cut-out ones, so near wood is put among the cut-out ones (`needAlphaTestingForMesh`) while its
-shader stays solid, and the order is by the place given to each mesh's bounding sphere (`upload`). This holds for any set.
+shader stays solid, and the order is by the place given to each host's bounding sphere (`send`). This holds for any set.
 What it won: PERFORMANCE.md, "What the near trees cost".
 
 ### Where the models go
@@ -254,7 +256,8 @@ trees were left out. The chase view has no such check, and WebGL 1 cannot have i
 Each tree's triangles and layers, level by level: `pnpm tree-set <set>` prints them. On 2026-12-30 every tree of both
 sets keeps to all of it: `library-models` at most 1,596 triangles, 8.9 layers and 4 pictures, `game-models` 1,282, 9.0 and 3.
 
-**Each kind more** makes `impostor.png` 768 px wider and `billboards.png` 512 px taller, and is two draws more for the near models.
+**Each kind more** makes `impostor.png` 768 px wider and `billboards.png` 512 px taller, and is up to two draws more for the near models
+(cheap ones, while its pictures are those other kinds use: the material is bound once).
 Six kinds are 4,608 px wide; a device that takes at most 4,096 gets the picture made smaller by Babylon as it loads. Tried on a desktop
 made to report 4,096 and then 2,048: no error, and far trees that differ from the full picture by 0.6 and 0.7 % of the pixels.
 

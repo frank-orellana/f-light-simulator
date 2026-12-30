@@ -35,6 +35,34 @@ interface Tile { mesh: Mesh; reach: number }
 /** The tiles a camera sees, the nearest first. */
 interface Seen { tiles: Mesh[]; away: number[]; length: number }
 
+/** Makes host, a mesh of its own, bind the material for meshes of copies as this one is, and draws nothing of its own. */
+export function standFor(host: Mesh, like: Mesh) {
+  shared(like.geometry!, host.name).applyToMesh(host);
+  host.material = like.material;
+  host.sideOrientation = like.sideOrientation;
+  host.hasVertexAlpha = like.hasVertexAlpha;
+  host.alphaIndex = like.alphaIndex;
+  host.isPickable = false;
+  host.receiveShadows = false;
+  // One tree, never drawn: what the shader is made for, and Babylon's way to _renderWithThinInstances.
+  host.thinInstanceSetBuffer('matrix', new Float32Array(Matrix.Identity().asArray()), 16, true);
+  host.thinInstanceSetBuffer('tint', new Float32Array(4), 4, true);
+  host.freezeWorldMatrix();
+}
+
+/** Draws a mesh's copies with the material of the host that stands for it bound: how many corners. */
+export function drawCopies(mesh: Mesh, effect: Effect, engine: ThinEngine, fillMode: number) {
+  const count = mesh.thinInstanceCount, part = mesh.subMeshes[0];
+  if (fillMode === Constants.MATERIAL_TriangleFillMode) {
+    mesh.geometry!._bind(effect);
+    engine.drawElementsType(fillMode, part.indexStart, part.indexCount, count);
+  } else { // the lines of all of it (the debug view)
+    mesh._bind(part, effect, fillMode);
+    mesh._draw(part, fillMode, count);
+  }
+  return part.indexCount * count;
+}
+
 class TreeHost extends Mesh {
   /** All it has, and those worth asking each frame (look): a map has thousands, most out of reach. */
   private all: Tile[] = [];
@@ -51,17 +79,7 @@ class TreeHost extends Mesh {
     const { near, far } = drawnBetween(like.material);
     this.near = Math.max(0, near - SLACK) ** 2;
     this.far = (far + SLACK) ** 2;
-    shared(like.geometry!, name).applyToMesh(this);
-    this.material = like.material;
-    this.sideOrientation = like.sideOrientation;
-    this.hasVertexAlpha = like.hasVertexAlpha;
-    this.alphaIndex = like.alphaIndex;
-    this.isPickable = false;
-    this.receiveShadows = false;
-    // One tree, never drawn: what the shader is made for, and Babylon's way to _renderWithThinInstances.
-    this.thinInstanceSetBuffer('matrix', new Float32Array(Matrix.Identity().asArray()), 16, true);
-    this.thinInstanceSetBuffer('tint', new Float32Array(4), 4, true);
-    this.freezeWorldMatrix();
+    standFor(this, like);
   }
 
   override getClassName() { return 'TreeHost'; }
@@ -115,26 +133,19 @@ class TreeHost extends Mesh {
   }
 
   /** @internal Babylon's: with the material bound. */
-  override _renderWithThinInstances(subMesh: SubMesh, fillMode: number, effect: Effect, engine: ThinEngine) {
+  override _renderWithThinInstances(_: SubMesh, fillMode: number, effect: Effect, engine: ThinEngine) {
     const scene = this.getScene(), seen = this.seen.get(scene.activeCamera);
     if (!seen) return;
-    let placed: Matrix = this.getWorldMatrix(), trees = 0;
+    let placed: Matrix = this.getWorldMatrix(), corners = 0;
     for (let i = 0; i < seen.length; i++) {
-      const tile = seen.tiles[i], count = tile.thinInstanceCount, world = tile.getWorldMatrix();
+      const tile = seen.tiles[i], world = tile.getWorldMatrix();
       // The map's own tiles are all placed from its origin, the world's each from its middle.
       if (!sameWorld(world, placed)) effect.setMatrix('world', placed = world);
       const { onBeforeDrawObservable: asked } = tile;
       if (asked.hasObservers()) asked.notifyObservers(tile); // treeStats.ts
-      if (fillMode === Constants.MATERIAL_TriangleFillMode) {
-        tile.geometry!._bind(effect);
-        engine.drawElementsType(fillMode, subMesh.indexStart, subMesh.indexCount, count);
-      } else { // the lines of all of it (the debug view)
-        tile._bind(tile.subMeshes[0], effect, fillMode);
-        tile._draw(tile.subMeshes[0], fillMode, count);
-      }
-      trees += count;
+      corners += drawCopies(tile, effect, engine, fillMode);
     }
-    scene._activeIndices.addCount(subMesh.indexCount * trees, false);
+    scene._activeIndices.addCount(corners, false);
     engine.unbindInstanceAttributes();
   }
 }

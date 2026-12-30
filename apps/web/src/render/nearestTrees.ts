@@ -9,6 +9,8 @@
 // measures the same way as the search, so a tree gives way as gradually when the camera turns as when it moves.
 // In flight the models fill a shape on the ground instead, about where the eyes are (treeFocus.ts): a tree then counts as far as
 // the smallest copy of that shape that holds it reaches. Trees the cockpit hides are left out (cockpitCover.ts).
+// The material is bound once for all the kinds that share it (ModelHost), as treeBatch.ts has it for the pictures: a kind then
+// costs its buffers and its draw, not all of Babylon's work for a mesh, so a set may have many kinds.
 // Of the models chosen, only those in the camera's view are sent to be drawn (IN_VIEW): behind it a tree is neither model nor picture.
 // A camera whose picture is small sees every tree as a picture (picturesOnly).
 // The hand-over: over a few metres a tree's model gives way to its picture, dot by dot (the dither of
@@ -22,10 +24,15 @@ import { Camera } from '@babylonjs/core/Cameras/camera';
 import { Material } from '@babylonjs/core/Materials/material';
 import { Vector3, type Matrix } from '@babylonjs/core/Maths/math.vector';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
+import type { ThinEngine } from '@babylonjs/core/Engines/thinEngine';
+import type { Effect } from '@babylonjs/core/Materials/effect';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
+import { setBatched } from './batch';
 import { BAYER } from './distanceFade';
 import type { Hidden } from './cockpitCover';
+import { drawCopies, standFor } from './treeBatch';
 import { curveFar, type Curve } from './treeFocus';
 
 /** The share of the nearest that are models wherever the widest gap is. */
@@ -378,8 +385,35 @@ interface NearTree extends DrawnTree { id: number; round: number; sent: boolean;
 /** How far a near tree is from the camera, squared, m2; how far out of the view, m (below 0: in it); the same, less by its STAY. */
 const AWAY = 0, OUT = 1, PAST = 2;
 
+/** Draws the models that share a material and what their corners have: one mesh to Babylon, whatever kinds there are. */
+class ModelHost extends Mesh {
+  /** Those with trees to draw, the kind with the nearest tree first. */
+  readonly parts: Mesh[] = [];
+
+  constructor(like: Mesh) {
+    super(`${like.material!.name} models`, like.getScene());
+    standFor(this, like);
+    this.doNotSyncBoundingInfo = true;
+    this.alwaysSelectAsActiveMesh = true; // round the camera: all but always in view
+    this.isVisible = false;
+  }
+
+  override getClassName() { return 'ModelHost'; }
+
+  /** @internal Babylon's: with the material bound. */
+  override _renderWithThinInstances(_: SubMesh, fillMode: number, effect: Effect, engine: ThinEngine) {
+    let corners = 0;
+    for (const part of this.parts) {
+      effect.setMatrix('world', part.getWorldMatrix());
+      corners += drawCopies(part, effect, engine, fillMode);
+    }
+    this.getScene()._activeIndices.addCount(corners, false);
+    engine.unbindInstanceAttributes();
+  }
+}
+
 export interface NearestTrees {
-  /** The models. */
+  /** What the models are drawn by. */
   meshes: ReadonlySet<AbstractMesh>;
   /** Their materials, which dispose leaves. */
   materials: Material[];
@@ -429,20 +463,29 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
   let stale = true;
   /** About the camera and about the aircraft: where the widest gap starts and ends and how far out the models reach (0: none), m. */
   const gaps = [new Float32Array(3), new Float32Array(3)];
+  const hosts = new Map<string, ModelHost>(), hostOf = new Map<Mesh, ModelHost>();
+  for (const mesh of models.flat()) {
+    const key = `${mesh.material!.uniqueId}/${mesh.getVerticesDataKinds().sort().join()}`;
+    let host = hosts.get(key);
+    if (!host) hosts.set(key, host = new ModelHost(mesh));
+    hostOf.set(mesh, host);
+  }
   // Per kind, its trees, near to far when last sent, and their matrices and tints: once on the graphics card, for all of its meshes.
   const copies = models.map((meshes) => {
     const matrix = new Float32Array(16 * count), tint = new Float32Array(4 * count), [first, ...others] = meshes;
     for (const mesh of meshes) {
       mesh.doNotSyncBoundingInfo = true;
       mesh.thinInstanceSetBuffer('matrix', matrix, 16, false);
-      mesh.alwaysSelectAsActiveMesh = true; // round the camera: all but always in view
       mesh.isPickable = false;
       mesh.isVisible = false;
+      setBatched(mesh);
     }
     first?.thinInstanceSetBuffer('tint', tint, 4, false);
     for (const mesh of others) for (const name of ['world0', 'world1', 'world2', 'world3', 'tint']) mesh.setVerticesBuffer(first.getVertexBuffer(name)!);
     return { meshes, matrix, tint, trees: [] as NearTree[], sent: [] as NearTree[], changed: false };
   });
+  /** The kinds with trees to draw, the one with the nearest first. */
+  const order: typeof copies = [];
   /** The nearest to a point join the drawn; those already there stay as they are. */
   function gather(p: Vector3, most: number, which: number, sight?: Sight, curve?: Curve, hidden?: Hidden) {
     const gap = gaps[which], guess = gap[2] ? 1.05 * gap[2] + 2 : undefined; // a frame's flight farther
@@ -523,6 +566,7 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
         mesh.isVisible = left > 0;
         mesh.thinInstanceCount = left;
         mesh.position.set(x, y, z);
+        mesh.computeWorldMatrix(true);
       }
       if (left) {
         kind.meshes[0]?.thinInstanceBufferUpdated('matrix');
@@ -531,15 +575,22 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
       kind.changed = false;
       sent = true;
     }
-    if (!sent || !farthest) return;
-    // What is cut out is drawn in the order of these (scene.ts): by its nearest tree. Babylon's own come of the copies as they were made, all zeros: no number.
+    if (!sent) return;
+    order.length = 0;
+    for (const kind of copies) if (kind.sent.length) order.push(kind);
+    order.sort((a, b) => a.sent[0].far[AWAY] - b.sent[0].far[AWAY]);
+    for (const host of hosts.values()) host.parts.length = 0;
+    // What is cut out is drawn in the order of the hosts' middles (scene.ts): each by its nearest tree.
     // Wood goes by the farthest tree, so after every kind's leaves.
-    for (const { meshes, sent: trees } of copies) {
-      if (trees.length) for (const mesh of meshes) mesh.getBoundingInfo().boundingSphere.centerWorld.fromArray(feet, 3 * (wood.has(mesh.material!) ? farthest : trees[0]).id);
+    for (const { meshes, sent: trees } of order) for (const mesh of meshes) {
+      const host = hostOf.get(mesh)!;
+      if (!host.parts.length) host.getBoundingInfo().boundingSphere.centerWorld.fromArray(feet, 3 * (wood.has(mesh.material!) ? farthest! : trees[0]).id);
+      host.parts.push(mesh);
     }
+    for (const host of hosts.values()) host.isVisible = host.parts.length > 0;
   }
   return {
-    meshes: new Set(models.flat()),
+    meshes: new Set(hosts.values()),
     materials,
     add({ m }, kind) {
       const { half, wide } = sizes[kind], tree = 2 * added / 3;
@@ -587,6 +638,6 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
       spheres[3] = spheres[7] = 0;
       send(Vector3.ZeroReadOnly);
     },
-    dispose() { for (const mesh of models.flat()) mesh.dispose(false, false); },
+    dispose() { for (const mesh of [...hosts.values(), ...models.flat()]) mesh.dispose(false, false); },
   };
 }

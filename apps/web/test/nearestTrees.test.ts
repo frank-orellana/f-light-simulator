@@ -147,6 +147,7 @@ test('with a shape, the models are those its smallest copies hold, within reach'
   assert.deepEqual([few, search.radius], [0, 0], 'none within reach');
 });
 
+const { isBatched } = await import('../src/render/batch.ts');
 const { createTreeFocus, FOCUS } = await import('../src/render/treeFocus.ts');
 const { CoverGrid } = await import('../src/render/coverGrid.ts');
 
@@ -188,23 +189,27 @@ test('a tree is hidden only when all of it is behind what covers the view', () =
   assert.ok(!grid.hides(0, -1.5, 0.1, 0.2), 'all of it is: not for this to say');
 });
 
-test('wood is drawn after the leaves of every kind', () => {
-  const scene = new Scene(new NullEngine()), part = (name: string, mode: number) => {
-    const mesh = MeshBuilder.CreateBox(name, {}, scene);
-    mesh.material = new StandardMaterial(name, scene);
-    mesh.material.transparencyMode = mode;
-    return mesh;
+test('kinds are drawn a material at a time, those with trees alone, and wood after the leaves of every one', () => {
+  const scene = new Scene(new NullEngine()), paint = (name: string, mode: number) => {
+    const material = new StandardMaterial(name, scene);
+    material.transparencyMode = mode;
+    return material;
   };
-  const kinds = [0, 1].map((k) => [part(`wood${k}`, Material.MATERIAL_OPAQUE), part(`leaves${k}`, Material.MATERIAL_ALPHATEST)]);
-  const treeAt = (i: number) => ({ kind: i % 2, matrix: Matrix.Translation(0, 0, 10 + 5 * i), looks: [[0, 1, 0, 1]] });
+  const wood = paint('wood', Material.MATERIAL_OPAQUE), leaves = [paint('leaves', Material.MATERIAL_ALPHATEST), paint('needles', Material.MATERIAL_ALPHATEST), paint('unused', Material.MATERIAL_ALPHATEST)];
+  // The last two have no trees; the second has the nearest, and the first shares its leaves' picture.
+  const kinds = [0, 0, 1, 1, 2].map((picture, k) => [wood, leaves[picture]].map((material) => Object.assign(MeshBuilder.CreateBox(`${material.name}${k}`, {}, scene), { material })));
+  const treeAt = (i: number) => ({ kind: [1, 0, 2][i % 3], matrix: Matrix.Translation(0, 0, 10 + 5 * i), looks: [[0, 1, 0, 1]] });
   const trees = nearestTrees(kinds, 8, new StandardMaterial('pictures', scene), 8, treeAt, 150), eye = Vector3.Zero();
-  for (let i = 0; i < 8; i++) trees.add(treeAt(i).matrix, i % 2);
+  for (let i = 0; i < 8; i++) trees.add(treeAt(i).matrix, treeAt(i).kind);
   [...trees.build()];
+  const hosts = [...trees.meshes] as (Mesh & { parts: Mesh[] })[];
+  assert.equal(hosts.length, 4, 'one for each material');
+  assert.ok(hosts.every((host) => !host.isVisible), 'none before the first choice');
   trees.update(eye, eye, new FreeCamera('camera', eye, scene));
-  const far = (mesh: Mesh) => mesh.getBoundingInfo().boundingSphere.centerWorld.length();
-  assert.deepEqual(kinds.map(([, leaves]) => far(leaves)), [10, 15], 'leaves by their nearest tree');
-  assert.deepEqual(kinds.map(([wood]) => far(wood)), [45, 45], 'wood by the farthest of all');
-  for (const mesh of kinds.flat()) assert.ok(mesh.material!.needAlphaTestingForMesh(mesh), 'sorted together');
+  const drawn = Object.fromEntries(hosts.filter((host) => host.isVisible).map((host) => [host.material!.name, [host.getBoundingInfo().boundingSphere.centerWorld.length(), ...host.parts.map((mesh) => mesh.name)]]));
+  assert.deepEqual(drawn, { leaves: [10, 'leaves1', 'leaves0'], needles: [20, 'needles2'], wood: [45, 'wood1', 'wood0', 'wood2'] }, 'leaves by their nearest tree, wood by the farthest of all; the nearest kind first');
+  for (const mesh of hosts) assert.ok(mesh.material!.needAlphaTestingForMesh(mesh), 'sorted together');
+  assert.ok(kinds.flat().every(isBatched), 'cameras do not look through the kinds');
 });
 
 test('the nearest trees are drawn by count, sent to the graphics card only when they change', () => {
@@ -411,5 +416,5 @@ test('a camera of pictures only is told of no models, so every tree has its pict
   });
   assert.ok(reaches[0].every((far) => far > 0), `${reaches[0]}`);
   assert.deepEqual(reaches[1], [0, 0]);
-  assert.ok(trees.meshes.has(mesh), 'and its models can be told from the rest');
+  assert.deepEqual([...trees.meshes].map(({ material }) => material), [mesh.material], 'and its models can be told from the rest');
 });
