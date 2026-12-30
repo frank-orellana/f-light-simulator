@@ -83,6 +83,11 @@ export async function openGame(browser: Browser, url: string, { size = { width: 
   const query = new URLSearchParams({ bench: 'manual', ...options });
   await page.goto(`${url}?${query}`);
   await Promise.race([page.waitForFunction('globalThis.__bench'), broken]);
+  // The game opens its usual map in place of one it can't find, with the asked map's scenes: wrong, and no error.
+  if (world && options.map) {
+    const maps = await page.evaluate<string[]>("fetch('places-dev/index.json?drafts').then((res) => (res.ok ? res.json() : { places: [] })).then(({ places }) => places.map((place) => place.slug))");
+    if (!maps.includes(options.map)) throw new Error(`The places server has no map ${options.map}; it has ${maps.join(', ') || 'none, or does not answer'}`);
+  }
   const names = await page.evaluate<string[]>('globalThis.__bench.names');
   /** Calls __bench[method](arg) in the page. */
   const call = <T>(method: string, arg?: unknown) =>

@@ -350,6 +350,10 @@ The smoke test also takes `--browser firefox` or `--browser webkit` after a
 `--tree-set` and `--tree-near` (TREES.md, "Tree sets") change the rest; `--ui` keeps the buttons. With `--at`, the camera looks into the sun, so shadows fall
 towards it and show; `--sun behind` hides most of them behind what casts them.
 
+`--map` (also of `pnpm bench` and `pnpm prof`) takes its places from the geodata server on 8790, and stops when that has no such
+map. For a place built only in another copy, start that copy's server (`PORT=8791 node src/server.ts` in its `apps/tools/geodata`)
+and run the tool with `GEODATA_PORT=8791`.
+
 ## Storyboards
 `pnpm storyboard` plays "How to fly" on a screen and in VR (the emulated Quest), every other training lesson on a screen, the VR menus and the radio in VR,
 and keeps a picture of each step. Name boards to play only those (`pnpm storyboard drone-hover`; `--list`: all). The page it prints (`index.html`, no server
