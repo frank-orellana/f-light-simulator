@@ -105,7 +105,8 @@ apart from the distributable `apps/web/dist`. For repeatable measurements use `p
 `pnpm bench --serve`. The smoke test uses software rendering.
 
 With no options it is the game as players get it. `pnpm preview --dev` builds a developer snapshot: the
-latest, with the developer features, and no reload as code changes. One by one: `--drafts` (places not
+latest, with the developer features, and no reload as code changes; Settings, General shows its build number and whether main
+has a newer one. One by one: `--drafts` (places not
 published yet, unreleased modes, aircraft and maps), `--flight-log` (save, open and play flights),
 `--frame-rate` (shown from the start; its box then also has what a frame costs and where the aircraft is, which a tap selects
 to copy), `--vr` (a headset's browser may enter VR). The tag at the top of the screen then says `snapshot`. Other builds in

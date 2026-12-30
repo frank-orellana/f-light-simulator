@@ -31,6 +31,10 @@ export const settings: typeof enSettings = {
     checking: 'Preguntando a la computadora…', check: 'Comprobar otra vez',
     unreachable: 'La computadora no responde. Debe tener App updates en marcha, y el teléfono estar en la misma red Wi-Fi.',
   },
+  webBuild: {
+    title: 'Esta versión', newer: (build: number) => `La versión ${build} es más nueva. Reinicia la vista previa web para tenerla.`,
+    unreachable: 'La computadora no dice cuál es la versión más nueva. Debe tener App updates en marcha.',
+  },
   done: 'Listo',
   soundVolume: 'Volumen',
   soundNote: 'Motor, viento, ruedas rodando, choques y el aviso de pérdida. Una primera versión: generada por el juego, no grabada.',

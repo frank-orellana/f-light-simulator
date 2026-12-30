@@ -261,6 +261,8 @@ export default defineConfig(({ command, mode }) => ({
       // Provider redirects use the public auth path directly, without the dev-only /api prefix.
       '/v1/auth/': { target: `http://127.0.0.1:${process.env.API_PORT ?? 8787}` },
       '/api': { target: `http://127.0.0.1:${process.env.API_PORT ?? 8787}`, rewrite: (path) => path.replace(/^\/api/, '') },
+      // The newest build number, for the web preview's settings (apps/tools/app-updates).
+      '/app-updates': { target: 'http://127.0.0.1:4320', rewrite: (path) => path.replace(/^\/app-updates/, '') },
       // Local geodata draft places for zero-copy testing in dev and preview (apps/tools/geodata on :8790).
       ...openPlaces(),
     },

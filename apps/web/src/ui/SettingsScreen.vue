@@ -21,8 +21,10 @@ import { languages, signedDegrees, t } from '../i18n';
 import type { AccountUser } from '../platform/account';
 import AccountPanel from './AccountPanel.vue';
 import AppUpdatesCard from './AppUpdatesCard.vue';
+import WebBuildCard from './WebBuildCard.vue';
 import DownloadsCard from './DownloadsCard.vue';
 import { UPDATES_URL } from '../platform/appUpdates';
+import { SNAPSHOT } from '../platform/devFeatures';
 import { prefersTouch } from '../platform/device';
 import { keyLabel } from './keyHints';
 import { savedControllerLabel } from './controllerName';
@@ -181,6 +183,7 @@ async function importFile(e: Event) {
       <main class="main" role="tabpanel">
         <div v-if="tab === 'general'" class="cols">
           <AppUpdatesCard v-if="UPDATES_URL" class="card" />
+          <WebBuildCard v-else-if="SNAPSHOT" class="card" />
           <section class="card">
             <h2>{{ t.settingsSections.start }}</h2>
             <div class="row">
