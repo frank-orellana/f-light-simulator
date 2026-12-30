@@ -83,6 +83,12 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Engine failure landing for helicopters: a helicopter needs its model's own engine out for an autorotation.
 - [ ] Radio screen follow-ups:
       - [ ] Tune the analog snow's range (250 to 900 m, an estimate).
+      - [ ] Upright phone: the helicopter's long name touches "2800RPM" on the radio's screen.
+      - [ ] Phone on its side (S21): the HUD's panels cover the radio's sticks and its OSD, and their text shows over the radio under them.
+      - [ ] A pinch whose first finger lands beside the radio turns the view instead of sizing the radio.
+- [ ] Kestrel: its wing camera floats overhead in the Cockpit view (likely `"seen": "outside"` on `wingCamera` in `kestrel.json`, then rebuild).
+- [ ] Tourer and floatplane: from inside, the cabin can be seen through above and beside the seat's back. Not checked: heliTrainer, whoop, racer.
+- [ ] Onboard view: try a crash from it, switching to it in a race, the race's arrow in it, and a headset (it should not be offered there).
 
 ## Aircraft models
 - [ ] 3D models: every aircraft is a model file (MODELS.md, "Aircraft"), with one built file and no low one. Next:
