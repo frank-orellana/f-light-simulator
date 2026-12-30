@@ -23,6 +23,7 @@ import { flyableModel } from '@f-light/core/model/flyable';
 import { COCKPIT_LAYER } from './cameras';
 import { buildLowModel } from './lowModel';
 import { compileBeside } from './shaderFences';
+import { createTurning } from './turning';
 
 registerBuiltInLoaders();
 
@@ -47,12 +48,14 @@ const START = { alpha: -2.2, beta: 1.15 };
 const PITCH = { min: 0.25, max: 1.75 };
 /** Room round the aircraft, as a share of the view. */
 const MARGIN = 1.15;
-/** Turntable spin speed (rad/s) and pause after the user turns it (ms). */
-const SPIN = 0.25;
+/** It stands still for so long after the user turned it, ms. */
 const PAUSE_MS = 2000;
 
-/** onLoading: true while a model loads and its shaders build, for a loading screen meanwhile. */
-export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: boolean) => void): Preview {
+/**
+ * onLoading: true while a model loads and its shaders build, for a loading screen meanwhile. rests: whether something
+ * goes on that would hold its frames; it does not turn then (turning.ts).
+ */
+export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: boolean) => void, rests: () => boolean): Preview {
   // Its context is given back as the menu closes: a page may keep only so many, and past that the browser takes
   // the oldest, the game's own.
   // The page's first engine sets how precise Babylon's shared matrices are, the game's too: in 32 bits the cockpit shook far from a map's origin.
@@ -88,20 +91,15 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   let held = false, covered = false;
   let pauseUntil = 0;
-  let lastTime = 0;
+  const turning = createTurning(rests);
   engine.onContextRestoredObservable.add(() => { dirty = true; }); // a lost context: Babylon has made everything again
   engine.runRenderLoop(() => {
     if (!seen) return;
     const now = performance.now();
-    const spinning = !reducedMotion?.matches && !loading && !pending && !held && !covered && now >= pauseUntil;
-    if (spinning) {
-      if (lastTime) {
-        camera.alpha -= SPIN * Math.min((now - lastTime) / 1000, 0.1);
-        dirty = true;
-      }
-      lastTime = now;
-    } else {
-      lastTime = 0;
+    const by = turning.step(now, !reducedMotion?.matches && !loading && !pending && !held && !covered && now >= pauseUntil);
+    if (by) {
+      camera.alpha -= by;
+      dirty = true;
     }
     if (!dirty) return;
     scene.render();
@@ -204,7 +202,6 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
       camera.alpha = START.alpha;
       camera.beta = START.beta;
       pauseUntil = 0;
-      lastTime = 0;
       const model = aircraft.flight?.look.model;
       // Coming soon: simple shapes. Else nothing, under the loading screen, till it is in.
       if (!model) placeholder(aircraft);
@@ -249,7 +246,6 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
     setShown(on) {
       seen = on;
       dirty = true;
-      lastTime = 0;
     },
     async dispose() {
       shown++;
