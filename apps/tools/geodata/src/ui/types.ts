@@ -20,6 +20,7 @@ export interface PlaceSettings {
   rings?: { pilot?: number; near?: number; far?: number };
   detailZone?: { radius_m?: number; maxZoom?: number };
   features?: boolean;
+  treeReach_m?: number;
   budget_mb?: number;
   online?: boolean;
   /** The builds that carry it offline; absent: online only. */

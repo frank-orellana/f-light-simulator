@@ -99,6 +99,11 @@ export interface PlaceSettings {
   featureAreas?: { airport?: AreaBox[]; treeless?: AreaBox[] };
   /** The laser scan that says what the airport's buildings look like: a project's name in USGS's public bucket, such as MA_CentralEastern_1_2021; absent: guessed from their size. */
   airportScan?: string;
+  /**
+   * How far the place's own trees go, m each way round the RC pilot; absent: the region's rule (2,500). The world's
+   * thinner forest stands beyond: less where the place is mostly seen from the air.
+   */
+  treeReach_m?: number;
   /** Where the water comes from: OpenStreetMap has outlines, for pools seen close by; absent: the region's source. */
   waterSource?: 'openstreetmap';
   /** Download budget, MB; 0: no limit; absent: the default (DEFAULT_BUDGET_MB). */
@@ -213,6 +218,7 @@ export function checkSettings(s: Partial<PlaceSettings>): string[] {
   if (s.tier !== undefined && !['hero', 'high', 'medium', 'low'].includes(s.tier)) errors.push('tier: hero, high, medium or low');
   if (s.sunHour !== undefined && !(s.sunHour >= 8 && s.sunHour <= 16)) errors.push('sunHour: 8 to 16');
   if (s.airportScan !== undefined && !/^\w{3,80}$/.test(s.airportScan)) errors.push('airportScan: the name of a USGS scan, such as MA_CentralEastern_1_2021');
+  if (s.treeReach_m !== undefined && !(s.treeReach_m >= 300 && s.treeReach_m <= 2500)) errors.push('treeReach_m: 300 to 2500');
   if (s.waterSource !== undefined && s.waterSource !== 'openstreetmap') errors.push('waterSource: openstreetmap, or none for the region\'s own');
   if (s.worldReach_km !== undefined && !(s.worldReach_km >= 0 && s.worldReach_km <= 60)) errors.push('worldReach_km: 0 to 60');
   for (const [k, v] of Object.entries(s.rings ?? {})) {

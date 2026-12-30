@@ -64,6 +64,8 @@ test('bundleIn: a list of build targets, each once; it comes back from a built p
   assert.deepEqual(checkSettings({ bundleIn: [] }), []);
   assert.deepEqual(checkSettings({ waterSource: 'openstreetmap' }), []);
   assert.match(checkSettings({ waterSource: 'nhd' as never }).join(), /waterSource/);
+  assert.deepEqual(checkSettings({ treeReach_m: 800 }), []);
+  assert.match(checkSettings({ treeReach_m: 100 }).join(), /treeReach_m/);
   for (const bad of [['web', 'web'], ['switch'], 'web']) {
     assert.match(checkSettings({ bundleIn: bad as never }).join(), /bundleIn: a list of build targets/);
   }

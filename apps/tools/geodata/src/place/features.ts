@@ -231,8 +231,8 @@ const INNER_REACH = 1000;
 /**
  * The trees in the square reach around centre (x, z in the place's frame): a jittered grid, a
  * tree in a cell where the cell's point is in a stand, as dense as it is. The same ground and
- * square give the same trees. Reaching farther than INNER_REACH only adds trees: races are laid
- * out among them, so those already there must stay. Beyond it, each cell has its own randomness.
+ * square give the same trees. Reaching farther only adds trees, and less far only leaves some out: races
+ * are laid out and starts looked for among them, so the others must stay. Beyond INNER_REACH, each cell has its own randomness.
  */
 export function plantTreeRecords(ground: TreeGround, reach: number, [cx, cz]: Point = [0, 0]): TreeRecord[] {
   const { forest, treeless, classAt, onBuilding, conifersAt, cleared } = ground;
@@ -240,6 +240,7 @@ export function plantTreeRecords(ground: TreeGround, reach: number, [cx, cz]: Po
   const plant = (x: number, z: number, rand: () => number, seedRand: () => number) => {
     const tx = x + rand() * SPACING, tz = z + rand() * SPACING, here = rand(), conifer = rand(), size = rand();
     const look = seedRand(); // drawn for every cell, tree or not: one tree fewer must not change how all after it look
+    if (Math.abs(tx - cx) > reach + SPACING || Math.abs(tz - cz) > reach + SPACING) return; // the grid's last cells go past it
     const stand = forest[classAt(tx, tz)];
     if (!stand || here >= stand.density || treeless(tx, tz) || onBuilding(tx, tz) || cleared?.(tx, tz)) return;
     const [low, high] = stand.height;
@@ -247,7 +248,7 @@ export function plantTreeRecords(ground: TreeGround, reach: number, [cx, cz]: Po
     const species = (conifer < ((stand.typed && conifersAt?.(tx, tz)) ?? stand.conifers) ? 1 : 0) + 2 * stand.place;
     out.push({ x: tx, z: tz, height: tall, species, seed: Math.floor(look * 256) });
   };
-  const inner = Math.min(reach, INNER_REACH), cells = Math.ceil(2 * inner / SPACING);
+  const inner = INNER_REACH, cells = Math.ceil(2 * inner / SPACING);
   const rand = random(17);
   // Each tree's own random choices, from a sequence of their own so they do not move the trees.
   const seedRand = random(31);

@@ -272,7 +272,7 @@ function extent(kind: FixKind) {
   const key = kind === 'treesHere' || kind === 'noTrees' ? 'trees'
     : kind === 'water' || kind === 'dry' ? 'water' : 'buildings';
   const pilot = key === 'trees' && spots.value?.rcAirplane.pilot;
-  return { x: pilot ? pilot[0] : 0, z: pilot ? pilot[2] : 0, half: poi.value.regionalFeatures?.reach?.[key] ?? 0 };
+  return { x: pilot ? pilot[0] : 0, z: pilot ? pilot[2] : 0, half: (key === 'trees' ? props.detail.settings.treeReach_m : undefined) ?? poi.value.regionalFeatures?.reach?.[key] ?? 0 };
 }
 function addPoint(f: SceneryFix, at: L.LatLng) {
   const [x, z] = toLocal(origin.value, at.lat, at.lng);

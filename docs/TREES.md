@@ -413,7 +413,8 @@ Another city is an entry in `CITY_TREES` (its box and how a row reads), a row in
 - **Beyond the 5 km square.** `recipes.ts` sets `TREE_REACH = 2500` m (a 5 km square round the
   pilot, builder 10, 2026-12-23), as far as `field.ts` draws trees on High (Medium 1.5 km). That
   stopgap suits single POIs (about 2 MB of trees at the most wooded, within the 15 MB per-airport
-  budget). Fly-anywhere needs distant trees on the shared Web Mercator `worldTiles` `z/x/y` grid:
+  budget). A place's `treeReach_m` makes the square smaller: its own forest is about three times as dense as the
+  world's round it, dear where the place is mostly seen from the air (the Grand Canyon, 800 m). Fly-anywhere needs distant trees on the shared Web Mercator `worldTiles` `z/x/y` grid:
   from land cover, impostor-only and sparser, streamed with the world terrain and imagery tiles,
   each tile with its own local origin so float32 thin instances stay sharp under floating origin. POI packages keep their dense near
   trees (TERRAIN.md step 4). Not solid until the physics loads tiles too.

@@ -303,6 +303,7 @@ const features: FeatureRecipe | undefined = wantFeatures && regional?.features
       ...f,
       airport: boxTest(place.featureAreas?.airport) ?? f.airport,
       treeless: boxTest(place.featureAreas?.treeless) ?? f.treeless,
+      treeReach: place.treeReach_m ?? f.treeReach,
       waterSource: place.waterSource ?? f.waterSource,
     };
   })()
