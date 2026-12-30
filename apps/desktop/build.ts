@@ -93,7 +93,7 @@ const pack = (own: Configuration = {}, prepackaged?: string) => build({
 await pack();
 checkPacked(unpacked);
 await Promise.all([
-  // One click, for this Windows user only: no administrator, no questions.
+  // Keep the per-user installer. installer.nsh adds the Install and advanced options page.
   pack({ nsis: { oneClick: true, perMachine: false, deleteAppDataOnUninstall: false, include: join(desktop, 'installer.nsh'), artifactName: `${slug}-setup-\${version}.\${ext}` } }, unpacked),
   // Not electron-builder's portable target, which unpacks again on every start (portable.nsi).
   pack({
