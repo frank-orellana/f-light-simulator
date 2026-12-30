@@ -9,6 +9,7 @@ import {
 } from '@f-light/core/aircraft';
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
 import { findMap, type MapId } from '@f-light/core/maps';
+import type { RealismPreset } from '@f-light/core/profile';
 import { startFits, startKindOf, type StartChoice } from '@f-light/core/starts';
 import { isShown } from '@f-light/core/release';
 import type { ResolvedPlaceEntry } from '../platform/places';
@@ -46,7 +47,7 @@ const MODE_ART: Record<FlightMode, string> = {
 };
 
 export interface FlightChoice {
-  realistic?: boolean;
+  realism?: RealismPreset;
   aircraft: string;
   mode: FlightMode;
   map?: string;
@@ -66,7 +67,7 @@ export interface FlightChoice {
  * now instead of the one chosen here.
  */
 const props = defineProps<{
-  initial: FlightChoice; progress?: Progress; places?: readonly ResolvedPlaceEntry[]; closable: boolean; afterRun: boolean; firstVisit?: boolean; switchBound?: boolean; switchLevel?: AssistLevel; padHints?: boolean; /** Flight recordings (dev and preview builds): buttons to save and to open one. */ recordings?: boolean;
+  initial: FlightChoice; progress?: Progress; places?: readonly ResolvedPlaceEntry[]; closable: boolean; afterRun: boolean; firstVisit?: boolean; /** The realism preset the settings are. */ realism: RealismPreset | 'custom'; switchBound?: boolean; switchLevel?: AssistLevel; padHints?: boolean; /** Flight recordings (dev and preview builds): buttons to save and to open one. */ recordings?: boolean;
 }>();
 /**
  * change: each pick, kept even if the menu is closed without flying (not over a paused run);
@@ -79,7 +80,10 @@ const emit = defineEmits<{
 }>();
 
 const mode = ref<FlightMode>(props.initial.mode);
-const realistic = ref(props.initial.realistic === true);
+/** The preset picked here; what the settings are ('custom' when neither) until one is, and again when Settings change them. */
+const realism = ref(props.realism);
+watch(() => props.realism, (now) => { realism.value = now; });
+const pickedRealism = () => (realism.value === 'custom' ? undefined : realism.value);
 const screen = ref<MenuScreen>(startScreen(!!props.firstVisit, props.afterRun, mode.value));
 onMounted(() => {
   if (screen.value !== 'mode') return;
@@ -242,7 +246,7 @@ const choice = (): FlightChoice => (mode.value === 'race' && raceTrack.value
       assist: assist.value,
       tutorial: tutorial.value.id,
     }
-  : { aircraft: aircraft.value.id, mode: mode.value, map: map.value, assist: assist.value, realistic: realistic.value, start: start.value });
+  : { aircraft: aircraft.value.id, mode: mode.value, map: map.value, assist: assist.value, realism: pickedRealism(), start: start.value });
 /**
  * Only flyable selections are remembered: a coming-soon one couldn't be flown next time either.
  * Over a paused run nothing is kept until Resume or New: Back to <run> cancels the changes.
@@ -255,7 +259,7 @@ const changed = () => {
     : !soon.value;
   if (ok) emit('change', choice());
 };
-watch([aircraft, mode, map, assist, realistic, pickedStart, tutorial, trainingAircraft, trainingMap, raceTrack, raceAircraftId, mission, missionAircraftId, missionLevel], changed);
+watch([aircraft, mode, map, assist, realism, pickedStart, tutorial, trainingAircraft, trainingMap, raceTrack, raceAircraftId, mission, missionAircraftId, missionLevel], changed);
 /** A level tapped: also the one already chosen, to take it back from the switch. */
 function pickLevel(a: AssistLevel) {
   if (a === assist.value) changed();
@@ -268,7 +272,7 @@ function pickLevel(a: AssistLevel) {
 const defaultMap = findMap(undefined).id;
 const resumeAs = computed(() => {
   if (!props.closable) return undefined;
-  if (mode.value === 'freeflight' && realistic.value !== (props.initial.realistic === true)) return undefined;
+  if (mode.value === 'freeflight' && realism.value !== props.realism) return undefined;
   // A race is flown in one flight mode: its times are kept by it.
   if (mode.value === 'race' && assist.value !== openedAssist) return undefined;
   const kind = resumeKind(props.initial, choice(), defaultMap);
@@ -461,8 +465,9 @@ defineExpose({ navigate, confirm, goBack, escape });
           <p class="assist-text">{{ t.assists[assist].description }}</p>
           <p v-if="switchBound" class="note">{{ t.assistSwitchNote }}</p>
           <div class="chips assists" role="group" :aria-label="t.realism">
-            <button :aria-pressed="!realistic" @click="realistic = false">{{ t.relaxed }}</button>
-            <button :aria-pressed="realistic" @click="realistic = true">{{ t.realistic }}</button>
+            <button :aria-pressed="realism === 'relaxed'" @click="realism = 'relaxed'">{{ t.relaxed }}</button>
+            <button :aria-pressed="realism === 'realistic'" @click="realism = 'realistic'">{{ t.realistic }}</button>
+            <button v-if="realism === 'custom'" aria-pressed="true" disabled>{{ t.realismCustom }}</button>
           </div>
         </section>
       </div>
@@ -874,6 +879,7 @@ h1 { flex: 1; min-width: 0; font-size: 24px; }
 .settings { background: #111b25; }
 .chips { display: flex; gap: 8px; }
 .chips button { flex: 1; font-weight: 600; }
+.chips button[aria-pressed='true']:disabled { opacity: 0.8; }
 .tracks { overflow-x: auto; flex: none; padding-bottom: 2px; }
 .tracks button {
   flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: 8px;

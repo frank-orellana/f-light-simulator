@@ -63,6 +63,13 @@ interface FlightModel {
 The session (core `session.ts`) owns the `World`: `fieldWorld(map)` for the ground and
 structures, `windyWorld` (`wind.ts`) for the wind setting.
 
+Realism is a preset over separate profile settings (core `profile.ts`, `REALISM_PRESETS`): the
+wind, flight time and fuel (`realBattery`) and the cold start (`coldStart`: engines stopped,
+checklist; an airplane also brakes by hand and limits its flaps at speed). Relaxed, the default,
+has none of them; Realistic has gusty wind and both. `realismOf` reads the preset back from the
+settings, or `custom`: nothing stores which one was chosen. A new setting that belongs to the
+presets goes in that table.
+
 ## Components
 All positions and directions are in body axes (x right, y up, z forward, metres), measured
 from the centre of gravity.
@@ -241,7 +248,7 @@ Both implement `FlightModel`, use the same spawn helpers, resolve contacts throu
 - **Helicopter** (`helicopter.ts`): both the electric and piston trainers have a single
   main rotor with cyclic and collective, a geared tail rotor and skid contacts. Rotor
   inertia and the one-way clutch let the rotor keep turning in autorotation. Both start spun
-  up at their governed rpm; a realistic free flight's ground start is cold (`startCold`): the
+  up at their governed rpm; with Cold start on, a free flight's ground start is cold (`startCold`): the
   rotor spools up over `SPOOL_UP` seconds (8 for RC, 15 full size) once the throttle hold is
   off. See [the rotor model](helicopter-physics-decision.md).
 

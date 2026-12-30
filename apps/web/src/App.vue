@@ -8,7 +8,7 @@ import {
   computed, defineAsyncComponent, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, ref, watch, watchEffect,
 } from 'vue';
 import { checklistFor } from '@f-light/core/checklists';
-import { selectRealism } from '@f-light/core/profile';
+import { realismOf, selectRealism } from '@f-light/core/profile';
 import { ComponentAirplane } from '@f-light/core/airplane';
 import { Helicopter } from '@f-light/core/helicopter';
 import { windIn } from '@f-light/core/wind';
@@ -492,8 +492,9 @@ const flownChecklist = computed(() => {
 });
 const checklistOpen = ref(false);
 const startNumber = ref(0);
-const realisticPlane = computed(() => profile.value.flight.mode === 'freeflight'
-  && profile.value.flight.realistic === true && !!flown.value && findAircraft(flown.value)?.category === 'airplane');
+/** The aircraft was put out cold (Cold start, free flight): a change in Settings counts from the next one, as flight time does. */
+const flownCold = ref(false);
+const realisticPlane = computed(() => flownCold.value && !!flown.value && findAircraft(flown.value)?.category === 'airplane');
 const startEngine = computed(() => realisticPlane.value && controls.aux?.engineStop === 1);
 const taxiing = ref(false);
 const parked = computed(() => controls.aux?.parkingBrake === 1);
@@ -539,13 +540,12 @@ function followTurtle(turtle: AircraftState['turtle'], upright: boolean) {
 /** New free flights and manual restarts only. Resume and airborne swaps keep their state. */
 function prepareGroundStart() {
   startNumber.value++;
-  const flight = profile.value.flight;
-  const realistic = flight.mode === 'freeflight' && flight.realistic === true && session.aircraft.state.onGround;
-  checklistOpen.value = realistic && !!flownChecklist.value;
-  if (realistic && realisticPlane.value) {
+  const cold = flownCold.value && session.aircraft.state.onGround;
+  checklistOpen.value = cold && !!flownChecklist.value;
+  if (cold && realisticPlane.value) {
     setSwitch('engineStop', 1);
     setSwitch('parkingBrake', 1);
-  } else if (realistic && session.aircraft instanceof Helicopter) session.aircraft.startCold(); // spools up
+  } else if (cold && session.aircraft instanceof Helicopter) session.aircraft.startCold(); // spools up
   controlCalls.rest();
 }
 /** The power keys, and power on a controller's buttons, spring back to the middle now (a drone, with the setting on). */
@@ -583,6 +583,7 @@ function useAircraft(id: string, keepPlace = false) {
   renderer?.setAircraft(look);
   session.span = spec.span;
   const model = createFlightModel(spec.flight!, profile.value.realBattery);
+  flownCold.value = profile.value.flight.mode === 'freeflight' && profile.value.coldStart;
   if (model instanceof ComponentAirplane) model.realistic = realisticPlane.value;
   applySetup(model, profile.value.setups[spec.id]);
   if (keepPlace) session.swapAircraft(model);
@@ -721,8 +722,8 @@ function pickLevel(assist: AssistLevel) {
   showHint(t.inGame.modeToast(t.assists[assist].name));
 }
 const cycleAssist = () => pickLevel(ASSIST_LEVELS[(ASSIST_LEVELS.indexOf(flownLevel.value) + 1) % ASSIST_LEVELS.length]);
-function pickAssist({ assist, realistic }: FlightChoice) {
-  if (realistic !== undefined) selectRealism(profile.value, realistic);
+function pickAssist({ assist, realism }: FlightChoice) {
+  if (realism) selectRealism(profile.value, realism);
   if (!isAssistLevel(assist)) return;
   profile.value.flight = { ...profile.value.flight, assist };
   session.assist = assist;
@@ -792,8 +793,9 @@ async function startFlight(choice: FlightChoice, latest: () => boolean) {
   reportFrames(); // the last flight's, before its aircraft is changed
   const lessonAssist = choice.mode === 'training' ? findTutorial(choice.tutorial)?.assist : undefined;
   const effectiveAssist = lessonAssist ?? (isAssistLevel(choice.assist) ? choice.assist : DEFAULT_ASSIST);
-  if (choice.realistic !== undefined) selectRealism(profile.value, choice.realistic);
-  profile.value.flight = { ...choice, assist: effectiveAssist, realistic: profile.value.flight.realistic };
+  const { realism, ...flight } = choice;
+  if (realism) selectRealism(profile.value, realism);
+  profile.value.flight = { ...flight, assist: effectiveAssist };
   session.assist = effectiveAssist;
   session.wind = windIn(profile.value.wind, choice.mode);
   save();
@@ -860,7 +862,7 @@ function resumeWith(choice: FlightChoice) {
 const {
   changeLanguage, changeRaceGuide, changeRaceGhost, changeRestartInPlace, changeSoundVolume,
   changeVrPower, changeVibration, changeMouseFlight, changeLessonStickHelp, changeSkipControlsIntro,
-  changeRealBattery, changeWind, changeLookMode, changeShowWelcome, changeTelemetry, changeTouch,
+  changeRealBattery, changeWind, changeRealism, changeColdStart, changeLookMode, changeShowWelcome, changeTelemetry, changeTouch,
   changeStickMode, changeKeys, changeKeyRates, changeOsd,
   layoutPick, osdAircraft, osdCategory, moveOsdItem, scaleOsdItem, resetOsdLayout,
   leavingLayout, editLayout, finishLayout, exitLayout, discardLayout,
@@ -1475,7 +1477,7 @@ onErrorCaptured((_err, instance) => {
     @setup="closeWelcome($event); settingsTab = 'controls'; settingsOpen = true"
   />
   <!-- Under the welcome screen too: its aircraft loads meanwhile. Not in VR, which has a menu of its own (useVrSession.ts). -->
-  <StartMenu v-if="startMenuUp && !inVr" ref="startMenuRef" :inert="welcomeUp || starting" :class="{ starting }" :initial="profile.flight" :progress="profile.progress"
+  <StartMenu v-if="startMenuUp && !inVr" ref="startMenuRef" :inert="welcomeUp || starting" :class="{ starting }" :initial="profile.flight" :realism="realismOf(profile)" :progress="profile.progress"
     :places="placeCatalog"
     :closable="canReturn" :after-run="hasFlown" :first-visit="firstVisit" :switch-bound="!!mapping?.flightMode"
     :switch-level="status.assistBySwitch ? status.assist : undefined" :pad-hints="!!pad?.standard" @fly="flyFromMenu" @resume="resumeWith" @change="pickAssist" @configure="setupFor = $event" @settings="settingsOpen = true" @close="flying = true"
@@ -1604,7 +1606,7 @@ onErrorCaptured((_err, instance) => {
     :devices="pads" :device-index="pad?.index" @select-controller="selectPad"
     @account-change="setSignedInAccount" @sync-account="syncingProfileStore.syncNow(profile)"
     @use-controller="useController" @delete-controller="deleteController" @import-controller="importController"
-    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @vr-power="changeVrPower" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @real-battery="changeRealBattery" @wind="changeWind" @skip-controls-intro="changeSkipControlsIntro" @lesson-stick-help="changeLessonStickHelp" @vibration="changeVibration" @mouse-flight="changeMouseFlight" @sound-volume="changeSoundVolume"
+    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @vr-power="changeVrPower" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @real-battery="changeRealBattery" @wind="changeWind" @realism="changeRealism" @cold-start="changeColdStart" @skip-controls-intro="changeSkipControlsIntro" @lesson-stick-help="changeLessonStickHelp" @vibration="changeVibration" @mouse-flight="changeMouseFlight" @sound-volume="changeSoundVolume"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
     @keys="changeKeys" @key-rates="changeKeyRates" @stick-mode="changeStickMode"
   />

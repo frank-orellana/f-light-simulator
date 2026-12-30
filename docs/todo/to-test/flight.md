@@ -60,6 +60,18 @@ roll, H throttle hold, R reset. Core unit tests: `pnpm test` (all pass).
    the collective fully down.
 7. A helicopter lesson or race: always spun up at the start. Fail: a lesson starts stopped.
 
+## 4b. Realism: Relaxed, Realistic, Custom
+1. Start screen, Free flight: the chips under the assist level are Relaxed (pressed on a new
+   profile) and Realistic. Settings, General, Flying has the same row, then Cold start, Battery and
+   fuel run down, Wind.
+2. Press Realistic: in Settings, Cold start and Battery are on and Wind is Gusty. Press Relaxed:
+   all three are off.
+3. With Realistic on, set Wind to Light in Settings: both places show "Custom" (Spanish
+   "Personalizado") pressed. Set Gusty again: Realistic again. Set anything else, then press
+   Realistic on the start screen: its three settings are back.
+4. Over a paused free flight, picking another preset offers only a new flight; Back to flight
+   keeps the settings as they were.
+
 ## 5. `pnpm alloc` (no browser)
 1. On the PC: `pnpm alloc`. It prints a table, one row per flyable aircraft (cadet, kestrel,
    tourer, heliTrainer, heliPiston, whoop, racer): bytes/step, µs/step, blocks. Takes a few

@@ -2,25 +2,39 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createFlightModel, WHOOP, cadetSpec, TOURER } from '../src/aircraft.ts';
 import { NEUTRAL } from '../src/input.ts';
-import { migrateProfile, defaultProfile, selectRealism } from '../src/profile.ts';
+import { migrateProfile, defaultProfile, selectRealism, realismOf, REALISM_PRESETS } from '../src/profile.ts';
 import { FLAT_WORLD } from '../src/world.ts';
 import { FULL_CELL } from '../src/propulsion.ts';
 
 const CADET = cadetSpec();
 
-test('changing realism supplies a flight-time default without erasing overrides on load', () => {
-  const profile = migrateProfile({ version: 2, realBattery: true });
-  selectRealism(profile, false);
-  assert.equal(profile.realBattery, true);
-  selectRealism(profile, true);
-  profile.realBattery = false;
+test('each realism preset sets wind, flight time and the cold start', () => {
+  const profile = defaultProfile();
+  assert.equal(realismOf(profile), 'relaxed');
+  selectRealism(profile, 'realistic');
+  assert.deepEqual([profile.wind, profile.realBattery, profile.coldStart], ['gusty', true, true]);
+  assert.equal(realismOf(profile), 'realistic');
+  selectRealism(profile, 'relaxed');
+  assert.deepEqual([profile.wind, profile.realBattery, profile.coldStart], ['off', false, false]);
+  assert.equal(realismOf(profile), 'relaxed');
+});
+
+test('changing a setting of a preset makes it custom, changing it back or choosing one again ends that', () => {
+  const profile = defaultProfile();
+  const changes = { wind: 'light', realBattery: false, coldStart: false } as const;
+  for (const key of Object.keys(REALISM_PRESETS.realistic) as (keyof typeof changes)[]) {
+    selectRealism(profile, 'realistic');
+    Object.assign(profile, { [key]: changes[key] });
+    assert.equal(realismOf(profile), 'custom', key);
+    Object.assign(profile, { [key]: REALISM_PRESETS.realistic[key] });
+    assert.equal(realismOf(profile), 'realistic', key);
+  }
+  profile.wind = 'light';
   const saved = migrateProfile(JSON.parse(JSON.stringify(profile)));
-  assert.equal(saved.flight.realistic, true);
-  selectRealism(saved, true);
-  assert.equal(saved.realBattery, false);
-  selectRealism(saved, false);
-  selectRealism(saved, true);
-  assert.equal(saved.realBattery, true);
+  assert.equal(realismOf(saved), 'custom');
+  assert.equal(saved.coldStart, true);
+  selectRealism(saved, 'realistic');
+  assert.equal(saved.wind, 'gusty');
 });
 
 test('unlimited flight time keeps pack sag under load', () => {

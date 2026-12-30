@@ -4,7 +4,7 @@ import { AIRCRAFT, findAircraft, isFlyable, type AircraftCategory } from '@f-lig
 import type { StickMode } from '@f-light/core/input';
 import type { KeyBindings, KeyRates } from '@f-light/core/keys';
 import type { LookMode } from '@f-light/core/look';
-import type { Profile, RaceGuide, TouchMode, VrPower } from '@f-light/core/profile';
+import { selectRealism, type Profile, type RaceGuide, type RealismPreset, type TouchMode, type VrPower } from '@f-light/core/profile';
 import type { FlightSession } from '@f-light/core/session';
 import { emptyOsdLayout, type Orientation, type OsdPlacement, type OsdSettings, type PlacedOsdItem } from '@f-light/core/settings';
 import { windIn, type WindSetting } from '@f-light/core/wind';
@@ -73,6 +73,15 @@ export function useProfileSettings(deps: ProfileSettingsDeps) {
   function changeWind(setting: WindSetting) {
     deps.profile.value.wind = setting;
     deps.session.wind = windIn(setting, deps.profile.value.flight.mode); // at once, mid-flight
+    deps.save();
+  }
+  function changeColdStart(on: boolean) {
+    deps.profile.value.coldStart = on; // from the next flight
+    deps.save();
+  }
+  function changeRealism(preset: RealismPreset) {
+    selectRealism(deps.profile.value, preset);
+    deps.session.wind = windIn(deps.profile.value.wind, deps.profile.value.flight.mode);
     deps.save();
   }
   function changeLookMode(mode: LookMode) {
@@ -189,6 +198,8 @@ export function useProfileSettings(deps: ProfileSettingsDeps) {
     changeSkipControlsIntro,
     changeRealBattery,
     changeWind,
+    changeColdStart,
+    changeRealism,
     changeLookMode,
     changeShowWelcome,
     changeTelemetry,

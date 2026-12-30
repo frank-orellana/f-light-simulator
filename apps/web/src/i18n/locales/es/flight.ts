@@ -312,6 +312,7 @@ export const flight: typeof enFlight = {
   releaseBrake: 'Soltar freno',
   relaxed: 'Relajado',
   realistic: 'Realista',
+  realismCustom: 'Personalizado',
   assistSwitchBadge: 'Interruptor',
   assistSwitchNote: 'Tu control tiene un interruptor de modo de vuelo: al moverlo en vuelo elige Entrenador, Sport o Acro en lugar del nivel elegido aquí, hasta que elijas uno aquí de nuevo.',
   assists: {

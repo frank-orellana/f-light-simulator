@@ -327,6 +327,7 @@ export const flight = {
   releaseBrake: 'Release brake',
   relaxed: 'Relaxed',
   realistic: 'Realistic',
+  realismCustom: 'Custom',
   assistSwitchBadge: 'Switch',
   assistSwitchNote: 'Your controller has a flight mode switch: moving it in flight picks Trainer, Sport or Acro instead of the level chosen here, until you pick one here again.',
   assists: {

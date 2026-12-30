@@ -93,7 +93,6 @@ function normalizeFlight(raw: unknown): Profile['flight'] {
   if (typeof f.tutorial === 'string' && f.tutorial.trim()) out.tutorial = f.tutorial.trim();
   if (typeof f.track === 'string' && f.track.trim()) out.track = f.track.trim();
   if (Number.isInteger(f.level) && (f.level as number) > 0) out.level = f.level as number;
-  if (typeof f.realistic === 'boolean') out.realistic = f.realistic;
   const start = readStart(f.start);
   if (start) out.start = start;
   return out;
@@ -109,7 +108,7 @@ export interface Profile {
   controllers: Record<string, ControllerProfile>; // scoped calibration keys, or a legacy model key
   // The last choice on the start screen; map: see maps.ts; assist: assist.ts; tutorial: tutorials.ts;
   // track: race/tracks.ts, and level: which of a mission's levels, from 1; start: starts.ts.
-  flight: { aircraft: string; mode: FlightMode; map?: string; assist?: AssistLevel; tutorial?: string; track?: string; level?: number; realistic?: boolean; start?: StartChoice };
+  flight: { aircraft: string; mode: FlightMode; map?: string; assist?: AssistLevel; tutorial?: string; track?: string; level?: number; start?: StartChoice };
   setups: Record<string, AircraftSetup>; // per aircraft id: see setup.ts
   views: Record<string, AircraftView>; // per aircraft id: the last view chosen, which its races start in
   progress: Progress; // completed lessons and unlocked achievements: see progress.ts
@@ -125,6 +124,8 @@ export interface Profile {
   skipControlsIntro: boolean; // lessons leave out meeting the controls (LessonStep.intro)
   lessonStickHelp: boolean; // lessons show which way to move the sticks while steering (the rings): on until turned off
   realBattery: boolean; // the pack runs down as it flies (createFlightModel); off: unlimited flight time
+  /** Free flight starts cold: engine off, parking brake on, the checklist open; an airplane also brakes by hand. */
+  coldStart: boolean;
   vrPower: VrPower; // VR remotes: power on the trigger, or on the stick (xrRead.ts)
   vibration: boolean; // gamepads and VR remotes that can, vibrate at gates, crashes and lesson steps (haptics.ts); on by default
   mouseFlight: boolean; // the pointer's place on the screen rolls and pitches (mouse.ts); off by default
@@ -160,6 +161,7 @@ export const defaultProfile = (): Profile => ({
   restartInPlace: false,
   showWelcome: true,
   realBattery: false,
+  coldStart: false,
   skipControlsIntro: false,
   lessonStickHelp: true,
   vrGuideSeen: false,
@@ -346,10 +348,22 @@ export function controllerFromText(text: string): ControllerProfile | undefined 
   return out;
 }
 
-/** Changing presets sets a default once. Re-selecting it preserves the flight-time override. */
-export function selectRealism(profile: Profile, realistic: boolean) {
-  if ((profile.flight.realistic === true) !== realistic) profile.realBattery = realistic;
-  profile.flight.realistic = realistic;
+/** What each realism preset sets (DECISIONS.md, Flight). */
+export const REALISM_PRESETS = {
+  relaxed: { wind: 'off', realBattery: false, coldStart: false },
+  realistic: { wind: 'gusty', realBattery: true, coldStart: true },
+} as const satisfies Record<string, Pick<Profile, 'wind' | 'realBattery' | 'coldStart'>>;
+export type RealismPreset = keyof typeof REALISM_PRESETS;
+
+export function selectRealism(profile: Profile, preset: RealismPreset) {
+  Object.assign(profile, REALISM_PRESETS[preset]);
+}
+
+/** The preset the settings are, or 'custom' when they are neither's. */
+export function realismOf(profile: Profile): RealismPreset | 'custom' {
+  const presets = Object.keys(REALISM_PRESETS) as RealismPreset[];
+  return presets.find((preset) => Object.entries(REALISM_PRESETS[preset])
+    .every(([key, value]) => profile[key as keyof typeof REALISM_PRESETS[RealismPreset]] === value)) ?? 'custom';
 }
 
 /** Brings a stored profile of any known version up to date; anything else gives the default. */
@@ -384,6 +398,7 @@ export function migrateProfile(saved: unknown): Profile {
       restartInPlace: s.restartInPlace === true,
       showWelcome: s.showWelcome !== false,
       realBattery: s.realBattery === true,
+      coldStart: s.coldStart === true,
       skipControlsIntro: s.skipControlsIntro === true,
       lessonStickHelp: s.lessonStickHelp !== false,
       vrGuideSeen: s.vrGuideSeen === true,

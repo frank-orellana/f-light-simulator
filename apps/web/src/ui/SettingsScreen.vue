@@ -5,7 +5,7 @@ import {
   type KeyAction, type KeyBindings, type KeyRates,
 } from '@f-light/core/keys';
 import { STICK_MODES, type StickMode } from '@f-light/core/input';
-import { calibrationModel, RACE_GUIDES, VR_POWERS, type RaceGuide, type VrPower } from '@f-light/core/profile';
+import { calibrationModel, realismOf, RACE_GUIDES, VR_POWERS, type RaceGuide, type RealismPreset, type VrPower } from '@f-light/core/profile';
 import { LOOK_MODES, type LookMode } from '@f-light/core/look';
 import { WIND_SETTINGS, type WindSetting } from '@f-light/core/wind';
 import {
@@ -62,6 +62,8 @@ const emit = defineEmits<{
   lookMode: [mode: LookMode];
   realBattery: [on: boolean];
   wind: [setting: WindSetting];
+  realism: [preset: RealismPreset];
+  coldStart: [on: boolean];
   skipControlsIntro: [on: boolean];
   lessonStickHelp: [on: boolean];
   vibration: [on: boolean];
@@ -228,6 +230,18 @@ async function importFile(e: Event) {
             <div class="row">
               <div class="rl"><b>{{ t.lessonStickHelp }}</b><span class="hp">{{ t.lessonStickHelpNote }}</span></div>
               <button class="sw" role="switch" :aria-checked="profile.lessonStickHelp" :aria-label="t.lessonStickHelp" @click="emit('lessonStickHelp', !profile.lessonStickHelp)"><i /></button>
+            </div>
+            <div class="row">
+              <div class="rl"><b>{{ t.realism }}</b><span class="hp">{{ t.realismNote }}</span></div>
+              <div class="seg ctl wide" role="group" :aria-label="t.realism">
+                <button :aria-pressed="realismOf(profile) === 'relaxed'" @click="emit('realism', 'relaxed')">{{ t.relaxed }}</button>
+                <button :aria-pressed="realismOf(profile) === 'realistic'" @click="emit('realism', 'realistic')">{{ t.realistic }}</button>
+                <button v-if="realismOf(profile) === 'custom'" aria-pressed="true" disabled>{{ t.realismCustom }}</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="rl"><b>{{ t.coldStart }}</b><span class="hp">{{ t.coldStartNote }}</span></div>
+              <button class="sw" role="switch" :aria-checked="profile.coldStart" :aria-label="t.coldStart" @click="emit('coldStart', !profile.coldStart)"><i /></button>
             </div>
             <div class="row">
               <div class="rl"><b>{{ t.realBattery }}</b><span class="hp">{{ t.realBatteryNote }}</span></div>
