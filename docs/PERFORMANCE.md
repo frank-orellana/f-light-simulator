@@ -1658,6 +1658,17 @@ The 20 s from the first moment the player sees it, Fly pressed 1.5 s after the m
 - **Thin instances are frozen with `freezeStill` (`tiles.ts`)**, not `freezeWorldMatrix`: Babylon goes through every copy again for
   bounds it has. A map's trees at once: 433-717 ms in one frame with the CPU 4× slower, gone.
 
+**What makes the first seconds stutter** (`pnpm bench --first --why`, RTX 2060, 3440 × 1440, 2026-12-30), and so what to keep to:
+
+- **A shader costs 30 to 250 ms, in Firefox of every frame.** Firefox links them all on one thread, which also hands over each
+  canvas's picture, so the menu's aircraft stops for each, whichever view it is for; it keeps none for the next visit either.
+  Chrome makes them beside the game. So make few, and none twice. Count the `linkProgram` calls and compare their texts:
+    - A light that is one of the scene's makes room in every shader: at the end of each model Babylon's glTF loader sets
+      every material's `maxSimultaneousLights` to the scene's count of lights, and all were linked again. Those that only cast the scenery's
+      shadows are not the scene's now (`sceneryShade.ts`): 8 shaders fewer.
+    - Two material plugins with the same priority go in by which was made first, and each order is a shader of its own.
+      Every plugin has its own number.
+
 From Fly, it waits for what is left of the scenery, in the menu; a player who looks longer waits less.
 `pnpm bench --menu`, CPU 4× slower (2026-12-15), Low / Medium, s: the first aircraft shows 1.9 / 1.9, another picked
 0.6 / 0.6, Fly until the menu closes 4.6 / 13.7, until the model shows 3.8 / 11.9.
