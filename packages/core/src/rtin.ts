@@ -167,6 +167,25 @@ function stray(heights: ArrayLike<number>, size: number, ax: number, ay: number,
   return worst;
 }
 
+/**
+ * Weights for errors() that measure how far the mesh is from the ground square to its surface, not up and
+ * down: on a wall that is what is seen. A cliff drawn a metre to one side is as much as its height off
+ * straight up, and so was kept exact at any distance. spacing: between samples, in the heights' units.
+ */
+export function squareTo(heights: ArrayLike<number>, size: number, spacing: number): Float32Array {
+  const weights = new Float32Array(size * size), last = size - 1;
+  for (let y = 0; y < size; y++) {
+    const south = Math.max(0, y - 1), north = Math.min(last, y + 1);
+    for (let x = 0; x < size; x++) {
+      const west = Math.max(0, x - 1), east = Math.min(last, x + 1);
+      const dx = (heights[y * size + east] - heights[y * size + west]) / ((east - west) * spacing);
+      const dy = (heights[north * size + x] - heights[south * size + x]) / ((north - south) * spacing);
+      weights[y * size + x] = 1 / Math.sqrt(1 + dx * dx + dy * dy);
+    }
+  }
+  return weights;
+}
+
 /** A tolerance that rebuilds the mesh of a flattened grid (flattenToMesh), metres. */
 export const FLAT = 0.01;
 

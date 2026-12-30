@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { flattenToMesh, FLAT, rtinFor } from '../src/rtin.ts';
+import { flattenToMesh, FLAT, rtinFor, squareTo } from '../src/rtin.ts';
 
 /** The height of the mesh at grid point (x, y): from the triangle holding it. */
 function meshHeight(heights: Float32Array, size: number, mesh: ReturnType<ReturnType<typeof rtinFor>['mesh']>, x: number, y: number) {
@@ -95,4 +95,15 @@ test('samples that count more stray less, and their mesh is still the ground', (
     else land = Math.max(land, off);
   }
   assert.ok(land > 0.3 && land <= 3 + 1e-4);
+});
+
+test('square to the surface, a slope strays more up and down than flat ground, and a cliff may move a little to its side', () => {
+  const size = 33;
+  assert.ok(squareTo(new Float32Array(size * size), size, 4).every((w) => w === 1));
+  // Rise over run 0.75 one way: 4/5 of a height's error is its distance, at the edges too.
+  for (const w of squareTo(Float32Array.from({ length: size * size }, (_, i) => (i % size) * 3), size, 4)) assert.ok(Math.abs(w - 0.8) < 1e-6);
+  // A cliff of 200 m that wavers by a sample or so.
+  const cliff = Float32Array.from({ length: size * size }, (_, i) => 200 / (1 + Math.exp(-((i % size) - 16 - Math.sin(Math.floor(i / size))))));
+  const rtin = rtinFor(size), count = (weights?: Float32Array) => rtin.mesh(rtin.errors(cliff, 4, weights), 4).triangles.length;
+  assert.ok(count(squareTo(cliff, size, 4)) < 0.7 * count());
 });

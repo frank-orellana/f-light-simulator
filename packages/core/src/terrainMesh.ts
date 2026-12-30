@@ -4,14 +4,14 @@
 // Normals come from the terrain itself, so the light has no seams between chunks; skirts hang from
 // chunk edges where two do not fit, a finer one beside a coarser one, so no crack shows the sky through.
 // Each block has coarser versions of itself too, for when it is far away: farBlock.
-import { FLAT, rtinFor } from './rtin.ts';
+import { FLAT, rtinFor, squareTo } from './rtin.ts';
 import { terrainHeight, terrainReach, type Terrain } from './terrain.ts';
 
 /** One block's mesh: positions from its centre (x, z), the height as it is; clockwise from above. */
 export interface TerrainBlock {
   x: number; z: number; positions: Float32Array; normals: Float32Array; indices: Uint32Array;
 }
-/** A version of a block in fewer triangles: its part of the indices, and how far off it may be, m. */
+/** A version of a block in fewer triangles: its part of the indices, and how far off it may be, square to the ground, m. */
 export interface FarVersion { error: number; start: number; count: number }
 
 /** Chunks a side in one mesh: what is near a camera is drawn exact, block by block, so large ones draw exact ground from far away. */
@@ -71,12 +71,13 @@ class Builder {
   /** Chunk ci, cj, its south-west corner at x0, z0; exact: how closely the shore and what is as low is kept. */
   chunk(ci: number, cj: number, x0: number, z0: number, tolerance: number, exact: number) {
     const { size, heights } = this.terrain.chunks[cj * this.terrain.count + ci];
-    const rtin = rtinFor(size);
+    const rtin = rtinFor(size), max = size - 1, spacing = this.terrain.chunk / max;
     // Ground at the lowest is painted as sea: none may sink to there, nor the sea rise out of it.
-    // So nothing is off by more than half its height above that.
-    const weights = tolerance > exact ? heights.map((h) => tolerance / Math.min(tolerance, Math.max(exact, (h - this.lowest) / 2))) : undefined;
+    // So nothing is off by more than half its height above that; nor by more than the tolerance, square to the ground.
+    const weights = tolerance > exact ? squareTo(heights, size, spacing).map((square, k) => (
+      Math.max(square, tolerance / Math.max(exact, (heights[k] - this.lowest) / 2)))) : undefined;
     const { vertices, triangles } = rtin.mesh(rtin.errors(heights, tolerance, weights), tolerance);
-    const max = size - 1, spacing = this.terrain.chunk / max, at = cj * this.terrain.count + ci;
+    const at = cj * this.terrain.count + ci;
     let made = this.made.get(at);
     if (!made) this.made.set(at, made = new Int32Array(size * size).fill(-1));
     const corners = new Uint32Array(vertices.length / 2);

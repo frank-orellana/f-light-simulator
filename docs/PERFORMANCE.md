@@ -749,6 +749,8 @@ only where a new one came, and not those that finer ones cover. The same picture
 - **Now the map's blocks have versions off by 1, 2 and 4 m** (core `farBlock`), and the world's tiles two, those beside the map too. The coarsest that is off
   by less than 0.8 pixels is drawn (`render/farGround.ts`). Ground 137 k -> 77 k; **51 -> 59-60 fps**, downtown 60. On a screen of more pixels the exact one is
   drawn farther out, so a PC gains less.
+- For the map's own blocks "off" is square to the ground (core `squareTo`), so cliffs get coarser far away too; the world's tiles still measure up and down,
+  and keep theirs exact (`worldTerrain.ts`).
 - Nothing in them is off by more than half its height over the lowest ground, or flat shores would sink into the sea, which is painted by height.
 - The versions take longer to work out than the exact ground. So a block or tile gets its own only once a camera is far enough away to use them, after
   everything else and halted while anything else is to be built (`pickFar`, `buildQueue.ts` `addLast`). First the tiles got theirs with the exact ground, and
