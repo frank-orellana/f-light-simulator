@@ -6,22 +6,15 @@ permissions:
   contents: read
 jobs:
   trial:
-    name: ${{ matrix.browser }} ${{ matrix.name }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { browser: chromium, name: 'medium 1 1/3', usual: '1', part: 1/3 }
-          - { browser: chromium, name: 'medium 1 2/3', usual: '1', part: 2/3 }
-          - { browser: chromium, name: 'medium 1 3/3', usual: '1', part: 3/3 }
-          - { browser: chromium, name: 'medium 2 1/3', usual: '1', part: 1/3 }
-          - { browser: chromium, name: 'medium 2 2/3', usual: '1', part: 2/3 }
-          - { browser: chromium, name: 'medium 2 3/3', usual: '1', part: 3/3 }
-          - { browser: chromium, name: 'low 1 1/3', usual: '', part: 1/3 }
-          - { browser: chromium, name: 'low 1 2/3', usual: '', part: 2/3 }
-          - { browser: chromium, name: 'low 1 3/3', usual: '', part: 3/3 }
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -30,12 +23,22 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @f-light/web exec playwright install ${{ matrix.browser }}
-      - if: matrix.browser == 'firefox'
+      - run: node -p "process.version + ' semi space MB ' + require('v8').getHeapStatistics().heap_size_limit / 1e6"
+      - name: lint default 1
         run: |
-          bash .github/apt.sh sh -c 'apt-get update && apt-get install -y pulseaudio'
-          pulseaudio --start --exit-idle-time=-1
-          pactl load-module module-null-sink
-      - run: node apps/web/e2e/playthrough.ts screen tool --part ${{ matrix.part }}
-        env:
-          USUAL: ${{ matrix.usual }}
+          s=$(date +%s); node  node_modules/eslint/bin/eslint.js "apps/**/src/**/*.{ts,vue}" "packages/core/src/**/*.ts" --max-warnings 0; echo "took $(( $(date +%s) - s )) s"
+      - name: lint --max-semi-space-size=32 1
+        run: |
+          s=$(date +%s); node --max-semi-space-size=32 node_modules/eslint/bin/eslint.js "apps/**/src/**/*.{ts,vue}" "packages/core/src/**/*.ts" --max-warnings 0; echo "took $(( $(date +%s) - s )) s"
+      - name: lint --max-semi-space-size=64 1
+        run: |
+          s=$(date +%s); node --max-semi-space-size=64 node_modules/eslint/bin/eslint.js "apps/**/src/**/*.{ts,vue}" "packages/core/src/**/*.ts" --max-warnings 0; echo "took $(( $(date +%s) - s )) s"
+      - name: lint default 2
+        run: |
+          s=$(date +%s); node  node_modules/eslint/bin/eslint.js "apps/**/src/**/*.{ts,vue}" "packages/core/src/**/*.ts" --max-warnings 0; echo "took $(( $(date +%s) - s )) s"
+      - name: lint --max-semi-space-size=32 2
+        run: |
+          s=$(date +%s); node --max-semi-space-size=32 node_modules/eslint/bin/eslint.js "apps/**/src/**/*.{ts,vue}" "packages/core/src/**/*.ts" --max-warnings 0; echo "took $(( $(date +%s) - s )) s"
+      - name: lint --max-semi-space-size=64 2
+        run: |
+          s=$(date +%s); node --max-semi-space-size=64 node_modules/eslint/bin/eslint.js "apps/**/src/**/*.{ts,vue}" "packages/core/src/**/*.ts" --max-warnings 0; echo "took $(( $(date +%s) - s )) s"
