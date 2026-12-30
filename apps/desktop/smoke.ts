@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron, type ElectronApplication } from 'playwright';
-import { flyFromWelcome } from '../web/e2e/freeFlight.ts';
+import { checkFlight, checkPicture, flyFromWelcome } from '../web/e2e/freeFlight.ts';
 import { offlineMaps } from './offlineMaps.ts';
 
 // Flies the desktop app with a profile of its own: pnpm desktop:smoke [executable [--test | --dev]]
@@ -64,6 +64,8 @@ try {
         await page.waitForFunction(expected => !!document.fullscreenElement === expected, enter, { timeout: 5000 });
       }
     });
+    await checkPicture(page);
+    await checkFlight(page);
     const game = await electron.browserWindow(page);
     for (const action of ['hide', 'showInactive', 'minimize', 'restore'] as const) {
       await game.evaluate((window, action) => {

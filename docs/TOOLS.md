@@ -24,7 +24,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Get the dev and test apps on a phone or another computer | App updates in the dashboard, or `pnpm --filter app-updates dev`; then `http://<this computer>:4320` there, or on the phone the dev app's Settings, General ([how](#updating-from-the-phone)) |
 | Check the combined size of places, race courses and scenery | `pnpm places:bundle --target android` (`web`, `android`, `ios`, `desktop`, `steam`, `quest`), from place settings and `content/targets.json` (Geodata Releases), dependencies included. `pnpm android` and the desktop builds run it with `--dist`, which verifies content files and removes the other places from the build |
 | Test maps without a connection, in the Windows test or dev app | `pnpm desktop:smoke apps/desktop/out/test/win-unpacked/f-light-test.exe --test --offline=kdca,lszh` (`--shots=<folder>`; CONTENT_RELEASES.md, Downloads and offline maps) |
-| Test the desktop bundle | `pnpm desktop:smoke` with the local API running: a temporary profile, checks the API and sandbox, flies and closes |
+| Test the desktop bundle | `pnpm desktop:smoke` with the local API running: a temporary profile, checks the API and sandbox, that the 3D view shows a picture and the aircraft moves, and closes |
 | Know which files, exports and dependencies nothing uses | `pnpm knip` (knip.json lists the entries it can't find itself: Electron's preload, the Node API server, dev pages, Blender's scripts). Part of `pnpm check` |
 | Tidy what you changed before a commit | `pnpm tidy`: takes `export` off what nothing else uses, drops unused imports, fixes what ESLint can in the files that differ from origin/main, and lists what is left |
 | Find code by its structure (every call of a function, every `new Vector3`) without reading whole files | `pnpm exec ast-grep run -l ts -p 'new Vector3($$$)' apps/web/src`: `$X` matches one node, `$$$` any number; `--json` for scripts. TypeScript only, not `.vue` files |
@@ -102,7 +102,7 @@ ready earlier). `pnpm preview` is a production build with release content; `/api
 local Worker as dev (`API_PORT` overrides 8787), remote places and world layers (taxiways,
 buildings) to the local geodata server (`GEODATA_PORT`, 8790). Output: `apps/web/.perf/preview`,
 apart from the distributable `apps/web/dist`. For repeatable measurements use `pnpm bench` or
-`pnpm bench --serve`. The smoke test uses software rendering.
+`pnpm bench --serve`. The smoke test uses software rendering; it fails on a blank 3D view and on an aircraft that does not move.
 
 With no options it is the game as players get it. `pnpm preview --dev` builds a developer snapshot: the
 latest, with the developer features, and no reload as code changes; Settings, General shows its build number and whether main
