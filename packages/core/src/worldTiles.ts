@@ -10,7 +10,7 @@
 // coarse far away (tileTree.ts).
 import type { CitySolids } from './citySolids.ts';
 import { inRing } from './math.ts';
-import { BEACH_SLOPE, geoToLocal, localToGeo, MAX_WATER_DEPTH, type GeoPoint, type Structure } from './map.ts';
+import { BEACH_SLOPE, geoToLocal, MAX_WATER_DEPTH, type GeoPoint, type Structure } from './map.ts';
 import type { TerrainChunk } from './terrain.ts';
 import { boresOf, type Bore } from './tunnels.ts';
 import type { AerowaySurface } from './worldAeroways.ts';
