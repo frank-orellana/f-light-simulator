@@ -375,7 +375,8 @@ export const AIRCRAFT: AircraftSpec[] = [
         fuselage: [0.95, 0.72, 0.1], wing: [0.08, 0.08, 0.09], trim: [0.16, 0.16, 0.18],
         // An FPV camera on the canopy's nose, under the rotor, tilted up a little for forward flight.
         cockpit: { eye: [0, 0.072, 0.1], width: 0.06, fpv: { tilt: 10 * Math.PI / 180, fov: 1.6 } },
-        onboard: { eye: [0, 0.35, -1.1], pitchDown: 0.25, fov: 1.6 },
+        // On top of the tail fin, behind the rotor and level with it, so its blur does not cover the picture.
+        onboard: { eye: [0, 0.12, -0.42], pitchDown: 0.2, fov: 1.8 },
         chase: { distance: 2.2, height: 0.7 },
         // An RC model: its pilot's view, its FPV camera, then behind and above it.
         views: ['ground', 'cockpit', 'chase'],
