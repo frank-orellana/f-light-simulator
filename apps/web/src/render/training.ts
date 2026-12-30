@@ -152,8 +152,7 @@ export function createTrainingVisuals(
 
   // Fallback soft billboard aura for orbs only on `low` quality (when GlowLayer is disabled).
   let hazeTex: DynamicTexture | null = null;
-  let orbAuraActive: StandardMaterial | null = null;
-  let orbAuraPassed: StandardMaterial | null = null;
+  let orbAura: StandardMaterial | null = null;
   if (!glowLayer) {
     hazeTex = new DynamicTexture('trainHazeTex', 128, scene, false);
     hazeTex.hasAlpha = true;
@@ -167,23 +166,18 @@ export function createTrainingVisuals(
     g.fillStyle = grad;
     g.fillRect(0, 0, 128, 128);
     hazeTex.update();
-    const makeAura = (name: string, r: number, gC: number, b: number) => {
-      const m = new StandardMaterial(name, scene);
-      m.disableLighting = true;
-      m.diffuseColor = Color3.Black();
-      m.specularColor = Color3.Black();
-      m.emissiveColor = new Color3(r, gC, b);
-      m.emissiveTexture = hazeTex;
-      m.opacityTexture = hazeTex;
-      m.alpha = 0.78;
-      m.alphaMode = Constants.ALPHA_ADD;
-      m.disableDepthWrite = true;
-      m.backFaceCulling = false;
-      m.freeze();
-      return m;
-    };
-    orbAuraActive = makeAura('trainOrbAuraA', 1.0, 0.6, 0.18);
-    orbAuraPassed = makeAura('trainOrbAuraP', 0.34, 0.95, 0.56);
+    orbAura = new StandardMaterial('trainOrbAura', scene);
+    orbAura.disableLighting = true;
+    orbAura.diffuseColor = Color3.Black();
+    orbAura.specularColor = Color3.Black();
+    orbAura.emissiveColor = new Color3(0.34, 0.95, 0.56);
+    orbAura.emissiveTexture = hazeTex;
+    orbAura.opacityTexture = hazeTex;
+    orbAura.alpha = 0.78;
+    orbAura.alphaMode = Constants.ALPHA_ADD;
+    orbAura.disableDepthWrite = true;
+    orbAura.backFaceCulling = false;
+    orbAura.freeze();
   }
 
   // Unified neon tube materials shared across all glowing training elements (gates, arches, guide, boxes, borders, orbs).
@@ -212,8 +206,7 @@ export function createTrainingVisuals(
   // The kit disposes its own neon and flat materials; these are the rest.
   const materials: Material[] = [
     partGlowMat,
-    ...(orbAuraActive ? [orbAuraActive] : []),
-    ...(orbAuraPassed ? [orbAuraPassed] : []),
+    ...(orbAura ? [orbAura] : []),
   ];
 
   // Gates: the one to fly through green, the others grey (Frank, 2026-12-21), a problem red.
@@ -368,23 +361,26 @@ export function createTrainingVisuals(
     return { tube, scratchPath, lastSig: '' };
   });
 
-  // Neon pursuit orb: smooth white-hot Fresnel sphere + crisp neon progress ring (+ billboard aura on low).
+  // Neon pursuit orb, one green, near or far (its ring grows while followed): smooth white-hot Fresnel sphere + crisp neon progress ring (+ billboard aura on low).
   const orbs = Array.from({ length: ORB_POOL }, (_, i) => {
     const node = new TransformNode(`trainOrb${i}`, scene);
     node.parent = root;
     const sphere = addGlow(MeshBuilder.CreateSphere(`trainOrbSphere${i}`, { diameter: 1.8, segments: q.orbSegs }, scene));
+    sphere.material = neonPassed;
     sphere.isPickable = false;
     sphere.parent = node;
     const halo = addGlow(MeshBuilder.CreateTorus(
       `trainOrbHalo${i}`, { diameter: 2.8, thickness: 0.075, tessellation: q.orbHaloTess }, scene,
     ));
     halo.rotation.x = Math.PI / 2;
+    halo.material = neonPassed;
     halo.isPickable = false;
     halo.parent = node;
     let aura: Mesh | null = null;
     if (!glowLayer) {
       aura = MeshBuilder.CreatePlane(`trainOrbAura${i}`, { size: 5.0 }, scene);
       aura.billboardMode = Mesh.BILLBOARDMODE_ALL;
+      aura.material = orbAura;
       aura.isPickable = false;
       aura.parent = node;
     }
@@ -680,15 +676,11 @@ export function createTrainingVisuals(
       } else if (m.kind === 'orb' && oi < ORB_POOL) {
         const o = orbs[oi++];
         const r = m.radius ?? 1.5;
-        const passed = m.state === 'passed';
         o.node.position.set(m.position[0], m.position[1], m.position[2]);
         o.node.scaling.set(r, r, r);
-        o.sphere.material = passed ? neonPassed : neonActive;
         const haloScale = 0.92 + 0.32 * (m.progress ?? 0);
         o.halo.rotation.y = time * 1.4;
         o.halo.scaling.set(haloScale, haloScale, haloScale);
-        o.halo.material = passed ? neonPassed : neonNext;
-        if (o.aura) o.aura.material = passed ? orbAuraPassed : orbAuraActive;
         o.node.setEnabled(true);
       }
     }

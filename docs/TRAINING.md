@@ -77,7 +77,7 @@ accessibility and small screens. The split, driven by `TrainingSnapshot`:
 | Training element | Flat screen | 3D scene (flat + WebXR) | WebXR only | Notes |
 |---|---|---|---|---|
 | **Spatial targets**: taxi gates, hoops, pads, hover cylinders, glideslope chevrons | by the 3D scene | **yes** (`render/training.ts`) | same meshes | World coordinates from core; stereo depth for free. |
-| **Pursuit orb and trail** | by the 3D scene | **yes** | same | Colour, halo ring and trail show range and progress without text. |
+| **Pursuit orb and trail** | by the 3D scene | **yes** | same | Halo ring and trail show range and progress without text. |
 | **Directional cues**: taxi centerline, next-gate beacon, arrow to the target | 3D cues, plus a 2D edge arrow (like `OsdHomeArrow`) when off-screen | **yes** | 3D cues only (the pilot turns their head) | Saves hunting for a distant gate. |
 | **Step instruction, step counter (`2 / 5`), progress bar** | HTML card (`ui/TrainingHud.vue`), `role="status"` | — | board in `render/xrPanels.ts` (`DynamicTexture` quad, as `render/cabin.ts`) | Same i18n keys; the board redraws only when text or discrete progress changes. |
 | **Stick and control hints** | arrows on `OnScreenSticks.vue` / `VirtualStick.vue`, keycap badges (`keyHints`) | moving surfaces and rotors on the aircraft (`movingParts.ts`, `heli.ts`) | the remote picture on the card, the real remote's glow ("Your controller") | Read `profile.stickMode` and the active input; never hard-code stick sides. |
@@ -156,8 +156,8 @@ suits WebXR well.
   Tourer, ~18 Racer 5) with rubber-banding: far ahead, the orb slows (never below the aircraft's
   stall speed); in `captureRadius` it cruises and the capture timer runs; overtaken, it speeds
   up to stay in front.
-- **Look:** a glowing orb with a halo ring that fills with `progress`, amber out of range and
-  cyan-green in range, and a guide line along the path.
+- **Look:** a glowing orb with a halo ring that grows with `progress`, both the same green at any distance
+  and in every view (the radio's screen too), and a guide line along the path, blue out of range and green in range.
 - Later: a dedicated pursuit lesson or drill per track (data only, an entry in
   `data/tutorials.json`).
 
