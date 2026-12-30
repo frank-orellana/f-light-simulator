@@ -10,7 +10,7 @@
   },
   "parts": [
     { "id": "hitTrunk", "shape": "cylinder", "at": [0.02, 3.598, -0.01], "radius": 0.48, "topRadius": 0.26, "height": 7.195, "material": "bark", "solid": true, "seen": "never" },
-    { "id": "hitCrown", "shape": "sphere", "at": [0.363, 7.187, -0.556], "radius": 3.082, "stretch": [2.086, 1, 1.668], "material": "leaves", "solid": true, "seen": "never" },
+    { "id": "hitCrown", "shape": "sphere", "at": [0.582, 7.19, -0.404], "radius": 2.572, "stretch": [2.635, 1, 2.02], "material": "leaves", "solid": true, "seen": "never" },
     { "id": "wood", "shape": "group", "detail": ["medium", "high", "ultra"], "parts": [
       { "id": "trunk", "shape": "tube", "radius": [0.72, 0.55, 0.43, 0.39, 0.36], "path": [[0, -0.25, 0], [0.02, 0.35, -0.02], [0.08, 1.45, -0.05], [0.04, 2.75, -0.03], [-0.02, 4.18, 0.02]], "sides": 8, "material": "bark" },
       { "id": "branch", "shape": "tube", "radius": [0.235, 0.175, 0.115, 0.062], "path": [[0.006, 3.55, -0.002], [0.98, 5.383, -0.947], [1.849, 6.802, -2.155], [2.603, 7.279, -3.24]], "sides": 5, "material": "bark" },

@@ -9,8 +9,8 @@
     "leaves": { "colour": "#8fa47c", "rough": 0.9, "bothSides": true, "texture": { "file": "oakSpray.png", "size": 1, "cutout": true } }
   },
   "parts": [
-    { "id": "hitTrunk", "shape": "cylinder", "at": [0, 5.025, 0], "radius": 0.373, "topRadius": 0.224, "height": 10.05, "material": "bark", "solid": true, "seen": "never" },
-    { "id": "hitCrown", "shape": "sphere", "at": [-0.769, 10.05, -0.568], "radius": 6.584, "stretch": [1.389, 1, 1.434], "material": "leaves", "solid": true, "seen": "never" },
+    { "id": "hitTrunk", "shape": "cylinder", "at": [0, 4.93, 0], "radius": 0.48, "topRadius": 0.16, "height": 9.86, "material": "bark", "solid": true, "seen": "never" },
+    { "id": "hitCrown", "shape": "sphere", "at": [-0.404, 9.861, -0.321], "radius": 7.405, "stretch": [1.385, 1, 1.377], "material": "leaves", "solid": true, "seen": "never" },
     { "id": "wood", "shape": "group", "detail": ["medium", "high", "ultra"], "parts": [
       { "id": "trunk", "shape": "tube", "radius": [0.82, 0.56, 0.42, 0.29, 0.05], "path": [[0, -0.25, 0], [0, 0.5, 0], [0, 1.75, 0], [0.018, 5.24, 0.044], [0.502, 13.9, 0.22]], "sides": 8, "material": "bark" },
       { "id": "branch", "shape": "tube", "radius": [0.32, 0.279, 0.232], "path": [[0.009, 3.495, 0.022], [0.105, 5.223, -0.248], [0.137, 6.958, -0.455]], "sides": 5, "material": "bark" },

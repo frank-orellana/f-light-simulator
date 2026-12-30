@@ -9,8 +9,8 @@
     "leaves": { "colour": "#6b9167", "rough": 0.9, "bothSides": true, "texture": { "file": "coniferNeedles.png", "size": 1, "cutout": true } }
   },
   "parts": [
-    { "id": "hitTrunk", "shape": "cylinder", "at": [0, 7.316, 0], "radius": 0.317, "topRadius": 0.19, "height": 14.633, "material": "bark", "solid": true, "seen": "never" },
-    { "id": "hitCrown", "shape": "sphere", "at": [0.375, 14.633, 0.263], "radius": 7.442, "stretch": [0.973, 1, 0.992], "material": "leaves", "solid": true, "seen": "never" },
+    { "id": "hitTrunk", "shape": "cylinder", "at": [0, 6.905, 0], "radius": 0.38, "topRadius": 0.14, "height": 13.81, "material": "bark", "solid": true, "seen": "never" },
+    { "id": "hitCrown", "shape": "sphere", "at": [0.422, 13.809, -0.213], "radius": 8.159, "stretch": [0.912, 1, 0.88], "material": "leaves", "solid": true, "seen": "never" },
     { "id": "wood", "shape": "group", "detail": ["medium", "high", "ultra"], "parts": [
       { "id": "trunk", "shape": "tube", "radius": [0.5, 0.38, 0.29, 0.15, 0.02], "path": [[0, -0.25, 0], [0, 0.7, 0], [0.005, 4.4, 0], [0.17, 13.2, 0.003], [0.575, 21.9, 0.082]], "sides": 8, "material": "bark" }
     ] },
