@@ -13,6 +13,8 @@ import { createWallExtent, FADE } from './wallExtent';
 
 /** Within this distance of the aircraft the grid shows, brightest close by (m). */
 const NEAR = 250;
+/** The far haze ends softly under the origin's height, from the first to the second of these (m): what lies deep below, such as a canyon, keeps its colours. */
+const VEIL_FULL = -20, VEIL_NONE = -270;
 
 const vertex = /* glsl */ `
 precision highp float;
@@ -66,7 +68,8 @@ void main() {
   float width = 0.15 + range * 0.0015;
   float close = 1.0 - smoothstep(near * 0.15, near, distance(aircraft, vWorld));
   float lines = grid(along, 10.0, width) * close;
-  float alpha = (0.32 + 0.25 * close + 0.55 * lines) * fade;
+  float veil = 0.32 * max(close, smoothstep(${VEIL_NONE.toFixed(1)}, ${VEIL_FULL.toFixed(1)}, place.y)); // near the aircraft at any height
+  float alpha = (veil + 0.25 * close + 0.55 * lines) * fade;
   vec3 colour = mix(haze, vec3(1.0, 0.55, 0.35), lines * 0.8);
   gl_FragColor = vec4(colour, alpha);
 }`;
@@ -124,7 +127,9 @@ export function createBoundary(scene: Scene, haze: Vector3): Boundary {
   const extentAt = createWallExtent();
   return {
     update(area, at, ground) {
-      const { x0, x1, z0, z1 } = area, { floor, top } = extentAt(area, ground);
+      const { x0, x1, z0, z1 } = area, { floor: lowest, top } = extentAt(area, ground);
+      // Under the far haze only what is near the aircraft shows: no pixels for the rest.
+      const floor = Math.max(lowest, Math.min(VEIL_NONE, at.y - NEAR));
       wall.position.set((x0 + x1) / 2, floor, (z0 + z1) / 2);
       wall.scaling.set((x1 - x0) / 2, top - floor, (z1 - z0) / 2);
       material.setFloat('top', top);
