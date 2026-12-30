@@ -418,7 +418,7 @@ export function buildField(
   const photo = map.imagery?.length || worldBase
     ? groundMaterial(
       scene, map.imagery ?? [], GRASS, map.origin ? -map.origin.elevation : -Infinity, water,
-      scenery === 'ultra', worldBase, // the walls cost a phone and a tablet up to a third of their frames
+      scenery === 'ultra', worldBase, // on High the walls' pattern cost a phone 9-17 % of its frames at the canyon
     )
     : undefined;
   const groundPaint = photo ?? (() => {

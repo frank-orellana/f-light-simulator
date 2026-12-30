@@ -799,23 +799,27 @@ The close-up pattern on photo ground (`groundDetail.ts`) costs 0.6-3 ms a frame 
 filtering 2×, the setting on every preset (8× cost the S21 3.7 ms); Ultra raises it to 16×. Under 0.3 ms in VR. No gain from
 skipping the pattern far away or simpler sums.
 
-On a wall (`steepness` in `groundMaterial.ts`: from 41° on, wholly from 57°) the pattern is laid along it and by height,
-and the photo's colour is its average over 24 m, no darker than 0.85 of that over 200 m, both from coarse mip levels: the few pixels a
-wall has from above are often in shadow. On Ultra only (`STEEP_ROCK`, set in `field.ts`): it costs where walls fill the
-screen, and nothing measurable on flat ground. In fps without -> with (29 December, each device from 29.5 °C or less; the S21 at 120 Hz in both orders):
+On a wall (`steepness` in `groundMaterial.ts`: from 41° on, wholly from 57°) the pattern is laid along it and by height, on Ultra only
+(`STEEP_ROCK`, set in `field.ts`). The wall's colour costs nothing to draw: it is in the photo's tiles (geodata `place/photoWalls.ts`), for every preset.
+What the pattern costs where walls fill the screen (29 December, S21 Ultra at 120 Hz, High, each run from 28.5 °C), in fps:
 
-| | canyonRim | canyonRiver | canyonFlight | flat Marshfield |
-|---|---|---|---|---|
-| kPad, Medium (now off there) | 46.4 -> 35.4 | 59.7 -> 44.9 | 50.6 -> 36.8 | 59.0 -> 59.1 on the ground, 40.4 -> 41.5 in flight |
-| S21 Ultra, High (now off there), without first | 101 -> 82 | 101 -> 70 | 91 -> 66 | 120 -> 120, 60 -> 57 in flight |
-| S21 Ultra, High (now off there), with first | 96 -> 83 | 94 -> 72 | 85 -> 67 | 120 -> 120, 58 -> 60 in flight |
+| | canyonRim | canyonRiver | canyonFlight |
+|---|---|---|---|
+| without (now) | 99.7 | 101.8 | 87.2 |
+| with | 90.6 | 84.3 | 73.7 |
 
-- With the walls off again, Medium at the canyon is within 0.7 fps of the build before them (46.3, 60, 50.4 -> 45.8, 60, 50.1).
-- On the kPad's Medium, Monument Valley kept its 57-60 fps for 2-3 ms more work.
-- Both averages in one pass over the photos: the same picture, 0-2 fps better on the kPad. Kept.
+- On Ultra (pattern on, S21): 30.1 / 38.6 / 41 with the colour worked out in the shader -> 30.6 / 42.7 / 44.1 with it in the tiles, over the finer ground.
 - Skipping the pattern's layers where distance has blurred them away: 2-5 fps slower on the kPad.
-- Low, drawn by the processor (`--software`): 12-17 % more work on flat Marshfield, 15-67 % at the walls.
 - This PC's GPU shows no difference.
+
+The finer ground on steep parts (TERRAIN.md) and the painted tiles together, in fps before -> after:
+
+| | canyonRim | canyonRiver | canyonFlight |
+|---|---|---|---|
+| S21 Ultra, High | 101.9, 101.2 -> 99.7 | 99.7, 98.8 -> 101.8 | 89, 89.4 -> 87.2 |
+| kPad, Medium | 47.1 -> 47.3 | 60 -> 60 | 51.1 -> 50.8 |
+
+Monument Valley: no loss (S21 High 112-120 -> 116-120, kPad Medium 57-60 in both).
 
 ### Water
 
