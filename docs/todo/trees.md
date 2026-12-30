@@ -29,7 +29,7 @@ too, may change or be gone tomorrow. All other tree work is stopped ([DECISIONS.
       The open questions, as far as the trial answers them:
       - **The middle distance**: the pictures, straight after the near models. A ring of 40 to 80 low models costs the kPad 3 to 6 ms
         (PERFORMANCE.md, "Tree sets on trial"). Not known for the Quest.
-      - **Where each takes over**: near models by count, not distance (16, 32, 128, 128 on Low to Ultra, those where the pilot looks first, within 500 m); billboards
+      - **Where each takes over**: near models by count, not distance (32, 64, 128, 128 on Low to Ultra, those where the pilot looks first, within 500 m); billboards
         become impostors at 200, 500, 600 and 1,200 m, as today's trees do. Other distances were not tried.
       - **Views**: 6 sides and the crown from above at 256 px, then 8 x 8 views at 96 px. Fewer or smaller were not tried.
       - **What draws them**: Babylon in Chromium, about 25 s a set, no Blender.
@@ -78,7 +78,7 @@ Stopped on 2026-12-29 and taken off this list (in git before that day): the Blen
       - [ ] The pictures made when the editor saves a tree: one file a tree, and a hash of the model to know which are old.
       - [ ] If chosen: make it the game's only set, and delete what it replaces and the `tree_set` switch.
       - [ ] Check that what is solid matches its shapes.
-- [ ] Measure 32 near trees on Low and 64 on Medium with a tree set (Frank asked for these, 2026-12-30): kPad, Blackview, Satellite.
+- [ ] Measure 32 near trees on Low and 64 on Medium with a tree set on the Blackview (kPad and Satellite done: PERFORMANCE.md, "What the near trees cost").
 - [ ] Distant trees still sparkle a little in VR with "Steady distant trees" on, though much better than before
       (Frank, Quest 3, 2026-12-25). For when the trees are improved; causes and what was done: PERFORMANCE.md,
       "Distant trees that flicker".

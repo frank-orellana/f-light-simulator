@@ -172,7 +172,7 @@ back to the nearest there is, of two as near the lighter (`levelFor`, core `leve
 A library model keeps its own levels (MODELS.md, "Levels of detail"), but for one no lighter than a better one; a `.glb` has only `high`. The pictures are
 of the best level.
 
-**In the game** (`render/nearestTrees.ts`): 32 trees are models on Low, 64 on Medium, 128 on High and Ultra (Frank, 2026-12-30; Low and Medium not yet measured at these). By count, so a wood costs what
+**In the game** (`render/nearestTrees.ts`): 32 trees are models on Low, 64 on Medium, 128 on High and Ultra (Frank, 2026-12-30; what that costs on slow devices: PERFORMANCE.md, "What the near trees cost"). By count, so a wood costs what
 a field does, and never past 500 m or close to where billboards become impostors (170 m on Low, 425 m on Medium). Which ones, from
 the cockpit and the chase view: "Where the models go", below. In VR, from the ground and with the free camera: the nearest to the
 camera. In every view those in the picture come first: a tree

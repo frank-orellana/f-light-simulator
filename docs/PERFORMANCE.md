@@ -623,6 +623,15 @@ alone. One run a row, and rows of the same code differed by up to 5 ms over the 
 - Near wood was 3.7 to 4.2 ms over the woods and is 0.4 at most: it was drawn first, then covered by leaves.
 - Tried and dropped, no gain that could be measured: lighter models for trees small on the screen (under 150 or 250 px), a
   shorter program for the wood, and the outer leaves of each tree first.
+- Twice the models on Low and Medium (16 to 32, 32 to 64) cost slow devices at most 2.2 ms a frame, 2026-12-30, two runs each, `game-models`; whole
+  frame's work, then frames shown a second. The far pictures are what weighs there: about 26 of the Satellite's 40 ms on Medium are trees.
+
+  | | Over the woods | Inside a wood |
+  |---|---:|---:|
+  | kPad, Low, 16 → 32 | 33.7 → 35.3 ms, 55.9 → 54.9 fps | 28.8 → 29.1 ms, 60 fps both |
+  | kPad, Medium, 32 → 64 | 42.9 → 42.8 ms, 45.2 → 45.1 fps | 41.5 → 43.7 ms, 51.6 → 48.4 fps |
+  | Satellite, Low, 16 → 32 | 14.1 → 14.9 ms, 60 fps both | |
+  | Satellite, Medium, 32 → 64 | 40.0 → 40.9 ms, 26.6 → 25.9 fps | |
 - Tried and dropped (Frank, 2026-12-30): simpler models for the trees deep in a forest, told by the forest's edge. The most it could give is every
   model at a lower level: on High, Medium's models save 0.9 ms of 18.8 over the woods and 0.8 of 15.4 inside, Low's 2.2 and 1.5 (four runs
   each, `game-models`). Only the trees inside would change, so the real gain is a part of that. Ultra not measured.
