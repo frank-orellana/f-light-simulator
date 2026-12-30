@@ -6,6 +6,7 @@
 //   pnpm check --full   of everything, each run anew; also the production build, its brand check, the smoke test (a flight), the
 //                       settings, controller setup and builder (pnpm playthrough screen tool) and
 //                       the render guard's visit (pnpm renders)
+//   pnpm check --browser   only what --full adds to lint, types and tests: GitHub does the two side by side
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism, constants, setPriority } from 'node:os';
@@ -18,7 +19,8 @@ import { takeTurn } from './turn.ts';
 help(import.meta.url);
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const full = process.argv.includes('--full');
+const browser = process.argv.includes('--browser');
+const full = browser || process.argv.includes('--full');
 
 // GitHub checks everything, whatever its command says.
 const everyStep = full || !!process.env.CI;
@@ -111,7 +113,7 @@ let passedBefore = {};
 try { passedBefore = JSON.parse(readFileSync(MEMORY, 'utf8')); } catch { /* the first check here */ }
 
 const failed = [];
-const queue = plan();
+const queue = browser ? [] : plan();
 // Lint and types of everything take some 6 GB: one copy of the repo at a time, and one at a time in the browser.
 const turn = async (part) => (process.env.CI ? () => {} : takeTurn(`${part} of pnpm check in ${root}`));
 let over = queue.length >= STEPS.length / 2 ? await turn('lint, types and tests') : () => {};
@@ -127,7 +129,7 @@ if (!everyStep) {
   writeFileSync(MEMORY, JSON.stringify(passedBefore, null, 1));
 }
 over();
-// Types already passed. Fly the exact bundle that passed the brand check.
+// Fly the exact bundle that passed the brand check.
 if (full && !failed.length) {
   over = await turn('the build and its flights');
   for (const step of FULL) {
