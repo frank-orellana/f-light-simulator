@@ -10,6 +10,7 @@ import { deliveryPlan, releasedContent } from '../../../delivery.ts';
 import { PLACES_DIR, ROOT } from '../paths.ts';
 import { BUILD_TARGETS, INDEX_SCHEMA, PLACE_SCHEMA, type PlaceIndex, type PlaceManifest } from './manifest.ts';
 import { indexEntry } from './placesIndex.ts';
+import { prunePreviews, withPreview, writePreviews } from './previews.ts';
 
 export interface SyncPlaceResult {
   slug: string;
@@ -89,8 +90,27 @@ export function checkBuilds(repo: string, index: PlaceIndex): void {
   }
 }
 
-/** Writes the place's files (null: none) and the index, or leaves both as they were. */
-function commit(web: string, slug: string, files: Files | null, index: PlaceIndex): void {
+// Whole: the index is what makes a place released, and its picture the one shown.
+function writeIndex(web: string, index: PlaceIndex): void {
+  const file = path.join(web, 'index.json');
+  writeFileSync(file + '.tmp', JSON.stringify(index, null, 2) + '\n');
+  renameSync(file + '.tmp', file);
+}
+
+/** Gives the app's places the pictures they have now; returns those that changed. */
+export function syncPreviewsToWeb(repo = REPO): string[] {
+  const web = webPlaces(repo), old = readIndex(web);
+  const index: PlaceIndex = { ...old, places: old.places.map((p) => withPreview(repo, p)) };
+  const changed = index.places.filter((p, i) => p.preview !== old.places[i].preview).map((p) => p.slug);
+  writePreviews(repo, web, index);
+  if (changed.length) writeIndex(web, index);
+  prunePreviews(web, index);
+  return changed;
+}
+
+/** Writes the place's files (null: none), its picture and the index, or leaves them as they were. */
+function commit(repo: string, slug: string, files: Files | null, index: PlaceIndex): void {
+  const web = webPlaces(repo);
   const dest = path.join(web, slug), indexFile = path.join(web, 'index.json');
   const backup = mkdtempSync(path.join(tmpdir(), 'f-light-place-'));
   const had = { place: existsSync(dest), index: existsSync(indexFile) };
@@ -104,15 +124,15 @@ function commit(web: string, slug: string, files: Files | null, index: PlaceInde
       writeFileSync(to, data);
     }
     mkdirSync(web, { recursive: true });
-    // Last, and whole: the index is what makes the place released.
-    writeFileSync(indexFile + '.tmp', JSON.stringify(index, null, 2) + '\n');
-    renameSync(indexFile + '.tmp', indexFile);
+    writePreviews(repo, web, index);
+    writeIndex(web, index); // last
   } catch (e) {
     try {
       rmSync(dest, { recursive: true, force: true });
       if (had.place) cpSync(path.join(backup, 'place'), dest, { recursive: true });
       if (had.index) cpSync(path.join(backup, 'index.json'), indexFile);
       rmSync(indexFile + '.tmp', { recursive: true, force: true });
+      prunePreviews(web, readIndex(web));
     } catch {
       throw new SyncError(500, `${slug} was not released, and its old files could not be put back. They are in ${backup}`);
     }
@@ -120,6 +140,7 @@ function commit(web: string, slug: string, files: Files | null, index: PlaceInde
     throw e;
   }
   rmSync(backup, { recursive: true, force: true });
+  prunePreviews(web, index);
 }
 
 /** Releases the built place into the app, in place of the version there. */
@@ -127,14 +148,14 @@ export function syncPlaceToWeb(slug: string, repo = REPO, placesDir = PLACES_DIR
   const clean = cleanSlug(slug), web = webPlaces(repo);
   const { manifest, files } = readBuilt(path.join(placesDir, clean), clean);
   const old = readIndex(web);
-  const entry = indexEntry(manifest, clean, files.get('place.json')!.length);
+  const entry = withPreview(repo, indexEntry(manifest, clean, files.get('place.json')!.length));
   const index: PlaceIndex = {
     schema: INDEX_SCHEMA,
     generated: new Date().toISOString(),
     places: [...old.places.filter((p) => p.slug !== clean), entry].sort((a, b) => a.slug.localeCompare(b.slug)),
   };
   checkBuilds(repo, index);
-  commit(web, clean, files, index);
+  commit(repo, clean, files, index);
   return { slug: clean, version: manifest.version, dest: path.join(web, clean), bytes: entry.bytes, files: files.size };
 }
 
@@ -146,5 +167,5 @@ export function unbundlePlace(slug: string, repo = REPO): void {
   if (users.length) throw new SyncError(409, `Released content is on this map: ${users.join(', ')}`);
   const index = { ...old, generated: new Date().toISOString(), places: old.places.filter((p) => p.slug !== clean) };
   checkBuilds(repo, index);
-  commit(web, clean, null, index);
+  commit(repo, clean, null, index);
 }

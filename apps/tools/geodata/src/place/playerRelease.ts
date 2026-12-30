@@ -1,6 +1,7 @@
 // Releases a built place to players: into a store (releaseStore.ts) the game downloads from.
 //   index.json                  the list of maps, and the newest set of the distant scenery
 //   <slug>/v<version>/...       a version's files, never changed once it was in the list
+//   previews/<slug>-<hash>.webp a map's picture (previews.ts), named by its contents
 //   packs/LICENCE.txt           that of the tiles made with OpenStreetMap, there before any of them
 //   packs/<set>/<group>/z/x/y   the distant scenery, neighbouring tiles together (core tilePacks.ts): a set
 //                               holds the packs with something new or changed in its release
@@ -19,6 +20,7 @@ import { INDEX_SCHEMA, type PlaceIndex, type PlaceManifest } from './manifest.ts
 import { flightTiles, type FlightTile } from './flightTiles.ts';
 import { LICENCE_KEY, LICENCE_TEXT } from './osmLicence.ts';
 import { indexEntry } from './placesIndex.ts';
+import { previewOf } from './previews.ts';
 import { StoreConflict, type ReleaseStore } from './releaseStore.ts';
 import { checkBuilds, cleanSlug, readBuilt, readIndex, REPO, SyncError, webPlaces } from './sync.ts';
 
@@ -124,6 +126,13 @@ async function putVersion(store: ReleaseStore, slug: string, m: PlaceManifest, l
   return entry;
 }
 
+/** Puts the picture the map has now in the store, if it is not there; returns its name, for the list. */
+async function putPreview(store: ReleaseStore, repo: string, slug: string): Promise<{ preview?: string }> {
+  const now = previewOf(repo, slug);
+  if (now && !await store.get(now.name)) await putChecked(store, now.name, now.data);
+  return now ? { preview: now.name } : {};
+}
+
 /** Puts the packs with the map's new and changed tiles in the store, as a set of their own; returns the set the list must name, how many such tiles there were and how many there are not. */
 async function putPacks(store: ReleaseStore, listed: string, tiles: readonly FlightTile[], source: TileSource) {
   const folder = listed.startsWith('packs/') ? listed : 'packs/1'; // before packs, each tile was a file: those go in anew
@@ -182,22 +191,37 @@ export const releaseToPlayers = (store: ReleaseStore, slug: string, source: Tile
   const opened = await open(store, clean);
   const { live, past, index } = opened;
   const tiles = await putPacks(store, index.tiles, flightTiles(manifest), source);
+  const picture = await putPreview(store, repo, clean);
   const now = live && await readJson<PlaceManifest>(store, live.path);
   if (live && now && contentOf(now.value) === contentOf(manifest)) {
-    if (tiles.folder !== index.tiles) await publishTiles(store, opened, tiles.folder);
-    return { slug: clean, version: live.version, files: files.size, tiles: tiles.added, bytes: live.bytes, unchanged: !tiles.added, missing: tiles.missing };
+    const other = picture.preview !== live.preview;
+    if (other || tiles.folder !== index.tiles) await relist(store, opened, index.places.map((p) => (p === live ? repictured(p, picture) : p)), tiles.folder);
+    return { slug: clean, version: live.version, files: files.size, tiles: tiles.added, bytes: live.bytes, unchanged: !tiles.added && !other, missing: tiles.missing };
   }
   const least = Math.max(manifest.version, ...past.map((r) => r.version + 1));
   const entry = await putVersion(store, clean, manifest, least, (name, to) => putChecked(store, to, files.get(name)!));
-  await publish(store, clean, opened, entry, tiles.folder);
+  await publish(store, clean, opened, { ...entry, ...picture }, tiles.folder);
   return { slug: clean, version: entry.version, files: files.size, tiles: tiles.added, bytes: entry.bytes, unchanged: false, missing: tiles.missing };
 });
 
-/** The map stays as it is; only its distant scenery changed. */
-const publishTiles = (store: ReleaseStore, { index, tag }: Opened, tiles: string) =>
-  store.put('index.json', encode({ ...index, generated: new Date().toISOString(), tiles }), tag);
+const repictured = ({ preview: _, ...entry }: Listed, picture: { preview?: string }): Listed => ({ ...entry, ...picture });
+/** The maps stay as they are; only their pictures or the distant scenery changed. */
+const relist = (store: ReleaseStore, { index, tag }: Pick<Opened, 'index' | 'tag'>, places: Listed[], tiles = index.tiles) =>
+  store.put('index.json', encode({ ...index, generated: new Date().toISOString(), tiles, places }), tag);
 
-/** Gives players the version before, under a new number. The distant scenery stays. */
+/** Gives players the pictures their maps have now, and nothing else; returns the maps whose picture changed. */
+export const releasePreviews = (store: ReleaseStore, repo = REPO): Promise<string[]> => inTurn(async () => {
+  const list = await readJson<PlayerIndex>(store, 'index.json');
+  if (!list) return [];
+  const { value: index, tag } = list;
+  const places: Listed[] = [];
+  for (const entry of index.places) places.push(repictured(entry, await putPreview(store, repo, entry.slug)));
+  const changed = places.filter((p, i) => p.preview !== index.places[i].preview).map((p) => p.slug);
+  if (changed.length) await relist(store, { index, tag }, places);
+  return changed;
+});
+
+/** Gives players the version before, under a new number. The distant scenery and the picture stay. */
 export const undoRelease = (store: ReleaseStore, slug: string): Promise<PlayerState> => inTurn(async () => {
   const clean = cleanSlug(slug);
   const opened = await open(store, clean);
@@ -212,7 +236,7 @@ export const undoRelease = (store: ReleaseStore, slug: string): Promise<PlayerSt
     const back = await store.get(to);
     if (!back || sha(back.data) !== sums.get(name)) throw new SyncError(502, `${to} did not arrive whole: try again.`);
   });
-  await publish(store, clean, opened, { ...entry, restored: target });
+  await publish(store, clean, opened, { ...repictured(entry, opened.live!.preview ? { preview: opened.live!.preview } : {}), restored: target });
   return playerState(store, clean);
 });
 

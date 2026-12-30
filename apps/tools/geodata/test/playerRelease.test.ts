@@ -10,7 +10,7 @@ import { tileName, tileOf } from '@f-light/core/worldTiles';
 import { PLACE_SCHEMA } from '../src/place/manifest.ts';
 import { markClean } from '../src/place/cleanPhoto.ts';
 import { keptWorldTile } from '../src/place/onDemandTiles.ts';
-import { playerState, releaseToPlayers, undoRelease, withdraw } from '../src/place/playerRelease.ts';
+import { playerState, releasePreviews, releaseToPlayers, undoRelease, withdraw } from '../src/place/playerRelease.ts';
 import { folderStore, type ReleaseStore } from '../src/place/releaseStore.ts';
 
 const REPO = join(import.meta.dirname, '../../../..');
@@ -54,12 +54,39 @@ function setup(t: TestContext) {
     return [entry.version, read(entry.path.replace('place.json', 'a.bin'))];
   };
   const release = (slug = 'testfield', to: ReleaseStore = store, sees = (_name: string) => true) => releaseToPlayers(to, slug, async ({ kind, name }) => (sees(name) ? await keptWorldTile(kind, join(built, 'tiles', name)) : undefined) ?? null, root, built);
-  return { store, build, tile, read, packed, played, release, tiles: () => JSON.parse(read('index.json')!).tiles as string };
+  const picture = (text: string) => {
+    mkdirSync(join(root, 'apps/tools/geodata/previews'), { recursive: true });
+    writeFileSync(join(root, 'apps/tools/geodata/previews/testfield.webp'), text);
+  };
+  /** The map's version in the list, and its picture. */
+  const pictured = () => {
+    const [entry] = (JSON.parse(read('index.json')!) as { places: { version: number; preview?: string }[] }).places;
+    return [entry.version, entry.preview && read(entry.preview)];
+  };
+  return { root, store, picture, pictured, build, tile, read, packed, played, release, tiles: () => JSON.parse(read('index.json')!).tiles as string };
 }
 
 /** The store, stopping at the first file that `stop` picks. */
 const breaking = (store: ReleaseStore, stop: (key: string) => boolean): ReleaseStore => ({
   ...store, put: async (key, data, replaces) => { if (stop(key)) throw new Error('stopped'); return store.put(key, data, replaces); },
+});
+
+test('A map is released with its picture, gets another without a new version, and undo leaves it', async (t) => {
+  const s = setup(t);
+  s.build(5, 'one');
+  await s.release();
+  assert.deepEqual(s.pictured(), [5, undefined]);
+  s.picture('first');
+  assert.equal((await s.release()).unchanged, false);
+  assert.deepEqual(s.pictured(), [5, 'first']);
+  s.picture('second');
+  assert.deepEqual(await releasePreviews(s.store, s.root), ['testfield']);
+  assert.deepEqual(await releasePreviews(s.store, s.root), []);
+  assert.deepEqual([s.pictured(), s.played()], [[5, 'second'], [5, 'one']]);
+  s.build(6, 'two');
+  await s.release();
+  await undoRelease(s.store, 'testfield');
+  assert.deepEqual([s.pictured(), s.played()], [[7, 'second'], [7, 'one']]);
 });
 
 test('Players get each release, and the files of the one before stay as they were', async (t) => {

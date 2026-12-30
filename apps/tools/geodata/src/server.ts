@@ -26,11 +26,12 @@ import { saveFlyingArea } from './place/flyingArea.ts';
 import { BUILDER_VERSION, type BuildTarget } from './place/manifest.ts';
 import { writePlacesIndex } from './place/placesIndex.ts';
 import { playerState, releaseToPlayers, undoRelease, withdraw } from './place/playerRelease.ts';
+import { previewOf, withPreview } from './place/previews.ts';
 import { cacheControlOf } from './place/releaseStore.ts';
 import { R2_FILE } from './place/r2Store.ts';
 import { addressOf, isStoreId, STORES } from './place/stores.ts';
 import { getOrBakeWorldTile, keptWorldTile, type DynamicTileKind } from './place/onDemandTiles.ts';
-import { SyncError, syncPlaceToWeb, unbundlePlace } from './place/sync.ts';
+import { REPO, SyncError, syncPlaceToWeb, unbundlePlace } from './place/sync.ts';
 import { enrichAirportMapItems, getPoiDetail, listFeaturedPois, loadBuiltPlaces } from './poi.ts';
 import { checkSourceEdit, testPoint } from './sourceEdit.ts';
 import { boxesIntersect, loadTileSourcesFromDb, publicSource, toTileSources } from './sources.ts';
@@ -833,15 +834,20 @@ app.get('/places/content/:file{[a-f0-9]{64}\\.json}', (c) => {
   const file = source.files.get(c.req.path.slice('/places/'.length));
   return file ? send(200, file) : send(404, { error: 'not found' });
 });
-app.get('/places/index.json', async (c, next) => {
-  // The game's dev server and previews built with drafts ask with ?drafts to see every build: the file itself, below.
-  if (queryOf(c).has('drafts')) return next();
+app.get('/places/index.json', async (c) => {
+  const index = JSON.parse(await fsp.readFile(path.join(PLACES_DIR, 'index.json'), 'utf8').catch(() => '{"places":[]}')) as { places?: { slug: string }[] };
+  index.places = (index.places ?? []).map((e) => withPreview(REPO, e));
+  // The game's dev server and previews built with drafts ask with ?drafts to see every build.
+  if (queryOf(c).has('drafts')) return send(200, index);
   // The dev stand-in for the online index: only published (or bundled) places, so the game downloads
   // them as it will from the CDN.
   const built = await loadBuiltPlaces();
-  const index = JSON.parse(await fsp.readFile(path.join(PLACES_DIR, 'index.json'), 'utf8').catch(() => '{"places":[]}')) as { places?: { slug: string }[] };
-  index.places = (index.places ?? []).filter((e) => isListed(e.slug, built.find((b) => b.slug === e.slug)));
+  index.places = index.places.filter((e) => isListed(e.slug, built.find((b) => b.slug === e.slug)));
   return send(200, index);
+});
+app.get('/places/previews/:file{[a-z0-9-]+-[a-f0-9]{8}\\.webp}', (c) => {
+  const name = c.req.path.slice('/places/'.length), now = previewOf(REPO, name.slice('previews/'.length, -'-01234567.webp'.length));
+  return now?.name === name ? send(200, now.data, MIME['.webp']) : send(404, { error: 'not found' });
 });
 // For the API's place search (pnpm places:load), not the game: /places/ is all the dev servers pass on.
 app.get('/airport-list/version', async () => send(200, { version: await airportListVersion(db) }));
