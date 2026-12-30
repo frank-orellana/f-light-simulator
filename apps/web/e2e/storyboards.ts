@@ -73,8 +73,11 @@ async function enterVr(stage: Stage, guide: boolean) {
 
 const stepNow = (page: Page) => page.evaluate(() => document.querySelector<HTMLElement>('.training-hud')?.dataset.step ?? '');
 
-/** A lesson from its first step to its result: a picture of each step, then Skip. */
-async function playLesson(stage: Stage, lesson: string, vr: boolean, track?: string) {
+/**
+ * A lesson from its first step to its result: a picture of each step, then Skip. placed: each step is
+ * tried again before its picture, which puts the aircraft where the step begins, not where Skip left it.
+ */
+async function playLesson(stage: Stage, lesson: string, vr: boolean, track?: string, placed = false) {
   const { page, keep } = stage;
   await openMenu(stage, vr);
   await choose(page, 'Training');
@@ -93,6 +96,10 @@ async function playLesson(stage: Stage, lesson: string, vr: boolean, track?: str
   for (let step = await stepNow(page); step; step = await stepNow(page)) {
     if (seen.has(step)) throw new Error(`Back on step ${step}`);
     seen.add(step);
+    if (placed) {
+      await page.evaluate(() => document.querySelector<HTMLElement>('.training-hud .actions button')?.click());
+      await page.waitForTimeout(SETTLE);
+    }
     const keys = HELD[step] ?? [];
     for (const key of keys) await page.keyboard.down(key);
     if (keys.length) await page.waitForTimeout(350); // the part moves; shorter than the step needs
@@ -230,6 +237,18 @@ async function vrRadio(stage: Stage) {
   await keep(page, 'let-go', 'Let go: it stays there');
 }
 
+/** The lessons after "How to fly" of the other tracks: board, track, lesson. */
+const LESSON_BOARDS: [name: string, track: string, lesson: string][] = [
+  ['real-taxi', 'Real planes', 'Cockpit & taxi'], ['real-takeoff', 'Real planes', 'Takeoff & climb'],
+  ['real-pattern', 'Real planes', 'Traffic pattern'], ['real-landing', 'Real planes', 'Approach, flaps & landing'],
+  ['rc-heli-hover', 'RC helicopters', 'Tail-in hover'], ['rc-heli-sides', 'RC helicopters', 'Side-in & nose-in hover'],
+  ['rc-heli-forward', 'RC helicopters', 'Forward flight & circuits'], ['rc-heli-landing', 'RC helicopters', 'Precision landing'],
+  ['real-heli-hover', 'Real helicopters', 'Hover & pedals'], ['real-heli-transition', 'Real helicopters', 'Takeoff & transition'],
+  ['real-heli-approach', 'Real helicopters', 'Approach & touchdown'],
+  ['drone-hover', 'FPV drones', 'Throttle & hover'], ['drone-forward', 'FPV drones', 'Forward flight & turns'],
+  ['drone-acro', 'FPV drones', 'Acro basics'], ['drone-landing', 'FPV drones', 'Controlled landing'],
+];
+
 export const STORYBOARDS: Record<string, Storyboard> = {
   'how-to-fly': { title: 'How to fly, on a screen', play: (stage) => playLesson(stage, 'How to fly', false) },
   'how-to-fly-vr': { title: 'How to fly, in VR', play: (stage) => playLesson(stage, 'How to fly', true) },
@@ -240,6 +259,9 @@ export const STORYBOARDS: Record<string, Storyboard> = {
     ]))),
   ...Object.fromEntries([['rc-taxi', 'Taxi'], ['rc-takeoff', 'Takeoff & climb'], ['rc-turns', 'Level turns & orientation'], ['rc-landing', 'Approach & landing']]
     .map(([name, lesson]): [string, Storyboard] => [name, { title: `RC planes, ${lesson.toLowerCase()}`, play: (stage) => playLesson(stage, lesson, false, 'RC planes') }])),
+  ...Object.fromEntries(LESSON_BOARDS.map(([name, track, lesson]): [string, Storyboard] => [
+    name, { title: `${track}, ${lesson.toLowerCase()}`, play: (stage) => playLesson(stage, lesson, false, track, true) },
+  ])),
   'vr-radio': { title: 'VR: the radio in the Ground view', play: vrRadio },
   'vr-menus': { title: 'VR: guide, boards and pause', play: vrMenus },
 };

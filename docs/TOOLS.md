@@ -343,8 +343,8 @@ the rest; `--ui` keeps the buttons. With `--at`, the camera looks into the sun, 
 towards it and show; `--sun behind` hides most of them behind what casts them.
 
 ## Storyboards
-`pnpm storyboard` plays "How to fly" on a screen and in VR (the emulated Quest), the other RC airplane lessons, the VR menus and the radio in VR,
-and keeps a picture of each step, in about a minute. The page it prints (`index.html`, no server
+`pnpm storyboard` plays "How to fly" on a screen and in VR (the emulated Quest), every other training lesson on a screen, the VR menus and the radio in VR,
+and keeps a picture of each step. Name boards to play only those (`pnpm storyboard drone-hover`; `--list`: all). The page it prints (`index.html`, no server
 needed) steps through them: arrows, Space to play, C to compare with the run before. `--note "..."`
 names a run, `--view` opens the page only, `--aircraft kestrel` flies the Kestrel.
 Runs go to `STORYBOARD_DIR`, else `D:\dev\flight-simulator\storyboards` on a computer with that
