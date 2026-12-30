@@ -39,6 +39,31 @@ test('a tile of houses is one mesh, its faces out, its roofs marked', () => {
   assert.ok(roofs.every((i) => Math.abs(colours[4 * i] - 0.2) < 0.003));
 });
 
+test('a finished tile stays as it is while others are gathered in its lists', () => {
+  const scene = new Scene(new NullEngine()), material = new StandardMaterial('houses', scene), KINDS = ['position', 'normal', 'color', 'wallAt'];
+  const gather = (seed: number, count: number) => {
+    const tile = new Houses(0, 0);
+    for (let i = 0; i < count; i++) {
+      const r = (k: number) => Math.abs(Math.sin(seed * 7 + i * 1.7 + k)), top = 5 + 40 * r(1);
+      tile.add({
+        x: 200 * r(2), z: 200 * r(3), heading: 3 * r(4), width: 5 + 20 * r(5), length: 5 + 30 * r(6), foot: 1, ground: 2, top, ridge: i % 3 ? top + 4 : undefined, eave: 0.3,
+        facade: FACADES[i % FACADES.length], wall: [r(7), r(8), r(9)], roof: [r(10), r(11), r(12)],
+      });
+    }
+    return tile;
+  };
+  const data = (tile: InstanceType<typeof Houses>) => { const mesh = tile.mesh('tile', scene, material); return [...KINDS.map((kind) => mesh.getVerticesData(kind)!), mesh.getIndices()!]; };
+  const first = data(gather(1, 300)), copy = first.map((list) => Array.from(list));
+  // Two at once, as the map's own are, and one larger than any before.
+  const together = [gather(2, 50), gather(1, 300)], [, again] = together.map(data);
+  data(gather(3, 4000));
+  for (const [i, list] of copy.entries()) {
+    assert.ok(list.every((v, k) => v === first[i][k]), `list ${i} was written over`);
+    assert.ok(list.length === again[i].length && list.every((v, k) => v === again[i][k]), `list ${i}: the same houses, another mesh`);
+  }
+  assert.throws(() => { together[0].add({} as never); }, 'nor is anything added to one that is finished');
+});
+
 test('each wall knows where its corners are, from the ground up, and roofs have no windows', () => {
   const scene = new Scene(new NullEngine()), tile = new Houses(0, 0);
   tile.add({ x: 0, z: 0, heading: 1, width: 9, length: 21, foot: 2, ground: 3, top: 33, eave: 0, facade: 'office', wall: [1, 1, 1], roof: [0, 0, 0] });

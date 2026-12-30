@@ -164,7 +164,7 @@ function* meshData(list: readonly Placed[], x0: number, z0: number, range: Range
         normals[4 * n + 2] = Math.round(nz * 127);
         colours.set(roof ? b.roof : b.wall, 4 * n);
         colours[4 * n + 3] = roof ? 0 : 255;
-        walls.set(wallCorner(start + tx * px + tz * pz - from, py, length, b.tall, wall ? b.facade : 'plain'), 4 * n);
+        wallCorner(start + tx * px + tz * pz - from, py, length, b.tall, wall ? b.facade : 'plain', walls, 4 * n);
         n++;
       }
       ways.push(wayOf(nx, ny, nz));

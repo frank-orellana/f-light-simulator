@@ -85,13 +85,40 @@ export function houseMaterial(material: StandardMaterial) {
   return material;
 }
 
+/** The most a part of a house adds: four faces of four corners. */
+const CORNERS = 16, INDICES = 24;
+const moved = <T extends Float64Array | Int8Array | Uint8Array | Int16Array | Uint32Array>(list: T, into: T): T => { into.set(list); return into; };
+
+/** The lists houses are gathered in, kept for the next mesh: they are built as one flies, and growing new ones each time was most of a flight's garbage. */
+class Lists {
+  // Doubles, as the normals are worked out from them; rounded once, at the end.
+  positions = new Float64Array(3 * 1024);
+  normals = new Int8Array(4 * 1024);
+  colours = new Uint8Array(4 * 1024);
+  walls = new Int16Array(4 * 1024);
+  indices = new Uint32Array(3 * 1024);
+
+  /** Makes room for one part more. */
+  room(corners: number, indices: number) {
+    if (3 * (corners + CORNERS) > this.positions.length) {
+      const size = 2 * this.normals.length;
+      this.positions = moved(this.positions, new Float64Array(2 * this.positions.length));
+      this.normals = moved(this.normals, new Int8Array(size));
+      this.colours = moved(this.colours, new Uint8Array(size));
+      this.walls = moved(this.walls, new Int16Array(size));
+    }
+    if (indices + INDICES > this.indices.length) this.indices = moved(this.indices, new Uint32Array(2 * this.indices.length));
+  }
+}
+/** Those not in use, a few: a map's own houses are gathered in all their tiles at once (field.ts). */
+const idle: Lists[] = [], MOST_IDLE = 4;
+
 /** Gathers houses round (x, z) into one mesh, placed there: 32-bit positions stay sharp. */
 export class Houses {
-  private readonly positions: number[] = [];
-  private readonly normals: number[] = [];
-  private readonly colours: number[] = [];
-  private readonly walls: number[] = [];
-  private readonly indices: number[] = [];
+  /** None once its mesh is made: they are another's then. */
+  private lists: Lists | undefined = idle.pop() ?? new Lists();
+  private corners = 0;
+  private used = 0;
   private readonly x: number;
   private readonly z: number;
   constructor(x: number, z: number) {
@@ -100,7 +127,7 @@ export class Houses {
   }
 
   /** Corners' numbers so far: where what is added next begins in the mesh's indices. */
-  get count() { return this.indices.length; }
+  get count() { return this.used; }
 
   add(h: House) {
     const tall = h.top - h.foot, rise = h.ridge === undefined ? 0 : h.ridge - h.top;
@@ -113,33 +140,53 @@ export class Houses {
   }
 
   private part(shape: Shape, h: House, y: number, w: number, tall: number, l: number, colour: readonly number[], roof: boolean) {
-    const cos = Math.cos(h.heading), sin = Math.sin(h.heading), { positions: p, walls, colours, normals, indices } = this;
+    const lists = this.lists!;
+    lists.room(this.corners, this.used);
+    const cos = Math.cos(h.heading), sin = Math.sin(h.heading), { positions: p, walls, colours, normals, indices } = lists;
     const red = Math.round(colour[0] * 255), green = Math.round(colour[1] * 255), blue = Math.round(colour[2] * 255), alpha = roof ? 0 : 255;
     for (const face of shape) {
-      const first = p.length / 3;
-      const [a, b] = face, across = Math.abs(a[2] - b[2]) < 0.5, long = across ? w : l; // the way the wall goes: its first two corners are its foot
+      const first = this.corners, across = Math.abs(face[0][2] - face[1][2]) < 0.5, long = across ? w : l; // the way the wall goes: its first two corners are its foot
       const facade = shape === SIDES ? h.facade : 'plain';
-      for (const [u, v, k] of face) {
-        const x = u * w, z = k * l;
-        p.push(h.x - this.x + x * cos + z * sin, y + v * tall, h.z - this.z - x * sin + z * cos);
-        const wall = wallCorner(((across ? u : k) + 0.5) * long, y + v * tall - h.ground, long, h.top - h.ground, facade);
-        walls.push(wall[0], wall[1], wall[2], wall[3]);
-        colours.push(red, green, blue, alpha);
+      for (const corner of face) {
+        const n = this.corners++, u = corner[0], v = corner[1], k = corner[2], x = u * w, z = k * l;
+        p[3 * n] = h.x - this.x + x * cos + z * sin;
+        p[3 * n + 1] = y + v * tall;
+        p[3 * n + 2] = h.z - this.z - x * sin + z * cos;
+        wallCorner(((across ? u : k) + 0.5) * long, y + v * tall - h.ground, long, h.top - h.ground, facade, walls, 4 * n);
+        colours[4 * n] = red;
+        colours[4 * n + 1] = green;
+        colours[4 * n + 2] = blue;
+        colours[4 * n + 3] = alpha;
       }
       // The faces' corners go round so that this product points in: turned about.
-      const at = (corner: number, axis: number) => p[3 * (first + corner) + axis] - p[3 * first + axis];
-      const nx = at(1, 1) * at(2, 2) - at(1, 2) * at(2, 1), ny = at(1, 2) * at(2, 0) - at(1, 0) * at(2, 2), nz = at(1, 0) * at(2, 1) - at(1, 1) * at(2, 0);
-      const size = -127 / (Math.hypot(nx, ny, nz) || 1);
-      for (let i = 0; i < face.length; i++) normals.push(Math.round(nx * size), Math.round(ny * size), Math.round(nz * size), 0);
-      for (let i = 2; i < face.length; i++) indices.push(first, first + i - 1, first + i);
+      const a = 3 * first, b = a + 3, c = a + 6;
+      const bx = p[b] - p[a], by = p[b + 1] - p[a + 1], bz = p[b + 2] - p[a + 2], cx = p[c] - p[a], cy = p[c + 1] - p[a + 1], cz = p[c + 2] - p[a + 2];
+      const nx = by * cz - bz * cy, ny = bz * cx - bx * cz, nz = bx * cy - by * cx;
+      const size = -127 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1); // not Math.hypot: it makes garbage
+      for (let n = 4 * first; n < 4 * this.corners; n += 4) {
+        normals[n] = Math.round(nx * size);
+        normals[n + 1] = Math.round(ny * size);
+        normals[n + 2] = Math.round(nz * size);
+        normals[n + 3] = 0;
+      }
+      for (let n = first + 2; n < this.corners; n++) {
+        indices[this.used++] = first;
+        indices[this.used++] = n - 1;
+        indices[this.used++] = n;
+      }
     }
   }
 
+  /** The mesh, with data of its own. Nothing can be added after it. */
   mesh(name: string, scene: Scene, material: Material, pool?: Pool) {
-    return wallMesh(name, scene, material, this.x, this.z, {
-      positions: new Float32Array(this.positions), normals: new Int8Array(this.normals), colours: new Uint8Array(this.colours),
-      walls: new Int16Array(this.walls), indices: this.indices,
+    const n = this.corners, lists = this.lists!, indices = lists.indices.subarray(0, this.used);
+    this.lists = undefined;
+    const mesh = wallMesh(name, scene, material, this.x, this.z, {
+      positions: new Float32Array(lists.positions.subarray(0, 3 * n)), normals: lists.normals.slice(0, 4 * n), colours: lists.colours.slice(0, 4 * n),
+      walls: lists.walls.slice(0, 4 * n), indices: n > 65535 ? indices.slice() : new Uint16Array(indices),
     }, pool);
+    if (idle.length < MOST_IDLE) idle.push(lists);
+    return mesh;
   }
 }
 
