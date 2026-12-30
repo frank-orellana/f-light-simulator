@@ -3,6 +3,7 @@
 import type { FieldMap, Structure } from '@f-light/core/map';
 import { tileRect, WORLD_PHOTO_VERSION, type TileKey } from '@f-light/core/worldTiles';
 import { readPack, tileIn } from '@f-light/core/tilePacks';
+import { reportMissing } from '../platform/errors';
 import { placeFetch } from '../platform/placeFiles';
 import { remoteTileAt } from '../platform/places';
 import { cacheKey } from '../platform/urlPath.ts';
@@ -124,6 +125,21 @@ async function tileFile(file: string): Promise<ArrayBuffer | undefined> {
   if (local && isTile(local)) return local.arrayBuffer();
   const remote = await fetchRemoteTile(file).catch(() => undefined);
   return remote && isTile(remote) ? remote.arrayBuffer() : undefined;
+}
+
+/** A place's skyline (FieldMap.skyline): its city tiles, by name (city/14/4957/6058.bin); undefined: it can't be read. */
+export async function fetchSkyline(file: string): Promise<Pack | undefined> {
+  waiting++;
+  try {
+    const { ok, body } = await placeFetch(file);
+    if (!ok || !body) throw new Error(`No ${file}`);
+    return readPack(new Uint8Array(await new Response(body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));
+  } catch (err) {
+    reportMissing(file, err);
+    return undefined;
+  } finally {
+    waiting--;
+  }
 }
 
 /**
