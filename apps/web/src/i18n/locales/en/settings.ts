@@ -69,7 +69,7 @@ export const settings = {
       controls: 'Airplane controls', droneOsd: 'FPV OSD',
     },
     attitudeNote: 'Airplanes and helicopters. Drones have their own horizon in the FPV OSD.',
-    droneOsdNote: 'RC aircraft, over the picture of a drone\'s or helicopter\'s FPV camera and of an airplane\'s or helicopter\'s onboard camera: name, horizon, crosshair, battery, flight mode, fly timer and warnings, as Betaflight and Rotorflight show them.',
+    droneOsdNote: 'RC aircraft, over the picture of a drone\'s or helicopter\'s FPV camera and of an airplane\'s onboard camera: name, horizon, crosshair, battery, flight mode, fly timer and warnings, as Betaflight and Rotorflight show them.',
     // As Betaflight shows them, in English capitals in every language.
     // In VR: as EdgeTX names its sensors, the same in every language.
     telemetry: { volts: 'Bat', current: 'Curr', alt: 'Alt', speed: 'GSpd' },

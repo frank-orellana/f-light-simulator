@@ -164,7 +164,7 @@ on screen, the rest is on the selection screens.
 - Done returns to wherever Settings was opened from (the selection screens).
 
 ### Built differently from the mocks (2026-12-12), to decide
-- Views: the app has four views, Ground, Cockpit (FPV on drones), Onboard (RC airplanes and helicopters) and Chase. Ground keeps its
+- Views: the app has four views, Ground, Cockpit (FPV on drones and RC helicopters), Onboard (RC airplanes) and Chase. Ground keeps its
   name (the mock says Remote) and uses the transmitter icon.
 - Flight mode lists the app's four levels: Easy, Trainer, Sport, Acro (the mock shows three).
   The note about the controller's mode switch shows only when such a switch is set up.

@@ -63,7 +63,7 @@ export interface AirplaneLook {
   cockpit: { eye: Vec3; width: number; cabin?: boolean; panelX?: number; fpv?: { tilt: number; fov: number } };
   /**
    * Onboard camera, for the Onboard view and an airplane's picture on the radio's screen: an RC airplane's between
-   * its wings (at the lens of its model's `wingCamera`), an RC helicopter's on top of its tail fin. eye in the body
+   * its wings (at the lens of its model's `wingCamera`). eye in the body
    * frame, pitchDown in rad, and a horizontal field of view (rad), so the same width of wing shows on any screen
    * shape. camera: it is on the model, and the player sets its angle (setup.ts).
    */
@@ -278,12 +278,12 @@ export interface AircraftSpec {
 /**
  * The views the view button goes through: the look's list, never the RC pilot's ground view for
  * a full-size aircraft (it has no RC pilot: it is flown from the seat). The onboard camera is an RC
- * airplane's or helicopter's: a drone has its FPV, a real aircraft its cockpit.
+ * airplane's: drones and RC helicopters have their FPV, real aircraft their cockpit.
  */
 export function viewsOf(a: Pick<AircraftSpec, 'category' | 'scale' | 'flight'>): readonly AircraftView[] {
   const views = a.flight?.look.views ?? AIRCRAFT_VIEWS;
   if (a.scale === 'fullSize') return views.filter((v) => v !== 'ground' && v !== 'onboard');
-  return a.category === 'drone' ? views.filter((v) => v !== 'onboard') : views;
+  return a.category === 'airplane' ? views : views.filter((v) => v !== 'onboard');
 }
 
 /** The view a flight starts in: a full-size aircraft from the seat, else the look's (default ground). */
@@ -378,11 +378,10 @@ export const AIRCRAFT: AircraftSpec[] = [
         fuselage: [0.95, 0.72, 0.1], wing: [0.08, 0.08, 0.09], trim: [0.16, 0.16, 0.18],
         // An FPV camera on the canopy's nose, under the rotor, tilted up a little for forward flight.
         cockpit: { eye: [0, 0.072, 0.1], width: 0.06, fpv: { tilt: 10 * Math.PI / 180, fov: 1.6 } },
-        // On top of the tail fin, behind the rotor and level with it, so its blur does not cover the picture.
-        onboard: { eye: [0, 0.12, -0.42], pitchDown: 0.2, fov: 1.8 },
+        onboard: { eye: [0, 0.35, -1.1], pitchDown: 0.25, fov: 1.6 },
         chase: { distance: 2.2, height: 0.7 },
-        // An RC model: its pilot's view, its FPV camera, its onboard camera, then behind and above it.
-        views: ['ground', 'cockpit', 'onboard', 'chase'],
+        // An RC model: its pilot's view, its FPV camera, then behind and above it.
+        views: ['ground', 'cockpit', 'chase'],
       },
     },
   },

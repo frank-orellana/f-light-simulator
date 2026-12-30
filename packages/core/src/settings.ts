@@ -155,7 +155,7 @@ export const UNITS: Units[] = ['metric', 'imperial', 'knots'];
 // placed by where the start is, not by the layout.
 // race: the race's clock, lap, gate and lap times, in races only.
 // controls: an airplane's throttle lever, rudder pedals, and yoke or stick, as the pilot moves them.
-// droneOsd: the OSD in an RC aircraft's video: a drone's or RC helicopter's FPV camera, an RC airplane's or helicopter's onboard one (horizon, crosshair, battery, mode, timer, warnings),
+// droneOsd: the OSD in an RC aircraft's video: a drone's or RC helicopter's FPV camera, an RC airplane's onboard one (horizon, crosshair, battery, mode, timer, warnings),
 // in place of the attitude indicator.
 export const OSD_ITEMS = ['flightData', 'attitude', 'performance', 'radioScreen', 'race', 'homeArrow', 'controls', 'droneOsd'] as const;
 /** The elements the player places (see OsdSettings.layouts). */

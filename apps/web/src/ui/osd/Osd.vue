@@ -88,7 +88,7 @@ const extra = (item: PlacedOsdItem) => (item === 'race' ? { snapshot: props.race
 /** Elements that belong to some views only; shown in every view while editing, to place them. */
 // In the ground view the pilot stands at the start: no arrow needed.
 const ONLY_IN: Partial<Record<OsdItem, View[]>> = { radioScreen: ['ground'], homeArrow: ['cockpit', 'onboard', 'chase'] };
-/** The OSD is in the video: an RC airplane's or helicopter's in its onboard view (and the helicopter's FPV), a drone's in every view but the ground, where the radio's screen has it. */
+/** The OSD is in the video: an RC airplane's in its onboard view, a helicopter's in its FPV, a drone's in every view but the ground, where the radio's screen has it. */
 const inVideo = () => props.view === 'onboard' || (props.editing && !!spec.value && viewsOf(spec.value).includes('onboard'))
   || (!!spec.value?.flight?.look.cockpit.fpv && (props.editing || props.view === 'cockpit'
   || (category.value === 'drone' && (props.view === 'chase' || !on('radioScreen')))));

@@ -351,8 +351,8 @@ test('a full-size aircraft starts in the cockpit and has no ground view; RC ones
   assert.equal(views.heliPiston, 'cockpit cockpit chase');
   assert.equal(views.cadet, 'ground ground cockpit onboard chase');
   for (const a of AIRCRAFT) {
-    const rcModel = a.scale === 'rc' && a.category !== 'drone';
-    assert.equal(viewsOf(a).includes('onboard'), rcModel, `${a.id}: the onboard camera is an RC airplane's or helicopter's`);
+    const rcAirplane = a.scale === 'rc' && a.category === 'airplane';
+    assert.equal(viewsOf(a).includes('onboard'), rcAirplane, `${a.id}: the onboard camera is an RC airplane's`);
   }
   assert.equal(views.whoop.split(' ')[0], 'cockpit', 'drones still start through their camera');
 });
