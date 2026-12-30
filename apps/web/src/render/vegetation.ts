@@ -52,8 +52,8 @@ import { closeUp, tiled, type CloseUp } from './tiles';
 import { inSlices } from './slices';
 
 /** The kinds of tree, in the order of the pictures (trees.py). */
-export const KINDS = TREE_KINDS;
-export type Kind = TreeKind;
+const KINDS = TREE_KINDS;
+type Kind = TreeKind;
 
 type Crop = [number, number, number, number];
 /** Cut off each corner of a crop, along both its sides: x0 y0, x1 y0, x1 y1, x0 y1. */

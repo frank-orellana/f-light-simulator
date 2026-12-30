@@ -50,7 +50,8 @@ too, may change or be gone tomorrow. All other tree work is stopped ([DECISIONS.
       - [ ] Then delete how the old ones are made: in `apps/tools/asset-pipeline`, `models/trees.py`, `trees.ts`,
         `tree_views.py`, `forestTrees.ts` (it would write over the new trees) and all of `tree-review/`, with their
         scripts in `package.json`. `treeOutlines.ts` only if the new far pictures don't use it.
-      - [ ] And how they are drawn: the old kinds, near models and leaf clusters in `render/vegetation.ts`, the
+      - [ ] And how they are drawn: the old kinds, near models and leaf clusters in `render/vegetation.ts`,
+        which of them the streamed forests get (`render/worldTreeLook.ts`; `treeTile.ts`, which plants, knows no tree and stays), the
         `tree_set` switch (`dev/treeSet.ts`, `PoiPreviewHud.vue`, `e2e/game.ts`), `trees.html` with
         `dev/treeViewer.ts`, `apps/web/public/trees/`, `core/src/data/trees.json`, and `GAME_KINDS` in the track
         builder's `forestTrees.ts`.
