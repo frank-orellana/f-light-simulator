@@ -12,6 +12,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   if (!r.ok) throw new Error((body as { error?: string }).error || r.statusText);
   return body as T;
 }
+/** What Geodata can do with a place in a store of maps for players. */
+export type PlayersChange = 'release' | 'undo' | 'withdraw' | 'draft' | 'withdraw-draft';
 const json = (method: string, body?: unknown): RequestInit => ({
   method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body),
 });
@@ -30,8 +32,8 @@ export const api = {
   bundle: (slug: string) => call<{ version: number; bytes: number }>(at(slug, '/bundle'), json('POST', {})),
   unbundle: (slug: string) => call<{ slug: string }>(at(slug, '/bundle'), json('DELETE')),
   /** settings: the file to fill in before this store can be used. */
-  players: (slug: string, store: StoreId) => call<{ address: string; state: PlayerState; settings?: undefined } | { settings: string }>(at(slug, `/players?store=${store}`)),
-  changePlayers: (slug: string, store: StoreId, change: 'release' | 'undo' | 'withdraw') =>
+  players: (slug: string, store: StoreId) => call<{ address: string; takesDrafts: boolean; state: PlayerState; settings?: undefined } | { settings: string }>(at(slug, `/players?store=${store}`)),
+  changePlayers: (slug: string, store: StoreId, change: PlayersChange) =>
     call<{ version: number | null; unchanged?: boolean; missing?: number }>(at(slug, '/players'), json('POST', { store, change })),
   deleteBuild: (slug: string) => call<{ archivedTo: string | null }>(at(slug, '/archive'), json('POST', {})),
   deleteEverything: (slug: string) => call<{ archivedTo: string | null }>(at(slug), json('DELETE')),

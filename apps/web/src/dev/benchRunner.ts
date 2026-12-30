@@ -105,10 +105,12 @@ export async function deviceName() {
 
 /** Why this map can't be measured: without its scenery, or on the usual map in its place, it is fast, and wrong. */
 async function missing(map: string): Promise<string | undefined> {
-  const index = await fetch('places-dev/index.json?drafts', { cache: 'no-store' })
-    .then((res) => (res.ok ? res.json() as Promise<{ places: { slug: string }[] }> : undefined)).catch(() => undefined);
-  if (!index) return t.bench.noScenery;
-  return index.places.some((place) => place.slug === map) ? undefined : t.bench.noMap(map);
+  const lists = await Promise.all(['index', 'drafts'].map(async (list) => {
+    const res = await fetch(`places-dev/${list}.json`, { cache: 'no-store' });
+    return res.ok ? (await res.json() as { places: { slug: string }[] }).places : undefined;
+  })).catch(() => []);
+  if (!lists[0]) return t.bench.noScenery;
+  return lists.flatMap((places) => places ?? []).some((place) => place.slug === map) ? undefined : t.bench.noMap(map);
 }
 
 /** Full screen, and a phone turned to landscape: it needs the press that asked for it. */

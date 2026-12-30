@@ -23,9 +23,11 @@ import { benchAircraft, benchPreset } from './benchProfile';
 interface Still { at: [number, number]; away: number; up: number; sun: 'ahead' | 'behind' | 'left' | 'right' }
 /** The camera moves from one place to another by the same step each frame, looking ahead and down. */
 interface Flight { from: [number, number]; to: [number, number]; up: number; frames: number }
-/** The camera at a place, looking at another: x, y (up), z. */
-interface Look { eye: [number, number, number]; look: [number, number, number] }
-type Scene = { view: View } | Still | Flight | Look;
+/** The camera at a place, looking at another: x, y (up), z; fov: how much it sees from top to bottom, degrees. */
+interface Look { eye: [number, number, number]; look: [number, number, number]; fov?: number }
+/** From behind the aircraft where it starts and above it, both m, looking over it: for a map nobody chose a view of. */
+interface Start { behind: number; above: number }
+type Scene = { view: View } | Still | Flight | Look | Start;
 
 // Marshfield's densest spots, counted within 80 m: 54 houses; 240 trees; 24 houses and 90 trees.
 const HOUSES: [number, number] = [950, 700];
@@ -274,8 +276,9 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
   /** Waits until the page is on screen. */
   const onScreen = async () => { while (document.hidden) await sleep(250); };
 
-  function look(eye: Vector3, target: Vector3) {
+  function look(eye: Vector3, target: Vector3, fov = 45.8) {
     const camera = scene.getCameraByName('previewCam') as ArcRotateCamera; // setFreeCamera's
+    camera.fov = fov * Math.PI / 180;
     camera.setTarget(target);
     camera.setPosition(eye);
   }
@@ -296,9 +299,19 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     // No radio screen: as it goes, it puts the game's camera back, so it goes first.
     setView('chase');
     await frames(3);
+    if ('behind' in what) {
+      renderer.setFreeCamera(false); // the chase view's camera is behind the aircraft
+      await frames(3);
+      const chase = scene.activeCamera!, from = chase.globalPosition.clone(), ahead = chase.getForwardRay().direction;
+      ahead.y = 0;
+      ahead.normalize();
+      renderer.setFreeCamera(true);
+      look(from.subtract(ahead.scale(what.behind)).addInPlaceFromFloats(0, what.above, 0), from.add(ahead.scale(what.behind)));
+      return undefined;
+    }
     renderer.setFreeCamera(true);
     if ('eye' in what) {
-      look(new Vector3(...what.eye), new Vector3(...what.look));
+      look(new Vector3(...what.eye), new Vector3(...what.look), what.fov);
       return undefined;
     }
     if ('from' in what) {

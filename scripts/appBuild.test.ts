@@ -26,3 +26,8 @@ test('--server= is the only address, and the other apps have none', () => {
   assert.deepEqual([dev.computers, dev.store, dev.api], [['http://10.0.0.5:5174'], 'http://10.0.0.5:5174/places-dev', 'http://10.0.0.5:5174/api']);
   for (const args of [['--test'], []]) assert.deepEqual(appBuild(args).computers, []);
 });
+
+test('the test app shows the maps that are not released; the players\' own has no developer feature', () => {
+  assert.ok(appBuild(['--test']).features.split(',').includes('drafts'));
+  assert.equal(appBuild([]).features, '');
+});

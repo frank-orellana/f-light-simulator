@@ -65,7 +65,7 @@ async function standIn(t: TestContext) {
   await new Promise<void>((ok) => { server.listen(0, '127.0.0.1', ok); });
   t.after(() => { server.closeAllConnections(); server.close(); });
   const settings = { endpoint: `http://127.0.0.1:${(server.address() as AddressInfo).port}/maps`, bucket: 'maps', ...KEY, address: 'https://maps.example' };
-  return { s, settings, store: r2Store(() => settings, 1) };
+  return { s, settings, store: r2Store(() => settings, { takesDrafts: true }, 1) };
 }
 
 test('Files go to R2 signed, with their type and caching, and come back whole', async (t) => {
@@ -122,11 +122,21 @@ test('A busy store or a lost connection is tried again, and gives up in the end'
   await assert.rejects(store.get('a.bin'), /does not answer \(status 500\)/);
 });
 
+test('A store for players refuses the list of drafts, written or copied, before anything is sent', async (t) => {
+  const { s, settings } = await standIn(t);
+  const production = r2Store(() => settings, { takesDrafts: false }, 1);
+  await assert.rejects(production.put('drafts.json', Buffer.from('{}')), { code: 403 });
+  await assert.rejects(production.copy('index.json', 'drafts.json'), { code: 403 });
+  assert.equal(s.requests, 0);
+  await production.put('index.json', Buffer.from('{}'));
+  assert.deepEqual([...s.files.keys()], ['index.json']);
+});
+
 test('A wrong key or bucket is an error, never an empty store', async (t) => {
   const { settings } = await standIn(t);
-  await assert.rejects(r2Store(() => ({ ...settings, secretAccessKey: 'wrong' }), 1).get('index.json'), (e: Error) => /refused the key/.test(e.message) && !e.message.includes('wrong'));
-  await assert.rejects(r2Store(() => ({ ...settings, bucket: 'other' }), 1).get('index.json'), /NoSuchBucket/);
-  await assert.rejects(r2Store(() => undefined).get('index.json'), /Fill in/);
+  await assert.rejects(r2Store(() => ({ ...settings, secretAccessKey: 'wrong' }), { takesDrafts: true }, 1).get('index.json'), (e: Error) => /refused the key/.test(e.message) && !e.message.includes('wrong'));
+  await assert.rejects(r2Store(() => ({ ...settings, bucket: 'other' }), { takesDrafts: true }, 1).get('index.json'), /NoSuchBucket/);
+  await assert.rejects(r2Store(() => undefined, { takesDrafts: true }).get('index.json'), /Fill in/);
 });
 
 test('The settings count once every field is filled in; a broken file does not show its key', (t) => {

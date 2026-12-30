@@ -28,7 +28,7 @@ import AircraftPreview from './AircraftPreview.vue';
 import MapDataCredit from './MapDataCredit.vue';
 import { disposeTurntable, putOn, turntable } from './turntable';
 import { canFullscreen, canRotateScreen, fullscreen, rotateScreen, toggleFullscreen } from './fullscreen';
-import {  SKY } from './mapArt';
+import MapPicture from './MapPicture.vue';
 import { choiceName } from './startName';
 import StartPicker from './StartPicker.vue';
 import { ensureFocus, moveFocus } from './controllerFocus';
@@ -134,7 +134,7 @@ const mapsState = useStartMenuMaps({
 });
 const {
   map, mapQuery, searchingAirports, searchFailed, openingAirport, openFailed,
-  place, art, placeBadge, shownMaps, otherAirports, pickBasicAirport, credits,
+  place, placeEntry, art, placeBadge, shownMaps, otherAirports, pickBasicAirport, credits,
 } = mapsState;
 
 /** Where it starts, picked for one map; another map or kind of aircraft may have no such place. */
@@ -444,12 +444,7 @@ defineExpose({ navigate, confirm, goBack, escape });
 
         <section class="pane settings" :aria-label="t.flightSettings">
           <div class="thumb">
-            <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-              <rect width="160" height="90" :fill="SKY" />
-              <path :d="art(map).far" :fill="art(map).farColour" />
-              <path :d="art(map).near" :fill="art(map).nearColour" />
-              <path :d="art(map).feature" :fill="art(map).featureColour" />
-            </svg>
+            <MapPicture :url="placeEntry(map)?.previewUrl" :art="art(map)" />
             <div class="caption">
               <div class="about"><h3>{{ place(map).name }}</h3><div class="desc">{{ place(map).description }}</div></div>
               <button class="text" @click="screen = 'maps'">{{ t.changeMap }}</button>
@@ -552,12 +547,7 @@ defineExpose({ navigate, confirm, goBack, escape });
           <p v-else class="desc">{{ t.trainingNoAircraft }}</p>
 
           <div class="map-row">
-            <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-              <rect width="160" height="90" :fill="SKY" />
-              <path :d="art(trainingMap).far" :fill="art(trainingMap).farColour" />
-              <path :d="art(trainingMap).near" :fill="art(trainingMap).nearColour" />
-              <path :d="art(trainingMap).feature" :fill="art(trainingMap).featureColour" />
-            </svg>
+            <MapPicture :url="placeEntry(trainingMap)?.previewUrl" :art="art(trainingMap)" />
             <div class="about"><h3>{{ place(trainingMap).name }}</h3></div>
             <button v-if="lessonMaps.length > 1" class="text" @click="screen = 'maps'">{{ t.changeMap }}</button>
           </div>
@@ -631,12 +621,7 @@ defineExpose({ navigate, confirm, goBack, escape });
           <p class="assist-text">{{ t.assists[assist].description }}</p>
 
           <div v-if="raceTrack" class="map-row">
-            <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-              <rect width="160" height="90" :fill="SKY" />
-              <path :d="art(raceTrack.map).far" :fill="art(raceTrack.map).farColour" />
-              <path :d="art(raceTrack.map).near" :fill="art(raceTrack.map).nearColour" />
-              <path :d="art(raceTrack.map).feature" :fill="art(raceTrack.map).featureColour" />
-            </svg>
+            <MapPicture :url="placeEntry(raceTrack.map)?.previewUrl" :art="art(raceTrack.map)" />
             <div class="about"><h3>{{ place(raceTrack.map).name }}</h3></div>
           </div>
         </section>
@@ -712,12 +697,7 @@ defineExpose({ navigate, confirm, goBack, escape });
           <p class="assist-text">{{ t.assists[assist].description }}</p>
 
           <div class="map-row">
-            <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-              <rect width="160" height="90" :fill="SKY" />
-              <path :d="art(mission.map).far" :fill="art(mission.map).farColour" />
-              <path :d="art(mission.map).near" :fill="art(mission.map).nearColour" />
-              <path :d="art(mission.map).feature" :fill="art(mission.map).featureColour" />
-            </svg>
+            <MapPicture :url="placeEntry(mission.map)?.previewUrl" :art="art(mission.map)" />
             <div class="about"><h3>{{ place(mission.map).name }}</h3></div>
           </div>
         </section>
@@ -748,12 +728,7 @@ defineExpose({ navigate, confirm, goBack, escape });
       </div>
       <div class="maps" role="group" :aria-label="t.mapLabel">
         <button v-for="m in shownMaps" :key="m.id" :aria-pressed="m.id === activeMap" @click="pickMap(m.id)">
-          <svg viewBox="0 0 160 90" aria-hidden="true">
-            <rect width="160" height="90" :fill="SKY" />
-            <path :d="art(m.id).far" :fill="art(m.id).farColour" />
-            <path :d="art(m.id).near" :fill="art(m.id).nearColour" />
-            <path :d="art(m.id).feature" :fill="art(m.id).featureColour" />
-          </svg>
+          <MapPicture :url="placeEntry(m.id)?.previewUrl" :art="art(m.id)" />
           <span class="caption">
             <b>{{ place(m.id).name }}<span v-if="placeBadge(m.id)" class="place-tag">{{ placeBadge(m.id) }}</span></b>
             <span class="desc">{{ place(m.id).description }}</span>
@@ -771,12 +746,7 @@ defineExpose({ navigate, confirm, goBack, escape });
             :aria-busy="a.slug === openingAirport"
             @click="pickBasicAirport(a.slug)"
           >
-            <svg viewBox="0 0 160 90" aria-hidden="true">
-              <rect width="160" height="90" :fill="SKY" />
-              <path :d="art('marshfield').far" :fill="art('marshfield').farColour" />
-              <path :d="art('marshfield').near" :fill="art('marshfield').nearColour" />
-              <path :d="art('marshfield').feature" :fill="art('marshfield').featureColour" />
-            </svg>
+            <MapPicture :art="art('marshfield')" />
             <span class="caption">
               <b>{{ a.name }}<span class="place-tag basic">{{ t.mapOriginBasic }}</span></b>
               <span v-if="a.slug === openFailed" class="desc">{{ t.mapOpenFailed }}</span>
@@ -916,7 +886,7 @@ h1 { flex: 1; min-width: 0; font-size: 24px; }
 .map-row {
   display: flex; align-items: center; gap: 12px; border-radius: 12px; background: #17222e; overflow: hidden; flex: none;
 }
-.map-row svg { width: 96px; height: 54px; flex: none; display: block; }
+.map-row .map-picture { width: 96px; height: 54px; flex: none; }
 .map-row h3 { font-size: 20px; padding: 6px 0; }
 .map-row button { margin-right: 8px; }
 .assists { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
@@ -943,7 +913,7 @@ h2 { font-size: 28px; }
 .peek-name { font-size: 11px; line-height: 1.2; color: #a9bac9; }
 
 .thumb { position: relative; flex: 1 0 150px; border-radius: 14px; overflow: hidden; }
-.thumb svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.thumb .map-picture { position: absolute; inset: 0; width: 100%; height: 100%; }
 .thumb .caption {
   position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 12px;
   padding: 10px 12px; background: #080d13d1;
@@ -999,9 +969,9 @@ h3.label { font-size: 17px; }
   /* As high as each card needs: rows that may shrink cut off the names when one column is too long. */
   display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); grid-auto-rows: max-content; gap: 16px;
 }
-.maps button { padding: 0; overflow: hidden; text-align: left; border: 3px solid #2c3d4e; }
+.maps button { display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; border: 3px solid #2c3d4e; }
 .maps [aria-pressed='true'] { border-color: #ff8a3d; }
-.maps svg { display: block; width: 100%; }
+.maps .map-picture { width: 100%; height: auto; }
 .maps .caption { display: block; padding: 10px 12px; }
 .maps b { display: block; font-size: 22px; }
 .credits { grid-column: 1 / -1; font-size: 12px; line-height: 1.5; color: #a9bac9; }
@@ -1061,7 +1031,7 @@ h3.label { font-size: 17px; }
 @container ((orientation: portrait) and (max-width: 380px)) or ((orientation: landscape) and (max-height: 340px)) {
   .assists-title, .thumb .desc, .ldesc { display: none; }
   .settings .stage { display: none; }
-  .map-row svg { width: 64px; height: 36px; }
+  .map-row .map-picture { width: 64px; height: 36px; }
   .pane { padding: 6px 8px; gap: 5px; }
   .pane button { min-height: 32px; font-size: 13px; }
   h2 { font-size: 20px; }

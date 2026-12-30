@@ -8,6 +8,9 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import { previewOf } from '../src/place/previews.ts';
+
+const REPO = join(import.meta.dirname, '../../../..');
 
 const scratch = mkdtempSync(join(tmpdir(), 'f-light-geodata-routes-'));
 let server: Server;
@@ -86,10 +89,15 @@ test('world tiles kept on disk, of the right kind and extension; the index lists
   // Not a kind of tile: a file under places/, which is not there.
   assert.deepEqual(await call('GET', '/places/tiles/foo/14/1/2.bin'), json(404, { error: 'not found' }));
   assert.deepEqual(await call('GET', '/places/index.json'), json(200, { places: [] }));
-  // With ?drafts, the file as it is.
-  const drafts = await call('GET', '/places/index.json?drafts');
-  assert.deepEqual(JSON.parse(drafts.body), { places: [{ slug: 'kxyz' }] });
+  assert.deepEqual(await call('GET', '/places/drafts.json'), json(200, { places: [{ slug: 'kxyz' }] }));
   assert.deepEqual(await call('GET', '/places/practice/a.json'), json(404, { error: 'not found' }));
+});
+
+test('a map\'s picture is found by the name of its contents alone', async () => {
+  const { name } = previewOf(REPO, 'marshfield')!;
+  const { status, type } = await call('GET', `/places/${name}`);
+  assert.deepEqual([status, type], [200, 'image/webp']);
+  assert.deepEqual(await call('GET', '/places/previews/marshfield-00000000.webp'), json(404, { error: 'not found' }));
 });
 
 test('the live reload stream opens with the server\'s boot id', async () => {

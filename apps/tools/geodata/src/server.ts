@@ -25,12 +25,13 @@ import { editPlace } from './place/edits.ts';
 import { saveFlyingArea } from './place/flyingArea.ts';
 import { BUILDER_VERSION, type BuildTarget } from './place/manifest.ts';
 import { writePlacesIndex } from './place/placesIndex.ts';
-import { playerState, releaseToPlayers, undoRelease, withdraw } from './place/playerRelease.ts';
-import { cacheControlOf } from './place/releaseStore.ts';
+import { playerState, releaseToPlayers, undoRelease, uploadDraft, withdraw, withdrawDraft } from './place/playerRelease.ts';
+import { previewOf, withPreview } from './place/previews.ts';
+import { cacheControlOf, StoreRefusal } from './place/releaseStore.ts';
 import { R2_FILE } from './place/r2Store.ts';
 import { addressOf, isStoreId, STORES } from './place/stores.ts';
 import { getOrBakeWorldTile, keptWorldTile, type DynamicTileKind } from './place/onDemandTiles.ts';
-import { SyncError, syncPlaceToWeb, unbundlePlace } from './place/sync.ts';
+import { REPO, SyncError, syncPlaceToWeb, unbundlePlace } from './place/sync.ts';
 import { enrichAirportMapItems, getPoiDetail, listFeaturedPois, loadBuiltPlaces } from './poi.ts';
 import { checkSourceEdit, testPoint } from './sourceEdit.ts';
 import { boxesIntersect, loadTileSourcesFromDb, publicSource, toTileSources } from './sources.ts';
@@ -658,7 +659,7 @@ async function place(c: Ctx): Promise<Response> {
     const store = queryOf(c).get('store');
     if (!isStoreId(store)) throw httpErr(400, 'no such store');
     const address = addressOf(store);
-    return send(200, address ? { address, state: await playerState(STORES[store], slug) } : { settings: R2_FILE });
+    return send(200, address ? { address, takesDrafts: STORES[store].takesDrafts, state: await playerState(STORES[store], slug) } : { settings: R2_FILE });
   }
   if (method === 'POST' && action === 'players') {
     const { store, change } = await readBody<{ store?: unknown; change?: unknown }>(c);
@@ -667,12 +668,14 @@ async function place(c: Ctx): Promise<Response> {
     if (store !== 'practice' && !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(c.env.incoming.socket.remoteAddress ?? '')) {
       throw httpErr(403, 'Online stores can be changed only on the computer that runs Geodata.');
     }
-    if (change === 'release') {
+    if (change === 'release' || change === 'draft') {
       if (anyBuildRunning()) throw httpErr(409, 'Wait for the running build to finish.');
-      return send(200, await releaseToPlayers(STORES[store], slug, ({ kind, tile }) => getOrBakeWorldTile(db, kind, tile, PLACES_DIR)));
+      const give = change === 'draft' ? uploadDraft : releaseToPlayers;
+      return send(200, await give(STORES[store], slug, ({ kind, tile }) => getOrBakeWorldTile(db, kind, tile, PLACES_DIR)));
     }
     if (change === 'undo') return send(200, await undoRelease(STORES[store], slug));
     if (change === 'withdraw') return send(200, await withdraw(STORES[store], slug));
+    if (change === 'withdraw-draft') return send(200, await withdrawDraft(STORES[store], slug));
     throw httpErr(400, 'no such change');
   }
   if (method === 'POST' && action === 'open-folder') {
@@ -833,15 +836,18 @@ app.get('/places/content/:file{[a-f0-9]{64}\\.json}', (c) => {
   const file = source.files.get(c.req.path.slice('/places/'.length));
   return file ? send(200, file) : send(404, { error: 'not found' });
 });
-app.get('/places/index.json', async (c, next) => {
-  // The game's dev server and previews built with drafts ask with ?drafts to see every build: the file itself, below.
-  if (queryOf(c).has('drafts')) return next();
-  // The dev stand-in for the online index: only published (or bundled) places, so the game downloads
-  // them as it will from the CDN.
-  const built = await loadBuiltPlaces();
+// As in a store: the published (or bundled) places, which the game downloads as it will from the CDN, and
+// the other builds, as drafts, which only the game's dev server and builds with drafts ask for.
+app.get('/places/:list{(index|drafts)\\.json}', async (c) => {
   const index = JSON.parse(await fsp.readFile(path.join(PLACES_DIR, 'index.json'), 'utf8').catch(() => '{"places":[]}')) as { places?: { slug: string }[] };
-  index.places = (index.places ?? []).filter((e) => isListed(e.slug, built.find((b) => b.slug === e.slug)));
+  index.places = (index.places ?? []).map((e) => withPreview(REPO, e));
+  const built = await loadBuiltPlaces(), published = c.req.param('list') === 'index.json';
+  index.places = index.places.filter((e) => isListed(e.slug, built.find((b) => b.slug === e.slug)) === published);
   return send(200, index);
+});
+app.get('/places/previews/:file{[a-z0-9-]+-[a-f0-9]{8}\\.webp}', (c) => {
+  const name = c.req.path.slice('/places/'.length), now = previewOf(REPO, name.slice('previews/'.length, -'-01234567.webp'.length));
+  return now?.name === name ? send(200, now.data, MIME['.webp']) : send(404, { error: 'not found' });
 });
 // For the API's place search (pnpm places:load), not the game: /places/ is all the dev servers pass on.
 app.get('/airport-list/version', async () => send(200, { version: await airportListVersion(db) }));
@@ -866,7 +872,7 @@ app.notFound(notFound);
 app.onError((e) => {
   // Hono wraps what is thrown that is not an Error: its message is the thing thrown.
   const thrown = e.message === '' && e.cause !== undefined ? e.cause : e;
-  const code = thrown instanceof HttpError || thrown instanceof SyncError ? thrown.code : 500;
+  const code = thrown instanceof HttpError || thrown instanceof SyncError || thrown instanceof StoreRefusal ? thrown.code : 500;
   const msg = thrown instanceof Error ? thrown.message : String(thrown);
   return send(code, { error: msg });
 });

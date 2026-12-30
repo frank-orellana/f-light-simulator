@@ -27,7 +27,7 @@ globalThis.fetch = (async (url: string) => {
   requests.push(url);
   if (offline) throw new Error('offline');
   const body = server.get(url);
-  return new Response(body ?? '', { status: body === undefined ? 404 : 200 });
+  return new Response(body ?? '', { status: body === undefined ? 404 : 200, headers: url.endsWith('.webp') ? { 'content-type': 'image/webp' } : {} });
 }) as typeof fetch;
 
 /** Puts a version of a place on the server. */
@@ -59,6 +59,19 @@ test('a kept place is read without a connection, also after the game is opened a
   await again.usePlace(again.storedPlaces.value[0].entry);
   assert.equal(await text(again.placeFetch('far/a/near.jpg')), 'a 1 near.jpg');
   await assert.rejects(again.placeFetch('places/other.bin'), /offline/);
+});
+
+test('a kept place has its picture with it; without one it is kept all the same', async () => {
+  const pictured = { ...publish('a', 1), previewUrl: 'far/previews/a-1.webp' };
+  const files = await load();
+  await files.keepPlace(pictured);
+  assert.ok(files.isKept('a'));
+  assert.equal(await files.keptPicture(pictured.previewUrl), undefined);
+  server.set(pictured.previewUrl, 'picture');
+  await files.keepPlace(pictured);
+  offline = true;
+  assert.equal(await (await files.keptPicture(pictured.previewUrl))?.text(), 'picture');
+  assert.equal(await files.keptPicture('far/previews/b-1.webp'), undefined);
 });
 
 test('a broken or missing file is not kept as whole, and what came is not fetched again', async () => {

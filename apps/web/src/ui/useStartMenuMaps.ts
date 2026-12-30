@@ -97,7 +97,7 @@ export function useStartMenuMaps(deps: StartMenuMapsDeps) {
   const placeBadge = (id: string) => {
     const entry = placeEntry(id);
     if (!entry) return '';
-    if (!entry.shippable) return t.mapOriginDraft;
+    if (entry.draft || !entry.shippable) return t.mapOriginDraft;
     if (entry.origin === 'remote') {
       const mb = (entry.bytes / 1e6).toFixed(1);
       if (isKept(entry.slug)) return t.downloads.kept;

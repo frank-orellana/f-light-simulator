@@ -8,7 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { brotliCompress } from 'node:zlib';
 import { AwsClient } from 'aws4fetch';
-import { cacheControlOf, StoreConflict, StoreError, type ReleaseStore } from './releaseStore.ts';
+import { cacheControlOf, checkKey, StoreConflict, StoreError, type ReleaseStore, type StoreRules } from './releaseStore.ts';
 
 export interface R2Settings {
   /** https://<account>.r2.cloudflarestorage.com, as Cloudflare shows it beside the key. */
@@ -56,7 +56,7 @@ const originOf = (endpoint: string) => {
 };
 
 /** firstWait: ms before the second try, doubled each time. R2 takes one write a second to the same key. */
-export function r2Store(settings: () => R2Settings | undefined, firstWait = 300): ReleaseStore {
+export function r2Store(settings: () => R2Settings | undefined, rules: StoreRules, firstWait = 300): ReleaseStore {
   async function send(method: 'GET' | 'PUT', key: string, headers: Record<string, string> = {}, data?: Buffer) {
     const s = settings();
     if (!s) throw new StoreError(`Fill in the store's settings first: ${R2_FILE}`);
@@ -98,8 +98,9 @@ export function r2Store(settings: () => R2Settings | undefined, firstWait = 300)
     throw refused(key, r);
   };
   return {
-    get,
+    takesDrafts: rules.takesDrafts, get,
     put: async (key, data, replaces) => {
+      checkKey(key, rules);
       const r = await send('PUT', key, {
         'content-type': TYPES[path.extname(key)] ?? 'application/octet-stream', 'cache-control': cacheControlOf(key),
         ...(packed(key) ? { 'content-encoding': 'br' } : {}),
@@ -112,6 +113,7 @@ export function r2Store(settings: () => R2Settings | undefined, firstWait = 300)
       throw new StoreConflict(key);
     },
     copy: async (from, to) => {
+      checkKey(to, rules);
       const s = settings();
       const r = await send('PUT', to, { 'x-amz-copy-source': `/${s?.bucket}/${encodeKey(from)}` });
       // S3 may answer 200 and tell of the failure in the body.

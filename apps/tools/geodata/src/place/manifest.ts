@@ -265,6 +265,8 @@ export interface PlaceIndexEntry {
   shippable: boolean;
   /** As in its place.json. */
   bundleIn: BuildTarget[];
+  /** Its picture, beside the index (previews.ts); not in the index of the builds. */
+  preview?: string;
 }
 
 /** Feet to metres, kept to the millimetre; null stays null. */
