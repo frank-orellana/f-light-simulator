@@ -212,8 +212,8 @@ function drop() {
       <button type="button" @click="emit('turtle')">{{ t.flipOver }}</button>
     </div>
     <div v-else-if="status.returnIn && !editing" class="crash outside" role="alert">{{ t.returnToField(status.returnIn) }}</div>
-    <div v-if="status.stall && !editing" class="stall" role="alert">{{ t.stall }}</div>
-    <div v-else-if="status.rotorWarning && !editing" class="stall" role="alert">{{ t.rotorWarnings[status.rotorWarning] }}</div>
+    <div v-if="status.stall && !editing" class="stall" :class="{ 'under-card': cardBottom }" role="alert">{{ t.stall }}</div>
+    <div v-else-if="status.rotorWarning && !editing" class="stall" :class="{ 'under-card': cardBottom }" role="alert">{{ t.rotorWarnings[status.rotorWarning] }}</div>
 
     <div
       v-if="editing" class="toolbar" :style="placementStyle(placement('toolbar'))"
@@ -301,6 +301,8 @@ function drop() {
   font-weight: 800; font-size: 18px; letter-spacing: 0.12em;
   animation: stall-blink 0.5s steps(1) infinite alternate;
 }
+/* Below a lesson's card and the live cue under it (TrainingHud.vue); upright, all of the osd starts below the card. */
+@media (orientation: landscape) { .stall.under-card { top: calc(max(26%, var(--card-bottom, 0px) + 8px) + 62px); } }
 @keyframes stall-blink { to { opacity: 0.35; } }
 .toolbar {
   position: absolute; pointer-events: auto; touch-action: none; cursor: grab; user-select: none;
