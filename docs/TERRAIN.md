@@ -129,6 +129,8 @@ stands across the harbour from Logan before the tiles arrive, and without a conn
 - **Drawing** (`render/worldBuildings.ts`): a tile of the file is a city's tile that is there at once, with the same facades, night, seasons, and
   walls to crash into. When the streamed one comes, its meshes are built out of sight and take over in one frame (`cityMeshes`'
   `before`); if it is there first, the file's is not built. Seen from close by, a tower of the file stays its far shape.
+- **Its cost** at Logan with nothing streamed: 2 to 4 draws and 13,000 to 28,000 triangles more, no textures. With the city streamed and
+  standing still, the same triangles as without the file (`pnpm bench --against`) and at most one or two draws more; in flight up to 6,000 triangles more.
 
 ## Plan: fly anywhere
 
