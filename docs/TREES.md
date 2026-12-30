@@ -188,6 +188,12 @@ point is and where the eye is, not by which picture it is on, so no line shows d
 as upright and round, and limbs above the crown's foot as the leaves round them. Seasons, wind and
 the leaves' short program are those of the game's own trees; pictures cast the shadows, and near models take none.
 
+**The order they are drawn in** decides what they cost: a pixel that something nearer already covers is not worked out again.
+First the near leaves, the nearest kind first; then the near wood, which they mostly hide; then the pictures of the farther trees.
+Babylon draws solid materials before cut-out ones, so near wood is put among the cut-out ones (`needAlphaTestingForMesh`) while its
+shader stays solid, and the order is by the place given to each mesh's bounding sphere (`upload`). This holds for any set.
+What it won: PERFORMANCE.md, "What the near trees cost".
+
 ### Where the models go
 
 Models near the camera are wasted in flight: the eyes are farther ahead, and in a turn on its inner side. So the models fill a
@@ -221,7 +227,7 @@ trees were left out. The chase view has no such check, and WebGL 1 cannot have i
 
 | | At most | Why |
 |---|---:|---|
-| Triangles | 4,500 | 24 of them are about 100,000 |
+| Triangles | 4,500 | 128 of them (High and Ultra) are about 576,000 |
 | Materials | 2 | One for wood and one for leaves: a draw each per kind |
 | Layers of leaves | 14 | Leaf cards over one another, seen from the side: what fills the screen with pixels |
 | Pictures in a file | 4, of 512 px | Memory |

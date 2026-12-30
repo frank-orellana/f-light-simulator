@@ -589,6 +589,25 @@ In chase nothing got slower. Near meshes were far slower; two pictures in place 
 front to back drawing gained little. The kPad pays about 20 % for antialiasing on Medium. Batching gains it less (no
 near models): PC 4x slower, High woods 13.0 -> 11.9 ms.
 
+### What the near trees cost
+
+Pavilion (Firefox, 1920 x 1080, High), 128 models of `game-models`, 2026-12-29. Work per frame in ms, all layers and then the trees
+alone. One run a row, and rows of the same code differed by up to 5 ms over the woods and 1 ms inside, so read steps smaller than that as unproven:
+
+| | Over the woods | Inside a wood |
+|---|---:|---:|
+| Before | 24.8, trees 13.8 | 18.8, trees 9.1 |
+| Far pictures after the near trees | 23.2, trees 12.7 | 16.3, trees 7.2 |
+| Near wood after the near leaves too | 19.0 to 24.2, trees 8.8 to 9.7 | 14.8 to 15.8, trees 5.9 to 6.4 |
+| No models at all, for comparison | 15.9, trees 6.4 | 14.1, trees 5.7 |
+
+- **The cost is pixels drawn over one another, not triangles**: at 1/64 of the pixels, 128 models take as long as none (7.1 and 6.9 ms).
+- Near wood was 3.7 to 4.2 ms over the woods and is 0.4 at most: it was drawn first, then covered by leaves.
+- Tried and dropped, no gain that could be measured: lighter models for trees small on the screen (under 150 or 250 px), a
+  shorter program for the wood, and the outer leaves of each tree first.
+- What is left over the woods: near leaves 3 to 5 ms, the far pictures 2.6 to 3.8 (six textures read a pixel on High and Ultra), slanted
+  filtering of the trees' textures 0.6 to 1.5.
+
 ### Distant trees that flicker
 
 As the view turns, by less than a pixel even, distant trees flicker; in a headset it made Frank dizzy. Two causes:
