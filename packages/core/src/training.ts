@@ -2104,6 +2104,8 @@ export class TrainingRunner {
         }
       }
       if (groundSpeed > goal.maxSpeed) return { key: 'slowDown', tone: 'action' };
+      const center = anchorToWorld(anchor, goal.center, this.groundAt);
+      if (Math.hypot(pos[0] - center[0], pos[2] - center[2]) > goal.radius) return null; // not there yet
       return { key: 'holdHover', tone: 'ok' };
     }
 
@@ -2130,7 +2132,8 @@ export class TrainingRunner {
       }
       if (!state.onGround && controls.throttle > 0.35) return { key: 'lessThrottle', dir: '▼', tone: 'action' };
       if (state.onGround && controls.throttle > 0.1) return { key: 'cutThrottle', dir: '▼', tone: 'action' };
-      if (state.onGround && controls.throttle <= 0.1) return { key: 'braking', tone: 'ok' };
+      // Before the box it still has to roll on: nothing to hold yet.
+      if (state.onGround && insideZone(pos, goal.zone, anchor, this.groundAt).inside) return { key: 'braking', tone: 'ok' };
       return null;
     }
 
