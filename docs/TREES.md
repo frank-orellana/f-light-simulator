@@ -57,9 +57,10 @@ Each level hands over to the next with the complementary dither fade. The plan w
 near technique only where a map marks it (the first tree lines round an airfield, later
 other places of interest); for now the ring round the camera stands in for it.
 
-**Kinds.** `vegetation.ts` gives each tree one of five models by its species: spruces and
-cedars `spruce`; pines and birches `tall`; scrub `bush`; other broadleaf trees `round`, a
-third of them `spread`. The tint (species, place, season) colours the leaves as before;
+**Kinds.** Which models there are, and which of them each species is drawn as and how often, is data
+(`species` in core `data/trees.json` and in a set's `trees.json`; `forestOf`, core `trees.ts`): any
+number of kinds, by any names. The game's own five: cedars and half the pines `spruce`; birches and
+the other pines `tall`; scrub `bush`; other broadleaf trees `round`, a third of them `spread`. The tint (species, place, season) colours the leaves as before;
 each model is scaled to the tree's height (the bush model is lower than 1 m).
 
 **Files.** `pnpm trees` runs `apps/tools/asset-pipeline/models/trees.py` in Blender (about 30 s) and writes
@@ -110,15 +111,20 @@ the billboards and sprigs; leaves per species (needles for the spruce); KTX2.
 Core `trees.ts` says how each tree stands (`treeShape`: kind, turn, tilt, size) to both the
 renderer and the physics, so both have the same tree. `pnpm trees` also writes
 `packages/core/src/data/trees.json`: per kind the trunk and the thick limbs (tapered), and a ball
-per leaf cluster, as far out as its picture is at least half leaves. Past that are single leaves,
+per leaf cluster, as far out as its picture is at least half leaves. `pnpm tree-set` writes the same for a set
+from its library models (`solids.json`; `models/treeSolid.ts`): `tube`s thicker than 1 cm on a tree 1 m tall, and a ball per
+clump of `foliage`. A `.glb` has neither, so nothing of it is solid, and the command says so. **The physics reads only core's
+`data/trees.json`**: with `?tree_set=` an aircraft still hits the game's own trees' shapes. To make a set the game's own, copy its
+`solids.json` there (and its other files to `apps/web/public/trees`). Past that are single leaves,
 which an aircraft brushes through; between the clusters is air. Touching the rest is a crash.
 
 A point looks up the trees in its 16 m cell, then, only within a tree's reach, the few parts in
 its box of the model (12 x 12 x 12). On a desktop, among Marshfield's 13,277 trees: about 0.45 µs a
 point at worst, some 0.01 ms a frame; 20 ms to build, once a map. Every tree solid on every device
-costs negligible physics; the cost is in drawing full density near the aircraft too.
+costs negligible physics (the set `game-models`, 2026-12-30: 0.76 µs a point where the old trees took 0.85); the cost is in drawing full density near the aircraft too.
 
-To see it: `/trees.html?solids=1` (`pnpm dev`) draws the solid parts in red over the near trees.
+To see it: `/trees.html?solids=1` (`pnpm dev`) draws the solid parts in red over the near trees;
+with `&tree_set=<set>`, a set's.
 
 ### Known problems
 
@@ -141,7 +147,8 @@ where one takes over. The game's own set stays the default.
 **To swap a tree**, name another model in the set's file and run the command again (about 20 s a set, no Blender):
 
 ```
-apps/tools/asset-pipeline/tree-sets/<set>.json   per kind: model (a library id, or the path of a .glb), tall, wide, turn, sink, leaves, woodTriangles
+apps/tools/asset-pipeline/tree-sets/<set>.json   kinds: per kind model (a library id, or the path of a .glb), tall, wide, turn, sink, leaves, woodTriangles;
+                                                 species: which kinds each is drawn as, and how often ({"spruce": 1, "pine": 1}: half and half)
 pnpm tree-set <set>                              writes ../data/trees/<set>, and says what each tree costs and which limits it breaks
 ?tree_set=<set>                                  shows it in dev and in benchmark builds; also in Geodata's 3D preview
 ?tree_set=old-trees                              the game's own trees, drawn as a set is: only the nearest few as models
@@ -157,11 +164,11 @@ pnpm shot --at=-450,-120 --away 45 --up 8 --sun behind --tree-set <set>
 ```
 
 The fields are explained at the top of `models/treeSet.ts`. No tree's name, size or colour is in the game's code. Two sets
-are there: `game-models` (the library's maple, birch, spreading oak, cedar and bush) and `library-models` (its maple,
+are there: `game-models` (the library's maple, birch, spreading oak, cedar, bush and tall white pine: six kinds, half the pines drawn as the cedar) and `library-models` (its maple,
 black oak and two pines).
 
 **What the command makes.** `billboards.png`, `impostor.png`, `impostor-normal.png`, as the game's own set has them; a
-`near-<level>.glb` for each level of detail that any tree has; `trees.json`. Leaves turn grey, as bright on average as the
+`near-<level>.glb` for each level of detail that any tree has; `trees.json`; `solids.json` ("What is solid"). Leaves turn grey, as bright on average as the
 game's tints of species and season expect; each crown is shaded as one ball, darker inside. Beside each picture's colour is
 how much of it is the leaves' own grey (not a yes or no as in the game's own set), so where a pixel mixes wood and leaves
 only the leaves' part takes the tint: a yes or no left pale edges round every limb. The
@@ -236,8 +243,11 @@ trees were left out. The chase view has no such check, and WebGL 1 cannot have i
 Each tree's triangles and layers, level by level: `pnpm tree-set <set>` prints them. On 2026-12-30 every tree of both
 sets keeps to all of it: `library-models` at most 1,596 triangles, 8.9 layers and 4 pictures, `game-models` 1,282, 9.0 and 3.
 
-**Known problems**, of the method: what is solid is still the kind's in core `trees.ts`, not the model's; the game's
-own set still draws trunks darker in its pictures than near, as they are lit as the crown is, and has the pale edges and
+**Each kind more** makes `impostor.png` 768 px wider and `billboards.png` 512 px taller, and is two draws more for the near models.
+Six kinds are 4,608 px wide; a device that takes at most 4,096 gets the picture made smaller by Babylon as it loads, so a
+little softer and no error.
+
+**Known problems**, of the method: the game's own set still draws trunks darker in its pictures than near, as they are lit as the crown is, and has the pale edges and
 the lines down the crowns that `TREE_SET` mends (its pictures would have to be baked by `pnpm tree-set`). Where two trees stand
 in one another, a strip of one's picture can show in front of the other's. From 33 to 44 degrees above, each picture changes from upright to seen from the
 top with a dither, a little grainy, in the game's own set too. A near model has as many layers of leaves as the game's near trees, so the gain has to come from drawing few.

@@ -33,7 +33,7 @@ const treeSets = (): Plugin => {
         res.setHeader('Content-Type', types.json);
         return void res.end(JSON.stringify(sets));
       }
-      const [, set, name, type] = /^\/([\w-]+)\/((?:billboards\.|impostor\.|impostor-normal\.|trees\.|near-(?:low|medium|high|ultra)\.)(png|json|glb))(?:\?|$)/.exec(req.url ?? '') ?? [];
+      const [, set, name, type] = /^\/([\w-]+)\/((?:billboards\.|impostor\.|impostor-normal\.|trees\.|solids\.|near-(?:low|medium|high|ultra)\.)(png|json|glb))(?:\?|$)/.exec(req.url ?? '') ?? [];
       if (!name) return void res.writeHead(404).end();
       res.setHeader('Content-Type', types[type]);
       createReadStream(join(folder, set, name)).on('error', () => res.writeHead(404).end()).pipe(res);
