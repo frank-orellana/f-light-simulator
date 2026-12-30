@@ -638,6 +638,28 @@ alone. One run a row, and rows of the same code differed by up to 5 ms over the 
 - What is left over the woods: near leaves 3 to 5 ms, the far pictures 2.6 to 3.8 (two to six textures read a pixel on High and Ultra; measured before the skip), slanted
   filtering of the trees' textures 0.6 to 1.5.
 
+### Cheaper far trees, and no trunks: tried
+
+2026-12-30, `game-models`, two runs each, in ms a frame for the trees alone (woods: 30 m up; from high: 350 m up). Not built in.
+
+| | Pavilion High, woods | from high | Satellite Medium, woods | from high | kPad Medium, woods | from high |
+|---|---|---|---|---|---|---|
+| Now | 8.3 | 6.6 | 26.2 | 6.3 | 27.7 | 18.3 |
+| No trees at all past 800 m (High) or 600 m (Medium) | 6.5 | 3.7 | 25.1 | 3.3 | 24.6 | 10.8 |
+| There, one plain picture, no normals | 7.7 | 5.1 | 27.5 | 6.3 | 28.5 | 17.0 |
+| There, a flat colour | 7.2 | 4.7 | 26.6 | 5.5 | 27.7 | 15.0 |
+| Near models without their wood | 8.1 | 6.6 | 26.2 | 6.9 | 26.5 | 17.9 |
+| That, and pictures without their lowest part | 8.2 | 5.5 | 23.1 | 5.1 | 24.9 | 17.4 |
+
+- **The far pictures are not what costs over the woods**: with none at all the slow devices save 1 to 3 ms of 26 to 28. From high they save 3 to 7.5,
+  but a cheaper picture wins little of it: Medium's already reads one view. On High a plain picture past 800 m wins 0.6 to 1.5 ms and hardly shows
+  (0.8 % of the pixels change clearly); a flat colour shows as blobs (6.5 %).
+- **Near trunks cost nothing that can be measured.** The pictures' lowest part (below 0.36 of the picture, about the lowest 30 % of the tree, so some
+  leaves too: the most there is to win) costs the Satellite 3 ms over the woods (26.4 to 28.8 fps), the kPad 2.8, and about 1 from high.
+- Without it lone trees float, from 350 m up too (1.7 % of the pixels on Medium); in closed forest it hardly shows. So it would need to be
+  told which trees stand in forest.
+- Not measured: the billboards between the near models and the impostors, which is where the rest of the woods' cost most likely is.
+
 ### Distant trees that flicker
 
 As the view turns, by less than a pixel even, distant trees flicker; in a headset it made Frank dizzy. Two causes:

@@ -30,7 +30,8 @@ too, may change or be gone tomorrow. All other tree work is stopped ([DECISIONS.
       - **The middle distance**: the pictures, straight after the near models. A ring of 40 to 80 low models costs the kPad 3 to 6 ms
         (PERFORMANCE.md, "Tree sets on trial"). Not known for the Quest.
       - **Where each takes over**: near models by count, not distance (32, 64, 128, 128 on Low to Ultra, those where the pilot looks first, within 500 m); billboards
-        become impostors at 200, 500, 600 and 1,200 m, as today's trees do. Other distances were not tried.
+        become impostors at 200, 500, 600 and 1,200 m, as today's trees do. To try next: sooner on Low
+        and Medium, since the far pictures cost little over the woods (PERFORMANCE.md, "Cheaper far trees, and no trunks: tried").
       - **Views**: 6 sides and the crown from above at 256 px, then 8 x 8 views at 96 px. Fewer or smaller were not tried.
       - **What draws them**: Babylon in Chromium, about 25 s a set, no Blender.
       - **Autumn** is a tint over the same grey picture.
