@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as fc from 'fast-check';
 import {
-  decodeMountains, earthDrop, encodeMountains, fogSlope, inSectors, MOUNTAIN_COLUMNS, MOUNTAIN_FAR, MOUNTAIN_NEAR, MOUNTAIN_ROWS, mountainDistance, mountainMesh, mountainRidges, mountainSectors, ridgeSlope, skylineClear,
+  decodeMountains, earthDrop, encodeMountains, fogSlope, inSectors, MOUNTAIN_COLUMNS, MOUNTAIN_FAR, MOUNTAIN_NEAR, MOUNTAIN_ROWS, mountainDistance, mountainMesh, mountainRidges, mountainSectors, ridgeSlopes, skylineClear,
 } from '../src/farMountains.ts';
 
 /** A skyline every half degree: 0.1 but for [from, to, angle] stretches. */
@@ -73,18 +73,49 @@ test('the fogged ground is as high as its steepest ridge, seen from the eye', ()
   assert.equal(fogSlope(() => undefined, [0, 150, 0], 1), -1);
 });
 
+const slopeAt = (ridges: Float32Array, x: number, y: number, z: number, bearing: number) => {
+  const out: [number, number] = [0, 0];
+  ridgeSlopes(ridges, x, z, bearing, y, y, out);
+  assert.equal(out[0], out[1]);
+  return out[0];
+};
+
 test('the skyline is as steep as its highest ridge along a bearing, from wherever the eye is', () => {
   // A 3 km top 40 km to the north, and a lower one behind it.
   const ridges = mountainRidges({ positions: Float32Array.of(0, 3000, 40_000, 0, 3500, 80_000) });
   const close = (x: number, y: number, z: number, bearing: number, slope: number) => {
-    const got = ridgeSlope(ridges, x, y, z, bearing);
+    const got = slopeAt(ridges, x, y, z, bearing);
     assert.ok(Math.abs(got - slope) < slope * 0.15, `${got} ${slope}`); // the rows are 7% apart
   };
   close(0, 0, 0, 0, 3000 / 40_000);
   close(0, 1000, 0, 0, 2000 / 40_000);
   close(0, 0, 10_000, 0, 3000 / 30_000);
-  assert.equal(ridgeSlope(ridges, 0, 0, 0, Math.PI / 2), -1); // none there
-  assert.equal(ridgeSlope(ridges, 0, 0, 0, Math.PI), -1);
+  assert.equal(slopeAt(ridges, 0, 0, 0, Math.PI / 2), -1); // none there
+  assert.equal(slopeAt(ridges, 0, 0, 0, Math.PI), -1);
+});
+
+test('the skyline is read from the cells its bearing goes through, from any place and two heights', () => {
+  const ridges = Float32Array.from({ length: 256 * 33 }, (_, i) => (i % 7 ? 300 + (i * 7919) % 3000 : -Infinity));
+  /** The cell by its distance and bearing, as mountainRidges fills them. */
+  const cell = (x: number, z: number) => {
+    const row = Math.round(Math.log(Math.hypot(x, z) / MOUNTAIN_NEAR) / Math.log(MOUNTAIN_FAR / MOUNTAIN_NEAR) * 32);
+    return Math.min(32, Math.max(0, row)) * 256 + (Math.round(Math.atan2(x, z) / (2 * Math.PI) * 256) + 256) % 256;
+  };
+  const slope = (x: number, y: number, z: number, bearing: number) => {
+    let most = -1;
+    for (let row = 0; row <= 32; row++) {
+      const d = mountainDistance(row * MOUNTAIN_ROWS / 32);
+      most = Math.max(most, (ridges[cell(x + Math.sin(bearing) * d, z + Math.cos(bearing) * d)] - y) / d);
+    }
+    return most;
+  };
+  const place = fc.double({ min: -60_000, max: 60_000, noNaN: true }), height = fc.double({ min: 0, max: 5000, noNaN: true });
+  fc.assert(fc.property(place, place, height, height, fc.double({ min: 0, max: 2 * Math.PI, noNaN: true }), (x, z, low, high, bearing) => {
+    const out: [number, number] = [0, 0];
+    ridgeSlopes(ridges, x, z, bearing, low, high, out);
+    assert.deepEqual(out, [slope(x, low, z, bearing), slope(x, high, z, bearing)]);
+  }), { numRuns: 2000 });
+  ridgeSlopes(ridges, 0, -MOUNTAIN_NEAR, 0, 0, 0, [0, 0]); // through the very middle: comes to an end
 });
 
 test('a skyline low over the haze or over the field is not drawn at all, a high one wholly', () => {

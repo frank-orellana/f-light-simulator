@@ -153,9 +153,9 @@ export function fogSlope(ground: (x: number, z: number) => number | undefined, [
 }
 
 /** The ridges' heights, roughly: so many bearings from north round the place's origin, and so many distances. */
-const RIDGE_BEARINGS = 256, RIDGE_ROWS = 32;
+const RIDGE_BEARINGS = 256, RIDGE_ROWS = 32; // the first a power of two
 
-/** The highest ground near each bearing and distance, m, for ridgeSlope. -Infinity: none there. */
+/** The highest ground near each bearing and distance, m, for ridgeSlopes. -Infinity: none there. */
 export function mountainRidges({ positions }: Pick<ReturnType<typeof mountainMesh>, 'positions'>): Float32Array {
   const ridges = new Float32Array(RIDGE_BEARINGS * (RIDGE_ROWS + 1)).fill(-Infinity);
   for (let i = 0; i < positions.length; i += 3) {
@@ -177,15 +177,32 @@ function ridgeCell(x: number, z: number): number {
   return Math.min(RIDGE_ROWS, Math.max(0, row)) * RIDGE_BEARINGS + (b + RIDGE_BEARINGS) % RIDGE_BEARINGS;
 }
 
-/** How steeply the skyline of the mountains is looked up at along a bearing (radians), from a point at a height y. -1: none there. */
-export function ridgeSlope(ridges: Float32Array, x: number, y: number, z: number, bearing: number): number {
-  const east = Math.sin(bearing), north = Math.cos(bearing);
-  let most = -1;
+/** How far each row of the ridges is, and where the next begins, squared (m); which way each bearing's cell ends. */
+const ROW_AT = Float64Array.from({ length: RIDGE_ROWS + 1 }, (_, row) => mountainDistance(row * MOUNTAIN_ROWS / RIDGE_ROWS));
+const ROW_ENDS = Float64Array.from({ length: RIDGE_ROWS }, (_, row) => mountainDistance((row + 0.5) * MOUNTAIN_ROWS / RIDGE_ROWS) ** 2);
+const END_EAST = Float64Array.from({ length: RIDGE_BEARINGS }, (_, b) => Math.sin((b + 0.5) / RIDGE_BEARINGS * 2 * Math.PI));
+const END_NORTH = Float64Array.from({ length: RIDGE_BEARINGS }, (_, b) => Math.cos((b + 0.5) / RIDGE_BEARINGS * 2 * Math.PI));
+
+/**
+ * How steeply the skyline of the mountains is looked up at along a bearing (radians) from a point, into out: from a height low and
+ * from a height high there. -1: none there. Some each frame (farMountains.ts), so the cells are ridgeCell's without its
+ * logarithm and arctangent: each is the last one's neighbour, or near it.
+ */
+export function ridgeSlopes(ridges: Float32Array, x: number, z: number, bearing: number, low: number, high: number, out: [number, number]) {
+  const east = Math.sin(bearing), north = Math.cos(bearing), last = RIDGE_BEARINGS - 1;
+  let fromLow = -1, fromHigh = -1, r = 0, b = Math.round(bearing / (2 * Math.PI) * RIDGE_BEARINGS) & last;
   for (let row = 0; row <= RIDGE_ROWS; row++) {
-    const d = mountainDistance(row * MOUNTAIN_ROWS / RIDGE_ROWS);
-    most = Math.max(most, (ridges[ridgeCell(x + east * d, z + north * d)] - y) / d);
+    const d = ROW_AT[row], px = x + east * d, pz = z + north * d, far = px * px + pz * pz;
+    while (r < RIDGE_ROWS && far >= ROW_ENDS[r]) r++;
+    while (r > 0 && far < ROW_ENDS[r - 1]) r--;
+    for (let turns = 0; turns < last && px * END_NORTH[b] - pz * END_EAST[b] >= 0; turns++) b = (b + 1) & last; // never for ever, at the very middle
+    for (let before = (b - 1) & last; px * END_NORTH[before] - pz * END_EAST[before] < 0; before = (b - 1) & last) b = before;
+    const top = ridges[r * RIDGE_BEARINGS + b];
+    fromLow = Math.max(fromLow, (top - low) / d);
+    fromHigh = Math.max(fromHigh, (top - high) / d);
   }
-  return most;
+  out[0] = fromLow;
+  out[1] = fromHigh;
 }
 
 const smooth = (from: number, to: number, x: number) => {
