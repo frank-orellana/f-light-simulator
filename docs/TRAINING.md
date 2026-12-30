@@ -301,8 +301,8 @@ screen the banner and card are HTML, the tags 3D).
   tall (about 2.7°), bold; over the aircraft and gliding with it, or in the ground view where
   the player looked. Placed in the world, never head-locked. Fades in and out in 250 ms. The
   card is then smaller, without words.
-- Flat: centred across the upper third of the screen, large (about 5 % of screen height),
-  same fade.
+- Flat: centred across the upper third of the screen, on the dark plate the game's own hints have
+  (`.hint` in App.vue), larger (about 3.4 % of screen height), same fade.
 - One at a time; a new banner replaces the old one.
 
 **Card** (the instruction and the controller picture):
@@ -346,8 +346,10 @@ screen the banner and card are HTML, the tags 3D).
   `keyHints`, the gamepad mapping).
 
 **Typography:**
-- Barlow SemiBold or Bold; Barlow Condensed only for numbers. Meta's guidance: sans-serif,
+- `system-ui`, semibold or bold, as every other readout, note and race or mission card in flight: a lesson is part of
+  the game (Frank, 2026-12-29). Barlow is the menus' font. Meta's guidance: sans-serif,
   large x-height, heavier weights in VR, no thin strokes, no text in depth effects.
+- The result card (`TrainingSummary.vue`) shares `ui/resultCard.css` with the race's and the mission's.
 - Sizes in VR as angles: banner ~2.7°, card title ~1.5°, tag ~1°, nothing under ~0.8°.
   Essential content within the central ~55° of the view.
 - Near-white (#F4F6F8) on a dark plate (rgba(16,20,26,0.8)); accent #FFAA44 for "this one"

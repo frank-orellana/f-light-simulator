@@ -59,7 +59,7 @@ export function createPartTag(scene: Scene, parent: TransformNode, lines: number
   function draw(text: string) {
     drawn = text;
     let font = FONT;
-    do ctx.font = `700 ${font}px Barlow, system-ui, sans-serif`;
+    do ctx.font = `700 ${font}px system-ui, sans-serif`;
     while (ctx.measureText(text).width > WIDTH - 2 * PAD && --font > 30);
     const width = ctx.measureText(text).width + 2 * PAD;
     plate = width / PLATE;

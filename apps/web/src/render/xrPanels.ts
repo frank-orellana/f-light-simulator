@@ -539,7 +539,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     const { ctx, w, h } = banner;
     const font = Math.round(BANNER_WORDS / BANNER_WIDTH * BANNER_PX), step = font * 1.15, pad = 40;
     ctx.clearRect(0, 0, w, h);
-    ctx.font = `700 ${font}px Barlow, system-ui, sans-serif`;
+    ctx.font = `700 ${font}px system-ui, sans-serif`;
     let lines = wrap(ctx, line.text, w - 2 * pad).slice(0, 4);
     // Lines of about the same length, no word alone on the last: as narrow as so many lines allow.
     for (let room = w - 2 * pad - 20; lines.length > 1 && room > w / 3; room -= 20) {

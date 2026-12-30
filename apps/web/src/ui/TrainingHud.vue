@@ -106,13 +106,14 @@ const banner = computed(() => (props.asking ? '' : props.snapshot.phase === 'fai
 /* "Your controller": the big message, the scene change's fade. */
 .banner {
   position: fixed; left: 50%; top: max(22vh, calc(env(safe-area-inset-top) + 112px)); /* below the card on a phone */ transform: translateX(-50%); z-index: 6;
-  margin: 0; width: max-content; max-width: min(90vw, 26em); text-align: center; pointer-events: none;
-  font-family: Barlow, system-ui, sans-serif; font-weight: 700; font-size: clamp(22px, 4.6vh, 44px); line-height: 1.15;
-  color: #f4f6f8; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75), 0 0 2px rgba(0, 0, 0, 0.9);
+  box-sizing: border-box; margin: 0; padding: 8px 16px; width: max-content; max-width: min(90vw, 26em); text-align: center; text-wrap: balance; pointer-events: none;
+  /* App.vue's .hint, larger. */
+  border-radius: 8px; background: #000a; color: #fff; font: 600 clamp(18px, 3.4vh, 30px)/1.3 system-ui, sans-serif;
 }
 .banner-enter-active, .banner-leave-active { transition: opacity 250ms ease; }
 .banner-enter-from, .banner-leave-to { opacity: 0; }
 .scene-fade { position: fixed; inset: 0; z-index: 5; background: #000; pointer-events: none; }
+.minimal .top { margin-bottom: 0; }
 .training-hud.minimal {
   /* Top left, out of the way of the airplane and the banner (docs/TRAINING.md, "Card"). */
   left: max(12px, env(safe-area-inset-left)); transform: none; width: auto; max-width: min(420px, calc(100vw - 24px));
@@ -131,7 +132,7 @@ const banner = computed(() => (props.asking ? '' : props.snapshot.phase === 'fai
   border: 1px solid #2e4256;
   background: #0d141cd8;
   color: #eef3f7;
-  font: 14px/1.35 Barlow, system-ui, sans-serif;
+  font: 14px/1.35 system-ui, sans-serif;
 }
 .training-hud.step_complete { border-color: #5ee07e; }
 .training-hud.failed { border-color: #ff5c5c; }
@@ -163,7 +164,7 @@ const banner = computed(() => (props.asking ? '' : props.snapshot.phase === 'fai
   border-radius: 6px;
   background: #17222e;
   color: #d6e1eb;
-  font: 600 12px/1.4 Barlow, system-ui, sans-serif;
+  font: 600 12px/1.4 system-ui, sans-serif;
   cursor: pointer;
 }
 .actions button:hover { border-color: #5d7b96; color: #fff; }
@@ -252,21 +253,16 @@ const banner = computed(() => (props.asking ? '' : props.snapshot.phase === 'fai
   border: 1px solid #ff9a2eaa;
   background: #0d141cc4;
   color: #ffd59e;
-  font: 700 16px/1.25 Barlow, system-ui, sans-serif;
-  letter-spacing: 0.01em;
-  box-shadow: 0 0 18px #ff9a2e38, 0 4px 16px #0006;
-  text-shadow: 0 1px 4px #000a;
+  font: 600 16px/1.25 system-ui, sans-serif;
 }
 .center-cue.ok {
   border-color: #5ee07eaa;
   color: #9bf2b0;
-  box-shadow: 0 0 18px #5ee07e33, 0 4px 16px #0006;
 }
 .center-cue.warn {
   border-color: #ff5c5ccc;
   background: #2b0f12d4;
   color: #ffb0b0;
-  box-shadow: 0 0 22px #ff4d4d4d, 0 4px 16px #0008;
 }
 .center-cue .cue-dir {
   font-size: 18px;
