@@ -245,13 +245,14 @@ class Builder {
     this.found.fill(-1);
   }
 
-  /** The mesh. The builder is another block's after this. */
+  /** The mesh. The builder is another block's after this, and holds on to no terrain: a map left behind has to go from memory. */
   done(): TerrainBlock {
     const block = {
       x: this.x0, z: this.z0,
       positions: new Float32Array(this.positions.subarray(0, 3 * this.vertices)), normals: new Float32Array(this.normals.subarray(0, 3 * this.vertices)),
       indices: this.indices.slice(0, this.count),
     };
+    this.terrain = undefined!;
     idle.push(this);
     return block;
   }

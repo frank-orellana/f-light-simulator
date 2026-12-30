@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import type { Terrain } from '../src/terrain.ts';
 import { terrainHeight } from '../src/terrain.ts';
 import { farBlock, terrainBlocks } from '../src/terrainMesh.ts';
@@ -113,4 +116,17 @@ test('blocks worked out at once, after others or after one left halfway are what
   assert.deepEqual(finish(farBlock(t, 3)), alone[3]);
   assert.deepEqual(terrainBlocks({ ...t, chunks: t.chunks.map(() => rough(3, 1)) }).map((b) => b.indices.length > 0), [true, true, true, true], 'a smaller map after it');
   assert.ok(exact[0].positions.length > 3 * 8192 && exact[0].indices.length > 3 * 8192);
+});
+
+test('a map left behind goes from memory, though the lists its ground was worked out in are kept', async () => {
+  setFlagsFromString('--expose-gc');
+  const collect = runInNewContext('gc') as () => void;
+  const left = (() => {
+    const terrain: Terrain = { count: 2, chunk: 100, step: 0.01, chunks: Array.from({ length: 4 }, () => ({ size: 9, heights: new Float32Array(81).fill(5) })) };
+    assert.equal(terrainBlocks(terrain).length, 1);
+    return new WeakRef(terrain);
+  })();
+  await setImmediate(); // a WeakRef holds on until then
+  collect();
+  assert.equal(left.deref(), undefined);
 });
