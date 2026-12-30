@@ -8,6 +8,7 @@ import { Vector3, type Matrix } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Geometry } from '@babylonjs/core/Meshes/geometry';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Cells } from '@f-light/core/cells';
 import { asBuilt } from './treeOrder';
 
 /** Side of the tiles of houses (houses.ts), in metres. */
@@ -131,38 +132,71 @@ function copyOf(source: Mesh, name: string) {
 }
 
 /**
+ * Every copy's matrix and its colours, one list per look (season): once each, however many tiles of however many levels it is in,
+ * which only list the copies' numbers. A matrix and lists of colours per copy and level were 146 MB for a map of 195,000 trees.
+ */
+export class Copies {
+  private readonly matrices: Float32Array;
+  private readonly looks: readonly Float32Array[];
+  constructor(count: number, looks: number) {
+    this.matrices = new Float32Array(16 * count);
+    this.looks = Array.from({ length: looks }, () => new Float32Array(4 * count));
+  }
+  set(i: number, matrix: Matrix, looks: readonly ArrayLike<number>[]) {
+    matrix.copyToArray(this.matrices, 16 * i);
+    this.looks.forEach((colours, n) => colours.set(looks[n], 4 * i));
+  }
+  matricesOf(ids: readonly number[]) {
+    const { matrices } = this, out = new Float32Array(16 * ids.length);
+    for (let n = 0, at = 0; n < ids.length; n++) for (let k = 16 * ids[n], end = k + 16; k < end; k++) out[at++] = matrices[k];
+    return out;
+  }
+  /** Into out, the copies' colours in this look. */
+  coloursOf(ids: readonly number[], look: number, out = new Float32Array(4 * ids.length)) {
+    const colours = this.looks[look];
+    for (let n = 0, at = 0; n < ids.length; n++) for (let k = 4 * ids[n], end = k + 4; k < end; k++) out[at++] = colours[k];
+    return out;
+  }
+}
+
+/** Tiles of side metres, in the order that they are first asked for. */
+function squares<T>(side: number, make: (i: number, j: number) => T) {
+  const at = new Cells<T>(), all: T[] = [];
+  return {
+    all,
+    /** The one that x, z is in, made if it is not there. */
+    of(x: number, z: number) {
+      const i = Math.floor(x / side), j = Math.floor(z / side);
+      let square = at.get(i, j);
+      if (square === undefined) {
+        at.set(i, j, square = make(i, j));
+        all.push(square);
+      }
+      return square;
+    },
+  };
+}
+
+/**
  * Copies of one mesh, gathered into tiles of side metres by where they stand: a copy of the
  * mesh per tile, each one draw call, hidden from cameras farther than reach.
- * Colours: per copy, one list per look (season), the first shown, in the instance
- * attribute named colour.
+ * Their colours, the first look's at first, are in the instance attribute named colour.
  */
-export function tiled(source: Mesh, reach: number, side: number, colour: string) {
-  const tiles = new Map<string, { matrices: Matrix[]; looks: number[][] }>();
+export function tiled(source: Mesh, reach: number, side: number, copies: Copies, colour: string) {
+  const tiles = squares(side, (i, j) => ({ key: `${i},${j}`, ids: [] as number[] }));
   return {
-    add(x: number, z: number, matrix: Matrix, ...looks: number[][]) {
-      const key = `${Math.floor(x / side)},${Math.floor(z / side)}`;
-      let tile = tiles.get(key);
-      if (!tile) tiles.set(key, tile = { matrices: [], looks: looks.map(() => []) });
-      tile.matrices.push(matrix);
-      looks.forEach((c, i) => tile.looks[i].push(c[0], c[1], c[2], c[3]));
-    },
-    /** The tiles' meshes, and what shows look i on all of them. Then dispose of the source. */
-    build() {
-      const steps = this.steps();
-      for (;;) { const step = steps.next(); if (step.done) return step.value; }
-    },
-    /** The same a tile at a time, each mesh as it is made: for many, over several frames. */
+    /** Copy id stands at x, z. */
+    add(x: number, z: number, id: number) { tiles.of(x, z).ids.push(id); },
+    /** Makes the tiles' meshes one at a time, for many over several frames: all of them, and what shows look i on them. Then dispose of the source. */
     *steps() {
       const meshes: Mesh[] = [], shows: ((look: number) => void)[] = [];
-      for (const [key, { matrices, looks }] of tiles) {
+      for (const { key, ids } of tiles.all) {
         const mesh = copyOf(source, `${source.name}@${key}`);
-        instances(mesh, matrices);
+        instances(mesh, copies.matricesOf(ids));
         if (reach !== Infinity) mesh.addLODLevel(reach + side * 0.71, null);
-        if (looks.length) {
-          const colours = new Float32Array(looks[0]);
-          mesh.thinInstanceSetBuffer(colour, colours, 4, false);
-          shows.push((look) => { colours.set(looks[look]); mesh.thinInstanceBufferUpdated(colour); asBuilt(mesh); });
-        }
+        const colours = copies.coloursOf(ids, 0);
+        mesh.thinInstanceSetBuffer(colour, colours, 4, false);
+        shows.push((look) => { copies.coloursOf(ids, look, colours); mesh.thinInstanceBufferUpdated(colour); asBuilt(mesh); });
         meshes.push(mesh);
         yield mesh;
       }
@@ -179,24 +213,21 @@ const AHEAD = 125, BEHIND = 250;
  * dropped behind: made for a whole map, they were nine tenths of its forest's memory, nearly all
  * of it never drawn. sources: per kind, the meshes of one copy.
  */
-export function closeUp(sources: readonly (readonly Mesh[])[], reach: number, side: number, colour: string) {
-  interface Group { sources: readonly Mesh[]; matrices: Matrix[] | Float32Array; looks: (number[] | Float32Array)[]; meshes: Mesh[] }
+export function closeUp(sources: readonly (readonly Mesh[])[], reach: number, side: number, copies: Copies, colour: string) {
+  interface Group { sources: readonly Mesh[]; ids: number[]; meshes: Mesh[] }
   interface Tile { key: string; x: number; z: number; groups: Map<number, Group> }
-  const tiles = new Map<string, Tile>(), live = new Set<Tile>();
+  const tiles = squares<Tile>(side, (i, j) => ({ key: `${i},${j}`, x: (i + 0.5) * side, z: (j + 0.5) * side, groups: new Map() })), live = new Set<Tile>();
   const templates = [...new Set(sources.flat())];
   // Never drawn, only copied: the scene need not go through them.
   for (const mesh of templates) mesh.getScene().removeMesh(mesh);
   let waiting: { tile: Tile; group: Group }[] = [], look = 0;
   function make({ key }: Tile, group: Group) {
-    if (!(group.matrices instanceof Float32Array)) {
-      group.matrices = packed(group.matrices);
-      group.looks = group.looks.map((l) => new Float32Array(l));
-    }
+    const matrices = copies.matricesOf(group.ids), colours = copies.coloursOf(group.ids, look);
     for (const source of group.sources) {
       const mesh = copyOf(source, `${source.name}@${key}`);
-      instances(mesh, group.matrices);
+      instances(mesh, matrices);
       mesh.addLODLevel(reach + side * 0.71, null);
-      mesh.thinInstanceSetBuffer(colour, group.looks[look] as Float32Array, 4, true);
+      mesh.thinInstanceSetBuffer(colour, colours, 4, true);
       group.meshes.push(mesh);
     }
     return group.meshes;
@@ -205,19 +236,17 @@ export function closeUp(sources: readonly (readonly Mesh[])[], reach: number, si
     materials: [...new Set(templates.map((m) => m.material!))],
     /** How far the meshes are drawn, m. */
     reach,
-    add(x: number, z: number, kind: number, matrix: Matrix, ...looks: number[][]) {
-      const i = Math.floor(x / side), j = Math.floor(z / side), key = `${i},${j}`;
-      let tile = tiles.get(key);
-      if (!tile) tiles.set(key, tile = { key, x: (i + 0.5) * side, z: (j + 0.5) * side, groups: new Map() });
-      let group = tile.groups.get(kind);
-      if (!group) tile.groups.set(kind, group = { sources: sources[kind], matrices: [], looks: looks.map(() => []), meshes: [] });
-      (group.matrices as Matrix[]).push(matrix);
-      looks.forEach((c, n) => (group.looks[n] as number[]).push(c[0], c[1], c[2], c[3]));
+    /** Copy id, of this kind, stands at x, z. */
+    add(x: number, z: number, kind: number, id: number) {
+      const { groups } = tiles.of(x, z);
+      let group = groups.get(kind);
+      if (!group) groups.set(kind, group = { sources: sources[kind], ids: [], meshes: [] });
+      group.ids.push(id);
     },
     /** With the camera and the aircraft here: makes the tiles that show, drops those far behind, and lists those to make next. */
     move(places: readonly { x: number; z: number }[]) {
       const made: Mesh[] = [], gone: Mesh[] = [], next: { tile: Tile; group: Group; away: number }[] = [];
-      for (const tile of tiles.values()) {
+      for (const tile of tiles.all) {
         // For every tile of the map, some each frame in flight: plain steps, nothing new made (it was 40 KB a frame).
         let away = Infinity;
         for (const p of places) {
@@ -252,9 +281,13 @@ export function closeUp(sources: readonly (readonly Mesh[])[], reach: number, si
     show(i: number) {
       look = i;
       for (const tile of live) {
-        for (const { meshes, looks } of tile.groups.values()) for (const mesh of meshes) {
-          mesh.thinInstanceSetBuffer(colour, looks[i] as Float32Array, 4, true);
-          asBuilt(mesh);
+        for (const { meshes, ids } of tile.groups.values()) {
+          if (!meshes.length) continue;
+          const colours = copies.coloursOf(ids, i);
+          for (const mesh of meshes) {
+            mesh.thinInstanceSetBuffer(colour, colours, 4, true);
+            asBuilt(mesh);
+          }
         }
       }
     },
@@ -263,7 +296,7 @@ export function closeUp(sources: readonly (readonly Mesh[])[], reach: number, si
       for (const tile of live) for (const { meshes } of tile.groups.values()) for (const mesh of meshes) mesh.dispose();
       for (const mesh of templates) mesh.dispose();
       live.clear();
-      tiles.clear();
+      tiles.all.length = 0;
       waiting = [];
     },
   };
