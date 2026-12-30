@@ -623,6 +623,9 @@ alone. One run a row, and rows of the same code differed by up to 5 ms over the 
 - Near wood was 3.7 to 4.2 ms over the woods and is 0.4 at most: it was drawn first, then covered by leaves.
 - Tried and dropped, no gain that could be measured: lighter models for trees small on the screen (under 150 or 250 px), a
   shorter program for the wood, and the outer leaves of each tree first.
+- Tried and dropped (Frank, 2026-12-30): simpler models for the trees deep in a forest, told by the forest's edge. The most it could give is every
+  model at a lower level: on High, Medium's models save 0.9 ms of 18.8 over the woods and 0.8 of 15.4 inside, Low's 2.2 and 1.5 (four runs
+  each, `game-models`). Only the trees inside would change, so the real gain is a part of that. Ultra not measured.
 - What is left over the woods: near leaves 3 to 5 ms, the far pictures 2.6 to 3.8 (two to six textures read a pixel on High and Ultra; measured before the skip), slanted
   filtering of the trees' textures 0.6 to 1.5.
 
