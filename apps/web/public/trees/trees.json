@@ -1,5 +1,7 @@
 {
   "kinds": ["round", "tall", "spread", "spruce", "bush"],
+  "heights": [1.0774, 1.101, 0.9622, 1.1453, 0.6614],
+  "species": {"oak": {"spread": 3, "round": 7}, "maple": {"spread": 3, "round": 7}, "redMaple": {"spread": 3, "round": 7}, "birch": {"tall": 1}, "pine": {"spruce": 1, "tall": 1}, "cedar": {"spruce": 1}, "scrub": {"bush": 1}},
   "sides": 6,
   "grid": 8,
   "centre": [0, 0.5, 0],

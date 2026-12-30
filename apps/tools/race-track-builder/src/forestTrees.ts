@@ -1,10 +1,9 @@
 // What the tools know of the models in the category "Forest trees" (docs/TREES.md, "In the model library").
 import type { Model } from '@f-light/core/model/model';
-import type { TreeKind } from '@f-light/core/trees';
 
-/** The kind of the game's forests a tree model was made from, as the code names it. */
-const GAME_KINDS: Readonly<Record<string, TreeKind>> = {
-  mapleTree: 'round', birchTree: 'tall', spreadingOak: 'spread', cedarTree: 'spruce', forestBush: 'bush',
+/** The kind of the game's forests each tree model is, as the set of trees `game-models` names it. */
+const GAME_KINDS: Readonly<Record<string, string>> = {
+  mapleTree: 'round', birchTree: 'tall', spreadingOak: 'spread', cedarTree: 'spruce', forestBush: 'bush', tallWhitePine: 'pine',
 };
 
 /** A model's name, with the kind it is in the game's forests: 'Maple tree (round)'. */

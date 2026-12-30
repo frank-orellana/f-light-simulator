@@ -1,9 +1,18 @@
 {
   "kinds": {
-    "round": { "model": "mapleTree" },
-    "tall": { "model": "tallWhitePine" },
-    "spread": { "model": "blackOak", "wide": 1.1, "turn": 70 },
-    "spruce": { "model": "whitePine" },
+    "round": { "model": "mapleTree", "tall": 1.0774 },
+    "spread": { "model": "blackOak", "tall": 0.9622, "wide": 1.1, "turn": 70 },
+    "spruce": { "model": "whitePine", "tall": 1.1453 },
+    "pine": { "model": "tallWhitePine", "tall": 1.101 },
     "bush": { "model": "blackOak", "wide": 0.95, "tall": 0.75, "turn": 200, "sink": 0.2 }
+  },
+  "species": {
+    "oak": { "spread": 3, "round": 7 },
+    "maple": { "spread": 3, "round": 7 },
+    "redMaple": { "spread": 3, "round": 7 },
+    "birch": { "round": 1 },
+    "pine": { "spruce": 1, "pine": 1 },
+    "cedar": { "spruce": 1 },
+    "scrub": { "bush": 1 }
   }
 }

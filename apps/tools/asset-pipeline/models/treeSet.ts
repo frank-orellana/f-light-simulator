@@ -3,9 +3,11 @@
 //
 //   pnpm tree-set <set> [<set> ...]
 //
-// Reads tree-sets/<set>.json. For each kind of tree:
+// Reads tree-sets/<set>.json. species: for each species of the maps' trees (and scrub, the low growth of any), which
+// kinds it is drawn as and how often, one to another. kinds: any number of them, by any names, in the order of the
+// pictures. For each:
 //   model      a model of the library (packages/core/src/data/models), or the path of a .glb from this folder
-//   tall       how tall, m for a tree 1 m tall (as tall as what the kind's trees are solid by)
+//   tall       how tall, m for a tree 1 m tall (1)
 //   wide       how much its model grows sideways, as tall is upwards (as tall)
 //   turn       degrees round its trunk (0)
 //   sink       how much of the model's height is under the ground, 0 to 1 (0)
@@ -25,7 +27,7 @@ import { DETAILS, type Detail } from '../../../../packages/core/src/levels.ts';
 import { cross, dot, normalize, sub, type Vec3 } from '../../../../packages/core/src/math.ts';
 import { modelMeshes, type PartMesh, type Pieces } from '../../../../packages/core/src/model/mesh.ts';
 import { levelsOf, parseModel, type Model } from '../../../../packages/core/src/model/model.ts';
-import { treeSolids, type TreeKind } from '../../../../packages/core/src/trees.ts';
+import { forestOf, type SpeciesKinds } from '../../../../packages/core/src/trees.ts';
 import { launch } from '../../../web/e2e/game.ts';
 import { piecesOf, SURFACES_DIR } from './modelFiles.ts';
 import { glbPieces, importGlb } from './readGlb.ts';
@@ -34,8 +36,6 @@ import { glb, largestLimbs, type FileMesh } from './treeMesh.ts';
 import { addOutlines } from './treeOutlines.ts';
 
 const root = join(import.meta.dirname, '../../../..'), SETS = join(import.meta.dirname, '../tree-sets');
-/** In the order the game's trees name them by number. */
-const KINDS: TreeKind[] = ['round', 'tall', 'spread', 'spruce', 'bush'];
 const VIEW = 256, CELL = 96, SIDES = 6, GRID = 8;
 /** The least half of a billboard's view, m. */
 const FRAME = 0.6;
@@ -80,13 +80,14 @@ const facings = ({ at, index }: Pick<FileMesh, 'at' | 'index'>) =>
  * A tree's meshes, 1 m tall times `tall`, standing at the origin: its wood and its leaves by picture, with the light its
  * crown keeps from each corner in the colours. picture: the number of a material's picture, by its file and whether it is leaves'.
  */
-export function treeMeshes(kind: TreeKind, source: TreeSource, { model, pieces }: Pick<Loaded, 'model' | 'pieces'>, picture: (file: string | undefined, leaf: boolean) => number, detail: Detail = 'high') {
+export function treeMeshes(kind: string, source: TreeSource, { model, pieces }: Pick<Loaded, 'model' | 'pieces'>, picture: (file: string | undefined, leaf: boolean) => number, detail: Detail = 'high') {
   const { materials } = model, leaves = source.leaves ?? Object.keys(materials).filter((name) => materials[name].texture?.cutout);
   const parts = modelMeshes(model, detail, pieces).filter((m) => m.seen !== 'never' && m.indices.length);
   if (!parts.some((m) => leaves.includes(m.material))) throw new Error(`${kind}: ${source.model} has no leaves: name their materials in "leaves" (${Object.keys(materials).join(', ')})`);
   const top = parts.reduce((most, m) => m.positions.reduce((v, p, i) => i % 3 === 1 ? Math.max(v, p) : v, most), 0);
-  const { sink = 0, turn = 0 } = source, tall = source.tall ?? treeSolids(kind).height!, wide = (source.wide ?? tall) / top, up = tall / (top * (1 - sink));
+  const { sink = 0, turn = 0, tall = 1 } = source, wide = (source.wide ?? tall) / top, up = tall / (top * (1 - sink));
   const c = Math.cos(turn * Math.PI / 180), s = Math.sin(turn * Math.PI / 180), side = (x: number, z: number) => [x * c + z * s, z * c - x * s];
+  const place = (p: Vec3): Vec3 => { const [x, z] = side(p[0], p[2]); return [x * wide, (p[1] - sink * top) * up, z * wide]; };
 
   const byPicture = new Map<string, TreeMesh>();
   for (const part of parts) {
@@ -98,8 +99,8 @@ export function treeMeshes(kind: TreeKind, source: TreeSource, { model, pieces }
   function put(mesh: TreeMesh, { positions, normals, uvs, indices }: PartMesh, paint: Vec3) {
     const from = mesh.at.length;
     for (let i = 0; i < positions.length; i += 3) {
-      const [x, z] = side(positions[i], positions[i + 2]), [nx, nz] = side(normals[i], normals[i + 2]);
-      mesh.at.push([x * wide, (positions[i + 1] - sink * top) * up, z * wide]);
+      const [nx, nz] = side(normals[i], normals[i + 2]);
+      mesh.at.push(place([positions[i], positions[i + 1], positions[i + 2]]));
       mesh.normals.push(normalize([nx / wide, normals[i + 1] / up, nz / wide]));
       mesh.uv.push([uvs[i / 3 * 2] ?? 0, uvs[i / 3 * 2 + 1] ?? 0]);
       mesh.colours!.push(paint);
@@ -127,7 +128,7 @@ export function treeMeshes(kind: TreeKind, source: TreeSource, { model, pieces }
       if (far > 1e-3) m.normals[i] = normalize([out[0] / half[0], out[1] / half[1] + 0.2, out[2] / half[2]]); // as the crown, not each card
     });
   }
-  return { meshes, roof: { ...roofOf(crown), centre: +middle[1].toFixed(3), half: +half[1].toFixed(3) } };
+  return { meshes, height: tall, roof: { ...roofOf(crown), centre: +middle[1].toFixed(3), half: +half[1].toFixed(3) } };
 }
 
 /**
@@ -188,11 +189,12 @@ function layersOf(meshes: TreeMesh[], covered: number) {
 async function makeSet(name: string, page: { evaluate(f: typeof bake, options: BakeOptions): Promise<Baked> }) {
   const file = join(SETS, `${name}.json`);
   if (!/^[\w-]+$/.test(name) || !existsSync(file)) throw new Error(`no ${file}`);
-  const { kinds: sources } = JSON.parse(readFileSync(file, 'utf8')) as { kinds: Record<TreeKind, TreeSource> };
+  const { kinds: sources, species } = JSON.parse(readFileSync(file, 'utf8')) as { kinds: Record<string, TreeSource>; species: SpeciesKinds };
+  const kinds = Object.keys(sources), models = kinds.map((kind) => load(sources[kind].model));
+  forestOf(kinds, [], species); // throws at a kind there is none of
   const pictures: Promise<Picture>[] = [], numbers = new Map<string, number>();
-  const levels = KINDS.map((kind) => {
-    if (!sources[kind]) throw new Error(`${name}: no ${kind}`);
-    const loaded = load(sources[kind].model);
+  const levels = kinds.map((kind, k) => {
+    const loaded = models[k];
     return treeLevels(kind, sources[kind], loaded, (surface, leaf) => {
       const bytes = surface ? loaded.surface(surface) : undefined, key = `${leaf} ${bytes?.toString('base64') ?? ''}`;
       if (!numbers.has(key)) numbers.set(key, pictures.push(pictureOf(bytes, leaf)) - 1);
@@ -225,11 +227,11 @@ async function makeSet(name: string, page: { evaluate(f: typeof bake, options: B
     rmSync(path, { force: true });
     if (!of.flat().length) continue;
     const used = [...new Set(of.flat().map((m) => m.picture))];
-    const near = glb(Object.fromEntries(of.flatMap((meshes, k) => meshes.map((m, i) => [`${m.leaf ? 'leaves' : 'wood'}_${KINDS[k]}_${i}`, forFile({ ...m, picture: used.indexOf(m.picture) })]))), used.map((i) => images[i]));
+    const near = glb(Object.fromEntries(of.flatMap((meshes, k) => meshes.map((m, i) => [`${m.leaf ? 'leaves' : 'wood'}_${kinds[k]}_${i}`, forFile({ ...m, picture: used.indexOf(m.picture) })]))), used.map((i) => images[i]));
     writeFileSync(path, near);
     console.log(`  near-${level}.glb ${(near.length / 1e6).toFixed(1)} MB, ${used.length} pictures${used.length > LIMITS.pictures ? `: OVER ${LIMITS.pictures}` : ''}`);
   }
-  writeFileSync(join(out, 'trees.json'), JSON.stringify({ kinds: KINDS, sides: SIDES, grid: GRID, centre: [0, 0.5, 0], radius, frame, near: Object.fromEntries(KINDS.map((kind, k) => [kind, levels[k].map(([level]) => level)])), crops: baked.crops, tops: baked.tops }));
+  writeFileSync(join(out, 'trees.json'), JSON.stringify({ kinds, heights: trees.map((tree) => tree.height), species, sides: SIDES, grid: GRID, centre: [0, 0.5, 0], radius, frame, near: Object.fromEntries(kinds.map((kind, k) => [kind, levels[k].map(([level]) => level)])), crops: baked.crops, tops: baked.tops }));
   await addOutlines(out);
 
   levels.forEach((of, k) => of.forEach(([level, tree]) => {
@@ -238,7 +240,7 @@ async function makeSet(name: string, page: { evaluate(f: typeof bake, options: B
       trianglesOf(tree) > LIMITS.triangles && `over ${LIMITS.triangles} triangles`, meshes.length > LIMITS.materials && `over ${LIMITS.materials} materials`,
       layers > LIMITS.layers && `over ${LIMITS.layers} layers of leaves`, Math.abs(baked.leaves[k] - LEAF) > 0.03 && `leaves ${baked.leaves[k].toFixed(2)} bright, not ${LEAF}`,
     ].filter(Boolean).join(', ');
-    console.log(`  ${KINDS[k].padEnd(7)}${sources[KINDS[k]].model.padEnd(16)}${level.padEnd(7)}${trianglesOf(tree, false)} triangles of wood, ${trianglesOf(tree, true)} of leaves, ${meshes.length} materials, ${layers.toFixed(1)} layers of leaves${over && `: ${over.toUpperCase()}`}`);
+    console.log(`  ${kinds[k].padEnd(7)}${sources[kinds[k]].model.padEnd(16)}${level.padEnd(7)}${trianglesOf(tree, false)} triangles of wood, ${trianglesOf(tree, true)} of leaves, ${meshes.length} materials, ${layers.toFixed(1)} layers of leaves${over && `: ${over.toUpperCase()}`}`);
   }));
 }
 

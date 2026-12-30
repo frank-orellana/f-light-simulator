@@ -135,9 +135,9 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
   }
 
   function* buildTileMesh(entry: TileEntry) {
-    if (!map?.origin || !template || !entry.trees) return;
+    if (!map?.origin || !template || !impostors || !entry.trees) return;
     if (!groundUnder(map, terrainSkip, entry.tile)) return;
-    const like = template, forScenery = scenery, forSkip = treeSkip, surface = map.world?.surfaceRevision(tileName(entry.tile)) ?? 0;
+    const { forest } = impostors, like = template, forScenery = scenery, forSkip = treeSkip, surface = map.world?.surfaceRevision(tileName(entry.tile)) ?? 0;
 
     const { share } = PRESET[scenery];
     const r = tileRect(map.origin, entry.tile);
@@ -161,7 +161,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
       if (forMap.world?.surfaceAt(x, z, 6) || (bores.length && inMouth(bores, x, z))) return;
 
       const ground = footing.heightAt(x, z);
-      lookOf(t, seedBase + i, tree);
+      lookOf(t, seedBase + i, forest, tree);
       // Local offset relative to the tile's centre (cx, 0, cz) for float32 floating-origin precision.
       planted.add(tree, x - cx, ground, z - cz);
     };

@@ -42,7 +42,7 @@ import { heightAt, treeShown, type FieldMap, type FileTree, type Tree } from '@f
 import { decodeTrees } from '@f-light/core/treeFile';
 import { placeFetch } from '../platform/placeFiles';
 import { levelFor } from '@f-light/core/levels';
-import { TREE_KINDS, treeLook, treeRandom, treeShape, type TreeKind, type TreeSpecies } from '@f-light/core/trees';
+import { forestOf, treeLook, treeRandom, treeShape, type Forest, type SpeciesKinds, type TreeSpecies } from '@f-light/core/trees';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { coverByAlpha, defineSoft, softEdges } from './softEdges';
@@ -51,17 +51,17 @@ import { nearestTrees, type DrawnTree, type NearestTrees } from './nearestTrees'
 import { closeUp, tiled, type CloseUp } from './tiles';
 import { inSlices } from './slices';
 
-/** The kinds of tree, in the order of the pictures (trees.py). */
-const KINDS = TREE_KINDS;
-type Kind = TreeKind;
-
 type Crop = [number, number, number, number];
 /** Cut off each corner of a crop, along both its sides: x0 y0, x1 y0, x1 y1, x0 y1. */
 type Cuts = [number, number, number, number];
 
-/** What trees.py says of the trees (trees.json), for a tree 1 m tall in the game's axes. */
+/** What trees.py or `pnpm tree-set` says of the trees (trees.json), for a tree 1 m tall in the game's axes. */
 interface TreesInfo {
-  kinds: Kind[];
+  /** The kinds of tree, in the order of the pictures. */
+  kinds: string[];
+  /** How tall each is (about 1 m: a bush is lower), and which of them each species is drawn as. */
+  heights: number[];
+  species: SpeciesKinds;
   /** Views per billboard picture, every 180 / sides degrees. */
   sides: number;
   /** Impostor views per side, and the sphere they frame (the same for every kind). */
@@ -86,22 +86,22 @@ interface TreesInfo {
    * models also how high the crown's middle is, and half the crown's height.
    */
   tops?: { crop: Crop; middle: number; edge: number; centre?: number; half?: number }[];
-  triangles: Record<Kind, { trunk: number; clusters: number }>;
+  /** Of the game's own near trees; none in a set, whose models are files of their own. */
+  triangles?: Record<string, { trunk: number; clusters: number }>;
   /** Half of what a billboard's view shows, m (none: BILLBOARD_HALF). */
   frame?: number;
   /** Per kind, the levels its model for the nearest trees comes in (near-<level>.glb); none: no such models. */
-  near?: Record<Kind, SceneryDetail[]>;
+  near?: Record<string, SceneryDetail[]>;
 }
 
 export interface Trees {
   info: TreesInfo;
+  forest: Forest;
   /** Per kind: trunk and limbs (UVs on the bark photo), and the leaf clusters (corners at their centres). */
   trunks: VertexData[];
   clusters: VertexData[];
   /** Per kind, each cluster corner's offset from its centre (x, y on the plane facing the camera). */
   corners: FloatArray[];
-  /** Per kind, how tall the model is (about 1 m: a bush is lower). */
-  heights: number[];
   near?: { bark: Texture; barkNormal: Texture; sprigs: Texture };
   /** Per kind, the parts of the models of the nearest trees (nearestTrees.ts): what multiplies their pictures is in their colours. */
   models?: { data: VertexData; texture: Texture; leaves: boolean }[][];
@@ -175,21 +175,25 @@ function toCentres(data: VertexData, sprigs: Crop[]) {
 /** Impostor-only assets for streamed distant world trees (no glTF needed). */
 export interface TreeImpostors {
   info: TreesInfo;
+  forest: Forest;
   impostor: Texture;
   impostorNormal: Texture;
 }
 
+const infoOf = (folder: string) => fetch(`${folder}/trees.json`).then((r) => r.json() as Promise<TreesInfo>);
+const forestIn = ({ kinds, heights, species }: TreesInfo) => forestOf(kinds, heights, species);
+
 /** Loads only the impostor atlas and metadata for distant world trees (owned by the caller). */
 export async function loadTreeImpostors(scene: Scene): Promise<TreeImpostors> {
   const folder = treeFolder();
-  const info = await fetch(`${folder}/trees.json`).then((r) => r.json() as Promise<TreesInfo>);
+  const info = await infoOf(folder);
   const picture = (file: string) => {
     const t = new Texture(`${folder}/${file}`, scene);
     t.hasAlpha = true;
     t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE;
     return t;
   };
-  return { info, impostor: picture('impostor.png'), impostorNormal: picture('impostor-normal.png') };
+  return { info, forest: forestIn(info), impostor: picture('impostor.png'), impostorNormal: picture('impostor-normal.png') };
 }
 
 /** A loaded mesh's geometry in the game's axes. */
@@ -208,7 +212,7 @@ function geometryOf(mesh: Mesh) {
 }
 
 /** A set's near models: the meshes named wood_<kind>_<n> and leaves_<kind>_<n>, with their materials' pictures, which outlive the container. */
-async function nearModels(kinds: Kind[], levels: SceneryDetail[], folder: string, scene: Scene): Promise<NonNullable<Trees['models']>> {
+async function nearModels(kinds: string[], levels: SceneryDetail[], folder: string, scene: Scene): Promise<NonNullable<Trees['models']>> {
   const containers = new Map(await Promise.all([...new Set(levels)].map(async (level) => [level, await LoadAssetContainerAsync(`${folder}/near-${level}.glb`, scene, { pluginOptions: { gltf: { useSRGBBuffers: false } } })] as const)));
   const models = kinds.map((kind, k) => containers.get(levels[k])!.meshes.filter((m) => m.name.split('_')[1] === kind).map((m) => {
     const texture = (m.material as PBRMaterial | null)?.albedoTexture;
@@ -230,10 +234,8 @@ function treeGeometry(info: TreesInfo, container: AssetContainer) {
     if (!(mesh instanceof Mesh)) throw new Error(`trees.glb: no ${name}`);
     return geometryOf(mesh);
   };
-  const top = (data: VertexData) => Math.max(...data.positions!.filter((_, i) => i % 3 === 1));
   const trunks = info.kinds.map((k) => geometry(`trunk_${k}`));
   const clusters = info.kinds.map((k) => geometry(`clusters_${k}`));
-  const heights = info.kinds.map((_, k) => Math.max(top(trunks[k]), top(clusters[k])));
   container.dispose();
   // The bark: from the atlas's strip to the photo, 3 times round, a tile per 0.06 of the tree up.
   for (const data of trunks) {
@@ -244,14 +246,14 @@ function treeGeometry(info: TreesInfo, container: AssetContainer) {
     }
   }
   for (const data of clusters) toCentres(data, info.crops.sprigs);
-  return { trunks, clusters, heights, corners: clusters.map((data) => data.uvs2!) };
+  return { trunks, clusters, corners: clusters.map((data) => data.uvs2!) };
 }
 
 /** Load only the levels the planter draws. The tree viewer uses all levels. */
 export async function loadTrees(scene: Scene, scenery: SceneryDetail = 'high'): Promise<Trees> {
   const { near: end, core, nearest } = levelsOf(scenery), folder = treeFolder(), near = end || (treeSet() === OLD_TREES && nearest);
   const [info, container] = await Promise.all([
-    fetch(`${folder}/trees.json`).then((r) => r.json() as Promise<TreesInfo>),
+    infoOf(folder),
     near ? LoadAssetContainerAsync('trees/trees.glb', scene) : undefined,
   ]);
   const models = info.near && nearest ? await nearModels(info.kinds, info.kinds.map((kind) => levelFor(scenery, info.near![kind])), folder, scene) : undefined;
@@ -261,7 +263,7 @@ export async function loadTrees(scene: Scene, scenery: SceneryDetail = 'high'): 
     t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE; // a view must not take in its neighbour's
     return t;
   };
-  const geometry = container ? treeGeometry(info, container) : { trunks: [], clusters: [], heights: [], corners: [] };
+  const geometry = container ? treeGeometry(info, container) : { trunks: [], clusters: [], corners: [] };
   let textures: Trees['near'];
   if (near) {
     const sprigs = new Texture('trees/sprigs.png', scene, false, false); // v as glTF has it
@@ -269,7 +271,7 @@ export async function loadTrees(scene: Scene, scenery: SceneryDetail = 'high'): 
     textures = { sprigs, bark: new Texture('trees/bark.jpg', scene), barkNormal: new Texture('trees/bark-normal.jpg', scene) };
   }
   return {
-    info, ...geometry, near: textures, models,
+    info, forest: forestIn(info), ...geometry, near: textures, models,
     billboards: picture('billboards.png'),
     crowns: core ? picture('crowns.png') : undefined,
     impostor: picture('impostor.png'),
@@ -682,7 +684,7 @@ class TreeLook extends MaterialPluginBase {
   private sky?: HemisphericLight;
   private get impostor() { return this.look.leaves === 'impostor'; }
   /** treeBillboards' length: per kind, two for each view and two more (merged). */
-  private get billboardsSize() { return KINDS.length * (2 * this.trees.info.sides + 2); }
+  private get billboardsSize() { return this.trees.info.kinds.length * (2 * this.trees.info.sides + 2); }
   override getClassName() { return 'TreeLook'; }
   override prepareDefines(defines: Record<string, unknown>, scene: Scene) {
     defines.TREE_LOOK = true;
@@ -1052,7 +1054,7 @@ export function treeMeshes(scene: Scene, trees: Trees, quads = trees.info.sides,
 }
 
 /** A set's models as meshes, per kind: a material for each picture, whichever kinds use it. */
-function modelMeshes(scene: Scene, trees: Trees, models: NonNullable<Trees['models']>, sway: boolean): Mesh[][] {
+export function modelMeshes(scene: Scene, trees: Trees, models: NonNullable<Trees['models']>, sway: boolean): Mesh[][] {
   const materials = new Map<Texture, StandardMaterial>();
   return models.map((parts, k) => parts.map(({ data, texture, leaves }, i) => {
     let material = materials.get(texture);
@@ -1229,7 +1231,7 @@ export async function plantTrees(
   const turn = new Quaternion(), size = new Vector3(), centre = new Vector3();
   function treeAt(i: number) {
     const t = trees[i], look = treeLook(i, t), r = (k: number) => treeRandom(look, k), ground = heightAt(map, t.x, t.z);
-    const { species, kind, yaw, pitch, roll, size: [wide, tall, deep] } = treeShape(i, t), leaves = LEAVES[species];
+    const { species, kind: k, yaw, pitch, roll, size: [wide, tall, deep] } = treeShape(i, t, models.forest), leaves = LEAVES[species];
     // Leaves a little lighter or darker; in autumn some trees turn late, half green still.
     const shade = 0.82 + r(5) * 0.36, late = r(6) < 0.25 ? 0.5 : 1;
     const turned = leaves.autumn[Math.floor(r(7) * leaves.autumn.length)];
@@ -1237,7 +1239,6 @@ export async function plantTrees(
     const autumn = turned.map((c, k) => (leaves.summer[k] + (c - leaves.summer[k]) * late) * shade);
     Quaternion.RotationYawPitchRollToRef(yaw, pitch, roll, turn);
     const matrix = Matrix.Compose(size.set(wide, tall, deep), turn, centre.set(t.x, ground, t.z));
-    const k = TREE_KINDS.indexOf(kind);
     return { kind: k, matrix, looks: [[...summer, k], [...autumn, k]], nearOnly: !treeShown(i, share) };
   }
   const planted = planter(scene, models, scenery, reach, share < 1, trees.length, treeAt);
