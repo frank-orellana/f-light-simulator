@@ -808,10 +808,12 @@ const LEVELS: Record<SceneryDetail, { near: number; billboards: number; quads: n
 };
 /** How many of the nearest trees are models, in a set that has them (nearestTrees.ts). */
 const NEAREST: Record<SceneryDetail, number> = { low: 32, medium: 64, high: 128, ultra: 128 };
+/** Where the billboards end in such a set, m: sooner on Medium, where impostors cost less and look the same (docs/PERFORMANCE.md, "Impostors sooner"). */
+const NEAREST_BILLBOARDS: Record<SceneryDetail, number> = { low: 200, medium: 300, high: 600, ultra: 1200 };
 /** Past this from the camera or the aircraft no tree is a model, m; nor where the billboards give way to impostors, which it does not hide. */
 const NEAREST_REACH = 500;
 /** A set to compare (dev/treeSet.ts) has models for the nearest few only, and a roof, with which 3 billboards look like 6. */
-const levelsOf = (scenery: SceneryDetail) => ({ ...LEVELS[scenery], nearest: 0, ...(treeSet() !== GAME_TREES && { near: 0, quads: 3, core: false, nearest: treesNear() ?? NEAREST[scenery] }) });
+const levelsOf = (scenery: SceneryDetail) => ({ ...LEVELS[scenery], nearest: 0, ...(treeSet() !== GAME_TREES && { near: 0, quads: 3, core: false, nearest: treesNear() ?? NEAREST[scenery], billboards: NEAREST_BILLBOARDS[scenery] }) });
 const BAND = 0.15;
 /** Tile sides per level, m: small near, where a tile's trees cost the most. */
 const SIDES = [125, 250, 500];

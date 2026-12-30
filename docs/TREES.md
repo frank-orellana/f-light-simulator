@@ -173,7 +173,7 @@ A library model keeps its own levels (MODELS.md, "Levels of detail"), but for on
 of the best level.
 
 **In the game** (`render/nearestTrees.ts`): 32 trees are models on Low, 64 on Medium, 128 on High and Ultra (Frank, 2026-12-30; what that costs on slow devices: PERFORMANCE.md, "What the near trees cost"). By count, so a wood costs what
-a field does, and never past 500 m or close to where billboards become impostors (170 m on Low, 425 m on Medium). Which ones, from
+a field does, and never past 500 m or close to where billboards become impostors (170 m on Low, 255 m on Medium). Which ones, from
 the cockpit and the chase view: "Where the models go", below. In VR, from the ground and with the free camera: the nearest to the
 camera. In every view those in the picture come first: a tree
 outside it counts as 6 m farther for each metre it is out (`Sight`: the screen's own shape, 10° wider on each side), in
