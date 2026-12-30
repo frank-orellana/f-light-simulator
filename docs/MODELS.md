@@ -462,8 +462,8 @@ a `mesh`. `glbPieces` (`readGlb.ts`) reads the file, `modelToJson` writes the mo
 
 ### Polishing a forest tree
 
-After a tree is converted to tapered `tube`s and `foliage` (worked out on `spreadingOak`, 2026-12-29), polish
-and optimize it without changing the file format:
+After a tree is converted to tapered `tube`s and `foliage` (worked out on `spreadingOak`, then on the two Blender oaks
+and the two pines, 2026-12-29), polish and optimize it without changing the file format:
 
 - **Leaf atlas (512 × 512 PNG, 4 quadrants, under 120 KB):**
   - Build each quadrant as an asymmetric forked twig spray (2–3 sub-lobes with concave bays), not a concentric
@@ -478,6 +478,10 @@ and optimize it without changing the file format:
     transparent `discard` fragment work). Measure each quadrant's tight opaque bounding box (`alpha >= 32`,
     `+2 px` pad, clamped inside its quadrant) and write those four UV boxes into the foliage part's `crops`. List
     the texture's source in `surfaces/README.md`.
+  - `pnpm --filter asset-pipeline leaf-atlas OUT.png A.png B.png C.png D.png` does the specks, borders, colour under the
+    clear pixels and packing, and prints the `crops`; with one picture it cleans that one in its place.
+  - Conifers share `coniferNeedles.png` (four sprays of needles, near white): give each its colour in the material.
+    A new picture has another mean colour: change the material's `colour` by the ratio, so that the tree keeps its own.
 - **Textures for forests (GPU memory & draw calls):**
   - Size bark textures to **`256 × 256`** (`4×` less GPU VRAM and cache bandwidth than 512 × 512: `0.33 MB` vs.
     `1.33 MB` RGBA8 with mipmaps, ~17 KB JPEG).
@@ -495,6 +499,15 @@ and optimize it without changing the file format:
     clumps (boosting remaining neighbors that lost overlap by ~`+4%`). On `spreadingOak` (`81 → 56` clumps),
     side-view average overdraw dropped from **`11.4 → 8.2` cards deep** (worst spike **`46 → 25`**) while
     silhouette coverage slightly increased.
+  - A tree of hundreds of small clumps (`blackOak`, 407) needs merging, not only pruning: about 80 larger ones (70 for a
+    conifer), chosen at the outline first and grown until the outline is as before. Leave a conifer more of its inner
+    clumps than an oak: its crown is thin at the top and goes hollow.
+  - Then look from above and below too: one clump moved into a gap there mends what the sides don't show.
+  - Count both the opaque cards and every card's fragments per covered pixel (clear ones cost as well). From the side,
+    aim at 9 or fewer fragments in ultra; the opaque ones are then about 5.
+- **Solids:** `hitCrown` is a ball, or a cone with its top cut off (`topRadius`), that fits the crown's outline from the front, the
+  side and above: small enough to leave little air in it, large enough to miss under about 10%. `hitTrunk` follows the drawn
+  radius above the foot's flare and goes up into the crown. A trunk that forks low gets a solid, unseen `tube` for each leader.
 - **Budgets and check:** target **`low <= 220` tris** (core test allows `500`) and **`ultra <= 1,200–1,500`**
   (`spreadingOak`: **`207` low / `470` medium / `758` high / `1,094` ultra**). `foliage.ts` handles
   non-orthogonal card jitter, balanced center offsets, cycled `crops`, in-plane roll, and folded ultra cards

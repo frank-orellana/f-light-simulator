@@ -145,7 +145,8 @@ first version, of outside pieces, and would write that over them.
 | `mapleTree`, `birchTree`, `spreadingOak`, `cedarTree`, `forestBush` | The forests' own five kinds (`apps/web/public/trees`) |
 
 - All are made of our own shapes: `tube`s for the wood and one `foliage` for the leaves (MODELS.md), so their
-  bunches, trunk and branches can be edited. Small branches are left out in low (the group `twigs`). Triangles:
+  bunches, trunk and branches can be edited. Low has its own few straight limbs (the group
+  `woodLow`). Triangles:
 
   | Model | Low | Medium | High | Ultra |
   |---|---|---|---|---|
@@ -154,12 +155,14 @@ first version, of outside pieces, and would write that over them.
   | `spreadingOak` | 207 | 470 | 758 | 1094 |
   | `cedarTree` | 249 | 609 | 838 | 1282 |
   | `forestBush` | 175 | 375 | 522 | 834 |
-  | `blackOak` | 488 | 2856 | 4578 | 7020 |
-  | `cambridgeOak` | 486 | 3256 | 4758 | 7308 |
-  | `whitePine` | 477 | 1654 | 2024 | 2882 |
-  | `tallWhitePine` | 483 | 2151 | 2547 | 3483 |
-- Simple solid shapes, not drawn, are what can be hit. The Blender oaks had about 30,000 triangles: they have
-  fewer, larger leaf cards, and `upright` ones.
+  | `blackOak` | 279 | 708 | 1092 | 1596 |
+  | `cambridgeOak` | 275 | 692 | 1093 | 1585 |
+  | `whitePine` | 241 | 613 | 857 | 1289 |
+  | `tallWhitePine` | 243 | 626 | 867 | 1299 |
+- Simple solid shapes, not drawn, are what can be hit: `hitTrunk` and `hitCrown` (the bush only its crown, the Cambridge
+  oak also its two leaders).
+- The Blender trees have `upright` leaf cards. The conifers share one picture (`coniferNeedles.png`), the two Blender oaks
+  have `oakSpray.png`, the other broadleaf trees `leafClumps.png`, and all the same bark.
 - The model editor and the catalogue show them in each season (MODELS.md, "The catalogue"); the game has summer and
   autumn, for its forests only.
 - Leaves are cards with a see-through picture (MODELS.md, "Pictures"), shared by the trees, in
