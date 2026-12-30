@@ -46,6 +46,8 @@ export const training = {
       powerYours: 'Ahora también la potencia es tuya',
       noseYours: 'Ahora el morro: despega',
       heightYours: 'Ahora también mantienes la altura',
+      tiltYours: 'Ahora también lo inclinas; la altura se mantiene',
+      turnsYours: 'Ahora diriges tú; la altura se mantiene',
       sidesSwap: 'Viene hacia ti: izquierda y derecha se invierten',
       flareYours: 'Ahora el morro: aterriza suave',
       allYours: 'Ahora todo, por tu cuenta',
@@ -467,57 +469,121 @@ export const training = {
         prompt: 'Corta la potencia, tira suavemente y frena hasta parar.',
         hint: 'Mantente en el eje con poco timón.',
       },
+      'rcHeliHover.lift': {
+        prompt: 'Sube el colectivo suavemente hasta que quede en estacionario.',
+        hint: 'El cíclico y los pedales están fijos. Un poco más de colectivo y para ahí.',
+      },
+      'rcHeliHover.tiltRight': {
+        prompt: 'Inclínalo a la derecha, hasta el anillo de tu derecha.',
+        hint: 'Una inclinación pequeña lo mueve. Inclina al lado contrario para pararlo.',
+      },
+      'rcHeliHover.tiltLeft': {
+        prompt: 'Ahora a la izquierda, hasta el anillo de tu izquierda.',
+        hint: 'Inclina a la izquierda para empezar y un toque a la derecha para parar.',
+      },
+      'rcHeliHover.backToPad': {
+        prompt: 'Vuelve sobre la plataforma y mantenlo quieto.',
+        hint: 'Inclinaciones pequeñas: a los lados, alejándolo y acercándolo.',
+      },
+      'rcHeliHover.lower': {
+        prompt: 'Baja un poco el colectivo: hasta la plataforma.',
+        hint: 'Despacio. Cuando se apoye en los patines, bájalo del todo.',
+      },
       'rcHeliHover.liftHover': {
-        prompt: 'Sube colectivo suave hasta un estacionario bajo de cola.',
-        hint: 'Añade potencia despacio hasta elevar los patines dentro del cilindro.',
+        prompt: 'Despega y quédate en estacionario sobre la plataforma.',
+        hint: 'Sube el colectivo despacio y para cuando esté dentro del anillo.',
       },
       'rcHeliHover.steadyHover': {
-        prompt: 'Mantén un estacionario firme de cola dentro del cilindro.',
-        hint: 'Haz correcciones mínimas de cíclico y mantén la cola hacia ti.',
+        prompt: 'Mantenlo ahí, con la cola hacia ti.',
+        hint: 'Inclinaciones pequeñas contra la deriva; pedales para la cola.',
       },
       'rcHeliHover.setDown': {
-        prompt: 'Baja el colectivo despacio y posa dentro de la zona.',
-        hint: 'Desciende suave sobre el círculo y baja el colectivo al apoyar patines.',
+        prompt: 'Aterriza en la plataforma.',
+        hint: 'Baja el colectivo despacio, y del todo cuando esté en el suelo.',
+      },
+      'rcHeliOrientation.pedalLeft': {
+        prompt: 'Pedal izquierdo: gira el morro hacia tu izquierda.',
+        hint: 'Solo gira el morro. Para cuando lo veas de lado.',
+      },
+      'rcHeliOrientation.pedalRight': {
+        prompt: 'Pedal derecho: gira hasta que el morro mire a tu derecha.',
+        hint: 'Pasa por la cola hasta que veas el otro lado.',
+      },
+      'rcHeliOrientation.noseFirst': {
+        prompt: 'Baja un poco el morro: va hacia tu derecha. Páralo en el anillo.',
+        hint: 'Va adonde apunta el morro. Sube un poco el morro para pararlo.',
+      },
+      'rcHeliOrientation.faceYou': {
+        prompt: 'Gira el morro hacia ti y vuelve sobre la plataforma.',
+        hint: 'De frente a ti, inclinarlo a la derecha lo lleva a tu izquierda.',
       },
       'rcHeliOrientation.tailIn': {
-        prompt: 'Mantén un estacionario firme de cola sobre la zona.',
-        hint: 'Conserva la cola apuntando hacia ti con toques suaves de cíclico.',
+        prompt: 'Estacionario sobre la plataforma, con la cola hacia ti.',
+        hint: 'Inclinaciones pequeñas contra la deriva.',
       },
       'rcHeliOrientation.sideLeft': {
-        prompt: 'Gira 90° a la izquierda (lateral) y aguanta en el aro.',
-        hint: 'Apunta el morro hacia tu izquierda y mantén la posición 3 s.',
+        prompt: 'Morro a tu izquierda, y mantenlo ahí.',
+        hint: 'Pedal izquierdo un cuarto de vuelta y luego inclinaciones pequeñas.',
       },
       'rcHeliOrientation.sideRight': {
-        prompt: 'Gira a 90° a la derecha (lateral) y mantente firme.',
-        hint: 'Rota despacio hasta apuntar el morro a tu derecha y estabiliza.',
+        prompt: 'Morro a tu derecha, y mantenlo ahí.',
+        hint: 'Pedal derecho media vuelta, pasando por la cola.',
       },
       'rcHeliOrientation.noseIn': {
-        prompt: 'Gira el morro hacia ti y aguanta dentro del cilindro.',
-        hint: 'Recuerda que izquierda y derecha se invierten cuando el morro te mira.',
+        prompt: 'Morro hacia ti, y mantenlo ahí.',
+        hint: 'Izquierda y derecha se cambian: mueve la palanca hacia donde se va para pararlo.',
+      },
+      'rcHeliForward.noseDown': {
+        prompt: 'Baja un poco el morro: pasa por el anillo de delante.',
+        hint: 'La altura se mantiene. Cuanto más bajo el morro, más rápido va.',
+      },
+      'rcHeliForward.turnRight': {
+        prompt: 'Gira a la derecha: inclina a la derecha con un poco de pedal derecho.',
+        hint: 'Sigue la línea por los dos anillos.',
+      },
+      'rcHeliForward.turnLeft': {
+        prompt: 'Ahora a la izquierda: inclina a la izquierda con un poco de pedal izquierdo.',
+        hint: 'Sigue la línea por los dos anillos.',
+      },
+      'rcHeliForward.stop': {
+        prompt: 'Sube un poco el morro: frena y para en el anillo.',
+        hint: 'Al frenar, vuelve a nivelar el morro.',
       },
       'rcHeliForward.depart': {
-        prompt: 'Inclina suave el morro adelante y cruza la puerta.',
-        hint: 'Empuja el cíclico con tacto y añade un poco de colectivo al acelerar.',
+        prompt: 'Aléjate pasando por el anillo.',
+        hint: 'Baja un poco el morro y añade un toque de colectivo.',
       },
       'rcHeliForward.ovalOrb': {
-        prompt: 'Sigue la esfera luminosa suavemente por el óvalo.',
-        hint: 'Inclina con suavidad siguiendo la estela azul y conserva la altura.',
+        prompt: 'Sigue la esfera por el óvalo.',
+        hint: 'Inclinación y pedal juntos en los giros; mantén su altura.',
       },
       'rcHeliForward.returnHover': {
-        prompt: 'Frena sobre la zona y estabiliza en estacionario.',
-        hint: 'Tira suave del cíclico atrás para frenar y aguanta dentro del cilindro.',
+        prompt: 'Vuelve y quédate en estacionario sobre la plataforma.',
+        hint: 'Sube un poco el morro para frenar, bastante antes del anillo.',
+      },
+      'rcHeliLanding.moveOver': {
+        prompt: 'Baja un poco el morro: llévalo sobre la plataforma y páralo.',
+        hint: 'La altura se mantiene. Sigue la línea despacio.',
+      },
+      'rcHeliLanding.lower': {
+        prompt: 'Baja un poco el colectivo: hasta el anillo bajo.',
+        hint: 'Despacio y recto hacia abajo. Inclina un poco si deriva.',
+      },
+      'rcHeliLanding.settle': {
+        prompt: 'Un poco más abajo: pósalo en la plataforma.',
+        hint: 'Cuando se apoye en los patines, baja el colectivo del todo.',
       },
       'rcHeliLanding.hoverTaxi': {
-        prompt: 'Desplázate en estacionario hasta la zona de aterrizaje.',
-        hint: 'Avanza despacio hacia el cilindro luminoso sin apresurarte.',
+        prompt: 'Llévalo sobre la plataforma y páralo ahí.',
+        hint: 'Despacio, siguiendo la línea.',
       },
       'rcHeliLanding.descend': {
-        prompt: 'Desciende estable dentro del cilindro hacia la zona.',
-        hint: 'Baja el colectivo poco a poco para evitar una caída rápida.',
+        prompt: 'Baja hasta el anillo bajo y espera ahí.',
+        hint: 'Baja un poco el colectivo, nunca deprisa.',
       },
       'rcHeliLanding.touchdown': {
-        prompt: 'Apoya los patines suavemente dentro del círculo.',
-        hint: 'Mantén nivelado y reduce el colectivo con tacto al tocar suelo.',
+        prompt: 'Pósalo en la plataforma.',
+        hint: 'Baja el colectivo despacio, y del todo cuando esté en el suelo.',
       },
       'realHeliHover.liftHover': {
         prompt: 'Sube el colectivo con suavidad a estacionario bajo.',

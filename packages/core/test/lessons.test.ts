@@ -186,8 +186,8 @@ test('real-plane takeoff, circuit and landing guides match Tourer climb, turn an
 test('RC and real helicopter lessons have aligned orb starts, tail-in guides, and apron approach glidepaths', () => {
   // RC heli forward: pursuit orb spawns well ahead of the depart gate so it is immediately visible.
   const rcForward = findLesson('rc-heli-forward')!;
-  const depart = rcForward.steps[0].goal;
-  const oval = rcForward.steps[1].goal;
+  const depart = rcForward.steps.find((x) => x.id === 'depart')!.goal;
+  const oval = rcForward.steps.find((x) => x.id === 'oval-orb')!.goal;
   assert.equal(depart.kind, 'gateSequence');
   assert.equal(oval.kind, 'pursuit');
   const dzOrb = oval.waypoints[0][2] - depart.gates[0].at[2];

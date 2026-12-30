@@ -45,6 +45,8 @@ export const training = {
       powerYours: 'Now you have the power too',
       noseYours: 'Now the nose: lift off',
       heightYours: 'Now you hold the height too',
+      tiltYours: 'Now you tilt it too; the height is held',
+      turnsYours: 'Now you steer; the height is held',
       sidesSwap: 'Coming towards you, left and right swap',
       flareYours: 'Now the nose: a soft landing',
       allYours: 'Now all of it, on your own',
@@ -467,57 +469,121 @@ export const training = {
         prompt: 'Cut the power, pull back gently and brake to a stop.',
         hint: 'Stay on the centre line with small rudder.',
       },
+      'rcHeliHover.lift': {
+        prompt: 'Raise the collective gently until it hovers.',
+        hint: 'The cyclic and the pedals are held. A little more collective, then stop there.',
+      },
+      'rcHeliHover.tiltRight': {
+        prompt: 'Tilt it right, to the ring on your right.',
+        hint: 'A small tilt moves it. Tilt the other way to stop it.',
+      },
+      'rcHeliHover.tiltLeft': {
+        prompt: 'Now left, to the ring on your left.',
+        hint: 'Tilt left to start, a touch right to stop.',
+      },
+      'rcHeliHover.backToPad': {
+        prompt: 'Bring it back over the pad and keep it still.',
+        hint: 'Small tilts: right and left, away from you and towards you.',
+      },
+      'rcHeliHover.lower': {
+        prompt: 'Lower the collective a little: down onto the pad.',
+        hint: 'Slowly. Once it stands on its skids, lower it all the way.',
+      },
       'rcHeliHover.liftHover': {
-        prompt: 'Raise collective smoothly into a low tail-in hover.',
-        hint: 'Add power slowly until the skids lift into the glowing cylinder.',
+        prompt: 'Lift off and hover over the pad.',
+        hint: 'Raise the collective slowly, and stop when it is in the ring.',
       },
       'rcHeliHover.steadyHover': {
-        prompt: 'Hold a steady tail-in hover inside the cylinder.',
-        hint: 'Make tiny cyclic corrections and keep the tail pointed toward you.',
+        prompt: 'Keep it there, its tail towards you.',
+        hint: 'Small tilts against any drift; pedals for the tail.',
       },
       'rcHeliHover.setDown': {
-        prompt: 'Lower collective smoothly and land inside the pad.',
-        hint: 'Descend slowly over the circle and lower collective once on the skids.',
+        prompt: 'Land it on the pad.',
+        hint: 'Lower the collective slowly, and all the way once it is down.',
+      },
+      'rcHeliOrientation.pedalLeft': {
+        prompt: 'Left pedal: turn the nose to your left.',
+        hint: 'Only the nose turns. Stop when you see its side.',
+      },
+      'rcHeliOrientation.pedalRight': {
+        prompt: 'Right pedal: all the way round, nose to your right.',
+        hint: 'Past its tail, until you see its other side.',
+      },
+      'rcHeliOrientation.noseFirst': {
+        prompt: 'Nose down a little: it moves to your right. Stop it in the ring.',
+        hint: 'It goes where its nose points. Nose up a little stops it.',
+      },
+      'rcHeliOrientation.faceYou': {
+        prompt: 'Turn its nose towards you, and bring it back over the pad.',
+        hint: 'Nose towards you, tilting it right moves it to your left.',
       },
       'rcHeliOrientation.tailIn': {
-        prompt: 'Hold a steady tail-in hover over the pad.',
-        hint: 'Keep the tail facing you and stay calm on the cyclic stick.',
+        prompt: 'Hover over the pad, tail towards you.',
+        hint: 'Small tilts against any drift.',
       },
       'rcHeliOrientation.sideLeft': {
-        prompt: 'Yaw 90° left (side-in) and hold steady in the ring.',
-        hint: 'Turn the nose to your left and hold position for 3 s.',
+        prompt: 'Nose to your left, and hold it there.',
+        hint: 'Left pedal a quarter turn, then small tilts.',
       },
       'rcHeliOrientation.sideRight': {
-        prompt: 'Yaw to 90° right (side-in) and hold steady.',
-        hint: 'Rotate smoothly until the nose points to your right, then hold.',
+        prompt: 'Nose to your right, and hold it there.',
+        hint: 'Right pedal half a turn, past its tail.',
       },
       'rcHeliOrientation.noseIn': {
-        prompt: 'Yaw nose-in facing you and hold inside the cylinder.',
-        hint: 'Remember left and right roll reverse when the nose faces you.',
+        prompt: 'Nose towards you, and hold it there.',
+        hint: 'Left and right are swapped now: push the stick towards the drift to stop it.',
+      },
+      'rcHeliForward.noseDown': {
+        prompt: 'Nose down a little: fly through the ring ahead.',
+        hint: 'The height is held. The more the nose is down, the faster it goes.',
+      },
+      'rcHeliForward.turnRight': {
+        prompt: 'Turn right: tilt right with a little right pedal.',
+        hint: 'Follow the line through both rings.',
+      },
+      'rcHeliForward.turnLeft': {
+        prompt: 'Now left: tilt left with a little left pedal.',
+        hint: 'Follow the line through both rings.',
+      },
+      'rcHeliForward.stop': {
+        prompt: 'Nose up a little: slow down and stop in the ring.',
+        hint: 'As it slows, bring the nose level again.',
       },
       'rcHeliForward.depart': {
-        prompt: 'Tilt the nose forward gently and fly through the gate.',
-        hint: 'Push cyclic forward smoothly and add a little collective as you accelerate.',
+        prompt: 'Fly away through the ring.',
+        hint: 'Nose down a little, and a touch more collective.',
       },
       'rcHeliForward.ovalOrb': {
-        prompt: 'Follow the glowing orb smoothly around the oval.',
-        hint: 'Bank gently along the blue ribbon and keep a steady height.',
+        prompt: 'Follow the orb around the oval.',
+        hint: 'Tilt and pedal together in the turns; keep its height.',
       },
       'rcHeliForward.returnHover': {
-        prompt: 'Slow down over the pad and settle into a hover.',
-        hint: 'Pull cyclic back gently to bleed off speed and hold inside the cylinder.',
+        prompt: 'Come back and hover over the pad.',
+        hint: 'Nose up a little to slow down, well before the ring.',
+      },
+      'rcHeliLanding.moveOver': {
+        prompt: 'Nose down a little: move it over the pad, and stop it.',
+        hint: 'The height is held. Follow the line slowly.',
+      },
+      'rcHeliLanding.lower': {
+        prompt: 'Lower the collective a little: down into the low ring.',
+        hint: 'Slowly, straight down. Tilt a little if it drifts.',
+      },
+      'rcHeliLanding.settle': {
+        prompt: 'A little lower: set it down on the pad.',
+        hint: 'Once it stands on its skids, lower the collective all the way.',
       },
       'rcHeliLanding.hoverTaxi': {
-        prompt: 'Hover-taxi smoothly across to the landing pad.',
-        hint: 'Fly slowly toward the glowing cylinder without rushing.',
+        prompt: 'Bring it over the pad and stop it there.',
+        hint: 'Slowly, along the line.',
       },
       'rcHeliLanding.descend': {
-        prompt: 'Descend steadily inside the cylinder toward the pad.',
-        hint: 'Lower collective gently so you avoid a fast vertical drop.',
+        prompt: 'Down into the low ring, and wait there.',
+        hint: 'Lower the collective a little, never fast.',
       },
       'rcHeliLanding.touchdown': {
-        prompt: 'Set the skids down softly inside the landing circle.',
-        hint: 'Keep level and reduce collective smoothly once the skids touch.',
+        prompt: 'Set it down on the pad.',
+        hint: 'Lower the collective slowly, and all the way once it is down.',
       },
       'realHeliHover.liftHover': {
         prompt: 'Raise collective smoothly into a low hover.',
