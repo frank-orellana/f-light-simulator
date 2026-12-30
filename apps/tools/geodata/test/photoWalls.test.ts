@@ -42,5 +42,5 @@ test('only tiles with walls say so, and one of before is made again', async () =
   assert.equal(await hasWalls({ z: 16, x: home.x * 4 + 9, y: home.y * 4 }, walls), false);
   assert.equal(await wallsOf(async (px) => px * cell * 0.5)(home), undefined, 'a slope of 27 degrees is none');
   const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xdb, 0, 2]);
-  assert.deepEqual([isClean(markClean(jpeg, home, true), home, true), isClean(markClean(jpeg, home), home, true), isClean(markClean(jpeg, home, true), home)], [true, false, false]);
+  assert.deepEqual([isClean(markClean(jpeg, home, { walls: true }), home, { walls: true }), isClean(markClean(jpeg, home), home, { walls: true }), isClean(markClean(jpeg, home, { walls: true }), home)], [true, false, false]);
 });
