@@ -16,7 +16,7 @@ test('every forest tree has leaves that change with the season, and none in summ
 
 test('in winter the broadleaf trees are bare, and the evergreens are not', () => {
   const bare = MODELS.filter((m) => hasSeasons(m) && looks(m.id, 'winter').includes('bare')).map((m) => m.id).sort();
-  assert.deepEqual(bare, ['birchTree', 'blackOak', 'cambridgeOak', 'forestBush', 'mapleTree', 'spreadingOak']);
+  assert.deepEqual(bare, ['birchClump', 'birchTree', 'blackOak', 'cambridgeOak', 'forestBush', 'lombardyPoplar', 'mapleTree', 'spreadingOak', 'tallMaple', 'weepingWillow']);
 });
 
 test('only forest trees have seasons', () => {

@@ -243,7 +243,7 @@ top with a dither, a little grainy, in the game's own set too. A near model has 
 
 ## In the model library
 
-Nine trees are also models, in the model editor's category "Forest trees" (beside the spruce, made by
+Thirteen trees are also models, in the model editor's category "Forest trees" (beside the spruce, made by
 hand there), to place one by one on a map. The game's forests don't use them, only the tree sets on
 trial (above). They are edited in the editor or their files. **Don't run `forest-trees`**
 (`models/forestTrees.ts`) for them: it made their first version, of outside pieces, and would write that
@@ -253,6 +253,7 @@ over them.
 |---|---|
 | `blackOak`, `cambridgeOak`, `whitePine`, `tallWhitePine` | Blender's, in `../data/trees/review` (O1, O2, P1, P3), only on Frank's PC |
 | `mapleTree`, `birchTree`, `spreadingOak`, `cedarTree`, `forestBush` | The forests' own five kinds (`apps/web/public/trees`) |
+| `tallMaple`, `birchClump`, `lombardyPoplar`, `weepingWillow` | Broadleaf variants and species made in text (`oakBark.jpg`, `leafClumps.png`) |
 
 - All are made of our own shapes: `tube`s for the wood and one `foliage` for the leaves (MODELS.md), so their
   bunches, trunk and branches can be edited. Low has its own few straight limbs (the group
@@ -261,7 +262,11 @@ over them.
   | Model | Low | Medium | High | Ultra |
   |---|---|---|---|---|
   | `mapleTree` | 199 | 433 | 708 | 1044 |
+  | `tallMaple` | 208 | 477 | 771 | 1119 |
   | `birchTree` | 175 | 374 | 606 | 906 |
+  | `birchClump` | 197 | 447 | 744 | 1080 |
+  | `lombardyPoplar` | 198 | 446 | 743 | 1097 |
+  | `weepingWillow` | 181 | 444 | 725 | 1013 |
   | `spreadingOak` | 207 | 470 | 758 | 1094 |
   | `cedarTree` | 249 | 609 | 838 | 1282 |
   | `forestBush` | 175 | 375 | 522 | 834 |
