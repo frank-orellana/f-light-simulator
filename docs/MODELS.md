@@ -480,8 +480,11 @@ and the two pines, 2026-12-29), polish and optimize it without changing the file
     the texture's source in `surfaces/README.md`.
   - `pnpm --filter asset-pipeline leaf-atlas OUT.png A.png B.png C.png D.png` does the specks, borders, colour under the
     clear pixels and packing, and prints the `crops`; with one picture it cleans that one in its place.
-  - Conifers share `coniferNeedles.png` (four sprays of needles, near white): give each its colour in the material.
+  - Conifers share `coniferNeedles.png` (four branches of needles, near white): give each its colour in the material.
     A new picture has another mean colour: change the material's `colour` by the ratio, so that the tree keeps its own.
+  - `pnpm --filter asset-pipeline needle-atlas` redraws it (`models/needleAtlas.ts` has the branches' shapes). Its fill is
+    about 40%, not 60%: without clear gaps between the twigs, right into the middle, a card reads as one round leaf.
+    Check that as much of it stays leaf at 64 and 32 px as at 512.
 - **Textures for forests (GPU memory & draw calls):**
   - Size bark textures to **`256 × 256`** (`4×` less GPU VRAM and cache bandwidth than 512 × 512: `0.33 MB` vs.
     `1.33 MB` RGBA8 with mipmaps, ~17 KB JPEG).

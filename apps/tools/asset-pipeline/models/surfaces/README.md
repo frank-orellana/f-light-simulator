@@ -14,5 +14,5 @@ source and licence are in that model's file.
 ## The pictures
 - `oakBark.jpg`: CC0, <https://ambientcg.com/view?id=Bark012>
 - `oakSpray.png`: CC0, <https://ambientcg.com/view?id=LeafSet016>
-- `coniferNeedles.png`: our own; four sprays of needles (2 × 2), for every conifer
+- `coniferNeedles.png`: our own, drawn by `models/needleAtlas.ts`; four branches of needles (2 × 2), for every conifer
 - `leafClumps.png`: CC0, <https://ambientcg.com/view?id=LeafSet016>
