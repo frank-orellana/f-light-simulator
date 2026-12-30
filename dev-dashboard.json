@@ -350,6 +350,10 @@
         {
           "name": "--browser",
           "description": "Only what --full adds: the web build, brand check, smoke test, screens, tools and renders (GitHub skips the renders). GitHub runs it beside lint, types and tests."
+        },
+        {
+          "name": "--part",
+          "description": "With --browser: one of several parts of the screens, as 2/3, for as many machines. The first also does the build, the smoke test and the record."
         }
       ],
       "examples": ["", "--full", "--browser"]
@@ -520,7 +524,8 @@
       "supportsArgs": true,
       "params": [
         { "name": "[words ...]", "description": "Only the runs whose name has them: free, mission, race, lesson, screen, tool, or an aircraft's, track's or lesson's id.", "default": "all", "example": "lesson" },
-        { "name": "--browser", "description": "firefox: the screens only (it draws flights too slowly).", "default": "chromium", "example": "firefox" }
+        { "name": "--browser", "description": "firefox: the screens only (it draws flights too slowly).", "default": "chromium", "example": "firefox" },
+        { "name": "--part", "description": "One of several parts of the runs, for as many machines: 2/3 is the second of three. GitHub shares the screens so.", "example": "2/3" }
       ],
       "examples": ["", "lesson", "race", "free cadet", "screen --browser firefox"]
     },
