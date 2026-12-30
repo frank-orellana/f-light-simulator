@@ -55,6 +55,11 @@ export const modes = {
       objectives: {
         land: 'Glide in and land safely on the main runway.',
       },
+      levels: [
+        { name: 'Straight in', description: 'In line with the runway and close to it.' },
+        { name: 'From the side', description: 'At 90° to the runway: turn to line up with it.' },
+        { name: 'Turn back', description: 'Flying away from the runway: turn all the way round to land.' },
+      ],
     },
     'town-rescue': {
       name: 'Hiker rescue',
@@ -101,6 +106,7 @@ export const modes = {
     },
   },
   mission: {
+    levelLabel: 'Level',
     objective: (n: number, total: number) => `Objective ${n}/${total}`,
     held: (seconds: number, needed: number) => `${Math.floor(seconds)} / ${needed} s`,
     loaded: 'Parcel aboard: land gently',

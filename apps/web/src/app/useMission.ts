@@ -75,7 +75,7 @@ export function useMission(deps: MissionDeps) {
   /** Starts the chosen mission on the loaded map; false (and no mission) when the choice is not one. */
   function startMission(choice: FlightChoice): boolean {
     const chosen = choice.mode === 'mission' ? findMission(choice.track ?? '') : undefined;
-    const aircraft = findAircraft(choice.aircraft), mission = chosen && aircraft ? missionFor(chosen, aircraft) : chosen;
+    const aircraft = findAircraft(choice.aircraft), mission = chosen && aircraft ? missionFor(chosen, aircraft, choice.level) : chosen;
     if (!mission || mission.map !== deps.session.map.id) {
       stopMission();
       return false;

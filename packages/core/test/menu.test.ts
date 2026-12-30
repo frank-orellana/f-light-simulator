@@ -65,4 +65,7 @@ test('a paused run resumes as it was, with another aircraft of its type, or only
   assert.equal(resumeKind(race, race), 'same');
   assert.equal(resumeKind(race, { ...race, aircraft: 'racer' }), undefined); // fixed in a race
   assert.equal(resumeKind(race, { ...race, track: 'other' }), undefined);
+  const mission = { aircraft: 'tourer', mode: 'mission' as const, map: 'town', track: 'town-engine-out' };
+  assert.equal(resumeKind(mission, { ...mission, level: 1 }), 'same'); // none is the first
+  assert.equal(resumeKind(mission, { ...mission, level: 2 }), undefined);
 });

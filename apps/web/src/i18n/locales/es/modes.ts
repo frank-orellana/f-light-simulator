@@ -55,6 +55,11 @@ export const modes = {
       objectives: {
         land: 'Planea y aterriza de forma segura en la pista principal.',
       },
+      levels: [
+        { name: 'De frente', description: 'Alineado con la pista y cerca de ella.' },
+        { name: 'De lado', description: 'A 90° de la pista: gira para alinearte con ella.' },
+        { name: 'Media vuelta', description: 'Alejándote de la pista: da la vuelta completa para aterrizar.' },
+      ],
     },
     'town-rescue': {
       name: 'Rescate de un excursionista',
@@ -101,6 +106,7 @@ export const modes = {
     },
   },
   mission: {
+    levelLabel: 'Nivel',
     objective: (n: number, total: number) => `Objetivo ${n}/${total}`,
     held: (seconds: number, needed: number) => `${Math.floor(seconds)} / ${needed} s`,
     loaded: 'Paquete a bordo: aterriza con suavidad',

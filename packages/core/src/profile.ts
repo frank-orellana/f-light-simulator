@@ -92,6 +92,7 @@ function normalizeFlight(raw: unknown): Profile['flight'] {
   if (KNOWN_ASSIST_LEVELS.includes(f.assist as AssistLevel)) out.assist = f.assist as AssistLevel;
   if (typeof f.tutorial === 'string' && f.tutorial.trim()) out.tutorial = f.tutorial.trim();
   if (typeof f.track === 'string' && f.track.trim()) out.track = f.track.trim();
+  if (Number.isInteger(f.level) && (f.level as number) > 0) out.level = f.level as number;
   if (typeof f.realistic === 'boolean') out.realistic = f.realistic;
   const start = readStart(f.start);
   if (start) out.start = start;
@@ -107,8 +108,8 @@ export interface Profile {
   touch: TouchMode;
   controllers: Record<string, ControllerProfile>; // scoped calibration keys, or a legacy model key
   // The last choice on the start screen; map: see maps.ts; assist: assist.ts; tutorial: tutorials.ts;
-  // track: race/tracks.ts; start: starts.ts.
-  flight: { aircraft: string; mode: FlightMode; map?: string; assist?: AssistLevel; tutorial?: string; track?: string; realistic?: boolean; start?: StartChoice };
+  // track: race/tracks.ts, and level: which of a mission's levels, from 1; start: starts.ts.
+  flight: { aircraft: string; mode: FlightMode; map?: string; assist?: AssistLevel; tutorial?: string; track?: string; level?: number; realistic?: boolean; start?: StartChoice };
   setups: Record<string, AircraftSetup>; // per aircraft id: see setup.ts
   views: Record<string, AircraftView>; // per aircraft id: the last view chosen, which its races start in
   progress: Progress; // completed lessons and unlocked achievements: see progress.ts

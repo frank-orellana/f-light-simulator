@@ -9,9 +9,9 @@ const wrap=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a));
 const attitude=(s:any)=>{const f=rotate(s.orientation,[0,0,1]),r=rotate(s.orientation,[1,0,0]),u=rotate(s.orientation,[0,1,0]);
   return {heading:Math.atan2(f[0],f[2]),pitch:Math.asin(cl(f[1])),bank:Math.atan2(-r[1],u[1])};};
 export const PLANES:any={ // m/s: rotate, cruise, approach; figures: height
-  cadet:{rotate:9,cruise:14,approach:10.5,height:50,dive:18,low:5},
-  kestrel:{rotate:12,cruise:18,approach:13,height:60,dive:22,low:5},
-  tourer:{rotate:32,cruise:46,approach:38,height:110,dive:50,low:12,climb:2.6,ready:43},
+  cadet:{rotate:9,cruise:14,approach:10.5,height:50,dive:18,low:5,glide:10.5},
+  kestrel:{rotate:12,cruise:18,approach:13,height:60,dive:22,low:5,glide:12},
+  tourer:{rotate:32,cruise:46,approach:38,height:110,dive:50,low:12,climb:2.6,ready:43,glide:35},
 };
 export class Airplane {
   ground:any; k:any; i=0; thr=0; stage=0; fig=''; level:string; turned=0; t=0;
@@ -58,9 +58,10 @@ export class Airplane {
     return this.hold(s,a,v,dt,{bank,climbTo:slope+wheels,h,speed:k.approach,sink:k.approach*0.16});
   }
   flown=false; start:any; hd:any;
+  /** Power off, from anywhere: round onto the runway's line, which runs north through g, and down it. */
   glide(s:any,a:any,v:number,h:number,dt:number,g:number[]){ const k=this.k,wheels=k.rotate>25?1.3:0.2; if(s.onGround) return {...NEUTRAL,yaw:cl(-1.5*a.heading)};
-    const flare=k.rotate>25?6:2; if(h<flare) return this.hold(s,a,v,dt,{bank:0,vy:-0.3-(h-wheels)*0.25,h,idle:true});
-    return this.hold(s,a,v,dt,{bank:this.toward(s,v,[g[0],0,s.position[2]+Math.max(60,3*v)],20*DEG),h,glide:k.approach*1.08,idle:true}); }
+    const flare=k.rotate>25?12:2; if(h<flare) return this.hold(s,a,v,dt,{bank:0,vy:-0.3-(h-wheels)*0.25,h,idle:true});
+    return this.hold(s,a,v,dt,{bank:this.toward(s,v,[g[0],0,s.position[2]+Math.max(50,5.5*v)],29*DEG),h,glide:k.glide,idle:true}); }
   maxBank(){return ({easy:29,trainer:40,sport:42,acro:42} as any)[this.level]*DEG;}
   toHeading(a:any,want:number){return 1.2*wrap(want-a.heading);}
   toward(s:any,v:number,q:number[],max:number){const p=s.position,dx=q[0]-p[0],dz=q[2]-p[2],L=Math.hypot(dx,dz)||1,tr=Math.atan2(s.velocity[0],s.velocity[2]);

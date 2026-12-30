@@ -63,7 +63,11 @@ export function useStartMenuModes(deps: StartMenuModesDeps) {
       ? deps.initial.aircraft
       : missionAircraftList.value[0]?.id,
   );
+  // Which of the mission's levels, from 1: the one flown last, for that mission only.
+  const flownLevel = deps.initial.track === mission.value.id ? deps.initial.level ?? 1 : 1;
+  const missionLevel = ref(Math.min(flownLevel, mission.value.levels?.length ?? 1));
   watch(mission, () => {
+    missionLevel.value = 1;
     if (!missionAircraftList.value.some((a) => a.id === missionAircraftId.value)) {
       missionAircraftId.value = missionAircraftList.value[0]?.id;
     }
@@ -88,8 +92,8 @@ export function useStartMenuModes(deps: StartMenuModesDeps) {
     }
   }
 
-  const missionText = (m: Mission) =>
-    t.missions[m.id as keyof typeof t.missions] ?? { name: m.id, description: '', objectives: {} };
+  const missionText = (m: Mission): { name: string; description: string; levels?: { name: string; description: string }[] } =>
+    t.missions[m.id as keyof typeof t.missions] ?? { name: m.id, description: '' };
   const trackText = (track: Pick<RaceTrack, 'id'>) =>
     t.raceTracks[track.id as keyof typeof t.raceTracks] ?? { name: track.id, description: '' };
   const text = (a: AircraftSpec) => t.aircraft[a.id as keyof typeof t.aircraft];
@@ -180,6 +184,7 @@ export function useStartMenuModes(deps: StartMenuModesDeps) {
     missionAircraftId,
     missionAircraftSpec,
     missionFlyable,
+    missionLevel,
     downloadCourse,
     missionText,
     trackText,

@@ -286,6 +286,8 @@ test('migrateProfile drops unknown fields on v1 and v2 and skips null or non-obj
   });
   assert.equal('extra' in v2, false);
   assert.equal('bogus' in v2.flight, false);
+  const levelOf = (level: unknown) => migrateProfile({ version: 2, flight: { aircraft: 'tourer', mode: 'mission', level } }).flight.level;
+  assert.deepEqual([levelOf(3), levelOf(0), levelOf('2')], [3, undefined, undefined]);
   assert.equal(v2.updatedAt, 123);
   assert.deepEqual(Object.keys(v2.controllers), ['good']);
   assert.deepEqual(Object.keys(v2.layoutsByForm ?? {}), ['phone']);

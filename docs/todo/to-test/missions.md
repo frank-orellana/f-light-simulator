@@ -100,6 +100,13 @@ mission ends or after **Mission list**.
    ring 720 m across on the main runway shows where to land, with its beam and no column (only
    spots up to 120 m across get one). Every beam goes once you are within 40 m of its ring.
 
+### Its three levels
+
+1. **Choose a mission → Engine failure landing**: pick **Level** 2, then 3, with the Tourer and
+   then an RC airplane. Level 2 starts across the runway, level 3 flying away from it; both can be
+   glided back. Failure: the runway cannot be reached even flown well, or the level picked is not
+   the one flown (also after restart).
+
 ## 7. Optional: Quest 3 (VR)
 
 1. Fly the pursuit in VR: the target, the bubble and the rings show in the headset, without a

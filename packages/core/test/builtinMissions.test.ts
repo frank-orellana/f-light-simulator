@@ -23,9 +23,12 @@ const mapOf = (mission: Mission): FieldMap => {
   return map;
 };
 
-/** Each mission as flown: as written, and as each kind of aircraft with a variant flies it (full: a full-size one). */
-const FLOWN = MISSIONS.flatMap((mission) => [{ mission, full: false }, ...SPOT_KINDS.filter((k) => mission.variants?.[k])
-  .map((k) => ({ mission: { ...mission, ...mission.variants![k], id: `${mission.id} (${k})` }, full: k === 'airplane' || k === 'helicopter' }))]);
+/** Each mission as flown, at each of its levels: as written, and as each kind of aircraft with a variant flies it (full: a full-size one). */
+const FLOWN = MISSIONS.flatMap((mission) => (mission.levels ?? [{}]).flatMap(({ variants: forKind, ...changes }, i) => {
+  const id = mission.levels ? `${mission.id} level ${i + 1}` : mission.id;
+  return [{ mission: { ...mission, ...changes, id }, full: false }, ...SPOT_KINDS.filter((k) => mission.variants?.[k] || forKind?.[k])
+    .map((k) => ({ mission: { ...mission, ...mission.variants?.[k], ...changes, ...forKind?.[k], id: `${id} (${k})` }, full: k === 'airplane' || k === 'helicopter' }))];
+}));
 
 /** Inside the ground view's flying area, the smallest, or a full-size aircraft's, with room for radius m round it. */
 function assertInside(map: FieldMap, where: string, p: Vec3, radius = 0, ground = true) {

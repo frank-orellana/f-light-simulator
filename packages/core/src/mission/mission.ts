@@ -69,6 +69,9 @@ export interface EngineFailure { at?: number; after?: string }
 /** What is different for a kind of aircraft: a full-size airplane needs the long runway, and flies no loops. */
 export interface MissionVariant { start?: Mission['start']; objectives?: MissionObjective[]; timeLimit?: number }
 
+/** One level of a mission: what it changes, and what it changes further for a kind of aircraft. */
+export interface MissionLevel extends MissionVariant { variants?: Partial<Record<SpotKind, MissionVariant>> }
+
 export interface Mission {
   version: number;
   id: string;
@@ -91,6 +94,8 @@ export interface Mission {
   engineFailure?: EngineFailure;
   /** The mission as some kinds of aircraft fly it (missionFor). */
   variants?: Partial<Record<SpotKind, MissionVariant>>;
+  /** Levels to choose from, the easiest first (missionFor); none: the mission has only one. */
+  levels?: MissionLevel[];
 }
 
 export class MissionError extends Error {
@@ -205,15 +210,30 @@ export function parseMission(json: unknown): Mission {
   if (m.timeLimit !== undefined && !positive(m.timeLimit)) fail('timeLimit');
   if (m.failOnCrash !== undefined && typeof m.failOnCrash !== 'boolean') fail('failOnCrash');
   if (m.suggested !== undefined && !(Array.isArray(m.suggested) && m.suggested.every((s) => typeof s === 'string'))) fail('suggested');
-  if (m.variants !== undefined) {
-    if (!isObject(m.variants)) fail('variants');
-    else for (const [kind, variant] of Object.entries(m.variants)) {
-      if (!SPOT_KINDS.includes(kind as SpotKind) || !isObject(variant)) { fail(`variants.${kind}`); continue; }
-      try { parseMission({ ...m, variants: undefined, ...variant }); } catch (e) {
-        if (!(e instanceof MissionError)) throw e;
-        for (const p of e.problems) if (!problems.includes(p)) fail(`variants.${kind}: ${p}`);
-      }
+  // The mission as changed must be a mission itself.
+  const checkChanged = (changed: Record<string, unknown>, where: string) => {
+    try { parseMission({ ...m, variants: undefined, levels: undefined, ...changed }); } catch (e) {
+      if (!(e instanceof MissionError)) throw e;
+      for (const p of e.problems) if (!problems.includes(p)) fail(`${where}: ${p}`);
     }
+  };
+  const checkVariants = (variants: unknown, base: Record<string, unknown>, where: string) => {
+    if (variants === undefined) return;
+    if (!isObject(variants)) return fail(where);
+    for (const [kind, variant] of Object.entries(variants)) {
+      if (!SPOT_KINDS.includes(kind as SpotKind) || !isObject(variant)) { fail(`${where}.${kind}`); continue; }
+      checkChanged({ ...base, ...variant }, `${where}.${kind}`);
+    }
+  };
+  checkVariants(m.variants, {}, 'variants');
+  if (m.levels !== undefined) {
+    if (!Array.isArray(m.levels) || m.levels.length < 2) fail('levels: two or more');
+    else m.levels.forEach((level: unknown, i) => {
+      if (!isObject(level)) return fail(`levels[${i}]`);
+      const { variants, ...changes } = level;
+      checkChanged(changes, `levels[${i}]`);
+      checkVariants(variants, changes, `levels[${i}].variants`);
+    });
   }
   if (problems.length) throw new MissionError(problems);
   return {
@@ -229,6 +249,7 @@ export function parseMission(json: unknown): Mission {
     ...(m.cargo !== undefined ? { cargo: m.cargo as MissionCargo } : {}),
     ...(m.engineFailure !== undefined ? { engineFailure: m.engineFailure as EngineFailure } : {}),
     ...(m.variants !== undefined ? { variants: m.variants as Mission['variants'] } : {}),
+    ...(m.levels !== undefined ? { levels: m.levels as MissionLevel[] } : {}),
   };
 }
 

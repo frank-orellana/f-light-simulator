@@ -26,5 +26,16 @@
   "suggested": ["tourer", "cadet", "kestrel"],
   "engineFailure": {
     "at": 4
-  }
+  },
+  "levels": [
+    {},
+    {
+      "start": { "position": [-430, 120, -850], "heading": 1.5707963267948966, "agl": 120, "speed": 35 },
+      "variants": { "rcAirplane": { "start": { "position": [-50, 40, -420], "heading": 1.5707963267948966, "agl": 40, "speed": 14 } } }
+    },
+    {
+      "start": { "position": [-380, 145, -500], "heading": 3.141592653589793, "agl": 145, "speed": 35 },
+      "variants": { "rcAirplane": { "start": { "position": [20, 50, -420], "heading": 3.141592653589793, "agl": 50, "speed": 14 } } }
+    }
+  ]
 }

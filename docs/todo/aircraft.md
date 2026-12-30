@@ -78,10 +78,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Mission mode (via `Simulation.on` events):
       - [ ] Engine failure landing (Frank, 2026-12-23, after flying it):
             - [ ] On the easy level, and in the trainer mode: alerts that say flaps are needed (Frank, 2026-12-28).
-            - [ ] Levels, for this mission and later for some others (Frank, 2026-12-28):
-                  1. Easy, as today: in line with the runway and close to it.
-                  2. The airplane at 90° to the runway.
-                  3. It has to turn 180° to land.
+            - [ ] More levels of it (Frank, 2026-12-28; 1 to 3 are in):
                   4. Landing on a highway (no moving cars yet, maybe later).
                   5. Landing on rugged ground. More later.
       - [ ] Engine failure landing for helicopters: a helicopter needs its model's own engine out for an autorotation.

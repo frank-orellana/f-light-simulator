@@ -53,6 +53,7 @@ export interface FlightChoice {
   assist?: AssistLevel;
   tutorial?: string;
   track?: string;
+  level?: number;
   start?: StartChoice;
 }
 
@@ -113,7 +114,7 @@ const modesState = useStartMenuModes({
 const {
   tutorial, trainingAircraft, trainingMap, downloading, failedCourse,
   raceTrack, racers, raceAircraftId, raceAircraftSpec, raceFlyable,
-  mission, missionAircraftList, missionAircraftId, missionAircraftSpec, missionFlyable,
+  mission, missionAircraftList, missionAircraftId, missionAircraftSpec, missionFlyable, missionLevel,
   downloadCourse, missionText, trackText, text, lessonText, trackMeta,
   trackLessons, lessonAircraft, lessonMaps, trainingAircraftSpec, trainingFlyable,
   trackBadge, lessonStatus, pickTutorial, pickTrack,
@@ -231,6 +232,7 @@ const choice = (): FlightChoice => (mode.value === 'race' && raceTrack.value
       map: mission.value.map,
       assist: assist.value,
       track: mission.value.id,
+      level: mission.value.levels && missionLevel.value,
     }
   : mode.value === 'training'
   ? {
@@ -253,7 +255,7 @@ const changed = () => {
     : !soon.value;
   if (ok) emit('change', choice());
 };
-watch([aircraft, mode, map, assist, realistic, pickedStart, tutorial, trainingAircraft, trainingMap, raceTrack, raceAircraftId, mission, missionAircraftId], changed);
+watch([aircraft, mode, map, assist, realistic, pickedStart, tutorial, trainingAircraft, trainingMap, raceTrack, raceAircraftId, mission, missionAircraftId, missionLevel], changed);
 /** A level tapped: also the one already chosen, to take it back from the switch. */
 function pickLevel(a: AssistLevel) {
   if (a === assist.value) changed();
@@ -665,6 +667,16 @@ defineExpose({ navigate, confirm, goBack, escape });
         </section>
 
         <section class="pane settings" :aria-label="t.missionSetup">
+          <template v-if="mission.levels">
+            <h3 class="label assists-title">{{ t.mission.levelLabel }}</h3>
+            <div class="chips levels" role="group" :aria-label="t.mission.levelLabel">
+              <button v-for="n in mission.levels.length" :key="n" :aria-pressed="n === missionLevel" @click="missionLevel = n">
+                {{ n }}<template v-if="missionText(mission).levels"> · {{ missionText(mission).levels![n - 1]?.name }}</template>
+              </button>
+            </div>
+            <p class="assist-text">{{ missionText(mission).levels?.[missionLevel - 1]?.description }}</p>
+          </template>
+
           <h3 class="label">{{ t.aircraftLabel }}</h3>
           <template v-if="missionAircraftList.length">
             <div class="chips" role="group" :aria-label="t.aircraftLabel">
@@ -902,6 +914,7 @@ h1 { flex: 1; min-width: 0; font-size: 24px; }
 .map-row h3 { font-size: 20px; padding: 6px 0; }
 .map-row button { margin-right: 8px; }
 .assists { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.levels { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
 .chips [aria-pressed='true'] { background: #eef3f7; color: #0d141c; }
 .badge { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: #6fd0ff33; color: #2a8cc0; font-size: 11px; }
 .picker { display: flex; align-items: center; gap: 8px; touch-action: pan-y; user-select: none; }

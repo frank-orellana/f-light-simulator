@@ -65,6 +65,7 @@ export interface RunChoice {
   map?: string;
   tutorial?: string;
   track?: string;
+  level?: number;
   start?: StartChoice;
 }
 
@@ -80,6 +81,7 @@ export function resumeKind(run: RunChoice, choice: RunChoice, defaultMap?: strin
   if (choice.mode === 'freeflight' && !sameStart(choice.start, run.start)) return undefined;
   if (choice.mode === 'training' && choice.tutorial !== run.tutorial) return undefined;
   if ((choice.mode === 'race' || choice.mode === 'mission') && choice.track !== run.track) return undefined;
+  if (choice.mode === 'mission' && (choice.level ?? 1) !== (run.level ?? 1)) return undefined;
   if (choice.aircraft === run.aircraft) return 'same';
   if (choice.mode !== 'freeflight') return undefined;
   const now = findAircraft(choice.aircraft), was = findAircraft(run.aircraft);

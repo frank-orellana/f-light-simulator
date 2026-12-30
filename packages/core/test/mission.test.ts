@@ -331,6 +331,19 @@ test('a variant changes the mission for its kind of aircraft, and is checked as 
   assert.throws(() => parseMission({ ...VARIED, variants: { balloon: {} } }), /variants\.balloon/);
 });
 
+test('a level changes the mission, its own variants last, and is checked as a mission is', () => {
+  const at = (z: number) => ({ start: { position: [0, 0, z], heading: 0 } });
+  const chosen = parseMission({ ...VARIED, variants: { airplane: { ...at(1), timeLimit: 99 } }, levels: [{}, { ...at(2), variants: { rcAirplane: at(3) } }] });
+  const flown = (id: string, level?: number) => missionFor(chosen, findAircraft(id)!, level);
+  assert.equal(flown('cadet'), chosen, 'the first level is the mission as written');
+  assert.equal(flown('tourer', 2).start.position[2], 2, 'a level goes before the variant of the mission');
+  assert.equal(flown('tourer', 2).timeLimit, 99, 'and keeps what it does not change');
+  assert.equal(flown('cadet', 2).start.position[2], 3);
+  assert.throws(() => parseMission({ ...VARIED, levels: [{}] }), /levels/);
+  assert.throws(() => parseMission({ ...VARIED, levels: [{}, { timeLimit: -1 }] }), /levels\[1\]/);
+  assert.throws(() => parseMission({ ...VARIED, levels: [{}, { variants: { balloon: {} } }] }), /levels\[1\]\.variants\.balloon/);
+});
+
 test('a roll: a whole turn about the roll axis; one way and back is none', () => {
   const back = new MissionRunner(mission({ kind: 'manoeuvre', manoeuvre: 'roll' }));
   figure(back, 2, Math.PI, 1.5);

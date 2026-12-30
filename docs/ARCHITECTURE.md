@@ -116,8 +116,11 @@ Every view drawn is a camera pass, and the radio screen is a second one, so scen
   frame) and `MissionRunner`, with takeoff, landing (in a zone, slow enough), zone (held, slow
   enough), gate, pursuit (a moving target) and manoeuvre (loop, roll, steep turn) triggers. A kind of
   aircraft can have its own start, objectives and time limit (`variants`, `missionFor`): the full-size
-  airplane flies from the main runway. `missionFlights.test.ts` flies every mission with every aircraft
-  it offers, at every assist level: run it after changing a mission, an aircraft or a flight model.
+  airplane flies from the main runway. A mission may have levels (`levels`, easiest first; each
+  changes the start, objectives or time limit, with its own `variants` last), picked on the mission's
+  screen; their names are `t.missions[id].levels`. `missionFlights.test.ts` flies every mission with
+  every aircraft it offers, at every assist level (every level of the engine-failure one, also from
+  15% lower and higher): run it after changing a mission, an aircraft or a flight model.
 - **Races:** `RaceRunner` (core `race/`) holds pilots by id and times in sim time, so a
   multiplayer room can hold the results. Tracks are versioned JSON per map; the track builder
   and map editor change them only through pure, undoable edit operations in core
