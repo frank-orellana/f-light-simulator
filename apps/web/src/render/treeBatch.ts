@@ -107,8 +107,10 @@ class TreeHost extends Mesh {
     }
     tiles.length = away.length = seen.length = n; // none kept that are gone
     if (!n) return false;
-    // Sorted among the rest by its nearest tile: near trees hide far ones.
-    this.getBoundingInfo().boundingSphere.centerWorld.copyFrom(tiles[0].getBoundingInfo().boundingSphere.centerWorld);
+    // Sorted among the rest by its nearest tile, or where its trees begin if that is farther: near trees hide far ones.
+    const { centerWorld } = this.getBoundingInfo().boundingSphere;
+    centerWorld.copyFrom(tiles[0].getBoundingInfo().boundingSphere.centerWorld);
+    if (eye && away[0] > 0 && away[0] < this.near) centerWorld.subtractInPlace(eye).scaleInPlace(Math.sqrt(this.near / away[0])).addInPlace(eye);
     return true;
   }
 

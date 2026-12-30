@@ -1014,6 +1014,7 @@ export function treeMeshes(scene: Scene, trees: Trees, quads = trees.info.sides,
   const far = new StandardMaterial('treeImpostor', scene);
   far.specularColor = Color3.Black();
   far.backFaceCulling = false;
+  far.transparencyMode = Material.MATERIAL_ALPHATEST; // or it is drawn with what is solid, before the near trees that hide it
   new TreeLook(far, trees, { leaves: 'impostor', blend: fine });
   impostor.material = far;
   return {
