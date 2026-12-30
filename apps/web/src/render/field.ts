@@ -31,7 +31,6 @@ import { inSlices } from './slices';
 import { prepareTerrain, terrainMeshes } from './terrain';
 import { DEFAULT_LAYERS } from './cameras';
 import type { Hidden } from './cockpitCover';
-import type { OtherView } from './nearestTrees';
 import type { Curve } from './treeFocus';
 import { facadeOf, wallColour, wallLot } from './facades';
 import { Houses, houseMaterial, type House } from './houses';
@@ -324,14 +323,16 @@ export interface Field {
   readonly version: number;
   /** Whether mesh is a tile of trees, houses or streets with no part within reach (level metres) of (x, z). */
   tileBeyond(mesh: AbstractMesh, x: number, z: number, reach: number): boolean;
+  /** Whether a mesh is the nearest trees' models, which a camera of pictures only leaves out (nearestTrees.ts). */
+  isTreeModel(mesh: AbstractMesh): boolean;
   /**
    * Each frame, with the main camera and the aircraft here: shows every tree near either,
    * past them only the share of the scenery detail. Tiles of trees and houses past their
    * reach from both are disabled, so the scene skips them (thousands, small ones near: their
    * checks cost more than drawing what is in reach); worked out again once either has moved
-   * MOVED. curve and hidden: which trees are models, other: a second view of them (nearestTrees.ts).
+   * MOVED. curve and hidden: which trees are models (nearestTrees.ts).
    */
-  update(eye: Vector3, aircraft: Vector3, camera: Camera, curve?: Curve, hidden?: Hidden, other?: OtherView): void;
+  update(eye: Vector3, aircraft: Vector3, camera: Camera, curve?: Curve, hidden?: Hidden): void;
   /** Whether the nearest trees are models by count: only then does update want a shape. */
   readonly modelTrees: boolean;
   /** Shows or hides every tree (developers' readout, treeStats.ts). */
@@ -628,9 +629,10 @@ export function buildField(
     trees,
     get version() { return version; },
     tileBeyond: (mesh, x, z, reach) => (isTree.has(mesh) || isHouse.has(mesh) || !!streets?.meshes.has(mesh as Mesh)) && levelDistance(mesh, x, z) > reach,
+    isTreeModel: (mesh) => !!nearest?.meshes.has(mesh),
     get modelTrees() { return !!nearest; },
-    update(eye, aircraft, camera, curve, hidden, other) {
-      nearest?.update(eye, aircraft, camera, curve, hidden, other);
+    update(eye, aircraft, camera, curve, hidden) {
+      nearest?.update(eye, aircraft, camera, curve, hidden);
       const moved = Vector3.DistanceSquared(eye, lastEye) >= MOVED ** 2 || Vector3.DistanceSquared(aircraft, lastAircraft) >= MOVED ** 2;
       if (moved) streets?.look(eye, MOVED);
       streets?.build();

@@ -346,6 +346,9 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   - `pnpm trees` writes only to `../data/trees/old-trees`: it can no longer replace the game's trees or what is solid.
   - The physics knows only the game's own trees: with `?tree_set=old-trees` an aircraft hits the new shapes. Good
     enough to compare looks and speed.
+- **Near trees are drawn only where the camera looks, and the radio's video shows trees as pictures only** (agent, 2026-12-30;
+  TREES.md, PERFORMANCE.md, "What the near trees cost"). The video is at most 512 px wide, and models cost it as many triangles as the
+  whole screen. No coarser models for the far ones of the nearest trees yet: docs/todo/trees.md has the numbers.
 - **Target device: the kPad** (Frank, 2026-12-26): 60 fps on Low, 40 to 60 on Medium. The Blackview BV4900 Pro
   is no longer the Low target. Both stay for stress tests and debugging, on High or Ultra too where it helps.
   Follow ARCHITECTURE.md "Performance"; anything that trades looks for speed joins the graphics presets.

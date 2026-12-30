@@ -9,7 +9,8 @@
 // measures the same way as the search, so a tree gives way as gradually when the camera turns as when it moves.
 // In flight the models fill a shape on the ground instead, about where the eyes are (treeFocus.ts): a tree then counts as far as
 // the smallest copy of that shape that holds it reaches. Trees the cockpit hides are left out (cockpitCover.ts).
-// Of the models chosen, only those in a camera's view are sent to be drawn (IN_VIEW): behind it a tree is neither model nor picture.
+// Of the models chosen, only those in the camera's view are sent to be drawn (IN_VIEW): behind it a tree is neither model nor picture.
+// A camera whose picture is small sees every tree as a picture (picturesOnly).
 // The hand-over: over a few metres a tree's model gives way to its picture, dot by dot (the dither of
 // distanceFade.ts). Those metres lie in the widest gap between one tree's distance and the next one's, among
 // the last third of the nearest, so with the camera still no tree is half and half: from the air, where all
@@ -21,6 +22,7 @@ import { Camera } from '@babylonjs/core/Cameras/camera';
 import { Material } from '@babylonjs/core/Materials/material';
 import { Vector3, type Matrix } from '@babylonjs/core/Maths/math.vector';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { BAYER } from './distanceFade';
 import type { Hidden } from './cockpitCover';
@@ -40,8 +42,8 @@ const OUTSIDE = 6;
 const BALL = 8;
 /** The view is taken this much wider on each side, for turning, and never wider than WIDEST; in VR, as wide as a headset's. All from its middle, rad. */
 const WIDER = 0.17, WIDEST = 1.4, HEADSET = 1.05;
-/** A model is drawn when a ball round it, this much wider than the tree, m, is in the view: wind, and between the eyes. The view is taken this much wider, rad; the other one more, as its camera is moved later. */
-const IN_VIEW = 1, SPARE = 0.02, LATER = 0.25;
+/** A model is drawn when a ball round it, this much wider than the tree, m, is in the view: wind, and between the eyes. The view is taken this much wider, rad. */
+const IN_VIEW = 1, SPARE = 0.02;
 /** One sent stays until it is this far out of view, per metre of its distance: a camera that turns to and fro does not have them sent each frame. */
 const STAY = 0.03;
 const CELL = 16;
@@ -54,12 +56,12 @@ export const newSight = (): Sight => Float32Array.of(0, 0, 1, 0, 1, 0, 0, 1, 0, 
 
 const AHEAD = Vector3.Forward(), UP = Vector3.Up(), way = new Vector3();
 /** What a camera sees, the shape of its picture, and wider by as much on every side, rad. In VR, what either eye does. */
-export function sightOf(camera: Camera, sight: Sight, wider = WIDER, aspect = camera.getEngine().getAspectRatio(camera)) {
+export function sightOf(camera: Camera, sight: Sight, wider = WIDER) {
   camera.getDirectionToRef(AHEAD, way);
   way.normalize().toArray(sight, 0);
   camera.getDirectionToRef(UP, way);
   way.normalize().toArray(sight, 3);
-  const side = Math.tan(camera.fov / 2), up = camera.fovMode === Camera.FOVMODE_HORIZONTAL_FIXED ? side / aspect : side;
+  const aspect = camera.getEngine().getAspectRatio(camera), side = Math.tan(camera.fov / 2), up = camera.fovMode === Camera.FOVMODE_HORIZONTAL_FIXED ? side / aspect : side;
   let across = Math.atan(up * aspect), high = Math.atan(up);
   if (camera.rigCameras.length) across = high = HEADSET;
   for (const eye of camera.rigCameras) {
@@ -81,13 +83,10 @@ export function sightOf(camera: Camera, sight: Sight, wider = WIDER, aspect = ca
 
 const NONE = newSight();
 
-/** How many numbers a view takes: its Sight, where from, and 1 (0: there is none). */
-const VIEW = 14;
-function see(view: Float32Array, camera: Camera, wider: number, aspect?: number) {
-  sightOf(camera, view, wider, aspect);
-  camera.globalPosition.toArray(view, 10);
-  view[13] = 1;
-}
+/** Cameras to which every tree is a picture: the radio's (radioScreen.ts). */
+const withoutModels = new WeakSet<Camera>();
+/** This camera draws no models, whose meshes it must leave out itself (NearestTrees.meshes), but the pictures in their place. */
+export const picturesOnly = (camera: Camera) => { withoutModels.add(camera); };
 
 /** Finds the few places nearest a point, with no memory of its own made at each search. */
 export class NearestPlaces {
@@ -250,9 +249,10 @@ uniform vec3 nearestUp;
     };
   }
   override bindForSubMesh(ubo: UniformBuffer) {
-    const s = this.spheres, o = this._material.getScene().floatingOriginOffset; // as the shader's positions
-    ubo.updateFloat4('nearestEye', s[0] - o.x, s[1] - o.y, s[2] - o.z, s[3]);
-    ubo.updateFloat4('nearestAircraft', s[4] - o.x, s[5] - o.y, s[6] - o.z, s[7]);
+    const s = this.spheres, { floatingOriginOffset: o, activeCamera } = this._material.getScene(); // o: as the shader's positions
+    const models = activeCamera && withoutModels.has(activeCamera) ? 0 : 1;
+    ubo.updateFloat4('nearestEye', s[0] - o.x, s[1] - o.y, s[2] - o.z, s[3] * models);
+    ubo.updateFloat4('nearestAircraft', s[4] - o.x, s[5] - o.y, s[6] - o.z, s[7] * models);
     ubo.updateFloat4('nearestStarts', s[8], s[9], s[24], 0);
     ubo.updateFloat3('nearestAhead', s[10], s[11], s[12]);
     ubo.updateFloat3('nearestUp', s[13], s[14], s[15]);
@@ -321,20 +321,19 @@ varying float vNearest;
 export interface DrawnTree { kind: number; matrix: Matrix; looks: number[][] }
 
 /** One among the nearest. round: the last choice it was in; away: how far it was from the camera when last measured, squared, m2;
- * out: how far out of every view, m (below 0: in one); past: the same, less by its STAY; sent: whether it is among those drawn. */
+ * out: how far out of the view, m (below 0: in it); past: the same, less by its STAY; sent: whether it is among those drawn. */
 interface NearTree extends DrawnTree { id: number; round: number; away: number; out: number; past: number; sent: boolean }
 
-/** Another camera that draws the trees at the same time, and the shape of its picture, width / height. */
-export interface OtherView { camera: Camera; aspect: number }
-
 export interface NearestTrees {
-  /** The models' materials, which dispose leaves. */
+  /** The models. */
+  meshes: ReadonlySet<AbstractMesh>;
+  /** Their materials, which dispose leaves. */
   materials: Material[];
   /** Where the next tree stands and of which kind it is, before build. */
   add(matrix: Matrix, kind: number): void;
   build(): void;
-  /** Every frame: the models to where the camera and the aircraft are now. curve: the shape they fill, or the nearest in view; hidden: trees to leave out; other: a second view of them. */
-  update(eye: Vector3, aircraft: Vector3, camera: Camera, curve?: Curve, hidden?: Hidden, other?: OtherView): void;
+  /** Every frame: the models to where the camera and the aircraft are now. curve: the shape they fill, or the nearest in view; hidden: trees to leave out. */
+  update(eye: Vector3, aircraft: Vector3, camera: Camera, curve?: Curve, hidden?: Hidden): void;
   /** Shows look i of the tints. */
   show(look: number): void;
   showAll(shown: boolean): void;
@@ -348,8 +347,8 @@ export interface NearestTrees {
  * asked for again as it comes near: kept, it was 23 MB in a map of 195,000 trees.
  */
 export function nearestTrees(models: Mesh[][], count: number, pictures: Material, all: number, treeAt: (i: number) => DrawnTree, reach: number, wider = WIDER): NearestTrees {
-  // Past what the shader is given: what each view sees, where from (3 numbers), and whether there is one.
-  const spheres = new Float32Array(25 + 2 * VIEW), sight: Sight = spheres.subarray(10, 20), views = [25, 25 + VIEW].map((at) => spheres.subarray(at, at + VIEW));
+  // Past what the shader is given: the Sight that culls the models, and where it is from.
+  const spheres = new Float32Array(38), sight: Sight = spheres.subarray(10, 20), view: Sight = spheres.subarray(25, 35);
   spheres[24] = reach;
   const materials = [...new Set(models.flat().map((m) => m.material!))];
   for (const m of materials) new NearestFade(m, spheres, true);
@@ -415,20 +414,16 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
     spheres[end] = Math.min(spheres[end] + (middle + half - spheres[end]) * part, radius);
     spheres[start] = Math.min(spheres[start] + (middle - half - spheres[start]) * part, spheres[end] - 0.1);
   }
-  /** How far each tree is out of the views. */
+  /** How far each tree is out of the view. */
   function measure() {
-    for (const tree of drawn.values()) tree.out = tree.past = Infinity;
-    for (const [ax, ay, az, ux, uy, uz, cosAcross, sinAcross, cosHigh, sinHigh, x, y, z, on] of views) {
-      if (!on) continue;
-      const sx = uy * az - uz * ay, sy = uz * ax - ux * az, sz = ux * ay - uy * ax;
-      for (const tree of drawn.values()) {
-        const { id } = tree, half = rooms[2 * id], room = Math.hypot(half, rooms[2 * id + 1]) + IN_VIEW;
-        const dx = feet[3 * id] - x, dy = feet[3 * id + 1] + half - y, dz = feet[3 * id + 2] - z, along = dx * ax + dy * ay + dz * az;
-        const side = Math.abs(dx * sx + dy * sy + dz * sz) * cosAcross - along * sinAcross, high = Math.abs(dx * ux + dy * uy + dz * uz) * cosHigh - along * sinHigh;
-        const out = Math.max(side, high) - room;
-        tree.out = Math.min(tree.out, out);
-        tree.past = Math.min(tree.past, out - STAY * Math.hypot(dx, dy, dz));
-      }
+    const [ax, ay, az, ux, uy, uz, cosAcross, sinAcross, cosHigh, sinHigh, x, y, z] = spheres.subarray(25);
+    const sx = uy * az - uz * ay, sy = uz * ax - ux * az, sz = ux * ay - uy * ax;
+    for (const tree of drawn.values()) {
+      const { id } = tree, half = rooms[2 * id], room = Math.hypot(half, rooms[2 * id + 1]) + IN_VIEW;
+      const dx = feet[3 * id] - x, dy = feet[3 * id + 1] + half - y, dz = feet[3 * id + 2] - z, along = dx * ax + dy * ay + dz * az;
+      const side = Math.abs(dx * sx + dy * sy + dz * sz) * cosAcross - along * sinAcross, high = Math.abs(dx * ux + dy * uy + dz * uz) * cosHigh - along * sinHigh;
+      tree.out = Math.max(side, high) - room;
+      tree.past = tree.out - STAY * Math.hypot(dx, dy, dz);
     }
   }
   /** The trees no longer chosen go, and each kind with others to draw, or other tints, is sent again. */
@@ -488,6 +483,7 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
     }
   }
   return {
+    meshes: new Set(models.flat()),
     materials,
     add({ m }, kind) {
       const { half, wide } = sizes[kind], tree = 2 * added / 3;
@@ -496,15 +492,15 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
       for (let k = 12; k < 15; k++) feet[added++] = m[k];
     },
     build() { places = new NearestPlaces(feet, count); },
-    update(eye, aircraft, camera, curve, hidden, other) {
+    update(eye, aircraft, camera, curve, hidden) {
       if (!places || !shown) return;
       const follow = 1 - Math.exp(-pictures.getScene().getEngine().getDeltaTime() / 1000 / FOLLOW);
       eye.toArray(spheres, 0);
       aircraft.toArray(spheres, 4);
       sightOf(camera, sight, wider);
       if (curve) spheres.set(curve, 20); else spheres[23] = -1;
-      see(views[0], camera, SPARE);
-      if (other) see(views[1], other.camera, LATER, other.aspect); else views[1].fill(0);
+      sightOf(camera, view, SPARE);
+      camera.globalPosition.toArray(spheres, 35);
       // Chosen again only when something moved: the rest of the time, only the hand-over goes on.
       let same = !stale && !hidden;
       for (let i = 0; i < asked.length && same; i++) same = asked[i] === spheres[i] || i === 3 || i > 6 && i < 10;

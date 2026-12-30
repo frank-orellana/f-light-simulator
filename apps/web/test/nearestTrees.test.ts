@@ -14,7 +14,7 @@ import { Scene } from '@babylonjs/core/scene.js';
 
 // The game's own imports leave Babylon's .js out, which Vite adds and Node does not.
 registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/\w+$/.test(id) ? `${id}.ts` : id, context) });
-const { NearestPlaces, nearestTrees, newSight, sightOf } = await import('../src/render/nearestTrees.ts');
+const { NearestPlaces, nearestTrees, newSight, picturesOnly, sightOf } = await import('../src/render/nearestTrees.ts');
 
 /** Places all over a square, the same every time. */
 function wood(count: number, size: number) {
@@ -322,15 +322,14 @@ test('all along a flight the models are, of the trees that measuring every one g
     return far.slice(0, most).map(({ i }) => i);
   }
   /** Whether a camera sees some of a tree 1 m tall, by its own picture. */
-  function sees(camera: FreeCamera, i: number, aspect?: number) {
-    const { m } = camera.getViewMatrix(true), up = Math.tan(camera.fov / 2), wide = up * (aspect ?? camera.getEngine().getAspectRatio(camera));
+  function sees(camera: FreeCamera, i: number) {
+    const { m } = camera.getViewMatrix(true), up = Math.tan(camera.fov / 2), wide = up * camera.getEngine().getAspectRatio(camera);
     return [0, 1].some((top) => {
       const [x, y, z] = [places[3 * i], places[3 * i + 1] + top, places[3 * i + 2]];
       const [a, b, c] = [0, 1, 2].map((k) => x * m[k] + y * m[4 + k] + z * m[8 + k] + m[12 + k]);
       return c > 0 && Math.abs(a) < c * wide && Math.abs(b) < c * up;
     });
   }
-  const onboard = new FreeCamera('onboard', Vector3.Zero(), scene);
   let x = -300, z = -450, yaw = 0, few = 0, chosen = 0, sent = 0;
   for (let frame = 0; frame < 600; frame++) {
     // Chase, cockpit and from the ground in turns, out of the wood and back, and once put somewhere else.
@@ -346,25 +345,44 @@ test('all along a flight the models are, of the trees that measuring every one g
     camera.computeWorldMatrix();
     const curve = focus.update(1 / 20, view, camera, plane, 0), hidden = view === 'cockpit' ? hides : undefined, forAircraft = view === 'ground' ? Math.round(MODELS / 4 * Math.min(Vector3.Distance(camera.position, plane.position) / 80, 1)) : 0;
     const share = view === 'ground' ? forAircraft : Math.round(MODELS / 4 / 80);
-    onboard.position.copyFrom(plane.position);
-    onboard.rotationQuaternion = Quaternion.RotationYawPitchRoll(yaw + 2, 0, 0);
-    onboard.computeWorldMatrix();
-    const other = view === 'ground' ? { camera: onboard, aspect: 1.8 } : undefined; // the radio's screen
-    trees.update(camera.position, plane.position, camera, curve, hidden, other);
+    trees.update(camera.position, plane.position, camera, curve, hidden);
     const drawn = mesh.isVisible ? Array.from({ length: mesh.thinInstanceCount }, (_, i) => tints[4 * i]) : [];
     const mine = new Set([...nearest(camera.position, MODELS - share, curve, hidden, sightOf(camera, sight)), ...nearest(plane.position, share)]);
     assert.ok(drawn.every((i) => mine.has(i)) && new Set(drawn).size === drawn.length, `frame ${frame}, ${view}`);
     const left = [...mine].filter((i) => !drawn.includes(i));
-    assert.ok(!left.some((i) => sees(camera, i) || other && sees(onboard, i, other.aspect)), `frame ${frame}, ${view}: one in view is not drawn`);
+    assert.ok(!left.some((i) => sees(camera, i)), `frame ${frame}, ${view}: one in view is not drawn`);
     chosen += mine.size;
     sent += drawn.length;
     if (mine.size < MODELS / 2) few++;
     searches = 0;
-    trees.update(camera.position, plane.position, camera, curve, undefined, other);
-    trees.update(camera.position, plane.position, camera, curve, undefined, other);
+    trees.update(camera.position, plane.position, camera, curve);
+    trees.update(camera.position, plane.position, camera, curve);
     assert.ok(searches <= (hidden ? 2 : 0) , `${searches} searches with nothing moving`);
   }
   assert.ok(sent < 0.7 * chosen, `${sent} of ${chosen} drawn`);
   assert.ok(few > 20, `${few} frames with few trees about`);
   NearestPlaces.prototype.search = search;
+});
+
+test('a camera of pictures only is told of no models, so every tree has its picture there', () => {
+  const scene = new Scene(new NullEngine()), camera = new FreeCamera('camera', new Vector3(0, 1, -20), scene), radio = new FreeCamera('radio', Vector3.Zero(), scene);
+  const mesh = MeshBuilder.CreateBox('leaves', {}, scene), pictures = new StandardMaterial('pictures', scene);
+  mesh.material = new StandardMaterial('leaves', scene);
+  const treeAt = (i: number) => ({ kind: 0, matrix: Matrix.Translation(3 * i, 0, 0), looks: [[1, 1, 1, 1]] });
+  const trees = nearestTrees([[mesh]], 4, pictures, 9, treeAt, 100);
+  for (let i = 0; i < 9; i++) trees.add(treeAt(i).matrix, 0);
+  trees.build();
+  camera.computeWorldMatrix();
+  trees.update(camera.position, new Vector3(0, 5, 90), camera);
+  picturesOnly(radio);
+  const plugin = pictures.pluginManager!.getPlugin('NearestFade')!;
+  const reaches = [camera, radio].map((active) => {
+    const far: Record<string, number> = {};
+    scene.activeCamera = active;
+    plugin.bindForSubMesh({ updateFloat4: (name: string, _x: number, _y: number, _z: number, w: number) => { far[name] = w; }, updateFloat3() {} } as never, scene, scene.getEngine() as never, mesh.subMeshes[0]);
+    return [far.nearestEye, far.nearestAircraft];
+  });
+  assert.ok(reaches[0].every((far) => far > 0), `${reaches[0]}`);
+  assert.deepEqual(reaches[1], [0, 0]);
+  assert.ok(trees.meshes.has(mesh), 'and its models can be told from the rest');
 });

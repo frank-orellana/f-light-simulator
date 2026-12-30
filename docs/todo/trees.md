@@ -82,6 +82,9 @@ Stopped on 2026-12-29 and taken off this list (in git before that day): the Blen
         lombardyPoplar: a set takes any number of kinds, so only the pictures' memory and the extra draws are left to measure.
       - [ ] The pictures made when the editor saves a tree: one file a tree, and a hash of the model to know which are old.
       - [ ] If chosen: make it the game's only set, and delete what it replaces and the `tree_set` switch.
+- [ ] A coarser model for the far ones of the nearest trees *(maybe; only if the Quest is still slower at Ultra near a runway)*. From a runway all
+      models stand beyond 200 m, 34 to 75 px tall, with about 1,070 triangles each at Ultra. Medium's (2.4 times fewer) would save 57k to 110k
+      of 375k to 496k triangles, for 130 to 370 KB more to load, up to 10 more draws, and a change of shape that could show.
 - [ ] Measure 32 near trees on Low and 64 on Medium with a tree set on the Blackview (kPad and Satellite done: PERFORMANCE.md, "What the near trees cost").
 - [ ] Distant trees still sparkle a little in VR with "Steady distant trees" on, though much better than before
       (Frank, Quest 3, 2026-12-25). For when the trees are improved; causes and what was done: PERFORMANCE.md,
