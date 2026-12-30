@@ -375,6 +375,8 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
         mesh.isVisible = kind.count > 0;
         if (!kind.count) continue;
         mesh.position.set(x, y, z);
+        // What is cut out is drawn in the order of these (scene.ts): by its nearest tree. Babylon's own come of the copies as they were made, all zeros: no number.
+        mesh.getBoundingInfo().boundingSphere.centerWorld.set(x + kind.matrix[12], y + kind.matrix[13], z + kind.matrix[14]);
         mesh.thinInstanceCount = kind.count;
         mesh.thinInstanceBufferUpdated('matrix');
         mesh.thinInstanceBufferUpdated('tint');
