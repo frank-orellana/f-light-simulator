@@ -46,18 +46,21 @@ export function wallShare(heights: ArrayLike<number>, size: number, spacing: num
   return walls / (size - 1) ** 2;
 }
 
+/** Grids with samples this close together, m, or closer take steep ground from the finest heights there are. */
+const FINE = 16;
 /**
- * Where the mesh may stray more than this, m, it may stray half as much again once finer: the canyon's far walls then keep to
- * the ground better than before (at worst half as far off) for a third more triangles, not twice as many.
+ * Where the mesh may stray this much or more, m, it may stray twice as much once finer. The Grand Canyon's walls are nearer to
+ * the ground than before all the same, as a wide grid steps over what lies between: 1.5 to 4 km away the worst hundredth is off by
+ * 3.8 m instead of 7.1, for a quarter more triangles; at the same tolerance it would be 2.8 m for 2.3 times as many.
  */
 const MUCH = 2;
 /** A chunk with walls gets a step finer, but no finer than `finest`, a k: more would show nothing that the heights know. */
 export function finerForWalls(plain: Detail, walls: number, finest: number): Detail {
   if (walls <= WALLS || plain.k >= finest) return plain;
-  return { k: plain.k + 1, tolerance: plain.tolerance > MUCH ? plain.tolerance * 1.5 : plain.tolerance };
+  return { k: plain.k + 1, tolerance: plain.tolerance >= MUCH ? plain.tolerance * 2 : plain.tolerance };
 }
 
-/** The finest k that the heights at a place are good for: Switzerland's every 2 m, the United States' every 10 m, elsewhere every 30 m. */
+/** The finest k that the heights at a place are good for: Switzerland's every 2 m, the United States' every 10 m (every 1 m on walls, but 4 m apart would be four times the file), elsewhere every 30 m. */
 const finestAt = (lat: number, lon: number) => nearSwitzerland(lat, lon) ? 7 : nearUnitedStates(lat, lon) ? 6 : 5;
 
 /** Distance from a chunk (its square) to the edge of the nearest place, 0 if they overlap. */
@@ -149,7 +152,7 @@ export async function buildTerrain(
       for (let i = 0; i < across; i++) {
         const x = x0 + i * spacing, z = z0 + j * spacing, [px, py] = mercatorPixel(...localToGeo(origin, x, z), zoom);
         // The sea (and its floor) at sea level.
-        raw[j * across + i] = applyPoiFlatten(flat, x, z, Math.max(0, await elevation(zoom, px, py)) - origin.elevation);
+        raw[j * across + i] = applyPoiFlatten(flat, x, z, Math.max(0, await elevation(zoom, px, py, true, spacing <= FINE)) - origin.elevation);
       }
     }
     return raw;

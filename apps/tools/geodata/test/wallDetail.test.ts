@@ -21,7 +21,7 @@ test('one cliff across flat ground counts for the squares it crosses', () => {
 test('ground with walls gets one step finer, but not finer than its heights', () => {
   const plain = { k: 5, tolerance: 0.5 };
   assert.deepEqual(finerForWalls(plain, 0.05, 6), { k: 6, tolerance: 0.5 });
-  assert.deepEqual(finerForWalls({ k: 4, tolerance: 4 }, 0.05, 6), { k: 5, tolerance: 6 }, 'far away it may stray more');
+  assert.deepEqual(finerForWalls({ k: 4, tolerance: 4 }, 0.05, 6), { k: 5, tolerance: 8 }, 'far away it may stray more');
   assert.deepEqual(finerForWalls(plain, 0.01, 6), plain);
   assert.deepEqual(finerForWalls(plain, 0.5, 5), plain);
 });

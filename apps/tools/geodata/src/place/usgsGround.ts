@@ -6,11 +6,11 @@ import { cached } from './tiles.ts';
 
 const BUCKET = 'https://prd-tnm.s3.amazonaws.com', FOLDER = 'StagedProducts/Elevation/13/TIFF/current/';
 /** Bytes at a file's start that hold all that says where its pieces are. */
-const HEAD = 65536;
-/** Pieces kept in memory, 1 MB each. */
-const KEPT = 96;
+export const HEAD = 65536;
+/** Pieces kept in memory, 1 MB each: a place's width of them, the finest's too (usgsFine.ts). */
+const KEPT = 192;
 /** Lower than any ground there is: what the files have where nobody measured, m. */
-const NOTHING = -500;
+export const NOTHING = -500;
 
 /** Boxes round the states and Puerto Rico: no file is looked for elsewhere. */
 const STATES = [[24, 50, -125, -66], [51, 72, -180, -129], [18, 23, -161, -154], [17, 19, -68, -64]] as const;
@@ -55,7 +55,7 @@ export function floatRows(bytes: Uint8Array, side: number): Float32Array {
   return out;
 }
 
-interface Sheet { name: string; url: string; width: number; side: number; across: number; step: number; west: number; north: number; offsets: Uint32Array; sizes: Uint32Array }
+export interface Sheet { name: string; url: string; width: number; side: number; across: number; step: number; west: number; north: number; offsets: Uint32Array; sizes: Uint32Array }
 
 /** What a file's head says of it. Its kind is the one the USGS makes all of these in; another is an error. */
 export function readHead(head: Buffer, name: string, url: string): Sheet {
@@ -86,7 +86,7 @@ const degrees = () => names ??= (async () => {
 
 const sheets = new Map<string, Promise<Sheet | undefined>>(), pieces = new Map<string, Promise<Float32Array>>();
 /** Fails now, is asked for again next time. */
-function kept<T>(all: Map<string, Promise<T>>, key: string, make: () => Promise<T>, most = Infinity): Promise<T> {
+export function kept<T>(all: Map<string, Promise<T>>, key: string, make: () => Promise<T>, most = Infinity): Promise<T> {
   let one = all.get(key);
   if (!one) {
     all.set(key, one = make());
@@ -104,7 +104,7 @@ const sheetAt = (lat: number, lon: number) => {
     return readHead(await cached(`usgs/ground/${name}/head`, url, [0, HEAD]), name, url);
   });
 };
-const piece = (s: Sheet, i: number) => kept(pieces, `${s.name}/${i}`, async () =>
+export const piece = (s: Sheet, i: number) => kept(pieces, `${s.name}/${i}`, async () =>
   floatRows(unpackLzw(await cached(`usgs/ground/${s.name}/${i}`, s.url, [s.offsets[i], s.sizes[i]]), s.side ** 2 * 4), s.side), KEPT);
 
 /** The ground's height above the sea, m, or undefined where the United States have not measured it. */

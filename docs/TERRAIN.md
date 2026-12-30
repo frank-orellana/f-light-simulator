@@ -33,9 +33,27 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
   | Up to 4 km | 16 m | 2 m |
   | Farther | 32 m | 4 m |
 
-  A chunk with more than 2 % of its ground steeper than 41° (canyon walls, buttes) gets a step finer, at the same tolerance (6 m for the farthest),
-  but no finer than its heights know: 8 m in the United States (10 m heights), 4 m in Switzerland, 16 m elsewhere
-  (`finerForWalls` in `place/terrain.ts`).
+  A chunk with more than 2 % of its ground steeper than 41° (canyon walls, buttes) gets a step finer, but no finer than its heights know: 8 m in the United States,
+  4 m in Switzerland, 16 m elsewhere (`finerForWalls` in `place/terrain.ts`). Where the tolerance is 2 m or more it doubles: a wide grid steps over
+  what lies between, so the finer one is nearer to the ground all the same. The Grand Canyon's walls against their 1 m heights, square to the ground:
+
+  | Chunk | Grid, tolerance | Triangles a chunk | Off by, mean | worst hundredth |
+  | --- | --- | --- | --- | --- |
+  | Farther than 4 km | 32 m, 4 m | 295 | 2.60 m | 18.7 m |
+  | | **16 m, 8 m** | 409 | 2.10 m | 9.9 m |
+  | | 16 m, 6 m | 548 | 1.70 m | 8.4 m |
+  | Up to 4 km | 16 m, 2 m | 1,120 | 1.05 m | 7.1 m |
+  | | **8 m, 4 m** | 1,394 | 0.99 m | 3.8 m |
+  | | 8 m, 2 m | 2,619 | 0.60 m | 2.8 m |
+
+- **Steep ground in the United States: 1 m heights** (`place/usgsFine.ts`), on top of the USGS's 10 m ones, which round a cliff off. The same agency's lidar
+  (3DEP, "Digital Elevation Model (DEM) 1 meter", public domain, credit as for the 10 m heights), found through its
+  [index](https://tnmaccess.nationalmap.gov/api/v1/products) by itself, for any place; only the pieces that are needed are read, into the shared build cache. They count from a slope of
+  19° on and wholly from 31°, worked out every second of arc and evened out between, and not where nobody measured: so no step shows where they
+  start or end. For a map's grids of 16 m and finer and
+  the photo's walls from z15 on (SIGHTS.md); the streamed ground, a sample every 60 m, stays by the 10 m ones. Covered: all of the Grand Canyon's
+  steep ground within 7 km of the middle; of Monument Valley's a third, as the lidar ends at the state line (37.0): the mesas in Utah, not the Mittens and Merrick Butte in Arizona.
+  The whole files of these two places, with their addresses and SHA-256, are on Frank's PC (`data/usgs-1m/`).
 
 - **Simplification.** RTIN (`core/rtin.ts`, the Martini method) leaves out as many samples
   as the tolerance allows. Each triangle's error is the worst of all the samples under it,
@@ -61,8 +79,8 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
 - **Option 2: pre-built meshes.** If meshing at load is too slow on phones, the importer
   could also write each chunk's mesh (vertices and triangles), so the browser only uploads
   it. The file grows by roughly the size of the mesh. A Web Worker is a cheaper first step.
-- **Better data where it exists.** USGS 3DEP 1 m lidar for US maps (shapes of runways,
-  ditches and dunes). Copernicus DEM GLO-30 (30 m, free, with attribution) for the rest of
+- **Better data where it exists.** USGS 3DEP 1 m lidar on level ground too (shapes of runways,
+  ditches and dunes; steep ground has it). Copernicus DEM GLO-30 (30 m, free, with attribution) for the rest of
   the world, sharper and newer than SRTM.
 - **Seams.** Neighbouring chunks are simplified separately, so their edge heights can
   differ by up to the coarser one's tolerance. Skirts hide this from the eye, but the
