@@ -106,6 +106,8 @@ coarse mesh with one small photo, drawn on High and Ultra. A flat place gets no 
   - the skyline's height as seen from the eye now, for 256 bearings, 8 a frame: from the top of the faded ground (9 to 11.5 km), at most
     0.05 (rise over distance) under the eye's level, up to 90 % of the skyline there. The skyline is evened out over 10°, and one that
     rises less than 0.03 fades as a whole, wholly under 0.006: so no small top stands alone over the haze;
+    one that rises less than 0.02 over the field (150 m over the origin's height, seen from there) fades as a whole too, wholly under 0.013: of a far, flat rim only
+    a hairline along its top would float in the sky (core `skylineClear`);
   - the height over the field, whatever the eye's, up to 0.03: from high up it looks over the low country the file leaves out;
   - the distance, from 11.5 to 18 km, and the last 5° at the ends of a stretch.
 - **The triangles face the other way** from Babylon's default (`sideOrientation`): without it only the slopes turned away are drawn, each

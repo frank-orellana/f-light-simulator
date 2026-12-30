@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as fc from 'fast-check';
 import {
-  decodeMountains, earthDrop, encodeMountains, fogSlope, inSectors, MOUNTAIN_COLUMNS, MOUNTAIN_FAR, MOUNTAIN_NEAR, MOUNTAIN_ROWS, mountainDistance, mountainMesh, mountainRidges, mountainSectors, ridgeSlope,
+  decodeMountains, earthDrop, encodeMountains, fogSlope, inSectors, MOUNTAIN_COLUMNS, MOUNTAIN_FAR, MOUNTAIN_NEAR, MOUNTAIN_ROWS, mountainDistance, mountainMesh, mountainRidges, mountainSectors, ridgeSlope, skylineClear,
 } from '../src/farMountains.ts';
 
 /** A skyline every half degree: 0.1 but for [from, to, angle] stretches. */
@@ -85,4 +85,11 @@ test('the skyline is as steep as its highest ridge along a bearing, from whereve
   close(0, 0, 10_000, 0, 3000 / 30_000);
   assert.equal(ridgeSlope(ridges, 0, 0, 0, Math.PI / 2), -1); // none there
   assert.equal(ridgeSlope(ridges, 0, 0, 0, Math.PI), -1);
+});
+
+test('a skyline low over the haze or over the field is not drawn at all, a high one wholly', () => {
+  assert.equal(skylineClear(0.005, 0.05), 0);
+  assert.equal(skylineClear(0.05, 0.012), 0, 'the North Rim, 300 m over the field at 25 km');
+  assert.ok(skylineClear(0.03, 0.017) > 0.5, "the mesas west of Monument Valley's rim");
+  assert.equal(skylineClear(0.05, 0.05), 1);
 });

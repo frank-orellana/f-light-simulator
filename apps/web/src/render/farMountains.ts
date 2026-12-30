@@ -4,7 +4,7 @@
 // they hide the ground beyond, and the cameras' far end stays where it is. Among themselves they
 // are drawn from far to near. They fade into the sky's colour with the distance, and from
 // the skyline down to where nearer ground, faded already, would cut its shape out of them: over the skyline's whole
-// height, so that no lower edge is seen, and altogether where only small tops would be left.
+// height, so that no lower edge is seen, and altogether where only small tops or a thin strip would be left.
 import { Constants } from '@babylonjs/core/Engines/constants';
 import { Material } from '@babylonjs/core/Materials/material';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
@@ -13,7 +13,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import { decodeMountains, fogSlope, inSectors, MOUNTAIN_EYE, mountainMesh, mountainRidges, ridgeSlope, type FarMountains } from '@f-light/core/farMountains';
+import { decodeMountains, fogSlope, inSectors, MOUNTAIN_EYE, mountainMesh, mountainRidges, ridgeSlope, skylineClear, type FarMountains } from '@f-light/core/farMountains';
 import type { FieldMap } from '@f-light/core/map';
 import { reportMissing } from '../platform/errors';
 import { placeFetch } from '../platform/placeFiles';
@@ -101,11 +101,6 @@ void main() {
   gl_FragColor = vec4(haze + over, there);
 }`;
 
-const smooth = (from: number, to: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
-  return t * t * (3 - 2 * t);
-};
-
 /** The mean of what is there (over -1) at the bearings to each side. */
 function evened(at: (n: number) => number): number {
   let sum = 0, count = 0;
@@ -121,8 +116,8 @@ export function createFarMountains(scene: Scene) {
   let mesh: Mesh | undefined, mountains: FarMountains | undefined, ridges: Float32Array | undefined, map: FieldMap | undefined, file: string | undefined, photo: Texture | undefined, next = 0;
   /** Which load is the last: one overtaken by another, of the same file too, comes to nothing. */
   let loads = 0;
-  /** How steeply the eye looks up at the faded ground, by bearing, and at the skyline. */
-  const slopes = new Float32Array(BEARINGS), tops = new Float32Array(BEARINGS);
+  /** How steeply the eye looks up at the faded ground, by bearing, and at the skyline; and the skyline's rise over the field. */
+  const slopes = new Float32Array(BEARINGS), tops = new Float32Array(BEARINGS), rises = new Float32Array(BEARINGS);
   /** For the shader: the slope the fade begins at, and one over how much of it there is, by bearing. */
   const fade = new Array<number>(BEARINGS * 2).fill(0);
 
@@ -154,7 +149,7 @@ export function createFarMountains(scene: Scene) {
   function setFade(b: number) {
     const top = evened((n) => tops[around(b + n)]), foot = Math.max(LOWEST, slopes[around(b - 1)], slopes[b], slopes[around(b + 1)]), rise = top - foot;
     fade[b * 2] = foot;
-    fade[b * 2 + 1] = rise > 0 ? smooth(0.006, 0.03, rise) / (rise * WHOLE) : 0;
+    fade[b * 2 + 1] = rise > 0 ? skylineClear(rise, evened((n) => rises[around(b + n)])) / (rise * WHOLE) : 0;
   }
 
   function clear() {
@@ -219,7 +214,8 @@ export function createFarMountains(scene: Scene) {
           const ease = slopes[b] === -1 ? 1 : 0.3; // no jumps in flight
           slopes[b] += (fogSlope(groundAt, eyeAt, bearing) - slopes[b]) * ease;
           tops[b] += (ridgeSlope(ridges, eye.x, eye.y, eye.z, bearing) - tops[b]) * ease;
-        } else tops[b] = -1;
+          rises[b] += (ridgeSlope(ridges, eye.x, MOUNTAIN_EYE, eye.z, bearing) - rises[b]) * ease;
+        } else tops[b] = rises[b] = -1;
         setFade(around(b - EVEN));
       }
     },

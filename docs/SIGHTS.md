@@ -206,7 +206,7 @@ scenes `canyonRim`, `canyonFromAir`, `canyonRiver` and `canyonFlight` of `pnpm b
   all the depth, as it did at Yaki and Mather Point (compared from the behind-the-plane camera and the pilot's eye). Other starts: Boat Beach on the river, Plateau Point 390 m above it, and
   in the air over the rim for full-size airplanes (no runway).
 - **The origin's height is 2,400 m,** not the ground's at the origin (about 1,000): the distant mountains are looked for, and fade, from the origin's height, so
-  from down there the North Rim hung in the air as an upside-down strip (TERRAIN.md, "Distant mountains"). At 2,218 m, the rim's, a hairline was left. The game's height readout still starts at 0.
+  from down there the North Rim hung in the air as an upside-down strip (TERRAIN.md, "Distant mountains"). Built with 2,218 m, the rim's, it is too low over it and is not drawn. The game's height readout still starts at 0.
 - **Heights** (US 10 m grid), ours against published ones; no false pits:
 
   | Place | Ours | Published |

@@ -188,6 +188,18 @@ export function ridgeSlope(ridges: Float32Array, x: number, y: number, z: number
   return most;
 }
 
+const smooth = (from: number, to: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * How clear the mountains are as a whole at a bearing, 0..1, by their skyline's rise over distance: over the fogged ground
+ * as seen from the eye, and over MOUNTAIN_EYE. Low over the first, only small tops would stand over the haze; low over
+ * the second, from which up they are drawn, only a thin strip along the top would float in the sky (a far, flat rim).
+ */
+export const skylineClear = (overFog: number, overField: number) => smooth(0.006, 0.03, overFog) * smooth(0.013, 0.02, overField);
+
 /** Whether a bearing (degrees) is in one of the sectors, or this near to it. */
 export const inSectors = (sectors: readonly MountainSector[], bearing: number, near = 0) =>
   sectors.some(({ start, width }) => ((bearing - start + near) % 360 + 360) % 360 <= width + near * 2);
