@@ -7,19 +7,22 @@ import { isWater } from './treeClearings.ts';
 
 /** Fills a tile's shape (rings with y down from the north, extent units a side; holes too) into wet, rows from the south. */
 export function fillWater(wet: Uint8Array, side: number, rings: readonly (readonly (readonly [number, number])[])[], extent: number) {
-  const scale = side / extent, crossings: number[] = [];
-  for (let j = 0; j < side; j++) {
-    const y = (j + 0.5) / scale, row = (side - 1 - j) * side;
-    crossings.length = 0;
-    for (const ring of rings) for (let a = 0, b = ring.length - 1; a < ring.length; b = a++) {
-      const [x0, y0] = ring[b], [x1, y1] = ring[a];
-      if ((y0 > y) !== (y1 > y)) crossings.push((x0 + (y - y0) * (x1 - x0) / (y1 - y0)) * scale);
+  // Each edge on the rows it crosses, not each row over all edges: a town's houses are one shape of thousands.
+  const scale = side / extent, rows: number[][] = [];
+  for (const ring of rings) for (let a = 0, b = ring.length - 1; a < ring.length; b = a++) {
+    const [x0, y0] = ring[b], [x1, y1] = ring[a], last = Math.min(side - 1, Math.ceil(Math.max(y0, y1) * scale));
+    for (let j = Math.max(0, Math.floor(Math.min(y0, y1) * scale) - 1); j <= last; j++) {
+      const y = (j + 0.5) / scale;
+      if ((y0 > y) !== (y1 > y)) (rows[j] ??= []).push((x0 + (y - y0) * (x1 - x0) / (y1 - y0)) * scale);
     }
+  }
+  rows.forEach((crossings, j) => {
+    const row = (side - 1 - j) * side;
     crossings.sort((a, b) => a - b);
     for (let k = 0; k + 1 < crossings.length; k += 2) {
       wet.fill(1, row + Math.min(side, Math.max(0, Math.ceil(crossings[k] - 0.5))), row + Math.max(0, Math.min(side, Math.ceil(crossings[k + 1] - 0.5))));
     }
-  }
+  });
 }
 
 /** A tile's water; none where the map has no tile. */
