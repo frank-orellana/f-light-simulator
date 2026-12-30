@@ -47,7 +47,7 @@ const resetName = () => (props.training ? t.inGame.restartLesson : props.race ? 
 </script>
 
 <template>
-  <nav class="qb" :aria-label="t.inGame.menu">
+  <nav class="qb" data-covers :aria-label="t.inGame.menu">
     <div class="menu-at">
       <button :aria-label="t.inGame.menu" :class="{ beckon: pauseNote }" @click="emit('menu')">
         <span class="ic" aria-hidden="true">☰</span><span class="lbl">{{ t.inGame.menu }}</span>

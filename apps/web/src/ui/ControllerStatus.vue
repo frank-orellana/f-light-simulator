@@ -16,7 +16,7 @@ const label = computed(() => {
 </script>
 
 <template>
-  <button :class="['pad', state]" :title="label" :aria-label="label" @click="emit('open')">
+  <button :class="['pad', state]" data-covers :title="label" :aria-label="label" @click="emit('open')">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path
         d="M7 7h10a5 5 0 0 1 4.9 6l-.8 4a2.5 2.5 0 0 1-4.3 1.2L14.5 16h-5l-2.3 2.2A2.5 2.5 0 0 1 2.9 17l-.8-4A5 5 0 0 1 7 7Z"

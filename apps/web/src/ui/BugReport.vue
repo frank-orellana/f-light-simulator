@@ -158,7 +158,7 @@ const resultText = { sending: () => t.bug.onItsWay, sent: () => t.bug.sent, kept
 
 <template>
   <div class="bug" data-bug-ui>
-    <button v-if="!bugOpen" class="tab" :class="{ seen: bugSeen }" :aria-label="t.bug.report" :title="t.bug.tip" @click="openBugReport()">
+    <button v-if="!bugOpen" class="tab" data-covers :class="{ seen: bugSeen }" :aria-label="t.bug.report" :title="t.bug.tip" @click="openBugReport()">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9a4 4 0 0 1 8 0M7 10h10v5a5 5 0 0 1-10 0zM12 10v10M7 13H3M17 13h4M7.5 17L4 20M16.5 17L20 20M7 10L4 7M17 10L20 7" /></svg>
     </button>
     <aside v-if="bugAlert && !bugOpen" class="alert" role="alert">

@@ -33,6 +33,7 @@ const banner = computed(() => (props.asking ? '' : props.snapshot.phase === 'fai
     v-if="snapshot.phase !== 'lesson_complete'"
     ref="card"
     class="training-hud"
+    data-covers
     :class="[snapshot.phase, { minimal, 'under-note': underNote }]"
     :data-step="snapshot.stepId"
     role="status"

@@ -11,7 +11,7 @@ const open = ref(false);
 </script>
 
 <template>
-  <div class="bell">
+  <div class="bell" data-covers>
     <button class="ring" :aria-expanded="open" :aria-label="t.goggles.bell" :title="t.goggles.bell" @click="open = !open">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21.5h4M12 5V3" /></svg>
     </button>

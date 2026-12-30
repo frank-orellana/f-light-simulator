@@ -69,7 +69,7 @@ function toggle() {
 </script>
 
 <template>
-  <section class="replay" :aria-label="t.recording.replay">
+  <section class="replay" data-covers :aria-label="t.recording.replay">
     <button class="play" :aria-label="playing ? t.recording.pause : t.recording.play" @click="toggle">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="playing ? 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z' : 'M8 5l11 7-11 7z'" /></svg>
     </button>

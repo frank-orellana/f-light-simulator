@@ -1466,7 +1466,7 @@ onErrorCaptured((_err, instance) => {
   />
 
   <button
-    v-if="flying && !previewSlug && !inVr && !settingsOpen && !editingLayout && (cardPad || onComputer) && buttonsShown" class="controls-help"
+    v-if="flying && !previewSlug && !inVr && !settingsOpen && !editingLayout && (cardPad || onComputer) && buttonsShown" class="controls-help" data-covers
     :class="{ beside: !!pad && controllerActive }" :title="t.controlsCard.open" :aria-label="t.controlsCard.open" @click="controlsOpen = true"
   >?</button>
   <ControlsCard

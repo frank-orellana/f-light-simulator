@@ -1,46 +1,64 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { t } from '../../i18n';
 import { status } from '../live';
+import { placeArrow, type Box } from './arrowPlace';
 
 defineOptions({ live: true }); // follows every frame, as it should (dev/renderGuard.ts)
 
 /**
- * A compass arrow at the screen's edge to the start (hidden within 30 m of it) or, in a race, to
- * the next gate, while that is out of sight (status.home*, from the renderer). In sight, the 3D
- * view marks it: free flight's start with a pillar of light (render/lightPillar.ts), a gate with
- * its neon arrow; a race has no start marker.
+ * A compass arrow at the screen's edge to the start or, in a race, to the next gate (status.home*,
+ * from the renderer). What lies over the view there (marked data-covers: buttons, boxes, sticks)
+ * it keeps clear of. Not drawn where the 3D view marks the place plainly: free flight's start
+ * within SEEN and in sight (its pillar of light, render/lightPillar.ts, fades with distance) or
+ * within NEAR; a gate in sight (its neon arrow). A race has no start marker.
  */
 const props = defineProps<{ race?: boolean; missed?: boolean }>();
-const EDGE = 0.9; // how far out the arrow sits, as a share of the half screen
 const NEAR = 30; // m: on the start (free flight only)
+const SEEN = 400; // m: farther off, the start's pillar of light is too thin and faint to find
+const COVERS_MS = 500; // how often to look where the covers are: they seldom move
+
+const area = ref<HTMLElement>();
+const room = shallowRef({ width: 0, height: 0, covers: [] as Box[] });
+function measure() {
+  const el = area.value!, box = el.getBoundingClientRect();
+  const k = el.offsetWidth / box.width || 1; // the goggles draw the page scaled
+  const covers = [...document.querySelectorAll('[data-covers]')].map((c) => c.getBoundingClientRect()).filter((r) => r.width)
+    .map((r) => ({ left: (r.left - box.left) * k, top: (r.top - box.top) * k, right: (r.right - box.left) * k, bottom: (r.bottom - box.top) * k }));
+  room.value = { width: el.offsetWidth, height: el.offsetHeight, covers };
+}
+let timer = 0;
+onMounted(() => {
+  measure();
+  timer = window.setInterval(measure, COVERS_MS);
+});
+onBeforeUnmount(() => clearInterval(timer));
+
 const at = computed(() => {
   const { homeX, homeY, homeAhead, homeBearing, homeDistance } = status;
-  if (!props.race && homeDistance < NEAR) return undefined;
-  if (homeAhead && Math.abs(homeX) <= 1 && Math.abs(homeY) <= 1) return undefined;
-  let x = Math.sin(homeBearing), y = Math.cos(homeBearing);
-  const s = EDGE / Math.max(Math.abs(x), Math.abs(y));
-  x *= s;
-  y *= s;
-  // On screen, x runs right and y down; a unit of x is wider than one of y on a wide screen.
-  const angle = Math.atan2(-y * window.innerHeight, x * window.innerWidth) * 180 / Math.PI;
-  return { x, y, angle };
+  const { width, height, covers } = room.value;
+  if (!width || (!props.race && homeDistance < NEAR)) return undefined;
+  if (homeAhead && Math.abs(homeX) <= 1 && Math.abs(homeY) <= 1 && (props.race || homeDistance < SEEN)) return undefined;
+  return placeArrow(homeBearing, width, height, covers, (props.race ? 22 : 18) / 2 + 2);
 });
 </script>
 
 <template>
-  <div
-    v-if="at" class="home" :class="{ race, missed }" role="img"
-    :aria-label="race ? t.race.nextGate : t.osd.items.homeArrow"
-    :style="{ left: `${50 + at.x * 50}%`, top: `${50 - at.y * 50}%`, transform: `translate(-50%, -50%) rotate(${at.angle}deg)` }"
-  >
-    <svg viewBox="0 0 24 24" :width="race ? 22 : 18" :height="race ? 22 : 18" aria-hidden="true">
-      <path d="M5 4l15 8-15 8z" />
-    </svg>
+  <div ref="area" class="area">
+    <div
+      v-if="at" class="home" :class="{ race, missed }" role="img"
+      :aria-label="race ? t.race.nextGate : t.osd.items.homeArrow"
+      :style="{ left: `${at.x}px`, top: `${at.y}px`, transform: `translate(-50%, -50%) rotate(${at.angle}deg)` }"
+    >
+      <svg viewBox="0 0 24 24" :width="race ? 22 : 18" :height="race ? 22 : 18" aria-hidden="true">
+        <path d="M5 4l15 8-15 8z" />
+      </svg>
+    </div>
   </div>
 </template>
 
 <style scoped>
+.area { position: absolute; inset: 0; pointer-events: none; }
 .home { position: absolute; pointer-events: none; line-height: 0; }
 /* Small and see-through: a hint at the edge, not something to look at. */
 .home { opacity: 0.55; }

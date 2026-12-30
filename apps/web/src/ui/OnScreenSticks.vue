@@ -42,8 +42,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="el" class="sticks">
-    <VirtualStick :axes="axes[0]" :touchable="touchable" :hints="hints" :speed-state="speedState" :steer-cue="steerCue" :keyed="keyed" @move="(x, y) => emit('move', 'left', x, y)" />
-    <VirtualStick :axes="axes[1]" :touchable="touchable" :hints="hints" :speed-state="speedState" :steer-cue="steerCue" :keyed="keyed" @move="(x, y) => emit('move', 'right', x, y)" />
+    <VirtualStick data-covers :axes="axes[0]" :touchable="touchable" :hints="hints" :speed-state="speedState" :steer-cue="steerCue" :keyed="keyed" @move="(x, y) => emit('move', 'left', x, y)" />
+    <VirtualStick data-covers :axes="axes[1]" :touchable="touchable" :hints="hints" :speed-state="speedState" :steer-cue="steerCue" :keyed="keyed" @move="(x, y) => emit('move', 'right', x, y)" />
   </div>
 </template>
 

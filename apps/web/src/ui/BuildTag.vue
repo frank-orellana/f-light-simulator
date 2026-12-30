@@ -20,7 +20,7 @@ const build = mode === 'bench' ? '' : buildLabel(version);
 </script>
 
 <template>
-  <div v-if="tag" class="build-tag" :title="version" aria-hidden="true">{{ tag }}<template v-if="build"><br>{{ build }}</template></div>
+  <div v-if="tag" class="build-tag" data-covers :title="version" aria-hidden="true">{{ tag }}<template v-if="build"><br>{{ build }}</template></div>
 </template>
 
 <style scoped>

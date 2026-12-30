@@ -177,14 +177,14 @@ function drop() {
     <template v-for="item in PLACED_OSD_ITEMS" :key="item">
       <div
         v-if="shown(item)" class="item" :class="[item, { selected: editing && selected === item }]"
-        :style="itemStyle(item)"
+        :style="itemStyle(item)" :data-covers="item === 'droneOsd' ? undefined : ''"
         @pointerdown="pick(item, $event)" @pointermove="drag" @pointerup="drop" @pointercancel="drop"
       >
         <Live><component :is="ELEMENTS[item]" :osd="osd" v-bind="extra(item)" /></Live>
       </div>
     </template>
     <!-- No room in the flight data (a phone), or it is hidden (a lesson, the player's choice): the flaps' buttons on their own. -->
-    <div v-if="flapsLever && !editing && (compact || !shown('flightData'))" class="item flightData" :style="flapsStyle">
+    <div v-if="flapsLever && !editing && (compact || !shown('flightData'))" class="item flightData" :style="flapsStyle" data-covers>
       <FlapsLever @step="emit('flaps', $event)" />
     </div>
     <div v-if="status.crashed && !editing && !hideCrash" class="crash" role="alert">

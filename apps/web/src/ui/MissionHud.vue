@@ -62,7 +62,7 @@ const heldShare = computed(() => (props.snapshot.held ? Math.min(1, props.snapsh
 </script>
 
 <template>
-  <div v-if="snapshot.phase === 'flying'" ref="card" class="mission-top">
+  <div v-if="snapshot.phase === 'flying'" ref="card" class="mission-top" data-covers>
     <aside class="mission-hud" role="status" aria-live="polite">
       <div class="top">
         <span class="title">{{ title }}</span>
