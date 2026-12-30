@@ -3,8 +3,9 @@
 
 /** About how long a run takes on GitHub, in seconds, with another beside it. A wrong one makes a part longer; it leaves nothing out. */
 const SECONDS: Record<string, number> = {
-  'screen menu again in VR': 190, 'screen lost context': 130, 'screen menu again': 120, 'screen controller setup': 60,
-  'screen guided calibration': 60, 'screen settings': 50, 'screen bug report': 35,
+  'screen menu again in VR': 210, 'screen lost context': 100, 'screen menu again': 85, 'tool model editor': 85,
+  'screen guided calibration': 60, 'screen VR question': 40, 'screen second thumb': 40, 'screen settings': 40,
+  'screen bug report': 35, 'screen controller setup': 35, 'screen power inputs': 35, 'tool track builder': 35, 'screen flight recording': 30,
 };
 const OTHER = 20;
 /** What the first part's machine does besides (check.yml: the build and the smoke test), as long as this many seconds of runs. */
