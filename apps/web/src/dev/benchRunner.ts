@@ -205,7 +205,7 @@ export function startRunner() {
   function runOne(run: Run, index: number) {
     const query = new URLSearchParams({ bench: 'run', preset: run.preset });
     if (run.screen === 'full') query.set('layers', '1');
-    for (const key of ['scenes', 'aircraft', 'season', 'map', 'tree_set', 'tree_near']) if (params.get(key)) query.set(key, params.get(key)!);
+    for (const key of ['scenes', 'aircraft', 'season', 'map', 'antialias', 'steady', 'tree_set', 'tree_near']) if (params.get(key)) query.set(key, params.get(key)!);
     const where = `${index + 1}/${runs.length} ${t.graphics.presets[run.preset as keyof typeof t.graphics.presets]}`;
     return runFrame(`${location.pathname}?${query}`, where, status, run.screen === 'full');
   }

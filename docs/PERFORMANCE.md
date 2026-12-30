@@ -688,7 +688,7 @@ leaves cut out at half their alpha. Depth precision hardly matters.
 
 **What is done** (`render/softEdges.ts`): both go into the picture's antialiasing (alpha to coverage). About 25-40 %
 fewer pixels jump between frames. The player's choice, "Steady distant trees" (`steadyTrees`): in VR only unless
-changed; `?bench=manual&steady=always` (or `off`, `vr`) measures it. Free on the Quest in VR; kPad Medium 1-2 fps,
+changed; `?bench=manual&steady=always` (or `off`, `vr`) measures it, and `&antialias=on` or `off` antialiasing alone. Free on the Quest in VR; kPad Medium 1-2 fps,
 S21 High woods about 2.
 
 **If it is needed elsewhere**: `softEdges()` says in which pictures. Only an antialiased one: with a single sample a
