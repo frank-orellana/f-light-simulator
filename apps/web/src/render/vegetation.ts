@@ -180,7 +180,9 @@ export interface TreeImpostors {
 async function treesInfo(folder: string): Promise<TreesInfo> {
   const file = `${folder}/trees.json`, answer = await fetch(file);
   if (!answer.ok) throw new Error(`no trees: ${file} is missing (docs/TREES.md, "Tree sets")`);
-  return answer.json() as Promise<TreesInfo>;
+  const info = await answer.json() as TreesInfo;
+  if (!info.species) throw new Error(`no trees: ${file} does not say which kinds each species is; build the set again with pnpm tree-set`);
+  return info;
 }
 const forestIn = ({ kinds, heights, species }: TreesInfo) => forestOf(kinds, heights, species);
 
