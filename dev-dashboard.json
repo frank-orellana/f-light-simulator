@@ -346,9 +346,13 @@
         {
           "name": "--full",
           "description": "Checks every project, and also runs the full production web build, brand check, Playwright smoke test, `pnpm playthrough screen tool` and `pnpm renders` (GitHub PR checks run all but the last)."
+        },
+        {
+          "name": "--browser",
+          "description": "Only what --full adds: the web build, brand check, smoke test, screens, tools and renders. GitHub runs it beside lint, types and tests."
         }
       ],
-      "examples": ["", "--full"]
+      "examples": ["", "--full", "--browser"]
     },
     "load": {
       "summary": "What slows the computer now: processor, memory, and the programs using them most, with the copy of the repo each belongs to.",
