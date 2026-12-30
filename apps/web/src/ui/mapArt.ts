@@ -1,5 +1,5 @@
-// Each map's picture in the start menu: a simple drawing of its skyline, ground and runways
-// on a 160 x 90 view box, until there are real images of each field.
+// A map's picture in the start menu where none was taken of it (MapPicture.vue), as of the airports without a
+// map of ours: a simple drawing of its skyline, ground and runways on a 160 x 90 view box.
 import type { MapId } from '@f-light/core/maps';
 
 export interface MapArt { far: string; farColour: string; near: string; nearColour: string; feature: string; featureColour: string }
