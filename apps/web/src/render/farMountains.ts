@@ -13,7 +13,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import { decodeMountains, fogSlope, inSectors, MOUNTAIN_EYE, mountainMesh, mountainRidges, ridgeSlope, skylineClear, type FarMountains } from '@f-light/core/farMountains';
+import { decodeMountains, fogSlope, inSectors, MOUNTAIN_EYE, mountainMesh, mountainRidges, ridgeSlopes, skylineClear, type FarMountains } from '@f-light/core/farMountains';
 import type { FieldMap } from '@f-light/core/map';
 import { reportMissing } from '../platform/errors';
 import { placeFetch } from '../platform/placeFiles';
@@ -141,7 +141,7 @@ export function createFarMountains(scene: Scene) {
   });
 
   // Made once, not each frame: garbage makes a phone stutter.
-  const eyeAt: [number, number, number] = [0, 0, 0];
+  const eyeAt: [number, number, number] = [0, 0, 0], seen: [number, number] = [0, 0];
   const groundAt = (x: number, z: number) => map?.world?.heightAt(x, z);
   const around = (b: number) => (b + BEARINGS) % BEARINGS;
 
@@ -213,8 +213,9 @@ export function createFarMountains(scene: Scene) {
         if (inSectors(mountains.sectors, b * step, 5)) {
           const ease = slopes[b] === -1 ? 1 : 0.3; // no jumps in flight
           slopes[b] += (fogSlope(groundAt, eyeAt, bearing) - slopes[b]) * ease;
-          tops[b] += (ridgeSlope(ridges, eye.x, eye.y, eye.z, bearing) - tops[b]) * ease;
-          rises[b] += (ridgeSlope(ridges, eye.x, MOUNTAIN_EYE, eye.z, bearing) - rises[b]) * ease;
+          ridgeSlopes(ridges, eye.x, eye.z, bearing, eye.y, MOUNTAIN_EYE, seen);
+          tops[b] += (seen[0] - tops[b]) * ease;
+          rises[b] += (seen[1] - rises[b]) * ease;
         } else tops[b] = rises[b] = -1;
         setFade(around(b - EVEN));
       }
