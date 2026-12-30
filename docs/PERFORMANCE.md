@@ -686,12 +686,12 @@ the impostors start, at the distance on the left. **Medium has 300 m** in a tree
 
 ### Impostors sooner on High
 
-2026-12-30, `game-models`, two runs each. High has 600 m; the shadows kept today's distance in the trial, as the billboards cast them. Pavilion: ms a
+2026-12-30, `game-models`, two runs each. High had 600 m (400 since: "High's trees and FXAA"); the shadows kept today's distance in the trial, as the billboards cast them. Pavilion: ms a
 frame for the trees alone (60 frames a second throughout, but for one run at 300 m: 53 over the woods). S21 Ultra, in the app: frames a second.
 
 | High | Pavilion, woods | in the woods | chase, 40 m up | from high | S21, woods | in the woods | chase | from high |
 |---|---|---|---|---|---|---|---|---|
-| 600 m (now) | 8.3 | 6.8 | 3.4 | 6.9 | 66 | 91 | 81 | 48 |
+| 600 m (before) | 8.3 | 6.8 | 3.4 | 6.9 | 66 | 91 | 81 | 48 |
 | 400 m | 8.8 | 6.7 | 3.7 | 6.1 | 66 | 93 | 76 | 53 |
 | 300 m | 8.3 | 6.7 | 3.4 | 5.8 | 64 | 93 | 77 | 54 |
 
@@ -700,9 +700,33 @@ frame for the trees alone (60 frames a second throughout, but for one run at 300
 - Pictures against 600 m, share of pixels that change clearly: 3.0 % from high (the same at 400 and 300 m), 0.4 % in chase, under 0.2 % in the woods
   and by the houses. Over the woods 1.8 to 2.0 %, but two identical runs differ by 1.5 % there. From high the nearest woods turn from light models into impostors.
 
+### High's trees and FXAA
+
+2026-12-30, `game-models`, three runs each in turn: High as it was (MSAA, 128 near trees, billboards to 600 m), and with 256 near trees and
+billboards to 400 m, with either antialiasing. Frames a second; for the Pavilion (60 at most) also ms of work a frame.
+
+| | | Woods | In the woods | Chase, 40 m up | From high | Houses |
+|---|---|---|---|---|---|---|
+| Pavilion | before | 60, 20.0 ms | 60, 15.8 ms | 59, 12.9 ms | 60, 18.2 ms | 60, 9.9 ms |
+| | new trees, MSAA | 59, 21.2 ms | 60, 16.7 ms | 59, 13.3 ms | 59, 16.6 ms | 60, 9.6 ms |
+| | new trees, FXAA (**now**) | 59, 13.7 ms | 60, 11.2 ms | 59, 11.2 ms | 60, 13.7 ms | 60, 8.0 ms |
+| S21 Ultra (app) | before | 64 | 91 | 71 | 47 | 111 |
+| | new trees, MSAA (**now**) | 65 | 84 | 69 | 50 | 112 |
+| | new trees, FXAA | 59 | 71 | 66 | 50 | 95 |
+
+- **High has the new trees since then** (`NEAREST`, `NEAREST_BILLBOARDS`), Frank's choice by eye on the S25 Ultra: they cost the S21 at most 7 frames
+  a second. **FXAA on computers only**: phones and tablets keep MSAA (`onPhone` in `packages/core/src/settings.ts`), as FXAA costs the S21 up to
+  16 more. Ultra has 256 near trees as well, not measured.
+- The S21 warmed from 27 to 40 °C: its third runs were up to 40 frames a second slower than its first, the variants being taken in turn.
+- Shadows reach as far as before: the billboards that cast them still go to 600 m.
+- Pictures (1920 x 1080) against before, share of pixels that change clearly: 4.7 % from high, 2.4 % over the woods (two identical runs: 1.3 %), 1.0 %
+  in chase, 0.4 % by the houses, 0.1 % in the woods. From high it is the better picture: no trees dissolve in dots near the camera any more.
+
 ### Antialiasing over the woods
 
-2026-12-30, two runs each, only the canvas's antialiasing (4 samples a pixel) switched (`&antialias=on` or `off`). Frames a second (60 is the cap),
+**The presets** (Frank, 2026-12-30): Low off, Medium and High FXAA, Ultra MSAA (4 samples a pixel); phones and tablets have MSAA in place of FXAA.
+
+2026-12-30, two runs each, only the canvas's antialiasing (4 samples a pixel) switched (`&antialias=msaa`, `fxaa` or `off`). Frames a second (60 is the cap),
 and in brackets ms a frame for the trees alone.
 
 | | Woods, on | off | In the woods, on | off | Chase, 40 m up, on | off | From high, on | off |
@@ -724,10 +748,10 @@ ms of work a frame, all of it, and frames a second in brackets.
 
 | | | Woods | In the woods | Chase, 40 m up | From high |
 |---|---|---|---|---|---|
-| Satellite, Medium | 4 samples (now) | 40.5 (26) | 41.1 (26) | 15.5 (52) | 16.6 (60) |
+| Satellite, Medium | 4 samples (before) | 40.5 (26) | 41.1 (26) | 15.5 (52) | 16.6 (60) |
 | | FXAA | 19.7 (60) | 19.6 (60) | 14.3 (60) | 15.1 (60) |
 | | none | 17.9 (60) | 17.6 (60) | 14.2 (60) | 14.6 (60) |
-| Pavilion, High | 4 samples (now) | 20.5 (60) | 16.2 (60) | 14.0 (60) | 18.3 (60) |
+| Pavilion, High | 4 samples (before) | 20.5 (60) | 16.2 (60) | 14.0 (60) | 18.3 (60) |
 | | FXAA | 13.3 (60) | 10.8 (60) | 10.9 (60) | 14.0 (60) |
 | | none | 12.2 (59) | 10.9 (59) | 10.2 (60) | 14.4 (59) |
 | kPad, Medium | 4 samples (now) | 42.2 (46) | 42.5 (49) | 30.7 (57) | 31.6 (60) |
@@ -751,7 +775,7 @@ leaves cut out at half their alpha. Depth precision hardly matters.
 
 **What is done** (`render/softEdges.ts`): both go into the picture's antialiasing (alpha to coverage). About 25-40 %
 fewer pixels jump between frames. The player's choice, "Steady distant trees" (`steadyTrees`): in VR only unless
-changed; `?bench=manual&steady=always` (or `off`, `vr`) measures it, and `&antialias=on` or `off` antialiasing alone. Free on the Quest in VR; kPad Medium 1-2 fps,
+changed; `?bench=manual&steady=always` (or `off`, `vr`) measures it, and `&antialias=msaa`, `fxaa` or `off` antialiasing alone. Free on the Quest in VR; kPad Medium 1-2 fps,
 S21 High woods about 2.
 
 **If it is needed elsewhere**: `softEdges()` says in which pictures. Only an antialiased one: with a single sample a

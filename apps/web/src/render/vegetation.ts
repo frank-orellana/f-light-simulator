@@ -807,9 +807,9 @@ const LEVELS: Record<SceneryDetail, { near: number; billboards: number; quads: n
   ultra: { near: 300, billboards: 1200, quads: 6, core: true, fine: true },
 };
 /** How many of the nearest trees are models, in a set that has them (nearestTrees.ts). */
-const NEAREST: Record<SceneryDetail, number> = { low: 32, medium: 64, high: 128, ultra: 128 };
-/** Where the billboards end in such a set, m: sooner on Medium, where impostors cost less and look the same (docs/PERFORMANCE.md, "Impostors sooner"). */
-const NEAREST_BILLBOARDS: Record<SceneryDetail, number> = { low: 200, medium: 300, high: 600, ultra: 1200 };
+const NEAREST: Record<SceneryDetail, number> = { low: 32, medium: 64, high: 256, ultra: 256 };
+/** Where the billboards end in such a set, m: sooner on Medium and High, where impostors cost less and look the same (docs/PERFORMANCE.md, "Impostors sooner"). */
+const NEAREST_BILLBOARDS: Record<SceneryDetail, number> = { low: 200, medium: 300, high: 400, ultra: 1200 };
 /** Past this from the camera or the aircraft no tree is a model, m; nor where the billboards give way to impostors, which it does not hide. */
 const NEAREST_REACH = 500;
 /** A set to compare (dev/treeSet.ts) has models for the nearest few only, and a roof, with which 3 billboards look like 6. */
@@ -1119,7 +1119,8 @@ function planter(
     { sources: meshes.billboards.map(() => [meshes.merged]), end: end1, side: SIDES[1] },
     { sources: meshes.billboards.map(() => [meshes.impostor]), end: reach, side: SIDES[2] },
   ];
-  const casters = meshes.billboards.map((b) => tiled(b, end1, SIDES[1], copies, 'tint'));
+  // As far as ever, also where impostors, which cast none, take over sooner.
+  const casters = meshes.billboards.map((b) => tiled(b, LEVELS[scenery].billboards, SIDES[1], copies, 'tint'));
   // Never drawn, only copied.
   for (const mesh of meshes.billboards) scene.removeMesh(mesh);
   const disposeCasters = () => { for (const mesh of meshes.billboards) mesh.dispose(false, true); };

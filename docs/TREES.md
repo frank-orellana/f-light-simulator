@@ -172,7 +172,7 @@ back to the nearest there is, of two as near the lighter (`levelFor`, core `leve
 A library model keeps its own levels (MODELS.md, "Levels of detail"), but for one no lighter than a better one; a `.glb` has only `high`. The pictures are
 of the best level.
 
-**In the game** (`render/nearestTrees.ts`): 32 trees are models on Low, 64 on Medium, 128 on High and Ultra (Frank, 2026-12-30; what that costs on slow devices: PERFORMANCE.md, "What the near trees cost"). By count, so a wood costs what
+**In the game** (`render/nearestTrees.ts`): 32 trees are models on Low, 64 on Medium, 256 on High and Ultra (Frank, 2026-12-30; what that costs on slow devices: PERFORMANCE.md, "What the near trees cost"). By count, so a wood costs what
 a field does, and never past 500 m or close to where billboards become impostors (170 m on Low, 255 m on Medium). Which ones, from
 the cockpit and the chase view: "Where the models go", below. In VR, from the ground and with the free camera: the nearest to the
 camera. In every view those in the picture come first: a tree
@@ -227,7 +227,7 @@ trees were left out. The chase view has no such check, and WebGL 1 cannot have i
 
 | | At most | Why |
 |---|---:|---|
-| Triangles | 4,500 | 128 of them (High and Ultra) are about 576,000 |
+| Triangles | 4,500 | 256 of them (High and Ultra) are about 1,150,000 |
 | Materials | 2 | One for wood and one for leaves: a draw each per kind |
 | Layers of leaves | 14 | Leaf cards over one another, seen from the side: what fills the screen with pixels |
 | Pictures in a file | 4, of 512 px | Memory |
