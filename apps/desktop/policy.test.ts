@@ -11,12 +11,13 @@ test('the build\'s API and places origins, without paths; relative addresses add
   assert.deepEqual(policy.originsOf(['https://a.test/x', 'https://a.test/y', 'ftp://b.test', 'javascript:alert(1)']), ['https://a.test']);
 });
 
-test('the content security policy lets the page connect to its own origin and those origins only', () => {
+test('the content security policy lets the page connect to and show pictures from its own origin and those origins only', () => {
   const plain = policy.contentSecurityPolicy();
   assert.match(plain, /connect-src 'self' blob: data:;/);
   assert.match(plain, /default-src 'self'/);
   assert.match(plain, /object-src 'none'; base-uri 'none'$/);
   assert.match(policy.contentSecurityPolicy(['https://api.example.com/v1']), /connect-src 'self' blob: data: https:\/\/api\.example\.com;/);
+  assert.match(policy.contentSecurityPolicy(['https://maps.example.com/v1']), /img-src 'self' blob: data: https:\/\/maps\.example\.com;/);
 });
 
 test('origins.json: its connect list, or nothing when missing or broken', () => {
