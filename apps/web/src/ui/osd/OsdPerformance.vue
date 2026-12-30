@@ -52,6 +52,6 @@ dt { color: #bcd; }
 dd { margin: 0; text-align: right; font-weight: 600; }
 .fps { color: inherit; font-weight: 600; }
 /* A tap selects the whole position, to copy it. */
-.where { grid-column: 1 / -1; text-align: left; white-space: pre; pointer-events: auto; user-select: all; }
+.where { grid-column: 1 / -1; text-align: left; font-size: 0.75em; white-space: pre; pointer-events: auto; user-select: all; }
 small, .unit { color: #bcd; font-weight: 400; font-size: smaller; text-align: left; }
 </style>

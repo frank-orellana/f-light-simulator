@@ -48,6 +48,8 @@ const props = defineProps<{
   flapsLever?: boolean;
   /** What flips a drone over (turtle mode), by its name: a key, a controller's button. */
   turtleInputs?: string[];
+  /** How far from the right edge the help button and the controller's reach along the top, px. */
+  cornerTaken?: number;
 }>();
 const emit = defineEmits<{
   move: [orientation: Orientation, item: PlacedOsdItem, placement: OsdPlacement];
@@ -120,7 +122,9 @@ function itemStyle(item: PlacedOsdItem) {
   const style = placementStyle(placement(item), scaleOf(item));
   const lifted = item === 'race' && orientation.value === 'landscape' && !osdLayoutOf(props.osd, category.value).places.landscape.race
     && dragged.value?.target !== 'race';
-  return { ...style, ...(lifted && (low.value ? lowRace(besideRace(), scaleOf(item)) : RACE_LIFT)), ...(item === 'droneOsd' && underCard()), '--osd-bg': `rgba(0, 0, 0, ${osdOpacity(props.osd, item)})` };
+  // Those buttons lie over the top right corner: a frame rate box placed there stands left of them, so its position can be read.
+  const at = placement(item), aside = item === 'performance' && props.cornerTaken && at.x > 0.9 && at.y < 0.1;
+  return { ...style, ...(aside && { marginLeft: `-${props.cornerTaken}px` }), ...(lifted && (low.value ? lowRace(besideRace(), scaleOf(item)) : RACE_LIFT)), ...(item === 'droneOsd' && underCard()), '--osd-bg': `rgba(0, 0, 0, ${osdOpacity(props.osd, item)})` };
 }
 
 /** What the right edge holds beside the race info on a low screen, px: the help button, or a phone's flaps' buttons; on a very low one the stick, which reaches up to it. */

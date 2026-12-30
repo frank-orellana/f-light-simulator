@@ -958,6 +958,9 @@ const {
   pad, padName, padConfig, mapping, startMenuUp, welcomeUp, starting, settingsOpen, calibrating, setupFor,
   controlsOpen, flying, vrAsk, inVr, canReturn, raceDone, trainingComplete, missionDone, flown, flownDrone, cancelStart,
 });
+/** The "?" button (the controls card) is over the view. */
+const helpShown = computed(() => flying.value && !previewSlug.value && !inVr.value && !settingsOpen.value && !editingLayout.value
+  && !!(cardPad.value || onComputer.value) && buttonsShown.value);
 const home: ScreenPoint = { x: 0, y: 0, ahead: true, bearing: 0, distance: 0 };
 let raceArrowGateId: string | null = null;
 let raceArrowTarget: Vec3 | null = null;
@@ -1466,7 +1469,7 @@ onErrorCaptured((_err, instance) => {
   />
 
   <button
-    v-if="flying && !previewSlug && !inVr && !settingsOpen && !editingLayout && (cardPad || onComputer) && buttonsShown" class="controls-help" data-covers
+    v-if="helpShown" class="controls-help" data-covers
     :class="{ beside: !!pad && controllerActive }" :title="t.controlsCard.open" :aria-label="t.controlsCard.open" @click="controlsOpen = true"
   >?</button>
   <ControlsCard
@@ -1534,6 +1537,7 @@ onErrorCaptured((_err, instance) => {
       :leaving="leavingLayout" :race="inRace && !raceDone ? raceNow : undefined" :race-pb="racePb?.bestLap"
       :stick-mode="profile.stickMode"
       :flaps-lever="touchable && flownFlaps && !lessonMinimal && !gogglesOn" :turtle-inputs="turtleInputs"
+      :corner-taken="helpShown ? (pad && controllerActive ? 82 : 42) : 0"
       @flaps="stepFlaps" @turtle="flipOver"
       @move="moveOsdItem" @scale="scaleOsdItem" @reset="resetOsdLayout" @done="finishLayout"
       @category="layoutPick = $event"
