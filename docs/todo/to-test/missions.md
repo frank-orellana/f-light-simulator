@@ -106,6 +106,9 @@ mission ends or after **Mission list**.
    then an RC airplane. Level 2 starts across the runway, level 3 flying away from it; both can be
    glided back. Failure: the runway cannot be reached even flown well, or the level picked is not
    the one flown (also after restart).
+2. On **Easy** or **Trainer**, with the Tourer, glide back and leave the flaps up. Failure: once
+   the runway is surely made and you are lined up with it, no **LOWER FLAPS** banner, one that
+   comes back for flaps already called, or landing with the flaps it called for falls short.
 
 ## 7. Optional: Quest 3 (VR)
 

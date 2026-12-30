@@ -25,7 +25,8 @@
   "failOnCrash": true,
   "suggested": ["tourer", "cadet", "kestrel"],
   "engineFailure": {
-    "at": 4
+    "at": 4,
+    "runway": { "from": [70, 0, -350], "to": [70, 0, 350] }
   },
   "levels": [
     {},

@@ -16,6 +16,8 @@ const props = defineProps<{
   snapshot: MissionSnapshot;
   /** The flight mode flown, on an aircraft with one. */
   assist?: AssistLevel;
+  /** A notch of flaps called for in an engine-out glide, shown in place of the failure. */
+  flaps?: string;
 }>();
 defineEmits<{ level: [level: AssistLevel] }>();
 
@@ -87,7 +89,11 @@ const heldShare = computed(() => (props.snapshot.held ? Math.min(1, props.snapsh
       </div>
       <p v-if="snapshot.loaded" class="loaded">{{ t.mission.loaded }}</p>
     </aside>
-    <div v-if="snapshot.engineOut" class="engine-out" role="alert">
+    <div v-if="flaps" class="engine-out flaps" role="alert">
+      <strong>{{ flaps }}</strong>
+      <span>{{ t.mission.flapsSub }}</span>
+    </div>
+    <div v-else-if="snapshot.engineOut" class="engine-out" role="alert">
       <strong>{{ t.mission.engineOutBanner }}</strong>
       <span>{{ t.mission.engineOutSub }}</span>
     </div>
@@ -159,6 +165,8 @@ const heldShare = computed(() => (props.snapshot.held ? Math.min(1, props.snapsh
   font-weight: 800;
   letter-spacing: 0.08em;
 }
+.engine-out.flaps { border-color: #ffc14dcc; background: #2a1e08e0; color: #ffe7bd; }
+.engine-out.flaps strong { color: #ffc14d; }
 @media ((orientation: portrait) and (max-width: 500px)) or ((orientation: landscape) and (max-height: 500px)) {
   .mission-top { top: max(56px, calc(env(safe-area-inset-top) + 48px)); }
   .mission-hud { padding: 8px 10px; }

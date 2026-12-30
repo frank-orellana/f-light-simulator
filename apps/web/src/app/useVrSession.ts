@@ -62,6 +62,8 @@ export interface VrSessionDeps {
   flying: Ref<boolean>;
   view: Ref<View>;
   hint: ComputedRef<string>;
+  /** A mission's call for flaps (useMission). */
+  flapText: ComputedRef<string | undefined>;
   pad: Ref<ConnectedPad | undefined>;
   padName: ComputedRef<string>;
   padActive: ComputedRef<boolean>;
@@ -240,6 +242,7 @@ export function useVrSession(deps: VrSessionDeps) {
     if (status.returnIn) return t.returnToField(status.returnIn);
     if (status.stall) return t.stall;
     if (status.rotorWarning) return t.rotorWarnings[status.rotorWarning];
+    if (deps.flapText.value) return deps.flapText.value;
     if (deps.hint.value) return deps.hint.value;
     return deps.pad.value && !deps.mapping.value && performance.now() < vrPadTipUntil ? t.vrMenu.padNotSetUp(deps.padName.value) : undefined;
   }

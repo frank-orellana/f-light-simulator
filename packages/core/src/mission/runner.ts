@@ -5,11 +5,14 @@
 // pursuits, loops and rolls, and an engine failure's time). It carries a delivery's load from
 // its load objective to its unload one. Times are sim time; a gate's crossing is timed inside
 // the move, as races do, so results do not hang on frame rate.
+import type { FlightSpec } from '../aircraft.ts';
+import type { AirplaneSpec } from '../airplane.ts';
 import type { AircraftState } from '../flightModel.ts';
 import { gateCrossing } from '../gates.ts';
 import type { Controls } from '../input.ts';
 import { rotate, type Vec3 } from '../math.ts';
 import type { SimEvent, Simulation } from '../simulation.ts';
+import { FlapCalls, type FlapCall } from './flapCalls.ts';
 import { FlightPath, type PathPose } from './flightPath.ts';
 import { inZone, MANOEUVRE_WINDOW, type Mission, type MissionObjective, type MissionTrigger } from './mission.ts';
 
@@ -31,8 +34,9 @@ export type MissionPhase = 'flying' | 'complete' | 'failed';
 /** crash, the time limit, or a delivery's load broken by a hard landing or a crash. */
 export type MissionFailure = 'crash' | 'timeUp' | 'cargoDamaged';
 
-/** engineFailure: the mission's engine failure, now (MissionRunner.engineOut from then on). */
-export type MissionEventType = 'objective' | 'complete' | 'failed' | 'engineFailure';
+/** engineFailure: the mission's engine failure, now (MissionRunner.engineOut from then on).
+ *  flaps: a notch of flaps newly called for (the snapshot's flaps). */
+export type MissionEventType = 'objective' | 'complete' | 'failed' | 'engineFailure' | 'flaps';
 export interface MissionEvent {
   type: MissionEventType;
   time: number;
@@ -63,6 +67,8 @@ export interface MissionSnapshot {
   loaded: boolean;
   /** The engine has failed (the mission's engineFailure). */
   engineOut: boolean;
+  /** With the engine out, a notch of flaps that helps now (flapCalls.ts). */
+  flaps: FlapCall | null;
 }
 
 /** The controls as flown with the engine out: an airplane's throttle held closed. */
@@ -94,8 +100,14 @@ export class MissionRunner {
   private turns: { time: number; angle: number; noseUp: boolean }[] = [];
   private lastTime: number;
   private listeners = new Set<(e: MissionEvent) => void>();
+  /** The aircraft's flaps, when it has them: called for in the glide after an engine failure. */
+  private wing: NonNullable<AirplaneSpec['wing']['flap']> | undefined;
+  private flapCalls: FlapCalls | null = null;
+  private flaps: FlapCall | null = null;
 
-  constructor(mission: Mission, startTime = 0) {
+  /** flight: the aircraft flown, for the flap calls; without it there are none. */
+  constructor(mission: Mission, startTime = 0, flight?: FlightSpec) {
+    this.wing = flight?.model === 'airplane' ? flight.spec.wing.flap : undefined;
     this.mission = mission;
     this.startTime = startTime;
     this.lastTime = startTime;
@@ -144,6 +156,9 @@ export class MissionRunner {
     this.prev = { time, position: [...state.position] };
     this.lastTime = time;
     if (this.phase !== 'flying') return;
+    const call = this.flapCalls?.update(time, state) ?? null;
+    if (call && call !== this.flaps) this.emit({ type: 'flaps', time });
+    this.flaps = call;
     const next = this.next();
     // A gate can finish the mission before a failure due later in this frame. A crossing before
     // the gate was next (the objective before it done later in the same frame) does not count.
@@ -232,6 +247,7 @@ export class MissionRunner {
       reason: this.reason,
       loaded: this.loaded,
       engineOut: this.engineOut,
+      flaps: this.phase === 'flying' ? this.flaps : null,
     };
   }
 
@@ -288,6 +304,8 @@ export class MissionRunner {
   private cutEngine(time: number) {
     if (this.engineOut) return;
     this.engineOut = true;
+    const runway = this.mission.engineFailure?.runway;
+    if (runway && this.wing) this.flapCalls = new FlapCalls(runway, this.wing, time);
     this.emit({ type: 'engineFailure', time });
   }
 

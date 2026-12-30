@@ -118,6 +118,8 @@ export const modes = {
     engineOutTag: 'Fallo de motor',
     engineOutBanner: 'FALLO DE MOTOR',
     engineOutSub: 'Gas cortado: planea hasta aterrizar seguro',
+    flapsBanner: (degrees: number, full: boolean) => (full ? `FLAPS COMPLETOS: ${degrees}°` : `BAJA FLAPS: ${degrees}°`),
+    flapsSub: 'Ya llegas a la pista: baja sin ganar velocidad',
     complete: 'Misión completada',
     failed: 'Misión fallida',
     time: 'Tiempo',

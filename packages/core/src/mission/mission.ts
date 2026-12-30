@@ -59,12 +59,16 @@ export const CARGO_STEPS: readonly CargoStep[] = ['load', 'unload'];
  */
 export interface MissionCargo { maxDescent: number }
 
+/** A runway to land on, in the map frame, its ends at landing height. */
+export interface Runway { from: Vec3; to: Vec3 }
+
 /**
  * An engine failure to land from: the engine stops `at` seconds after the start, or when the
  * objective `after` is done (one of the two). MissionRunner says when; the game closes the
- * throttle from then on (withEngineOut).
+ * throttle from then on (withEngineOut). With a runway, an airplane with flaps is told when
+ * to lower them on the way to it (flapCalls.ts).
  */
-export interface EngineFailure { at?: number; after?: string }
+export interface EngineFailure { at?: number; after?: string; runway?: Runway }
 
 /** What is different for a kind of aircraft: a full-size airplane needs the long runway, and flies no loops. */
 export interface MissionVariant { start?: Mission['start']; objectives?: MissionObjective[]; timeLimit?: number }
@@ -206,6 +210,9 @@ export function parseMission(json: unknown): Mission {
     else if (at && !(isNumber(f.at) && f.at >= 0)) fail('engineFailure.at');
     else if (after && (typeof f.after !== 'string' || !ids.has(f.after) ||
       (Array.isArray(m.objectives) && m.objectives.at(-1)?.id === f.after))) fail('engineFailure.after');
+    const r = isObject(f) ? f.runway : undefined;
+    if (r !== undefined && !(isObject(r) && isVec3(r.from) && isVec3(r.to) &&
+      (r.from[0] !== r.to[0] || r.from[2] !== r.to[2]))) fail('engineFailure.runway');
   }
   if (m.timeLimit !== undefined && !positive(m.timeLimit)) fail('timeLimit');
   if (m.failOnCrash !== undefined && typeof m.failOnCrash !== 'boolean') fail('failOnCrash');

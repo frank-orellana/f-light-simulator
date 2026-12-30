@@ -239,7 +239,7 @@ const {
   xrSource, vrReady, inVr, vrGuideOpen, vrWithPad,
   getVr, dropVr, isEnteringVr, startVr, stepVrPanels,
 } = useVrSession({
-  profile, debug, flying, view, hint: computed(() => hint.value),
+  profile, debug, flying, view, hint: computed(() => hint.value), flapText: computed(() => flapText.value),
   pad, padName, padActive, mapping, padSource,
   getInputs: () => inputs,
   getRenderer: () => renderer,
@@ -401,7 +401,7 @@ const mission = useMission({
   signal,
 });
 const {
-  missionSnapshot, inMission, shownMission, missionId, missionDone,
+  missionSnapshot, inMission, shownMission, missionId, missionDone, flapText,
   drawMission, drawStart, stopMission, startMission, restartMission,
 } = mission;
 /** The run is over, its results seen: the menu has nothing to resume. */
@@ -1548,7 +1548,7 @@ onErrorCaptured((_err, instance) => {
       @retry-step="retryTrainingStep" @restart-lesson="replayLesson" @skip-step="skipTrainingStep"
     /></Live>
     <Live><RaceHud v-if="flying && raceSnapshot && !raceDone && !raceLoading" :snapshot="raceSnapshot" /></Live>
-    <Live><MissionHud v-if="flying && missionSnapshot && shownMission && !missionDone" :mission-id="missionId" :mission="shownMission" :snapshot="missionSnapshot" :assist="status.assist" @level="pickLevel" /></Live>
+    <Live><MissionHud v-if="flying && missionSnapshot && shownMission && !missionDone" :mission-id="missionId" :mission="shownMission" :snapshot="missionSnapshot" :assist="status.assist" :flaps="flapText" @level="pickLevel" /></Live>
     <Live><OnScreenSticks
       v-if="showSticks && !replay" :mode="profile.stickMode" :touchable="touchable && !gogglesOn"
       :hints="trainingStickHints" :speed-state="trainingSnapshot?.speedState ?? null"

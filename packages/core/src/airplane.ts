@@ -67,6 +67,9 @@ export interface AirplaneSpec {
   wing: SurfaceSpec & { dihedral?: number; aileron: ControlSurface; flap?: Omit<ControlSurface, 'span'> & {
     /** Equivalent airspeed in m/s for full travel and zero travel, respectively. */
     speedLimits?: [number, number];
+    /** The power-off glide, for the flap calls (mission/flapCalls.ts): its speed, m/s, and the glide
+     *  ratio by notch of flaps, clean first; as many notches as ratios after it. */
+    glide?: { speed: number; ratios: number[] };
   } };
   /** dihedral: a V-tail's angle from flat, rad; then the elevator is the ruddervators. */
   stabiliser: SurfaceSpec & { dihedral?: number; elevator: ControlSurface };

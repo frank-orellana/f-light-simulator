@@ -8,6 +8,8 @@ import type { Profile } from '@f-light/core/profile';
 import type { FlightSession } from '@f-light/core/session';
 import { createStartPillar, type StartPillar } from '../render/lightPillar';
 import { createMissionMarkers, type MissionMarkers } from '../render/missionMarkers';
+import { t } from '../i18n';
+import { status } from '../ui/live';
 import type { Renderer, ScreenPoint, View } from '../render/scene';
 import type { FlightChoice } from '../ui/StartMenu.vue';
 
@@ -44,6 +46,12 @@ export function useMission(deps: MissionDeps) {
   const shownMission = computed(() => (missionSnapshot.value ? missionRunner?.mission : undefined));
   const missionId = computed(() => shownMission.value?.id ?? '');
   const missionDone = computed(() => !!missionSnapshot.value && missionSnapshot.value.phase !== 'flying');
+  /** Flaps are called for on the levels that teach (mission/flapCalls.ts). */
+  const teaches = () => status.assist === 'easy' || status.assist === 'trainer';
+  const flapText = computed(() => {
+    const call = missionSnapshot.value?.flaps;
+    return call && teaches() ? t.mission.flapsBanner(call.degrees, call.full) : undefined;
+  });
 
   function drawMission() {
     const scene = missionRunner ? deps.getRenderer()?.scene : undefined;
@@ -86,11 +94,11 @@ export function useMission(deps: MissionDeps) {
     const at: Vec3 = [position[0], ground, position[2]];
     deps.session.startAt = { position: at, heading };
     deps.session.resetTo(at, heading, agl !== undefined || speed !== undefined ? { agl, speed } : undefined);
-    const runner = new MissionRunner(mission, deps.session.sim.time);
+    const runner = new MissionRunner(mission, deps.session.sim.time, aircraft?.flight);
     detachMission = runner.attach(deps.session.sim, RACER);
     runner.on((e) => {
       const cue = e.type === 'objective' ? 'gate' : e.type === 'complete' ? 'finish'
-        : e.type === 'engineFailure' || e.type === 'failed' ? 'missed' : undefined;
+        : e.type === 'engineFailure' || e.type === 'failed' ? 'missed' : e.type === 'flaps' && teaches() ? 'count' : undefined;
       if (cue) deps.signal(cue);
     });
     missionRunner = runner;
@@ -110,6 +118,7 @@ export function useMission(deps: MissionDeps) {
     shownMission,
     missionId,
     missionDone,
+    flapText,
     drawMission,
     drawStart,
     stopMission,

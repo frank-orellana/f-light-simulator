@@ -77,7 +77,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       (RACING.md, "Multiplayer").
 - [ ] Mission mode (via `Simulation.on` events):
       - [ ] Engine failure landing (Frank, 2026-12-23, after flying it):
-            - [ ] On the easy level, and in the trainer mode: alerts that say flaps are needed (Frank, 2026-12-28).
             - [ ] More levels of it (Frank, 2026-12-28; 1 to 3 are in):
                   4. Landing on a highway (no moving cars yet, maybe later).
                   5. Landing on rugged ground. More later.

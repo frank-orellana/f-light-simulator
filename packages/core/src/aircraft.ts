@@ -214,7 +214,8 @@ export const TOURER: AirplaneSpec = {
   wing: {
     span: 11, chord: 1.48, at: [0, 1, 0.1], incidence: 0.04, dihedral: 0.2, airfoil: 'naca2412',
     aileron: { chord: 0.25, throw: 0.3 },
-    flap: { chord: 0.3, throw: 0.52, speedLimits: [40, 55] }, // 30°, simulated load relief
+    // 30°, simulated load relief. The glide ratios are measured (flapCalls.test.ts).
+    flap: { chord: 0.3, throw: 0.52, speedLimits: [40, 55], glide: { speed: 30, ratios: [9.9, 8.9, 7.9, 7.1] } },
   },
   stabiliser: { span: 3.4, chord: 1.1, at: [0, 0.1, -4.6], incidence: -0.015, elevator: { chord: 0.4, throw: 0.3 } },
   fin: { height: 1.3, chord: 1.1, at: [0, 0.4, -4.8], rudder: { chord: 0.4, throw: 0.4 } },

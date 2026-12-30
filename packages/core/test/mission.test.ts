@@ -232,7 +232,7 @@ test('a pursuit counts the seconds near a target moving along its path, not on e
   near(target?.position, [0, 10, 20]);
   assert.deepEqual(snap, {
     phase: 'flying', index: 0, count: 1, next: runner.mission.objectives[0], time: 2, timeLeft: null,
-    held: { seconds: 2, needed: 4 }, reason: null, loaded: false, engineOut: false,
+    held: { seconds: 2, needed: 4 }, reason: null, loaded: false, engineOut: false, flaps: null,
   });
   runner.update(3, state([0, 10, 20]));
   runner.update(4, state([0, 10, 30]));
@@ -511,6 +511,8 @@ test('parseMission checks an engine failure: at a time or after an objective, on
     [{ at: -1 }, 'engineFailure.at'],
     [{ after: 'nowhere' }, 'engineFailure.after'],
     [{ after: 'land' }, 'engineFailure.after'],
+    [{ at: 30, runway: { from: [0, 0, 0] } }, 'engineFailure.runway'],
+    [{ at: 30, runway: { from: [0, 0, 0], to: [0, 5, 0] } }, 'engineFailure.runway'],
   ] as const) assert.throws(() => forced(bad), (e: unknown) => e instanceof MissionError && e.problems.includes(problem), problem);
 });
 

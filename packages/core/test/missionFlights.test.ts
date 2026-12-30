@@ -22,8 +22,14 @@ function levelFor(trigger: Mission['objectives'][number]['trigger'], level: Assi
   return level === 'easy' ? 'trainer' : level;
 }
 
-/** Flies a mission as this aircraft has it; touched is where it first came down. */
-function flyMission(mission: Mission, aircraft: AircraftSpec, level: AssistLevel): { result: string; touched?: Vec3 } {
+/** A flap call as it first showed: the notch, where the aircraft was, and its track over the ground. */
+interface Called { notch: number; position: Vec3; track: number }
+
+/**
+ * Flies a mission as this aircraft has it, lowering the flaps as the mission calls for them;
+ * touched is where it first came down.
+ */
+function flyMission(mission: Mission, aircraft: AircraftSpec, level: AssistLevel): { result: string; touched?: Vec3; calls: Called[] } {
   const session = new FlightSession(MAPS.find((m) => m.id === mission.map)!, createFlightModel(aircraft.flight!));
   const { position, heading, agl, speed } = mission.start;
   session.assist = level;
@@ -31,7 +37,10 @@ function flyMission(mission: Mission, aircraft: AircraftSpec, level: AssistLevel
   session.span = aircraft.span;
   session.startAt = { position, heading };
   session.resetTo(position, heading, agl !== undefined ? { agl, speed } : undefined);
-  const runner = new MissionRunner(mission, session.sim.time);
+  const runner = new MissionRunner(mission, session.sim.time, aircraft.flight);
+  const notches = aircraft.flight?.model === 'airplane' ? (aircraft.flight.spec.wing.flap?.glide?.ratios.length ?? 1) - 1 : 0;
+  const calls: Called[] = [];
+  let flaps = 0;
   runner.attach(session.sim, 'local');
   const done: string[] = [];
   runner.on((e) => { if (e.type === 'objective' && e.objective) done.push(e.objective); });
@@ -41,18 +50,24 @@ function flyMission(mission: Mission, aircraft: AircraftSpec, level: AssistLevel
   const pilot = aircraft.category === 'airplane' ? new Airplane(aircraft.id, level, ground) : new Rotor(aircraft.id, level, ground);
   let last: Vec3 | undefined;
   for (let t = 0; runner.phase === 'flying' && t < (mission.timeLimit ?? 600) + 1; t += DT) {
-    const { next, target } = runner.snapshot(session.sim.time);
+    const { next, target, flaps: call } = runner.snapshot(session.sim.time);
     if (!next) break;
+    if (call && call.notch !== calls.at(-1)?.notch) {
+      const { position: p, velocity: [vx, , vz] } = session.aircraft.state;
+      calls.push({ notch: call.notch, position: [...p], track: Math.atan2(vx, vz) });
+      flaps = call.notch / notches;
+    }
     session.assist = pilot.level = levelFor(next.trigger, level);
     const at = target?.position, moving = at && { position: at, velocity: at.map((x, i) => (last ? (x - last[i]) / DT : 0)) };
     last = at && [...at];
-    const controls = pilot.fly(next, moving, session.aircraft.state, DT);
+    const flown = pilot.fly(next, moving, session.aircraft.state, DT);
+    const controls = flaps ? { ...flown, aux: { ...flown.aux, flaps } } : flown;
     session.update(DT, runner.engineOut ? withEngineOut(controls) : controls, true);
     runner.update(session.sim.time, session.aircraft.state);
   }
   const p = session.aircraft.state.position.map(Math.round);
   const result = runner.phase === 'complete' ? 'complete' : `${runner.reason ?? runner.phase} at ${p.join(', ')} after ${done.join(', ') || 'nothing'}`;
-  return { result, touched };
+  return { result, touched, calls };
 }
 
 for (const mission of MISSIONS) {
@@ -77,11 +92,19 @@ for (const mission of MISSIONS.filter((m) => m.engineFailure)) {
           const agl = start.agl! * share;
           const at = { ...chosen, start: { ...start, position: [start.position[0], agl, start.position[2]] as Vec3, agl } };
           for (const level of share === 1 ? ASSIST_LEVELS : (['easy', 'trainer'] as const)) {
-            const { result, touched } = flyMission(at, aircraft, level);
+            const { result, touched, calls } = flyMission(at, aircraft, level);
             const where = `${level} from ${Math.round(agl)} m`;
             assert.equal(result, 'complete', where);
             // The town's main runway: 700 by 18 m, along z at x 70.
             assert.ok(Math.abs(touched![0] - 70) <= 9 && Math.abs(touched![2]) <= 350, `${where}: touched down at ${touched!.map(Math.round).join(', ')}`);
+            // Flaps: each notch once, in order, on the runway's line, never before; an airplane
+            // without flaps hears of none. From the design height all of them are called.
+            const notches = calls.map((c) => c.notch);
+            assert.deepEqual(notches, notches.map((_, n) => n + 1), where);
+            if (aircraft.id !== 'tourer') assert.equal(calls.length, 0, where);
+            else if (share >= 1) assert.ok(calls.length > 0, `${where}: no flaps called`);
+            for (const c of calls) assert.ok(Math.abs(c.position[0] - 70) <= 60 && Math.abs(Math.cos(c.track)) >= 0.86,
+              `${where}: flaps ${c.notch} called at ${c.position.map(Math.round).join(', ')}`);
           }
         }
       });
