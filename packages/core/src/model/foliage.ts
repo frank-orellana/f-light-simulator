@@ -51,9 +51,23 @@ function axesOf(i: number): [Vec3, Vec3, Vec3] {
  * other nor through one point, or every bunch would show the same star of three crossed cards. count: the first so many of
  * its three, each where it is among all three, so that none moves from one level to the next.
  */
-function cardsOf(i: number, count: number, upright?: boolean): { out: Vec3; across: Vec3; up: Vec3; off: Vec3 }[] {
-  const axes = axesOf(i), offs = [0, 1, 2].map((k) => scale(direction(i * 3 + k, 0.7548776662, 0.5698402910), OFF));
+function cardsOf(i: number, count: number, upright?: boolean, drape?: boolean): { out: Vec3; across: Vec3; up: Vec3; off: Vec3 }[] {
+  const offs = [0, 1, 2].map((k) => scale(direction(i * 3 + k, 0.7548776662, 0.5698402910), OFF));
   const mean = scale(offs.reduce(add), 1 / 3);
+  if (drape) {
+    const baseYaw = 2 * Math.PI * share(i, 0.6180339887);
+    return offs.slice(0, count).map((off, k) => {
+      const n = i * 3 + k;
+      // Fixed π/3 step keeps card positions identical from medium to high/ultra.
+      const yaw = baseYaw + (k * Math.PI) / 3 + (share(n, 0.7320508076) - 0.5) * 0.28;
+      const tilt = (share(n, 0.2360679775) - 0.5) * 0.16;
+      const out = normalize([Math.cos(yaw) * Math.cos(tilt), Math.sin(tilt), Math.sin(yaw) * Math.cos(tilt)]);
+      const across = normalize(cross([0, 1, 0], out));
+      const centered = sub(off, mean);
+      return { out, across, up: cross(out, across), off: [centered[0], centered[1] * 0.2, centered[2]] };
+    });
+  }
+  const axes = axesOf(i);
   return offs.slice(0, count).map((off, k) => {
     const n = i * 3 + k, way = direction(n, 0.6180339887, 0.4142135624), side = sub(way, scale(axes[k], dot(way, axes[k])));
     const out = normalize(add(axes[k], scale(normalize(side), Math.tan(LEAN * share(n, 0.7320508076)))));
@@ -77,7 +91,7 @@ function sparse(clumps: FoliagePart['clumps'], count: number, middle: Vec3): Set
   return taken;
 }
 
-export function leafQuads({ clumps, crops = [WHOLE], upright }: Pick<FoliagePart, 'clumps' | 'crops' | 'upright'>, detail: Detail): LeafQuad[] {
+export function leafQuads({ clumps, crops = [WHOLE], upright, drape }: Pick<FoliagePart, 'clumps' | 'crops' | 'upright' | 'drape'>, detail: Detail): LeafQuad[] {
   const { cards, folded } = LEVELS[detail], all = clumps.length;
   const count = detail === 'low' ? Math.min(LOW_BUNCHES, Math.ceil(all * LOW_SHARE)) : all, larger = LEVELS[detail].larger * Math.sqrt(all / count);
   const ends = (k: number) => [Math.min(...clumps.map((c) => c[k] - c[3])), Math.max(...clumps.map((c) => c[k] + c[3]))];
@@ -90,7 +104,7 @@ export function leafQuads({ clumps, crops = [WHOLE], upright }: Pick<FoliagePart
     // A larger one moves in by what it grew, not to stick out of the crown.
     const inwards = sub(middle, [x, y, z]), way = Math.hypot(...inwards), grown = drawn && way ? Math.min(1, (r * (larger - 1)) / way) : 0;
     const at = add([x, y, z], scale(inwards, grown));
-    return cardsOf(i, cards, upright).flatMap(({ out, across, up, off }, k) => {
+    return cardsOf(i, cards, upright, drape).flatMap(({ out, across, up, off }, k) => {
       const [left, top, right, bottom] = crops[(i + k) % crops.length], long = Math.max(right - left, bottom - top);
       const wide = (r * larger * (right - left)) / long, high = (r * larger * (bottom - top)) / long;
       const [mx, my, mz] = add(at, scale(off, r));

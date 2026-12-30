@@ -166,8 +166,9 @@ export type PictureCrop = [left: number, top: number, right: number, bottom: num
  * Its material: bothSides, and a cutout picture. clumps: each bunch's middle and how far its leaves
  * reach. crops: the bunches in the picture, which should be square, taken in turn; missing: all of it.
  * upright: the picture's top stays up, for one of a spray that has a top; else its cards are turned any way.
+ * drape: hanging vertical curtains turned round the upright axis, for weeping trees; overrides `upright`.
  */
-export interface FoliagePart extends PartBase, Painted { shape: 'foliage'; clumps: [x: number, y: number, z: number, reach: number][]; crops?: PictureCrop[]; upright?: boolean }
+export interface FoliagePart extends PartBase, Painted { shape: 'foliage'; clumps: [x: number, y: number, z: number, reach: number][]; crops?: PictureCrop[]; upright?: boolean; drape?: boolean }
 /**
  * A piece of an outside model ('<source.file>/<its name there>'), fitted into a box of this size round its origin. All
  * that is measured or hit takes it as that box, so core needs no file for it.
@@ -331,7 +332,7 @@ const SHAPES: Record<ModelPart['shape'], Fields> = {
   loft: { ...PAINTED, sections: need(listOf(isObject, 2)) },
   foliage: {
     ...PAINTED, clumps: need(listOf((v) => Array.isArray(v) && v.length === 4 && v.every(isNumber) && v[3] > 0, 1)),
-    crops: may(listOf((v) => Array.isArray(v) && v.length === 4 && v.every(isShare) && v[0] < v[2] && v[1] < v[3], 1)), upright: may(isBool),
+    crops: may(listOf((v) => Array.isArray(v) && v.length === 4 && v.every(isShare) && v[0] < v[2] && v[1] < v[3], 1)), upright: may(isBool), drape: may(isBool),
   },
   mesh: { ...PAINTED, piece: need(isText), size: need((v) => isVec3(v) && v.every(isPositive)) },
   group: { ...BASE, from: may(isId), solid: may(oneOf(true, false, 'round')), parts: need(listOf(isObject, 1)) },

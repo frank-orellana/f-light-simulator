@@ -15,4 +15,5 @@ source and licence are in that model's file.
 - `oakBark.jpg`: CC0, <https://ambientcg.com/view?id=Bark012>
 - `oakSpray.png`: CC0, <https://ambientcg.com/view?id=LeafSet016>
 - `coniferNeedles.png`: our own, drawn by `models/needleAtlas.ts`; four branches of needles (2 × 2), for every conifer
+- `willowCurtains.png`: our own, drawn by `models/willowAtlas.ts`; four vertical hanging curtain strips (4 × 1), for `weepingWillow`
 - `leafClumps.png`: CC0, <https://ambientcg.com/view?id=LeafSet016>
