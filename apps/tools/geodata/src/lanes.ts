@@ -26,7 +26,7 @@ let ids = 0;
 export function lanes(most: number, program = join(ROOT, 'src', 'laneWork.ts')) {
   const all = new Set<Lane>();
   const start = () => {
-    const proc = spawn(process.execPath, [program], { cwd: ROOT, stdio: ['ignore', 'inherit', 'inherit', 'ipc'], serialization: 'advanced' });
+    const proc = spawn(process.execPath, [program], { cwd: ROOT, stdio: ['ignore', 'inherit', 'inherit', 'ipc'], serialization: 'advanced', windowsHide: true });
     const lane: Lane = { proc, asked: new Map() };
     proc.on('message', (answer: Answer) => {
       const asked = lane.asked.get(answer.id);
