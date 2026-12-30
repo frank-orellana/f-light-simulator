@@ -81,10 +81,10 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @f-light/web exec playwright install ${{ matrix.browser }}
       # The Ubuntu packages Playwright names for it. Chromium and Firefox start without theirs.
       - if: matrix.browser == 'webkit'
         run: bash .github/apt.sh node apps/web/node_modules/playwright/cli.js install-deps webkit
+      - run: pnpm --filter @f-light/web exec playwright install ${{ matrix.browser }}
       # Firefox starts no sound without a sound device, and one screen listens to the engine: a device nobody hears.
       - if: matrix.browser == 'firefox'
         run: |
