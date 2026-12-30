@@ -69,14 +69,14 @@ test('what comes last halts while anything else is to be built, and goes on wher
 });
 
 test('under a loading screen a frame builds much more; what only makes it lighter to draw is not waited for', () => {
-  const inOneFrame = (covered: boolean) => {
+  const inOneFrame = (under?: 'loading' | 'menu') => {
     const queue = createBuildQueue();
     let done = 0;
     for (let i = 0; i < 8; i++) queue.add({}, () => { work(); done++; });
-    queue.run(covered);
+    queue.run(under);
     return done;
   };
-  assert.ok(inOneFrame(true) > inOneFrame(false));
+  assert.ok(inOneFrame('loading') > inOneFrame());
   const queue = createBuildQueue();
   queue.addLast({}, () => {});
   queue.addLast({}, () => {});
@@ -101,6 +101,6 @@ test('a frame builds only as long as it stays in time for the screen, where it c
 test('a frame with no room still builds one step', () => {
   const queue = createBuildQueue(), seen: number[] = [];
   queue.add({}, function* () { for (let i = 0; i < 3; i++) { work(); seen.push(i); yield; } });
-  while (!seen.length) queue.run(false, -5);
+  while (!seen.length) queue.run(undefined, -5);
   assert.deepEqual(seen, [0]);
 });

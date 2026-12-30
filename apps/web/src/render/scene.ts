@@ -66,6 +66,7 @@ import { createGoggles } from './goggles';
 import { createAmbientOcclusion } from './ambientOcclusion';
 import { createFxaa } from './fxaa';
 import { compileBeside } from './shaderFences';
+import { createShadersAhead } from './shadersAhead';
 import { buildHeli, type HeliModel } from './heli';
 import { buildLowModel, type LowModel } from './lowModel';
 import { createRemoteGlow } from './xrGlow';
@@ -200,6 +201,8 @@ export interface Renderer {
   setDrawing(on: boolean): void;
   /** A loading screen is over the view: what is still to be built takes more of each frame, and is done sooner. */
   setCovered(on: boolean): void;
+  /** Behind the menu: whether the map, or shaders, are still being made, which holds the menu's frames. False from then on until there is another map or aircraft; pictures still on their way over the network do not count. */
+  readying(): boolean;
   /** Whether scenery round the camera is still on its way, being built, or without its shaders. */
   sceneryWaits(): boolean;
   stop(): void;
@@ -266,6 +269,9 @@ let pilotOf: FieldMap | undefined;
 
 /** How long scenery of another detail may stay for what is to replace it, ms: two of them take the memory of two. */
 const KEPT_MS = 5000;
+const sceneryOnTheWay = () => !!(tilesAwaited() || buildsNeeded() || slicesUnderWay());
+/** Behind the menu: ms a frame for the shaders, while the menu's aircraft stands still and once it turns, and how often all must be ready: a tile that is in may ask for the next. */
+const AHEAD_STILL = 8, AHEAD_MS = 2, SETTLED = 2;
 
 export function startRenderer(
   canvas: HTMLCanvasElement,
@@ -391,7 +397,7 @@ export function startRenderer(
     if (!keep) dropBefore();
     if (keep && !before) before = { drop, until: performance.now() + KEPT_MS };
     else drop(); // changed again before it could be drawn: what is in sight stays
-    warm = false; // its scenery's shaders, also when its detail changed behind the menu
+    unsettle(); // also when its detail changed behind the menu
     ({ scenery, season } = getGraphics());
     world.setMap(map, scenery, season);
     farMountains.setMap(map, scenery === 'high' || scenery === 'ultra');
@@ -789,7 +795,12 @@ export function startRenderer(
 
   let lastFrame = performance.now();
   let drawing = true, covered = false;
-  let warm = false; // drawn until its shaders are built, so flying does not start with a stall
+  /** Behind the menu: how often all was found built and ready for the flight. From SETTLED on nothing more is done. */
+  let settled = 0;
+  /** Whether the map was found built and its shaders made since it, or the aircraft, was last changed. */
+  let readied = false;
+  let shadersAhead = createShadersAhead(scene);
+  const unsettle = () => { settled = 0; readied = false; shadersAhead = createShadersAhead(scene); };
   engine.runRenderLoop(() => {
     const graphics = getGraphics();
     const now = performance.now();
@@ -827,7 +838,7 @@ export function startRenderer(
     if (stopped) return; // by the game, in onFrame: too slow, it changes to a preset with other antialiasing, in a new view
     const simEnd = performance.now();
     if (before && (now > before.until || (field?.whole && scene.isReady()))) dropBefore();
-    if (!drawing && warm) return;
+    if (!drawing && settled >= SETTLED) return;
     const { position, orientation } = state;
 
     plane.position.set(...position);
@@ -926,7 +937,7 @@ export function startRenderer(
       field?.update(eye, plane.position, vr ?? main.camera, curve, hidden);
     }
     const sceneryEnd = performance.now();
-    sun.update(graphics.shadows, graphics.scenery === 'ultra', shadowCasters, plane.position, sceneryCasters(), (freeCamActive && freeCam ? freeCam : main.camera).globalPosition, raceGround);
+    sun.update(graphics.shadows, graphics.scenery === 'ultra', shadowCasters, plane.position, drawing ? sceneryCasters() : undefined, (freeCamActive && freeCam ? freeCam : main.camera).globalPosition, raceGround);
     if (cabin && !freeCamActive && getView() === 'cockpit') cabin.update(state, dt);
     moving?.update(state);
     low?.update(state);
@@ -944,11 +955,19 @@ export function startRenderer(
     const wholePicture = !vr && graphics.goggles === 'off' ? (freeCamActive && freeCam) || main.camera : undefined;
     fxaa.update(graphics.antialias === 'fxaa' ? wholePicture : undefined);
     occlusion.update(graphics.scenery === 'ultra' ? wholePicture : undefined);
+    if (!drawing) {
+      // Not drawn where nobody sees it: only made ready.
+      builds.run(readied ? undefined : 'menu');
+      const all = shadersAhead(readied ? AHEAD_MS : AHEAD_STILL, !field || !!(buildsNeeded() || slicesUnderWay()));
+      readied ||= all;
+      if (sceneryOnTheWay()) settled = 0;
+      else if (all) settled++;
+      return;
+    }
     scene.render();
-    warm ||= scene.isReady();
     // Last, in what is left of the frame: it shows in the next one.
     const drawn = performance.now();
-    builds.run(covered, frameRoom(dt * 1000, drawn - now));
+    builds.run(covered ? 'loading' : undefined, frameRoom(dt * 1000, drawn - now));
     const built = performance.now() - drawn;
     cost.cpu = drawn + built - now;
     cost.sim = simEnd - simStart;
@@ -982,14 +1001,14 @@ export function startRenderer(
   window.addEventListener('resize', resize);
   return {
     setAircraft(look) {
-      if (JSON.stringify(look) !== shownLook) warm = false; // its shaders
+      if (JSON.stringify(look) !== shownLook) unsettle(); // its shaders
       setAircraft(look);
     },
     prepareModel,
     setMap(map, rebuild = false) {
       if (!rebuild && map === fieldMap) return placePilot(map); // built already, behind the menu or for the last flight
       if (!rebuild && field && fieldMap && sameButObjects(map, fieldMap)) {
-        warm = false;
+        unsettle();
         dropBefore();
         if (map.structures !== fieldMap.structures) field.setBuildings(map.structures);
         if (map.objects !== fieldMap.objects) field.setObjects(map.objects);
@@ -1116,8 +1135,9 @@ export function startRenderer(
       drawing = on;
     },
     setCovered(on) { covered = on; },
+    readying: () => !drawing && !readied,
     // The scene last: it asks every mesh.
-    sceneryWaits: () => !!(tilesAwaited() || buildsNeeded() || slicesUnderWay()) || !scene.isReady(),
+    sceneryWaits: () => sceneryOnTheWay() || !scene.isReady(),
     stop() {
       window.removeEventListener('resize', resize);
       canvas.removeEventListener('webglcontextlost', onContextLost);
