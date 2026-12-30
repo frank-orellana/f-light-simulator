@@ -56,7 +56,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @f-light/web exec playwright install --with-deps chromium
+      # Without --with-deps: GitHub's machines have all it needs but fonts for other scripts, which now and then took minutes to arrive.
+      - run: pnpm --filter @f-light/web exec playwright install chromium
       - run: pnpm check --browser --part ${{ matrix.part }}
 
   # The same smoke test in the other two browser engines (Firefox; WebKit stands in for
@@ -80,11 +81,14 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @f-light/web exec playwright install --with-deps ${{ matrix.browser }}
+      - run: pnpm --filter @f-light/web exec playwright install ${{ matrix.browser }}
+      # The Ubuntu packages Playwright names for it. Chromium and Firefox start without theirs.
+      - if: matrix.browser == 'webkit'
+        run: bash .github/apt.sh $(pnpm --filter @f-light/web exec playwright install-deps --dry-run webkit | sed -n 's/.*--no-install-recommends \([^"]*\).*/\1/p')
       # Firefox starts no sound without a sound device, and one screen listens to the engine: a device nobody hears.
       - if: matrix.browser == 'firefox'
         run: |
-          sudo apt-get install -y pulseaudio
+          bash .github/apt.sh pulseaudio pulseaudio-utils
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink
       # Firefox has WebGL without a GPU only in a window, so it runs in a virtual display.
