@@ -42,7 +42,7 @@ import { heightAt, treeShown, type FieldMap, type FileTree, type Tree } from '@f
 import { decodeTrees } from '@f-light/core/treeFile';
 import { placeFetch } from '../platform/placeFiles';
 import { levelFor } from '@f-light/core/levels';
-import { TREE_KINDS, treeLook, treeRandom, treeShape, type TreeKind, type TreeSpecies } from '@f-light/core/trees';
+import { treeLook, treeRandom, treeShape, type TreeKind, type TreeSpecies } from '@f-light/core/trees';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { coverByAlpha, defineSoft, softEdges } from './softEdges';
@@ -51,15 +51,14 @@ import { nearestTrees, type DrawnTree, type NearestTrees } from './nearestTrees'
 import { closeUp, tiled, type CloseUp } from './tiles';
 import { inSlices } from './slices';
 
-/** The kinds of tree, in the order of the pictures (trees.py). */
-const KINDS = TREE_KINDS;
 type Kind = TreeKind;
 
 type Crop = [number, number, number, number];
 /** Cut off each corner of a crop, along both its sides: x0 y0, x1 y0, x1 y1, x0 y1. */
 type Cuts = [number, number, number, number];
+  /** In the order of the pictures, as many as the set has. */
 
-/** What trees.py says of the trees (trees.json), for a tree 1 m tall in the game's axes. */
+/** What a set says of its trees (trees.json), for a tree 1 m tall in the game's axes. */
 interface TreesInfo {
   kinds: Kind[];
   /** Views per billboard picture, every 180 / sides degrees. */
@@ -682,7 +681,7 @@ class TreeLook extends MaterialPluginBase {
   private sky?: HemisphericLight;
   private get impostor() { return this.look.leaves === 'impostor'; }
   /** treeBillboards' length: per kind, two for each view and two more (merged). */
-  private get billboardsSize() { return KINDS.length * (2 * this.trees.info.sides + 2); }
+  private get billboardsSize() { return this.trees.info.kinds.length * (2 * this.trees.info.sides + 2); }
   override getClassName() { return 'TreeLook'; }
   override prepareDefines(defines: Record<string, unknown>, scene: Scene) {
     defines.TREE_LOOK = true;
@@ -796,7 +795,7 @@ uniform vec4 treeBillboards[${this.billboardsSize}];
 }
 
 /**
- * Where each level ends, m, per scenery detail: the near trees (0: none, billboards from
+ * Where each level ends, m, per scenery detail: the old trees' near ones (0: none, billboards from
  * the camera), the billboards (the impostors reach as far as the trees do); and whether near
  * trees have a core. Each fades into the next over the last BAND of its reach.
  */
@@ -1237,7 +1236,7 @@ export async function plantTrees(
     const autumn = turned.map((c, k) => (leaves.summer[k] + (c - leaves.summer[k]) * late) * shade);
     Quaternion.RotationYawPitchRollToRef(yaw, pitch, roll, turn);
     const matrix = Matrix.Compose(size.set(wide, tall, deep), turn, centre.set(t.x, ground, t.z));
-    const k = TREE_KINDS.indexOf(kind);
+    const k = kinds.indexOf(kind);
     return { kind: k, matrix, looks: [[...summer, k], [...autumn, k]], nearOnly: !treeShown(i, share) };
   }
   const planted = planter(scene, models, scenery, reach, share < 1, trees.length, treeAt);
