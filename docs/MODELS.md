@@ -335,7 +335,8 @@ data ("Every aircraft has a model file", below).
 - **The cockpit** is a group with the role `cockpit`, seen by the `pilot`; its origin is the pilot's
   eye, so moving it moves the view. Surfaces are drawn from outside only, so from the seat the
   fuselage is not there: what the pilot must not see through (floor, sides, wall behind) needs
-  parts in the cockpit. The editor's "From the seat" shows what the pilot sees. A model without a
+  parts in the cockpit; the pilot can look back too, so close the cabin all round. The editor's "From
+  the seat" shows what the pilot sees. A model without a
   cockpit gets the game's plain one. In the Tourer and the piston helicopter the gauges, compass, yoke or
   stick, knobs and pedals are the game's (`cabin.ts`), in fixed places round the eye: keep the panel's face
   and the glare shield where they are. Cameras cut what is nearer than 5 cm: in a small cockpit put nothing
