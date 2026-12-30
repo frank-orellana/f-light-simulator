@@ -143,13 +143,13 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
   /** The tiles within reach, by name; the others there are only for the skyline. */
   let nearBy = new Set<string>();
   function show(entry: TileEntry, on: boolean) {
-    const { reach } = PRESET[scenery], { near } = CELLS[scenery];
+    const { reach } = PRESET[scenery], { near } = CELLS[scenery], within = nearBy.has(tileName(entry.tile));
     for (const c of entry.cells) {
       if (!c) continue;
       const away = Math.max(0, Math.hypot(c.x - eyeX, c.z - eyeZ) - c.around), { all } = c;
       const drawn = away < near ? all : away < reach ? c.large : c.towers;
       if (drawn) c.mesh.subMeshes[0].indexCount = drawn;
-      c.mesh.setEnabled(on && drawn > 0 && nearBy.has(tileName(entry.tile)));
+      c.mesh.setEnabled(on && drawn > 0 && within);
     }
     if (on) entry.cityMeshes?.show(eyeX, eyeZ, PRESET[scenery]);
     else entry.cityMeshes?.hide();
