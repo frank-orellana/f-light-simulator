@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { readVersion } from '../../../packages/core/src/version.ts';
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url));
-/** Runs kept of each device, browser, screen and preset; and files altogether, as devices get new names. */
+/** Runs kept of each device, browser, screen, preset and ?map=; and files altogether, as devices get new names. */
 export const KEEP = 10, KEEP_ALL = 1000;
 export const KEEP_PROFILES = 100;
 const KEEP_HITCHES = 2000;
@@ -28,7 +28,7 @@ export const hitchesFile = () => join(perfDir(), 'hitches.jsonl');
 
 /** The copy of the repo that took a result: its folder's name, the branch it was on, and what was tried (--note). */
 export interface From { copy: string; branch?: string; note?: string }
-interface Kept { name?: string; device?: Hardware; gpu?: string; browser?: string; screen?: string; preset?: string; session?: string; from?: From }
+interface Kept { name?: string; device?: Hardware; gpu?: string; browser?: string; screen?: string; preset?: string; map?: string; session?: string; from?: From }
 export interface Serving { pid: number; urls: string[]; version: string; from: From; since: string }
 
 const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
@@ -87,7 +87,7 @@ export function saveResult(data: Kept, now = new Date()) {
   mkdirSync(dir, { recursive: true });
   if (data.name && data.device) rememberDevice(data.name, deviceFrom(data.device, data.gpu));
   const stamp = now.toISOString().slice(0, 23);
-  const name = `${stamp} ${data.name || 'unnamed'} ${data.browser ?? 'failed'} ${data.screen} ${data.preset}`.replace(/[^\w-]+/g, '-');
+  const name = `${stamp} ${data.name || 'unnamed'} ${data.browser ?? 'failed'} ${data.screen} ${data.preset}${data.map ? ` ${data.map}` : ''}`.replace(/[^\w-]+/g, '-');
   const file = join(dir, `${name}.json`);
   writeFileSync(file, `${JSON.stringify({ ...data, from: data.from ?? thisCopy() }, null, 1)}\n`);
   prune();

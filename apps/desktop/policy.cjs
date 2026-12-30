@@ -19,12 +19,12 @@ function originsOf(urls) {
  */
 const buildOrigins = (/** @type {Record<string, string | undefined>} */ env) => originsOf([env.VITE_API_URL, env.VITE_PLACES_BASE_URL]);
 
-/** The content security policy: the game's own origin, and connections to those origins only. */
+/** The content security policy: the game's own origin, and connections to and pictures (of maps) from those origins only. */
 /** @param {readonly string[]} [origins] */
 function contentSecurityPolicy(origins = []) {
-  const connect = ["'self'", 'blob:', 'data:', ...originsOf(origins)].join(' ');
-  return "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
-    `worker-src 'self' blob:; connect-src ${connect}; object-src 'none'; base-uri 'none'`;
+  const from = ["'self'", 'blob:', 'data:', ...originsOf(origins)].join(' ');
+  return `default-src 'self'; style-src 'self' 'unsafe-inline'; img-src ${from}; ` +
+    `worker-src 'self' blob:; connect-src ${from}; object-src 'none'; base-uri 'none'`;
 }
 
 /** origins.json beside the built game ({ connect: [...] }); none or unreadable: the game's own origin only. */

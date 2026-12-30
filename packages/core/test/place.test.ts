@@ -5,7 +5,7 @@ import { insideField } from '../src/map.ts';
 import type { Vec3 } from '../src/math.ts';
 import { MARSHFIELD, RUNWAY_HEADING, RUNWAY_LENGTH } from '../src/marshfield.ts';
 import {
-  fieldMapFromAirport, fieldMapFromManifest, filterPlaces, mergePlaceCatalog, parseEdgeLights,
+  fieldMapFromAirport, fieldMapFromManifest, filterPlaces, mergePlaceCatalog, withPreviews, parseEdgeLights,
   parseRunwayMarking, parseVgsi, placeDataFiles, placeDetailAreas, selectCacheEvictions, TIER_MAX_ZOOM,
   type PlaceIndexEntry, type PlaceManifest,
 } from '../src/place.ts';
@@ -174,6 +174,13 @@ test('mergePlaceCatalog lets newer remote versions override bundled places and g
 
   const dev = mergePlaceCatalog(bundled, remote, { allowUnshippable: true });
   assert.equal(dev.some((p) => p.slug === 'draft-field'), true);
+});
+
+test('withPreviews gives a place the picture of the first list that has one', () => {
+  const pictured = (slug: string, version: number, previewUrl?: string) => ({ ...entry(slug, version), ...(previewUrl && { preview: previewUrl, previewUrl }) });
+  const packed = [pictured('boston', 1, 'app/boston'), pictured('plymouth', 1)], listed = [pictured('boston', 2, 'far/boston'), pictured('plymouth', 1, 'far/plymouth'), pictured('duxbury', 1)];
+  const shown = withPreviews([listed[0], packed[1], listed[2]], packed, listed);
+  assert.deepEqual(shown.map((p) => [p.slug, p.version, p.previewUrl]), [['boston', 2, 'app/boston'], ['plymouth', 1, 'far/plymouth'], ['duxbury', 1, undefined]]);
 });
 
 test('selectCacheEvictions evicts oldest unpinned places until within budget', () => {

@@ -99,11 +99,11 @@ Babylon's version. It needs a computer with a GPU and Playwright's Chromium
 
 | Command | What it does |
 |---|---|
-| `pnpm bench` | Builds the game, runs the scenes on Low, Medium and High, checks them against the baseline and fails if one got worse |
+| `pnpm bench` | Builds the game, runs the scenes on Low, Medium and High, checks them against the baseline and fails if one got worse; then some with the scenery streamed, not checked (below) |
 | `pnpm bench --save` | Keeps these numbers as the baseline (`apps/web/e2e/bench-baseline.json`, in git). Say why in the commit. The one in git is still of the old trees: until it is saved again, `pnpm bench` says how the new ones differ from them |
 | `pnpm bench --against main~3` | Builds that commit too, runs both in turns (4 runs of each, each build first every second time) and compares times and pictures (High unless `--preset`) |
 | `pnpm bench --on SERIAL` | Measures on a phone, a tablet or a Quest on USB, untouched (On a phone or a headset); a laptop's name: at the station (below) |
-| `pnpm bench --serve` | Serves the build on the LAN, for a device that is not on USB, to measure or to play with bug reports (below) |
+| `pnpm bench --serve` | Serves the build on the LAN, for a device that is not on USB, to measure, or to play with streamed scenery and bug reports (below) |
 | `pnpm bench --results` | Shows what each device measured last, in any copy of the repo, and the stutters noted while playing |
 | `pnpm bench --history` | A line for each run kept, with its commit and copy, to compare a change with earlier ones: `--device s21 --preset high --only woods`, `--commit 6b492e5f` |
 | `pnpm bench --servers` | The benchmark servers running now in any copy, and the commit each serves |
@@ -112,7 +112,7 @@ Babylon's version. It needs a computer with a GPU and Playwright's Chromium
 
 Options: `--preset high`, `--only flight,ground`, `--aircraft tourer`, `--season autumn` (a lower
 sun, so longer shadows), `--throttle 4` (the CPU slowed this many times), `--runs 3` (of each
-build, with `--against`), `--size 360x594`, `--tree-set` and `--tree-near` (other trees: "Tree sets on trial"). `--software` draws with the processor: `work` then
+build, with `--against`), `--size 360x594`, `--no-streamed`, `--tree-set` and `--tree-near` (other trees: "Tree sets on trial"). `--software` draws with the processor: `work` then
 shows what pixels cost, as on a phone with a slow GPU (with `--throttle 1`).
 
 **Regression checks** cover draw calls (median, and the
@@ -130,12 +130,22 @@ densest houses and woods of Marshfield (`inWoods`: from among the trunks), and a
 Desktop flight runs all 700 frames, even when throttled. Phone and headset scenes still stop
 after 15 seconds. Check the frame counts before comparing routes with an older build: draws,
 triangles and shadow redraws match only over the same distance.
-The world's tiles are left out, as not every copy of the repo has them. The cameras are placed
+The cameras are placed
 by the sun: **looking into the sun, shadows fall towards the camera; with the sun behind it
 they hide behind what casts them.** To check shadows, look at the pictures of `houses`,
 `housesInWoods` and `overview` (into the sun), not only at `sunBehind`.
 
 Pictures and the last numbers are in `apps/web/.perf` (not in git).
+
+**The checked run has the bundled scenery only**, as not every copy of the repo has the world's tiles. It draws
+less than a player sees: at the home field on Medium, with the scenery around it streamed, 7-36 % more draw
+calls, 202-209 MB of textures instead of 108 (Low: 180-186 instead of 85), and about as many triangles, 15 %
+more in flight (December 2026). So after each preset's table a second one has `chase`, `ground`, `woods` and
+`flight` once more on Marshfield with its scenery streamed from the geodata server
+(`pnpm --filter geodata dev`). It is not compared with the baseline and never fails the run; what is kept of
+it, as of every `--map` run, is listed apart (`map marshfield`). `--on` measures it too, as a second job.
+It is left out with `--no-streamed`, `--map`, `--against`, `--software` or an `--only` that names none of
+those scenes, and, with a line that says so, when the geodata server does not answer or lacks Marshfield.
 
 ### The station: a laptop that measures by itself
 
@@ -180,7 +190,7 @@ repo on this computer sees the same results. Another computer has its own; copy 
   other programs change the times between days.
 - **Experiments of before 2026-12-23** are in `~/.f-light-sim/perf/archive/<copy>/`: logs, patches,
   pictures and scripts that this document named as local files or under `.perf`. Their profiles are in `profiles/`.
-- **What is deleted.** The newest 10 runs of each device, browser, screen and preset stay, 1,000
+- **What is deleted.** The newest 10 runs of each device, browser, screen, preset and `map` stay, 1,000
   files at most, and the last thousand or two of stutter reports, and 100 profiler captures. Builds stay in each copy's
   `apps/web/.perf/builds` while in use; one whose run was stopped goes when the next one starts.
 - **Do not start a device by script through the browser's debugger** and trust its full screen: the
@@ -262,6 +272,17 @@ A blank canvas or a stopped frame counter is a failed trial. Record it separatel
 retry in a fresh tab and check thermal state and console errors before comparing.
 Navigating between builds in a reused tab can leave a blank canvas: use a fresh tab.
 
+## A fast monitor that stops at 60 fps
+
+On Windows with two monitors of different rates (Frank's PC: 60 Hz main, 165 Hz second), browsers stayed at 60 fps on the
+fast one, on a blank page too: not the game, which has no limit of its own. What lifted it in all three browsers tried (Frank, 2026-12-30):
+1. **Settings > System > Display > Graphics**, the browser (Add desktop app if it is not listed): **GPU preference: High
+   Performance** and **Optimizations for windowed games: On**. For each browser; restart it after.
+2. **The fast monitor is the main display** (Settings > System > Display > Multiple displays). Without this it stayed at 60;
+   perhaps because a browser's window opens on the main display first: not known.
+
+For the frame rate without any limit use `pnpm bench`, which measures the work of a frame: 120 fps leaves 8.3 ms, 165 fps 6.1 ms.
+
 ## On a phone or a headset
 
 - **On USB, one command, untouched:** `pnpm bench --on SERIAL --map national-mall --preset high` (serials: `adb devices`; several with commas, laptops
@@ -288,10 +309,13 @@ Navigating between builds in a reused tab can leave a blank canvas: use a fresh 
   Any browser on the network gets the scenery from the bench server, not paired in the dashboard; if the
   geodata server is off, the page says so, as bare ground does 60 fps on anything.
   `/b?presets=low&runs=window&scenes=woods,ground` does less, and `?bench=1` works with `pnpm dev`.
-- **To play that same build on the device:** the address `--serve` prints, without `/b`. There it has "Report a bug" with the
-  log and the flight log, and sends telemetry, to this computer's API through its own server (`/api`, as `pnpm preview` does):
-  `pnpm bug-reports` and `pnpm stats` read them, with the build's commit. With `?bench` in the address, and in every other
-  `pnpm bench` run, the page has no API (`src/platform/api.ts`), so it loads and sends nothing more. Signing in needs `pnpm dev`.
+- **To play that same build on the device:** the address `--serve` prints, without `/b`. It is as `pnpm preview --dev`:
+  every developer feature (drafts, the flight log, the frame rate, VR), the scenery streamed from this computer's
+  geodata server, and "Report a bug" with the log and the flight log, and telemetry, to this computer's API, both through
+  its own server (`/places-dev`, `/api`): `pnpm bug-reports` and `pnpm stats` read them, with the build's commit. With
+  `?bench` in the address, and in every other `pnpm bench` run, the page has no API (`src/platform/api.ts`) and none of
+  those features (`devFeatures.ts`), so it loads and sends nothing more; it streams scenery only when the address names
+  a map (`placesBase.ts`). Signing in needs `pnpm dev`.
 
   | Column | What it says |
   |---|---|
@@ -473,7 +497,7 @@ counter is published at most every 250 ms, for fewer DOM writes (no frame rate g
 
 ### The stutter every few seconds
 
-Frames of 100-400 ms every 3-10 s in flight, from the streamed world, which `pnpm bench` leaves out
+Frames of 100-400 ms every 3-10 s in flight, from the streamed world, which `pnpm bench`'s checked run leaves out
 (`hitches.jsonl` showed it). Now:
 
 - A tile wanted in this pass is never dropped (`worldTerrain.ts` keeps 160).

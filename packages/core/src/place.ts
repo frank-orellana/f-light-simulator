@@ -145,9 +145,14 @@ export interface PlaceIndexEntry {
   shippable: boolean;
   /** As in its place.json. */
   bundleIn: BuildTarget[];
+  /** Its picture in the list of maps, beside the index: previews/kbos-1f0c9a2e.webp, named by its contents. Not a file of the
+   *  place: a new one changes neither its version nor its download. */
+  preview?: string;
+  /** Of a map in drafts.json: the set of the distant scenery it needs, which the list of the released maps does not name. */
+  tiles?: string;
 }
 
-/** places/index.json. */
+/** places/index.json, and drafts.json beside it: the maps that are not released, which only test builds read. */
 export interface PlaceIndex {
   schema: number;
   generated: string;
@@ -564,6 +569,14 @@ export function mergePlaceCatalog<T extends PlaceIndexEntry>(
     }
   }
   return [...bySlug.values()].sort((a, b) => a.slug.localeCompare(b.slug));
+}
+
+/** Each place with the picture of the first of these lists that has one of it: the list a place is taken from may have none. */
+export function withPreviews<T extends PlaceIndexEntry & { previewUrl?: string }>(places: readonly T[], ...lists: readonly (readonly T[])[]): T[] {
+  return places.map((place) => {
+    const from = lists.flat().find((p) => p.slug === place.slug && p.previewUrl);
+    return from ? { ...place, preview: from.preview, previewUrl: from.previewUrl } : place;
+  });
 }
 
 export interface CachedPlaceMeta {

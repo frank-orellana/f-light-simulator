@@ -2,13 +2,14 @@
 //   node scripts/places-bundle.ts --target android                     checks apps/web/public/places
 //   node scripts/places-bundle.ts --target android --dist apps/web/dist-android   also trims a build's places/
 // Lists the target's places and their size against its budget (core placeBundles.ts), and fails on
-// a problem. With --dist it removes from <dist>/places the folders of places the target leaves out
+// a problem. With --dist it removes from <dist>/places the folders and pictures of places the target leaves out
 // and writes the target's own index.json there, so the package carries only its places; the rest
 // stay downloadable from the remote index.
 import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { BUILD_TARGETS } from '../packages/core/src/place.ts';
 import { deliveryPlan, releasedContent } from '../apps/tools/delivery.ts';
+import { prunePreviews } from '../apps/tools/geodata/src/place/previews.ts';
 import { payloadPath } from '../packages/core/src/delivery.ts';
 import { isBuildTarget, placeFolder } from '../packages/core/src/placeBundles.ts';
 import type { PlaceIndex } from '../packages/core/src/place.ts';
@@ -72,5 +73,6 @@ if (dist) {
     if (dirname(realpathSync(folder)) !== builtPlaces) throw new Error('Place folder is outside the build: ' + folder);
   }
   for (const folder of removals) rmSync(folder, { recursive: true, force: true });
+  prunePreviews(builtPlaces, { ...index, places });
   writeFileSync(indexPath, JSON.stringify({ ...index, places }, null, 2) + '\n');
 }

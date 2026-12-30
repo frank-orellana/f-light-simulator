@@ -13,6 +13,8 @@ const SCREENS = { full: 'Full screen', window: 'Window', bench: 'pnpm bench, CPU
 const whoIs = (one: Sent) => one.name || `${one.browser}, ${one.gpu}, ${one.device?.screen.join('×')}`;
 const matches = (one: Sent, device?: string, commit?: string) =>
   (!device || `${whoIs(one)} ${one.browser}`.toLowerCase().includes(device.toLowerCase())) && (!commit || sameCommit(one.version, commit));
+/** A run with ?map= is of other scenery, so it is never listed with the others. */
+const mapOf = (one: Sent) => one.map ? `, map ${one.map}` : '';
 /** Either may be the shorter. */
 function sameCommit(version: string | undefined, commit: string) {
   const { sha } = describeVersion(version);
@@ -49,7 +51,7 @@ export function showHistory({ device, commit, presets, scenes, jobs }: Which) {
     bars ||= notWhole(one);
     const cells = one.error ? [`FAILED: ${one.error}`] : [
       `${one.width}×${one.height}${notWhole(one) ? '!' : ''}`, chosen.length, all((r) => r.fps), worst[1].fps, worst[0], all((r) => r.work?.all ?? 0), all((r) => r.draws), all((r) => r.triangles)];
-    const key = `${whoIs(one)}, ${SCREENS[one.screen] ?? one.screen}, ${one.preset}`;
+    const key = `${whoIs(one)}, ${SCREENS[one.screen] ?? one.screen}, ${one.preset}${mapOf(one)}`;
     groups.set(key, [...groups.get(key) ?? [],
       `  ${(one.session ?? '').slice(0, 16).replace('T', ' ')}  ${(sha + (dirty ? '*' : '')).padEnd(10)}${line(['', ...cells]).slice(16)}   ${one.from?.copy ?? '?'}, ${age}${one.from?.note ? `: ${one.from.note}` : ''}`]);
   }
@@ -67,13 +69,13 @@ export function showHistory({ device, commit, presets, scenes, jobs }: Which) {
 export function showResults(device: string | undefined, details: boolean, commit?: string) {
   const sessions = new Map<string, Sent[]>();
   for (const one of readResults<Sent>()) {
-    const id = `${one.session} ${one.name} ${one.screen === 'bench'}`;
+    const id = `${one.session} ${one.name} ${one.screen === 'bench'}${mapOf(one)}`;
     if (one.session) sessions.set(id, [...sessions.get(id) ?? [], one]);
   }
   const latest = new Map<string, Sent[]>();
   for (const all of sessions.values()) {
     const known = all.find((one) => one.browser) ?? all[0];
-    if (matches(known, device, commit)) latest.set(`${whoIs(known)}${known.screen === 'bench' ? ', pnpm bench' : ''}`, all);
+    if (matches(known, device, commit)) latest.set(`${whoIs(known)}${known.screen === 'bench' ? ', pnpm bench' : ''}${mapOf(known)}`, all);
   }
   if (!latest.size) console.log(device || commit ? 'No such run is kept.' : 'No device has run it yet: pnpm bench --serve');
   for (const [who, all] of latest) showDevice(who, all, details);

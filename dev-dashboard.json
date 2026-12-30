@@ -416,8 +416,9 @@
         },
         {
           "name": "--serve",
-          "description": "Serves the benchmark build on your LAN so you can measure on a phone or VR headset, or play it with bug reports (the address without /b)."
+          "description": "Serves the benchmark build on your LAN so you can measure on a phone or VR headset, or play it as preview --dev, with streamed scenery and bug reports (the address without /b)."
         },
+        { "name": "--no-streamed", "description": "Leaves out the second table after each preset: the home field with its scenery streamed (not checked against the baseline)." },
         { "name": "--station", "description": "Serves the page a laptop keeps open in full screen, waiting for --on (also the Benchmark Station service)." },
         { "name": "--on <names>", "description": "Builds this copy and measures it on laptops waiting at the station, or on phones, tablets and a Quest on USB by their adb serial, one or several (use with --preset, --only, --map, --against, --note).", "example": "--on satellite" },
         { "name": "--app", "description": "With --on and a serial: in the dev app at the screen's full speed, not in the browser (the S21 Ultra)." },
@@ -612,6 +613,18 @@
         { "name": "--out <folder>", "description": "Where the pictures go." }
       ],
       "examples": ["--backends gl", "--on T102664GB21394591939"]
+    },
+    "map-previews": {
+      "summary": "Takes the pictures of the maps shown in the game's menu, each from its own view, without building or releasing a map.",
+      "details": "Opens the game at Ultra with the maps of the Geodata server (GEODATA_PORT: another than 8790). Saves apps/tools/geodata/previews/<slug>.webp and updates the maps in the app; the views are in views.json there. Requires Playwright Chromium.",
+      "category": "perf",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "[map ...]", "description": "Which maps; one without a view in views.json is shown from its start.", "default": "all in views.json", "example": "kbos" },
+        { "name": "--release <store>", "description": "Takes none: gives the players of a store (practice, or test, which is online) the pictures there are now.", "example": "--release practice" }
+      ],
+      "examples": ["kbos", "--release practice"]
     },
     "shot": {
       "summary": "Captures clean PNG screenshots of the 3D game from any view, benchmark scene, or world coordinates (without menus).",

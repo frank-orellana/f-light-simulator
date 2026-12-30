@@ -36,6 +36,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Know if everything still holds (lint, types and tests) | `pnpm check`: what differs from origin/main and all that uses it ([more](#what-pnpm-check-runs)); `--full` runs everything and adds the build, a smoke test, `pnpm playthrough screen tool` and `pnpm renders` (not on GitHub, which draws too slowly for it); `--browser` runs only what `--full` adds. GitHub runs all of it on pull requests and every push to main, side by side, the screens shared among machines (`--part 2/3`: `apps/web/e2e/parts.ts`, which has how long each takes) |
 | Push what I committed | `pnpm ship`: pulls, checks the two together, pushes |
 | See how something looks | `pnpm shot cockpit`, `pnpm shot --at 950,700`: a picture from anywhere, without the menus |
+| Take the pictures of the maps in the menu anew, or one map's | `pnpm map-previews`, `pnpm map-previews kbos`: no place is built or released for it ([more](CONTENT_RELEASES.md#pictures-of-the-maps)) |
 | Know if the game survives a lost graphics context (a phone that slept) | `pnpm playthrough "lost context"`: in the menu, loading, in flight, paused, in VR; `pnpm lost-context --map kbos`: pictures, and what the scene holds before and after; `--crash`: Chrome's GPU process crashes, a real loss; `--on SERIAL`: in a flight on a USB phone, and `--sleep`: its screen off for a minute (last: a phone with a PIN stays locked; `--home` instead puts the game behind the home screen) |
 | Know if the game works in the next Chrome, before players get it | `pnpm chrome-next`; on a phone or tablet: `--on SERIAL` ("Check the next Chrome (Beta)", below) |
 | See a lesson or VR step by step without playing it | `pnpm storyboard --open`: a picture of each moment, in a page ([more](#storyboards)) |
@@ -49,7 +50,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Find what makes it slow | `pnpm prof flight`: the functions, garbage, textures and meshes of one scene |
 | Know what the flight step allocates, per aircraft | `pnpm alloc` (`--aircraft whoop`, `--wind gusty`, `--field`, `--max 64` to fail above it; with `--field`, a run in which the aircraft crashes or lands, as heliPiston and tourer may, reads low): bytes and µs per step in Node; opt-in, too noisy for CI |
 | Measure on a phone, a tablet or a Quest on USB without touching it | `pnpm bench --on SERIAL --map national-mall --preset high` (`--against REF`: that commit first; the S21 Ultra: with `--app`); a Quest need not be worn (PERFORMANCE.md, "On a phone or a headset") |
-| Measure on a device that is not on USB, or another computer | `pnpm bench --serve`, then `pnpm bench --results`. The same address without `/b` is the game to play, with bug reports |
+| Measure on a device that is not on USB, or another computer | `pnpm bench --serve`, then `pnpm bench --results`. The same address without `/b` is the game to play, as `pnpm preview --dev`: streamed scenery, bug reports |
 | Measure on a laptop without touching it | It keeps the station's page open (`pnpm bench --station`, port 4310); then `pnpm bench --on satellite` from any copy (PERFORMANCE.md, "The station") |
 | Compare with what any copy measured before, by commit | `pnpm bench --history --device s21` (PERFORMANCE.md, "Where results are kept") |
 | See which benchmark servers run, and what commit they serve | `pnpm bench --servers` |
@@ -104,7 +105,8 @@ apart from the distributable `apps/web/dist`. For repeatable measurements use `p
 `pnpm bench --serve`. The smoke test uses software rendering.
 
 With no options it is the game as players get it. `pnpm preview --dev` builds a developer snapshot: the
-latest, with the developer features, and no reload as code changes. One by one: `--drafts` (places not
+latest, with the developer features, and no reload as code changes; Settings, General shows its build number and whether main
+has a newer one. One by one: `--drafts` (places not
 published yet, unreleased modes, aircraft and maps), `--flight-log` (save, open and play flights),
 `--frame-rate` (shown from the start; its box then also has what a frame costs and where the aircraft is, which a tap selects
 to copy), `--vr` (a headset's browser may enter VR). The tag at the top of the screen then says `snapshot`. Other builds in
@@ -328,7 +330,7 @@ The PC ran out of memory about 20 times from 2026-12-19 to 26, with several heav
   has the newest), or the new copy builds what is missing. The servers on 5173, 8787, 8790 and 5190 belong to one copy: use them, or other ports.
 - **What is slowing it:** `pnpm load` lists the busiest programs and the copy each belongs to. The dashboard's "Load watch"
   (`pnpm load --watch`) writes the same to `~/.f-light/load.log` when the computer struggles; `pnpm load --log` shows it.
-- **When it is hot:** the first line of `pnpm load` also gives the processor's and the graphics card's temperature. At 85 °C
+- **When it is hot:** the first line of `pnpm load` also gives the processor's and the graphics card's temperature. At 90 °C
   or more start nothing heavy (checks, builds, bakes, benchmarks) and wait until it is under 75 °C. The processor's figure
   is the board's own sensor, the only one Windows gives without administrator rights; the processor's limit is 95 °C.
 - **What each worker does:** `pnpm workers` (`--watch`), from the logs of the agents the orchestrator started (ORCHESTRATOR.md).

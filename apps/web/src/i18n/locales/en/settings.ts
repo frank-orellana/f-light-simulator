@@ -29,6 +29,10 @@ export const settings = {
     checking: 'Asking the computer…', check: 'Check again',
     unreachable: 'The computer does not answer. App updates must be running on it, and the phone on the same Wi-Fi.',
   },
+  webBuild: {
+    title: 'This build', newer: (build: number) => `Build ${build} is newer. Restart the web preview to get it.`,
+    unreachable: 'The computer does not say which build is the newest. App updates must be running on it.',
+  },
   done: 'Done',
   soundVolume: 'Volume',
   soundNote: 'Motor or engine, wind, wheels rolling, crashes and the stall warning. A first version: made by the game, not recorded.',

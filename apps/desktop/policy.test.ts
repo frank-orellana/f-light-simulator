@@ -11,12 +11,13 @@ test('the build\'s API and places origins, without paths; relative addresses add
   assert.deepEqual(policy.originsOf(['https://a.test/x', 'https://a.test/y', 'ftp://b.test', 'javascript:alert(1)']), ['https://a.test']);
 });
 
-test('the content security policy lets the page connect to its own origin and those origins only', () => {
+test('the content security policy lets the page connect to and show pictures from its own origin and those origins only', () => {
   const plain = policy.contentSecurityPolicy();
   assert.match(plain, /connect-src 'self' blob: data:;/);
   assert.match(plain, /default-src 'self'/);
   assert.match(plain, /object-src 'none'; base-uri 'none'$/);
   assert.match(policy.contentSecurityPolicy(['https://api.example.com/v1']), /connect-src 'self' blob: data: https:\/\/api\.example\.com;/);
+  assert.match(policy.contentSecurityPolicy(['https://maps.example.com/v1']), /img-src 'self' blob: data: https:\/\/maps\.example\.com;/);
 });
 
 test('origins.json: its connect list, or nothing when missing or broken', () => {
@@ -30,7 +31,7 @@ test('requests go on only to the paths of the build\'s own server', () => {
   const server = { api: 'http://10.0.0.1:5173/api', places: 'http://10.0.0.1:5173/places-dev' };
   const target = (path: string) => policy.forwardTarget(new URL('flight://game' + path), server);
   assert.equal(target('/api/v1/health?a=1'), 'http://10.0.0.1:5173/api/v1/health?a=1');
-  assert.equal(target('/places-dev/index.json?drafts'), 'http://10.0.0.1:5173/places-dev/index.json?drafts');
+  assert.equal(target('/places-dev/index.json?a=1'), 'http://10.0.0.1:5173/places-dev/index.json?a=1');
   assert.equal(target('/places-dev//elsewhere.example/x'), 'http://10.0.0.1:5173/places-dev//elsewhere.example/x');
   for (const path of ['/api/v2/x', '/api/', '/places/index.json', '/places-dev/%2e%2e/src/main.ts', '/api/v1/%2e%2e/%2e%2e/dev-state', '/places-dev/..%2f..'])
     assert.ok(!target(path) || target(path)!.startsWith('http://10.0.0.1:5173/places-dev/'), path);

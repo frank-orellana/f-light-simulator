@@ -1,5 +1,5 @@
 // The Android dev app updates itself and the test app from the computer that builds them (apps/tools/app-updates),
-// by its own plugin (UpdatesPlugin.java). Nothing of this is in the other apps or on the web.
+// by its own plugin (UpdatesPlugin.java). A web preview asks the same computer only for main's build number.
 
 import { atComputer } from './devServer';
 
@@ -28,6 +28,14 @@ export async function builtApps(): Promise<AppUpdates> {
   const res = await fetch(`${UPDATES_URL}/apps.json`, { signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new Error(`App updates answered ${res.status}`);
   return res.json();
+}
+/** Main's build number, for a web preview: its server passes this on (vite.config.ts). Rejects when it is not known. */
+export async function newestBuild(): Promise<number> {
+  const res = await fetch('app-updates/apps.json', { signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw new Error(`App updates answered ${res.status}`);
+  const { main } = await res.json() as AppUpdates;
+  if (!main) throw new Error('App updates could not ask for main');
+  return main;
 }
 /** Downloads one and opens Android's installer, which asks the player. An update of this app ends it. */
 export async function installApp(channel: Channel, progress: (part: number) => void) {
