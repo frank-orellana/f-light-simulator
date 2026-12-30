@@ -33,8 +33,9 @@ In one session, in this order. Details: [platforms.md](platforms.md), "Quest 3 i
 ## Fly it and say what to change
 - [ ] The Ground view on a screen: the radio below is your 3D model too, its sticks moving with yours and the video on its screen (phone, tablet and computer).
       Its antennas are left out, as they stood before the aircraft. On a computer it sits higher than the old one, so that the sticks are seen: good, or too high?
-- [ ] The four RC airplane lessons (taxi, takeoff, turns, landing): one control at a time first, then all alone. Does the practice
-      feel too held? In the landing, does less power bring the Cadet down fast enough?
+- [ ] "How to fly" and the RC airplane lessons again, with your notes in: the text in the game's own look, a left turn after the right
+      one, the radio's screen framed in light while the text speaks of it, one green orb, the landing's practice as one flight, and
+      the end of every lesson (it darkens for a second, then the result). Is the second long enough? In the headset too.
 - [ ] The National Mall again, on your laptop: the loading screen (6.5 -> 5.3 s on the PC), you stand on the lawn beside the cadet, the height counts from there, the cockpit is whole, and the left mouse button looks around. How many seconds does the laptop take?
       New there on 28 December: the Potomac is greener and browner with uneven patches (the sea stays blue), the Arlington bridge's road is level, and the Lincoln Memorial has its inner columns and chambers. Is the river's colour right?
       Also new: the Capitol, the White House and the World War II Memorial, made by hand. The laptop needs its scenery built again first
