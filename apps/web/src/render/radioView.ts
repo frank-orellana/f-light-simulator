@@ -6,7 +6,7 @@ export const RADIO_SHAPE = 5 / 9;
 /** The eye's distance from the middle of the screen, in screen widths. Near, so that the lean shows. */
 export const RADIO_EYE = 3;
 /** How far the radio leans back, its top away from the pilot, degrees. */
-export const RADIO_LEAN = 28;
+export const RADIO_LEAN = 23;
 /** The same view in CSS, for an element that fills the screen's box; --w: the box's width. */
 export const RADIO_TILT = `perspective(calc(var(--w) * ${RADIO_EYE})) rotateX(${RADIO_LEAN}deg)`;
 
