@@ -8,7 +8,7 @@ import type { Answer, Beat, StationJob } from '../src/dev/stationMessages.ts';
 
 /** Not among the ports --serve uses (4320 and up). */
 export const STATION_PORT = 4310;
-/** A page not heard of for this long is gone, and its job is given again; so is a job nobody asks about. */
+/** A page not heard of for this long is gone (its job: lose()); so is a job nobody asks about. */
 const GONE_MS = 60_000;
 /** A run gives its job to a station started again within this. */
 const AGAIN_MS = 15_000;
@@ -18,17 +18,26 @@ export type Job = StationJob & { port: number };
 export interface JobState { state: 'waiting' | 'running' | 'done'; page?: string; text?: string; failed?: string[] }
 export type WaitingPage = Pick<Beat, 'name' | 'browser' | 'ready'> & { busy: boolean };
 
-type Kept = Job & JobState & { asked: number };
+type Kept = Job & JobState & { asked: number; lost: number };
 
-export function createStation(version: string, now = Date.now) {
+export function createStation(version: string, now = Date.now, log: (line: string) => void = console.log) {
   const pages = new Map<string, Beat & { seen: number }>(), jobs = new Map<string, Kept>(), since = now();
 
   function tidy() {
-    for (const [id, page] of pages) if (now() - page.seen > GONE_MS) pages.delete(id);
-    for (const [id, job] of jobs) {
-      if (now() - job.asked > GONE_MS) jobs.delete(id);
-      else if (job.state === 'running' && !pages.has(job.page!)) Object.assign(job, { state: 'waiting', page: undefined, text: undefined });
+    for (const [id, page] of pages) {
+      if (now() - page.seen <= GONE_MS) continue;
+      pages.delete(id);
+      for (const job of jobs.values()) if (job.state === 'running' && job.page === id) lose(job, page);
     }
+    for (const [id, job] of jobs) if (now() - job.asked > GONE_MS) jobs.delete(id);
+  }
+  /** Its page went away in the middle of it. Once may be a closed tab or lost Wi-Fi; twice, the job likely crashes the browser. */
+  function lose(job: Kept, { name, browser }: Beat) {
+    const what = `(${name}, ${browser || 'browser unknown'}; last heard: ${job.text ?? 'nothing'})`;
+    const again = ++job.lost < 2;
+    const why = `the browser was lost ${again ? 'once' : 'twice'} during this job ${what}`;
+    log(`Job ${job.id} of ${job.from.copy}: ${why}. ${again ? 'Given once more.' : 'Failed, not given again.'}`);
+    Object.assign(job, again ? { state: 'waiting', page: undefined } : { state: 'done', page: undefined, failed: [why] });
   }
   const runningOn = (name: string) => [...jobs.values()].some((job) => job.state === 'running' && pages.get(job.page!)?.name === name);
 
@@ -41,7 +50,7 @@ export function createStation(version: string, now = Date.now) {
       if (!job && now() - since < AGAIN_MS) return { version };
       if (job?.state === 'waiting') Object.assign(job, { state: 'running', page: said.page });
       if (job?.state !== 'running' || job.page !== said.page) return { version, stop: true };
-      job.text = said.text;
+      if (said.text) job.text = said.text; // kept: should the page be lost, it says where
       if (said.done) Object.assign(job, { state: 'done', failed: said.failed });
       return { version };
     }
@@ -58,7 +67,7 @@ export function createStation(version: string, now = Date.now) {
 
   /** A job seen before (its run asks again) stays as it is. */
   function add(job: Job) {
-    if (!jobs.has(job.id)) jobs.set(job.id, { ...job, state: 'waiting', asked: now() });
+    if (!jobs.has(job.id)) jobs.set(job.id, { ...job, state: 'waiting', asked: now(), lost: 0 });
   }
   function look(id: string): JobState | undefined {
     tidy();

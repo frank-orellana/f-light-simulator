@@ -61,9 +61,12 @@ export function startStation() {
 
   async function run(job: StationJob) {
     const stop = new AbortController(), at = `/job/${job.id}/`, failed: string[] = [], session = `${new Date().toISOString().slice(0, 19)} ${job.id}`;
-    const ticker = setInterval(() => {
+    const tick = () => {
       beat({ job: job.id, text: status.textContent ?? '' }).then((answer) => { if (answer?.stop) stop.abort(); }).catch(reportAsyncError);
-    }, EVERY_MS);
+    };
+    // A new scene is said at once too: should the browser crash in it, the station knows which one.
+    const ticker = setInterval(tick, EVERY_MS), news = new MutationObserver(tick);
+    news.observe(status, { childList: true });
     try {
       await sleep(1000);
       const refresh = await refreshMs();
@@ -84,6 +87,7 @@ export function startStation() {
       }
     } finally {
       clearInterval(ticker);
+      news.disconnect();
       status.hidden = true;
     }
     last = new Date().toLocaleTimeString([], { timeStyle: 'short' });

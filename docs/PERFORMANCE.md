@@ -146,7 +146,11 @@ A laptop left with the station's page open needs nobody to start it, and no one 
   measures that commit first and then this one. `--layers` adds what each layer costs, and takes longer.
 - A name is the device's in `devices.json`, or part of it. The run says which pages are open, and waits for one
   that is not. The page takes each new build by itself, and never loads again while it is in full screen.
-- Ctrl+C on a run stops it on the laptop too, within a minute. A page closed halfway gives its job back.
+- Ctrl+C on a run stops it on the laptop too, within a minute. A page lost halfway (closed, crashed, no Wi-Fi;
+  silent for a minute) gives its job back once. Lost again, the job fails, and the run and the station's output
+  say the browser and the last scene heard of.
+- A Firefox crash report: open `about:crashes` there and press Submit. A submitted id starts with `bp-`; one
+  without it was not sent.
 
 Code: `apps/web/e2e/station.ts` (server), `apps/web/src/dev/benchStation.ts` (page).
 

@@ -15,8 +15,8 @@ async function listen(server: Server) {
 const job = (more: Partial<Job> = {}): Job => ({ id: 'one', device: 'satellite', port: 1, presets: ['high'], query: {}, from: { copy: 'x' }, ...more });
 const page = (more: Partial<Beat> = {}): Beat => ({ page: 'p', name: 'Satellite', browser: 'Firefox', ready: true, ...more });
 function withClock() {
-  const clock = { now: 0 };
-  return { clock, station: createStation('v', () => clock.now) };
+  const clock = { now: 0 }, logged: string[] = [];
+  return { clock, logged, station: createStation('v', () => clock.now, (line) => logged.push(line)) };
 }
 
 test('a job goes to the device it is for, once it is in full screen, and one at a time', () => {
@@ -48,6 +48,35 @@ test('a page that went away leaves its job to the next, and a job nobody waits f
   assert.equal(station.beat(page({ page: 'again' })).job?.id, 'one');
   clock.now = 140_000;
   assert.deepEqual(station.beat(page({ page: 'again', job: 'one' })), { version: 'v', stop: true });
+});
+
+test('a job whose page is lost twice fails, with what was last heard; a finished one is not counted', () => {
+  const { clock, logged, station } = withClock();
+  station.add(job());
+  station.beat(page());
+  station.beat(page({ job: 'one', text: 'flight (2 of 10)' }));
+  const later = () => {
+    clock.now += 50_000;
+    station.look('one');
+    clock.now += 20_000;
+    return station.look('one');
+  };
+  assert.deepEqual(later(), { state: 'waiting', page: undefined, text: 'flight (2 of 10)', failed: undefined });
+  assert.equal(station.beat(page({ page: 'again' })).job?.id, 'one');
+  const lost = later();
+  assert.equal(lost?.state, 'done');
+  assert.deepEqual(lost?.failed, ['the browser was lost twice during this job (Satellite, Firefox; last heard: flight (2 of 10))']);
+  assert.equal(station.beat(page({ page: 'third' })).job, undefined, 'not given again');
+  assert.equal(logged.length, 2);
+
+  station.add(job({ id: 'two' }));
+  assert.equal(station.beat(page({ page: 'third' })).job?.id, 'two');
+  station.beat(page({ page: 'third', job: 'two', done: true, failed: [] }));
+  clock.now += 50_000;
+  station.look('two');
+  clock.now += 20_000;
+  assert.deepEqual(station.look('two')?.failed, []);
+  assert.equal(logged.length, 2, 'its page going away afterwards is no loss');
 });
 
 test('a station started again lets the job under way go on', () => {
