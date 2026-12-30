@@ -2,7 +2,7 @@
 
 > **For agents.** Read only the section you need: releasing/drafts ("Release manager", "A race and its map's scenery"),
 > data boundaries ("Ownership and data boundaries"), race drafts/objects ("Track drafts, the planner and race objects"),
-> releasing a map ("Maps for players", "Releasing a map from Geodata"), downloads/offline ("Downloads and offline maps"),
+> releasing a map ("Maps for players", "Releasing a map from Geodata"), their pictures ("Pictures of the maps"), downloads/offline ("Downloads and offline maps"),
 > buildings/roads ("The map's own buildings", "Making and editing roads"), packaging ("Build selection and delivery").
 
 Editors save work as often as needed. A release selects a reviewed snapshot. Packaging decides
@@ -312,6 +312,27 @@ build plan as a release from the builder, before anything is written:
 - A map with released races or scenery cannot be taken out; the message names them.
 - The index is written last. When a write fails, the old files and index are put back.
 - Not covered: a builder release and a Geodata release in the same instant (two programs, no lock).
+
+## Pictures of the maps
+
+The list of maps, and wherever else the menu names a map, shows a picture of it: `apps/tools/geodata/previews/<slug>.webp`
+(640x360), kept in Git with `views.json`, where each was taken from. They are no part of a build: a new one
+builds nothing, gives no place another version and has nobody download a map again.
+
+- **Take one, or all, anew**: `pnpm map-previews kbos`, `pnpm map-previews`. It opens the game at Ultra with the maps of the
+  places server (`GEODATA_PORT` for another than 8790's), takes the picture, and puts it in the app too if the map
+  is there. Look at it, then commit `previews/` and `apps/web/public/places/`. After a change to how the maps look
+  (trees, buildings, light), take all.
+- **Change a view**: try it with `pnpm shot --map kbos --preset ultra --eye x,y,z --look x,y,z`, then put `eye` and `look`
+  in `views.json`; `fov` (degrees from top to bottom, 45.8) brings far things nearer, `season` is summer or
+  autumn. Keep the horizon in the upper third, and what makes the place known in the middle: the menu also crops
+  the picture to a wide strip. A map not in `views.json` is shown from behind and above its start: enough to begin with.
+- **Give players a new one**: Release to players takes it along, also when nothing else changed. Only the pictures, of every
+  map a store lists: `pnpm map-previews --release practice` (or `test`, which is online).
+- How it gets there (`place/previews.ts`): an index names a map's picture by its contents (`preview`:
+  `previews/kbos-1f0c9a2e.webp`, beside the index), so its address never holds another. Geodata adds it as it serves its index.
+  The game shows a packed map's from its own files, any other's from where the map comes from; a map kept for offline
+  has it in its cache. With none, or none to be had, the menu draws one (`ui/mapArt.ts`), as for airports without a map of ours.
 
 ## Downloads and offline maps
 

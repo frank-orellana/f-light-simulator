@@ -192,6 +192,8 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   an aircraft that floats. Full-size helicopters anywhere: still open. On a map without a runway, a
   full-size airplane starts flying, after a crash too (the National Mall: over the Potomac). The flying area is round the
   start when that is far from the map's middle (`core/starts.ts`, `session.ts`).
+- **A map's picture is apart from its build** (2026-12-30, Frank: changing it must not mean rebuilding). It is in Git, and the
+  index names it by its contents: `pnpm map-previews` (CONTENT_RELEASES.md, "Pictures of the maps").
 - **The flying area takes in the map's city** (2026-12-26, Frank: from San Francisco's airport one flies to
   the city). A map in a city with a model of its own (`cityModels.ts`) has all of it and 2 km past it, besides
   the distance round the airport. A rule for every such city, not a setting (`flyingArea` in core `map.ts`).
