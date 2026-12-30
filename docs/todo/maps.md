@@ -133,4 +133,7 @@ channel, over the ground's colour). Cost by device: PERFORMANCE.md, "Ground deta
 - [ ] High and Ultra: relief that catches the sun (a normal map).
 - [ ] An airfield's grass is as pale as its winter photo, with trees in leaf round it (Marshfield): lawns leave airfields out
       (`photoLawns.ts`). Ask Frank whether it turns green too, more softly than a park's: it is rough grass, and it is what an RC pilot stands on.
-- [ ] Ultra: a ring of real grass blades round the RC pilot (TREES.md). Last: it costs most for what it shows.
+- [ ] Grass past 10 m from an RC pilot's eye (nearer, the blades of `groundDetail.ts` show; from 2 m up they blur away there, and its 13 m
+      pattern at about 25 m). If its hues are not enough: a third read of the same picture, some 45 m wide, for clumps and mowing from 20 to 60 m,
+      High and Ultra only: no memory, an estimated 0.3-1.5 ms on the S21 Ultra and kPad (two reads: 0.6-3). Not a grass picture in colour: 1.4 MB and a read
+      more, for blades that cannot show past 10 m. Not real blades round the pilot (TREES.md): what is drawn over one another costs most; not measured.
