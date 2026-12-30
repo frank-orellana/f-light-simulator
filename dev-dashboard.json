@@ -369,6 +369,7 @@
         { "name": "--first", "description": "How smooth the menu's first 10 s and a flight's first 30 s are, cold and warm, as played: long frames and the time lost in them (use with --map, --preset, --against, --runs). Firefox fills the main screen meanwhile." },
         { "name": "--browser <name>", "description": "With --first: firefox (default) or chromium (without a window).", "example": "--browser chromium" },
         { "name": "--why", "description": "With --first: also what ran in each long frame (slower)." },
+        { "name": "--cold", "description": "With --first: only the first visit, with nothing kept from an earlier one." },
         { "name": "--url <address>", "description": "With --first: a game that is already served, or two with a comma between; builds nothing.", "example": "--url http://127.0.0.1:4173" },
         {
           "name": "--save",
