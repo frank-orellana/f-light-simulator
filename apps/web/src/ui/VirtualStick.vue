@@ -6,6 +6,7 @@ import type { ControlHint, SpeedState, SteerCue } from '@f-light/core/training';
 import { t } from '../i18n';
 import { keyHints, keyLabel } from './keyHints';
 import { controls } from './live';
+import { stickReach } from './stickReach';
 
 defineOptions({ live: true }); // follows every frame, as it should (dev/renderGuard.ts)
 
@@ -98,15 +99,15 @@ function down(e: PointerEvent) {
   stick.value!.setPointerCapture(e.pointerId);
   track(e);
 }
-/** How far outside its frame a finger still takes the stick, px: less on a narrow screen, where the two are close. */
-const reach = () => Math.min(32, innerWidth * 0.06);
 const away = (e: PointerEvent, r: DOMRect) => Math.max(r.left - e.clientX, e.clientX - r.right, r.top - e.clientY, e.clientY - r.bottom);
 /** This near the flaps' buttons, px, a finger meant them: missed on the approach, they must not put the nose down. */
 const FLAPS = 20;
+/** The view, or the radio drawn over it, which may lie beside the stick. */
+const onView = (at: EventTarget | null) => at instanceof HTMLCanvasElement || (at instanceof Element && !!at.closest('.radio'));
 /** A finger set down on the view just beside the stick means the stick, not to look around (platform/zoom.ts): buttons there still work. */
 function beside(e: PointerEvent) {
-  if (e.pointerType !== 'touch' || pointer !== null || !props.touchable || !(e.target instanceof HTMLCanvasElement)) return;
-  if (away(e, stick.value!.getBoundingClientRect()) > reach()) return;
+  if (e.pointerType !== 'touch' || pointer !== null || !props.touchable || !onView(e.target)) return;
+  if (away(e, stick.value!.getBoundingClientRect()) > stickReach()) return;
   if ([...document.querySelectorAll('.flaps-lever')].some((b) => away(e, b.getBoundingClientRect()) < FLAPS)) return;
   e.stopPropagation(); // or Babylon takes it for the canvas, and it looks around too
   down(e);

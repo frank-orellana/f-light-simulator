@@ -75,7 +75,7 @@ export const settings = {
     telemetry: { volts: 'Bat', current: 'Curr', alt: 'Alt', speed: 'GSpd' },
     drone: { crashFlip: 'CRASH FLIP', lowBattery: 'LOW BATTERY' },
     controlsNote: 'Airplanes only: the throttle lever, the rudder pedals, and the yoke or stick as you move them.',
-    radioScreenNote: 'Ground view only: the screen of the radio in your hands, with the camera’s picture and the OSD its flight controller draws on it.',
+    radioScreenNote: 'Ground view only: the screen of the radio in your hands, with the camera’s picture and the OSD its flight controller draws on it. In flight, drag it to move it, pinch it or turn the mouse wheel over it to size it, and double tap or double click it to put it back.',
     raceNote: 'In races only: the clock, lap, gate and lap times.',
     homeArrowNote: 'In free flight a pillar of light stands at the start, and an arrow at the edge of the screen points to it when it is out of sight. Not in the ground view.',
     bySwitch: (mode: string) => `${mode} (switch)`,

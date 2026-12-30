@@ -1,5 +1,5 @@
 // The pilot's radio in the flat Ground view: its model (radioModel.ts) over the view, placed so that its
-// screen fills the box of an element on the page. The screen shows the onboard camera (a drone's FPV
+// screen fills the box of an element on the page, leaning back as a pilot holds it (radioView.ts). The screen shows the onboard camera (a drone's FPV
 // camera), at a lower resolution and frame rate than the main view.
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture';
@@ -12,6 +12,7 @@ import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { FovView, VideoQuality } from '@f-light/core/settings';
 import { createCameraRig, type CameraRig, type SolidAt } from './cameras';
 import { createRadioModel, radioScreenPlace } from './radioModel';
+import { RADIO_EYE, RADIO_LEAN, RADIO_SHAPE, type RadioAt } from './radioView';
 import { skipTiles } from './treeBatch';
 
 /**
@@ -30,17 +31,19 @@ const STEP = 32;
 function videoSize(cssWidth: number, quality: VideoQuality) {
   const { sharpness, max } = QUALITY[quality];
   const width = Math.min(max, Math.max(STEP, Math.round((cssWidth * devicePixelRatio * sharpness) / STEP) * STEP));
-  return { width, height: Math.round((width * 5) / 9) };
+  return { width, height: Math.round(width * RADIO_SHAPE) };
 }
 /** The only layer the display camera sees: the radio, never the scene's meshes; no other camera sees it. */
 const RADIO_LAYER = 0x20000000;
-/** The display camera: how far before the screen, m, and what it sees each way from the screen's middle, the whole radio. */
-const EYE = 0.7, ASIDE = 0.13, ABOVE = 0.22;
+/** What the display camera sees each way from the screen's middle, m at its distance: the whole radio, whose near end looks larger. */
+const ASIDE = 0.2, ABOVE = 0.28;
 
 /** The radio as the page has it. */
 export interface RadioOnPage {
-  /** The element its screen fills. */
+  /** The element its screen fills, before the lean. */
   box: HTMLElement;
+  /** Where that element is, kept up to date: reading it costs no layout. The same object each time. */
+  at: Readonly<RadioAt>;
   /** Each gimbal's stick (x to the pilot's right, y up, -1..1); the same objects each time. */
   gimbals(): readonly { x: number; y: number }[];
 }
@@ -48,7 +51,7 @@ export interface RadioOnPage {
 export interface RadioScreen {
   /**
    * Called every frame before the scene is drawn: aims the onboard camera, places the radio
-   * by the element's box and moves its sticks, or turns it all off when it is not on the page.
+   * by its place on the page and moves its sticks, or turns it all off when it is not on the page.
    */
   update(
     onPage: RadioOnPage | null, canvas: HTMLCanvasElement, dt: number,
@@ -92,14 +95,15 @@ export function createRadioScreen(
   };
   video.forceLayerMaskCheck = true;
 
-  // The model far below the ground, its screen's middle there, and a camera before that screen, square
-  // to it, so that the screen is drawn as a rectangle: the box. Babylon clears the depth before a second camera.
-  const place = radioScreenPlace(), at = new Vector3(0, -1000, 0);
-  const display = new UniversalCamera('radioDisplay', at.add(place.facing.scale(EYE)), scene);
+  // The model far below the ground, its screen's middle there, and a camera before that screen and below its
+  // middle, so that the radio leans back. Babylon clears the depth before a second camera.
+  const place = radioScreenPlace(), at = new Vector3(0, -1000, 0), eye = RADIO_EYE * place.width, lean = RADIO_LEAN * Math.PI / 180;
+  const before = place.facing.scale(eye * Math.cos(lean)).subtractInPlace(place.up.scale(eye * Math.sin(lean)));
+  const display = new UniversalCamera('radioDisplay', at.add(before), scene);
   display.inputs.clear();
   display.setTarget(at);
-  display.fov = 2 * Math.atan(ABOVE / EYE);
-  display.minZ = 0.3;
+  display.fov = 2 * Math.atan(ABOVE / eye);
+  display.minZ = 0.05;
   display.maxZ = 1.2;
   display.layerMask = RADIO_LAYER;
   display.viewport = new Viewport(0, 0, 1, 1); // moved every frame, not replaced: no garbage
@@ -112,6 +116,11 @@ export function createRadioScreen(
     for (const mesh of made.meshes) mesh.layerMask = RADIO_LAYER;
     return made;
   }
+
+  /** The canvas's place, read when it changes and not every frame. */
+  let area: DOMRect | undefined, watched = false;
+  const watching = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => { area = undefined; });
+  scene.onDisposeObservable.addOnce(() => watching?.disconnect());
 
   let on = false;
   function turn(value: boolean) {
@@ -130,22 +139,26 @@ export function createRadioScreen(
     onPage: RadioOnPage | null, canvas: HTMLCanvasElement, dt: number,
     fov: Record<FovView, number>, quality: VideoQuality,
   ) {
-    const box = onPage?.box.getBoundingClientRect();
-    turn(!!box && box.width > 0 && box.height > 0);
-    if (!on || !box) return; // most frames: no screen, and no layout read for the canvas
-    const area = canvas.getBoundingClientRect();
-    const size = videoSize(box.width, quality);
+    turn(!!onPage && onPage.at.width > 0);
+    if (!on || !onPage) return;
+    const { x, y, width } = onPage.at;
+    if (!area) {
+      if (!watched) watching?.observe(canvas); // once: observing again reports again
+      watched = true;
+      area = canvas.getBoundingClientRect();
+    }
+    const size = videoSize(width, quality);
     if (size.width !== video.getSize().width) video.resize(size);
     // Only on a change: setting it restarts the count, and the video would draw every frame.
     if (video.refreshRate !== QUALITY[quality].every) video.refreshRate = QUALITY[quality].every;
     // A drone's radio shows what its FPV camera sends; an airplane's, the onboard camera.
     rig.update(look()?.cockpit.fpv ? 'cockpit' : 'onboard', dt, fov);
-    model?.pose(onPage!.gimbals());
+    model?.pose(onPage.gimbals());
     // Viewports are fractions of the canvas, measured from its bottom-left corner; this one
     // reaches past the box, and past the window, as far as the radio does.
-    const v = display.viewport, across = (2 * ASIDE * box.width) / place.width, high = (2 * ABOVE * box.height) / place.height;
-    v.x = ((box.left + box.right - across) / 2 - area.left) / area.width;
-    v.y = (area.bottom - (box.top + box.bottom + high) / 2) / area.height;
+    const v = display.viewport, across = (2 * ASIDE * width) / place.width, high = (2 * ABOVE * width) / place.width;
+    v.x = (x - across / 2 - area.left) / area.width;
+    v.y = (area.bottom - y - high / 2) / area.height;
     v.width = across / area.width;
     v.height = high / area.height;
   }

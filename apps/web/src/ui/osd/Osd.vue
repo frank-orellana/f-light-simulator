@@ -11,6 +11,7 @@ import { status } from '../live';
 import Live from '../Live.vue';
 import { cardBottom } from '../cardSpace';
 import { COMPACT_FLAPS, DRONE_OSD, RACE_LIFT, SHORT_FLAPS, lowRace, placementAt, placementOf, placementStyle, useCanRotate, useCompact, useLow, useOrientation, useShort } from './layout';
+import { defaultRadio, savedRadio, usualWidth } from './radioPlace';
 import OsdRace from './OsdRace.vue';
 import type { RaceSnapshot } from '@f-light/core/race/runner';
 import type { StickMode } from '@f-light/core/input';
@@ -52,7 +53,8 @@ const props = defineProps<{
   cornerTaken?: number;
 }>();
 const emit = defineEmits<{
-  move: [orientation: Orientation, item: PlacedOsdItem, placement: OsdPlacement];
+  /** Without a placement: back to its default. */
+  move: [orientation: Orientation, item: PlacedOsdItem, placement: OsdPlacement | undefined];
   scale: [item: PlacedOsdItem, scale: number];
   /** In the editor: lay out another kind of aircraft. */
   category: [category: AircraftCategory];
@@ -82,7 +84,7 @@ const extra = (item: PlacedOsdItem) => (item === 'race' ? { snapshot: props.race
   : item === 'controls' ? { yoke: !!spec.value?.flight?.look.cockpit.cabin }
   : item === 'droneOsd' ? { scale: scaleOf(item), aircraft: props.aircraft, units: props.osd.units }
   : item === 'flightData' ? { lever: props.flapsLever && !props.editing && !compact.value, noFlaps: props.flapsLever && !props.editing, onFlaps: (step: 1 | -1) => emit('flaps', step) }
-  : item === 'radioScreen' ? { aircraft: props.aircraft, units: props.osd.units, stickMode: props.stickMode } : {});
+  : item === 'radioScreen' ? { aircraft: props.aircraft, units: props.osd.units, stickMode: props.stickMode, place: radioPlace(), onPlace: (to?: OsdPlacement) => emit('move', orientation.value, item, to) } : {});
 /** Elements that belong to some views only; shown in every view while editing, to place them. */
 // In the ground view the pilot stands at the start: no arrow needed.
 const ONLY_IN: Partial<Record<OsdItem, View[]>> = { radioScreen: ['ground'], homeArrow: ['cockpit', 'chase'] };
@@ -107,9 +109,17 @@ type Target = PlacedOsdItem | 'toolbar';
 const selected = ref<PlacedOsdItem>();
 watch(() => props.editing, (on) => { if (!on) selected.value = undefined; });
 function setScale(e: Event) {
-  if (selected.value) emit('scale', selected.value, Number((e.target as HTMLInputElement).value) / 100);
+  const scale = Number((e.target as HTMLInputElement).value) / 100;
+  if (selected.value === 'radioScreen') emit('move', orientation.value, 'radioScreen', { ...(radioPlace() ?? defaultRadioPlace()), scale });
+  else if (selected.value) emit('scale', selected.value, scale);
 }
-const scaleOf = (item: PlacedOsdItem) => osdScale(props.osd, category.value, item);
+const scaleOf = (item: PlacedOsdItem) => (item === 'radioScreen' ? radioPlace()?.scale ?? 1 : osdScale(props.osd, category.value, item));
+/** The radio places itself, in flight too (OsdRadioScreen.vue); its size is kept with its place. */
+const radioPlace = () => osdLayoutOf(props.osd, category.value).places[orientation.value].radioScreen;
+function defaultRadioPlace() {
+  const box = area.value!.getBoundingClientRect();
+  return savedRadio(defaultRadio(box, innerWidth, innerHeight), box, usualWidth(innerWidth, innerHeight));
+}
 
 const area = ref<HTMLElement>();
 const dragged = ref<{ target: Target; placement: OsdPlacement }>();
@@ -147,6 +157,7 @@ function placement(target: Target) {
 
 function pick(target: Target, e: PointerEvent) {
   if (!props.editing || (e.target as HTMLElement).closest('button, input, label')) return;
+  if (target === 'radioScreen') { selected.value = target; return; }
   const el = e.currentTarget as HTMLElement;
   const r = el.getBoundingClientRect();
   grab = { el, dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false };
@@ -181,7 +192,7 @@ function drop() {
     <template v-for="item in PLACED_OSD_ITEMS" :key="item">
       <div
         v-if="shown(item)" class="item" :class="[item, { selected: editing && selected === item }]"
-        :style="itemStyle(item)" :data-covers="item === 'droneOsd' ? undefined : ''"
+        :style="item === 'radioScreen' ? undefined : itemStyle(item)" :data-covers="item === 'droneOsd' || item === 'radioScreen' ? undefined : ''"
         @pointerdown="pick(item, $event)" @pointermove="drag" @pointerup="drop" @pointercancel="drop"
       >
         <Live><component :is="ELEMENTS[item]" :osd="osd" v-bind="extra(item)" /></Live>
@@ -260,16 +271,16 @@ function drop() {
   }
 }
 .osd.editing { z-index: 6; }
-/* The renderer draws the radio; the drone OSD is drawn over the view, as in goggles. */
-.item.radioScreen, .item.droneOsd { padding: 0; background: none; }
+/* The drone OSD is drawn over the view, as in goggles. */
+.item.droneOsd { padding: 0; background: none; }
+/* The radio places itself. */
+.item.radioScreen { display: contents; }
 /* max-content: near the right edge an absolutely placed box would otherwise wrap its text. */
 .item { position: absolute; width: max-content; padding: 6px 8px; border-radius: 8px; background: var(--osd-bg); }
-.editing .item {
-  pointer-events: auto; touch-action: none; cursor: grab; user-select: none;
-  outline: 2px dashed #6cf; outline-offset: 2px;
-}
+.editing .item { pointer-events: auto; touch-action: none; cursor: grab; user-select: none; }
+.editing .item, .editing .radioScreen :deep(.radio) { outline: 2px dashed #6cf; outline-offset: 2px; }
 .editing .item:active { cursor: grabbing; }
-.editing .item.selected { outline-style: solid; }
+.editing .item.selected, .editing .selected :deep(.radio) { outline-style: solid; }
 .crash {
   position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%);
   padding: 8px 14px; border-radius: 8px; background: #000a; color: #ff8080;

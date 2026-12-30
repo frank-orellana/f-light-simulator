@@ -387,6 +387,12 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   [ArduPilot](https://ardupilot.org/plane/docs/common-osd-overview.html), with height, speed and the way home from the GPS; helicopters
   [Rotorflight](https://github.com/rotorflight/rotorflight-firmware), built on Betaflight 4.3, with the rotor's speed. An RC airplane's cockpit view is
   a pilot's seat, not video: no OSD there.
+
+- **The Ground view's radio on a screen is small, leans back, and is the player's to place** (Frank, 2026-12-29: it took too much of a phone's screen).
+  In flight one finger or the mouse moves it, two fingers or the wheel size it (50 to 300 %), and a double tap or click puts it back. Place and size
+  are kept in the OSD layout, per kind of aircraft and window shape. In its default place it still grows up to 1.4 times as the aircraft goes away; once
+  moved or sized it keeps the size the player gave it. Its middle never leaves the screen or goes under a touch stick, so it can always be taken again
+  (`ui/osd/radioPlace.ts`). The renderer's camera and the CSS of the OSD and snow lean by the same numbers (`render/radioView.ts`): change them there only.
 - **A drag on the view moves the picture with the finger** (Frank, bug QSTTQ): in the RC (Ground) view it aims off the
   aircraft it follows, by the lens's angle, and goes back as the player's look setting says; a headset's Ground view takes
   no look. Its look controls turn it more slowly the narrower the lens, and Quick views act as Back there. In the Chase

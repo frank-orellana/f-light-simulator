@@ -75,7 +75,7 @@ export const settings: typeof enSettings = {
     telemetry: { volts: 'Bat', current: 'Curr', alt: 'Alt', speed: 'GSpd' },
     drone: { crashFlip: 'CRASH FLIP', lowBattery: 'LOW BATTERY' },
     controlsNote: 'Solo aviones: la palanca de gases, los pedales y el volante o la palanca de mando según los mueves.',
-    radioScreenNote: 'Solo en la vista desde tierra: la pantalla de la radio en tus manos, con la imagen de la cámara y el OSD que su controladora de vuelo dibuja encima.',
+    radioScreenNote: 'Solo en la vista desde tierra: la pantalla de la radio en tus manos, con la imagen de la cámara y el OSD que su controladora de vuelo dibuja encima. En vuelo, arrástrala para moverla, pellízcala o gira la rueda del ratón sobre ella para cambiar su tamaño, y tócala dos veces o haz doble clic para devolverla a su sitio.',
     raceNote: 'Solo en carreras: el tiempo, la vuelta, la puerta y los tiempos por vuelta.',
     homeArrowNote: 'En vuelo libre, una columna de luz marca el inicio, y una flecha en el borde de la pantalla lo señala cuando no se ve. No en la vista desde tierra.',
     bySwitch: (mode: string) => `${mode} (interruptor)`,

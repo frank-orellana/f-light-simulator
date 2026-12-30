@@ -134,9 +134,10 @@ export function useProfileSettings(deps: ProfileSettingsDeps) {
     return (layouts[osdCategory.value] ??= emptyOsdLayout());
   }
 
-  function moveOsdItem(orientation: Orientation, item: PlacedOsdItem, placement: OsdPlacement) {
+  function moveOsdItem(orientation: Orientation, item: PlacedOsdItem, placement: OsdPlacement | undefined) {
     const l = ownLayout();
-    l.places[orientation] = { ...l.places[orientation], [item]: placement };
+    const { [item]: _, ...rest } = l.places[orientation];
+    l.places[orientation] = placement ? { ...rest, [item]: placement } : rest;
     deps.save();
   }
 

@@ -32,7 +32,8 @@ In one session, in this order. Details: [platforms.md](platforms.md), "Quest 3 i
 
 ## Fly it and say what to change
 - [ ] The Ground view on a screen: the radio below is your 3D model too, its sticks moving with yours and the video on its screen (phone, tablet and computer).
-      Its antennas are left out, as they stood before the aircraft. On a computer it sits higher than the old one, so that the sticks are seen: good, or too high?
+      Its antennas are left out, as they stood before the aircraft. Now smaller and leaning back.
+      Move it with a finger or the mouse, size it with two fingers or the wheel, double tap or click to put it back: good size and tilt to start with?
 - [ ] "How to fly" and the RC airplane lessons again, with your notes in: the text in the game's own look, a left turn after the right
       one, the radio's screen framed in light while the text speaks of it, one green orb, the landing's practice as one flight, and
       the end of every lesson (it darkens for a second, then the result). Is the second long enough? In the headset too.

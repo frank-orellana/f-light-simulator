@@ -51,8 +51,8 @@ First, on the branch: `pnpm install` if the lockfile moved, then `pnpm check`.
 
 1. `pnpm dev`, the Cadet (or any RC airplane), ground view, with the radio screen on (Settings,
    OSD: Radio screen).
-2. Pass: the radio screen shows the onboard camera; drag it or resize the window and the video
-   follows its box; change Video quality (low, medium, high) and it stays sharp and live. Fail:
+2. Pass: the radio screen shows the onboard camera; drag it, pinch or wheel over it, or resize
+   the window, and the video, its text and its snow stay together; change Video quality (low, medium, high) and it stays sharp and live. Fail:
    a frozen, black or stretched video.
 3. Turn the radio screen off. Pass: no errors; `pnpm prof` in the ground view shows no
    `getBoundingClientRect` each frame.
