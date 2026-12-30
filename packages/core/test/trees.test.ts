@@ -1,27 +1,27 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type FileTree } from '../src/map.ts';
-import { TREE_KINDS, treeGrid, treeLook, treeShape, treeSolids, type TreeKind } from '../src/trees.ts';
+import { forestOf, TREE_KINDS, treeGrid, treeLook, treeShape, treeSolids, type SpeciesKinds } from '../src/trees.ts';
 import { touch } from '../src/world.ts';
 
 /** A tree of this kind, 15 m tall at the origin, after others far away that fill the list up to it. */
-function tree(kind: TreeKind) {
+function tree(kind: string) {
   const trees: FileTree[] = [];
   for (let i = 0; i < 500; i++) {
     for (const code of [0, 1, 4]) {
       const one = { x: 0, z: 0, height: 15, kind: code };
-      if (treeShape(i, one).kind === kind) return { shape: treeShape(i, one), trees: [...trees, one] };
+      if (TREE_KINDS[treeShape(i, one).kind] === kind) return { shape: treeShape(i, one), trees: [...trees, one] };
     }
     trees.push({ x: 1000, z: 1000, height: 5, kind: 0 });
   }
   throw new Error(`no ${kind}`);
 }
-const solidIn = (kind: TreeKind) => {
+const solidIn = (kind: string) => {
   const inTree = treeGrid(tree(kind).trees, () => 0), out = touch();
   return { out, at: (x: number, y: number, z: number) => inTree([x, y, z], out) };
 };
 /** The share of a circle round the trunk, r m out at height y, that is solid. */
-function ring(kind: TreeKind, r: number, y: number) {
+function ring(kind: string, r: number, y: number) {
   const { at } = solidIn(kind);
   return Array.from({ length: 72 }, (_, k) => at(Math.cos(k * Math.PI / 36) * r, y, Math.sin(k * Math.PI / 36) * r)).filter(Boolean).length / 72;
 }
@@ -98,4 +98,15 @@ test('a place without end, or that is no number, is in no tree and does not hang
     for (const [x, z] of [[far, 0], [0, far], [far, far]]) assert.equal(at(x, 1, z), false, `${x}, ${z}`);
   }
   assert.ok(at(0, 0.2, 0));
+});
+
+test('a forest may have any kinds: each species is drawn as those it names, as often as it says', () => {
+  const species: SpeciesKinds = { oak: { b: 1 }, maple: { b: 1 }, redMaple: { b: 1 }, birch: { b: 1 }, pine: { a: 1, c: 3 }, cedar: { a: 1 }, scrub: { b: 1 } };
+  const forest = forestOf(['a', 'b', 'c'], [1, 1, 2], species);
+  assert.deepEqual([0, 0.24, 0.26, 0.999, 1].map((roll) => forest.kindOf('pine', roll)), [0, 0, 2, 2, 2]);
+  const pines = Array.from({ length: 400 }, (_, i) => treeShape(i, { x: 0, z: 0, height: 10, kind: 1 }, forest));
+  const tall = pines.filter((p) => p.kind === 2);
+  assert.ok(Math.abs(tall.length / 400 - 0.75) < 0.1);
+  assert.ok(tall.every((p) => p.size[1] === 5) && pines.every((p) => p.species === 'pine'));
+  assert.throws(() => forestOf(['a'], [1], species), /none of a/);
 });

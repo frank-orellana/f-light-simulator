@@ -14,7 +14,7 @@ import { help } from '../../../../scripts/help.ts';
 import { add, normalize, scale, sub, type Vec3 } from '../../../../packages/core/src/math.ts';
 import { modelToJson } from '../../../../packages/core/src/model/modelJson.ts';
 import { MODEL_VERSION, parseModel, type ModelMaterial, type ModelPart } from '../../../../packages/core/src/model/model.ts';
-import { treeSolids, type TreeKind } from '../../../../packages/core/src/trees.ts';
+import type { TreeSolids } from '../../../../packages/core/src/trees.ts';
 import { addSurface, listSurfaces, saveModel, type ModelDirs } from '../../race-track-builder/modelFiles.ts';
 import { glb, limbs, pieces, woodNormals, type Mesh } from './treeMesh.ts';
 import { GLB_DIR, IMPORTED_DIR, SURFACES_DIR } from './modelFiles.ts';
@@ -33,7 +33,7 @@ interface Tree {
   /** m. */
   height: number;
   /** A folder of the Blender trees, or a kind of the game's. */
-  from: { blender: string } | { game: TreeKind };
+  from: { blender: string } | { game: string };
   leaves: string;
   colour: string;
   /** What of the crown is solid: a ball in it, or a cone. */
@@ -145,13 +145,13 @@ function blenderTree(name: string): { wood: Mesh; cards: Card[]; trunk: number[]
 }
 
 /** One of the game's kinds (trees.glb), 1 high. Its clumps of leaves face the camera; here two cards or three cross in each. */
-function gameTree(kind: TreeKind, each: number): { wood: Mesh; cards: Card[]; trunk: number[][] } {
+function gameTree(kind: string, each: number): { wood: Mesh; cards: Card[]; trunk: number[][] } {
   const file = readFileSync(join(OLD, 'trees.glb')), json = file.readUInt32LE(12), { nodes, meshes, accessors, bufferViews } = JSON.parse(file.toString('utf8', 20, 20 + json)) as {
     nodes: { name: string; mesh: number }[]; meshes: { primitives: { attributes: Record<string, number>; indices: number }[] }[];
     accessors: { bufferView: number; byteOffset?: number; count: number; componentType: number }[]; bufferViews: { byteOffset?: number; byteStride?: number }[];
   };
   const info = JSON.parse(readFileSync(join(OLD, 'trees.json'), 'utf8')) as { barkU: number; crops: { sprigs: [number, number, number, number][] } };
-  const { height, wood: trunk } = treeSolids(kind);
+  const { height, wood: trunk } = (JSON.parse(readFileSync(join(OLD, 'solids.json'), 'utf8')) as TreeSolids).kinds[kind];
   const mesh = (part: string) => {
     const { attributes, indices } = meshes[nodes.find((n) => n.name === `${part}_${kind}`)!.mesh].primitives[0];
     const read = (index: number, width: number) => {

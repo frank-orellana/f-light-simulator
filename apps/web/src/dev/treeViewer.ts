@@ -1,9 +1,9 @@
-// Developers' viewer of the trees the game had before its set (pnpm dev, then /trees.html; the game's own: "Trees" in
-// the 3D preview): every kind in its levels of detail, a row each: near (trunk, leaf clusters and core), billboards and the impostor, each a
-// tree 15 m tall, lit and shadowed as in the game, with an orbit camera. To tune the models
-// made by apps/tools/asset-pipeline/models/trees.py (docs/TREES.md).
+// Developers' tree viewer (pnpm dev, then /trees.html): every kind of the game's trees in its levels of
+// detail, a row each: the near model, billboards and the impostor, each a tree 15 m tall, lit and
+// shadowed as in the game, with an orbit camera. To tune a set of trees (docs/TREES.md).
 // Not for players: its text is not translated, and it is not in the build.
 //   ?solids=1 (what the physics makes solid, in red over the near trees)
+//   ?tree_set=<set> (another set of trees, with its own solids; old-trees: those the game had before)
 //   ?season=summer|autumn  &alpha=<rad>&beta=<rad>&radius=<m> (camera)
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
@@ -16,16 +16,14 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Scene } from '@babylonjs/core/scene';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import type { FieldMap } from '@f-light/core/map';
-import { treeSolids } from '@f-light/core/trees';
+import { treeSolids, type TreeSolids } from '@f-light/core/trees';
+import { treeFolder } from './treeSet';
 import { receiveShade } from '../render/sceneryShade';
 import { createSun } from '../render/sun';
-import { loadTrees, treeMeshes } from '../render/vegetation';
-import { OLD_TREES } from './treeSet';
+import { loadTrees, modelMeshes, treeMeshes } from '../render/vegetation';
 
 registerBuiltInLoaders();
 const params = new URLSearchParams(location.search);
-params.set('tree_set', OLD_TREES); // before anything asks treeSet()
-history.replaceState(null, '', `?${params}`);
 const number = (name: string, fallback: number) => Number(params.get(name) ?? fallback);
 const autumn = params.get('season') === 'autumn';
 const HEIGHT = 15, SPACING = 22;
@@ -58,14 +56,16 @@ const trees = await loadTrees(scene).catch((e: unknown) => {
   label.textContent = String(e);
   throw e;
 });
+const row = (k: number) => (k - (trees.info.kinds.length - 1) / 2) * SPACING;
 const meshes = treeMeshes(scene, trees);
 // An oak's summer green, or a russet autumn, as field.ts tints them; the kind in w.
 const tint = autumn ? [0.46, 0.27, 0.1] : [0.24, 0.36, 0.13];
-const columns = [[meshes.trunks, meshes.clusters, meshes.cores], [meshes.billboards], [trees.info.kinds.map(() => meshes.impostor)]];
+const near = trees.models ? modelMeshes(scene, trees, trees.models, false) : trees.info.kinds.map((_, k) => [meshes.trunks, meshes.clusters, meshes.cores].flatMap((parts) => parts[k] ?? []));
+const columns = [near, meshes.billboards.map((mesh) => [mesh]), trees.info.kinds.map(() => [meshes.impostor])];
 const placed = new Map<Mesh, { at: number[]; tint: number[] }>();
-columns.forEach((parts, column) => parts.forEach((perKind) => perKind.forEach((mesh, k) => {
-  const at = Matrix.Compose(new Vector3(HEIGHT, HEIGHT / trees.heights[k], HEIGHT), Quaternion.Identity(),
-    new Vector3((column - 1) * SPACING, 0, (k - 2) * SPACING));
+columns.forEach((kinds, column) => kinds.forEach((parts, k) => parts.forEach((mesh) => {
+  const at = Matrix.Compose(new Vector3(HEIGHT, HEIGHT / trees.info.heights[k], HEIGHT), Quaternion.Identity(),
+    new Vector3((column - 1) * SPACING, 0, row(k)));
   const p = placed.get(mesh) ?? placed.set(mesh, { at: [], tint: [] }).get(mesh)!;
   p.at.push(...at.m);
   p.tint.push(...tint, k);
@@ -80,10 +80,12 @@ if (params.get('solids')) {
   const red = new StandardMaterial('solids', scene);
   red.emissiveColor = Color3.Red();
   red.disableLighting = red.wireframe = true;
+  // The game's own trees' are core's, which the physics reads.
+  const own = treeFolder() === 'trees' ? undefined : await fetch(`${treeFolder()}/solids.json`).then((r) => r.json() as Promise<TreeSolids>);
   trees.info.kinds.forEach((kind, k) => {
-    const foot = new Vector3(-SPACING, 0, (k - 2) * SPACING), tall = HEIGHT / trees.heights[k];
+    const foot = new Vector3(-SPACING, 0, row(k)), tall = HEIGHT / trees.info.heights[k];
     const at = (p: number[]) => new Vector3(p[0] * HEIGHT, p[1] * tall, p[2] * HEIGHT).add(foot);
-    const { leaves, wood } = treeSolids(kind);
+    const { leaves, wood } = own ? own.kinds[kind] : treeSolids(kind);
     for (const ball of leaves) {
       const mesh = MeshBuilder.CreateSphere('solid', { diameter: 2 * ball[3] * tall, segments: 4 }, scene);
       mesh.position = at(ball);
@@ -97,8 +99,8 @@ if (params.get('solids')) {
   });
 }
 const casting = { casters: () => ({ trees: meshes.billboards, buildings: [] }), version: 0 }; // only the billboards cast in the game
-const count = (k: keyof typeof trees.info.triangles['round']) => Object.values(trees.info.triangles).map((t) => t[k]).join('/');
-label.textContent = `kinds ${trees.info.kinds.join('/')} (front to back) | near: trunk ${count('trunk')} + clusters ${count('clusters')} tris + core 12 | billboards 12 tris | impostor 2`;
+const triangles = near.map((parts) => parts.reduce((sum, mesh) => sum + mesh.getTotalIndices() / 3, 0)).join('/');
+label.textContent = `kinds ${trees.info.kinds.join('/')} (front to back) | near ${triangles} tris | billboards 12 tris | impostor 2`;
 
 const aircraft = [MeshBuilder.CreateBox('aircraft', { size: 0.01 }, scene)]; // without one Babylon leaves all shadows out
 engine.runRenderLoop(() => {

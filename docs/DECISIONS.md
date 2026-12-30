@@ -329,7 +329,7 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   shadows (`useContactHardeningShadow`) don't work here. Safari draws with Metal, where ANGLE doesn't check this;
   not tried on an iPhone.
 - **Tree work has to serve any tree we may come up with; all other tree work is stopped** (Frank, 2026-12-26, stricter
-  2026-12-29). Any tree may change or be gone tomorrow: the game's five kinds, Blender's, and those in the model library.
+  2026-12-29). Any tree may change or be gone tomorrow: the game's own kinds, Blender's, and those in the model library.
   The test: would it still be of use, unchanged, if every tree were swapped for another tomorrow?
   - Goes on: what takes any model from the library and works the rest out from it (its levels, far pictures, what is
     solid), and how trees are placed, batched, faded, shaded and measured, whichever they are.
@@ -338,11 +338,14 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   - A tree is used to try such work, never as its goal: try it on two that differ much, such as a maple and a pine.
   - How the trees in the model library look is Frank's own work in the model editor.
 - **The game draws the tree set `game-models`** (Frank, 2026-12-30: "start using the new trees"). Decided with it:
-  - Its files are `apps/web/public/trees`, in git; `../data/trees/game-models` is where they are made.
+  - Its files are `apps/web/public/trees`, and what is solid of them core's `data/trees.json`, both in git;
+    `../data/trees/game-models` is where they are made.
   - The old trees are out of the app. `?tree_set=old-trees` draws them as they were, by their own rules, to compare;
     before the switch that name drew their pictures with only the nearest few near, a mix nobody played with.
   - Their drawing code stays until Frank, with the measurements, says it can go.
   - `pnpm trees` writes only to `../data/trees/old-trees`: it can no longer replace the game's trees or what is solid.
+  - The physics knows only the game's own trees: with `?tree_set=old-trees` an aircraft hits the new shapes. Good
+    enough to compare looks and speed.
 - **Target device: the kPad** (Frank, 2026-12-26): 60 fps on Low, 40 to 60 on Medium. The Blackview BV4900 Pro
   is no longer the Low target. Both stay for stress tests and debugging, on High or Ultra too where it helps.
   Follow ARCHITECTURE.md "Performance"; anything that trades looks for speed joins the graphics presets.

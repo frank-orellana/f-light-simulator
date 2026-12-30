@@ -1,28 +1,60 @@
 // The trees as they stand: which of the models' kinds each is, how it is turned, tilted and
 // sized, and what of it is solid. The renderer (render/field.ts) and the physics (world.ts)
 // both ask here, so an aircraft hits the trunk and the leaves that are drawn, and flies
-// through the gaps between them. The models' solid parts (data/trees.json) are written with
-// the models by `pnpm trees`: docs/TREES.md.
+// through the gaps between them. Which kinds there are, which of them each species is drawn as and
+// what of each is solid are data (data/trees.json), written with the models: docs/TREES.md.
 import { Cells } from './cells.ts';
 import type { Touch } from './world.ts';
 import type { Tree } from './map.ts';
 import { setVec, type Vec3 } from './math.ts';
-import models from './data/trees.json' with { type: 'json' };
+import data from './data/trees.json' with { type: 'json' };
 
-/** The models' kinds, in their order in the pictures. */
-export const TREE_KINDS = ['round', 'tall', 'spread', 'spruce', 'bush'] as const;
-export type TreeKind = typeof TREE_KINDS[number];
 export type TreeSpecies = 'oak' | 'maple' | 'birch' | 'redMaple' | 'pine' | 'cedar';
+/** What a forest is planted with: a species, or the low growth of any. */
+export type Planted = TreeSpecies | 'scrub';
 
 /**
  * A kind's solid parts, for a tree 1 m wide: wood, tapered limbs (x, y, z, radius at either
  * end); leaves, a ball each (x, y, z, radius); height, how tall the model is.
  */
-interface Model { height: number; wood: number[][]; leaves: number[][] }
-const MODELS: Record<TreeKind, Model> = models;
+export interface TreeSolid { height: number; wood: number[][]; leaves: number[][] }
+/** For each species, the kinds it is drawn as and how often, one to another: { spruce: 1, pine: 1 } is half and half. */
+export type SpeciesKinds = Record<Planted, Record<string, number>>;
+/** data/trees.json, and the solids.json of a set of trees (`pnpm tree-set`). */
+export interface TreeSolids { kinds: Record<string, TreeSolid>; species: SpeciesKinds }
+const MODELS: Record<string, TreeSolid> = data.kinds;
+
+/** The models' kinds, in their order in the pictures. */
+export const TREE_KINDS: readonly string[] = Object.keys(MODELS);
 
 /** A kind's solid parts, to show them (the developers' tree viewer). */
-export const treeSolids = (kind: TreeKind): Readonly<Model> => MODELS[kind];
+export const treeSolids = (kind: string): Readonly<TreeSolid> => MODELS[kind];
+
+/** The kinds of tree a forest is drawn with: which each planted species is, from a number of the tree's own, 0 to 1. */
+export interface Forest { kinds: readonly string[]; heights: readonly number[]; kindOf(planted: Planted, roll: number): number }
+
+/** heights: how tall each kind's model is, for a tree 1 m tall. */
+export function forestOf(kinds: readonly string[], heights: readonly number[], species: SpeciesKinds): Forest {
+  const shares = Object.fromEntries(Object.entries(species).map(([planted, weights]) => {
+    const all = Object.values(weights).reduce((sum, w) => sum + w, 0);
+    let share = 0;
+    return [planted, Object.entries(weights).map(([kind, weight]) => {
+      if (!kinds.includes(kind)) throw new Error(`trees: ${planted} is drawn as ${kind}, which is none of ${kinds.join(', ')}`);
+      return { kind: kinds.indexOf(kind), below: (share += weight / all) };
+    })];
+  }));
+  return {
+    kinds, heights,
+    kindOf(planted, roll) {
+      const list = shares[planted];
+      let i = 0;
+      while (i < list.length - 1 && roll >= list[i].below) i++;
+      return list[i].kind;
+    },
+  };
+}
+/** The game's own. */
+export const FOREST = forestOf(TREE_KINDS, TREE_KINDS.map((kind) => MODELS[kind].height), data.species);
 
 /** Broadleaf trees by place (upland, swamp, scrub), as often as they are listed. */
 const BROADLEAF: readonly (readonly TreeSpecies[])[] = [
@@ -33,6 +65,15 @@ const BROADLEAF: readonly (readonly TreeSpecies[])[] = [
 /** A tree that is not from a file: an upland conifer. */
 const CONIFER = 1;
 
+const placeOf = (code: number) => Math.min(BROADLEAF.length - 1, Math.floor(code / 2)), isConifer = (code: number) => code % 2 === 1;
+/** The species of a tree by its file's code, from a number of its own, 0 to 1. */
+export function speciesOf(code: number, roll: number): TreeSpecies {
+  const broadleaf = BROADLEAF[placeOf(code)];
+  return isConifer(code) ? (placeOf(code) === 1 ? 'cedar' : 'pine') : broadleaf[Math.floor(roll * broadleaf.length)];
+}
+/** What such a tree is planted as: scrub's oaks have an oak's colours, not its size. */
+export const plantedAs = (code: number, species: TreeSpecies): Planted => (!isConifer(code) && placeOf(code) === 2 ? 'scrub' : species);
+
 /** A tree's own random number k, 0 to 1: the same every time for the same look (treeLook). */
 export function treeRandom(index: number, k: number) {
   const v = Math.sin((index + k * 0.137) * 12.9898) * 43758.5453;
@@ -41,7 +82,8 @@ export function treeRandom(index: number, k: number) {
 
 export interface TreeShape {
   species: TreeSpecies;
-  kind: TreeKind;
+  /** Its place among the forest's kinds. */
+  kind: number;
   /** Turned about its own up, then tilted (rad): Babylon's RotationYawPitchRoll. */
   yaw: number; pitch: number; roll: number;
   /** The model's scale, across, up and along. */
@@ -55,20 +97,15 @@ export interface TreeShape {
  */
 export const treeLook = (index: number, tree: Tree & { seed?: number }) => tree.seed ?? index;
 
-/** How the tree at this place in the map's list stands (the map's own trees first, then its file's). */
-export function treeShape(index: number, tree: Tree & { kind?: number; seed?: number }): TreeShape {
+/** How the tree at this place in the map's list stands (the map's own trees first, then its file's). forest: what it is drawn with. */
+export function treeShape(index: number, tree: Tree & { kind?: number; seed?: number }, forest = FOREST): TreeShape {
   const look = treeLook(index, tree), r = (k: number) => treeRandom(look, k), { height, kind: code = CONIFER } = tree;
-  const conifer = code % 2 === 1, where = Math.floor(code / 2), broadleaf = BROADLEAF[where];
-  const species = conifer ? (where === 1 ? 'cedar' : 'pine') : broadleaf[Math.floor(r(4) * broadleaf.length)];
-  // Spruces and cedars cones; pines and birches tall and narrow; scrub bushes; the other
-  // broadleaf trees round, some spreading.
-  const kind = conifer ? (where === 1 || r(8) < 0.5 ? 'spruce' : 'tall')
-    : where === 2 ? 'bush' : species === 'birch' ? 'tall' : r(8) < 0.3 ? 'spread' : 'round';
+  const species = speciesOf(code, r(4)), kind = forest.kindOf(plantedAs(code, species), r(8));
   const lean = r(2) * 0.08, leanTo = r(3) * Math.PI * 2, wide = height * (0.85 + r(9) * 0.3);
   return {
     species, kind,
     yaw: r(1) * Math.PI * 2, pitch: lean * Math.cos(leanTo), roll: lean * Math.sin(leanTo),
-    size: [wide, height / MODELS[kind].height, wide * (0.85 + r(11) * 0.3)],
+    size: [wide, height / forest.heights[kind], wide * (0.85 + r(11) * 0.3)],
   };
 }
 
@@ -80,7 +117,7 @@ const SLIM = 1 / 0.85 ** 2;
 
 /**
  * Each kind's solid parts, 8 numbers each (a ball: x, y, z, radius and NaN; a limb as in
- * Model), the boxes' lists of them, and how far they reach from the trunk's foot.
+ * TreeSolid), the boxes' lists of them, and how far they reach from the trunk's foot.
  */
 const SOLIDS = TREE_KINDS.map((kind) => {
   const { wood, leaves, height } = MODELS[kind], slim = SLIM / height;
@@ -135,7 +172,7 @@ export function treeGrid(trees: readonly Tree[], ground: (x: number, z: number) 
   function shapeOf(i: number) {
     const made = shapes.get(i);
     if (made) return made;
-    const t = trees[i], { kind, yaw, pitch, roll, size } = treeShape(i, t), k = TREE_KINDS.indexOf(kind);
+    const t = trees[i], { kind: k, yaw, pitch, roll, size } = treeShape(i, t);
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll);
     const lean = Math.abs(pitch) + Math.abs(roll), { across, round } = SOLIDS[k];
     const wide = across * Math.max(size[0], size[2]) + round * size[1], r = wide + lean * t.height, g = ground(t.x, t.z);
