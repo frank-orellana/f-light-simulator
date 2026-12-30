@@ -416,6 +416,17 @@ Chrome is held at 60, our app is not (docs/PERFORMANCE.md, "Measure the S21 Ultr
 misses though it is plugged in: `adb kill-server`, then `adb start-server`. It drops devices joined over the network (the
 Quest: `adb connect` again) and stops what others run on a phone, so ask first; a phone may want its prompt accepted again.
 
+**Over Wi-Fi, with USB only to bring Wi-Fi back** (Frank, 2026-12-30; the kPad has both on, and drops off USB now and then). Work through the
+Wi-Fi address, and plug in or use the USB one only when that is lost:
+```
+adb connect 192.168.1.237:5555                            # the kPad; then: pnpm bench --on 192.168.1.237:5555
+adb -s T102664GB21394591939 tcpip 5555                    # refused, as after a restart of the tablet: over USB, then connect again
+adb -s T102664GB21394591939 shell ip -f inet addr show wlan0   # no answer: its address may have changed
+```
+- On USB too, `adb devices` shows it twice, and a lock holds only the name it was taken with: **always lock and check the USB serial**, whichever you use.
+- `adb reverse` and `forward` work over Wi-Fi as over the cable, so pages still open at `127.0.0.1`; each name has its own list of them.
+- `adb kill-server` drops every Wi-Fi device: connect again.
+
 ### Check the next Chrome (Beta)
 Chrome can refuse shaders that the Chrome before it took: from 160 on, it did so to every one of ours with shadows. So run
 the whole game in the next one, each time Chrome Beta gets a new major version (about every four weeks) and before each release:
