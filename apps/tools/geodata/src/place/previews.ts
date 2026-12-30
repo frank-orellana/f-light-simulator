@@ -40,7 +40,7 @@ export function writePreviews(repo: string, folder: string, { places }: PlaceInd
 }
 
 /** Removes the pictures beside an index that it does not name. */
-export function prunePreviews(folder: string, { places }: PlaceIndex): void {
+export function prunePreviews(folder: string, { places }: Pick<PlaceIndex, 'places'>): void {
   const dir = path.join(folder, 'previews'), named = new Set(places.map((p) => p.preview));
   if (!existsSync(dir)) return;
   for (const file of readdirSync(dir)) if (!named.has(`previews/${file}`)) rmSync(path.join(dir, file));
