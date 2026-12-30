@@ -125,7 +125,9 @@ Grass, dirt and paving show close up (`render/groundDetail.ts`: one picture, a p
 channel, over the ground's colour). Cost by device: PERFORMANCE.md, "Ground detail". Next, in order:
 - [ ] Paint surfaces in the track builder (dirt, gravel, worn grass, mud) as polygons saved with the map,
       and let the wheels feel them: the ground is one kind of surface everywhere but on structures.
-- [ ] Real places: choose the pattern by the land cover geodata has, not by the photo's colour. The streamed
-      world tiles (`worldTerrain.ts`) and the painted runways (`runwayOverlay.ts`) have no detail yet.
+- [ ] The streamed world tiles (`worldTerrain.ts`) and the painted runways (`runwayOverlay.ts`) have no detail yet.
+      (Lawns get the grass pattern by the map: their photo is made green, `photoLawns.ts`.)
+- [ ] Ponds that are drained in winter (Boston's Public Garden) are dry ground: the map calls them `intermittent`,
+      which `isWater` (geodata `treeClearings.ts`) leaves out for deserts' sake. In a park they should have water.
 - [ ] High and Ultra: relief that catches the sun (a normal map).
 - [ ] Ultra: a ring of real grass blades round the RC pilot (TREES.md). Last: it costs most for what it shows.

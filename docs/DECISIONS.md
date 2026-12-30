@@ -254,6 +254,13 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   than gone. OpenStreetMap says where water and bridges are; it changes pictures only, and stays out of the terrain
   and the city models. A place may take its water's outlines from it (`waterSource` in its settings), for a sharp shore
   round pools seen close by; they come in its own `water.json`, not in the terrain. Changing the rules: raise `WORLD_PHOTO_VERSION` (core `worldTiles.ts`), and old tiles are made again. One large thing's shadow (the Washington Monument's) is lifted by `photoShadows.ts`, which has a `VERSION` of its own: only the tiles it lies on are made again.
+  **Lawns that are pale in their photo are green** (2026-12-30, `photoLawns.ts`, with its own `VERSION`): cities photograph in early spring, before
+  the leaves, and our trees are in leaf. By the map's parks, gardens, mown grass and churchyards, less what lies on them (paths, courts, beds, water,
+  buildings); the photo's light and dark, worn earth and brick stay. Not on golf courses, meadows, marshes, farmland and airfields, nor where the
+  photo's lawn is green already or bare pale ground. The same all year: a lawn is green in autumn too. In the tiles and not in the shader: it costs
+  the game nothing, reads the photo at its full sharpness, and the close-up pattern (`groundDetail.ts`), which goes by colour, then picks grass by itself.
+  **Photo under buildings is not made coarser** (2026-12-30, measured in downtown Boston and Back Bay): roofs hide 25-29 % of the photo at zoom 15 and 40 % at zoom 16,
+  but the rest is the streets one looks at. Flattening only what is hidden saves 0.2-0.4 MB of the 1.6 MB a view loads, and no graphics memory: the windows that go with the camera have a fixed size.
   **Steep ground takes the colour of the rock round it** (2026-12-29, `photoWalls.ts`, with its own `VERSION` too): from above a cliff is a few pixels, often in shadow, and the game
   stretches those over the whole of it. By the heights' steepness, from 41° on and wholly from 57°, for every place, in zooms 12 and up. In the tiles and not in the shader, where it cost the
   phones up to a third of their frames.
