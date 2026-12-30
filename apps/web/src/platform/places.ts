@@ -14,7 +14,7 @@ import type { FieldMap, WaterGrid } from '@f-light/core/map';
 import {  MAPS } from '@f-light/core/maps';
 import {
   fieldMapFromAirport, fieldMapFromManifest, INDEX_SCHEMA, mergePlaceCatalog,
-  PLACE_SCHEMA, placeDataFiles,
+  PLACE_SCHEMA, placeDataFiles, withPreviews,
   type BasicAirportSpec, type PlaceIndex, type PlaceIndexEntry, type PlaceManifest,
 } from '@f-light/core/place';
 import { PLACE_SEARCH, searchWords, type FoundPlace } from '@f-light/core/placeSearch';
@@ -100,6 +100,8 @@ export interface ResolvedPlaceEntry extends PlaceIndexEntry {
   manifestUrl: string;
   /** Folder URL prefix for files named in place.json (without trailing slash). */
   basePath: string;
+  /** Its picture in the list of maps. */
+  previewUrl?: string;
   /** Where this entry came from. */
   origin: 'bundled' | 'remote';
 }
@@ -171,6 +173,7 @@ export async function fetchPlaceIndex(
         ...entry,
         manifestUrl,
         basePath: dirnameUrl(manifestUrl),
+        ...(entry.preview && { previewUrl: resolveUrlPath(indexDir, entry.preview) }),
         origin,
       };
     });
@@ -202,11 +205,12 @@ export function loadPlaceCatalog(ms?: number): PlaceCatalog {
   return { all: merged(bundledP, remoteP), here: merged(bundledP, []), patience: new Promise((over) => { setTimeout(over, PATIENCE_MS); }) };
 }
 
-/** What is packed, what is stored whole, and what the server has; a newer version wins. */
+/** What is packed, what is stored whole, and what the server has; a newer version wins. Of a packed place the packed picture: it needs no connection. */
 async function merged(bundled: Promise<ResolvedPlaceEntry[]>, remote: ResolvedPlaceEntry[] | Promise<ResolvedPlaceEntry[]>) {
   const listed = await remote;
   const stored = PLACES_BASE_URL && !import.meta.env.DEV ? storedToList(!!listed.length) : [];
-  return mergePlaceCatalog(await bundled, [...stored, ...listed], { allowUnshippable: drafts });
+  const packed = await bundled;
+  return withPreviews(mergePlaceCatalog(packed, [...stored, ...listed], { allowUnshippable: drafts }), packed, listed, stored);
 }
 
 /** How long a flight to a place that is here waits to hear of a newer version of it, from when the list was asked for, ms. */

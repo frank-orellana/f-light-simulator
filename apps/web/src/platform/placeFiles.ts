@@ -148,7 +148,23 @@ async function fetchWhole(entry: ResolvedPlaceEntry, { progress, turn }: { progr
     }
   };
   await Promise.all(Array.from({ length: turn ? 1 : AT_ONCE }, work));
+  await keepPicture(entry).catch(() => undefined); // the place is whole without it
 }
+
+async function keepPicture(entry: ResolvedPlaceEntry) {
+  if (!entry.previewUrl) return;
+  const cache = await caches.open(cacheOf(entry)), key = cacheKey(entry.previewUrl);
+  if (await cache.match(key)) return;
+  const response = await fetchAnswer(entry.previewUrl);
+  if (response.ok && response.headers.get('content-type')?.startsWith('image/')) await cache.put(key, response);
+}
+/** The picture of a place that is here, for when it cannot be fetched. */
+export async function keptPicture(url: string): Promise<Blob | undefined> {
+  const of = canStore() && storedPlaces.value.find((p) => p.entry.previewUrl === url);
+  if (!of) return undefined;
+  return (await (await caches.open(cacheOf(of.entry))).match(cacheKey(url)).catch(() => undefined))?.blob();
+}
+
 /** A place is all here: its other versions go. */
 async function setWhole(entry: ResolvedPlaceEntry, kept: boolean) {
   const known = storedPlaces.value.find((p) => keyOf(p.entry) === keyOf(entry));
