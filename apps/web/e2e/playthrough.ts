@@ -11,7 +11,7 @@
 // On CI a run whose page lost a file of the game is played once more; right the second time, it passes with a warning (playAgain).
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { firefox, type Page } from 'playwright';
+import { firefox, type ConsoleMessage, type Page } from 'playwright';
 import { AIRCRAFT, isFlyable } from '@f-light/core/aircraft';
 import { MISSIONS, missionAircraft } from '@f-light/core/mission/missions';
 import { defaultProfile, type Profile } from '@f-light/core/profile';
@@ -151,15 +151,23 @@ async function play(run: Run) {
   /** The emulated headset, whose session outlives the GPU there, asks the lost context for its colours. */
   const emulatorLost = (text: string) => run.name === 'screen lost context in VR' && text.includes('iwer.js');
   page.on('pageerror', (err) => { if (!leaving && !emulatorLost(err.stack ?? '')) note(run, `page error: ${(err.stack ?? err.message).split('\n').slice(0, 3).join(' | ')}`); });
-  page.on('console', (m) => {
-    if (leaving) return;
-    if (run.name === 'screen failed flight' && m.text().includes(FAILS_AS)) return;
-    if (run.name.startsWith('screen lost context') && /webgl_context_lost|CONTEXT_LOST_WEBGL|WebGL context (lost|successfully restored)/.test(m.text())) return; // told, as in the wild
-    if (emulatorLost(m.text())) return;
-    if (/^screen .* in VR$/.test(run.name) && m.text().includes('matching motion controller')) return; // the remotes' models are on the internet
+  /** What was logged and is still being read, before the page may close. */
+  const reading: Promise<void>[] = [];
+  /** A line as a person sees it: Firefox gives no more of an object than "JSHandle@object", so those are asked for. */
+  const line = async (m: ConsoleMessage) => {
+    if (!m.text().includes('JSHandle@')) return m.text();
+    const parts = await Promise.all(m.args().map((arg) => arg.jsonValue() as Promise<unknown>)).catch(() => undefined);
+    return parts?.map((part) => (typeof part === 'string' ? part : JSON.stringify(part))).join(' ') ?? m.text();
+  };
+  const said = (m: ConsoleMessage, text: string) => {
+    if (run.name === 'screen failed flight' && text.includes(FAILS_AS)) return;
+    if (run.name.startsWith('screen lost context') && /webgl_context_lost|CONTEXT_LOST_WEBGL|WebGL context (lost|successfully restored)/.test(text)) return; // told, as in the wild
+    if (emulatorLost(text)) return;
+    if (/^screen .* in VR$/.test(run.name) && text.includes('matching motion controller')) return; // the remotes' models are on the internet
     // The world's tiles are left out (withoutWorld), the graphics driver has its own remarks, and only one page at a time may fill the screen.
-    if (['error', 'warning'].includes(m.type()) && !/404|Failed to load resource|GPU stall|GL Driver|JavaScript Warning: "(WebGL|WEBGL|Request for fullscreen was denied|.*bounce tracker)/.test(m.text())) note(run, `${m.type()}: ${m.text().slice(0, 260)}`);
-  });
+    if (['error', 'warning'].includes(m.type()) && !/404|Failed to load resource|GPU stall|GL Driver|JavaScript Warning: "(WebGL|WEBGL|Request for fullscreen was denied|.*bounce tracker)/.test(text)) note(run, `${m.type()}: ${text.slice(0, 260)}`);
+  };
+  page.on('console', (m) => { if (!leaving) reading.push(line(m).then((text) => { said(m, text); })); });
   await page.addInitScript(pretend);
   await page.addInitScript((text) => { if (!localStorage.getItem('f-light.profile')) localStorage.setItem('f-light.profile', text); },
     JSON.stringify({ ...defaultProfile(), updatedAt: 1, showWelcome: false, flight: run.flight }));
@@ -207,6 +215,7 @@ async function play(run: Run) {
     const at = /(?:screens|geodata|playthrough)\.ts:\d+/.exec((err as Error).stack ?? '')?.[0];
     note(run, `stuck${at ? ` at ${at}` : ''}: ${String(err).split('\n')[0]}: ${await words(page).catch(() => 'the page is gone')}`);
   } finally {
+    await Promise.all(reading);
     await page.close();
     console.log(`${[...problems.values()].some((names) => names.has(run.name)) ? 'FAIL' : 'ok  '} ${run.name}`);
   }
