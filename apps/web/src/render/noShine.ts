@@ -6,7 +6,7 @@ import { HAZE_FROM_EYE } from './haze';
 
 class NoShine extends MaterialPluginBase {
   constructor(material: Material) {
-    super(material, 'NoShine', 230, { NO_SHINE: false });
+    super(material, 'NoShine', 229, { NO_SHINE: false }); // no other's number: two alike make two shaders, by which came first
     this._enable(true);
   }
   override getClassName() { return 'NoShine'; }

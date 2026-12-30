@@ -7,12 +7,15 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
 import { ShaderStore } from '@babylonjs/core/Engines/shaderStore.js';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
+import type { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
 import { Scene } from '@babylonjs/core/scene.js';
 
 registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/\w+$/.test(id) ? `${id}.ts` : id, context) });
-const { createSceneryShade } = await import('../src/render/sceneryShade.ts');
+const { createSceneryShade, receiveShade } = await import('../src/render/sceneryShade.ts');
+const { noShine } = await import('../src/render/noShine.ts');
+const receive = (material: InstanceType<typeof StandardMaterial>) => receiveShade(material, false);
 
 test('hidden casters are hidden again, also when asking for the map binds it', () => {
   const scene = new Scene(new NullEngine()), tree = MeshBuilder.CreateBox('caster', {}, scene);
@@ -38,7 +41,7 @@ test('Babylon is given one of each group of casters alike, not all', () => {
   new FreeCamera('camera', new Vector3(0, 2, -5), scene);
   const shade = createSceneryShade(scene, new DirectionalLight('sun', new Vector3(-1, -2, 1), scene), false);
   shade.update(() => ({ trees: [], buildings }), 1, Vector3.Zero(), () => 0);
-  const lists = scene.lights.map((light) => light.getShadowGenerator()?.getShadowMap()?.renderList?.map((mesh) => mesh.name)).filter((list) => list?.length);
+  const lists = scene.textures.map((map) => (map as RenderTargetTexture).renderList?.map((mesh) => mesh.name)).filter((list) => list?.length);
   assert.ok(lists.length > 0, 'a map has casters');
   for (const list of lists) assert.deepEqual(list, ['a', 'c']);
 });
@@ -48,4 +51,22 @@ test('the shadow shader has no function that takes an array: Chrome 160 on Andro
   assert.match(shader, /float computeShadowWithPCF3\(/, 'what draws our shadows is there');
   assert.doesNotMatch(shader, /^float \w+\([^)]*\[/m);
   assert.equal(shader.match(/^#if/gm)?.length, shader.match(/^#endif/gm)?.length, 'and every #if ends');
+});
+
+test('its lights are not the scene\'s: Babylon\'s glTF loader would have every shader made again for that many', () => {
+  const scene = new Scene(new NullEngine()), sun = new DirectionalLight('sun', new Vector3(-1, -2, 1), scene);
+  const shade = createSceneryShade(scene, sun, false);
+  assert.deepEqual(scene.lights, [sun]);
+  shade.dispose();
+  assert.deepEqual(scene.lights, [sun]);
+});
+
+test('the same plugins make the same shader, whichever a material was given first', () => {
+  const scene = new Scene(new NullEngine());
+  const names = [[noShine, receive], [receive, noShine]].map((plugins, i) => {
+    const material = new StandardMaterial(`m${i}`, scene);
+    for (const plugin of plugins) plugin(material);
+    return material.pluginManager!['_plugins'].map((plugin) => plugin.name);
+  });
+  assert.deepEqual(names[0], names[1]);
 });
