@@ -44,6 +44,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Know if a screen renders every frame when it should rest (flickering dropdowns, a busy computer) | `pnpm renders`; dev builds also say so in the console ([more](#render-guard)) |
 | Know if a change made drawing slower | `pnpm bench` |
 | Compare speed and pictures with another commit | `pnpm bench --against main~3` |
+| Measure another set of trees | `pnpm bench --tree-set library-models`, here or with `--on`; `--tree-near 0`: its pictures only (TREES.md, "Tree sets") |
 | Know how long the start menu and the start of a flight take | `pnpm bench --menu`; `--against main~3` compares |
 | Find what makes it slow | `pnpm prof flight`: the functions, garbage, textures and meshes of one scene |
 | Know what the flight step allocates, per aircraft | `pnpm alloc` (`--aircraft whoop`, `--wind gusty`, `--field`, `--max 64` to fail above it; with `--field`, a run in which the aircraft crashes or lands, as heliPiston and tourer may, reads low): bytes and µs per step in Node; opt-in, too noisy for CI |
@@ -63,6 +64,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | See what the owner still has to check on real controllers | `pnpm controllers:checks` (`--system firefox-windows`, `--json`; CONTROLLER_DB.md, To check) |
 | Ship the controller database | `pnpm controllers:export` (CONTROLLER_DB.md) |
 | Rebuild the aircraft with their menu pictures, or the tree models | `pnpm models`, `pnpm trees` (need Blender) |
+| Try other trees in the whole game, from library models or `.glb` files | `pnpm tree-set <set>`, then `?tree_set=<set>` (TREES.md, "Tree sets") |
 | Name controllers from SDL's database | `pnpm controllers:sdl-names` (CONTROLLER_DB.md, Names from SDL) |
 | Redraw the ground's close-up detail (grass, dirt, paving) | `pnpm ground` |
 | Make, change, look at or delete a 3D model as an agent | The `f-light-models` MCP tools, while the track builder runs (MODELS.md, "Working with an agent"); after changing them, `pnpm --filter race-track-builder agent-trial` |
@@ -344,9 +346,13 @@ The smoke test also takes `--browser firefox` or `--browser webkit` after a
 ## Pictures
 `pnpm shot` takes a view (`chase`, `cockpit`, `ground`), a scene of the benchmark
 (`houses`, `woods`, `overview`…), a place on the map (`--at x,z --away 60 --up 35`) or a camera
-(`--eye=x,y,z --look=x,y,z`; the `=` is needed when the first number is negative). `--aircraft`, `--preset`, `--season`, `--map` and `--size` change
-the rest; `--ui` keeps the buttons. With `--at`, the camera looks into the sun, so shadows fall
+(`--eye=x,y,z --look=x,y,z`; the `=` is needed when the first number is negative). `--aircraft`, `--preset`, `--season`, `--map`, `--size`,
+`--tree-set` and `--tree-near` (TREES.md, "Tree sets") change the rest; `--ui` keeps the buttons. With `--at`, the camera looks into the sun, so shadows fall
 towards it and show; `--sun behind` hides most of them behind what casts them.
+
+`--map` (also of `pnpm bench` and `pnpm prof`) takes its places from the geodata server on 8790, and stops when that has no such
+map. For a place built only in another copy, start that copy's server (`PORT=8791 node src/server.ts` in its `apps/tools/geodata`)
+and run the tool with `GEODATA_PORT=8791`.
 
 ## Storyboards
 `pnpm storyboard` plays "How to fly" on a screen and in VR (the emulated Quest), every other training lesson on a screen, the VR menus and the radio in VR,
@@ -410,7 +416,20 @@ tabs before it starts; a script of your own lists them first:
 `adb -s SERIAL forward tcp:9333 localabstract:chrome_devtools_remote`, then `curl 127.0.0.1:9333/json/list` and
 `curl 127.0.0.1:9333/json/close/ID`, and `adb -s SERIAL forward --remove tcp:9333`. On the Blackview, the kPad
 and the S21 you may close old tabs too. Measure the S21 at 120 fps, never at 60, which hides what got slower: its
-Chrome is held at 60, our app is not (docs/PERFORMANCE.md, "Measure the S21 Ultra at 120 fps").
+Chrome is held at 60, our app is not (docs/PERFORMANCE.md, "Measure the S21 Ultra at 120 fps"). A phone that `adb devices`
+misses though it is plugged in: `adb kill-server`, then `adb start-server`. It drops devices joined over the network (the
+Quest: `adb connect` again) and stops what others run on a phone, so ask first; a phone may want its prompt accepted again.
+
+**Over Wi-Fi, with USB only to bring Wi-Fi back** (Frank, 2026-12-30; the kPad has both on, and drops off USB now and then). Work through the
+Wi-Fi address, and plug in or use the USB one only when that is lost:
+```
+adb connect 192.168.1.237:5555                            # the kPad; then: pnpm bench --on 192.168.1.237:5555
+adb -s T102664GB21394591939 tcpip 5555                    # refused, as after a restart of the tablet: over USB, then connect again
+adb -s T102664GB21394591939 shell ip -f inet addr show wlan0   # no answer: its address may have changed
+```
+- On USB too, `adb devices` shows it twice, and a lock holds only the name it was taken with: **always lock and check the USB serial**, whichever you use.
+- `adb reverse` and `forward` work over Wi-Fi as over the cable, so pages still open at `127.0.0.1`; each name has its own list of them.
+- `adb kill-server` drops every Wi-Fi device: connect again.
 
 ### Check the next Chrome (Beta)
 Chrome can refuse shaders that the Chrome before it took: from 160 on, it did so to every one of ours with shadows. So run

@@ -12,7 +12,8 @@
     "ground": "node models/ground.ts",
     "forest-trees": "node models/forestTrees.ts",
     "leaf-atlas": "node models/leafAtlas.ts",
-    "needle-atlas": "node models/needleAtlas.ts"
+    "needle-atlas": "node models/needleAtlas.ts",
+    "tree-set": "node models/treeSet.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",

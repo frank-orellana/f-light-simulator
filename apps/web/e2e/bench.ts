@@ -25,9 +25,11 @@
 //                                 --note "no normal map", with any run or --serve, is shown there
 //   pnpm bench --servers          the benchmark servers running now, and the commit each serves
 // Options: --preset low,medium,high (all; with --against: high), --aircraft tourer,
-// --throttle 4 (the CPU slowed this many times, nearer to a phone), --runs 3 (--against: of each),
+// --throttle 4 (the CPU slowed this many times, nearer to a phone), --runs 3 (--against: 4 of each, in turns first and second),
 // --map kbos, ksfo, national-mall, grand-canyon, monument-valley or lszh (downtown Boston, San Francisco, Washington's Mall, the Grand Canyon, Monument Valley, Zurich and the Alps, the scenery from the geodata server on this computer),
 // --only flight,ground (scenes), --season summer (or autumn: a lower sun, longer shadows),
+// --tree-set library-models (another set of trees: docs/TREES.md; also with --on), --tree-near 0 (how many of its
+// nearest are models); neither is checked against the baseline,
 // --size 360x594, --software (drawn by the processor: work then shows what the pixels cost,
 // as on a phone with a slow GPU; not checked against the baseline).
 import { execFileSync } from 'node:child_process';
@@ -60,13 +62,18 @@ const { values: args } = parseArgs({
     history: { type: 'boolean' }, servers: { type: 'boolean' }, station: { type: 'boolean' }, on: { type: 'string' }, layers: { type: 'boolean' }, commit: { type: 'string' }, note: { type: 'string' }, against: { type: 'string' },
     preset: { type: 'string' }, aircraft: { type: 'string', default: 'tourer' }, only: { type: 'string' }, season: { type: 'string', default: 'summer' },
     size: { type: 'string', default: '1600x900' }, software: { type: 'boolean' }, device: { type: 'string' }, map: { type: 'string' }, details: { type: 'boolean' },
-    app: { type: 'boolean' },
-    throttle: { type: 'string', default: '4' }, runs: { type: 'string', default: '3' },
+    app: { type: 'boolean' }, 'tree-set': { type: 'string' }, 'tree-near': { type: 'string' },
+    throttle: { type: 'string', default: '4' }, runs: { type: 'string' },
   },
 });
 
 knownSeason(args.season);
-if (args.note) process.env.FLIGHT_PERF_NOTE = args.note; // what the results kept say of it (perfStore.ts)
+/** Another set of trees than the game's, as src/dev/treeSet.ts reads it. */
+const trees = { ...(args['tree-set'] && { tree_set: args['tree-set'] }), ...(args['tree-near'] && { tree_near: args['tree-near'] }) };
+const otherTrees = Object.values(trees).length > 0;
+if (args['tree-near'] && !/^\d{1,3}$/.test(args['tree-near'])) throw new Error('--tree-near: how many trees, such as 0 or 16');
+const note = [args.note, args['tree-set'] && `trees ${args['tree-set']}`, args['tree-near'] && `${args['tree-near']} near`].filter(Boolean).join(', ');
+if (note) process.env.FLIGHT_PERF_NOTE = note; // what the results kept say of it (perfStore.ts)
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url));
 const baselineFile = join(root, 'e2e', 'bench-baseline.json');
@@ -143,7 +150,7 @@ async function station() {
 async function onDevices(devices: string[], targets: { url: string; note?: string }[], presets: string[]) {
   const jobs: string[] = [], usb = usbDevices();
   const query = Object.fromEntries(Object.entries({
-    scenes: args.only, map: args.map, aircraft: args.aircraft, season: args.season, layers: args.layers ? '1' : undefined,
+    scenes: args.only, map: args.map, aircraft: args.aircraft, season: args.season, layers: args.layers ? '1' : undefined, ...trees,
   }).filter((pair): pair is [string, string] => !!pair[1]));
   const failed = (await Promise.all(devices.map(async (device) => {
     const wrong: string[] = [], onUsb = usb.includes(device);
@@ -169,7 +176,7 @@ async function onDevices(devices: string[], targets: { url: string; note?: strin
 /** One run of the scenes; shots: also takes a picture at the end of each, into this folder. */
 async function measure(browser: Browser, url: string, preset: string, shots?: string): Promise<BenchReport> {
   const [width, height] = args.size!.split('x').map(Number);
-  const { page, names: all, call } = await openGame(browser, url, { preset, aircraft: args.aircraft!, season: args.season!, size: { width, height }, ...(args.map && { map: args.map, world: true }) });
+  const { page, names: all, call } = await openGame(browser, url, { preset, aircraft: args.aircraft!, season: args.season!, size: { width, height }, ...trees, ...(args.map && { map: args.map, world: true }) });
   const cdp = await page.context().newCDPSession(page);
   try {
     const names = args.only ? args.only.split(',') : all;
@@ -248,7 +255,7 @@ function checkBaseline(reports: Reports) {
 
 /** The usual run, for the other copies to compare theirs with (--history); not one with options of its own. */
 function keep(reports: Reports) {
-  if (args.software || args.size !== '1600x900' || args.throttle !== '4' || args.aircraft !== 'tourer' || args.season !== 'summer') return;
+  if (otherTrees || args.software || args.size !== '1600x900' || args.throttle !== '4' || args.aircraft !== 'tourer' || args.season !== 'summer') return;
   const session = new Date().toISOString().slice(0, 19);
   for (const report of Object.values(reports)) saveResult({ ...report, session, name: hostname(), screen: 'bench' });
 }
@@ -267,15 +274,25 @@ function saveBaseline(reports: Reports) {
   console.log(`\nSaved ${baselineFile}`);
 }
 
-/** Both builds in turns, so the computer's own ups and downs fall on both. */
+/** How often each build is measured: an even number for two, so each is as often first as second. */
+const runs = Number(args.runs ?? (args.against ? 4 : 3));
+/** The builds in the order of this run: the other way round every second time. */
+const inTurn = <T>(builds: readonly T[], run: number) => (run % 2 ? [...builds].reverse() : builds);
+/** The median; of an even number of runs, halfway between the middle two. */
+const middle = (values: number[]) => {
+  const sorted = [...values].sort((a, b) => a - b), half = sorted.length / 2;
+  return Math.round((sorted[Math.ceil(half) - 1] + sorted[Math.floor(half)]) * 50) / 100;
+};
+
+/** Both builds in turns, so the computer's own ups and downs fall on both; and in turns first, as whichever runs second measures slower. */
 async function compare(browser: Browser, before: string, after: string, presets: string[]) {
-  const runs = Number(args.runs), shots = { before: join(perf, 'shots', 'before'), after: join(perf, 'shots', 'after') };
+  const shots = { before: join(perf, 'shots', 'before'), after: join(perf, 'shots', 'after') };
   rmSync(join(perf, 'shots'), { recursive: true, force: true });
   const page = await browser.newPage();
   for (const preset of presets) {
     const seen: Record<'before' | 'after', BenchReport[]> = { before: [], after: [] };
     for (let i = 0; i < runs; i++) {
-      for (const [side, url] of [['before', before], ['after', after]] as const) {
+      for (const [side, url] of inTurn([['before', before], ['after', after]] as const, i)) {
         console.log(`${preset}: run ${i + 1} of ${runs}, ${side}`);
         seen[side].push(await measure(browser, url, preset, i ? undefined : shots[side]));
       }
@@ -290,7 +307,7 @@ async function compare(browser: Browser, before: string, after: string, presets:
       ] as [string, (r: BenchResult) => number][]) {
         const a = seen.before.map((r) => of(r.scenes[name])), b = seen.after.map((r) => of(r.scenes[name]));
         const apart = Math.min(...a) > Math.max(...b) || Math.min(...b) > Math.max(...a);
-        cells.push(`${label} ${median(a)} → ${median(b)}${apart ? '*' : ''}`);
+        cells.push(`${label} ${middle(a)} → ${middle(b)}${apart ? '*' : ''}`);
       }
       const file = `${preset}-${name}.png`;
       const differs = await difference(page, join(shots.before, file), join(shots.after, file));
@@ -305,15 +322,15 @@ async function menu(browser: Browser, urls: Record<string, string>, presets: str
   const [width, height] = args.size!.split('x').map(Number);
   for (const preset of presets) {
     const seen: Record<string, MenuTimes[]> = {};
-    for (let i = 0; i < Number(args.runs); i++) {
-      for (const [side, url] of Object.entries(urls)) {
+    for (let i = 0; i < runs; i++) {
+      for (const [side, url] of inTurn(Object.entries(urls), i)) {
         (seen[side] ??= []).push(await measureMenu(browser, url, { preset, throttle: Number(args.throttle), size: { width, height } }));
       }
     }
-    console.log(`\n${preset}, CPU ${args.throttle}× slower: median of ${args.runs} runs, s`);
+    console.log(`\n${preset}, CPU ${args.throttle}× slower: median of ${runs} runs, s`);
     console.log(line(['', 'preview', 'next one', 'to flying', 'its model', 'held', 'longest']));
-    for (const [side, runs] of Object.entries(seen)) {
-      console.log(line([side, ...(['preview', 'next', 'fly', 'model', 'held', 'longest'] as const).map((key) => (median(runs.map((r) => r[key])) / 1000).toFixed(2))]));
+    for (const [side, times] of Object.entries(seen)) {
+      console.log(line([side, ...(['preview', 'next', 'fly', 'model', 'held', 'longest'] as const).map((key) => (middle(times.map((r) => r[key])) / 1000).toFixed(2))]));
     }
   }
 }
@@ -340,8 +357,10 @@ try {
     const usb = usbDevices(), atStation = devices.some((device) => !usb.includes(device));
     const pages = atStation ? await waitingPages() : [];
     if (!pages) throw new Error(`Not on USB: ${devices.filter((device) => !usb.includes(device)).join(', ')}; and no station runs on this computer: pnpm bench --station`);
-    if (args.map && !await fetch(`http://127.0.0.1:${process.env.GEODATA_PORT ?? 8790}/places/index.json`).then((res) => res.ok, () => false)) {
-      throw new Error('The scenery\'s server does not answer, so the city would be missing: pnpm --filter geodata dev');
+    if (args.map) {
+      const index = await fetch(`http://127.0.0.1:${process.env.GEODATA_PORT ?? 8790}/places/index.json?drafts`).then((res) => res.json() as Promise<{ places: { slug: string }[] }>, () => undefined);
+      if (!index) throw new Error('The scenery\'s server does not answer, so the city would be missing: pnpm --filter geodata dev');
+      if (!index.places.some(({ slug }) => slug === args.map)) throw new Error(`The places server has no map ${args.map}; it has ${index.places.map(({ slug }) => slug).join(', ')}`);
     }
     for (const { name, browser, ready, noGraphics, busy } of pages) console.log(`At the station: ${name}, ${browser}${noGraphics ? ', graphics off: restart that browser' : busy ? ', measuring' : ready ? ', waiting' : ', not in full screen'}`);
   }
@@ -351,6 +370,10 @@ try {
   // Each copy of the repo has its own port to serve on (cadet-env-1: 4321), so the address stays as it was.
   const { url, server } = await serve(here, args.serve ? 4320 + Number(/\d+$/.exec(thisCopy().copy)?.[0] ?? 9) : 4318, args.serve);
   servers.push(server);
+  if (trees.tree_set) {
+    const sets = await fetch(`${url}tree-set/`).then((res) => res.json() as Promise<string[]>);
+    if (!sets.includes(trees.tree_set)) throw new Error(`No tree set ${trees.tree_set}, so no trees would be drawn; there are ${sets.join(', ')} (pnpm tree-set makes one)`);
+  }
   if (args.serve) {
     console.log('\nOpen this in the device\'s browser (same Wi-Fi) and tap Start:\n');
     const urls = (server.resolvedUrls?.network ?? []).map((lan) => `${lan}${args.map === 'kbos' ? 'boston' : args.map ? `b?map=${args.map}` : 'b'}`);
@@ -375,6 +398,7 @@ try {
     keep(reports);
     console.log('');
     if (args.map) console.log('Not checked against the baseline, which is of the usual map.');
+    else if (otherTrees) console.log('Not checked against the baseline, which is of the game\'s own trees.');
     else if (args.save) saveBaseline(reports);
     else if (!args.software && args.size === '1600x900') failed = checkBaseline(reports);
   }

@@ -54,9 +54,10 @@ approving a master.
 
 ## In the game
 
-The game draws pictures of the trees, never their meshes: the meshes of the first trial halved the
-frame rate of a phone, and so are gone. `bakeSet.mjs` bakes O1, P1 and P3 into a whole tree set in the
-game's own format, in a few seconds. From the repo root:
+These trees go into the game by way of the model library, as any others do: `forest-trees` makes library
+models of O1, O2, P1 and P3, with fewer and larger leaf cards (it writes over what was changed in the editor), and
+`pnpm tree-set library-models` makes a tree set of those (docs/TREES.md, "Tree sets"). To make the
+sources again, from the repo root:
 
 ```powershell
 $p = 'apps/tools/asset-pipeline/tree-review'
@@ -67,13 +68,9 @@ foreach ($id in 'O1','P1','P3') {
     & $b -b "../data/trees/review/$id-master.blend" -t 8 --python-exit-code 1 -P "$p/derive.py"
     if ($LASTEXITCODE) { throw $id }
 }
-pnpm exec node "$p/bakeSet.mjs"
 ```
 
-It writes `../data/trees/blender`. To see it, run `pnpm dev` and add `?tree_set=blender` to the address,
-or choose **Trees: Blender** in Geodata's 3D preview (the trees past the place change on a reload).
-The released game has only its own set.
-
-The set takes shapes and painted needles from here. Bark and oak leaves are the game's own CC0 photos
-(`../models/textures`), since the add-on's pictures have no licence the game could use.
-What it costs: docs/PERFORMANCE.md, "The Blender tree set".
+`../data/trees/blender` (`?tree_set=blender`) is the first trial's set, pictures only; the script that baked it is in
+git history (`tree-review/bakeSet.mjs`). Bark and oak leaves are the game's own CC0 photos (`../models/textures`), since
+the add-on's pictures have no licence the game could use.
+What it costs: docs/PERFORMANCE.md, "Tree sets on trial".

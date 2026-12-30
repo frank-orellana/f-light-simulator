@@ -101,7 +101,7 @@ Babylon's version. It needs a computer with a GPU and Playwright's Chromium
 |---|---|
 | `pnpm bench` | Builds the game, runs the scenes on Low, Medium and High, checks them against the baseline and fails if one got worse |
 | `pnpm bench --save` | Keeps these numbers as the baseline (`apps/web/e2e/bench-baseline.json`, in git). Say why in the commit |
-| `pnpm bench --against main~3` | Builds that commit too, runs both in turns and compares times and pictures (High unless `--preset`) |
+| `pnpm bench --against main~3` | Builds that commit too, runs both in turns (4 runs of each, each build first every second time) and compares times and pictures (High unless `--preset`) |
 | `pnpm bench --on SERIAL` | Measures on a phone, a tablet or a Quest on USB, untouched (On a phone or a headset); a laptop's name: at the station (below) |
 | `pnpm bench --serve` | Serves the build on the LAN, for a device that is not on USB, to measure or to play with bug reports (below) |
 | `pnpm bench --results` | Shows what each device measured last, in any copy of the repo, and the stutters noted while playing |
@@ -112,7 +112,7 @@ Babylon's version. It needs a computer with a GPU and Playwright's Chromium
 
 Options: `--preset high`, `--only flight,ground`, `--aircraft tourer`, `--season autumn` (a lower
 sun, so longer shadows), `--throttle 4` (the CPU slowed this many times), `--runs 3` (of each
-build, with `--against`), `--size 360x594`. `--software` draws with the processor: `work` then
+build, with `--against`), `--size 360x594`, `--tree-set` and `--tree-near` (other trees: "Tree sets on trial"). `--software` draws with the processor: `work` then
 shows what pixels cost, as on a phone with a slow GPU (with `--throttle 1`).
 
 **Regression checks** cover draw calls (median, and the
@@ -121,8 +121,12 @@ computer and on what else it is doing, so they are shown, not checked; to compar
 `--against`. There a `*` marks a difference larger than the runs of one build have among
 themselves. Commits from before the benchmark can't be compared.
 
+A build against itself (`--against HEAD`, High, 8 runs each, 2026-12-30) still differed by up to 0.55 ms in `cpu`, 1 ms in
+`work` and 1.3 ms in `cpu p95`: a smaller difference shows nothing. Its pictures of `woods` differed by 0.83 %, as they
+come out in one of two ways on any build, and a parked airplane may have rolled a little between two pictures.
+
 The scenes are in `apps/web/src/dev/bench.ts`: the game's views with the aircraft parked, the
-densest houses and woods of Marshfield, and a flight over both by the same steps each time.
+densest houses and woods of Marshfield (`inWoods`: from among the trunks), and a flight over both by the same steps each time.
 Desktop flight runs all 700 frames, even when throttled. Phone and headset scenes still stop
 after 15 seconds. Check the frame counts before comparing routes with an older build: draws,
 triangles and shadow redraws match only over the same distance.
@@ -307,7 +311,7 @@ Navigating between builds in a reused tab can leave a blank canvas: use a fresh 
   and triangles.
 
 How to compare on a device:
-- **From the same temperature:** `--against` always runs the older build first, so the newer one gets a warmer phone. On the S21 Ultra that
+- **From the same temperature:** `--against` with `--on` always runs the older build first, so the newer one gets a warmer phone. On the S21 Ultra that
   alone cost 6 of 88 fps (Logan, High, started at 29.5 C and at about 33). Before believing a small loss, run each build by itself once
   `adb -s SERIAL shell dumpsys battery` says the same `temperature` (tenths of a degree),
   or run the pair a second time the other way round (the newer build checked out, `--against` the older; then the older, `--against` the newer)
@@ -533,11 +537,48 @@ both eyes, and every change to a tree's look twice. High woods, script: S21 Ultr
 - Pixels differ only in ties between overlapping trees at the same depth, won by whichever is drawn later.
 - The trial's code was not kept.
 
-### The Blender tree set
+### Tree sets on trial
+
+The method (TREES.md, "Tree sets"): a set made from any models draws its nearest few trees as those models and the
+rest as pictures. Measure a set against today's trees, and with `--tree-near 0`, which shows what the models cost apart
+from the pictures: `pnpm bench --on satellite --tree-set library-models --tree-near 0`.
+
+Measured 2026-12-29, `library-models` (build f1f5c28d, the library's trees as of 532c4c32), three runs each in turn,
+Marshfield's summer woods. Middle values; runs differed by 1 to 3 %, on Low, where the chips slow their clocks, by up to 30 % of the work. Frames a second (cap: S21 120, others 60),
+today's trees -> the set -> the set's pictures only:
+
+| | Low | Medium | High |
+|---|---|---|---|
+| S21 Ultra, over the woods | 120 -> 120 -> 120 | 120 -> 120 -> 120 | 41 -> 67 -> 77 |
+| S21 Ultra, inside a wood | 120 -> 120 -> 120 | 120 -> 120 -> 120 | 57 -> 71 -> 90 |
+| kPad, over the woods | 60 -> 58 -> 60 | 24 -> 47 -> 51 | 6 -> 13 -> 15 |
+| kPad, inside a wood | 60 -> 60 -> 60 | 28 -> 43 -> 56 | 6 -> 11 -> 15 |
+| satellite, over the woods | 60 -> 60 -> 60 | 14 -> 28 -> 29 | 12 -> 24 -> 27 |
+| satellite, inside a wood | 60 -> 58 -> 57 | 16 -> 18 -> 27 | 11 -> 15 -> 25 |
+
+The graphics card's ms, the same order:
+
+| | Low | Medium | High |
+|---|---|---|---|
+| S21 Ultra, over the woods | 7.0 -> 6.6 -> 6.3 | 10.9 -> 8.3 -> 8.4 | 28.6 -> 19.4 -> 17.8 |
+| S21 Ultra, inside a wood | 5.7 -> 6.6 -> 5.3 | 10.7 -> 8.4 -> 7.9 | 22.5 -> 18.6 -> 15.7 |
+| kPad, over the woods | 22.5 -> 26.3 -> 24.5 | 55.8 -> 34.5 -> 31.9 | 40.9 -> 28.8 -> 25.9 |
+| kPad, inside a wood | 20.5 -> 22.1 -> 19.7 | 52.4 -> 38.3 -> 30.2 | 37.0 -> 29.6 -> 27.9 |
+| satellite, over the woods | 10.3 -> 11.3 -> 10.7 | 66.1 -> 32.4 -> 31.1 | 80.6 -> 38.1 -> 32.8 |
+| satellite, inside a wood | 12.3 -> 14.2 -> 10.7 | 60.1 -> 52.1 -> 32.2 | 85.7 -> 62.5 -> 34.2 |
+
+- **Medium and High gain a lot, Low nothing**: on the kPad and satellite the set is a little dearer there.
+- **The near models are what is left to gain** inside a wood, by the pixels they fill (their layers of leaves):
+  on satellite's Low, 3,000 triangles of them take 3.5 ms.
+- Textures and buffers: +27 MB on Low, +14 on Medium, +4 on High. 64 px a view in the impostors in place of 96 would give 17 back.
+- **A ring of low models past the near ones** (8 -> 40 -> 80 low models, Low, two runs): the kPad's graphics card 22.3 -> 25.4 -> 28.3 ms
+  inside a wood, 60 -> 60 -> 55 frames; over the woods 58 -> 56 -> 53 frames. The S21's (one run): 6.2 -> 6.3 -> 7.1 ms, still 120 frames.
+  So the pictures follow the near models at once: the S21 could afford the ring, the kPad cannot.
+- **The same on changed trees**: the set built again (cd426f7c) from the library as of 19cc0528, whose maple has less than half the leaf layers
+  it had, one run on the S21: High 40 -> 69 over the woods and 57 -> 74 inside; Low and Medium 120.
 
 **Stopped** (Frank, 2026-12-29): no more work on this set (DECISIONS.md, Rendering and performance). Kept for its numbers.
-
-A trial (`?tree_set=blender`, apps/tools/asset-pipeline/tree-review/README.md): every preset draws three
+What follows is of one set of pictures only, `?tree_set=blender`, with no models near: every preset draws three
 crossed pictures a tree from the camera out, with no leaf clusters, bark or core near. A picture seen edge-on is
 not drawn, and from above the crown seen from the top lies over them as a roof (`treePlane`, `vegetation.ts`);
 without it the crossed pictures make stars from above.
@@ -552,6 +593,97 @@ In chase nothing got slower. Near meshes were far slower; two pictures in place 
 front to back drawing gained little. The kPad pays about 20 % for antialiasing on Medium. Batching gains it less (no
 near models): PC 4x slower, High woods 13.0 -> 11.9 ms.
 
+### What the near trees cost
+
+Pavilion (Firefox, 1920 x 1080, High), 128 models of `game-models`, 2026-12-29. Work per frame in ms, all layers and then the trees
+alone. One run a row, and rows of the same code differed by up to 5 ms over the woods and 1 ms inside, so read steps smaller than that as unproven:
+
+| | Over the woods | Inside a wood |
+|---|---:|---:|
+| Before | 24.8, trees 13.8 | 18.8, trees 9.1 |
+| Far pictures after the near trees | 23.2, trees 12.7 | 16.3, trees 7.2 |
+| Near wood after the near leaves too | 19.0 to 24.2, trees 8.8 to 9.7 | 14.8 to 15.8, trees 5.9 to 6.4 |
+| No models at all, for comparison | 15.9, trees 6.4 | 14.1, trees 5.7 |
+
+- **The cost is pixels drawn over one another, not triangles**: at 1/64 of the pixels, 128 models take as long as none (7.1 and 6.9 ms).
+- **Near to far from the eye** (`nearestTrees.ts`, `sortFrom`): they were drawn in the order the pilot's shape chose them, so some behind came before
+  what hides them. Four runs each, in turn, trees alone: 9.15 to 8.47 ms over the woods, all four lower; 6.17 to 6.02 inside a wood, within the noise.
+- **A far picture's view under a 15 % share isn't read** (`vegetation.ts`, `TREE_BLEND`; the shares fade to nothing first, so no view comes or goes at
+  once). Four runs each, in turn, trees alone: 8.91 to 8.38 ms over the woods, three of the four lower (8.57 to 7.66 in a trial of three);
+  6.04 to 6.30 inside a wood and, in the default game, 20.2 to 20.1 and 14.1 to 14.5: no change beyond the noise. In the pictures,
+  0.4 % of the pixels of the overview differ by more than 24 of 255, and steps of 2 m change as much as before.
+  Dropped: the normal from one view only (7.78 ms, no better than the trial's 7.66, and the light can jump), and one view for all (6.72 ms, trees switch view).
+- **With the slimmed oaks and pines** (684ed65e and the sets built on 2026-12-30), mean of four runs each, in turn, whole frame and trees alone:
+
+  | | Over the woods | Inside a wood |
+  |---|---:|---:|
+  | `game-models` | 60 fps, 18.9 ms, trees 8.0 | 60 fps, 15.6 ms, trees 6.4 |
+  | `library-models` | 60 fps, 19.9 ms, trees 8.7 | 60 fps, 12.5 ms, trees 3.8 |
+  | The default game | 40.5 fps, 31.4 ms, trees 19.0 | 55.1 fps, 24.7 ms, trees 13.9 |
+
+  Not run in turn with the fuller models, so what the slimming alone gives isn't proven.
+- **The default game is no slower for this work**: 0789e6cd (main) and 556b0faa (the trees' branch), two runs each: 34.8 and 36.9 against
+  38.9 and 36.2 fps over the woods, 60 and 60 against 59.7 and 60 in the overview, 54.4 and 55.8 against 55.8 and 54.3 in flight.
+- Near wood was 3.7 to 4.2 ms over the woods and is 0.4 at most: it was drawn first, then covered by leaves.
+- Tried and dropped, no gain that could be measured: lighter models for trees small on the screen (under 150 or 250 px), a
+  shorter program for the wood, and the outer leaves of each tree first.
+- Twice the models on Low and Medium (16 to 32, 32 to 64) cost slow devices at most 2.2 ms a frame, 2026-12-30, two runs each, `game-models`; whole
+  frame's work, then frames shown a second. The far pictures are what weighs there: about 26 of the Satellite's 40 ms on Medium are trees.
+
+  | | Over the woods | Inside a wood |
+  |---|---:|---:|
+  | kPad, Low, 16 → 32 | 33.7 → 35.3 ms, 55.9 → 54.9 fps | 28.8 → 29.1 ms, 60 fps both |
+  | kPad, Medium, 32 → 64 | 42.9 → 42.8 ms, 45.2 → 45.1 fps | 41.5 → 43.7 ms, 51.6 → 48.4 fps |
+  | Satellite, Low, 16 → 32 | 14.1 → 14.9 ms, 60 fps both | |
+  | Satellite, Medium, 32 → 64 | 40.0 → 40.9 ms, 26.6 → 25.9 fps | |
+- Tried and dropped (Frank, 2026-12-30): simpler models for the trees deep in a forest, told by the forest's edge. The most it could give is every
+  model at a lower level: on High, Medium's models save 0.9 ms of 18.8 over the woods and 0.8 of 15.4 inside, Low's 2.2 and 1.5 (four runs
+  each, `game-models`). Only the trees inside would change, so the real gain is a part of that. Ultra not measured.
+- What is left over the woods: near leaves 3 to 5 ms, the far pictures 2.6 to 3.8 (two to six textures read a pixel on High and Ultra; measured before the skip), slanted
+  filtering of the trees' textures 0.6 to 1.5.
+
+### Cheaper far trees, and no trunks: tried
+
+2026-12-30, `game-models`, two runs each, in ms a frame for the trees alone (woods: 30 m up; from high: 350 m up). Not built in.
+
+| | Pavilion High, woods | from high | Satellite Medium, woods | from high | kPad Medium, woods | from high |
+|---|---|---|---|---|---|---|
+| Now | 8.3 | 6.6 | 26.2 | 6.3 | 27.7 | 18.3 |
+| No trees at all past 800 m (High) or 600 m (Medium) | 6.5 | 3.7 | 25.1 | 3.3 | 24.6 | 10.8 |
+| There, one plain picture, no normals | 7.7 | 5.1 | 27.5 | 6.3 | 28.5 | 17.0 |
+| There, a flat colour | 7.2 | 4.7 | 26.6 | 5.5 | 27.7 | 15.0 |
+| Near models without their wood | 8.1 | 6.6 | 26.2 | 6.9 | 26.5 | 17.9 |
+| That, and pictures without their lowest part | 8.2 | 5.5 | 23.1 | 5.1 | 24.9 | 17.4 |
+
+- **The far pictures are not what costs over the woods**: with none at all the slow devices save 1 to 3 ms of 26 to 28. From high they save 3 to 7.5,
+  but a cheaper picture wins little of it: Medium's already reads one view. On High a plain picture past 800 m wins 0.6 to 1.5 ms and hardly shows
+  (0.8 % of the pixels change clearly); a flat colour shows as blobs (6.5 %).
+- **Near trunks cost nothing that can be measured.** The pictures' lowest part (below 0.36 of the picture, about the lowest 30 % of the tree, so some
+  leaves too: the most there is to win) costs the Satellite 3 ms over the woods (26.4 to 28.8 fps), the kPad 2.8, and about 1 from high.
+- Without it lone trees float, from 350 m up too (1.7 % of the pixels on Medium); in closed forest it hardly shows. So it would need to be
+  told which trees stand in forest.
+- The billboards between the near models and the impostors are not where the rest of the woods' cost is either: next section.
+
+### Impostors sooner on Medium and Low: tried
+
+2026-12-30, `game-models`, two runs each, in ms a frame for the trees alone (frames a second in brackets). The crossed billboards end, and
+the impostors start, at the distance on the left. Not built in yet.
+
+| Medium | kPad, woods | in the woods | chase, 40 m up | from high | Satellite, woods | in the woods | chase | from high |
+|---|---|---|---|---|---|---|---|---|
+| 500 m (now) | 27.7 (45) | 28.7 (49) | 12.5 (54) | 18.3 (55) | 26.8 (26) | 28.3 (26) | 2.7 (52) | 4.5 (58) |
+| 300 m | 27.3 (46) | 28.3 (49) | 7.9 (55) | 12.0 (60) | 26.5 (26) | 28.1 (26) | 0.8 (52) | 3.6 (60) |
+| 200 m | 26.0 (46) | 27.4 (49) | 6.0 (58) | 12.3 (60) | 26.8 (26) | 27.8 (26) | 0.7 (53) | 2.9 (60) |
+| 120 m | 27.6 (43) | 29.1 (47) | 5.9 (58) | 12.1 (60) | 28.8 (24) | 29.6 (25) | 0.4 (52) | 2.0 (60) |
+
+- **Medium wins from 300 or 200 m** in chase and from high (kPad 5 to 6 ms), nothing over or in the woods; 120 m is worse there.
+- **Low wins nothing** from 120 or 60 m in place of 200 (kPad and Satellite, all four scenes): it stays.
+- Pictures against 500 m, share of pixels that change clearly: from 300 m 0.4 % over the woods and in chase, 1.4 % from high; from 200 m 0.5,
+  0.4 and 1.4 %. From 350 m up the dots of the crossfade are gone, as no billboard is in view. Stills only: how a tree turns to
+  the viewer in motion is still to be judged by eye.
+- **The woods' cost is elsewhere**: the Satellite's trees take 4.8 ms on Low and 26.8 on Medium, and neither the number of near models nor
+  this distance explains it. The ground grows too (1.0 to 3.3 ms). Medium's antialiasing (4 samples a pixel) is the main suspect, to be measured alone.
+
 ### Distant trees that flicker
 
 As the view turns, by less than a pixel even, distant trees flicker; in a headset it made Frank dizzy. Two causes:
@@ -560,7 +692,7 @@ leaves cut out at half their alpha. Depth precision hardly matters.
 
 **What is done** (`render/softEdges.ts`): both go into the picture's antialiasing (alpha to coverage). About 25-40 %
 fewer pixels jump between frames. The player's choice, "Steady distant trees" (`steadyTrees`): in VR only unless
-changed; `?bench=manual&steady=always` (or `off`, `vr`) measures it. Free on the Quest in VR; kPad Medium 1-2 fps,
+changed; `?bench=manual&steady=always` (or `off`, `vr`) measures it, and `&antialias=on` or `off` antialiasing alone. Free on the Quest in VR; kPad Medium 1-2 fps,
 S21 High woods about 2.
 
 **If it is needed elsewhere**: `softEdges()` says in which pictures. Only an antialiased one: with a single sample a

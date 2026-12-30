@@ -79,6 +79,26 @@ function pretend() {
     buttons: Array.from({ length: page.__pad.buttons }, (_, i) => ({ pressed: page.__down.includes(i), touched: false, value: page.__down.includes(i) ? 1 : i === 7 ? page.__trigger : 0 })),
   }] as unknown as Gamepad[];
 }
+/**
+ * In the page, before its scripts: what it warns of is put in words there and then. Firefox gives no more of an object
+ * than "JSHandle@object", and one asked for later is lost when the page closes meanwhile.
+ */
+function logInWords() {
+  for (const level of ['error', 'warn'] as const) {
+    const log = console[level].bind(console);
+    console[level] = (...parts: unknown[]) => {
+      log(...parts.map((part) => {
+        if (part instanceof Error) return `${part} ${part.stack}`;
+        if (typeof part !== 'object' || !part) return part;
+        try {
+          return JSON.stringify(part, (_, value: unknown) => (value instanceof Error ? `${value} ${value.stack}` : value));
+        } catch {
+          return `${part} (not to be put in words)`;
+        }
+      }));
+    };
+  }
+}
 const hold = (page: Page, axes: number[], down: number[] = []) => page.evaluate(([a, d]) => {
   Object.assign(globalThis, { __axes: a, __down: d });
 }, [axes, down] as const);
@@ -155,15 +175,8 @@ async function play(run: Run) {
   /** The emulated headset, whose session outlives the GPU there, asks the lost context for its colours. */
   const emulatorLost = (text: string) => run.name === 'screen lost context in VR' && text.includes('iwer.js');
   page.on('pageerror', (err) => { if (!leaving && !emulatorLost(err.stack ?? '')) note(run, `page error: ${(err.stack ?? err.message).split('\n').slice(0, 3).join(' | ')}`); });
-  /** What was logged and is still being read, before the page may close. */
-  const reading: Promise<void>[] = [];
-  /** A line as a person sees it: Firefox gives no more of an object than "JSHandle@object", so those are asked for. */
-  const line = async (m: ConsoleMessage) => {
-    if (!m.text().includes('JSHandle@')) return m.text();
-    const parts = await Promise.all(m.args().map((arg) => arg.jsonValue() as Promise<unknown>)).catch(() => undefined);
-    return parts?.map((part) => (typeof part === 'string' ? part : JSON.stringify(part))).join(' ') ?? m.text();
-  };
-  const said = (m: ConsoleMessage, text: string) => {
+  const said = (m: ConsoleMessage) => {
+    const text = m.text().includes('JSHandle@') ? `${m.text()} (an object nobody could read: perhaps harmless)` : m.text();
     if (run.name === 'screen failed flight' && text.includes(FAILS_AS)) return;
     if (run.name.startsWith('screen lost context') && /webgl_context_lost|CONTEXT_LOST_WEBGL|WebGL context (lost|successfully restored)/.test(text)) return; // told, as in the wild
     if (emulatorLost(text)) return;
@@ -171,7 +184,8 @@ async function play(run: Run) {
     // The world's tiles are left out (withoutWorld), the graphics driver has its own remarks, and only one page at a time may fill the screen.
     if (['error', 'warning'].includes(m.type()) && !/404|Failed to load resource|GPU stall|GL Driver|JavaScript Warning: "(WebGL|WEBGL|Request for fullscreen was denied|.*bounce tracker)/.test(text)) note(run, `${m.type()}: ${text.slice(0, 260)}`);
   };
-  page.on('console', (m) => { if (!leaving) reading.push(line(m).then((text) => { said(m, text); })); });
+  page.on('console', (m) => { if (!leaving) said(m); });
+  if (args.browser === 'firefox') await page.addInitScript(logInWords);
   await page.addInitScript(pretend);
   await page.addInitScript((text) => { if (!localStorage.getItem('f-light.profile')) localStorage.setItem('f-light.profile', text); },
     JSON.stringify({ ...defaultProfile(), updatedAt: 1, showWelcome: false, flight: run.flight }));
@@ -219,8 +233,6 @@ async function play(run: Run) {
     const at = /(?:screens|geodata|playthrough)\.ts:\d+/.exec((err as Error).stack ?? '')?.[0];
     note(run, `stuck${at ? ` at ${at}` : ''}: ${String(err).split('\n')[0]}: ${await words(page).catch(() => 'the page is gone')}`);
   } finally {
-    leaving = true; // what it logs as it closes can no longer be read, and an error of the emulator's would not be known as one
-    await Promise.all(reading);
     await page.close();
     console.log(`${[...problems.values()].some((names) => names.has(run.name)) ? 'FAIL' : 'ok  '} ${run.name.padEnd(28)} ${Math.round((Date.now() - started) / 1000)} s`);
   }

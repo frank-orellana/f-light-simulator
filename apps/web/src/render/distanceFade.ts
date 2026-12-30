@@ -15,6 +15,15 @@ import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { Scene } from '@babylonjs/core/scene';
 import { defineSoft, softEdges } from './softEdges';
 
+/**
+ * An 8 x 8 Bayer dither (bayer, in a fragment shader): 64 thresholds spread evenly over 0..1, built from the 2 x 2 one,
+ * so a fade steps in finer grains than 4 x 4's 16 (seen as dots on Low, no antialiasing).
+ */
+export const BAYER = `vec2 cell = mod(floor(gl_FragCoord.xy), 8.0);
+vec2 b0 = mod(cell, 2.0), b1 = mod(floor(cell / 2.0), 2.0), b2 = floor(cell / 4.0);
+float bayer = (16.0 * (2.0 * mod(b0.x + b0.y, 2.0) + b0.y) + 4.0 * (2.0 * mod(b1.x + b1.y, 2.0) + b1.y)
++ 2.0 * mod(b2.x + b2.y, 2.0) + b2.y) / 64.0 + 1.0 / 128.0;`;
+
 class DistanceFade extends MaterialPluginBase {
   private readonly range: [number, number, number, number];
   private readonly soft: boolean;
@@ -72,12 +81,7 @@ float fadeSoft = 1.0;
     float shown = (seen - fadeRange.x) / (fadeRange.y - fadeRange.x);
     float gone = (seen - fadeRange.z) / (fadeRange.w - fadeRange.z);
     if (shown < 1.0 || gone > 0.0) {
-      // An 8 x 8 Bayer dither: 64 thresholds spread evenly over 0..1, built from the 2 x 2 one,
-      // so a fade steps in finer grains than 4 x 4's 16 (seen as dots on Low, no antialiasing).
-      vec2 cell = mod(floor(gl_FragCoord.xy), 8.0);
-      vec2 b0 = mod(cell, 2.0), b1 = mod(floor(cell / 2.0), 2.0), b2 = floor(cell / 4.0);
-      float bayer = (16.0 * (2.0 * mod(b0.x + b0.y, 2.0) + b0.y) + 4.0 * (2.0 * mod(b1.x + b1.y, 2.0) + b1.y)
-        + 2.0 * mod(b2.x + b2.y, 2.0) + b2.y) / 64.0 + 1.0 / 128.0;
+      ${BAYER}
 #ifdef FADE_SOFT
       fadeSoft = clamp(1.0 - gone + (bayer - 0.5) * 0.25, 0.0, 1.0); // a little of the dots, between the few steps of coverage
       if (shown < bayer || fadeSoft <= 0.0) discard;

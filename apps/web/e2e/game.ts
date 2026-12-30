@@ -42,9 +42,12 @@ export async function phoneView(page: Page, view: { width: number; height: numbe
   console.log(`# Page ${width}x${height}, filling the phone's screen`);
 }
 
-/** A dev server of our own (the game's, or a tool's by its folder) on a free port: quicker than a build, and functions keep their names. */
+/**
+ * A dev server of our own (the game's, or a tool's by its folder) on a free port: quicker than a build, and functions
+ * keep their names. Vite would print the page's whole console when an agent starts it: a flood, and slow.
+ */
 export async function devServer(at = root) {
-  const server = await createServer({ root: at, logLevel: 'error', server: { port: 5300, host: '127.0.0.1', hmr: false, watch: null } });
+  const server = await createServer({ root: at, logLevel: 'error', server: { port: 5300, host: '127.0.0.1', hmr: false, watch: null, forwardConsole: false } });
   await server.listen();
   return { url: server.resolvedUrls!.local[0], close: () => server.close() };
 }
@@ -57,7 +60,7 @@ export function knownSeason(name: string) {
 
 export interface GameOptions {
   preset: string; aircraft: string; season: string; map?: string; size?: { width: number; height: number };
-  tree_set?: string;
+  tree_set?: string; tree_near?: string;
 }
 /** world: with the world's tiles from this computer's places server, for a map that is little without them. */
 type OpenOptions = GameOptions & { world?: boolean };
@@ -83,6 +86,11 @@ export async function openGame(browser: Browser, url: string, { size = { width: 
   const query = new URLSearchParams({ bench: 'manual', ...options });
   await page.goto(`${url}?${query}`);
   await Promise.race([page.waitForFunction('globalThis.__bench'), broken]);
+  // The game opens its usual map in place of one it can't find, with the asked map's scenes: wrong, and no error.
+  if (world && options.map) {
+    const maps = await page.evaluate<string[]>("fetch('places-dev/index.json?drafts').then((res) => (res.ok ? res.json() : { places: [] })).then(({ places }) => places.map((place) => place.slug))");
+    if (!maps.includes(options.map)) throw new Error(`The places server has no map ${options.map}; it has ${maps.join(', ') || 'none, or does not answer'}`);
+  }
   const names = await page.evaluate<string[]>('globalThis.__bench.names');
   /** Calls __bench[method](arg) in the page. */
   const call = <T>(method: string, arg?: unknown) =>

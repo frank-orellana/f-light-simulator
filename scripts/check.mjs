@@ -20,7 +20,7 @@ import { takeTurn } from './turn.ts';
 help(import.meta.url);
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const browser = process.argv.includes('--browser');
+const browser = process.argv.includes('--browser') && !process.argv.includes('--full');
 const part = browser && process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : undefined;
 const full = browser || process.argv.includes('--full');
 

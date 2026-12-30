@@ -1,6 +1,6 @@
 import { deliveryPlan, readSource, writeContent } from '../tools/delivery.ts';
 import { join, resolve } from 'node:path';
-import { createReadStream, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
@@ -22,19 +22,25 @@ const pageTitle = (build: BuildOf): Plugin => ({
   transformIndexHtml: (html) => html.replace(/<title>[^<]*<\/title>/, `<title>${appTitle(build)}</title>`),
 });
 
-/** Dev only: the tree set to compare the game's with (src/dev/treeSet.ts), from the shared data folder. */
-const treeSet = (): Plugin => ({
-  name: 'tree-set', apply: 'serve',
-  configureServer(server) {
+/** Dev and the benchmark only: the tree sets to compare with the game's (src/dev/treeSet.ts), from the shared data folder: /tree-set/ lists them. */
+const treeSets = (): Plugin => {
+  const folder = join(process.env.F_LIGHT_DATA || join(repoRoot, '../data'), 'trees');
+  const types: Record<string, string> = { png: 'image/png', json: 'application/json', glb: 'model/gltf-binary' };
+  const serve = (server: { middlewares: Connect.Server }) => {
     server.middlewares.use('/tree-set', (req, res) => {
-      const [, name, type] = /^\/((?:billboards|impostor|impostor-normal)\.(png)|trees\.json)(?:\?|$)/.exec(req.url ?? '') ?? [];
+      if (/^\/(?:\?|$)/.test(req.url ?? '/')) {
+        const sets = existsSync(folder) ? readdirSync(folder).filter((name) => existsSync(join(folder, name, 'trees.json'))) : [];
+        res.setHeader('Content-Type', types.json);
+        return void res.end(JSON.stringify(sets));
+      }
+      const [, set, name, type] = /^\/([\w-]+)\/((?:billboards\.|impostor\.|impostor-normal\.|trees\.|near-(?:low|medium|high|ultra)\.)(png|json|glb))(?:\?|$)/.exec(req.url ?? '') ?? [];
       if (!name) return void res.writeHead(404).end();
-      res.setHeader('Content-Type', type ? 'image/png' : 'application/json');
-      createReadStream(join(process.env.F_LIGHT_DATA || join(repoRoot, '../data'), 'trees/blender', name))
-        .on('error', () => res.writeHead(404).end()).pipe(res);
+      res.setHeader('Content-Type', types[type]);
+      createReadStream(join(folder, set, name)).on('error', () => res.writeHead(404).end()).pipe(res);
     });
-  },
-});
+  };
+  return { name: 'tree-sets', apply: 'serve', configureServer: serve, configurePreviewServer: serve };
+};
 
 /** Dev only: each page load gets the version as of then (__APP_VERSION__ reads it). */
 const devVersion = (): Plugin => ({
@@ -212,7 +218,7 @@ function builtUrls(mode: string): [string | undefined, string | undefined] {
 
 export default defineConfig(({ command, mode }) => ({
   base: './',
-  plugins: [vue(), content(mode), devVersion(), pageTitle({ serve: command === 'serve', mode, channel: appChannel }), treeSet(), missingFiles(), renderReload(), devPerf(), devStatePlugin(repoRoot), crashReports(), securityHeaders(mode, ...builtUrls(mode))],
+  plugins: [vue(), content(mode), devVersion(), pageTitle({ serve: command === 'serve', mode, channel: appChannel }), treeSets(), missingFiles(), renderReload(), devPerf(), devStatePlugin(repoRoot), crashReports(), securityHeaders(mode, ...builtUrls(mode))],
   define: {
     __OWN_TILES__: JSON.stringify(ownTiles(packedTiles)),
     __APP_VERSION__: command === 'serve' ? 'globalThis.__appVersion' : JSON.stringify(currentVersion()),

@@ -12,10 +12,10 @@ export const benchAircraft = params.get('aircraft') ?? 'tourer';
 
 export const benchStore: ProfileStore = {
   async load() {
-    const profile = defaultProfile(), season = params.get('season') as Season, steadyTrees = params.get('steady') as SteadyTrees;
+    const profile = defaultProfile(), season = params.get('season') as Season, steadyTrees = params.get('steady') as SteadyTrees, antialias = params.get('antialias');
     return {
       ...profile, updatedAt: 1, telemetry: false, showWelcome: false, soundVolume: 0,
-      graphics: { ...withPreset(profile.graphics, benchPreset, false, prefersTouch()), ...(SEASONS.includes(season) && { season }), ...(STEADY_TREES.includes(steadyTrees) && { steadyTrees }) },
+      graphics: { ...withPreset(profile.graphics, benchPreset, false, prefersTouch()), ...(SEASONS.includes(season) && { season }), ...(STEADY_TREES.includes(steadyTrees) && { steadyTrees }), ...(antialias && { antialias: antialias === 'on' }) },
       flight: { ...profile.flight, aircraft: benchAircraft, map: params.get('map') ?? 'marshfield' },
     };
   },

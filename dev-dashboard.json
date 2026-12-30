@@ -349,7 +349,7 @@
         },
         {
           "name": "--browser",
-          "description": "Only what --full adds: the web build, brand check, smoke test, screens, tools and renders. GitHub runs it beside lint, types and tests."
+          "description": "Only what --full adds: the web build, brand check, smoke test, screens, tools and renders (GitHub skips the renders). GitHub runs it beside lint, types and tests."
         },
         {
           "name": "--part",
@@ -470,6 +470,15 @@
           "name": "--season <name>",
           "description": "Season: summer, or autumn (a lower sun, longer shadows).",
           "default": "summer"
+        },
+        {
+          "name": "--tree-set <set>",
+          "description": "Another set of trees than the game's (made by tree-set), also with --on. Not checked against the baseline.",
+          "example": "--tree-set library-models"
+        },
+        {
+          "name": "--tree-near <count>",
+          "description": "With --tree-set: how many of its nearest trees are models, 0 for pictures only."
         },
         {
           "name": "--throttle <n>",
@@ -964,6 +973,17 @@
       "details": "Requires Blender installed and on PATH.",
       "category": "assets",
       "runnable": true
+    },
+    "tree-set": {
+      "summary": "Makes a set of the game's trees from models of the library or .glb files, and says what each tree costs (docs/TREES.md, Tree sets).",
+      "details": "Writes to ../data/trees/<set>; see it with ?tree_set=<set>. No Blender needed.",
+      "category": "assets",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "<set ...>", "description": "Files of apps/tools/asset-pipeline/tree-sets, without .json.", "example": "game-models" }
+      ],
+      "examples": ["game-models", "game-models library-models"]
     },
     "ground": {
       "summary": "Draws the ground's close-up detail picture: grass, dirt and paving (public/ground/detail.png).",
