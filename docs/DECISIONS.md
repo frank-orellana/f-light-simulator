@@ -381,12 +381,14 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   Full screen button leaves without pausing (`ui/fullscreen.ts`, `onFullscreenLeft`).
 
 - **The OSD on the video of RC aircraft** (Frank asked what airplanes and helicopters show, 2026-12-26). The camera's picture comes
-  with what the flight controller draws on it, so the radio's screen shows it for every RC aircraft, and so do the FPV views of drones and RC helicopters.
+  with what the flight controller draws on it, so the radio's screen shows it for every RC aircraft, and so do the FPV view of drones and the Onboard view of RC airplanes and helicopters.
   Each as its usual firmware has it, all of one family and look: drones [Betaflight](https://github.com/betaflight/betaflight) (it lists
   wings too, but most airplanes fly iNav or ArduPilot); airplanes [iNav](https://github.com/iNavFlight/inav/blob/master/src/main/io/osd.c) or
   [ArduPilot](https://ardupilot.org/plane/docs/common-osd-overview.html), with height, speed and the way home from the GPS; helicopters
   [Rotorflight](https://github.com/rotorflight/rotorflight-firmware), built on Betaflight 4.3, with the rotor's speed. An RC airplane's cockpit view is
   a pilot's seat, not video: no OSD there.
+- **The Onboard view is back, for RC airplanes and helicopters only, with that OSD over the whole screen** (Frank, 2026-12-29). Drones have FPV and real
+  aircraft their cockpit, so neither has it, and it is not offered in a headset (motion sickness, like Chase).
 
 - **The Ground view's radio on a screen is small, leans back, and is the player's to place** (Frank, 2026-12-29: it took too much of a phone's screen).
   In flight one finger or the mouse moves it, two fingers or the wheel size it (50 to 300 %), and a double tap or click puts it back. Place and size

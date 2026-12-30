@@ -195,7 +195,7 @@ before building further.
               unless set up with one; setting a controller up without leaving VR.
       - [P] Headset cameras for Ground and Cockpit: the headset rides a seat per view (the
         pilot's spot, or the eye on the aircraft); Reset view recentres. Untried on a headset.
-      - [P] No Chase view (motion sickness): left out of the views in VR; a crash from on board
+      - [P] No Chase or Onboard view (motion sickness): left out of the views in VR; a crash from on board
         is watched from the ground. Untried on a headset.
       - [ ] Capture controls in the 3D scene: naming and choosing actions inside VR (the
         manager's VR check already shows the remotes' raw channels and expected names; saving
