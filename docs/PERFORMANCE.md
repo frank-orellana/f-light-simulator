@@ -684,6 +684,11 @@ None of the four has `KHR_parallel_shader_compile` or the timer: the shader stop
 frame, 48-67 ms on the S21, 16 on the kPad, under 8 on the Quest, among longer ones of the loading itself; their pieces stay at 256 px.
 `loaded` in the benchmark's results waits for the packing (Quest 16 -> 19 s, Pavilion 15 -> 21); the player does not.
 
+- **A packed photo ends at 8 px, and its sides are powers of two** (`packedLevels`; one whose copies would end above 64 px stays unpacked). Mesa
+  25.2.8's driver for Intel's 8th generation (the Satellite's HD 5500) crashes, and the WebGL context is lost, when a compressed copy that does not
+  begin at a multiple of 4 blocks in the texture's memory is uploaded from a buffer: of a 4096 px photo that of 4 px, of a 4112 px one that of 1028.
+  From the page's memory it takes them all, but reading the blocks back there costs the RTX 2060 up to 36 ms in one frame. Keep to this
+  wherever `compressedTexSubImage2D` reads from a `PIXEL_UNPACK_BUFFER`.
 - **Why not KTX2 files:** Logan's `near.jpg` is 1.6 MB; as KTX2 about 19 MB in UASTC, 14 with rate-distortion optimisation, 3.5 in ETC1S,
   which keeps less detail (reckoned from a 1024 px square of it, `ktx2-encoder` 0.6.0). It also needs a transcoder on the device.
 - **What it is for:** opaque pictures that are loaded once and stay. Not cut-outs (it drops the alpha) or normal maps, and not the world's tiles,
