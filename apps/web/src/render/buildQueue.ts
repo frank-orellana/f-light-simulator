@@ -8,8 +8,11 @@ import type { TerrainChunk } from '@f-light/core/terrain';
  * More the more jobs wait, up to MOST: with the least alone a slow device never caught up, and flew over bare ground.
  */
 const LEAST = 2, MOST = 8, A_JOB = 0.2;
-/** The same while a loading screen covers the view: no smooth frame is owed, only one now and then for its shaders. */
-const COVERED = 100;
+/**
+ * The same while the view is not seen. Under a loading screen no smooth frame is owed, only one now and then for its
+ * shaders; under the menu, whose aircraft stands still meanwhile (turning.ts), the menu must still answer at once.
+ */
+const UNSEEN = { loading: 100, menu: 16 };
 /**
  * ms of a frame left free, for what comes between two of them and the last step begun; and what one builds even with less left.
  * A headset's picture is not done with the script: the page waits for the graphics process to have drawn it too, hands
@@ -67,11 +70,11 @@ export function createBuildQueue() {
     addQuick(key: object, job: Job) { add(quick, key, job); },
     /** After all of those, and halted while there are any: what only makes the scene lighter to draw. */
     addLast(key: object, job: Job) { add(last, key, job); },
-    /** Each frame. covered: a loading screen is over the view; room: ms left of the frame (createFrameRoom), none given where it is late anyway; on: what shows it. */
-    run(covered = false, room = MOST, on: keyof typeof BEHIND = 'screen') {
+    /** Each frame. under: what is over the view; room: ms left of the frame (createFrameRoom), none given where it is late anyway; on: what shows it. */
+    run(under?: keyof typeof UNSEEN, room = MOST, on: keyof typeof BEHIND = 'screen') {
       if (!quick.size && !jobs.size && !ground.size && !last.size && !begun && !begunLast) return;
       const wait = quick.size + jobs.size + ground.size, behind = on === 'headset' || wait > MANY ? BEHIND[on] * Math.min(1, wait / MANY) : 0, most = Math.min(MOST, Math.max(room, behind));
-      const until = performance.now() + (covered ? COVERED : Math.min(most, LEAST + A_JOB * wait));
+      const until = performance.now() + (under ? UNSEEN[under] : Math.min(most, LEAST + A_JOB * wait));
       do {
         const now: Begun | undefined = begun ?? (quick.size || jobs.size || ground.size ? undefined : begunLast);
         if (now) {
