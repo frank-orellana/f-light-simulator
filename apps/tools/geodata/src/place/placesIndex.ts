@@ -13,16 +13,20 @@ export const indexEntry = (m: PlaceManifest, folder: string, size: number): Plac
   bundleIn: m.bundleIn,
 });
 
-/** Rewrites placesDir/index.json from the place.json files in its folders; returns the count. */
+/** Rewrites placesDir/index.json from the place.json files in its folders; returns the count. The pictures it names
+ * (previews.ts: the app's own index does, that of the builds does not) stay named. */
 export function writePlacesIndex(placesDir: string): number {
+  const file = join(placesDir, 'index.json');
+  const old = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as PlaceIndex).places : [];
   const index: PlaceIndex = { schema: INDEX_SCHEMA, generated: new Date().toISOString(), places: [] };
   for (const d of readdirSync(placesDir, { withFileTypes: true })) {
     const path = join(placesDir, d.name, 'place.json');
     if (!d.isDirectory() || !existsSync(path)) continue;
     const m = JSON.parse(readFileSync(path, 'utf8')) as PlaceManifest;
-    index.places.push(indexEntry(m, d.name, statSync(path).size));
+    const preview = old.find((p) => p.slug === m.slug)?.preview;
+    index.places.push({ ...indexEntry(m, d.name, statSync(path).size), ...(preview && { preview }) });
   }
   index.places.sort((a, b) => (a.id < b.id ? -1 : 1));
-  writeFileSync(join(placesDir, 'index.json'), JSON.stringify(index, null, 2) + '\n');
+  writeFileSync(file, JSON.stringify(index, null, 2) + '\n');
   return index.places.length;
 }
