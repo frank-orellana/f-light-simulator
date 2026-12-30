@@ -35,7 +35,7 @@ Known issues, to deal with later:
                     same way. Then the ground, a block at a time, and the houses, a tile at a time (`Houses` is per tile already).
                   - What to keep: solid meshes are drawn in the order they came into the scene (PERFORMANCE.md, Loading, 4), so the order must stay the same; the
                     loading screen must wait for the pieces (`sceneryWaits`); a map left halfway must take its pieces with it.
-            - [ ] Smaller tree pictures: `billboards.png` is 2.7 MB; KTX2, below.
+            - [ ] Smaller tree pictures: `billboards.png` is 1.7 MB; KTX2, below.
       - [ ] The woods on Medium and High, slow on nearly every device (HP Pavilion 30 fps, S21 Ultra
         on High 10-15; Quest 3 flat 90 and 76 on 2026-12-23): on Medium, mostly the near trees' leaf
         clusters. The most important one for VR.

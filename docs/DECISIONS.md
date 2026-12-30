@@ -337,6 +337,12 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
     `?tree_set=blender` trial, or a number in the code that fits one tree.
   - A tree is used to try such work, never as its goal: try it on two that differ much, such as a maple and a pine.
   - How the trees in the model library look is Frank's own work in the model editor.
+- **The game draws the tree set `game-models`** (Frank, 2026-12-30: "start using the new trees"). Decided with it:
+  - Its files are `apps/web/public/trees`, in git; `../data/trees/game-models` is where they are made.
+  - The old trees are out of the app. `?tree_set=old-trees` draws them as they were, by their own rules, to compare;
+    before the switch that name drew their pictures with only the nearest few near, a mix nobody played with.
+  - Their drawing code stays until Frank, with the measurements, says it can go.
+  - `pnpm trees` writes only to `../data/trees/old-trees`: it can no longer replace the game's trees or what is solid.
 - **Target device: the kPad** (Frank, 2026-12-26): 60 fps on Low, 40 to 60 on Medium. The Blackview BV4900 Pro
   is no longer the Low target. Both stay for stress tests and debugging, on High or Ultra too where it helps.
   Follow ARCHITECTURE.md "Performance"; anything that trades looks for speed joins the graphics presets.

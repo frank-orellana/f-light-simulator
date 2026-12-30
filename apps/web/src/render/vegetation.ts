@@ -1,10 +1,7 @@
-// The game's trees (docs/TREES.md), five kinds made by apps/tools/asset-pipeline/models/trees.py, each drawn in
-// up to three levels by distance:
-// - near (Medium and High scenery): the modelled trunk and limbs with photo bark, and leaf
-//   clusters, small pictures of sprigs that always face the camera, lit through from behind
-//   by the sun; on High also a core, the leaves alone on crossed billboards a little smaller
-//   than the tree, so the crown is not see-through;
-// - then crossed billboards: 6 quads (Low: 3) through the trunk, each showing the tree from its side;
+// The game's trees (docs/TREES.md), of the kinds in trees.json, made by apps/tools/asset-pipeline/models/treeSet.ts,
+// each drawn in one of three levels:
+// - the nearest few, by count: models (nearestTrees.ts);
+// - then crossed billboards: 3 quads through the trunk, each showing the tree from its side, and a roof;
 // - far, an impostor: one quad facing the camera that shows the tree as it looks from that
 //   direction (hemi-octahedral views, from straight down to level).
 // Past the trees' reach, nothing (the aerial photo shows the woods). Each level fades into
@@ -46,7 +43,7 @@ import { treeLook, treeRandom, treeShape, type TreeKind, type TreeSpecies } from
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { coverByAlpha, defineSoft, softEdges } from './softEdges';
-import { treeDissolve, GAME_TREES, OLD_TREES, treeFolder, treeMargin, treeReach, treeSet, treesNear } from '../dev/treeSet';
+import { treeDissolve, OLD_TREES, treeFolder, treeMargin, treeReach, treeSet, treesNear } from '../dev/treeSet';
 import { nearestTrees, type DrawnTree, type NearestTrees } from './nearestTrees';
 import { closeUp, tiled, type CloseUp } from './tiles';
 import { inSlices } from './slices';
@@ -56,10 +53,10 @@ type Kind = TreeKind;
 type Crop = [number, number, number, number];
 /** Cut off each corner of a crop, along both its sides: x0 y0, x1 y0, x1 y1, x0 y1. */
 type Cuts = [number, number, number, number];
-  /** In the order of the pictures, as many as the set has. */
 
 /** What a set says of its trees (trees.json), for a tree 1 m tall in the game's axes. */
 interface TreesInfo {
+  /** In the order of the pictures, as many as the set has. */
   kinds: Kind[];
   /** Views per billboard picture, every 180 / sides degrees. */
   sides: number;
@@ -178,10 +175,16 @@ export interface TreeImpostors {
   impostorNormal: Texture;
 }
 
+async function treesInfo(folder: string): Promise<TreesInfo> {
+  const file = `${folder}/trees.json`, answer = await fetch(file);
+  if (!answer.ok) throw new Error(`no trees: ${file} is missing (docs/TREES.md, "Tree sets")`);
+  return answer.json() as Promise<TreesInfo>;
+}
+
 /** Loads only the impostor atlas and metadata for distant world trees (owned by the caller). */
 export async function loadTreeImpostors(scene: Scene): Promise<TreeImpostors> {
   const folder = treeFolder();
-  const info = await fetch(`${folder}/trees.json`).then((r) => r.json() as Promise<TreesInfo>);
+  const info = await treesInfo(folder);
   const picture = (file: string) => {
     const t = new Texture(`${folder}/${file}`, scene);
     t.hasAlpha = true;
@@ -248,10 +251,10 @@ function treeGeometry(info: TreesInfo, container: AssetContainer) {
 
 /** Load only the levels the planter draws. The tree viewer uses all levels. */
 export async function loadTrees(scene: Scene, scenery: SceneryDetail = 'high'): Promise<Trees> {
-  const { near: end, core, nearest } = levelsOf(scenery), folder = treeFolder(), near = end || (treeSet() === OLD_TREES && nearest);
+  const { near, core, nearest } = levelsOf(scenery), folder = treeFolder();
   const [info, container] = await Promise.all([
-    fetch(`${folder}/trees.json`).then((r) => r.json() as Promise<TreesInfo>),
-    near ? LoadAssetContainerAsync('trees/trees.glb', scene) : undefined,
+    treesInfo(folder),
+    near ? LoadAssetContainerAsync(`${folder}/trees.glb`, scene) : undefined,
   ]);
   const models = info.near && nearest ? await nearModels(info.kinds, info.kinds.map((kind) => levelFor(scenery, info.near![kind])), folder, scene) : undefined;
   const picture = (file: string) => {
@@ -263,9 +266,9 @@ export async function loadTrees(scene: Scene, scenery: SceneryDetail = 'high'): 
   const geometry = container ? treeGeometry(info, container) : { trunks: [], clusters: [], heights: [], corners: [] };
   let textures: Trees['near'];
   if (near) {
-    const sprigs = new Texture('trees/sprigs.png', scene, false, false); // v as glTF has it
+    const sprigs = new Texture(`${folder}/sprigs.png`, scene, false, false); // v as glTF has it
     sprigs.hasAlpha = true;
-    textures = { sprigs, bark: new Texture('trees/bark.jpg', scene), barkNormal: new Texture('trees/bark-normal.jpg', scene) };
+    textures = { sprigs, bark: new Texture(`${folder}/bark.jpg`, scene), barkNormal: new Texture(`${folder}/bark-normal.jpg`, scene) };
   }
   return {
     info, ...geometry, near: textures, models,
@@ -690,7 +693,7 @@ class TreeLook extends MaterialPluginBase {
     if (this.look.leaves === 'none') defines.ALPHATEST = false; // solid, even where it is drawn among what is cut out (nearestTrees.ts)
     defines.SPECULARTERM = false; // bark does not shine
     defines.TREE_COVER = this.look.leaves === 'cover';
-    defines.TREE_SET = !!this.trees.info.near; // pictures and light as treeSet.ts makes them; the game's own have neither
+    defines.TREE_SET = !!this.trees.info.near; // pictures and light as the asset pipeline's treeSet.ts makes them; the old trees have neither
     defines.TREE_IMPOSTOR = this.impostor;
     defines.TREE_FACING = !!this.look.facing;
     defines.TREE_THROUGH = !!this.look.through;
@@ -805,14 +808,14 @@ const LEVELS: Record<SceneryDetail, { near: number; billboards: number; quads: n
   high: { near: 150, billboards: 600, quads: 6, core: true, fine: true },
   ultra: { near: 300, billboards: 1200, quads: 6, core: true, fine: true },
 };
-/** How many of the nearest trees are models, in a set that has them (nearestTrees.ts). */
+/** How many of the nearest trees are models (nearestTrees.ts). */
 const NEAREST: Record<SceneryDetail, number> = { low: 32, medium: 64, high: 256, ultra: 256 };
-/** Where the billboards end in such a set, m: sooner on Medium and High, where impostors cost less and look the same (docs/PERFORMANCE.md, "Impostors sooner"). */
+/** Where the billboards end then, m: sooner on Medium and High, where impostors cost less and look the same (docs/PERFORMANCE.md, "Impostors sooner"). */
 const NEAREST_BILLBOARDS: Record<SceneryDetail, number> = { low: 200, medium: 300, high: 400, ultra: 1200 };
 /** Past this from the camera or the aircraft no tree is a model, m; nor where the billboards give way to impostors, which it does not hide. */
 const NEAREST_REACH = 500;
-/** A set to compare (dev/treeSet.ts) has models for the nearest few only, and a roof, with which 3 billboards look like 6. */
-const levelsOf = (scenery: SceneryDetail) => ({ ...LEVELS[scenery], nearest: 0, ...(treeSet() !== GAME_TREES && { near: 0, quads: 3, core: false, nearest: treesNear() ?? NEAREST[scenery], billboards: NEAREST_BILLBOARDS[scenery] }) });
+/** Models for the nearest few only, and a roof, with which 3 billboards look like 6. The old trees, only to compare (dev/treeSet.ts), have LEVELS as it is. */
+const levelsOf = (scenery: SceneryDetail) => ({ ...LEVELS[scenery], nearest: 0, ...(treeSet() !== OLD_TREES && { near: 0, quads: 3, core: false, nearest: treesNear() ?? NEAREST[scenery], billboards: NEAREST_BILLBOARDS[scenery] }) });
 const BAND = 0.15;
 /** Tile sides per level, m: small near, where a tile's trees cost the most. */
 const SIDES = [125, 250, 500];
@@ -1107,7 +1110,7 @@ function planter(
   if (end0) for (const m of materials(nearMeshes)) fadeWithDistance(m, end0 * (1 - BAND), end0, -2, -1, false, treeDissolve());
   fadeWithDistance(meshes.merged.material!, end1 * (1 - BAND), end1, ...end0 ? [end0 * (1 - BAND), end0] as const : [-2, -1] as const, false, treeDissolve());
   fadeWithDistance(meshes.impostor.material!, reach * (1 - BAND), reach, end1 * (1 - BAND), end1, true, treeDissolve());
-  const nearModel = trees.models ? modelMeshes(scene, trees, trees.models, fine) : !end0 && count && trees.near ? meshes.trunks.map((t, k) => [t, meshes.clusters[k]]) : undefined;
+  const nearModel = trees.models && modelMeshes(scene, trees, trees.models, fine);
   const nearest = nearModel && nearestTrees(nearModel, count, meshes.merged.material!, all, treeAt, Math.min(treeReach() ?? NEAREST_REACH, end1 * (1 - BAND)), treeMargin());
   // Per level, per kind: the meshes of its trees.
   const close = end0 ? closeUp(meshes.trunks.map((t, k) => [t, meshes.clusters[k], ...core ? [meshes.cores[k]] : []]), end0, SIDES[0], 'tint') : undefined;
@@ -1225,7 +1228,7 @@ export async function plantTrees(
   scene: Scene, trees: readonly (Tree & { seed?: number })[], map: FieldMap, share: number, reach: number, scenery: SceneryDetail, models: Trees,
   stopped: () => boolean,
 ) {
-  const turn = new Quaternion(), size = new Vector3(), centre = new Vector3();
+  const turn = new Quaternion(), size = new Vector3(), centre = new Vector3(), { kinds } = models.info;
   function treeAt(i: number) {
     const t = trees[i], look = treeLook(i, t), r = (k: number) => treeRandom(look, k), ground = heightAt(map, t.x, t.z);
     const { species, kind, yaw, pitch, roll, size: [wide, tall, deep] } = treeShape(i, t), leaves = LEAVES[species];

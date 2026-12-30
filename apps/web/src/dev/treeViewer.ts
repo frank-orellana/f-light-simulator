@@ -1,5 +1,5 @@
-// Developers' tree viewer (pnpm dev, then /trees.html): every kind of tree in its levels of
-// detail, a row each: near (trunk, leaf clusters and core), billboards and the impostor, each a
+// Developers' viewer of the trees the game had before its set (pnpm dev, then /trees.html; the game's own: "Trees" in
+// the 3D preview): every kind in its levels of detail, a row each: near (trunk, leaf clusters and core), billboards and the impostor, each a
 // tree 15 m tall, lit and shadowed as in the game, with an orbit camera. To tune the models
 // made by apps/tools/asset-pipeline/models/trees.py (docs/TREES.md).
 // Not for players: its text is not translated, and it is not in the build.
@@ -20,9 +20,12 @@ import { treeSolids } from '@f-light/core/trees';
 import { receiveShade } from '../render/sceneryShade';
 import { createSun } from '../render/sun';
 import { loadTrees, treeMeshes } from '../render/vegetation';
+import { OLD_TREES } from './treeSet';
 
 registerBuiltInLoaders();
 const params = new URLSearchParams(location.search);
+params.set('tree_set', OLD_TREES); // before anything asks treeSet()
+history.replaceState(null, '', `?${params}`);
 const number = (name: string, fallback: number) => Number(params.get(name) ?? fallback);
 const autumn = params.get('season') === 'autumn';
 const HEIGHT = 15, SPACING = 22;
@@ -51,7 +54,10 @@ const label = document.createElement('div');
 label.style.cssText = 'position:fixed;left:8px;top:8px;font:13px monospace;color:#fff;background:#0008;padding:4px 8px;';
 document.body.appendChild(label);
 
-const trees = await loadTrees(scene);
+const trees = await loadTrees(scene).catch((e: unknown) => {
+  label.textContent = String(e);
+  throw e;
+});
 const meshes = treeMeshes(scene, trees);
 // An oak's summer green, or a russet autumn, as field.ts tints them; the kind in w.
 const tint = autumn ? [0.46, 0.27, 0.1] : [0.24, 0.36, 0.13];

@@ -25,7 +25,7 @@ const pageTitle = (build: BuildOf): Plugin => ({
 /** Dev and the benchmark only: the tree sets to compare with the game's (src/dev/treeSet.ts), from the shared data folder: /tree-set/ lists them. */
 const treeSets = (): Plugin => {
   const folder = join(process.env.F_LIGHT_DATA || join(repoRoot, '../data'), 'trees');
-  const types: Record<string, string> = { png: 'image/png', json: 'application/json', glb: 'model/gltf-binary' };
+  const types: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', json: 'application/json', glb: 'model/gltf-binary' };
   const serve = (server: { middlewares: Connect.Server }) => {
     server.middlewares.use('/tree-set', (req, res) => {
       if (/^\/(?:\?|$)/.test(req.url ?? '/')) {
@@ -33,7 +33,7 @@ const treeSets = (): Plugin => {
         res.setHeader('Content-Type', types.json);
         return void res.end(JSON.stringify(sets));
       }
-      const [, set, name, type] = /^\/([\w-]+)\/((?:billboards\.|impostor\.|impostor-normal\.|trees\.|near-(?:low|medium|high|ultra)\.)(png|json|glb))(?:\?|$)/.exec(req.url ?? '') ?? [];
+      const [, set, name, type] = /^\/([\w-]+)\/([\w-]+\.(png|jpg|json|glb))(?:\?|$)/.exec(req.url ?? '') ?? [];
       if (!name) return void res.writeHead(404).end();
       res.setHeader('Content-Type', types[type]);
       createReadStream(join(folder, set, name)).on('error', () => res.writeHead(404).end()).pipe(res);

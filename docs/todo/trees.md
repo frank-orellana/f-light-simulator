@@ -14,7 +14,7 @@ too, may change or be gone tomorrow. All other tree work is stopped ([DECISIONS.
       - **Photographed from high, not low:** a picture costs the same to draw either way. Low keeps the crown's outline,
         so the change from one to the other should show little.
       - **One image file a tree, several views in it,** with the crown from above and a normal map for the sun, as today's
-        have (`apps/web/public/trees`), so that most of the code that draws them can stay.
+        have, so that most of the code that draws them can stay.
 
       - **For any tree in the model library:** nothing in it knows a tree by name, and swapping or changing a tree is one
         command. The maple is only the first to try it with; a pine, which differs most, is the second.
@@ -46,7 +46,8 @@ too, may change or be gone tomorrow. All other tree work is stopped ([DECISIONS.
             larger than JPEG (PERFORMANCE.md, Ground photos). Look again if they pass some 50 MB, or for the tree sets' far pictures.
       - [ ] Share one broadleaf leaf atlas across forest species so instanced tiles batch into minimal draw calls: the two Blender oaks
             still have `oakSpray.png`, the others `leafClumps.png`. (One needle atlas and one 256×256 bark: done.)
-- [ ] **IMPORTANT: remove all code of the old trees** (Frank, 2026-12-29). If the model editor's trees work out in the
+- [ ] **IMPORTANT: remove all code of the old trees** (Frank, 2026-12-29). The game draws the new ones since 2026-12-30; the
+      old are drawn only by `?tree_set=old-trees` (TREES.md, "The old trees"). If the model editor's trees work out in the
       game, they are its only trees: `tube`s and `foliage` in `packages/core/src/data/models` (TREES.md, "In the model
       library"). Until then build nothing new on what is listed here. In this order:
       - [ ] First, the item above, whole: measured on the devices against today's trees, and Frank says yes to the change.
@@ -56,7 +57,7 @@ too, may change or be gone tomorrow. All other tree work is stopped ([DECISIONS.
       - [ ] And how they are drawn: the old kinds, near models and leaf clusters in `render/vegetation.ts`,
         which of them the streamed forests get (`render/worldTreeLook.ts`; `treeTile.ts`, which plants, knows no tree and stays), the
         `tree_set` switch (`dev/treeSet.ts`, `PoiPreviewHud.vue`, `e2e/game.ts`), `trees.html` with
-        `dev/treeViewer.ts`, `apps/web/public/trees/`, `core/src/data/trees.json`, and `GAME_KINDS` in the track
+        `dev/treeViewer.ts`, `../data/trees/old-trees`, what is solid of them in `core/src/data/trees.json`, and `GAME_KINDS` in the track
         builder's `forestTrees.ts`.
       - [ ] Keep what is not about how a tree looks: where trees stand (`trees.bin`, `core/src/worldTrees.ts`,
         geodata), and tiles, batches, fading and shadows.
