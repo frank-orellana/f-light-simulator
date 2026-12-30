@@ -56,6 +56,8 @@ export async function runOnUsb(run: UsbRun, say: (text: string) => void): Promis
     await page.waitForTimeout(1000); // it asks if the map is there
     const start = page.locator('button').last();
     if (!await start.count()) return [await page.locator('body').innerText()];
+    // On a phone on its side the card is taller than the screen, and in older builds (--against) it does not scroll.
+    await start.evaluate((el) => { el.parentElement!.style.justifyContent = 'flex-end'; });
     await start.click();
     say('measuring');
     await page.waitForFunction(() => !document.querySelector('button'), undefined, { timeout: LONGEST_MS, polling: 2000 });

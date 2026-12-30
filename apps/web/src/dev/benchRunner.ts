@@ -174,7 +174,7 @@ export function startRunner() {
   const unfinished = last && last.version === __APP_VERSION__ && last.done.length > 0 && Date.now() - last.at < RESUME_MS && runs.some((run) => !last.done.includes(idOf(run)));
 
   document.body.style.cssText = 'margin:0;background:#10161d;color:#fff;font:18px/1.5 sans-serif';
-  const card = element('div', 'position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;gap:16px;justify-content:center;max-width:32em;margin:auto;padding:24px');
+  const card = element('div', 'position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;gap:16px;justify-content:safe center;overflow:auto;max-width:32em;margin:auto;padding:24px');
   const about = element('p', 'margin:0', t.bench.about);
   const names = [...new Set(runs.map((run) => run.preset))].map((preset) => t.graphics.presets[preset as keyof typeof t.graphics.presets]);
   const which = element('p', 'margin:0;font-weight:bold', t.bench.presets(names.join(', ')));
