@@ -4,7 +4,7 @@ import {
   OSD_SCALE, PLACED_OSD_ITEMS, osdItemFor, osdLayoutOf, osdOpacity, osdScale,
   type Orientation, type OsdItem, type OsdPlacement, type OsdSettings, type PlacedOsdItem,
 } from '@f-light/core/settings';
-import { AIRCRAFT_CATEGORIES, findAircraft, type AircraftCategory } from '@f-light/core/aircraft';
+import { AIRCRAFT_CATEGORIES, findAircraft, viewsOf, type AircraftCategory } from '@f-light/core/aircraft';
 import { t } from '../../i18n';
 import Dropdown from '../Dropdown.vue';
 import { status } from '../live';
@@ -87,10 +87,11 @@ const extra = (item: PlacedOsdItem) => (item === 'race' ? { snapshot: props.race
   : item === 'radioScreen' ? { aircraft: props.aircraft, units: props.osd.units, stickMode: props.stickMode, place: radioPlace(), onPlace: (to?: OsdPlacement) => emit('move', orientation.value, item, to) } : {});
 /** Elements that belong to some views only; shown in every view while editing, to place them. */
 // In the ground view the pilot stands at the start: no arrow needed.
-const ONLY_IN: Partial<Record<OsdItem, View[]>> = { radioScreen: ['ground'], homeArrow: ['cockpit', 'chase'] };
-/** The OSD is in the video: a helicopter's in its FPV view alone, a drone's in every view but the ground, where the radio's screen has it. */
-const inVideo = () => !!spec.value?.flight?.look.cockpit.fpv && (props.editing || props.view === 'cockpit'
-  || (category.value === 'drone' && (props.view === 'chase' || !on('radioScreen'))));
+const ONLY_IN: Partial<Record<OsdItem, View[]>> = { radioScreen: ['ground'], homeArrow: ['cockpit', 'onboard', 'chase'] };
+/** The OSD is in the video: an RC airplane's or helicopter's in its onboard view (and the helicopter's FPV), a drone's in every view but the ground, where the radio's screen has it. */
+const inVideo = () => props.view === 'onboard' || (props.editing && !!spec.value && viewsOf(spec.value).includes('onboard'))
+  || (!!spec.value?.flight?.look.cockpit.fpv && (props.editing || props.view === 'cockpit'
+  || (category.value === 'drone' && (props.view === 'chase' || !on('radioScreen')))));
 const IN_LESSONS_HIDDEN: OsdItem[] = ['flightData', 'attitude'];
 const on = (item: OsdItem) => props.osd.show[item];
 const shown = (item: OsdItem) => on(item) && osdItemFor(item, category.value) && (item !== 'droneOsd' || inVideo()) && (props.editing

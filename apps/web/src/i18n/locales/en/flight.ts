@@ -93,7 +93,7 @@ export const flight = {
     choose: 'Point with a remote or push either stick up or down to pick, the trigger or the stick right to choose.',
   },
   // fpv: a drone's cockpit view, through its camera.
-  views: { ground: 'Ground', cockpit: 'Cockpit', chase: 'Chase', fpv: 'FPV' },
+  views: { ground: 'Ground', cockpit: 'Cockpit', onboard: 'Onboard', chase: 'Chase', fpv: 'FPV' },
   zoomHint: (view: string, angle: string, change: string) => `${view} field of view: ${angle} (${change})`,
   checklist: {
     title: 'Checklist',

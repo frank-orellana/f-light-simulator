@@ -69,7 +69,7 @@ export const settings = {
       controls: 'Airplane controls', droneOsd: 'FPV OSD',
     },
     attitudeNote: 'Airplanes and helicopters. Drones have their own horizon in the FPV OSD.',
-    droneOsdNote: 'Drones and RC helicopters, over the picture of their FPV camera: name, horizon, crosshair, battery, flight mode, fly timer and warnings, as Betaflight and Rotorflight show them.',
+    droneOsdNote: 'RC aircraft, over the picture of a drone\'s or helicopter\'s FPV camera and of an airplane\'s or helicopter\'s onboard camera: name, horizon, crosshair, battery, flight mode, fly timer and warnings, as Betaflight and Rotorflight show them.',
     // As Betaflight shows them, in English capitals in every language.
     // In VR: as EdgeTX names its sensors, the same in every language.
     telemetry: { volts: 'Bat', current: 'Curr', alt: 'Alt', speed: 'GSpd' },
@@ -429,7 +429,7 @@ export const settings = {
   cameraTilt: 'Camera angle',
   cameraFov: 'Camera field of view',
   cameraFovNote: 'The FPV camera\'s lens, top to bottom. Wider shows more around you and makes speed feel faster; narrower looks closer. Settings > Graphics still adds its Cockpit change on top.',
-  onboardTiltNote: 'How far the camera between the wings tilts up, for the picture on the radio\'s screen. Below 0 it looks down and shows more of the aircraft; above, more of the sky.',
+  onboardTiltNote: 'How far the onboard camera, between the wings, tilts up, for the Onboard view and the picture on the radio\'s screen. Below 0 it looks down and shows more of the aircraft; above, more of the sky.',
   cameraTiltNote: 'How far the FPV camera tilts up. Lower shows the front props or ducts and suits slow flying; higher suits flying fast.',
   degrees: (n: number) => `${n}°`,
   setupRates: 'Rates',

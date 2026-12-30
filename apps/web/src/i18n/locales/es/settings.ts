@@ -69,7 +69,7 @@ export const settings: typeof enSettings = {
       controls: 'Mandos del avión', droneOsd: 'OSD de FPV',
     },
     attitudeNote: 'Aviones y helicópteros. Los drones tienen su propio horizonte en el OSD de FPV.',
-    droneOsdNote: 'Drones y helicópteros RC, sobre la imagen de su cámara FPV: nombre, horizonte, mira, batería, modo de vuelo, cronómetro de vuelo y avisos, como los muestran Betaflight y Rotorflight.',
+    droneOsdNote: 'Aeronaves RC, sobre la imagen de la cámara FPV de un dron o helicóptero y de la cámara a bordo de un avión o helicóptero: nombre, horizonte, mira, batería, modo de vuelo, cronómetro de vuelo y avisos, como los muestran Betaflight y Rotorflight.',
     // Como los muestra Betaflight: en inglés y mayúsculas.
     // En RV: como EdgeTX nombra sus sensores, igual en todos los idiomas.
     telemetry: { volts: 'Bat', current: 'Curr', alt: 'Alt', speed: 'GSpd' },
@@ -426,7 +426,7 @@ export const settings: typeof enSettings = {
   cameraTilt: 'Ángulo de cámara',
   cameraFov: 'Campo de visión de la cámara',
   cameraFovNote: 'La lente de la cámara FPV, de arriba abajo. Más amplia muestra más alrededor y la velocidad se siente mayor; más estrecha se ve más de cerca. El cambio de Cabina en Ajustes > Gráficos se suma encima.',
-  onboardTiltNote: 'Cuánto se inclina hacia arriba la cámara que va entre las alas, para la imagen de la pantalla de la emisora. Por debajo de 0 mira hacia abajo y muestra más del avión; por encima, más cielo.',
+  onboardTiltNote: 'Cuánto se inclina hacia arriba la cámara a bordo, que va entre las alas, para la vista A bordo y la imagen de la pantalla de la emisora. Por debajo de 0 mira hacia abajo y muestra más del avión; por encima, más cielo.',
   cameraTiltNote: 'Cuánto se inclina hacia arriba la cámara FPV. Menos muestra las hélices o ductos delanteros y va bien para volar lento; más va bien para volar rápido.',
   degrees: (n: number) => `${n}°`,
   setupRates: 'Tasas',

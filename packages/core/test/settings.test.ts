@@ -14,7 +14,7 @@ test('profiles saved before graphics and OSD settings get the defaults', () => {
 
 test('valid settings are kept', () => {
   const graphics = {
-    renderScale: 0.5, antialias: false, fpsLimit: 30, fov: { ground: 0, cockpit: -5, chase: 10 },
+    renderScale: 0.5, antialias: false, fpsLimit: 30, fov: { ground: 0, cockpit: -5, onboard: 5, chase: 10 },
     radioVideo: 'high', scenery: 'low', shadows: 'all', steadyTrees: 'always', season: 'autumn', goggles: 'stereo', autoPreset: false,
   };
   const osd = {
@@ -34,7 +34,7 @@ test('valid settings are kept', () => {
 
 test('invalid or partial settings fall back field by field', () => {
   const g = normalizeGraphics({ renderScale: 2, antialias: 'yes', fpsLimit: 45, fov: { cockpit: 99, chase: 'x' }, goggles: 'vr' });
-  assert.deepEqual(g, { ...defaultGraphics(), fov: { ground: 0, cockpit: FOV_RANGE, chase: 0 }, autoPreset: false });
+  assert.deepEqual(g, { ...defaultGraphics(), fov: { ground: 0, cockpit: FOV_RANGE, onboard: 0, chase: 0 }, autoPreset: false });
 
   const o = normalizeOsd({
     units: 'furlongs', show: { attitude: true, radar: true },
@@ -163,7 +163,7 @@ test('OSD elements for some aircraft only', () => {
   assert.equal(osdItemFor('droneOsd', 'drone'), true);
   assert.equal(osdItemFor('attitude', 'drone'), false);
   assert.equal(osdItemFor('droneOsd', 'helicopter'), true); // an RC one's FPV camera
-  assert.equal(osdItemFor('droneOsd', 'airplane'), false); // in the radio's picture only
+  assert.equal(osdItemFor('droneOsd', 'airplane'), true); // an RC one's onboard camera
 });
 
 test('a device holding the frame rate at 30 is told from a slow one', () => {

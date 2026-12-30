@@ -34,9 +34,9 @@ export const FLIGHT_MODES: FlightMode[] = ['training', 'freeflight', 'race', 'mi
 export const AVAILABLE_MODES: FlightMode[] = ['training', 'freeflight', 'race', 'mission'];
 
 export type Rgb = [r: number, g: number, b: number];
-/** From the RC pilot on the ground, the seat (or a drone's camera), on board, or behind. */
-export type AircraftView = 'ground' | 'cockpit' | 'chase';
-export const AIRCRAFT_VIEWS: readonly AircraftView[] = ['ground', 'cockpit', 'chase'];
+/** From the RC pilot on the ground, the seat (or a drone's camera), an RC model's onboard camera, or behind. */
+export type AircraftView = 'ground' | 'cockpit' | 'onboard' | 'chase';
+export const AIRCRAFT_VIEWS: readonly AircraftView[] = ['ground', 'cockpit', 'onboard', 'chase'];
 export type Vec3 = [x: number, y: number, z: number];
 
 /** What the renderer needs of an aircraft, in metres. wingY > 0 is a high wing. */
@@ -62,9 +62,10 @@ export interface AirplaneLook {
    */
   cockpit: { eye: Vec3; width: number; cabin?: boolean; panelX?: number; fpv?: { tilt: number; fov: number } };
   /**
-   * Onboard camera, an RC airplane's between its wings (at the lens of its model's `wingCamera`): eye in the body frame, pitchDown in rad, and a
-   * horizontal field of view (rad), so the same width of wing shows on any screen shape. camera: it is on the model, and the
-   * player sets its angle (setup.ts).
+   * Onboard camera, for the Onboard view and an airplane's picture on the radio's screen: an RC airplane's between
+   * its wings (at the lens of its model's `wingCamera`), an RC helicopter's on top of its tail fin. eye in the body
+   * frame, pitchDown in rad, and a horizontal field of view (rad), so the same width of wing shows on any screen
+   * shape. camera: it is on the model, and the player sets its angle (setup.ts).
    */
   onboard: { eye: Vec3; pitchDown: number; fov: number; camera?: boolean };
   /**
@@ -83,7 +84,7 @@ export interface AirplaneLook {
   chase: { distance: number; height: number };
   /** The view an RC flight starts in; default 'ground', the model seen by its pilot (full size: startViewOf). */
   startView?: AircraftView;
-  /** The views the view button goes through, in order; default all four (full size: never ground, viewsOf). */
+  /** The views the view button goes through, in order; default all four (which aircraft have which: viewsOf). */
   views?: readonly AircraftView[];
 }
 
@@ -276,11 +277,13 @@ export interface AircraftSpec {
 
 /**
  * The views the view button goes through: the look's list, never the RC pilot's ground view for
- * a full-size aircraft (it has no RC pilot: it is flown from the seat).
+ * a full-size aircraft (it has no RC pilot: it is flown from the seat). The onboard camera is an RC
+ * airplane's or helicopter's: a drone has its FPV, a real aircraft its cockpit.
  */
-export function viewsOf(a: Pick<AircraftSpec, 'scale' | 'flight'>): readonly AircraftView[] {
+export function viewsOf(a: Pick<AircraftSpec, 'category' | 'scale' | 'flight'>): readonly AircraftView[] {
   const views = a.flight?.look.views ?? AIRCRAFT_VIEWS;
-  return a.scale === 'fullSize' ? views.filter((v) => v !== 'ground') : views;
+  if (a.scale === 'fullSize') return views.filter((v) => v !== 'ground' && v !== 'onboard');
+  return a.category === 'drone' ? views.filter((v) => v !== 'onboard') : views;
 }
 
 /** The view a flight starts in: a full-size aircraft from the seat, else the look's (default ground). */
@@ -288,7 +291,7 @@ export const startViewOf = (a: Pick<AircraftSpec, 'scale' | 'flight'>): Aircraft
   a.scale === 'fullSize' ? 'cockpit' : a.flight?.look.startView ?? 'ground';
 
 /** The view a race starts in: the last one the pilot chose on that aircraft, else chase. */
-export function raceViewOf(a: Pick<AircraftSpec, 'scale' | 'flight'>, last?: AircraftView): AircraftView {
+export function raceViewOf(a: Pick<AircraftSpec, 'category' | 'scale' | 'flight'>, last?: AircraftView): AircraftView {
   const views = viewsOf(a);
   return [last, 'chase' as const].find((v) => v && views.includes(v)) ?? startViewOf(a);
 }
@@ -378,8 +381,8 @@ export const AIRCRAFT: AircraftSpec[] = [
         // On top of the tail fin, behind the rotor and level with it, so its blur does not cover the picture.
         onboard: { eye: [0, 0.12, -0.42], pitchDown: 0.2, fov: 1.8 },
         chase: { distance: 2.2, height: 0.7 },
-        // An RC model: its pilot's view, its FPV camera, then behind and above it.
-        views: ['ground', 'cockpit', 'chase'],
+        // An RC model: its pilot's view, its FPV camera, its onboard camera, then behind and above it.
+        views: ['ground', 'cockpit', 'onboard', 'chase'],
       },
     },
   },

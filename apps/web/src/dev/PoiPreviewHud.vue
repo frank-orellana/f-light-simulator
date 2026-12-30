@@ -74,6 +74,7 @@ const collapsed = ref(false);
 
 const VIEWS: readonly { id: View; label: string }[] = [
   { id: 'ground', label: 'Ground' },
+  { id: 'onboard', label: 'Onboard' },
   { id: 'chase', label: 'Chase' },
   { id: 'cockpit', label: 'Cockpit' },
 ];

@@ -11,8 +11,6 @@ import { groundZoom, type FovView } from '@f-light/core/settings';
 import { isAhead, lookAhead, turnedAim, type Look } from '@f-light/core/look';
 import type { View } from './views';
 
-/** Radio screen picture-in-picture also uses the RC model's onboard camera. */
-export type CameraView = View | 'onboard';
 /** Layer of meshes only seen from the cockpit view. Babylon's default masks leave it out. */
 export const COCKPIT_LAYER = 0x10000000;
 /** Layer of meshes every view sees but the cockpit's, such as the windows' outside. */
@@ -50,10 +48,15 @@ export const PILOT = new Vector3(0, 1.7, 0);
  * Field of view in radians: the view's own value plus the player's change. Vertical,
  * except onboard, which is horizontal (see fovMode in update).
  */
-export function fieldOfView(look: AirplaneLook | undefined, view: Exclude<CameraView, 'ground'>, changeDegrees: number) {
+export function fieldOfView(look: AirplaneLook | undefined, view: Exclude<View, 'ground'>, changeDegrees: number) {
   const own = { cockpit: look?.cockpit.fpv?.fov ?? 1.2, onboard: look?.onboard.fov ?? 1.3, chase: 0.9 }[view];
   return Math.max(0.2, own + changeDegrees * DEG);
 }
+
+/** The onboard view's height on the screen, at most, rad: a tall screen would show the tail and the wing's rear edge below. */
+const ONBOARD_TALLEST = 1.6;
+/** How much narrower the onboard view is, rad, for a screen so tall (aspect: width / height) that it would be higher than that. */
+const tooWide = (wide: number, aspect: number) => Math.max(0, wide - 2 * Math.atan(Math.tan(ONBOARD_TALLEST / 2) * aspect));
 
 // The ground view's field of view, vertical, rad. Near the pilot it is about as wide as eyes
 // would have it on a screen; it narrows as the aircraft goes away, to keep its span at SEEN of
@@ -78,7 +81,7 @@ export interface CameraRig {
    * round the aircraft and up over it. The ground view follows the aircraft, and the look aims
    * it off the aircraft by those angles.
    */
-  update(view: CameraView, dt: number, fov: Record<FovView, number>, crashed?: boolean, look?: Look, shake?: number, landed?: boolean, headset?: boolean): void;
+  update(view: View, dt: number, fov: Record<FovView, number>, crashed?: boolean, look?: Look, shake?: number, landed?: boolean, headset?: boolean): void;
   /**
    * Immersive VR (xr.ts): puts the headset's seat for this view, the place the head moves
    * from. Ground: the pilot's eyes, level, facing where the aircraft was when the view began
@@ -272,7 +275,7 @@ export function createCameraRig(
    * SHAKE rad, at a few uneven beats a second so it reads as buffeting, not a wobble.
    * headset: the picture is a headset's, whose eyes look another way than this camera.
    */
-  function update(view: CameraView, dt: number, fov: Record<FovView, number>, crashed = false, turn: Look = AHEAD, shake = 0, landed = false, headset = false) {
+  function update(view: View, dt: number, fov: Record<FovView, number>, crashed = false, turn: Look = AHEAD, shake = 0, landed = false, headset = false) {
     shakeTime += dt;
     if (view !== 'chase') chasing = false;
     camera.layerMask = DEFAULT_LAYERS | (view === 'cockpit' ? COCKPIT_LAYER : EXTERIOR_LAYER);
@@ -311,7 +314,8 @@ export function createCameraRig(
       Quaternion.RotationYawPitchRollToRef(a * 0.5 * Math.sin(t * 61), a * (Math.sin(t * 53) + 0.6 * Math.sin(t * 97)) / 1.6, a * Math.sin(t * 79), turnBy);
       mountTurn.multiplyToRef(turnBy, mountTurn);
     }
-    camera.fov = fieldOfView(aircraft, view, view === 'onboard' ? 0 : fov[view]);
+    camera.fov = fieldOfView(aircraft, view, fov[view]);
+    if (view === 'onboard' && name === 'camera') camera.fov = Math.max(0.2, camera.fov - tooWide(aircraft.onboard.fov, scene.getEngine().getAspectRatio(camera)));
   }
 
   let seatView: View | null = null;

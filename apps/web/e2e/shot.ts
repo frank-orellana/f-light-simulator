@@ -32,7 +32,7 @@ const numbers = (text: string, count: number) => {
   return all;
 };
 knownSeason(args.season);
-const VIEWS = ['ground', 'cockpit', 'chase'];
+const VIEWS = ['ground', 'cockpit', 'onboard', 'chase'];
 
 const server = await devServer();
 const browser = await launch();

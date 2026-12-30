@@ -19,7 +19,7 @@ export const FPS_LIMITS: FpsLimit[] = [0, 30, 60];
  * Views whose field of view the player can widen or narrow. The ground's follows the aircraft's
  * distance by itself: its change multiplies that (groundZoom).
  */
-export const FOV_VIEWS = ['ground', 'cockpit', 'chase'] as const;
+export const FOV_VIEWS = ['ground', 'cockpit', 'onboard', 'chase'] as const;
 export type FovView = typeof FOV_VIEWS[number];
 /** Largest field-of-view change either way, in degrees. */
 export const FOV_RANGE = 20;
@@ -155,7 +155,7 @@ export const UNITS: Units[] = ['metric', 'imperial', 'knots'];
 // placed by where the start is, not by the layout.
 // race: the race's clock, lap, gate and lap times, in races only.
 // controls: an airplane's throttle lever, rudder pedals, and yoke or stick, as the pilot moves them.
-// droneOsd: the OSD in the video of a drone's or an RC helicopter's FPV camera (horizon, crosshair, battery, mode, timer, warnings),
+// droneOsd: the OSD in an RC aircraft's video: a drone's or RC helicopter's FPV camera, an RC airplane's or helicopter's onboard one (horizon, crosshair, battery, mode, timer, warnings),
 // in place of the attitude indicator.
 export const OSD_ITEMS = ['flightData', 'attitude', 'performance', 'radioScreen', 'race', 'homeArrow', 'controls', 'droneOsd'] as const;
 /** The elements the player places (see OsdSettings.layouts). */
@@ -164,7 +164,7 @@ export const PLACED_OSD_ITEMS = OSD_ITEMS.filter((i): i is PlacedOsdItem => i !=
 export type OsdItem = typeof OSD_ITEMS[number];
 /** Elements that belong to some kinds of aircraft only; the others are for every aircraft. */
 export const OSD_ITEM_CATEGORIES: Partial<Record<OsdItem, AircraftCategory[]>> = {
-  attitude: ['airplane', 'helicopter'], controls: ['airplane'], droneOsd: ['drone', 'helicopter'],
+  attitude: ['airplane', 'helicopter'], controls: ['airplane'], droneOsd: ['drone', 'helicopter', 'airplane'],
 };
 /** Whether an element is drawn for an aircraft of this category. */
 export const osdItemFor = (item: OsdItem, category: AircraftCategory) => OSD_ITEM_CATEGORIES[item]?.includes(category) ?? true;
@@ -216,7 +216,7 @@ export interface OsdSettings {
 
 /** Medium until the web app guesses better for the device; see platform/device.ts. */
 export const defaultGraphics = (): GraphicsSettings => ({
-  ...PRESETS.medium, steadyTrees: 'vr', season: 'autumn', goggles: 'off', fpsLimit: 0, fov: { ground: 0, cockpit: 0, chase: 0 }, autoPreset: true,
+  ...PRESETS.medium, steadyTrees: 'vr', season: 'autumn', goggles: 'off', fpsLimit: 0, fov: { ground: 0, cockpit: 0, onboard: 0, chase: 0 }, autoPreset: true,
 });
 
 let frameRateByDefault = false;

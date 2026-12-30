@@ -1,5 +1,5 @@
 // The chase views (render/cameras.ts): the aircraft keeps its size when it flies. VR's comfort
-// chase (seat), and the flat screen's behind drones and helicopters (update).
+// chase (seat), and the flat screen's behind drones and helicopters (update). And the onboard view's width.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -17,7 +17,7 @@ const CADET = cadetSpec();
 type Rig = {
   camera: Camera;
   seat(node: TransformNode, view: 'chase', recentre: boolean, dt: number): number;
-  update(view: 'chase', dt: number, fov: { ground: number; cockpit: number; chase: number }): void;
+  update(view: 'chase' | 'onboard', dt: number, fov: { ground: number; cockpit: number; onboard: number; chase: number }): void;
 };
 
 /** cameras.ts run as Vite would: its imports have no file endings, which Node needs. */
@@ -91,7 +91,7 @@ for (const id of ['whoop', 'racer', 'heliTrainer', 'heliPiston']) {
       for (let i = 0; i < 3 / dt; i++) {
         plane.position.x += right * dt;
         plane.position.z += ahead * dt;
-        update('chase', dt, { ground: 0, cockpit: 0, chase: 0 });
+        update('chase', dt, { ground: 0, cockpit: 0, onboard: 0, chase: 0 });
       }
       const away = Math.hypot(plane.position.x - camera.position.x, plane.position.z - camera.position.z);
       return span / (2 * away * Math.tan(camera.fov / 2) * engine.getAspectRatio(camera));
@@ -106,3 +106,19 @@ for (const id of ['whoop', 'racer', 'heliTrainer', 'heliPiston']) {
     engine.dispose();
   });
 }
+
+test('the onboard view is as wide as its camera on a phone held sideways, and narrower on one held upright', async () => {
+  const fov = async (renderWidth: number, renderHeight: number) => {
+    const engine = new NullEngine({ renderWidth, renderHeight, textureSize: 256, deterministicLockstep: false, lockstepMaxSteps: 1 }), scene = new Scene(engine);
+    const plane = new TransformNode('plane', scene);
+    plane.rotationQuaternion = Quaternion.Identity();
+    const { camera, update } = await rig(scene, plane);
+    update('onboard', 1 / 60, { ground: 0, cockpit: 0, onboard: 0, chase: 0 });
+    engine.dispose();
+    return camera.fov;
+  };
+  const own = findAircraft('cadet')!.flight!.look.onboard.fov;
+  assert.equal(await fov(914, 354), own);
+  const upright = await fov(354, 914);
+  assert.ok(upright < own && 2 * Math.atan(Math.tan(upright / 2) * 914 / 354) < 1.61, `upright ${upright}`);
+});

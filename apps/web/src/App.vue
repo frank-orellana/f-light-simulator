@@ -136,7 +136,7 @@ const nextSpeed = () => { speed.value = SPEEDS[(SPEEDS.indexOf(speed.value) + 1)
  * The view drawn: from the cockpit or on board, a crash is watched from behind (chase) until
  * the reset; the chosen view comes back after it.
  */
-const shownView = (): View => (session.aircraft.state.crashed && view.value === 'cockpit' ? 'chase' : view.value);
+const shownView = (): View => (session.aircraft.state.crashed && (view.value === 'cockpit' || view.value === 'onboard') ? 'chase' : view.value);
 // From the ground view the aircraft must stay in sight: a smaller flying area.
 watch(view, (v) => { session.standing = v === 'ground'; }, { immediate: true });
 const profile = ref<Profile>(defaultProfile());
@@ -462,15 +462,15 @@ const setupAircraft = computed(() => (setupFor.value ? findAircraft(setupFor.val
 /** Whether the flown aircraft has an FPV camera: its cockpit view is called FPV. */
 const flownLook = computed(() => (flown.value ? findAircraft(flown.value)?.flight?.look : undefined));
 /** The views the view button goes through for the flown aircraft. */
-/** The flown aircraft's views; in VR without Chase (motion sickness). */
+/** The flown aircraft's views; in VR without Chase and Onboard (motion sickness). */
 const flownViews = computed(() => {
   const spec = flown.value ? findAircraft(flown.value) : undefined;
   const views = spec ? viewsOf(spec) : VIEWS;
-  return inVr.value && !vrLessonChase.value ? views.filter((v) => v !== 'chase') : views;
+  return inVr.value ? views.filter((v) => v !== 'onboard' && (v !== 'chase' || vrLessonChase.value)) : views;
 });
-// However it was chosen (a key, a switch, the outside toggle), Chase is not flown in VR.
+// However it was chosen (a key, a switch, the outside toggle), Chase and Onboard are not flown in VR.
 watch([view, inVr], () => {
-  if (inVr.value && view.value === 'chase' && !vrLessonChase.value) view.value = flownViews.value[0] ?? 'ground';
+  if (inVr.value && (view.value === 'onboard' || (view.value === 'chase' && !vrLessonChase.value))) view.value = flownViews.value[0] ?? 'ground';
 });
 // However it was chosen (a swap to it mid-flight, a lesson), a full-size aircraft is never seen from an RC
 // pilot; only the bench still measures from there (its ground view is the worst case for trees).

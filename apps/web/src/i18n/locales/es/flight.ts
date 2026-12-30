@@ -87,7 +87,7 @@ export const flight: typeof enFlight = {
     choose: 'Apunta con un control o mueve cualquier palanca arriba o abajo para elegir, el gatillo o la palanca a la derecha para aceptar.',
   },
   view: 'Vista',
-  views: { ground: 'Tierra', cockpit: 'Cabina', chase: 'Persecución', fpv: 'FPV' },
+  views: { ground: 'Tierra', cockpit: 'Cabina', onboard: 'A bordo', chase: 'Persecución', fpv: 'FPV' },
   zoomHint: (view: string, angle: string, change: string) => `Campo de visión (${view}): ${angle} (${change})`,
   graphicsError: 'No se pudieron cargar los gráficos 3D, normalmente porque el navegador guardó una copia antigua. Recarga la página. Si sigue pasando, borra la caché del navegador para este sitio.',
   graphicsAway: 'La imagen 3D se detuvo y el navegador no ha devuelto los gráficos. Recarga la página para continuar.',

@@ -8,7 +8,7 @@ import { drawDroneOsd } from './droneOsd';
 import { DRONE_OSD as SIZE, useOrientation } from './layout';
 
 /**
- * The OSD of a drone's or RC helicopter's FPV view on a canvas (droneOsd.ts), redrawn with every frame of the game. Its shape
+ * The OSD of an RC aircraft's FPV or onboard view on a canvas (droneOsd.ts), redrawn with every frame of the game. Its shape
  * follows the screen's: wide in landscape, narrower in portrait. scale: the element's size in
  * the layout, so the canvas is drawn sharp at that size rather than stretched.
  */
