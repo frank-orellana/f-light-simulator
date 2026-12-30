@@ -145,6 +145,14 @@ export class NearestPlaces {
       guess = guess < reach ? 2 * guess : Infinity;
       count = this.within(guess, x, y, z, most, reach, sight, curve, hidden);
     }
+    // Near to far: the farthest of those left goes to the end, again and again.
+    const { found, far } = this;
+    for (let end = count - 1; end > 0; end--) {
+      const d = far[end], id = found[end];
+      far[end] = far[0];
+      found[end] = found[0];
+      this.sink(d, id, end);
+    }
     this.radius = count > most ? Math.sqrt(this.far[most]) : !curve ? reach : count ? Math.sqrt(this.far[count - 1]) + BAND : 0;
     return Math.min(count, most);
   }
@@ -190,14 +198,33 @@ export class NearestPlaces {
           if (out > 0) d = (Math.sqrt(d) + OUTSIDE * out) ** 2;
         }
         if (d >= limit || !curve && d >= reach * reach || hidden?.(id, dx, dy, dz)) continue;
-        let k = count > most ? most : count++;
-        for (; k > 0 && far[k - 1] > d; k--) { far[k] = far[k - 1]; found[k] = found[k - 1]; }
-        far[k] = d;
-        found[k] = id;
-        if (count > most) limit = far[most];
+        if (count > most) this.sink(d, id, count);
+        else {
+          // Up from the end, past those less far.
+          let k = count++;
+          for (; k > 0 && far[(k - 1) >> 1] < d; k = (k - 1) >> 1) { far[k] = far[(k - 1) >> 1]; found[k] = found[(k - 1) >> 1]; }
+          far[k] = d;
+          found[k] = id;
+        }
+        if (count > most) limit = far[0];
       }
     }
     return count;
+  }
+
+  /** Puts one in place of the farthest of the first n, which are a heap while a search goes on: each farther than the two below it. */
+  private sink(d: number, id: number, n: number) {
+    const { far, found } = this;
+    let k = 0;
+    for (let below = 1; below < n; below = 2 * k + 1) {
+      if (below + 1 < n && far[below + 1] > far[below]) below++;
+      if (far[below] <= d) break;
+      far[k] = far[below];
+      found[k] = found[below];
+      k = below;
+    }
+    far[k] = d;
+    found[k] = id;
   }
 
   /** Of the last search's n places: the widest gap from one's distance to the next one's, past the first `sure` of them. */
