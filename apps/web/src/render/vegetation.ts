@@ -40,6 +40,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { FloatArray } from '@babylonjs/core/types';
 import { heightAt, treeShown, type FieldMap, type FileTree, type Tree } from '@f-light/core/map';
 import { decodeTrees } from '@f-light/core/treeFile';
+import { keptMaps } from '../platform/keptMaps';
 import { placeFetch } from '../platform/placeFiles';
 import { levelFor } from '@f-light/core/levels';
 import { TREE_KINDS, treeLook, treeRandom, treeShape, type TreeKind, type TreeSpecies } from '@f-light/core/trees';
@@ -1214,14 +1215,15 @@ const PINE: Leaves = { summer: [0.12, 0.25, 0.12], autumn: [[0.12, 0.24, 0.11]] 
 const CEDAR: Leaves = { summer: [0.1, 0.21, 0.13], autumn: [[0.11, 0.2, 0.12]] };
 const LEAVES: Record<TreeSpecies, Leaves> = { oak: OAK, maple: MAPLE, birch: BIRCH, redMaple: RED_MAPLE, pine: PINE, cedar: CEDAR };
 
-const treeFiles = new Map<string, Promise<FileTree[]>>();
-/** A map's tree file (FieldMap.treeFile), fetched once for the scenery and the physics. */
-export function loadTreeFile(file: string): Promise<FileTree[]> {
+const treeFiles = keptMaps.store<Promise<FileTree[]>>();
+/** The trees of a map's tree file (FieldMap.treeFile), none without one: fetched once for the scenery and the physics while the map is kept. */
+export function loadTreeFile({ id, treeFile: file }: Pick<FieldMap, 'id' | 'treeFile'>): Promise<FileTree[]> {
+  if (!file) return Promise.resolve([]);
   let trees = treeFiles.get(file);
   if (!trees) {
     trees = placeFetch(file).then((r) => r.arrayBuffer()).then(decodeTrees);
     trees.catch(() => treeFiles.delete(file)); // try again next time
-    treeFiles.set(file, trees);
+    treeFiles.set(id, file, trees);
   }
   return trees;
 }

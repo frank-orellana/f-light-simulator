@@ -684,7 +684,7 @@ async function flyLinkedPlace(slug: string) {
  */
 async function solidTrees() {
   const map = session.map;
-  const fromFile = map.treeFile ? await loadTreeFile(map.treeFile).catch(() => []) : [];
+  const fromFile = await loadTreeFile(map).catch(() => []);
   if (session.map !== map) return; // changed meanwhile
   // One list as it is where the other is empty: for the same list, the physics has nothing to sort again (core fieldWorld).
   const allTrees = !fromFile.length ? map.trees : map.trees.length ? [...map.trees, ...fromFile] : fromFile;

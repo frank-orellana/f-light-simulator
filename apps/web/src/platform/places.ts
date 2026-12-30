@@ -5,6 +5,7 @@ import { mapScenery } from './courseContent';
 import { SHOW_DRAFTS } from './devFeatures';
 import { describeError, reportMissing } from './errors';
 import { fetchAnswer } from './fetchAnswer';
+import { keptMaps } from './keptMaps';
 import { askPlace, NoAnswer, storedToList, usePlace } from './placeFiles';
 import { placesBase } from './placesBase';
 import { reportError } from './telemetry';
@@ -228,28 +229,25 @@ async function fetchPlace<T>(url: string, read: (res: Response) => Promise<T>): 
 }
 const fetchPlaceJson = <T>(url: string) => fetchPlace(url, (res) => res.json() as Promise<T>);
 
+/** The addresses of photos below: each keeps its photo in memory until it is let go. */
+const photos = keptMaps.store<string>((address) => { URL.revokeObjectURL(address); });
 /** The place's photos, as local addresses: the graphics engine loads its own images, past the kept files. */
 async function localPhotos(map: FieldMap): Promise<FieldMap> {
   if (!map.imagery) return map;
   const imagery = await Promise.all(map.imagery.map(async (image) => {
     const response = await askPlace(image.file);
-    return response.ok ? { ...image, file: URL.createObjectURL(await response.blob()) } : image;
+    if (!response.ok) return image;
+    const file = URL.createObjectURL(await response.blob());
+    photos.set(map.id, file, file);
+    return { ...image, file };
   }));
   return { ...map, imagery };
 }
 
-const loadedCache = new Map<string, Promise<FieldMap>>();
+const loadedCache = keptMaps.store<Promise<FieldMap>>();
 
-/** Clears cached loaded FieldMaps (e.g. when a place version updates). */
-export function clearPlaceCache(slug?: string): void {
-  if (!slug) {
-    loadedCache.clear();
-    return;
-  }
-  for (const key of loadedCache.keys()) {
-    if (key.startsWith(`${slug}@`)) loadedCache.delete(key);
-  }
-}
+/** Forgets a loaded place, to load it anew (the preview's reload). */
+export const clearPlaceCache = (slug: string) => { loadedCache.drop(slug); };
 
 /**
  * Loads a place's place.json, its buildings, water and streets, and builds a FieldMap.
@@ -303,7 +301,7 @@ export function loadPlaceMap(entry: ResolvedPlaceEntry, fallback?: FieldMap): Pr
       loadedCache.delete(key);
       throw err;
     });
-    loadedCache.set(key, pending);
+    loadedCache.set(entry.slug, key, pending);
   }
   return pending;
 }
