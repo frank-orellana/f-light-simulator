@@ -8,7 +8,7 @@
  *
  * It prints the `crops` for the foliage part and how much of each is leaf.
  */
-import sharp from 'sharp';
+import sharp, { type Sharp } from 'sharp';
 
 const SIZE = 512, BORDER = 5, BLEED = 8, PAD = 2;
 /** At least this much alpha counts as leaf; less than CLEAR counts as nothing. */
@@ -17,7 +17,7 @@ const LEAF = 32, CLEAR = 8;
 interface Picture { data: Buffer; width: number; height: number }
 interface Box { left: number; top: number; right: number; bottom: number }
 
-const raw = async (image: sharp.Sharp): Promise<Picture> => {
+const raw = async (image: Sharp): Promise<Picture> => {
   const { data, info } = await image.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   return { data, width: info.width, height: info.height };
 };
