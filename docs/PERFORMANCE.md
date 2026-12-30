@@ -312,7 +312,7 @@ How to compare on a device:
   `adb -s SERIAL shell dumpsys battery` says the same `temperature` (tenths of a degree),
   or run the pair a second time the other way round (the newer build checked out, `--against` the older; then the older, `--against` the newer)
   and average each build. 30 December 2026, S21 Ultra, High, `--app`, b15a929a and 03f8422a (haze and aircraft shadow fixes): whichever ran second was
-  slower in most scenes, by up to 7 %; averaged, woods 39.0 and 38.9 fps, overview 47.5 and 47.5, flight 56.0 and 55.9: no cost.
+  slower in most scenes, by up to 7 % (chase once by 15 %); averaged, woods 39.0 and 38.9 fps, overview 47.5 and 47.5, flight 56.0 and 55.9: no cost.
 - **One thing left out at a time inside one run**, each between two whole frames that wait for the GPU, or
   shader versions swapped in shuffled turns within one loaded page: two builds page by page are too coarse
   (on the Blackview two sets of runs disagreed by 7 ms in the same scene). The kPad repeats to 0.3 ms.
