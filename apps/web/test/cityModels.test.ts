@@ -22,7 +22,7 @@ const building: CityBuilding = {
 };
 const scene = new Scene(new NullEngine()), rect = { x0: 1000, z0: 2000, x1: 2800, z1: 3800 };
 const builds = createBuildQueue(), built: Mesh[] = [];
-const make = () => cityMeshes({ cover: emptyCover(), buildings: [building] }, rect, 't', scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => built.push(m));
+const make = () => cityMeshes({ cover: emptyCover(), buildings: [building] }, rect, 't', scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => { if (m) built.push(m); });
 const city = make(), reach = { reach: 5000, itself: 1000, detail: 300, long: 110 };
 /** A run stops after its share of a frame: as many as there can be jobs. */
 const runAll = () => { for (let i = 0; i < 9; i++) builds.run(); };
@@ -72,7 +72,7 @@ test('what it has stays until the right one is built', () => {
 
 test('beyond its reach only what is large, all of a tile in one', () => {
   const tall = { ...building, tall: 61 }, from = built.length;
-  const other = cityMeshes({ cover: emptyCover(), buildings: [building, tall] }, rect, 'sky', scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => built.push(m));
+  const other = cityMeshes({ cover: emptyCover(), buildings: [building, tall] }, rect, 'sky', scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => { if (m) built.push(m); });
   other.show(9000, 2200, reach);
   runAll();
   assert.deepEqual(built.slice(from).map((m) => [m.name, m.subMeshes[0].indexCount]), [['worldCitySky@sky', 6]]);
@@ -87,7 +87,7 @@ test('beyond its reach only what is large, all of a tile in one', () => {
 });
 
 test('a bridge stands above the sea, whatever the ground; nothing of it is a foundation', () => {
-  const from = built.length, bridge = cityMeshes({ cover: emptyCover(), buildings: [{ ...building, sea: true }] }, rect, 'b', scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => built.push(m));
+  const from = built.length, bridge = cityMeshes({ cover: emptyCover(), buildings: [{ ...building, sea: true }] }, rect, 'b', scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => { if (m) built.push(m); });
   bridge.show(2000, 2200, reach);
   runAll();
   const ys = built[from].getVerticesData('position')!.filter((_, i) => i % 3 === 1);
