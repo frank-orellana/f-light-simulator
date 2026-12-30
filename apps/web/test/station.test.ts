@@ -89,6 +89,14 @@ test('a station started again lets the job under way go on', () => {
   assert.equal(station.beat(page({ page: 'q', job: 'unknown' })).stop, true);
 });
 
+test('a browser with its graphics off gets no job, and is listed so', () => {
+  const { station } = withClock();
+  station.add(job());
+  assert.equal(station.beat(page({ ready: false, noGraphics: true })).job, undefined);
+  assert.deepEqual(station.waiting(), [{ name: 'Satellite', browser: 'Firefox', ready: false, noGraphics: true, busy: false }]);
+  assert.equal(station.beat(page()).job?.id, 'one', 'started again');
+});
+
 test('a job\'s build comes through the station, and web pages can\'t give jobs', async () => {
   const build = await listen(createServer((req, res) => res.end(`${req.method} ${req.url} ${req.headers.origin ?? '-'}`)));
   const { handle } = createStation('v');

@@ -10,7 +10,7 @@ export interface StationJob {
   /** The copy of the repo it is for, kept with the results (e2e/perfStore.ts). */
   from: { copy: string; branch?: string; note?: string };
 }
-/** What the page says every few seconds. ready: in full screen and in sight, so it can measure. */
-export interface Beat { page: string; name: string; browser: string; ready: boolean; job?: string; text?: string; done?: boolean; failed?: string[] }
+/** What the page says every few seconds. ready: in full screen and in sight, so it can measure. noGraphics: the browser gives no WebGL. */
+export interface Beat { page: string; name: string; browser: string; ready: boolean; noGraphics?: boolean; job?: string; text?: string; done?: boolean; failed?: string[] }
 /** version: of the page the station serves now. stop: nobody waits for that job any more. */
 export interface Answer { version: string; job?: StationJob; stop?: true }
