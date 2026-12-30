@@ -20,8 +20,8 @@ const BLOCK = 2;
 /** How far off the coarser versions may be, m, the coarsest first. */
 export const FAR_BY = [4, 2, 1];
 /**
- * How far skirts hang below the edge, m, at least: a coarser version's, by its error more on both sides.
- * Twice, four times... as far where the neighbour's grid is another one and disagrees by more, as on a cliff.
+ * How far skirts hang below the edge, m, at least: twice, four times... as far where the neighbour may
+ * be lower than that, as on a cliff: its grid may be another one, and a coarser version is off by more there.
  */
 const SKIRT = 6;
 /**
@@ -210,36 +210,39 @@ class Builder {
     this.triangle(j, li, lj);
   }
 
-  /** How far the neighbour across the edge between i and j goes below it, m: only one with another grid can. */
-  private gap(i: number, j: number) {
+  /**
+   * How far below the edge between i and j the neighbour across it may be, m, where its version is off by
+   * no more than error, square to its ground (squareTo): on a wall, many times as much straight down.
+   */
+  private gap(i: number, j: number, error: number) {
     const { positions: p, terrain: t } = this, reach = terrainReach(t);
     const xi = p[3 * i] + this.x0, zi = p[3 * i + 2] + this.z0, dx = p[3 * j] - p[3 * i], dz = p[3 * j + 2] - p[3 * i + 2], length = Math.hypot(dx, dz);
     // A chunk's edges go round it from east to north, so its neighbour is on their right.
-    const ox = dz / length * 1e-3, oz = -dx / length * 1e-3;
-    const size = (x: number, z: number) => {
-      const ci = Math.floor((x + reach) / t.chunk), cj = Math.floor((z + reach) / t.chunk);
-      return ci >= 0 && cj >= 0 && ci < t.count && cj < t.count ? t.chunks[cj * t.count + ci].size : undefined;
-    };
-    const mx = xi + dx / 2, mz = zi + dz / 2, theirs = size(mx + ox, mz + oz);
-    if (!theirs || theirs === size(mx - ox, mz - oz)) return 0;
-    const steps = Math.max(1, Math.ceil(length * (theirs - 1) / t.chunk));
+    const ax = dx / length, az = dz / length, ox = az * 1e-3, oz = -ax * 1e-3;
+    const ci = Math.floor((xi + dx / 2 + ox + reach) / t.chunk), cj = Math.floor((zi + dz / 2 + oz + reach) / t.chunk);
+    if (ci < 0 || cj < 0 || ci >= t.count || cj >= t.count) return 0;
+    const apart = t.chunk / (t.chunks[cj * t.count + ci].size - 1), steps = Math.max(1, Math.ceil(length / apart));
     let gap = 0;
     for (let k = 0; k <= steps; k++) {
-      const f = k / steps, y = p[3 * i + 1] + (p[3 * j + 1] - p[3 * i + 1]) * f;
-      gap = Math.max(gap, y - terrainHeight(t, xi + dx * f + ox, zi + dz * f + oz));
+      const f = k / steps, y = p[3 * i + 1] + (p[3 * j + 1] - p[3 * i + 1]) * f, x = xi + dx * f + ox, z = zi + dz * f + oz;
+      const h = terrainHeight(t, x, z), rise = (sx: number, sz: number) => Math.abs(terrainHeight(t, x + sx * apart, z + sz * apart) - h) / apart;
+      gap = Math.max(gap, y - h + error * Math.hypot(1, Math.max(rise(ax, az), rise(-ax, -az)), rise(az, -ax)));
     }
     return gap;
   }
 
-  /** A version is whole: skirts where no neighbour in the block fits. The next block has its own rounding, so all along its sides. */
+  /**
+   * A version is whole: skirts where no neighbour in the block fits. The next block has its own rounding,
+   * so all along its sides. error: how far off the neighbours may be, the next block's coarser version too.
+   */
   close(error: number) {
     for (let n = 0; n < this.edgeCount; n++) {
       const i = this.edges[2 * n], j = this.edges[2 * n + 1];
       if (this.found[this.edgeAt(j, i)] >= 0) continue;
       let depth = SKIRT;
       // In few steps: neighbouring edges share their lower corners.
-      for (const gap = this.gap(i, j); depth <= gap; depth *= 2);
-      this.skirt(i, j, depth + 2 * error);
+      for (const gap = this.gap(i, j, error); depth <= gap; depth *= 2);
+      this.skirt(i, j, depth);
     }
     this.edgeCount = 0;
     this.found.fill(-1);
@@ -309,7 +312,7 @@ export function* terrainSteps(terrain: Terrain): Generator<undefined, TerrainBlo
       builder.chunk(n, ci, cj, -reach + ci * terrain.chunk, -reach + cj * terrain.chunk, exact, exact);
       yield;
     }
-    builder.close(0);
+    builder.close(FAR_BY[FAR_BY.length - 1]);
     blocks.push(builder.done());
   }
   return blocks;
@@ -321,13 +324,13 @@ export function* terrainSteps(terrain: Terrain): Generator<undefined, TerrainBlo
  */
 export function* farBlock(terrain: Terrain, i: number): Generator<void, TerrainBlock & { versions: FarVersion[] }> {
   const reach = terrainReach(terrain), exact = exactly(terrain), versions: FarVersion[] = [], { builder, chunks } = begin(terrain, i);
-  for (const error of FAR_BY) {
+  for (const [k, error] of FAR_BY.entries()) {
     const start = builder.indexCount;
     for (const [n, [ci, cj]] of chunks.entries()) {
       builder.chunk(n, ci, cj, -reach + ci * terrain.chunk, -reach + cj * terrain.chunk, error, exact);
       yield;
     }
-    builder.close(error);
+    builder.close(FAR_BY[Math.max(0, k - 1)]);
     versions.push({ error, start, count: builder.indexCount - start });
   }
   return { ...builder.done(), versions };

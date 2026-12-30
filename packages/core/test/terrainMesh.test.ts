@@ -68,6 +68,49 @@ test('on a cliff a skirt reaches down to a neighbour of another grid', () => {
   assert.ok(Math.min(...p.filter((_, i) => i % 3 === 1)) >= -48, 'no deeper than it needs');
 });
 
+test('far away, no gap opens on a cliff between two blocks, nor beside the next coarser version', () => {
+  const size = 65, count = 4, chunk = 256, step = chunk / (size - 1);
+  // A rough wall 150 m high that runs across the seam between the blocks, x = 0.
+  const f = (x: number, z: number) => 150 * Math.min(1, Math.max(0, (z + 128 + 12 * Math.sin(x / 9)) / 25)) + 6 * Math.sin(x / 5) * Math.sin(z / 4);
+  const at = (c: number, k: number) => (c - 2) * chunk + k * step;
+  const terrain: Terrain = {
+    count, chunk, step: 0.01,
+    chunks: Array.from({ length: count * count }, (_, i) => ({
+      size, heights: Float32Array.from({ length: size * size }, (_, k) => f(at(i % count, k % size), at(Math.floor(i / count), Math.floor(k / size)))),
+    })),
+  };
+  const far = (i: number) => {
+    const making = farBlock(terrain, i);
+    let next = making.next();
+    while (!next.done) next = making.next();
+    return next.value;
+  };
+  /** The seam's skirts in one version: from z to z, the ground at both, and how deep. */
+  const seam = ({ positions: p, indices, versions }: ReturnType<typeof far>, version: number, x: number) => {
+    const out: { from: number; to: number; y0: number; y1: number; deep: number }[] = [], { start, count: n } = versions[version];
+    for (let t = start; t < start + n; t += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => 3 * indices[t + k]);
+      if (p[a] !== x || p[b] !== x || p[c] !== x || p[a + 2] !== p[b + 2]) continue; // each skirt's first triangle: top, foot, the other top
+      const [s, e] = p[a + 2] < p[c + 2] ? [a, c] : [c, a];
+      out.push({ from: p[s + 2], to: p[e + 2], y0: p[s + 1], y1: p[e + 1], deep: p[a + 1] - p[b + 1] });
+    }
+    return (z: number) => {
+      const s = out.find(({ from, to }) => from <= z && z <= to);
+      assert.ok(s, `a skirt at ${z}`);
+      const y = s.y0 + (s.y1 - s.y0) * (z - s.from) / (s.to - s.from);
+      return { y, foot: y - s.deep };
+    };
+  };
+  const west = far(0), east = far(1);
+  for (const [w, e] of [[0, 0], [1, 1], [2, 2], [0, 1], [1, 0], [1, 2], [2, 1]]) {
+    const a = seam(west, w, chunk), b = seam(east, e, -chunk);
+    for (let z = 0.5 - chunk; z < chunk; z++) {
+      const [high, low] = [a(z), b(z)].sort((p, q) => q.y - p.y);
+      assert.ok(high.foot <= low.y, `versions ${w} and ${e}: sky from ${high.foot} to ${low.y} at ${z}`);
+    }
+  }
+});
+
 test('far away the ground takes fewer triangles, off by no more than it says, and the shore stays where it is', () => {
   const size = 65, count = 2, chunk = 512, step = chunk / (size - 1);
   // Hills in the west, falling to a flat shore 1.5 m high, and the sea east of it.
