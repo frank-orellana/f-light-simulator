@@ -4,8 +4,10 @@ import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera.js';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
+import { Material } from '@babylonjs/core/Materials/material.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { Scene } from '@babylonjs/core/scene.js';
@@ -157,6 +159,25 @@ test('a tree is hidden only when all of it is behind what covers the view', () =
   assert.ok(!grid.hides(0, 0.2, 0.1, 0.2), 'its top shows');
   assert.ok(grid.hides(0, -0.95, 0.1, 0.2), 'the rest of it is out of the picture');
   assert.ok(!grid.hides(0, -1.5, 0.1, 0.2), 'all of it is: not for this to say');
+});
+
+test('wood is drawn after the leaves of every kind', () => {
+  const scene = new Scene(new NullEngine()), part = (name: string, mode: number) => {
+    const mesh = MeshBuilder.CreateBox(name, {}, scene);
+    mesh.material = new StandardMaterial(name, scene);
+    mesh.material.transparencyMode = mode;
+    return mesh;
+  };
+  const kinds = [0, 1].map((k) => [part(`wood${k}`, Material.MATERIAL_OPAQUE), part(`leaves${k}`, Material.MATERIAL_ALPHATEST)]);
+  const treeAt = (i: number) => ({ kind: i % 2, matrix: Matrix.Translation(0, 0, 10 + 5 * i), looks: [[0, 1, 0, 1]] });
+  const trees = nearestTrees(kinds, 8, new StandardMaterial('pictures', scene), 8, treeAt, 150), eye = Vector3.Zero();
+  for (let i = 0; i < 8; i++) trees.add(treeAt(i).matrix, i % 2);
+  trees.build();
+  trees.update(eye, eye, new FreeCamera('camera', eye, scene));
+  const far = (mesh: Mesh) => mesh.getBoundingInfo().boundingSphere.centerWorld.length();
+  assert.deepEqual(kinds.map(([, leaves]) => far(leaves)), [10, 15], 'leaves by their nearest tree');
+  assert.deepEqual(kinds.map(([wood]) => far(wood)), [45, 45], 'wood by the farthest of all');
+  for (const mesh of kinds.flat()) assert.ok(mesh.material!.needAlphaTestingForMesh(mesh), 'sorted together');
 });
 
 test('the nearest trees are drawn by count, sent to the graphics card only when they change', () => {

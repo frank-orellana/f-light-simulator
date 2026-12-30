@@ -679,6 +679,7 @@ class TreeLook extends MaterialPluginBase {
     defines.TREE_LOOK = true;
     if (this.look.leaves !== 'none') defineSoft(defines, 'TREE_SOFT', softEdges(scene));
     defines.TREE_LEAVES = this.look.leaves !== 'none';
+    if (this.look.leaves === 'none') defines.ALPHATEST = false; // solid, even where it is drawn among what is cut out (nearestTrees.ts)
     defines.SPECULARTERM = false; // bark does not shine
     defines.TREE_COVER = this.look.leaves === 'cover';
     defines.TREE_SET = !!this.trees.info.near; // pictures and light as treeSet.ts makes them; the game's own have neither

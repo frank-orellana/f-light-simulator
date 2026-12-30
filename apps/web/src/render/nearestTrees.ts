@@ -17,7 +17,7 @@
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { Camera } from '@babylonjs/core/Cameras/camera';
-import type { Material } from '@babylonjs/core/Materials/material';
+import { Material } from '@babylonjs/core/Materials/material';
 import { Vector3, type Matrix } from '@babylonjs/core/Maths/math.vector';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { BAYER } from './distanceFade';
@@ -307,6 +307,9 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
   const spheres = new Float32Array(25), sight: Sight = spheres.subarray(10, 20);
   const materials = [...new Set(models.flat().map((m) => m.material!))];
   for (const m of materials) new NearestFade(m, spheres, true);
+  // Wood is solid, and what is solid is drawn first; among what is cut out it can come after the leaves that hide most of it (upload).
+  const wood = new Set(materials.filter((m) => m.transparencyMode === Material.MATERIAL_OPAQUE));
+  for (const m of wood) m.needAlphaTestingForMesh = () => true;
   new NearestFade(pictures, spheres, false);
   const feet = new Float32Array(3 * all);
   /** The room each whole tree takes: half its height, and how wide it is from the trunk, m; sizes: of each kind's model. */
@@ -370,13 +373,17 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
       kind.matrix[at + 14] = feet[3 * id + 2] - z;
       kind.tint.set(tree.looks[look], 4 * kind.count++);
     }
+    const last = drawn ? 3 * now[drawn - 1] : 0;
     for (const kind of copies) {
       for (const mesh of kind.meshes) {
         mesh.isVisible = kind.count > 0;
         if (!kind.count) continue;
         mesh.position.set(x, y, z);
         // What is cut out is drawn in the order of these (scene.ts): by its nearest tree. Babylon's own come of the copies as they were made, all zeros: no number.
-        mesh.getBoundingInfo().boundingSphere.centerWorld.set(x + kind.matrix[12], y + kind.matrix[13], z + kind.matrix[14]);
+        // Wood goes by the farthest tree, so after every kind's leaves.
+        const { centerWorld } = mesh.getBoundingInfo().boundingSphere;
+        if (wood.has(mesh.material!)) centerWorld.set(feet[last], feet[last + 1], feet[last + 2]);
+        else centerWorld.set(x + kind.matrix[12], y + kind.matrix[13], z + kind.matrix[14]);
         mesh.thinInstanceCount = kind.count;
         mesh.thinInstanceBufferUpdated('matrix');
         mesh.thinInstanceBufferUpdated('tint');
