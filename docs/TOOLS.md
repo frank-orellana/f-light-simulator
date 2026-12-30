@@ -49,7 +49,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Find what makes it slow | `pnpm prof flight`: the functions, garbage, textures and meshes of one scene |
 | Know what the flight step allocates, per aircraft | `pnpm alloc` (`--aircraft whoop`, `--wind gusty`, `--field`, `--max 64` to fail above it; with `--field`, a run in which the aircraft crashes or lands, as heliPiston and tourer may, reads low): bytes and µs per step in Node; opt-in, too noisy for CI |
 | Measure on a phone, a tablet or a Quest on USB without touching it | `pnpm bench --on SERIAL --map national-mall --preset high` (`--against REF`: that commit first; the S21 Ultra: with `--app`); a Quest need not be worn (PERFORMANCE.md, "On a phone or a headset") |
-| Measure on a device that is not on USB, or another computer | `pnpm bench --serve`, then `pnpm bench --results`. The same address without `/b` is the game to play, with bug reports |
+| Measure on a device that is not on USB, or another computer | `pnpm bench --serve`, then `pnpm bench --results`. The same address without `/b` is the game to play, as `pnpm preview --dev`: streamed scenery, bug reports |
 | Measure on a laptop without touching it | It keeps the station's page open (`pnpm bench --station`, port 4310); then `pnpm bench --on satellite` from any copy (PERFORMANCE.md, "The station") |
 | Compare with what any copy measured before, by commit | `pnpm bench --history --device s21` (PERFORMANCE.md, "Where results are kept") |
 | See which benchmark servers run, and what commit they serve | `pnpm bench --servers` |
