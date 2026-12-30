@@ -20,7 +20,8 @@
         "desktop",
         "steam",
         "quest"
-      ]
+      ],
+      "preview": "previews/kbos-31b09bd5.webp"
     },
     {
       "id": "airport:KGHG",
@@ -40,7 +41,8 @@
         "desktop",
         "steam",
         "quest"
-      ]
+      ],
+      "preview": "previews/marshfield-bdad37ba.webp"
     },
     {
       "id": "airport:KOWD",
@@ -60,7 +62,8 @@
         "desktop",
         "steam",
         "quest"
-      ]
+      ],
+      "preview": "previews/kowd-8bfe5757.webp"
     },
     {
       "id": "airport:KTVL",
@@ -80,7 +83,8 @@
         "desktop",
         "steam",
         "quest"
-      ]
+      ],
+      "preview": "previews/ktvl-4275c903.webp"
     },
     {
       "id": "airport:MSLP",
@@ -100,7 +104,8 @@
         "desktop",
         "steam",
         "quest"
-      ]
+      ],
+      "preview": "previews/mslp-5c1741cf.webp"
     }
   ]
 }
