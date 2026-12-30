@@ -24,7 +24,7 @@
   },
   "sunHour": 11,
   "spots": {
-    "rcAirplane": { "start": [-4950, -1520], "heading_deg": 30, "pilot": [-4952.7, -1520.7] },
+    "rcAirplane": { "start": [-4948.5, -1517.4], "heading_deg": 30, "pilot": [-4951.2, -1518.1] },
     "airplane": { "start": [1300, -4300], "heading_deg": 10 }
   }
 }

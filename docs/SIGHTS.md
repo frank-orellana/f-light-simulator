@@ -199,8 +199,8 @@ scenes `canyonRim`, `canyonFromAir`, `canyonRiver` and `canyonFlight` of `pnpm b
 
 - **Area:** 14.3 km square, its middle on the Tonto platform between rim and river (36.088, -112.100), so that all of it is worth flying over: the South Rim from
   Hopi Point to Yaki Point, both rim trails, Plateau Point, the river from both sides of Phantom Ranch, and O'Neill Butte, Zoroaster, Cheops and Isis.
-- **Start:** Hopi Point, at the edge of its asphalt loop, with Cheops, Isis and Zoroaster across the canyon. It is level for 8 m and then falls away over the rim: the RC trainer
-  is off the ground after 5 m at full throttle, 9 m at half. A start decides the first view: from eyes 1.7 m up, ten metres further back the flat ground hides
+- **Start:** Hopi Point, at the edge of its asphalt loop, with Cheops, Isis and Zoroaster across the canyon. It is level for 2 m, slopes down for 12 and then falls away over the rim: the RC trainer
+  is off the ground after 12 m at full throttle, 16 m at half, and stays where it is with the motor off (2 m nearer to the edge it rolls over it). A start decides the first view: from eyes 1.7 m up, ten metres further back the flat ground hides
   all the depth, as it did at Yaki and Mather Point (compared from the behind-the-plane camera and the pilot's eye). Other starts: Boat Beach on the river, Plateau Point 390 m above it, and
   in the air over the rim for full-size airplanes (no runway).
 - **The origin's height is 2,400 m,** not the ground's at the origin (about 1,000): the distant mountains are looked for, and fade, from the origin's height, so
