@@ -17,7 +17,8 @@
 // Writes, in ../data/trees/<set> (or $F_LIGHT_DATA/trees/<set>): near-<level>.glb, what the nearest trees are drawn
 // with, for each level of detail (low, medium, high, ultra) that any of the models has and that is lighter than the
 // better ones (a .glb has only high); billboards.png, impostor.png and impostor-normal.png, each tree's best
-// level seen from all sides; and trees.json, which says which levels each tree has. Then it says what each
+// level seen from all sides; trees.json, which says which levels each tree has; and solids.json, what of each an
+// aircraft hits: for the game's own set, packages/core/src/data/trees.json is a copy of it. Then it says what each
 // tree costs, and which limits it breaks. To see it: ?tree_set=<set> in dev.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
@@ -27,13 +28,14 @@ import { DETAILS, type Detail } from '../../../../packages/core/src/levels.ts';
 import { cross, dot, normalize, sub, type Vec3 } from '../../../../packages/core/src/math.ts';
 import { modelMeshes, type PartMesh, type Pieces } from '../../../../packages/core/src/model/mesh.ts';
 import { levelsOf, parseModel, type Model } from '../../../../packages/core/src/model/model.ts';
-import { forestOf, type SpeciesKinds } from '../../../../packages/core/src/trees.ts';
+import { forestOf, type SpeciesKinds, type TreeSolids } from '../../../../packages/core/src/trees.ts';
 import { launch } from '../../../web/e2e/game.ts';
 import { piecesOf, SURFACES_DIR } from './modelFiles.ts';
 import { glbPieces, importGlb } from './readGlb.ts';
 import { bake, type Baked, type BakeKind, type BakeOptions, type Roof } from './treeBake.ts';
 import { glb, largestLimbs, type FileMesh } from './treeMesh.ts';
 import { addOutlines } from './treeOutlines.ts';
+import { treeSolid, type Standing } from './treeSolid.ts';
 
 const root = join(import.meta.dirname, '../../../..'), SETS = join(import.meta.dirname, '../tree-sets');
 const VIEW = 256, CELL = 96, SIDES = 6, GRID = 8;
@@ -128,7 +130,8 @@ export function treeMeshes(kind: string, source: TreeSource, { model, pieces }: 
       if (far > 1e-3) m.normals[i] = normalize([out[0] / half[0], out[1] / half[1] + 0.2, out[2] / half[2]]); // as the crown, not each card
     });
   }
-  return { meshes, height: tall, roof: { ...roofOf(crown), centre: +middle[1].toFixed(3), half: +half[1].toFixed(3) } };
+  const standing: Standing = { place, wide, up };
+  return { meshes, standing, height: tall, roof: { ...roofOf(crown), centre: +middle[1].toFixed(3), half: +half[1].toFixed(3) } };
 }
 
 /**
@@ -233,6 +236,10 @@ async function makeSet(name: string, page: { evaluate(f: typeof bake, options: B
   }
   writeFileSync(join(out, 'trees.json'), JSON.stringify({ kinds, heights: trees.map((tree) => tree.height), species, sides: SIDES, grid: GRID, centre: [0, 0.5, 0], radius, frame, near: Object.fromEntries(kinds.map((kind, k) => [kind, levels[k].map(([level]) => level)])), crops: baked.crops, tops: baked.tops }));
   await addOutlines(out);
+  const solid = await Promise.all(models.map(({ model, surface }, k) => treeSolid(model, trees[k].standing, trees[k].height, surface)));
+  const solids: TreeSolids = { kinds: Object.fromEntries(kinds.map((kind, k) => [kind, solid[k]])), species };
+  writeFileSync(join(out, 'solids.json'), `${JSON.stringify(solids)}\n`);
+  solid.forEach(({ wood, leaves }, k) => { if (!wood.length || !leaves.length) console.log(`  ${kinds[k]}: ${wood.length ? 'NO LEAVES' : 'NO WOOD'} TO HIT: only a library model's tubes and bunches of leaves are solid`); });
 
   levels.forEach((of, k) => of.forEach(([level, tree]) => {
     const { meshes } = tree, layers = layersOf(meshes, baked.covered[k] * (2 * frame) ** 2);
