@@ -293,9 +293,9 @@ test('"hold it" and "braking" show only inside the ring or box', () => {
     return runner.update(0.1, makeState({ position: [0, state.onGround ? 0 : 3, z], ...state }), NEUTRAL).liveCue?.key;
   };
   // The box is from z = 40 to 70, the ring round z = 55.
-  const box = { kind: 'landing', zone: { center: [0, 0, 95], shape: 'rect', size: [12, 0, 30] } } as const;
+  const box: LessonDefinition['steps'][number]['goal'] = { kind: 'landing', zone: { center: [0, 0, 95], shape: 'rect', size: [12, 0, 30] } };
   assert.deepEqual([0, 55].map((z) => at('rcPlane', box, z, { onGround: true, velocity: [0, 0, 5] })), [undefined, 'braking']);
-  const ring = { kind: 'hover', center: [0, 0, 95], radius: 5, minAgl: 2, maxAgl: 6, maxSpeed: 2, holdSeconds: 9 } as const;
+  const ring: LessonDefinition['steps'][number]['goal'] = { kind: 'hover', center: [0, 0, 95], radius: 5, minAgl: 2, maxAgl: 6, maxSpeed: 2, holdSeconds: 9 };
   assert.deepEqual([0, 55].map((z) => at('fpvDrone', ring, z, { onGround: false })), [undefined, 'holdHover']);
 });
 
