@@ -14,7 +14,7 @@ interface Gltf {
   materials: { name: string; alphaMode?: string; emissiveFactor?: number[]; pbrMetallicRoughness: { baseColorFactor: number[]; metallicFactor: number; baseColorTexture?: { index: number } } }[];
   nodes: object[];
   meshes: { primitives: { attributes: Record<string, number>; indices: number; material: number }[] }[];
-  accessors: { bufferView: number; componentType: number; count: number; type: string; min?: number[]; max?: number[] }[];
+  accessors: { bufferView: number; componentType: number; count: number; type: string; normalized?: boolean; min?: number[]; max?: number[] }[];
   bufferViews: { byteOffset: number; byteLength: number }[];
   buffers: { byteLength: number }[];
   images?: { mimeType: string; bufferView: number }[];
@@ -29,8 +29,10 @@ function read(glb: Uint8Array) {
   const json = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + jsonLength))) as Gltf;
   const numbers = (i: number) => {
     const a = json.accessors[i], from = bin + json.bufferViews[a.bufferView].byteOffset;
-    const n = a.count * { VEC3: 3, VEC2: 2, SCALAR: 1 }[a.type]!;
-    return Array.from({ length: n }, (_, k) => (a.componentType === 5126 ? view.getFloat32(from + k * 4, true) : view.getUint16(from + k * 2, true)));
+    const n = a.count * { VEC4: 4, VEC3: 3, VEC2: 2, SCALAR: 1 }[a.type]!;
+    return Array.from({ length: n }, (_, k) => (a.componentType === 5126 ? view.getFloat32(from + k * 4, true)
+      : a.componentType === 5121 ? (a.normalized ? view.getUint8(from + k) / 255 : view.getUint8(from + k))
+        : view.getUint16(from + k * 2, true)));
   };
   return { json, numbers, bytes: (i: number) => glb.subarray(bin + json.bufferViews[i].byteOffset, bin + json.bufferViews[i].byteOffset + json.bufferViews[i].byteLength) };
 }
@@ -116,13 +118,20 @@ test("glb: a cockpit's plain colours are one draw, each in its corners; what shi
   assert.ok(colours.some((_, i) => i % 3 === 0 && leather.every((v, k) => Math.abs(v - colours[i + k]) < 1e-5)), 'the seats are leather');
 });
 
-test('glb: foliage models write volumetric crown AO into COLOR_0, plain boxes do not', () => {
+test('glb: foliage models write volumetric crown AO into normalized RGBA8 COLOR_0, plain boxes do not', () => {
   const oak = MODELS.find((m) => m.id === 'spreadingOak')!, { json, numbers } = read(modelGlb(oak, 'high', anyPicture));
   const leafPrim = json.meshes[0].primitives.find((p) => json.materials[p.material].alphaMode === 'MASK')!;
   assert.ok(leafPrim.attributes.COLOR_0 !== undefined, 'expected COLOR_0 on foliage primitive');
+  const accessor = json.accessors[leafPrim.attributes.COLOR_0];
+  assert.equal(accessor.componentType, 5121);
+  assert.equal(accessor.type, 'VEC4');
+  assert.equal(accessor.normalized, true);
   const colours = numbers(leafPrim.attributes.COLOR_0);
-  assert.equal(colours.length, numbers(leafPrim.attributes.POSITION).length);
-  for (const v of colours) assert.ok(v >= 0.6 && v <= 1.15, `COLOR_0 out of range: ${v}`);
+  assert.equal(colours.length, (numbers(leafPrim.attributes.POSITION).length / 3) * 4);
+  for (let i = 0; i < colours.length; i += 4) {
+    for (let k = 0; k < 3; k++) assert.ok(colours[i + k] >= 0.58 && colours[i + k] <= 1.0, `COLOR_0 out of range: ${colours[i + k]}`);
+    assert.equal(colours[i + 3], 1);
+  }
 
   const plainBox: Model = { ...newModel('box'), materials: { white: { colour: '#ffffff' } }, parts: [{ id: 'b', shape: 'box', size: [1, 1, 1], material: 'white' }] };
   const boxGlb = read(modelGlb(plainBox, 'high', noTextures));

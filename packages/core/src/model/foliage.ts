@@ -92,7 +92,7 @@ export function leafQuads({ clumps, crops = [WHOLE], upright }: Pick<FoliagePart
     const rad = Math.min(1.2, Math.hypot(dx, dy * 0.85, dz)), height = Math.max(0, Math.min(1, (dy + 1) * 0.5));
     const jitter = (share(cardIndex, 0.3819660113) - 0.5) * 0.08;
     const open = Math.max(0, Math.min(1, 0.48 * rad + 0.54 * height - 0.04 + jitter));
-    return [0.66 + 0.42 * open, 0.70 + 0.37 * open, 0.74 + 0.26 * open].map((v) => +v.toFixed(4)) as Vec3;
+    return [0.61 + 0.39 * open, 0.65 + 0.34 * open, 0.69 + 0.24 * open].map((v) => +v.toFixed(4)) as Vec3;
   };
   return clumps.flatMap(([x, y, z, r], i) => {
     if (drawn && !drawn.has(i)) return [];

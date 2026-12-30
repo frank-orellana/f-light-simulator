@@ -13,9 +13,22 @@ import { CUTOUT, type Model, type ModelMaterial } from '../../../../packages/cor
 /** A picture's bytes, by the name a material's texture gives. */
 export type ReadTexture = (file: string) => Uint8Array;
 
-const FLOAT = 5126, UINT16 = 5123, UINT32 = 5125;
+const FLOAT = 5126, UINT16 = 5123, UINT32 = 5125, UNSIGNED_BYTE = 5121;
 const VERTICES = 34962, INDICES = 34963;
 const MIME: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png' };
+
+/** Linear [0..1] RGB triples packed as normalized RGBA8 bytes (4 bytes/vertex, aligned). */
+function rgbaBytes(rgb: readonly number[]): Uint8Array {
+  const count = rgb.length / 3, out = new Uint8Array(count * 4);
+  const byte = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));
+  for (let i = 0; i < count; i++) {
+    out[i * 4] = byte(rgb[i * 3]);
+    out[i * 4 + 1] = byte(rgb[i * 3 + 1]);
+    out[i * 4 + 2] = byte(rgb[i * 3 + 2]);
+    out[i * 4 + 3] = 255;
+  }
+  return out;
+}
 
 /** '#rrggbb' as glTF's linear light, 0 to 1. */
 export function linearColour(hex: string): [number, number, number] {
@@ -111,10 +124,11 @@ export function modelGlb(model: Model, detail: Detail, readTexture: ReadTexture,
     length += padded.length;
     return bufferViews.length - 1;
   };
-  const addAccessor = (data: Float32Array | Uint16Array | Uint32Array, type: 'VEC3' | 'VEC2' | 'SCALAR', target: number, more: object = {}) => {
+  const addAccessor = (data: Float32Array | Uint16Array | Uint32Array | Uint8Array, type: 'VEC4' | 'VEC3' | 'VEC2' | 'SCALAR', target: number, more: object = {}) => {
     accessors.push({
-      bufferView: addView(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), target), componentType: data instanceof Float32Array ? FLOAT : data instanceof Uint16Array ? UINT16 : UINT32,
-      count: data.length / { VEC3: 3, VEC2: 2, SCALAR: 1 }[type], type, ...more,
+      bufferView: addView(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), target),
+      componentType: data instanceof Float32Array ? FLOAT : data instanceof Uint16Array ? UINT16 : data instanceof Uint32Array ? UINT32 : UNSIGNED_BYTE,
+      count: data.length / { VEC4: 4, VEC3: 3, VEC2: 2, SCALAR: 1 }[type], type, ...more,
     });
     return accessors.length - 1;
   };
@@ -148,7 +162,7 @@ export function modelGlb(model: Model, detail: Detail, readTexture: ReadTexture,
         ...(name === cockpit ? { COLOR_0: addAccessor(Float32Array.from(inIt.flatMap((x) => {
           const colour = linearColour(model.materials[x.material].colour);
           return Array.from(x.positions, (_, i) => colour[i % 3]);
-        })), 'VEC3', VERTICES) } : m.colors ? { COLOR_0: addAccessor(Float32Array.from(m.colors), 'VEC3', VERTICES) } : {}),
+        })), 'VEC3', VERTICES) } : m.colors ? { COLOR_0: addAccessor(rgbaBytes(m.colors), 'VEC4', VERTICES, { normalized: true }) } : {}),
       },
       indices: addAccessor(positions.length / 3 > 65535 ? Uint32Array.from(indices) : Uint16Array.from(indices), 'SCALAR', INDICES),
       material,

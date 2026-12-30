@@ -6,7 +6,7 @@
   "placing": { "surface": "tree" },
   "materials": {
     "bark": { "colour": "#a89684", "rough": 0.95, "texture": { "file": "oakBark.jpg", "size": 1.2 } },
-    "leaves": { "colour": "#80a94c", "rough": 0.9, "bothSides": true, "texture": { "file": "leafClumps.png", "size": 1, "cutout": true } }
+    "leaves": { "colour": "#85af4f", "rough": 0.9, "bothSides": true, "texture": { "file": "leafClumps.png", "size": 1, "cutout": true } }
   },
   "parts": [
     { "id": "hitTrunk", "shape": "cylinder", "at": [0.02, 4.1, 0], "radius": 0.46, "topRadius": 0.26, "height": 8.2, "material": "bark", "solid": true, "seen": "never" },

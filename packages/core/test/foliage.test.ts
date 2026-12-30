@@ -94,7 +94,7 @@ test('foliage: volumetric crown AO colours are finite and brighten toward the to
   const corners = leafQuads({ clumps }, 'high').flat();
   for (const { c } of corners) {
     assert.equal(c.length, 3);
-    for (const v of c) assert.ok(Number.isFinite(v) && v >= 0.6 && v <= 1.15, `AO value out of range: ${v}`);
+    for (const v of c) assert.ok(Number.isFinite(v) && v >= 0.58 && v <= 1.0, `AO value out of range: ${v}`);
   }
   const lum = (c: Vec3) => c[0] + c[1] + c[2];
   const top = corners.reduce((best, cur) => (cur.p[1] > best.p[1] ? cur : best));

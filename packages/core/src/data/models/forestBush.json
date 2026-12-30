@@ -6,7 +6,7 @@
   "placing": { "surface": "tree" },
   "materials": {
     "bark": { "colour": "#887868", "rough": 0.95, "texture": { "file": "oakBark.jpg", "size": 1 } },
-    "leaves": { "colour": "#7ca64a", "rough": 0.9, "bothSides": true, "texture": { "file": "leafClumps.png", "size": 1, "cutout": true } }
+    "leaves": { "colour": "#80ac4d", "rough": 0.9, "bothSides": true, "texture": { "file": "leafClumps.png", "size": 1, "cutout": true } }
   },
   "parts": [
     { "id": "hitCrown", "shape": "sphere", "at": [-0.034, 0.997, -0.062], "radius": 0.928, "stretch": [1.541, 1, 1.496], "material": "leaves", "solid": true, "seen": "never" },
