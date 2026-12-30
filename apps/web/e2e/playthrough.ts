@@ -9,7 +9,6 @@
 //                                       tool (the track builder, the model editor and the Geodata tool), an id
 // Options: --browser firefox (the screens only: it draws the flights in software, too slowly);
 //   --part 2/3 (the second of three parts, for as many machines: parts.ts).
-// GitHub draws the screens on Low, which its processor manages, but the lost graphics contexts on Medium (graphicsOf).
 // On CI a run whose page lost a file of the game is played once more; right the second time, it passes with a warning (playAgain).
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -18,7 +17,6 @@ import { AIRCRAFT, isFlyable } from '@f-light/core/aircraft';
 import { MISSIONS, missionAircraft } from '@f-light/core/mission/missions';
 import { defaultProfile, type Profile } from '@f-light/core/profile';
 import { raceAircraft, TRACKS } from '@f-light/core/race/tracks';
-import { withPreset } from '@f-light/core/settings';
 import { defaultTutorialAircraft, defaultTutorialMap, isTutorialPlayable, TUTORIALS } from '@f-light/core/tutorials';
 import { help } from '../../../scripts/help.ts';
 import { devServer, launch, root, withoutWorld } from './game.ts';
@@ -63,17 +61,6 @@ const all: Run[] = [
   && (!positionals.length || positionals.some((words) => r.name.includes(words))));
 if (!all.length) throw new Error(`Nothing is called ${positionals.join(', ')}`);
 const runs = args.part === undefined ? all : partOf(all, args.part);
-
-/**
- * GitHub's computers have no graphics card: on Medium, the default, every click waited for a slow picture, and six
- * screens took 619 s in Firefox against 225 on Low with half the pixels a side. The screens are about what happens, not how
- * it looks. A lost graphics context stays on Medium, whose shadows and packed photos must come back too, and the smoke test
- * (smoke.ts) starts on it. On a computer of one's own every run does.
- */
-const graphicsOf = (run: Run): Profile['graphics'] => {
-  const usual = defaultProfile().graphics;
-  return process.env.CI && !run.name.startsWith('screen lost context') ? { ...withPreset(usual, 'low', false), renderScale: 0.5 } : usual;
-};
 
 interface Pretend { __axes: number[]; __down: number[]; __trigger: number; __pad: { id: string; mapping: GamepadMappingType; buttons: number } }
 /** In the page, before its scripts: one controller (__pad), moved by __axes, __down and __trigger (the right one, part way too). */
@@ -201,7 +188,7 @@ async function play(run: Run) {
   if (args.browser === 'firefox') await page.addInitScript(logInWords);
   await page.addInitScript(pretend);
   await page.addInitScript((text) => { if (!localStorage.getItem('f-light.profile')) localStorage.setItem('f-light.profile', text); },
-    JSON.stringify({ ...defaultProfile(), updatedAt: 1, showWelcome: false, flight: run.flight, graphics: graphicsOf(run) }));
+    JSON.stringify({ ...defaultProfile(), updatedAt: 1, showWelcome: false, flight: run.flight }));
   await withoutWorld(page, run.kind === 'tool' ? tools[toolOf(run).of]!.url : server.url);
   if (run.kind === 'tool' && toolOf(run).of === 'geodata') await geodataApi(page, tools.geodata!.url);
   try {
