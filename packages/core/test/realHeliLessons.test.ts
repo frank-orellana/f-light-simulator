@@ -26,7 +26,7 @@ for (const id of LESSONS) for (const { id: aircraft } of lessonAircraft(id)) {
   for (const level of ASSIST_LEVELS) test(`${id} can be flown through on the ${aircraft} on ${level}`, () => assertFlown(id, aircraft, level, pilot(aircraft), { attempts: 1, aloneOnAcro: true }));
   test(`${id} is not passed by waiting`, () => assertNotPassedByWaiting(id, aircraft, 'trainer'));
   // The approach begins in the air: it is flown in.
-  if (id !== 'real-heli-approach') test(`${id} alone starts at rest on the ${aircraft}`, () => assertAloneWaits(id, aircraft));
+  test(`${id} alone starts at rest on the ${aircraft}`, () => assertAloneWaits(id, aircraft));
 }
 
 test('real helicopters: only what is flown alone is graded, and every control handed over is said', () => LESSONS.forEach(assertPracticeThenAlone));

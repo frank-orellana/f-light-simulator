@@ -196,6 +196,9 @@ export class Quadcopter implements FlightModel {
     this.state = this.parked([0, 0, 0], 0);
   }
 
+  /** Where the throttle (0..1) holds a hover, in the current assist level. */
+  get hoverLever() { return TUNING[this.assist].hold ? 0.5 : this.hoverOutput; }
+
   /** The height of its position above its frame's legs at rest (m), as it stands on them. */
   restHeight(): number { return this.spec.body.height / 2 - this.spec.mass * G / (4 * this.spring.stiffness); }
 

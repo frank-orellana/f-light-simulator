@@ -117,6 +117,8 @@ export interface FlightModel {
    * When `spawn.agl > 0`, starts airborne at that height above `at` moving forward at `spawn.speed`.
    */
   reset(at: Vec3, heading?: number, spawn?: SpawnOptions): void;
+  /** Where the throttle or collective lever (0..1) about hovers, in the current assist level: aircraft that can. */
+  readonly hoverLever?: number;
   /** The height of its position above its lowest point at rest (m): its wheels, skids or frame's legs, or its floats afloat. */
   restHeight(afloat: boolean): number;
   /** time: the simulation's clock (s), for the air's gusts; 0 when the caller has none. */

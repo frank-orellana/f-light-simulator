@@ -28,7 +28,7 @@ for (const id of LESSONS) for (const { id: aircraft } of lessonAircraft(id)) {
   for (const level of need ? [need] : ASSIST_LEVELS) test(`${id} can be flown through on the ${aircraft} on ${level}`, () => assertFlown(id, aircraft, level, pilot(aircraft), { attempts: 1, aloneOnAcro: true }));
   test(`${id} is not passed by waiting on the ${aircraft}`, () => assertNotPassedByWaiting(id, aircraft, need ?? 'trainer'));
   // Acro and the landing begin in the air.
-  if (id === 'fpv-drone-hover' || id === 'fpv-drone-forward') test(`${id} alone starts at rest on the ${aircraft}`, () => assertAloneWaits(id, aircraft));
+  test(`${id} alone starts at rest on the ${aircraft}`, () => assertAloneWaits(id, aircraft));
 }
 
 test('FPV drones: only what is flown alone is graded, and every control handed over is said', () => LESSONS.forEach(assertPracticeThenAlone));
