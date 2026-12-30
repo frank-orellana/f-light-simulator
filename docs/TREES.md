@@ -157,8 +157,8 @@ first version, of outside pieces, and would write that over them.
   | `forestBush` | 175 | 375 | 522 | 834 |
   | `blackOak` | 279 | 708 | 1092 | 1596 |
   | `cambridgeOak` | 275 | 692 | 1093 | 1585 |
-  | `whitePine` | 241 | 613 | 857 | 1289 |
-  | `tallWhitePine` | 243 | 626 | 867 | 1299 |
+  | `whitePine` | 258 | 552 | 812 | 1292 |
+  | `tallWhitePine` | 259 | 560 | 818 | 1298 |
 - Simple solid shapes, not drawn, are what can be hit: `hitTrunk` and `hitCrown` (the bush only its crown, the Cambridge
   oak also its two leaders).
 - The Blender trees have `upright` leaf cards. The conifers share one picture (`coniferNeedles.png`), the two Blender oaks
