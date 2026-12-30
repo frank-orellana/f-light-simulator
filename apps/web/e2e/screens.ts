@@ -66,8 +66,13 @@ export async function settings(page: Page, note: Note) {
     await openTab(tab);
     wanted[tab] = await changeTab(page, tab, note);
   }
+  await page.addInitScript(() => {
+    new MutationObserver((_, all) => { if (document.querySelector('.welcome')) { Object.assign(globalThis, { __welcomed: true }); all.disconnect(); } }).observe(document, { childList: true, subtree: true });
+  });
   await page.reload();
-  await press(page, 'Continue'); // the welcome, which this turned on
+  // The welcome, which this turned on. It goes by itself after 3 s (WelcomeScreen.vue), before a slow computer has pressed its button.
+  await page.waitForFunction(() => '__welcomed' in globalThis, undefined, { timeout: SLOW }).catch(() => note('settings: no welcome, though it was turned on'));
+  await Promise.race([page.locator('.welcome .continue').click({ timeout: SLOW }).catch(() => { /* gone by itself */ }), page.locator('.welcome').waitFor({ state: 'detached', timeout: SLOW })]);
   await press(page, 'Settings');
   for (const tab of TABS) {
     await openTab(tab);
