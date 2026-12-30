@@ -49,9 +49,21 @@ export function wallShare(heights: ArrayLike<number>, size: number, spacing: num
 /** Grids with samples this close together, m, or closer take steep ground from the finest heights there are. */
 const FINE = 16;
 /**
+ * How wide a square the ground at a spot is the mean of, m: as far as the samples of its chunk are apart, as a single height of
+ * a cliff's edge is its top or its foot by chance. On an edge the widest of the chunks that meet there, so that all have the same height.
+ * x, z: from the terrain's south-west corner; past its sides the nearest chunk's.
+ */
+export function cellAt(spacingOf: (ci: number, cj: number) => number, count: number, x: number, z: number): number {
+  const sides = (v: number) => {
+    const at = Math.floor(v / CHUNK), both = v % CHUNK === 0 ? [at - 1, at] : [at];
+    return both.map((c) => Math.min(count - 1, Math.max(0, c)));
+  };
+  return Math.max(...sides(z).flatMap((cj) => sides(x).map((ci) => spacingOf(ci, cj))));
+}
+/**
  * Where the mesh may stray this much or more, m, it may stray twice as much once finer. The Grand Canyon's walls are nearer to
  * the ground than before all the same, as a wide grid steps over what lies between: 1.5 to 4 km away the worst hundredth is off by
- * 3.8 m instead of 7.1, for a quarter more triangles; at the same tolerance it would be 2.8 m for 2.3 times as many.
+ * 4.5 m instead of 8.1, for an eighth more triangles; at the same tolerance it would be 3.1 m for 2.2 times as many.
  */
 const MUCH = 2;
 /** A chunk with walls gets a step finer, but no finer than `finest`, a k: more would show nothing that the heights know. */
@@ -145,29 +157,36 @@ export async function buildTerrain(
   const finest = finestAt(origin.lat, origin.lon);
   /** The walls are looked for in a grid of this many squares a side: 8 m each, 16 where the heights are coarse. */
   const look = 2 ** Math.min(finest, 6);
-  /** The ground above the origin, across a side, spacing m apart from x0, z0. */
-  const sampled = async (x0: number, z0: number, across: number, spacing: number) => {
+  /** The ground above the origin, across a side, spacing m apart from x0, z0, each the mean over its cell. */
+  const sampled = async (x0: number, z0: number, across: number, spacing: number, cell: (x: number, z: number) => number) => {
     const raw = new Float32Array(across * across), zoom = zoomFor(origin.lat, spacing, MAX_ZOOM);
     for (let j = 0; j < across; j++) {
       for (let i = 0; i < across; i++) {
-        const x = x0 + i * spacing, z = z0 + j * spacing, [px, py] = mercatorPixel(...localToGeo(origin, x, z), zoom);
+        const x = x0 + i * spacing, z = z0 + j * spacing, [px, py] = mercatorPixel(...localToGeo(origin, x, z), zoom), wide = cell(x, z);
         // The sea (and its floor) at sea level.
-        raw[j * across + i] = applyPoiFlatten(flat, x, z, Math.max(0, await elevation(zoom, px, py, true, spacing <= FINE)) - origin.elevation);
+        raw[j * across + i] = applyPoiFlatten(flat, x, z, Math.max(0, await elevation(zoom, px, py, true, wide <= FINE ? wide : 0)) - origin.elevation);
       }
     }
     return raw;
   };
+  const details: Detail[] = [];
+  const chosen = async (ci: number, cj: number) => {
+    const x0 = -reach + ci * CHUNK, z0 = -reach + cj * CHUNK, plain = detail(nearest(pois, x0, z0)), spacing = CHUNK / look;
+    return plain.k < finest ? finerForWalls(plain, wallShare(await sampled(x0, z0, look + 1, spacing, () => spacing), look + 1, spacing), finest) : plain;
+  };
+  const cell = (x: number, z: number) => cellAt((ci, cj) => CHUNK / 2 ** details[cj * COUNT + ci].k, COUNT, x + reach, z + reach);
   let triangles = 0, samples = 0;
   for (let cj = 0; cj < COUNT; cj++) {
+    // Two rows ahead: a chunk takes heights from its neighbours' ground too.
+    while (details.length < Math.min(COUNT, cj + 3) * COUNT) details.push(await chosen(details.length % COUNT, Math.floor(details.length / COUNT)));
     for (let ci = 0; ci < COUNT; ci++) {
       const x0 = -reach + ci * CHUNK, z0 = -reach + cj * CHUNK;
-      const plain = detail(nearest(pois, x0, z0));
-      const { k, tolerance } = plain.k < finest ? finerForWalls(plain, wallShare(await sampled(x0, z0, look + 1, CHUNK / look), look + 1, CHUNK / look), finest) : plain;
+      const { k, tolerance } = details[cj * COUNT + ci];
       const size = 2 ** k + 1, spacing = CHUNK / (size - 1);
       // Where it is levelled, some squares past its edges too: water across an edge is water in both chunks.
       const levelled = pois.some((p) => p.flatten !== undefined && nearest([p], x0, z0) < (p.blend ?? 300));
       const past = levelled ? (Math.ceil(WIDE / SHORE) + 1) * SHORE / spacing : 0, across = size + 2 * past;
-      const raw = await sampled(x0 - past * spacing, z0 - past * spacing, across, spacing);
+      const raw = await sampled(x0 - past * spacing, z0 - past * spacing, across, spacing, cell);
       const ground = levelled ? levelChunk(pois, runways, known, -origin.elevation, raw, across, spacing, x0 - past * spacing, z0 - past * spacing) : undefined;
       const inner = <T extends Float32Array | Uint8Array>(all: T, own: T) => own.map((_, n) => all[(Math.floor(n / size) + past) * across + n % size + past]) as T;
       const heights = ground ? inner(ground.heights, new Float32Array(size * size)) : raw;

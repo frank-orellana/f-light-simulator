@@ -118,14 +118,15 @@ export async function groundRange(z: number, x: number, y: number): Promise<{ lo
 /**
  * Height above sea level (m) at a Web Mercator pixel of zoom z, between the tiles' pixels. A coarse zoom's stays
  * within what a finer one has there, so no false peak is left and no real one lost; `checked` false: as it comes.
- * `finest`: steep ground by the finest measure there is, for what is seen from close by: it is much to download.
+ * `cell`: steep ground by the finest measure there is, its mean over this many metres, for what is seen from close by: it
+ * is much to download. 0: without it.
  */
-export async function elevation(z: number, px: number, py: number, checked = true, finest = false) {
+export async function elevation(z: number, px: number, py: number, checked = true, cell = 0) {
   const n = TILE * 2 ** z;
   if (z >= OWN_ZOOM) {
     const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * py / n))) * 180 / Math.PI, lon = px / n * 360 - 180;
     const own = await swissGround(lat, lon) ?? await usgsGround(lat, lon);
-    const fine = own !== undefined && finest ? await usgsFine(lat, lon) : undefined;
+    const fine = own !== undefined && cell ? await usgsFine(lat, lon, cell) : undefined;
     if (own !== undefined) return fine ? own + (fine.height - own) * fine.share : own;
   }
   const x0 = Math.floor(px - 0.5), y0 = Math.min(n - 2, Math.max(0, Math.floor(py - 0.5)));

@@ -40,17 +40,18 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
   | Chunk | Grid, tolerance | Triangles a chunk | Off by, mean | worst hundredth |
   | --- | --- | --- | --- | --- |
   | Farther than 4 km | 32 m, 4 m | 295 | 2.60 m | 18.7 m |
-  | | **16 m, 8 m** | 409 | 2.10 m | 9.9 m |
-  | | 16 m, 6 m | 548 | 1.70 m | 8.4 m |
-  | Up to 4 km | 16 m, 2 m | 1,120 | 1.05 m | 7.1 m |
-  | | **8 m, 4 m** | 1,394 | 0.99 m | 3.8 m |
-  | | 8 m, 2 m | 2,619 | 0.60 m | 2.8 m |
+  | | **16 m, 8 m** | 333 | 2.45 m | 11.9 m |
+  | | 16 m, 6 m | 450 | 2.03 m | 10.3 m |
+  | Up to 4 km | 16 m, 2 m | 1,018 | 1.26 m | 8.1 m |
+  | | **8 m, 4 m** | 1,157 | 1.13 m | 4.5 m |
+  | | 8 m, 2 m | 2,233 | 0.72 m | 3.1 m |
 
 - **Steep ground in the United States: 1 m heights** (`place/usgsFine.ts`), on top of the USGS's 10 m ones, which round a cliff off. The same agency's lidar
   (3DEP, "Digital Elevation Model (DEM) 1 meter", public domain, credit as for the 10 m heights), found through its
   [index](https://tnmaccess.nationalmap.gov/api/v1/products) by itself, for any place; only the pieces that are needed are read, into the shared build cache. They count from a slope of
   19° on and wholly from 31°, worked out every second of arc and evened out between, and not where nobody measured: so no step shows where they
-  start or end. For a map's grids of 16 m and finer (SIGHTS.md); the streamed ground, a sample every 60 m, stays by the 10 m ones. Covered: all of the Grand Canyon's
+  start or end. A sample is their mean over a square as wide as its grid's spacing, not the height at one spot: that is a ledge's top or its foot by chance (up to
+  11 m from the mean at 16 m apart), and straight edges came out as rows of teeth. On an edge between two grids both take the wider one's (`cellAt`). For a map's grids of 16 m and finer (SIGHTS.md); the streamed ground, a sample every 60 m, stays by the 10 m ones. Covered: all of the Grand Canyon's
   steep ground within 7 km of the middle; of Monument Valley's a third, as the lidar ends at the state line (37.0): the mesas in Utah, not the Mittens and Merrick Butte in Arizona.
   The whole files of these two places, with their addresses and SHA-256, are on Frank's PC (`data/usgs-1m/`).
 

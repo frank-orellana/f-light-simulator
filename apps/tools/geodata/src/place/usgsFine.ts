@@ -13,7 +13,7 @@ const LISTED = 10;
 /** Spots a degree where it is worked out how much the finest counts, and how many a side are kept together. */
 const SPOTS = 3600, SIDE = 32;
 /** Blocks in memory: a place's width of them. */
-const KEPT = 48;
+const KEPT = 64;
 /** By the ground's rise over run in the 10 m heights: from the first on the finest counts, from the second wholly (19 and 31 degrees). */
 const STEEP = [0.35, 0.6] as const;
 
@@ -37,9 +37,8 @@ interface Block { share: Float32Array; zone: number; sheets: { sheet: Sheet; pie
 const smooth = (from: number, to: number, v: number) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
 const ACROSS = SIDE + 1;
 
-/** A height of the finest between its four numbers, undefined where the block has none. */
-function fine({ zone, sheets }: Pick<Block, 'zone' | 'sheets'>, lat: number, lon: number): number | undefined {
-  const [e, n] = toUtm(lat, lon, zone);
+/** A height of the finest between its four numbers, undefined where the block has none. e, n: m east and north in its zone. */
+function fine({ sheets }: Pick<Block, 'sheets'>, e: number, n: number): number | undefined {
   for (const { sheet: s, pieces } of sheets) {
     const x = e - s.west - 0.5, y = s.north - n - 0.5, i = Math.floor(x), j = Math.floor(y);
     if (i < 0 || j < 0 || i + 1 >= s.width || j + 1 >= s.width) continue;
@@ -48,6 +47,18 @@ function fine({ zone, sheets }: Pick<Block, 'zone' | 'sheets'>, lat: number, lon
     if (Math.min(a, b, c, d) > NOTHING) return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
   }
   return undefined;
+}
+
+/** The mean of the heights a metre apart in a square of `cell` m about a spot, of those that are known; undefined where the spot's own is not. */
+export function cellMean(height: (e: number, n: number) => number | undefined, e: number, n: number, cell: number): number | undefined {
+  const own = height(e, n), side = Math.round(cell);
+  if (own === undefined || side <= 1) return own;
+  let sum = 0, count = 0;
+  for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) {
+    const h = height(e + i + (1 - side) / 2, n + j + (1 - side) / 2);
+    if (h !== undefined) { sum += h; count++; }
+  }
+  return count ? sum / count : own;
 }
 
 /**
@@ -85,7 +96,7 @@ async function read(y0: number, x0: number): Promise<Block | undefined> {
   // One UTM zone to a block: beside the line between two both have files. An older file is read only where the newer have holes.
   const zones = [...urls].map((url) => +/_1M_(\d+)_/.exec(url)![1]), zone = zones[0], out: Block = { share, zone, sheets: [] };
   let there: boolean[] = [];
-  const look = () => there = Array.from({ length: n * n }, (_, k) => fine(out, (y0 + Math.floor(k / n) - 1) / SPOTS, (x0 + k % n - 1) / SPOTS) !== undefined);
+  const look = () => there = Array.from({ length: n * n }, (_, k) => fine(out, ...toUtm((y0 + Math.floor(k / n) - 1) / SPOTS, (x0 + k % n - 1) / SPOTS, zone)) !== undefined);
   for (const [k, url] of [...urls].entries()) {
     if (zones[k] !== zone) continue;
     const sheet = await headOf(url), corners = [[south, west], [south, east], [north, west], [north, east]].map(([lat, lon]) => toUtm(lat, lon, zone));
@@ -107,14 +118,14 @@ async function read(y0: number, x0: number): Promise<Block | undefined> {
   return share.some((s) => s > 0) ? out : undefined;
 }
 
-/** The ground's height, m, and how much it counts beside the 10 m one, 0 to 1; undefined where that is all there is. */
-export async function usgsFine(lat: number, lon: number): Promise<{ height: number; share: number } | undefined> {
+/** The ground's mean height over `cell` m, and how much it counts beside the 10 m one, 0 to 1; undefined where that is all there is. */
+export async function usgsFine(lat: number, lon: number, cell: number): Promise<{ height: number; share: number } | undefined> {
   if (!nearUnitedStates(lat, lon)) return undefined;
   const y = lat * SPOTS, x = lon * SPOTS, y0 = Math.floor(y / SIDE) * SIDE, x0 = Math.floor(x / SIDE) * SIDE;
   const block = await kept(blocks, `${y0},${x0}`, () => read(y0, x0), KEPT);
   if (!block) return undefined;
   const i = Math.floor(x - x0), j = Math.floor(y - y0), tx = x - x0 - i, ty = y - y0 - j, at = j * ACROSS + i, s = block.share;
   const share = (s[at] * (1 - tx) + s[at + 1] * tx) * (1 - ty) + (s[at + ACROSS] * (1 - tx) + s[at + ACROSS + 1] * tx) * ty;
-  const height = share > 0 ? fine(block, lat, lon) : undefined;
+  const height = share > 0 ? cellMean((e, n) => fine(block, e, n), ...toUtm(lat, lon, block.zone), cell) : undefined;
   return height === undefined ? undefined : { height, share };
 }

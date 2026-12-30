@@ -126,6 +126,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       models are in; measure each with the `performance` reports.
 
 - [ ] Grand Canyon (SIGHTS.md, "The Grand Canyon"), before it is published:
+      - [ ] Where a cliff crosses the map's side, the world's coarser ground beside it ends without a skirt: a few pixels of sky, 9 km from the start (`tileMesh` in `render/worldTerrain.ts`).
       - [ ] Fewer triangles round packaged sharp photos: the ground there is 4 m apart, also where it is level and the heights are 10 m apart (geodata `terrain.ts`).
       - [ ] Take the 2019 photos from the USGS (free) or AWS (an account, likely cents) instead of Planetary Computer, whose terms leave publishing open: Frank decides (SIGHTS.md, "Choosing a photo's year").
 - [ ] Monument Valley (SIGHTS.md, "Monument Valley"), before it is published:
