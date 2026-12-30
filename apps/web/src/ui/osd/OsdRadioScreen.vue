@@ -28,8 +28,8 @@ function gimbals() {
 // The aircraft's OSD comes with the video, as from its flight controller. A few times a second is
 // as often as anyone reads it; the horizon with it.
 const osd = ref<HTMLCanvasElement>(), OSD_MS = 66;
-/** The least height of a row of its text, px: on a phone's small screen fewer rows, still readable. */
-const ROW = 10.3;
+/** The least height of a row of its text, px: on a phone's small screen fewer rows, still readable. More where the pixels are large. */
+const ROW = devicePixelRatio < 1.5 ? 12 : 10.3;
 const frames = createDroneFrames();
 let next = 0, drawnAt = 0;
 function drawOsd(now: number) {
@@ -38,11 +38,16 @@ function drawOsd(now: number) {
   const c = osd.value, ctx = c?.getContext('2d');
   if (!c || !ctx || now - drawnAt < OSD_MS) return;
   drawnAt = now;
-  // Sharp at the size it is drawn at, in half steps: a pinch does not make a new canvas each time.
-  const width = usual, height = usual * RADIO_SHAPE, density = devicePixelRatio * Math.ceil(2 * at.width / usual) / 2;
-  const wide = Math.round(width * density), high = Math.round(height * density);
-  if (c.width !== wide || c.height !== high) { c.width = wide; c.height = high; }
-  ctx.setTransform(density, 0, 0, density, 0, 0);
+  // Sharp at the size it is drawn at, in half steps: a pinch does not make a new canvas each time. Its CSS size is
+  // that size too: browsers draw what leans at its CSS size, so one enlarged by the radio's scale alone is blurred.
+  const width = at.width, height = width * RADIO_SHAPE, step = Math.ceil(2 * width / usual) / 2;
+  const wide = Math.round(usual * step * devicePixelRatio), high = Math.round(usual * step * RADIO_SHAPE * devicePixelRatio);
+  if (c.width !== wide || c.height !== high) {
+    c.width = wide; c.height = high;
+    c.style.setProperty('--w', `${usual * step}px`);
+    c.style.setProperty('--shrink', `${1 / step}`);
+  }
+  ctx.setTransform(wide / width, 0, 0, high / height, 0, 0);
   drawDroneOsd(ctx, width, height, frames(props.aircraft, props.units, false), Math.min(SMALL_ROWS, height / ROW));
 }
 
@@ -191,7 +196,7 @@ onBeforeUnmount(() => {
     @pointerdown.prevent="down" @pointermove="move" @pointerup="up" @pointercancel="up" @lostpointercapture="up" @wheel.prevent.stop="wheel"
   >
     <div ref="screen" class="screen" role="img" :aria-label="t.osd.items.radioScreen" />
-    <canvas ref="osd" class="video-osd" :style="{ transform: RADIO_TILT }" aria-hidden="true" />
+    <canvas ref="osd" class="video-osd" :style="{ transform: `translate(-50%, -50%) scale(var(--shrink)) ${RADIO_TILT}` }" aria-hidden="true" />
     <div v-if="snow > 0" class="snow" :style="{ transform: RADIO_TILT, opacity: snow }" aria-hidden="true" />
     <div class="hold top" data-covers />
     <div class="hold body" />
@@ -216,6 +221,6 @@ onBeforeUnmount(() => {
 }
 @keyframes snow { to { background-position: 37px 61px; } }
 @media (prefers-reduced-motion: reduce) { .snow { animation: none; } }
-.video-osd { position: absolute; inset: 0; width: 100%; height: 100%; }
+.video-osd { position: absolute; left: 50%; top: 50%; width: var(--w); height: calc(var(--w) * 5 / 9); }
 .screen { width: var(--w); aspect-ratio: 9 / 5; }
 </style>

@@ -28,22 +28,27 @@ export interface DroneOsdFrame {
 
 /** Rows of characters the height holds: Betaflight's NTSC screen has 13. */
 const ROWS = 13;
-/** A small screen's: fewer and larger, and no sidebars. */
-export const SMALL_ROWS = 8;
+/** A small screen's at most: fewer, with thinner letters and lines, and no sidebars. */
+export const SMALL_ROWS = 10;
+/** Of a row: the black edge round everything, both sides together, and a line. */
+const FULL = { weight: 700, edge: 0.22, line: 0.12 };
+const THIN = { weight: 500, edge: 0.14, line: 0.075 };
 const DEG = Math.PI / 180;
 
 /** Draws one frame over the whole canvas; w and h: its size in the units the context draws in. */
 export function drawDroneOsd(ctx: CanvasRenderingContext2D, w: number, h: number, f: DroneOsdFrame, rows = ROWS) {
   ctx.clearRect(0, 0, w, h);
   const row = h / rows;
-  const outline = Math.max(2, row * 0.22);
-  ctx.font = `700 ${Math.round(row * 0.82)}px ui-monospace, Menlo, Consolas, monospace`;
+  const style = rows === ROWS ? FULL : THIN;
+  const pixel = 1 / ctx.getTransform().a; // thin lines still fill the screen's own pixels
+  const outline = Math.max(style === THIN ? 2.4 * pixel : 2, row * style.edge), line = Math.max(style === THIN ? 1.3 * pixel : 0, row * style.line);
+  ctx.font = `${style.weight} ${Math.round(row * 0.82)}px ui-monospace, Menlo, Consolas, monospace`;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   const cx = w / 2, cy = h / 2;
 
   /** A white stroke with a black edge, as the OSD chip's characters have. */
-  const stroke = (draw: () => void, width = row * 0.12) => {
+  const stroke = (draw: () => void, width = line) => {
     ctx.beginPath();
     draw();
     ctx.strokeStyle = '#000';
@@ -111,7 +116,7 @@ export function drawDroneOsd(ctx: CanvasRenderingContext2D, w: number, h: number
     text(f.home.distance, margin + row * 0.9, row * 1.6, 'left');
     // A little house before it.
     const x = margin, y = row * 1.6, a = row * 0.3;
-    stroke(() => { ctx.moveTo(x, y); ctx.lineTo(x + a, y - a); ctx.lineTo(x + 2 * a, y); ctx.moveTo(x + a * 0.4, y); ctx.lineTo(x + a * 0.4, y + a); ctx.lineTo(x + a * 1.6, y + a); ctx.lineTo(x + a * 1.6, y); }, row * 0.09);
+    stroke(() => { ctx.moveTo(x, y); ctx.lineTo(x + a, y - a); ctx.lineTo(x + 2 * a, y); ctx.moveTo(x + a * 0.4, y); ctx.lineTo(x + a * 0.4, y + a); ctx.lineTo(x + a * 1.6, y + a); ctx.lineTo(x + a * 1.6, y); }, line * 0.75);
     ctx.save();
     ctx.translate(cx, bottom - row * 1.15);
     ctx.rotate(f.home.turn);
