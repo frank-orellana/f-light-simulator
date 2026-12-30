@@ -44,11 +44,11 @@ jobs:
       - run: pnpm --filter @f-light/web exec playwright install ${{ matrix.browser }}
       # The Ubuntu packages Playwright names for it. Chromium and Firefox start without theirs.
       - if: matrix.browser == 'webkit'
-        run: bash .github/apt.sh $(pnpm --filter @f-light/web exec playwright install-deps --dry-run webkit | sed -n 's/.*--no-install-recommends \([^"]*\).*/\1/p')
+        run: bash .github/apt.sh node apps/web/node_modules/playwright/cli.js install-deps webkit
       # Firefox starts no sound without a sound device, and one screen listens to the engine: a device nobody hears.
       - if: matrix.browser == 'firefox'
         run: |
-          bash .github/apt.sh pulseaudio pulseaudio-utils
+          bash .github/apt.sh sh -c 'apt-get update && apt-get install -y pulseaudio'
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink
       # Firefox has WebGL without a GPU only in a window, so it runs in a virtual display.
