@@ -124,7 +124,7 @@ export class NearestPlaces {
     let count = 0;
     for (let ring = 0; (ring - 1) * cell < reach + from; ring++) {
       // Rings of cells round the point's own: nothing in this one is nearer than the rings inside it are wide.
-      if (!curve && count > most && far[most] <= (Math.max(ring - 1, 0) * cell) ** 2) break;
+      if (!curve && count > most && far[0] <= (Math.max(ring - 1, 0) * cell) ** 2) break;
       for (let r = row - ring; r <= row + ring; r++) {
         if (r < 0 || r >= this.down) continue;
         const step = r === row - ring || r === row + ring ? 1 : 2 * ring;
@@ -136,14 +136,14 @@ export class NearestPlaces {
             const mx = this.x0 + c * cell + half - x, mz = this.z0 + r * cell + half - z;
             if (Math.max(Math.abs(mx) - half, 0) ** 2 + Math.max(Math.abs(mz) - half, 0) ** 2 >= reach * reach) continue;
             // From its middle to its corners a cell counts as this much less at most.
-            if (count > most && Math.max(curveFar(curve, mx, mz) - steep, 0) ** 2 >= far[most]) continue;
+            if (count > most && Math.max(curveFar(curve, mx, mz) - steep, 0) ** 2 >= far[0]) continue;
           }
           for (let i = this.starts[at]; i < this.starts[at + 1]; i++) {
             const id = this.order[i], dx = this.places[3 * id] - x, dy = this.places[3 * id + 1] - y, dz = this.places[3 * id + 2] - z;
             let d = dx * dx + dy * dy + dz * dz;
             if (d >= reach * reach) continue;
             if (curve) d = curveFar(curve, dx, dz) ** 2;
-            if (count > most && d >= far[most]) continue;
+            if (count > most && d >= far[0]) continue;
             if (sight) {
               const middle = dy + BALL, along = dx * ax + middle * ay + dz * az;
               const across = Math.abs(dx * sx + middle * sy + dz * sz) * cosAcross - along * sinAcross;
@@ -151,17 +151,43 @@ export class NearestPlaces {
               const out = Math.max(across, high) - BALL;
               if (out > 0) d = (Math.sqrt(d) + OUTSIDE * out) ** 2;
             }
-            if (!curve && d >= reach * reach || count > most && d >= far[most] || hidden?.(id, dx, dy, dz)) continue;
-            let k = count > most ? most : count++;
-            for (; k > 0 && far[k - 1] > d; k--) { far[k] = far[k - 1]; found[k] = found[k - 1]; }
-            far[k] = d;
-            found[k] = id;
+            if (!curve && d >= reach * reach || count > most && d >= far[0] || hidden?.(id, dx, dy, dz)) continue;
+            if (count > most) this.sink(d, id, count);
+            else {
+              // Up from the end, past those less far.
+              let k = count++;
+              for (; k > 0 && far[(k - 1) >> 1] < d; k = (k - 1) >> 1) { far[k] = far[(k - 1) >> 1]; found[k] = found[(k - 1) >> 1]; }
+              far[k] = d;
+              found[k] = id;
+            }
           }
         }
       }
     }
+    // Near to far: the farthest of those left goes to the end, again and again.
+    for (let end = count - 1; end > 0; end--) {
+      const d = far[end], id = found[end];
+      far[end] = far[0];
+      found[end] = found[0];
+      this.sink(d, id, end);
+    }
     this.radius = count > most ? Math.sqrt(far[most]) : !curve ? reach : count ? Math.sqrt(far[count - 1]) + BAND : 0;
     return Math.min(count, most);
+  }
+
+  /** Puts one in place of the farthest of the first n, which are a heap while a search goes on: each farther than the two below it. */
+  private sink(d: number, id: number, n: number) {
+    const { far, found } = this;
+    let k = 0;
+    for (let below = 1; below < n; below = 2 * k + 1) {
+      if (below + 1 < n && far[below + 1] > far[below]) below++;
+      if (far[below] <= d) break;
+      far[k] = far[below];
+      found[k] = found[below];
+      k = below;
+    }
+    far[k] = d;
+    found[k] = id;
   }
 
   /** Of the last search's n places: the widest gap from one's distance to the next one's, past the first `sure` of them. */

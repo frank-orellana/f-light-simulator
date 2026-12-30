@@ -38,6 +38,17 @@ test('the nearest places are those that measuring every one gives, near to far',
   assert.equal(new NearestPlaces(new Float32Array(0), 12).search(0, 0, 0, 12, 80), 0);
 });
 
+test('hundreds of them come near to far too, some hidden, and the first left out is known', () => {
+  const places = wood(9000, 700), search = new NearestPlaces(places, 256), hidden = (id: number) => id % 3 === 0;
+  for (const [x, y, z] of [[0, 2, 0], [-300, 60, 120], [349, 0, -349]]) {
+    const far = (i: number) => (places[3 * i] - x) ** 2 + (places[3 * i + 1] - y) ** 2 + (places[3 * i + 2] - z) ** 2;
+    const all = Array.from({ length: 9000 }, (_, i) => i).filter((i) => !hidden(i) && far(i) < 300 ** 2).sort((a, b) => far(a) - far(b));
+    assert.equal(search.search(x, y, z, 256, 300, undefined, undefined, hidden), 256);
+    assert.deepEqual([...search.found.subarray(0, 256)], all.slice(0, 256));
+    assert.ok(Math.abs(search.radius - Math.sqrt(far(all[256]))) < 1e-6);
+  }
+});
+
 test('the hand-over lies between two trees, past the first that are always models', () => {
   // From the air, all about as far away.
   const places = wood(4000, 600), search = new NearestPlaces(places, 12), n = search.search(0, 50, 0, 12, 80);
