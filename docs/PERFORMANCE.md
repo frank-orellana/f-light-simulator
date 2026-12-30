@@ -128,8 +128,8 @@ build, with `--against`; with `--on` once if not asked), `--size 360x594`, `--no
 shows what pixels cost, as on a phone with a slow GPU (with `--throttle 1`).
 
 **The first seconds** (`--first`, `e2e/benchFirst.ts`): the game as `pnpm preview --dev` serves it, scenery streamed, in a new
-browser with nothing kept (cold) and then again (warm), Fly pressed 10 s after the menu's aircraft shows. It counts frames over
-17, 33 and 50 ms, the longest, and the time lost in them. `--map kbos`, `--preset ultra`, `--runs 3`, `--against main`.
+browser with nothing kept (cold) and then again (warm; `--cold`: not that), Fly pressed 10 s after the menu's aircraft shows. It counts frames over
+17, 25, 33 and 50 ms, the longest, and the time lost in them. `--map kbos`, `--preset ultra`, `--runs 3`, `--against main`.
 Firefox by default: it fills the main screen, so leave the computer alone, and it stops if its window would lie over two screens.
 `--browser chromium` draws without a window, 3440 × 1440 or `--size`. `--url http://127.0.0.1:4173`: a game already served, or two
 with a comma between, in turns. **`--why`** also says what ran in each long frame, by functions, WebGL calls and the browser's own
