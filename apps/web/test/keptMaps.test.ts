@@ -55,6 +55,27 @@ test('a version of a map goes with the others of it, and what comes in late goes
   assert.ok(left.includes('late'));
 });
 
+test('a map on its way to a flight stays, though photos of one left meanwhile still come in', async () => {
+  const { maps, fly, load, left } = setUp(2), photos = maps.store<string>((address) => { left.push(address); });
+  fly('a');
+  let bIn!: () => void, cIn!: () => void;
+  const b = maps.whileLoading('b', new Promise<void>((done) => { bIn = done; })); // begun, then left for c
+  photos.set('b', 'b1', 'b1');
+  const c = maps.whileLoading('c', new Promise<void>((done) => { cIn = done; }));
+  photos.set('c', 'c1', 'c1');
+  photos.set('b', 'b2', 'b2');
+  assert.equal(left.length, 0);
+  bIn();
+  await b;
+  assert.deepEqual(left, ['b1', 'b2']); // b is over: it goes, not c
+  photos.set('c', 'c2', 'c2');
+  maps.fly('c');
+  cIn();
+  await c;
+  load('d');
+  assert.ok(!left.includes('c1') && !left.includes('c2'));
+});
+
 test('a map loaded anew is forgotten at once', () => {
   const { fly, places } = setUp(3);
   fly('a');

@@ -11,18 +11,23 @@ export function createKeptMaps(most: () => number) {
   /** The maps in use, the last used at the end. */
   const used = new Set<string>();
   const forget: ((map: string) => void)[] = [];
+  /** Those on their way to a flight, by how many loads: gone halfway, a map would come without the photos it had by then. */
+  const loading = new Map<string, number>();
   let flown: string | undefined;
 
-  /** The map is wanted: past the most, the one not used for longest goes, never the one flown. */
-  function use(map: string) {
-    used.delete(map);
-    used.add(map);
+  /** Past the most, those not used for longest go, never the one flown or one on its way. */
+  function trim(wanted?: string) {
     for (const old of used) {
       if (used.size <= most()) return;
-      if (old === flown || old === map) continue;
+      if (old === flown || old === wanted || loading.has(old)) continue;
       used.delete(old);
       for (const drop of forget) drop(old);
     }
+  }
+  function use(map: string) {
+    used.delete(map);
+    used.add(map);
+    trim(map);
   }
 
   return {
@@ -47,6 +52,18 @@ export function createKeptMaps(most: () => number) {
         /** All of a map's, to load it anew. */
         drop,
       };
+    },
+    /** The map stays until this load of it is over, also when another is chosen meanwhile. */
+    async whileLoading<T>(map: string, load: Promise<T>): Promise<T> {
+      loading.set(map, (loading.get(map) ?? 0) + 1);
+      try {
+        return await load;
+      } finally {
+        const others = loading.get(map)! - 1;
+        if (others) loading.set(map, others);
+        else loading.delete(map);
+        trim();
+      }
     },
     /** The map is the one flown from now on. */
     fly(map: string) {

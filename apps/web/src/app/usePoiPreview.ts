@@ -68,7 +68,8 @@ export function usePoiPreview(deps: PoiPreviewDeps) {
   }
 
   /** Puts the session and the scenery on this map (the default one if unknown), on its terrain. */
-  async function useMap(id: string | undefined, courseId?: string) {
+  const useMap = (id: string | undefined, courseId?: string) => keptMaps.whileLoading(id ?? findMap(undefined).id, loadMap(id, courseId));
+  async function loadMap(id: string | undefined, courseId?: string) {
     const t0 = performance.now();
     if (previewSlug.value) {
       previewStats.loading = true;
