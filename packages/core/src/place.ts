@@ -148,9 +148,11 @@ export interface PlaceIndexEntry {
   /** Its picture in the list of maps, beside the index: previews/kbos-1f0c9a2e.webp, named by its contents. Not a file of the
    *  place: a new one changes neither its version nor its download. */
   preview?: string;
+  /** Of a map in drafts.json: the set of the distant scenery it needs, which the list of the released maps does not name. */
+  tiles?: string;
 }
 
-/** places/index.json. */
+/** places/index.json, and drafts.json beside it: the maps that are not released, which only test builds read. */
 export interface PlaceIndex {
   schema: number;
   generated: string;

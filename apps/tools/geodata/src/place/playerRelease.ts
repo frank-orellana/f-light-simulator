@@ -1,5 +1,7 @@
 // Releases a built place to players: into a store (releaseStore.ts) the game downloads from.
 //   index.json                  the list of maps, and the newest set of the distant scenery
+//   drafts.json                 the maps that are not released, for test builds alone, in a store that takes
+//                               them: as index.json, each with the set of the distant scenery it needs
 //   <slug>/v<version>/...       a version's files, never changed once it was in the list
 //   previews/<slug>-<hash>.webp a map's picture (previews.ts), named by its contents
 //   packs/LICENCE.txt           that of the tiles made with OpenStreetMap, there before any of them
@@ -21,12 +23,14 @@ import { flightTiles, type FlightTile } from './flightTiles.ts';
 import { LICENCE_KEY, LICENCE_TEXT } from './osmLicence.ts';
 import { indexEntry } from './placesIndex.ts';
 import { previewOf } from './previews.ts';
-import { StoreConflict, type ReleaseStore } from './releaseStore.ts';
+import { checkKey, DRAFTS_KEY, StoreConflict, type ReleaseStore } from './releaseStore.ts';
 import { checkBuilds, cleanSlug, readBuilt, readIndex, REPO, SyncError, webPlaces } from './sync.ts';
 
 /** restored: the version whose files these are, released again by undo. */
 type Listed = PlaceIndex['places'][number] & { restored?: number };
 type PlayerIndex = Omit<PlaceIndex, 'places'> & { places: Listed[]; tiles: string };
+type Draft = Listed & { tiles: string };
+type DraftIndex = Omit<PlaceIndex, 'places'> & { places: Draft[] };
 export interface PastRelease { version: number; date: string; restored?: number }
 export interface PlayerState {
   /** The version players get; null: the map is not in the list. */
@@ -34,6 +38,8 @@ export interface PlayerState {
   restored: number | null;
   /** The version undo would bring back; null: there is none before. */
   undoTo: number | null;
+  /** The version test builds get instead; null: there is no draft of it. */
+  draft: number | null;
 }
 export interface PlayerRelease { slug: string; version: number; files: number; tiles: number; bytes: number; unchanged: boolean;
   /** Tiles a flight may ask for that are not there: no source has them (sharp photos abroad), or building one failed. */
@@ -104,6 +110,22 @@ async function publish(store: ReleaseStore, slug: string, { index, tag, past, mi
   if (!entry) return;
   past.push({ version: entry.version, date: generated, ...(entry.restored ? { restored: entry.restored } : {}) });
   await store.put(`releases/${slug}.json`, encode(past));
+}
+
+/** The drafts; none in a store that does not take them. */
+async function openDrafts(store: ReleaseStore) {
+  const list = store.takesDrafts ? await readJson<DraftIndex>(store, DRAFTS_KEY) : undefined;
+  return { places: list?.value.places ?? [], tag: list?.tag ?? null };
+}
+const listDrafts = (store: ReleaseStore, places: Draft[], tag: string | null) =>
+  store.put(DRAFTS_KEY, encode({ schema: INDEX_SCHEMA, generated: new Date().toISOString(), places } satisfies DraftIndex), tag);
+/** Takes the map's draft out of the list; false: there was none. Its files stay, as a release's do. */
+async function dropDraft(store: ReleaseStore, slug: string): Promise<boolean> {
+  const { places, tag } = await openDrafts(store);
+  const others = places.filter((p) => p.slug !== slug);
+  if (others.length === places.length) return false;
+  await listDrafts(store, others, tag);
+  return true;
 }
 
 /** The version undo brings back: the newest one of its own before the files players have now. */
@@ -178,30 +200,69 @@ async function putPacks(store: ReleaseStore, listed: string, tiles: readonly Fli
 }
 
 export async function playerState(store: ReleaseStore, slug: string): Promise<PlayerState> {
-  const opened = await open(store, cleanSlug(slug));
-  return { version: opened.live?.version ?? null, restored: opened.live?.restored ?? null, undoTo: before(opened) };
+  const clean = cleanSlug(slug), opened = await open(store, clean);
+  const draft = (await openDrafts(store)).places.find((p) => p.slug === clean);
+  return { version: opened.live?.version ?? null, restored: opened.live?.restored ?? null, undoTo: before(opened), draft: draft?.version ?? null };
 }
 
-/** Gives players the built place, under its own number or a higher one. */
+/** The built place, once its licence and the game's builds allow it. */
+function buildOf(slug: string, repo: string, placesDir: string) {
+  const built = readBuilt(path.join(placesDir, slug), slug), app = readIndex(webPlaces(repo));
+  checkBuilds(repo, { ...app, places: [...app.places.filter((p) => p.slug !== slug), indexEntry(built.manifest, slug, built.files.get('place.json')!.length)] });
+  return built;
+}
+/** Whether the version in a list has the build's files. */
+async function holds(store: ReleaseStore, entry: Listed | undefined, manifest: PlaceManifest): Promise<boolean> {
+  const there = entry && await readJson<PlaceManifest>(store, entry.path);
+  return !!there && contentOf(there.value) === contentOf(manifest);
+}
+/** The first number a build may get: the game takes only higher ones, also where the map's draft was flown. */
+const leastOf = (manifest: PlaceManifest, past: readonly PastRelease[], draft: Draft | undefined) =>
+  Math.max(manifest.version, draft?.version ?? 0, ...past.map((r) => r.version + 1));
+
+/** Gives players the built place, under its own number or a higher one, and ends its draft. */
 export const releaseToPlayers = (store: ReleaseStore, slug: string, source: TileSource, repo = REPO, placesDir = PLACES_DIR): Promise<PlayerRelease> => inTurn(async () => {
   const clean = cleanSlug(slug);
-  const { manifest, files } = readBuilt(path.join(placesDir, clean), clean);
-  const app = readIndex(webPlaces(repo));
-  checkBuilds(repo, { ...app, places: [...app.places.filter((p) => p.slug !== clean), indexEntry(manifest, clean, files.get('place.json')!.length)] });
+  const { manifest, files } = buildOf(clean, repo, placesDir);
   const opened = await open(store, clean);
   const { live, past, index } = opened;
   const tiles = await putPacks(store, index.tiles, flightTiles(manifest), source);
   const picture = await putPreview(store, repo, clean);
-  const now = live && await readJson<PlaceManifest>(store, live.path);
-  if (live && now && contentOf(now.value) === contentOf(manifest)) {
+  if (live && await holds(store, live, manifest)) {
     const other = picture.preview !== live.preview;
     if (other || tiles.folder !== index.tiles) await relist(store, opened, index.places.map((p) => (p === live ? repictured(p, picture) : p)), tiles.folder);
+    await dropDraft(store, clean);
     return { slug: clean, version: live.version, files: files.size, tiles: tiles.added, bytes: live.bytes, unchanged: !tiles.added && !other, missing: tiles.missing };
   }
-  const least = Math.max(manifest.version, ...past.map((r) => r.version + 1));
-  const entry = await putVersion(store, clean, manifest, least, (name, to) => putChecked(store, to, files.get(name)!));
+  const draft = (await openDrafts(store)).places.find((p) => p.slug === clean);
+  const entry = await putVersion(store, clean, manifest, leastOf(manifest, past, draft), (name, to) => putChecked(store, to, files.get(name)!));
   await publish(store, clean, opened, { ...entry, ...picture }, tiles.folder);
+  await dropDraft(store, clean);
   return { slug: clean, version: entry.version, files: files.size, tiles: tiles.added, bytes: entry.bytes, unchanged: false, missing: tiles.missing };
+});
+
+/** Gives test builds the built place, in place of the version players have; players' list stays as it is. */
+export const uploadDraft = (store: ReleaseStore, slug: string, source: TileSource, repo = REPO, placesDir = PLACES_DIR): Promise<PlayerRelease> => inTurn(async () => {
+  checkKey(DRAFTS_KEY, store); // before any file of it goes in
+  const clean = cleanSlug(slug);
+  const { manifest, files } = buildOf(clean, repo, placesDir);
+  const { index, live, past } = await open(store, clean);
+  if (await holds(store, live, manifest)) throw new SyncError(409, `Players already have this build (v${live!.version}).`);
+  const { places, tag } = await openDrafts(store), there = places.find((p) => p.slug === clean);
+  const tiles = await putPacks(store, there?.tiles ?? index.tiles, flightTiles(manifest), source);
+  const picture = await putPreview(store, repo, clean);
+  const entry = there && await holds(store, there, manifest) ? there
+    : await putVersion(store, clean, manifest, leastOf(manifest, past, there), (name, to) => putChecked(store, to, files.get(name)!));
+  const unchanged = entry === there && !tiles.added && picture.preview === there.preview;
+  if (!unchanged) await listDrafts(store, [...places.filter((p) => p !== there), { ...repictured(entry, picture), tiles: tiles.folder }].sort((a, b) => a.slug.localeCompare(b.slug)), tag);
+  return { slug: clean, version: entry.version, files: files.size, tiles: tiles.added, bytes: entry.bytes, unchanged, missing: tiles.missing };
+});
+
+/** Takes a map's draft away from test builds, which get the version players have again. */
+export const withdrawDraft = (store: ReleaseStore, slug: string): Promise<PlayerState> => inTurn(async () => {
+  const clean = cleanSlug(slug);
+  if (!await dropDraft(store, clean)) throw new SyncError(409, 'There is no draft of this map.');
+  return playerState(store, clean);
 });
 
 const repictured = ({ preview: _, ...entry }: Listed, picture: { preview?: string }): Listed => ({ ...entry, ...picture });
@@ -209,16 +270,19 @@ const repictured = ({ preview: _, ...entry }: Listed, picture: { preview?: strin
 const relist = (store: ReleaseStore, { index, tag }: Pick<Opened, 'index' | 'tag'>, places: Listed[], tiles = index.tiles) =>
   store.put('index.json', encode({ ...index, generated: new Date().toISOString(), tiles, places }), tag);
 
-/** Gives players the pictures their maps have now, and nothing else; returns the maps whose picture changed. */
+/** Gives players, and test builds their drafts, the pictures the maps have now, and nothing else; returns the maps whose picture changed. */
 export const releasePreviews = (store: ReleaseStore, repo = REPO): Promise<string[]> => inTurn(async () => {
-  const list = await readJson<PlayerIndex>(store, 'index.json');
-  if (!list) return [];
-  const { value: index, tag } = list;
-  const places: Listed[] = [];
-  for (const entry of index.places) places.push(repictured(entry, await putPreview(store, repo, entry.slug)));
-  const changed = places.filter((p, i) => p.preview !== index.places[i].preview).map((p) => p.slug);
-  if (changed.length) await relist(store, { index, tag }, places);
-  return changed;
+  /** The maps of a list with today's pictures, and those that changed. */
+  const today = async <T extends Listed>(old: readonly T[]) => {
+    const places: T[] = [];
+    for (const entry of old) places.push({ ...entry, preview: undefined, ...await putPreview(store, repo, entry.slug) });
+    return { places, changed: places.filter((p, i) => p.preview !== old[i].preview).map((p) => p.slug) };
+  };
+  const list = await readJson<PlayerIndex>(store, 'index.json'), drafts = await openDrafts(store);
+  const released = await today(list?.value.places ?? []), unreleased = await today(drafts.places);
+  if (list && released.changed.length) await relist(store, { index: list.value, tag: list.tag }, released.places);
+  if (unreleased.changed.length) await listDrafts(store, unreleased.places, drafts.tag);
+  return [...new Set([...released.changed, ...unreleased.changed])];
 });
 
 /** Gives players the version before, under a new number. The distant scenery and the picture stay. */
