@@ -222,7 +222,11 @@ async function makeSet(name: string, page: { evaluate(f: typeof bake, options: B
   const out = join(process.env.F_LIGHT_DATA || join(root, '../data'), 'trees', name);
   mkdirSync(out, { recursive: true });
   for (const [image, { width, height, data }] of Object.entries(baked.images)) {
-    await sharp(Buffer.from(data, 'base64'), { raw: { width, height, channels: 4 } }).png({ compressionLevel: 9 }).toFile(join(out, `${image}.png`));
+    const picture = sharp(Buffer.from(data, 'base64'), { raw: { width, height, channels: 4 } });
+    if (image === 'impostor-normal') picture.removeAlpha(); // the impostor's own says where the tree is
+    // The same pixels either way: which is smaller depends on the picture, by up to a quarter.
+    const files = await Promise.all([false, true].map((adaptiveFiltering) => picture.clone().png({ compressionLevel: 9, adaptiveFiltering }).toBuffer()));
+    writeFileSync(join(out, `${image}.png`), files[0].length <= files[1].length ? files[0] : files[1]);
   }
   console.log(`${name}: ${out}`);
   for (const level of DETAILS) {
