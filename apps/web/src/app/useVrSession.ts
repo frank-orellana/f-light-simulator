@@ -204,7 +204,7 @@ export function useVrSession(deps: VrSessionDeps) {
     const lesson = deps.trainingSnapshot.value;
     if (deps.flying.value || deps.raceDone.value || deps.trainingComplete.value) {
       if (deps.getRaceRunner() && deps.raceDone.value) return ['again', 'leave'];
-      if (lesson?.phase !== 'lesson_complete') return [];
+      if (!lesson?.resultShown) return [];
       return [...(lesson.grade.passed && lesson.nextTutorialId ? ['next' as const] : []), 'replay', 'leave'];
     }
     const steps = lesson && lesson.phase !== 'lesson_complete' ? ['retryStep', 'skipStep', 'stickHelp'] as const : [];
@@ -253,7 +253,7 @@ export function useVrSession(deps: VrSessionDeps) {
   }
 
   function vrNews(): VrLine | undefined {
-    if (!deps.trainingUnlocked.value.length || performance.now() - deps.getUnlockedAt() > VR_NEWS_MS) return undefined;
+    if (!deps.trainingSnapshot.value?.resultShown || !deps.trainingUnlocked.value.length || performance.now() - deps.getUnlockedAt() > VR_NEWS_MS) return undefined;
     return { text: `${t.training.achievementUnlocked}: ${deps.trainingUnlocked.value.map(achievementLabel).join(' · ')}`, tone: 'ok' };
   }
 
@@ -303,7 +303,8 @@ export function useVrSession(deps: VrSessionDeps) {
       s, deps.trainingInputKind.value, deps.profile.value.stickMode, withPad ? undefined : remoteCuesFor,
       !withPad ? undefined : deps.startPauses() ? t.training.how.menuStart : t.training.how.menuRemote, // a radio has no Start
     );
-    if (s.phase === 'lesson_complete') {
+    if (s.phase === 'lesson_complete' && !s.resultShown) return undefined; // its last second: only the view
+    if (s.resultShown) {
       const { grade } = s;
       const secs = Math.max(0, Math.round(s.elapsed));
       return {
@@ -507,6 +508,7 @@ export function useVrSession(deps: VrSessionDeps) {
       // Paused, the menu is what is read: the lesson's card, following the head, would cross it.
       card: paused ? undefined : card,
       fade: deps.trainingSnapshot.value?.fade,
+      result: !!deps.trainingSnapshot.value?.resultShown,
       news: paused ? undefined : vrNews(),
       radio: open ? undefined : vrRadio(),
       menu: open ? {

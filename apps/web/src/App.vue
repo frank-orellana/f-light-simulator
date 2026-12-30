@@ -1574,7 +1574,7 @@ onErrorCaptured((_err, instance) => {
   </div>
 
   <Live><TrainingSummary
-    v-if="flying && trainingSnapshot?.phase === 'lesson_complete'"
+    v-if="flying && trainingSnapshot?.resultShown"
     :snapshot="trainingSnapshot" :unlocked="trainingUnlocked"
     :best="profile.progress.tutorials[trainingSnapshot.tutorialId]"
     @replay="replayLesson" @next="startNextLesson" @menu="flying = false"

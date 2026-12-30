@@ -49,6 +49,9 @@ export const FADE_STEP = 1 / 30;
 const STEADY_FRAMES = 3;
 const STEADY_FRAME = 0.04;
 const DARK_MOST = 1;
+/** The lesson's end: seconds the flight goes on while the view darkens, to this much, before the result shows. */
+export const END_SECONDS = 1;
+export const END_DARK = 0.6;
 /** Seconds a passed or missed ring stays visible in green/red before hiding. */
 const GATE_FLASH_SECONDS = 1.6;
 
@@ -473,6 +476,8 @@ export interface TrainingSnapshot {
   autopilot: readonly AutopilotHold[];
   /** How dark a scene change has made the view, 0 (clear) to 1 (black). */
   fade: number;
+  /** The lesson is over and its last second flown (END_SECONDS): the result shows, over what is left of the view. */
+  resultShown: boolean;
   /** LessonDefinition.hud. */
   hud: 'minimal' | null;
 }
@@ -1183,14 +1188,21 @@ export class TrainingRunner {
   /** How dark the view is now (TrainingSnapshot.fade): slow to begin and to end. */
   private fadeNow(): number {
     const x = this.darkness();
-    return x * x * (3 - 2 * x);
+    return x * x * (3 - 2 * x) * (this.phase === 'lesson_complete' ? END_DARK : 1);
+  }
+
+  /** The lesson's last second (END_SECONDS): graded already, only the view darkens. */
+  private stepEnding(dt: number) {
+    if (this.phaseTimer <= 0) return;
+    this.phaseTimer = Math.max(0, this.phaseTimer - Math.min(dt, FADE_STEP));
+    this.lastSnapshot = { ...this.lastSnapshot, fade: this.fadeNow(), resultShown: this.phaseTimer <= 0 };
   }
 
   /** The same, even over time. */
   private darkness(): number {
     const out = (left: number) => Math.min(1, Math.max(0, 1 - left / FADE_SECONDS));
     if (this.leaving) return out(this.leaving.left);
-    if (this.phase === 'lesson_complete') return 0;
+    if (this.phase === 'lesson_complete') return 1 - this.phaseTimer / END_SECONDS;
     const clearing = this.fadingIn ? 1 - this.fadingIn.clear / FADE_SECONDS : 0;
     const goes = this.phase === 'step_complete' ? this.lesson.steps[this.stepIndex + 1]?.fade : this.phase === 'failed' && this.lessonFades();
     return goes ? Math.max(clearing, out(this.phaseTimer)) : clearing;
@@ -1238,12 +1250,21 @@ export class TrainingRunner {
    * step's autopilot holds flown by it (given the aircraft's state and the frame's seconds).
    */
   filterControls(controls: Controls, state?: AircraftState, dt = 0): Controls {
-    if (this.phase === 'lesson_complete') return controls;
+    if (this.phase === 'lesson_complete') return state ? this.flyEnding(controls, state, dt) : controls;
     // Locked first: the autopilot then flies what it holds, locked or not. Nothing flies while
     // the aircraft stands still: only the part taught moves.
     const holds = this.still() ? undefined : this.currentStep.autopilot;
     const free = this.lockedOut(controls);
     return holds?.length && state ? this.autopilot.apply(holds, free, state, dt) : free;
+  }
+
+  /** In the lesson's last second nobody has to fly: in the air the autopilot holds it level, so it does not crash. */
+  private flyEnding(controls: Controls, state: AircraftState, dt: number): Controls {
+    if (state.onGround) return controls;
+    const plane = this.lesson.track === 'rcPlane' || this.lesson.track === 'realPlane';
+    return plane
+      ? this.autopilot.apply(['wings', 'height', 'speed'], { ...controls, yaw: 0 }, state, dt)
+      : this.autopilot.apply(['hover'], { ...controls, roll: 0, pitch: 0, yaw: 0 }, state, dt);
   }
 
   /** The aircraft stands still now: a step with freeze, and its `after` line. */
@@ -1628,9 +1649,12 @@ export class TrainingRunner {
     return { score, passScore, passed: score >= passScore, breakdown };
   }
 
-  private completeLesson() {
+  /** Graded at once; the result shows after END_SECONDS. markers: those in view, which stay. */
+  private completeLesson(markers: readonly TrainingMarker[] = []) {
     this.phase = 'lesson_complete';
-    this.phaseTimer = 0;
+    this.phaseTimer = END_SECONDS;
+    this.leaving = this.fadingIn = null;
+    this.autopilot.reset();
     this.failKey = null;
     const grade = this.computeGrade();
     this.emit({
@@ -1640,7 +1664,7 @@ export class TrainingRunner {
       attempts: this.attempts,
       grade,
     });
-    this.lastSnapshot = this.buildSnapshot(1, [], {}, null);
+    this.lastSnapshot = this.buildSnapshot(1, markers, {}, null);
   }
 
   private triggerFail(reasonKey: string) {
@@ -1657,6 +1681,7 @@ export class TrainingRunner {
     const anchor = resolveAnchor(this.map, step.checkpoint ?? this.lesson.spawn);
 
     if (this.phase === 'lesson_complete') {
+      this.stepEnding(dt);
       return this.lastSnapshot;
     }
 
@@ -1880,7 +1905,7 @@ export class TrainingRunner {
       this.recordStepScore(this.stepIndex, false);
       this.emit({ type: 'step_completed', stepIndex: this.stepIndex, stepId: step.id });
       if (this.stepIndex + 1 >= this.lesson.steps.length) {
-        this.completeLesson();
+        this.completeLesson(markers);
         return this.lastSnapshot;
       }
       // Keep the passed markers visible AND immediately preview the next step + its lookahead
@@ -2137,6 +2162,7 @@ export class TrainingRunner {
       tag: this.phase === 'running' || this.still() ? (step.tag ?? null) : null,
       autopilot: this.phase === 'lesson_complete' ? [] : (step.autopilot ?? []),
       fade: this.fadeNow(),
+      resultShown: false,
       hud: this.lesson.hud ?? null,
     };
   }

@@ -100,6 +100,10 @@ const scoreLabel = (key: string) =>
 
 <style scoped src="./resultCard.css"></style>
 <style scoped>
+/* The lesson's last second has darkened the view (TrainingHud's .scene-fade): the card comes in over it. */
+.backdrop { background: none; animation: come 0.35s ease-out; }
+@keyframes come { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) { .backdrop { animation: none; } }
 .gbar { position: relative; width: 100%; height: 8px; margin: 6px 0 4px; border-radius: 99px; background: #243444; }
 .gbar span { display: block; height: 100%; border-radius: 99px; background: #ff8a3d; }
 .gbar span.passed { background: #7ef09a; }

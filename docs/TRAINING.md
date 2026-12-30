@@ -353,6 +353,10 @@ screen the banner and card are HTML, the tags 3D).
   the game (Frank, 2026-12-29). Barlow is the menus' font. Meta's guidance: sans-serif,
   large x-height, heavier weights in VR, no thin strokes, no text in depth effects.
 - The result card (`TrainingSummary.vue`) shares `ui/resultCard.css` with the race's and the mission's.
+- **The end of every lesson**, passed or not (core `END_SECONDS`, `END_DARK`): the score is settled at the goal, then the
+  flight goes on for 1 s while the view darkens to 60 %, and the result comes in softly over what is left of it (with
+  reduced motion it just appears). In the air the autopilot holds the aircraft level for that second. The snapshot's
+  `resultShown` says when the result is up; the phase is `lesson_complete` from the goal on.
 - Sizes in VR as angles: banner ~2.7°, card title ~1.5°, tag ~1°, nothing under ~0.8°.
   Essential content within the central ~55° of the view.
 - Near-white (#F4F6F8) on a dark plate (rgba(16,20,26,0.8)); accent #FFAA44 for "this one"

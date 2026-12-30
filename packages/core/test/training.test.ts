@@ -6,7 +6,7 @@ import { fromAxisAngle, type Vec3 } from '../src/math.ts';
 import { TOWN_AIRFIELD as map } from '../src/town.ts';
 import { controlScene } from '../src/lessons/controller.ts';
 import {
-  FADE_HOLD_SECONDS, FADE_SECONDS, FAIL_RESET_DELAY, HELP_SECONDS, LOOK_SECONDS, MEET_THROW, READ_SECONDS, STEP_COMPLETE_PAUSE, TrainingRunner, resolveSpawnPose,
+  END_DARK, END_SECONDS, FADE_HOLD_SECONDS, FADE_SECONDS, FAIL_RESET_DELAY, HELP_SECONDS, LOOK_SECONDS, MEET_THROW, READ_SECONDS, STEP_COMPLETE_PAUSE, TrainingRunner, resolveSpawnPose,
   type LessonDefinition, type TrainingEvent,
 } from '../src/training.ts';
 
@@ -138,6 +138,23 @@ test('TrainingRunner advances through sequential control, gateSequence, altitude
   assert.equal(snap.phase, 'lesson_complete');
   assert.equal(snap.nextTutorialId, 'next-lesson');
   assert.ok(events.some((e) => e.type === 'lesson_completed' && e.tutorialId === 'test-lesson'));
+
+  // Its last second: flown on and darkening, whatever happens in it; graded already. Then the result.
+  const { grade, elapsed } = snap, sent = events.length;
+  assert.deepEqual([snap.resultShown, snap.fade], [false, 0]);
+  const airborne = makeState({ position: [0, 9, 10], velocity: [0, -3, 10], onGround: false });
+  assert.equal(runner.filterControls({ ...NEUTRAL, roll: 1 }, airborne, 0.02).roll, 0, 'held level in the air');
+  let dark = 0;
+  for (let t = 0.02; t < END_SECONDS - 0.01; t += 0.02) {
+    snap = runner.update(0.02, makeState({ position: [0, 0, 300], crashed: true }), NEUTRAL);
+    assert.ok(!snap.resultShown && snap.fade > dark && snap.fade < END_DARK, `at ${t.toFixed(2)} s`);
+    dark = snap.fade;
+  }
+  for (let i = 0; i < 3; i++) snap = runner.update(0.02, makeState({ crashed: true }), NEUTRAL);
+  assert.deepEqual([snap.resultShown, snap.fade], [true, END_DARK]);
+  assert.deepEqual([snap.grade, snap.elapsed, events.length], [grade, elapsed, sent]);
+  runner.start();
+  assert.deepEqual([runner.snapshot().resultShown, runner.snapshot().fade], [false, 0]);
 });
 
 test('crashing or failing resets to the current step checkpoint and increments attempts', () => {

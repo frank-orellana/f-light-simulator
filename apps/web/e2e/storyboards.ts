@@ -122,6 +122,7 @@ async function playLesson(stage: Stage, lesson: string, vr: boolean, track?: str
     await page.waitForFunction((from) => document.querySelector<HTMLElement>('.training-hud')?.dataset.step !== from, step);
     await page.waitForTimeout(SETTLE);
   }
+  await page.waitForTimeout(1000); // the lesson's last second, darkening (core END_SECONDS)
   await keep(page, 'result', 'The result');
 }
 

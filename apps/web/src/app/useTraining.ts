@@ -54,7 +54,8 @@ export function useTraining(deps: TrainingDeps) {
   /** The lesson shows no flight readouts (the player watches the aircraft). */
   const lessonMinimal = computed(() => trainingSnapshot.value?.hud === 'minimal');
   const trainingUnlocked = ref<AchievementSpec[]>([]);
-  const trainingComplete = computed(() => trainingSnapshot.value?.phase === 'lesson_complete');
+  /** The result is up: not yet in the lesson's last second, which is still flown (core END_SECONDS). */
+  const trainingComplete = computed(() => !!trainingSnapshot.value?.resultShown);
   /** A lesson holding its view (the controller lesson) may fly the chase in VR: the comfort chase (render/cameras.ts). */
   const vrLessonChase = ref(false);
 

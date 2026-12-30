@@ -112,8 +112,10 @@ export interface VrPanelsFrame {
   news?: VrLine;
   /** The RC pilot's transmitter (the Ground view, the radio switched on in the OSD). */
   radio?: VrRadio;
-  /** 0..1: how dark the view is (a lesson's scene change, TrainingSnapshot.fade), boards and all. */
+  /** 0..1: how dark the view is (a lesson's scene change or end, TrainingSnapshot.fade), boards and all; not a menu. */
   fade?: number;
+  /** A lesson's result is up (its choices are the menu): it comes in softly. */
+  result?: boolean;
   /**
    * A drone's OSD, as its goggles show it: over the whole view from the drone's camera, fixed
    * to that view as the OSD is to the goggles' picture. The readouts then show only an alert.
@@ -123,8 +125,10 @@ export interface VrPanelsFrame {
 
 /** Drawn after the scene, its depth cleared: never behind the cockpit or the scenery. */
 const PANEL_GROUP = 2;
-/** The fade, after the boards. */
-const FADE_GROUP = 3;
+/** The fade, after the boards; before them while a menu is up (a lesson's result is one). */
+const FADE_GROUP = 3, FADE_BEHIND_GROUP = 1;
+/** A lesson's result comes in over this long, ms. */
+const RESULT_IN = 350;
 /** The headset's near clip at most this, m at the player's full size: nearer than the remotes in the hands. */
 export const VR_NEAR = 0.15;
 /** The fade's sphere, m: far outside the near plane, which cut a small one to a disc with the scene bright round it. */
@@ -338,6 +342,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   fadeMaterial.disableDepthWrite = true;
   fadeSphere.material = fadeMaterial;
   fadeSphere.setEnabled(false);
+  let resultAt: number | null = null;
   card.mesh.setEnabled(false);
   /** The remote to use, in 3D on the card, once its model is there; until then the flat drawing. */
   const picture = createRemotePicture(scene, card.mesh, PANEL_GROUP);
@@ -850,7 +855,10 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       if (dark > 0) {
         fadeSphere.position.copyFrom(head);
         fadeMaterial.alpha = dark;
+        fadeSphere.renderingGroupId = frame.menu ? FADE_BEHIND_GROUP : FADE_GROUP;
       }
+      resultAt = frame.result ? resultAt ?? now : null;
+      card.mesh.visibility = menu.mesh.visibility = resultAt === null ? 1 : Math.min(1, (now - resultAt) / RESULT_IN);
       const guiding = !!frame.guide;
       if (guiding && !guide.mesh.isEnabled(false)) put(guideAt, MENU_AT, head.scale(1 / scale), facing);
       if (guide.mesh.isEnabled(false) !== guiding) guide.mesh.setEnabled(guiding);
