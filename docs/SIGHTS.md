@@ -30,7 +30,7 @@ check (2026-12-25): Bora Bora, the Faroe Islands, Wadi Rum.
 
 | # | Place | Country | Why fly it | D·I·S | Area | Ship | Elevation | Photos | Buildings | Catch |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 | Grand Canyon, South Rim and Colorado River | US-AZ | Mile-deep canyon, river at the bottom, rim villages | 5·5·5 | L | W | US 10 m grid | NAIP 2019 | none needed | Built, below. Real park bans drones; game only |
+| 1 | Grand Canyon, South Rim and Colorado River | US-AZ | Mile-deep canyon, river at the bottom, rim villages | 5·5·5 | L | W | US 10 m grid, 3DEP1 where steep | NAIP 2019 | none needed | Built, below. Real park bans drones; game only |
 | 2 | Matterhorn and Zermatt | CH | Iconic peak, glaciers, car-free village | 5·5·5 | M | B+S | sALTI | SWI | sB3D | Credit swisstopo on screen |
 | 3 | Yosemite Valley | US-CA | Granite walls, El Capitan, Half Dome, waterfalls | 5·5·5 | M | B | 3DEP1 | NAIP | OSM | Park drone ban (real world) |
 | 4 | Manhattan and New York Harbor | US-NY | Skyline, Statue of Liberty, bridges, rivers | 5·5·5 | M | S | 3DEP1 | NAIP | NYC3D | City model free with credit by city law; heavy city |
@@ -51,7 +51,7 @@ check (2026-12-25): Bora Bora, the Faroe Islands, Wadi Rum.
 | 19 | Hallstatt and the Dachstein | AT | Lake village under limestone walls | 5·4·5 | M | B | OOE-DGM | bmap | OSM | Upper Austria terrain CC BY 3.0 |
 | 20 | Innsbruck and the Nordkette | AT | Alpine city with peaks straight above | 5·4·5 | M | B | TIRIS 0.5 m | Tirol 20 cm | OSM | CC BY 4.0, credit Land Tirol |
 | 21 | Courchevel altiport and Trois Vallées | FR | Sloped mountain runway in a ski resort | 5·4·5 | M | B | LHD | BDO | BDT | Airport exception; runway from OurAirports |
-| 22 | Monument Valley | US-AZ / UT | Sandstone buttes on open desert | 4·5·5 | L | W | US 10 m grid | NAIP 2011 | none needed | Built, below. Navajo Nation park rules (real world) |
+| 22 | Monument Valley | US-AZ / UT | Sandstone buttes on open desert | 4·5·5 | L | W | US 10 m grid, 3DEP1 where steep | NAIP 2011 | none needed | Built, below. Navajo Nation park rules (real world) |
 | 23 | Sydney Harbour, Opera House and Bridge | AU-NSW | Harbour, bridge, Opera House, beaches | 4·5·5 | M | B+S | NSW points | NSW | OSM | State 3D buildings name no licence; bridge and Opera House by hand |
 | 24 | Mount Fuji and Lake Kawaguchi | JP | Perfect volcano cone over lakes | 4·5·5 | L | S | GSI5 | GSI | PLATEAU / OSM | GSI photos PDL 1.0 with credit; Survey Act note open |
 | 25 | Hong Kong Victoria Harbour | HK | Peak above the harbour skyline | 4·5·5 | M | S | GLO30 (+ HK DTM) | S2 | HK3D | Models free with credit; photos need a logo, so S2 |
@@ -205,7 +205,7 @@ scenes `canyonRim`, `canyonFromAir`, `canyonRiver` and `canyonFlight` of `pnpm b
   in the air over the rim for full-size airplanes (no runway).
 - **The origin's height is 2,400 m,** not the ground's at the origin (about 1,000): the distant mountains are looked for, and fade, from the origin's height, so
   from down there the North Rim hung in the air as an upside-down strip (TERRAIN.md, "Distant mountains"). Built with 2,218 m, the rim's, it is too low over it and is not drawn. The game's height readout still starts at 0.
-- **Heights** (US 10 m grid), ours against published ones; no false pits:
+- **Heights** (US 10 m grid; the 1 m heights moved the tops by 3 ft or less), ours against published ones; no false pits:
 
   | Place | Ours | Published |
   |---|---|---|
@@ -218,13 +218,13 @@ scenes `canyonRim`, `canyonFromAir`, `canyonRiver` and `canyonFlight` of `pnpm b
   | South Kaibab trailhead | 2,195 m, 2,205 within 100 m | 2,213 m |
 
   Published: the [National Park Service](https://www.nps.gov/grca/planyourvisit/trail-distances.htm) for trailheads and ranch, Wikipedia for the tops. A top is the highest within 100 m.
-- **Photo:** NAIP of 2019, the only year without black shadows on the walls ("Choosing a photo's year"). It is at its best from the air and at the river; a near wall is
-  plain rock in the photo's colours, without its layers.
+- **Photo:** NAIP of 2019, the only year without black shadows on the walls ("Choosing a photo's year"). A wall keeps the photo's
+  detail, and its ledges and clefts come from the 1 m heights ("Sheer walls smear"). Thin rock layers on an upright wall are in neither: it is fluted, not banded.
 - **Trees:** the land cover's, dense on the rim, cottonwoods at Boat Beach; none on slopes over 45°, a rule for every place (`steep.ts`), which took 10,697 of 94,270 off the walls;
   none on the strip in front of the start (`featureAreas.treeless`). **Water:** the USGS's river outline.
 - **Sun:** at eleven, near the hour of the photo.
 - **Cost:** 4.8 MB packaged, 25 files. Ground of 850,000 triangles (the Mall: 246,000): rough ground cannot be simplified. Keep packaged photos of zoom 17 and more small in such a place, as each gets
-  ground 4 m apart and a ring of 8 m: with four of up to 1.2 km it was 1,459,000 triangles and 12 MB and looked the same, the heights being 10 m apart. The wider sharp photos are streamed.
+  ground 4 m apart and a ring of 8 m: with four of up to 1.2 km it was 1,459,000 triangles and 12 MB and looked the same. The wider sharp photos are streamed.
   Drawn from the rim, the river and in flight: 562,000, 407,000 and 431,000 triangles on Medium. The kPad does 47, 60 and 51 fps on Medium, the S21 Ultra 100, 102 and 87 on High.
 - **Not included:** the airport, KGCN, is 15 km south of the middle, outside the square: it would be a map of its own, or this one moved off the river.
 
@@ -240,7 +240,7 @@ Built 2026-12-29, not published: `pnpm places build monument-valley`, settings i
   for full-size airplanes (no runway).
 - **The origin's height is 1,550 m,** the lowest ground round the starts, though the ground at the origin is higher and the visitor centre is at 1,712 m. The distant mountains,
   which made the canyon's origin high, stand well from here. The game's height readout still starts at 0.
-- **Heights** (US 10 m grid), ours (the highest within 100 m) against [published ones](https://en.wikipedia.org/wiki/List_of_rock_formations_in_Monument_Valley), in feet; no false pits:
+- **Heights** (US 10 m grid; the 1 m heights moved the tops by 6 ft or less), ours (the highest within 100 m) against [published ones](https://en.wikipedia.org/wiki/List_of_rock_formations_in_Monument_Valley), in feet; no false pits:
 
   | Place | Ours | Published |
   |---|---|---|
@@ -255,7 +255,8 @@ Built 2026-12-29, not published: `pnpm places build monument-valley`, settings i
   | Rain God Mesa | 5,927 | 5,921 |
 
 - **Photo:** NAIP of 2011 (Utah), the least shadow on the buttes of the years flown. It ends just south of the square, and Arizona's of 2017 goes on, redder: from the air a straight line
-  across the desert 7 km south of the middle. The walls are steeper than the canyon's: near ones are plain rock in the photo's colours.
+  across the desert 7 km south of the middle. The walls are steeper than the canyon's: near ones are
+  streaks down the rock, in the photo's colours. South of the state line (37.0) nobody has published 1 m heights: the Mittens and Merrick Butte keep the 10 m ones' smooth shape.
 - **Trees:** the land cover's 7,373, scattered junipers. **Water:** none; the USGS outline's one pond, dry in the photo, is taken out (`sceneryFixes`).
 - **Roads:** the valley's drive is a dirt road, drawn as asphalt on Medium and up: our streets have no surface (todo/maps.md).
 - **Sun:** at three in the afternoon, from behind the start's right shoulder.
@@ -290,7 +291,7 @@ Built 2026-12-31 (43 s), not published: `pnpm places build hoover-dam`, settings
 
 Our national source for the US (`us-naip`, the USGS basemap) shows one flight, whichever is newest there. In steep country the hour of that flight
 decides everything: the tiles' builder lightens a wall in shadow from the ground round it (geodata `place/photoWalls.ts`),
-but not the shadow on the slopes below, and where all is dark for 200 m the wall is too. So look at the years before building, at the place's darkest wall.
+and the shadow at its foot, up to 60 m out, but not a longer one, and where all is dark for 200 m the wall is too. So look at the years before building, at the place's darkest wall.
 
 - **Where:** Microsoft's [Planetary Computer](https://planetarycomputer.microsoft.com/dataset/naip) serves each NAIP year as map tiles, free and without a key.
   The USGS's own image service has them too, but answered with errors or after 20 to 60 s.
@@ -328,8 +329,8 @@ but not the shadow on the slopes below, and where all is dark for 200 m the wall
 ## Terrain and photos only is not free
 
 - **Heights come from few sources, not those in the table.** The builder reads the world's Terrain Tiles
-  (`world-terrain-tiles-aws`), and since 2026-12-25 Switzerland's 2 m and the United States' 10 m grids (TERRAIN.md). The
-  other codes (3DEP1 at 1 m, LHD, NZ1 and the rest) each need a reader. Highest points from Terrain Tiles alone, 2026-12-25:
+  (`world-terrain-tiles-aws`), and since 2026-12-25 Switzerland's 2 m and the United States' 10 m grids, with 3DEP1's 1 m on steep ground (TERRAIN.md). The
+  other codes (3DEP1 on level ground, LHD, NZ1 and the rest) each need a reader. Highest points from Terrain Tiles alone, 2026-12-25:
 
   | Peak | Ours, m | Real, m | |
   |---|---|---|---|
@@ -341,8 +342,9 @@ but not the shadow on the slopes below, and where all is dark for 200 m the wall
   | Tre Cime | 2820 | 2999 | 179 m cut off: no towers left |
 
 - **Sheer walls smear.** A photo from above has almost nothing of a wall: El Capitan's 900 m are a strip a few pixels wide.
-  It hurts Yosemite, Zion, Verdon, Étretat, Moher and Milford Sound most. The photo tiles are painted there as plain rock,
-  in the colour of the ground round it (`photoWalls.ts`): not yet looked at in any of these.
+  It hurts Yosemite, Zion, Verdon, Étretat, Moher and Milford Sound most. The photo tiles are lifted there
+  out of the shadow to the light of the ground round it, with their own detail but without the sky's blue, and shaded by what stands out and lies back in the heights, where those are 1 or 2 m
+  apart (`photoWalls.ts`): not yet looked at in any of these.
 - **Falls, arches and overhangs** are in no height grid: Niagara, Arches and Étretat need models by hand.
 - **Pits:** the finest heights (zooms 14 and 15) have false holes, down to 32 km deep (Rio, Hong Kong, Cape Town, Iguazu,
   Halong, the Cliffs of Moher, Auyán-tepui, Boston's harbour). The builder fills them from zoom 13 (`elevation.ts`

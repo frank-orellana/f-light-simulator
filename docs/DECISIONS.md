@@ -277,7 +277,9 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   **Photo under buildings is not made coarser** (2026-12-30, measured in downtown Boston and Back Bay): roofs hide 25-29 % of the photo at zoom 15 and 40 % at zoom 16,
   but the rest is the streets one looks at. Flattening only what is hidden saves 0.2-0.4 MB of the 1.6 MB a view loads, and no graphics memory: the windows that go with the camera have a fixed size.
   **Steep ground takes the colour of the rock round it** (2026-12-29, `photoWalls.ts`, with its own `VERSION` too): from above a cliff is a few pixels, often in shadow, and the game
-  stretches those over the whole of it. By the heights' steepness, from 41° on and wholly from 57°, for every place, in zooms 12 and up. In the tiles and not in the shader, where it cost the
+  stretches those over the whole of it. By the heights' steepness, from 41° on and wholly from 57°, for every place, in zooms 12 and up.
+  The photo keeps its own detail (plain rock colour looked softer than the smeared photo: Frank), and its relief comes from the 1 m heights, which steep ground in the United States has.
+  No rock layers are painted that neither shows: they would be invented. In the tiles and not in the shader, where it cost the
   phones up to a third of their frames.
 - **Water is level, by the ground's own heights** (2026-12-25). A mesh of the ground may stray metres from it where it is
   coarse; water in it, no more than 0.3 m (geodata `place/levelWater.ts`, for maps and streamed tiles alike).
