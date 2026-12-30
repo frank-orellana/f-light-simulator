@@ -1,4 +1,4 @@
-// What makes this computer slow: how busy its processor and memory are, and the programs that use them most, with
+// What makes this computer slow: how busy and how hot it is, its memory, and the programs that use them most, with
 // the copy of the repo that started each.
 //   pnpm load            now
 //   pnpm load --watch    until stopped: writes it to ~/.f-light/load.log only when the computer struggles (the
@@ -14,7 +14,7 @@ import { help } from './help.ts';
 help(import.meta.url);
 
 const FOLDER = join(homedir(), '.f-light'), LOG = join(FOLDER, 'load.log');
-const EVERY_MS = 10_000, BUSY = 0.9, BUSY_LOOKS = 6, LOW_GB = 3, QUIET_MS = 5 * 60_000;
+const EVERY_MS = 10_000, BUSY = 0.9, BUSY_LOOKS = 6, LOW_GB = 3, QUIET_MS = 5 * 60_000, HOT = 85, COOL = 75;
 const GB = 2 ** 30;
 
 const times = () => cpus().reduce((sum, { times: t }) => {
@@ -26,6 +26,16 @@ const usedSince = (from: ReturnType<typeof times>) => {
   const now = times();
   return 1 - (now.idle - from.idle) / Math.max(1, now.all - from.all);
 };
+
+/** Temperatures in °C: the board's sensor, which follows the processor's load, and the graphics card. Windows only; '' without a sensor. */
+function temperatures(): string {
+  const run = (program: string, args: string[]) => {
+    try { return Number(execFileSync(program, args, { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim()); } catch { return NaN; }
+  };
+  const board = run('powershell', ['-NoProfile', '-Command', "[math]::Round((Get-Counter '\\Thermal Zone Information(*)\\High Precision Temperature').CounterSamples[0].CookedValue / 10 - 273.15)"]);
+  const card = run('nvidia-smi', ['--query-gpu=temperature.gpu', '--format=csv,noheader']);
+  return [board && `processor ${board} °C${board >= HOT ? ` (hot: start nothing heavy until it is under ${COOL})` : ''}`, card && `graphics card ${card} °C`].filter(Boolean).map((t) => `, ${t}`).join('');
+}
 
 interface Program { id: number; parent: number; name: string; line: string; cores: number; gb: number }
 /** The busiest and the biggest programs; Windows only. */
@@ -52,7 +62,7 @@ function programs(): string {
 const turn = () => {
   try { return `  now: ${(JSON.parse(readFileSync(join(FOLDER, 'heavy-run.json'), 'utf8')) as { what: string }).what}\n`; } catch { return ''; }
 };
-const report = (used: number) => `${new Date().toLocaleString('sv')}  processor ${Math.round(used * 100)} %, memory free ${(freemem() / GB).toFixed(1)} of ${(totalmem() / GB).toFixed(0)} GB\n${turn()}${programs()}\n`;
+const report = (used: number) => `${new Date().toLocaleString('sv')}  processor ${Math.round(used * 100)} %, memory free ${(freemem() / GB).toFixed(1)} of ${(totalmem() / GB).toFixed(0)} GB${temperatures()}\n${turn()}${programs()}\n`;
 
 if (process.argv.includes('--log')) {
   let text = '';

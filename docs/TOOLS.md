@@ -324,6 +324,9 @@ The PC ran out of memory about 20 times from 2026-12-19 to 26, with several heav
   has the newest), or the new copy builds what is missing. The servers on 5173, 8787, 8790 and 5190 belong to one copy: use them, or other ports.
 - **What is slowing it:** `pnpm load` lists the busiest programs and the copy each belongs to. The dashboard's "Load watch"
   (`pnpm load --watch`) writes the same to `~/.f-light/load.log` when the computer struggles; `pnpm load --log` shows it.
+- **When it is hot:** the first line of `pnpm load` also gives the processor's and the graphics card's temperature. At 85 °C
+  or more start nothing heavy (checks, builds, bakes, benchmarks) and wait until it is under 75 °C. The processor's figure
+  is the board's own sensor, the only one Windows gives without administrator rights; the processor's limit is 95 °C.
 - **What each worker does:** `pnpm workers` (`--watch`), from the logs of the agents the orchestrator started (ORCHESTRATOR.md).
 - **What each conversation cost:** `pnpm workers --usage --hours 400`: steps, summaries, size and cost a step, sessions and workers.
 
