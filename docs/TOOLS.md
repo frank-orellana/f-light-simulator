@@ -63,7 +63,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Test controllers with one the computer really sees, unplugged too | `pnpm virtual-controller`, with the Pico plugged in (Virtual controller, below) |
 | See what the owner still has to check on real controllers | `pnpm controllers:checks` (`--system firefox-windows`, `--json`; CONTROLLER_DB.md, To check) |
 | Ship the controller database | `pnpm controllers:export` (CONTROLLER_DB.md) |
-| Rebuild the aircraft with their menu pictures, or the tree models | `pnpm models`, `pnpm trees` (need Blender) |
+| Rebuild the aircraft with their menu pictures, or the trees from before the game's set | `pnpm models`, `pnpm trees` (need Blender) |
 | Try other trees in the whole game, from library models or `.glb` files | `pnpm tree-set <set>`, then `?tree_set=<set>` (TREES.md, "Tree sets") |
 | Name controllers from SDL's database | `pnpm controllers:sdl-names` (CONTROLLER_DB.md, Names from SDL) |
 | Redraw the ground's close-up detail (grass, dirt, paving) | `pnpm ground` |

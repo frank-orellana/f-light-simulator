@@ -1,4 +1,4 @@
-# The game's trees (docs/TREES.md), five kinds, each a tree 1 m tall with its foot at the
+# The trees the game had before its set (docs/TREES.md), five kinds, each a tree 1 m tall with its foot at the
 # origin (the game scales it per tree). Run through trees.ts (pnpm trees):
 #
 #   blender --background --factory-startup --python trees.py -- <out_dir>
@@ -18,8 +18,8 @@
 #   sprigs.png           4 sprigs, the leaf clusters' pictures (untinted)
 #   bark.jpg, bark-normal.jpg   the trunks' bark (apps/tools/asset-pipeline/models/textures)
 #   trees.json           what the game needs to draw them
-#   solids.json          what of each kind is solid, for the physics (trees.ts puts it in
-#                        packages/core/src/data): the trunk and thick limbs, and a ball per
+#   solids.json          what of each kind is solid, as packages/core/src/data/trees.json
+#                        has it for the physics: the trunk and thick limbs, and a ball per
 #                        leaf cluster, as big as its picture looks full
 #
 # Leaves and bark are photos (CC0, apps/tools/asset-pipeline/models/textures). The game's axes (x right, y up,

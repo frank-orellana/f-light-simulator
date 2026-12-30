@@ -1,11 +1,12 @@
 // Puts the trees we have into the model library, in its category "Forest trees" (docs/TREES.md, "In the
-// model library"): Blender's oaks and pines, and the five kinds the game's forests are planted with.
+// model library"): Blender's oaks and pines, and the five kinds the game's forests had before its tree set.
 //
 //   pnpm --filter asset-pipeline forest-trees [id ...]
 //
 // Writes, for each, an outside model file (imported/), its model file, name and glTF files, and the
 // pictures they share (surfaces/). It writes over what was changed in the model editor. The Blender trees are read
-// from ../data/trees/review (tree-review/README.md makes them), which only Frank's PC has: name the others elsewhere.
+// from ../data/trees/review (tree-review/README.md makes them) and the forests' from ../data/trees/old-trees (trees.ts
+// makes them), which only Frank's PC has: where one is missing, name the others.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp, { type OverlayOptions, type Sharp } from 'sharp';
@@ -18,7 +19,7 @@ import { addSurface, listSurfaces, saveModel, type ModelDirs } from '../../race-
 import { glb, limbs, pieces, woodNormals, type Mesh } from './treeMesh.ts';
 import { GLB_DIR, IMPORTED_DIR, SURFACES_DIR } from './modelFiles.ts';
 
-const root = join(import.meta.dirname, '../../../..'), REVIEW = join(root, '../data/trees/review'), PHOTOS = join(import.meta.dirname, 'textures'), GAME = join(root, 'apps/web/public/trees');
+const root = join(import.meta.dirname, '../../../..'), DATA = join(process.env.F_LIGHT_DATA || join(root, '../data'), 'trees'), REVIEW = join(DATA, 'review'), PHOTOS = join(import.meta.dirname, 'textures'), OLD = join(DATA, 'old-trees');
 const dirs: ModelDirs = {
   root, models: join(root, 'packages/core/src/data/models'), registry: join(root, 'packages/core/src/model/models.ts'), glbs: GLB_DIR, surfaces: SURFACES_DIR,
   imported: IMPORTED_DIR, names: join(root, 'apps/tools/race-track-builder/src/i18n/modelNames.es.ts'), deleted: join(root, '.cache/deleted-models'),
@@ -95,7 +96,7 @@ const LEAF_PHOTOS = 'https://ambientcg.com/view?id=LeafSet016';
 const PICTURES: Record<string, { make: () => Promise<Uint8Array>; page?: string }> = {
   oakBark: { make: () => sharp(join(PHOTOS, 'Bark012_Color.jpg')).resize(512, 512).jpeg({ quality: 78 }).toBuffer(), page: 'https://ambientcg.com/view?id=Bark012' },
   oakSpray: { make: async () => cutout(await oakSpray()), page: LEAF_PHOTOS },
-  leafClumps: { make: () => cutout(sharp(join(GAME, 'sprigs.png'))), page: LEAF_PHOTOS },
+  leafClumps: { make: () => cutout(sharp(join(OLD, 'sprigs.png'))), page: LEAF_PHOTOS },
   coniferNeedles: { make: async () => readFileSync(join(SURFACES_DIR, 'coniferNeedles.png')) }, // drawn for all conifers, kept as it is
 };
 const pictureFile = (id: string) => listSurfaces(SURFACES_DIR).find((f) => f.startsWith(`${id}.`));
@@ -145,11 +146,11 @@ function blenderTree(name: string): { wood: Mesh; cards: Card[]; trunk: number[]
 
 /** One of the game's kinds (trees.glb), 1 high. Its clumps of leaves face the camera; here two cards or three cross in each. */
 function gameTree(kind: TreeKind, each: number): { wood: Mesh; cards: Card[]; trunk: number[][] } {
-  const file = readFileSync(join(GAME, 'trees.glb')), json = file.readUInt32LE(12), { nodes, meshes, accessors, bufferViews } = JSON.parse(file.toString('utf8', 20, 20 + json)) as {
+  const file = readFileSync(join(OLD, 'trees.glb')), json = file.readUInt32LE(12), { nodes, meshes, accessors, bufferViews } = JSON.parse(file.toString('utf8', 20, 20 + json)) as {
     nodes: { name: string; mesh: number }[]; meshes: { primitives: { attributes: Record<string, number>; indices: number }[] }[];
     accessors: { bufferView: number; byteOffset?: number; count: number; componentType: number }[]; bufferViews: { byteOffset?: number; byteStride?: number }[];
   };
-  const info = JSON.parse(readFileSync(join(GAME, 'trees.json'), 'utf8')) as { barkU: number; crops: { sprigs: [number, number, number, number][] } };
+  const info = JSON.parse(readFileSync(join(OLD, 'trees.json'), 'utf8')) as { barkU: number; crops: { sprigs: [number, number, number, number][] } };
   const { height, wood: trunk } = treeSolids(kind);
   const mesh = (part: string) => {
     const { attributes, indices } = meshes[nodes.find((n) => n.name === `${part}_${kind}`)!.mesh].primitives[0];
