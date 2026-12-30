@@ -232,7 +232,7 @@ export function startRunner() {
       }
       const { report, error } = await runOne(run, runs.indexOf(run));
       waiting.push({
-        ...(report ?? { kind: 'bench', version: __APP_VERSION__, preset: run.preset, error }),
+        ...(report ?? { kind: 'bench', version: __APP_VERSION__, preset: run.preset, error, ...(map && { map }) }),
         session: session.id, name: session.name, screen: run.screen, refresh, awake: awake.on(),
       });
       await send();

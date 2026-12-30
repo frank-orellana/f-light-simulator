@@ -6,13 +6,13 @@
 // POI's own dense trees.bin reach or on runways/aprons are skipped so there is zero overlap.
 // On High and Ultra each tile also has a mesh per kind that only casts the scenery's shadows
 // (vegetation.ts createWorldTreeCasters, sceneryShade.ts), never drawn by a camera.
-import { freezeStill, instances } from './tiles';
+import { copyOf, freezeStill, instances } from './tiles';
 import { asBuilt } from './treeOrder';
 import { createTreeBatches } from './treeBatch';
 import { byModel, standingTree, TreeTile } from './treeTile';
 import { LOOKS, lookOf } from './worldTreeLook';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { heightAt, treeShown, waterAt, type FieldMap, type Structure } from '@f-light/core/map';
 import type { SceneryDetail, Season } from '@f-light/core/settings';
@@ -143,6 +143,8 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     const r = tileRect(map.origin, entry.tile);
     const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
     const width = r.x1 - r.x0, depth = r.z1 - r.z0;
+    /** Built anew, or gone. */
+    const isGone = () => map !== forMap || template !== like || scenery !== forScenery || loaded.get(tileName(entry.tile)) !== entry;
     const planted = TreeTile.take(LOOKS.length), tree = standingTree(LOOKS.length);
     const seedBase = entry.tile.x * 31 + entry.tile.y * 97;
     const forMap = map, { trees: all } = entry, footing = new Footing(map.world?.chunksIn(r) ?? [], (x, z) => heightAt(forMap, x, z), all.length);
@@ -169,7 +171,48 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
       plant(i);
       if (i % STEP < STEP - 1) continue;
       yield;
-      if (map !== forMap || template !== like || scenery !== forScenery || loaded.get(tileName(entry.tile)) !== entry) return; // built anew, or gone
+      if (isGone()) return;
+    }
+
+    // Its meshes a step each, all hidden until the last one: made at once, a thick forest's tile held a frame for as long as several.
+    const trees = planted.done(), [summer, autumn] = trees.tints, made: Mesh[] = [];
+    /** One of its meshes: this one's copies, where they stand. */
+    const make = (source: Mesh, name: string, matrices: ArrayLike<number>) => {
+      const mesh = copyOf(source, `${name}@${tileName(entry.tile)}`);
+      made.push(mesh);
+      mesh.setEnabled(false);
+      mesh.isPickable = false;
+      mesh.receiveShadows = false;
+      mesh.position.set(cx, 0, cz);
+      instances(mesh, matrices as Float32Array);
+      freezeStill(mesh);
+      return mesh;
+    };
+    let mesh: Mesh | undefined, casters: Mesh[] | undefined, whole = false;
+    const paint = (on: Mesh, look: Season) => { on.thinInstanceSetBuffer('tint', new Float32Array(look === 'autumn' ? autumn : summer), 4, false); };
+    const painted = season;
+    try {
+      if (trees.count) {
+        yield;
+        if (isGone()) return;
+        mesh = make(like.quad, 'worldTrees', trees.matrices);
+        paint(mesh, painted);
+        yield;
+        if (isGone()) return;
+        if (PRESET[scenery].casts && casterTemplates) {
+          const { meshes } = casterTemplates, lists = byModel(trees, meshes.length);
+          casters = [];
+          for (const [k, matrices] of lists.entries()) {
+            if (!matrices.length) continue;
+            yield;
+            if (isGone()) return;
+            casters.push(make(meshes[k], meshes[k].name, matrices));
+          }
+        }
+      }
+      whole = true;
+    } finally {
+      if (!whole) for (const one of made) one.dispose();
     }
 
     clearMesh(entry);
@@ -177,40 +220,15 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     entry.builtSkip = forSkip;
     entry.footing = footing;
     entry.builtSurfaceRev = surface;
-    const trees = planted.done(), [summer, autumn] = trees.tints;
-    if (!trees.count) return;
-
-    const mesh = template.quad.clone(`worldTrees@${tileName(entry.tile)}`);
-    mesh.makeGeometryUnique();
-    mesh.material = template.material;
-    mesh.position.set(cx, 0, cz);
-    mesh.isPickable = false;
-    mesh.receiveShadows = false;
-    instances(mesh, trees.matrices as Float32Array);
-    const active = new Float32Array(season === 'autumn' ? autumn : summer);
-    mesh.thinInstanceSetBuffer('tint', active, 4, false);
-    freezeStill(mesh);
+    if (!mesh) return;
+    if (season !== painted) paint(mesh, season);
     mesh.setEnabled(enabled);
     batches.add(mesh, 'worldTrees');
-
     entry.mesh = mesh;
     entry.summer = summer;
     entry.autumn = autumn;
-    if (PRESET[scenery].casts && casterTemplates) {
-      const { meshes } = casterTemplates;
-      entry.casters = byModel(trees, meshes.length).flatMap((matrices, k) => {
-        if (!matrices.length) return [];
-        // A copy of the geometry, not clone(), which walks every property there is.
-        const source = meshes[k], caster = new Mesh(`${source.name}@${tileName(entry.tile)}`, scene);
-        source.geometry!.copy(caster.name).applyToMesh(caster);
-        caster.material = source.material;
-        caster.isPickable = false;
-        caster.position.set(cx, 0, cz);
-        instances(caster, matrices as Float32Array);
-        freezeStill(caster);
-        caster.setEnabled(false);
-        return [caster];
-      });
+    if (casters) {
+      entry.casters = casters;
       version++;
     }
   }

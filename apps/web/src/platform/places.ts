@@ -6,6 +6,7 @@ import { SHOW_DRAFTS } from './devFeatures';
 import { describeError, reportMissing } from './errors';
 import { fetchAnswer } from './fetchAnswer';
 import { askPlace, NoAnswer, storedToList, usePlace } from './placeFiles';
+import { placesBase } from './placesBase';
 import { reportError } from './telemetry';
 import type { BuildingRow } from '@f-light/core/buildings';
 import { decodeStreets } from '@f-light/core/streetFile';
@@ -22,16 +23,13 @@ import { packOf } from '@f-light/core/tilePacks';
 
 /**
  * Base URL for remote/online places and OTA updates to bundled places.
- * In dev and preview, the Vite proxy ('places-dev' -> local apps/tools/geodata on :8790; preview
- * sets it in vite.config.ts). In prod, set VITE_PLACES_BASE_URL to the R2 / CDN URL once hosted.
- * Read whole (import.meta.env.VITE_…), so vite.config.ts's define can replace it.
+ * In dev, preview and a played pnpm bench --serve build, the Vite proxy ('places-dev' -> local apps/tools/geodata on
+ * :8790; preview sets it in vite.config.ts, --serve in e2e/bench.ts). In prod, set VITE_PLACES_BASE_URL to the R2 /
+ * CDN URL once hosted. Read whole (import.meta.env.VITE_…), so vite.config.ts's define can replace it.
  */
-const base = import.meta.env.VITE_PLACES_BASE_URL;
-/** A benchmark of a map with streamed scenery (dev/bench.ts): the bench build has none otherwise, to be the same everywhere. */
+export const PLACES_BASE_URL: string = placesBase(import.meta.env.VITE_PLACES_BASE_URL, import.meta.env.MODE, import.meta.env.DEV, location.search);
+/** A benchmark of a map (dev/bench.ts). */
 const benchMap = import.meta.env.MODE === 'bench' && new URLSearchParams(location.search).has('map');
-export const PLACES_BASE_URL: string =
-  (typeof base === 'string' ? base.trim() : undefined)
-  ?? (import.meta.env.DEV || benchMap ? 'places-dev' : '');
 /** Maps not published yet too: a benchmark names the map it measures. */
 const drafts = SHOW_DRAFTS || benchMap;
 

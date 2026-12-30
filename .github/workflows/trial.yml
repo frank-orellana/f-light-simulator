@@ -6,15 +6,23 @@ permissions:
   contents: read
 jobs:
   trial:
-    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-    defaults:
-      run:
-        shell: bash
+        include:
+          - { name: missions and races, run: node apps/web/e2e/playthrough.ts mission race }
+          - { name: lessons 1, run: node apps/web/e2e/playthrough.ts lesson --part 1/2 }
+          - { name: lessons 2, run: node apps/web/e2e/playthrough.ts lesson --part 2/2 }
+          - { name: free, run: node apps/web/e2e/playthrough.ts free }
+          - { name: smoke no picture, break: picture, run: pnpm --filter @f-light/web smoke }
+          - { name: smoke no flight, break: flight, run: pnpm --filter @f-light/web smoke }
+          - { name: screens no picture 1, break: picture, run: node apps/web/e2e/playthrough.ts screen --part 1/2 }
+          - { name: screens no picture 2, break: picture, run: node apps/web/e2e/playthrough.ts screen --part 2/2 }
+          - { name: screens no flight 1, break: flight, run: node apps/web/e2e/playthrough.ts screen --part 1/2 }
+          - { name: screens no flight 2, break: flight, run: node apps/web/e2e/playthrough.ts screen --part 2/2 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -23,22 +31,9 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: node -p "process.version + ' semi space MB ' + require('v8').getHeapStatistics().heap_size_limit / 1e6"
-      - name: lint default 1
-        run: |
-          s=$(date +%s); node  node_modules/eslint/bin/eslint.js "apps/**/src/**/*.{ts,vue}" "packages/core/src/**/*.ts" --max-warnings 0; echo "took $(( $(date +%s) - s )) s"
-      - name: lint --max-semi-space-size=32 1
-        run: |
-          s=$(date +%s); node --max-semi-space-size=32 node_modules/eslint/bin/eslint.js "apps/**/src/**/*.{ts,vue}" "packages/core/src/**/*.ts" --max-warnings 0; echo "took $(( $(date +%s) - s )) s"
-      - name: lint --max-semi-space-size=64 1
-        run: |
-          s=$(date +%s); node --max-semi-space-size=64 node_modules/eslint/bin/eslint.js "apps/**/src/**/*.{ts,vue}" "packages/core/src/**/*.ts" --max-warnings 0; echo "took $(( $(date +%s) - s )) s"
-      - name: lint default 2
-        run: |
-          s=$(date +%s); node  node_modules/eslint/bin/eslint.js "apps/**/src/**/*.{ts,vue}" "packages/core/src/**/*.ts" --max-warnings 0; echo "took $(( $(date +%s) - s )) s"
-      - name: lint --max-semi-space-size=32 2
-        run: |
-          s=$(date +%s); node --max-semi-space-size=32 node_modules/eslint/bin/eslint.js "apps/**/src/**/*.{ts,vue}" "packages/core/src/**/*.ts" --max-warnings 0; echo "took $(( $(date +%s) - s )) s"
-      - name: lint --max-semi-space-size=64 2
-        run: |
-          s=$(date +%s); node --max-semi-space-size=64 node_modules/eslint/bin/eslint.js "apps/**/src/**/*.{ts,vue}" "packages/core/src/**/*.ts" --max-warnings 0; echo "took $(( $(date +%s) - s )) s"
+      - run: pnpm --filter @f-light/web exec playwright install chromium
+      - if: matrix.break == 'picture'
+        run: sed -i 's/^    scene\.render();$/    \/\/ broken on purpose/' apps/web/src/render/scene.ts && grep -c 'broken on purpose' apps/web/src/render/scene.ts
+      - if: matrix.break == 'flight'
+        run: sed -i 's/^  session\.update(stepDt, .*$/  \/\/ broken on purpose/' apps/web/src/App.vue && grep -c 'broken on purpose' apps/web/src/App.vue
+      - run: ${{ matrix.run }}

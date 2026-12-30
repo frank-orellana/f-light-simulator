@@ -9,6 +9,7 @@ import { magnitude, setVec, vec3, type Vec3 } from './math.ts';
 import { boxStructure, objectBoxes, type MapObjects } from './props.ts';
 import { lineThrough, range, SEAM, shapeWayOut, way, type SolidShape } from './solidShape.ts';
 import { treeGrid } from './trees.ts';
+import { terrainReach } from './terrain.ts';
 import { hollow, hollowAt } from './tunnels.ts';
 import type { WorldGround } from './worldTiles.ts';
 
@@ -395,6 +396,39 @@ export function mapStructures(map: FieldMap): readonly Structure[] {
   return [...own, ...structures];
 }
 
+/** What finds a map's structures and trees round a point. */
+interface Grids {
+  map: FieldMap;
+  near: ReturnType<typeof structureGrid>;
+  streamed: ReturnType<typeof streamedGrid>;
+  trees: readonly Tree[];
+  inTree: ReturnType<typeof treeGrid>;
+}
+/** The last map's, while the ground under it all is the map's own: the streamed world's gets finer as its tiles come. */
+let kept: Grids | undefined;
+
+/** Whether all of these stand on ground that never changes. */
+function onOwnGround(map: FieldMap, places: readonly { x: number; z: number; width?: number; length?: number }[]) {
+  if (!map.world) return true;
+  const reach = map.terrain ? terrainReach(map.terrain) : 0;
+  return places.every(({ x, z, width = 0, length = 0 }) => Math.max(Math.abs(x), Math.abs(z)) + (width + length) / 2 < reach);
+}
+
+/**
+ * Another flight, race or wind on a map makes another world (fieldWorld). Thousands of buildings and up to 200,000 trees sorted
+ * again held a frame each time: what is of the same map, and of the same list of trees, is used again.
+ */
+function gridsOf(map: FieldMap, trees: readonly Tree[]): Grids {
+  const same = kept?.map === map ? kept : undefined, height = (x: number, z: number) => heightAt(map, x, z);
+  if (same?.trees === trees) return same;
+  const structures = same ? [] : mapStructures(map);
+  const made: Grids = {
+    map, near: same?.near ?? structureGrid(structures.map((s) => grounded(s, height))), streamed: same?.streamed ?? streamedGrid(), trees, inTree: treeGrid(trees, height),
+  };
+  kept = onOwnGround(map, structures) && onOwnGround(map, trees) ? made : undefined; // never the map before it
+  return made;
+}
+
 /**
  * A field map's terrain, structures and trees, in still air. trees: the ones that are solid,
  * by default the map's list (the renderer's file trees are given by the app once loaded).
@@ -408,11 +442,10 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
   const inTunnel = (x: number, y: number, z: number, ground: number) => !!map.world?.bores.length && hollowAt(map.world.bores, x, y, z, ground, open);
   const e = 0.5; // metres either side, for the slope
   const inside = touch();
-  const near = structureGrid(mapStructures(map).map((s) => grounded(s, height)));
+  const { near, streamed, inTree } = gridsOf(map, trees);
   const nearSolid = structureGrid(solids.map((s) => grounded(s, height)), 16);
   // What the streamed world has standing on its tiles.
-  const streamed = streamedGrid(), streamedNear = (p: Vec3) => streamed(map.world, p);
-  const inTree = treeGrid(trees, height);
+  const streamedNear = (p: Vec3) => streamed(map.world, p);
   const exit = vec3(), spot = vec3();
   // A city's own model, once its tiles are loaded: solid as drawn, and the map's boxes there are not.
   const cityAt = () => (map.world?.city?.empty ? undefined : map.world?.city);

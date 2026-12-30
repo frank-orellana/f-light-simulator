@@ -33,9 +33,20 @@ const BROADLEAF: readonly (readonly TreeSpecies[])[] = [
 /** A tree that is not from a file: an upland conifer. */
 const CONIFER = 1;
 
+/** Past this V8's Math.sin takes seven times as long: it then brings an angle into the first turn by a method for any size of angle. */
+const LONG = 800_000;
+/** A turn, 2π, in three parts: up to eight million turns times the first two are exact in a double. */
+const TURN = 6.283185310661793, TURN_REST = -3.4822062802697396e-09, TURN_LAST = 2.068073192717642e-18;
+
 /** A tree's own random number k, 0 to 1: the same every time for the same look (treeLook). */
 export function treeRandom(index: number, k: number) {
-  const v = Math.sin((index + k * 0.137) * 12.9898) * 43758.5453;
+  let angle = (index + k * 0.137) * 12.9898;
+  // The streamed forests' looks are numbered in the millions, ten of these a tree.
+  if (angle > LONG && angle < 5e7) {
+    const turns = Math.round(angle / (2 * Math.PI));
+    angle = angle - turns * TURN - turns * TURN_REST - turns * TURN_LAST;
+  }
+  const v = Math.sin(angle) * 43758.5453;
   return v - Math.floor(v);
 }
 

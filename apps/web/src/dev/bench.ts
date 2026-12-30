@@ -169,6 +169,8 @@ export interface BenchResult {
 
 export interface BenchReport {
   kind: 'bench'; version: string; preset: string; aircraft: string; browser: string; gpu: string;
+  /** Asked with ?map=: another map's scenes, or the home field with the scenery around it streamed. */
+  map?: string;
   width: number; height: number; scenes: Record<string, BenchResult>;
   /** Until the game was up, and until the first scene was whole, ms since the page was opened. */
   started: number; loaded: number;
@@ -488,6 +490,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     kind: 'bench', version: __APP_VERSION__, preset: benchPreset, aircraft: benchAircraft,
     browser: browserSummary(), ...getRenderer().info(), started, loaded, scenes,
     device: deviceDetails(engine), loading: loading ?? loadingDetails(), ...(again && { again }), errors,
+    ...(params.has('map') && { map: params.get('map')! }),
   });
 
   let onMeasure = () => {};
