@@ -88,7 +88,7 @@ jobs:
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink
       # Firefox has WebGL without a GPU only in a window, so it runs in a virtual display.
-      - if: matrix.browser == 'firefox' && matrix.part == '1/2'
+      - if: matrix.browser == 'firefox' && startsWith(matrix.part, '1/')
         run: xvfb-run -a pnpm --filter @f-light/web smoke --browser firefox --headed
       # The settings and the controller setup: controllers read differently in Firefox.
       - if: matrix.browser == 'firefox'
