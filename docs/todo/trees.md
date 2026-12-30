@@ -31,8 +31,8 @@ too, may change or be gone tomorrow. All other tree work is stopped ([DECISIONS.
         (PERFORMANCE.md, "Tree sets on trial"). Not known for the Quest.
       - **Where each takes over**: near models by count, not distance (32, 64, 256, 256 on Low to Ultra, those where the pilot looks first, within 500 m); billboards
         become impostors at 200, 300, 400 and 1,200 m (PERFORMANCE.md, "Impostors sooner on Medium"). Ultra was not tried.
-        What the woods cost on the Satellite is Medium's antialiasing, with any trees (26 frames a second with it, 60 without; PERFORMANCE.md, "Antialiasing over the woods"):
-        FXAA in its place runs at 60 there; High has it on computers, Medium for Frank to decide. It does not help the kPad or the S21. Not known: whether other Intel graphics pay as much.
+        What the woods cost on the Satellite was MSAA, with any trees (26 frames a second with it, 60 without; PERFORMANCE.md, "Antialiasing over the woods"):
+        Medium and High have FXAA on computers since then, at 60 there. It does not help the kPad or the S21. Not known: whether other Intel graphics pay as much.
       - **Views**: 6 sides and the crown from above at 256 px, then 8 x 8 views at 96 px. Fewer or smaller were not tried.
       - **What draws them**: Babylon in Chromium, about 25 s a set, no Blender.
       - **Autumn** is a tint over the same grey picture.

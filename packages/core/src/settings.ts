@@ -96,7 +96,7 @@ export type GraphicsPreset = typeof GRAPHICS_PRESETS[number];
 type PresetValues = Pick<GraphicsSettings, 'renderScale' | 'antialias' | 'radioVideo' | 'scenery' | 'shadows'>;
 export const PRESETS: Record<GraphicsPreset, PresetValues> = {
   low: { renderScale: 'auto', antialias: 'off', radioVideo: 'low', scenery: 'low', shadows: 'off' },
-  medium: { renderScale: 'auto', antialias: 'msaa', radioVideo: 'medium', scenery: 'medium', shadows: 'aircraft' },
+  medium: { renderScale: 'auto', antialias: 'fxaa', radioVideo: 'medium', scenery: 'medium', shadows: 'aircraft' },
   high: { renderScale: 1, antialias: 'fxaa', radioVideo: 'high', scenery: 'high', shadows: 'all' },
   ultra: { renderScale: 1.5, antialias: 'msaa', radioVideo: 'high', scenery: 'ultra', shadows: 'all' },
 };

@@ -89,9 +89,12 @@ test('graphics presets are read from the values, and only an automatic one is lo
   assert.equal(presetOf(phone), 'ultra');
   assert.equal(presetOf({ ...phone, renderScale: 1.5 }), 'ultra');
   assert.equal(presetOf(withPreset(g, 'high', false, true)), 'high');
-  // High smooths edges the way that is faster on each.
-  assert.equal(withPreset(g, 'high', false).antialias, 'fxaa');
-  assert.equal(withPreset(g, 'high', false, true).antialias, 'msaa');
+  // Edges are smoothed the way that is faster on each.
+  for (const preset of ['medium', 'high'] as const) {
+    assert.equal(withPreset(g, preset, false).antialias, 'fxaa');
+    assert.equal(withPreset(g, preset, false, true).antialias, 'msaa');
+    assert.equal(presetOf(withPreset(g, preset, false, true)), preset);
+  }
   // The player's own settings from before presets are never changed automatically.
   assert.equal(normalizeGraphics({ renderScale: 1 }).autoPreset, false);
   assert.equal(normalizeGraphics(undefined).autoPreset, true);

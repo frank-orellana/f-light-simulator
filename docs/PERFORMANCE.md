@@ -724,6 +724,8 @@ billboards to 400 m, with either antialiasing. Frames a second; for the Pavilion
 
 ### Antialiasing over the woods
 
+**The presets** (Frank, 2026-12-30): Low off, Medium and High FXAA, Ultra MSAA (4 samples a pixel); phones and tablets have MSAA in place of FXAA.
+
 2026-12-30, two runs each, only the canvas's antialiasing (4 samples a pixel) switched (`&antialias=msaa`, `fxaa` or `off`). Frames a second (60 is the cap),
 and in brackets ms a frame for the trees alone.
 
@@ -746,10 +748,10 @@ ms of work a frame, all of it, and frames a second in brackets.
 
 | | | Woods | In the woods | Chase, 40 m up | From high |
 |---|---|---|---|---|---|
-| Satellite, Medium | 4 samples (now) | 40.5 (26) | 41.1 (26) | 15.5 (52) | 16.6 (60) |
+| Satellite, Medium | 4 samples (before) | 40.5 (26) | 41.1 (26) | 15.5 (52) | 16.6 (60) |
 | | FXAA | 19.7 (60) | 19.6 (60) | 14.3 (60) | 15.1 (60) |
 | | none | 17.9 (60) | 17.6 (60) | 14.2 (60) | 14.6 (60) |
-| Pavilion, High | 4 samples (now) | 20.5 (60) | 16.2 (60) | 14.0 (60) | 18.3 (60) |
+| Pavilion, High | 4 samples (before) | 20.5 (60) | 16.2 (60) | 14.0 (60) | 18.3 (60) |
 | | FXAA | 13.3 (60) | 10.8 (60) | 10.9 (60) | 14.0 (60) |
 | | none | 12.2 (59) | 10.9 (59) | 10.2 (60) | 14.4 (59) |
 | kPad, Medium | 4 samples (now) | 42.2 (46) | 42.5 (49) | 30.7 (57) | 31.6 (60) |
