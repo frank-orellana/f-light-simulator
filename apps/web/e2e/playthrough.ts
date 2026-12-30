@@ -219,6 +219,7 @@ async function play(run: Run) {
     const at = /(?:screens|geodata|playthrough)\.ts:\d+/.exec((err as Error).stack ?? '')?.[0];
     note(run, `stuck${at ? ` at ${at}` : ''}: ${String(err).split('\n')[0]}: ${await words(page).catch(() => 'the page is gone')}`);
   } finally {
+    leaving = true; // what it logs as it closes can no longer be read, and an error of the emulator's would not be known as one
     await Promise.all(reading);
     await page.close();
     console.log(`${[...problems.values()].some((names) => names.has(run.name)) ? 'FAIL' : 'ok  '} ${run.name.padEnd(28)} ${Math.round((Date.now() - started) / 1000)} s`);
