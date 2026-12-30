@@ -1,9 +1,7 @@
 // The taxiways, aprons, helipads and gates around an airport in latitude and longitude, for the
 // UI's map: the same world tiles the game streams (tiles/aeroways, OpenFreeMap, ODbL), baked here
 // on demand, so what the map shows is what the game draws.
-import type { DatabaseSync } from 'node:sqlite';
-import { getOrBakeWorldTile } from './onDemandTiles.ts';
-import { decodeWorldAeroways, defaultTaxiwayWidth, tileBounds, worldAerowayTilesAround, type GeoPoint } from './simCore.ts';
+import { decodeWorldAeroways, defaultTaxiwayWidth, tileBounds, worldAerowayTilesAround, type GeoPoint, type TileKey } from './simCore.ts';
 
 type LatLon = [number, number];
 
@@ -16,11 +14,11 @@ export interface AirportAeroways {
   missing: number;
 }
 
-export async function airportAeroways(db: DatabaseSync, at: GeoPoint, radius: number, runwayWidth: number, placesDir: string): Promise<AirportAeroways> {
+export async function airportAeroways(tileOf: (tile: TileKey) => Promise<Buffer | null>, at: GeoPoint, radius: number, runwayWidth: number): Promise<AirportAeroways> {
   const out: AirportAeroways = { taxiways: [], aprons: [], helipads: [], gates: [], missing: 0 };
   const tiles = worldAerowayTilesAround(at, 0, 0, radius);
   await Promise.all(tiles.map(async (tile) => {
-    const bytes = await getOrBakeWorldTile(db, 'aeroways', tile, placesDir);
+    const bytes = await tileOf(tile);
     if (!bytes) { out.missing++; return; }
     const { south, west, north, east } = tileBounds(tile);
     const ll = ([u, v]: readonly [number, number]): LatLon => [south + v * (north - south), west + u * (east - west)];

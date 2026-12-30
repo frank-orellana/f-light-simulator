@@ -13,6 +13,7 @@ import { ensureSourcesSeeded, getSource, lookupFaaAirport, openIndex, updateSour
 import { DEFAULT_SOURCES } from './defaultSources.ts';
 import { createJob, JOBS, jobSummary, listJobSummaries, loadJobs, rebuildIndex, runJob, writeConsumerDoc } from './jobs.ts';
 import type { CreateJobInput } from './jobs.ts';
+import { changeForPlayers, tileFromLane } from './lanes.ts';
 import { airportListText, airportListVersion } from './airportList.ts';
 import { airportsInBounds, searchAirports } from './ourairports.ts';
 import { CACHE, DATA, INDEX_DB, PLACES_DIR, ROOT, TILES_DIR, UA } from './paths.ts';
@@ -25,21 +26,21 @@ import { editPlace } from './place/edits.ts';
 import { saveFlyingArea } from './place/flyingArea.ts';
 import { BUILDER_VERSION, type BuildTarget } from './place/manifest.ts';
 import { writePlacesIndex } from './place/placesIndex.ts';
-import { playerState, releaseToPlayers, undoRelease, uploadDraft, withdraw, withdrawDraft } from './place/playerRelease.ts';
+import { playerState } from './place/playerRelease.ts';
 import { previewOf, withPreview } from './place/previews.ts';
-import { cacheControlOf, StoreRefusal } from './place/releaseStore.ts';
+import { cacheControlOf } from './place/releaseStore.ts';
 import { R2_FILE } from './place/r2Store.ts';
 import { addressOf, isStoreId, STORES } from './place/stores.ts';
-import { getOrBakeWorldTile, keptWorldTile, type DynamicTileKind } from './place/onDemandTiles.ts';
-import { REPO, SyncError, syncPlaceToWeb, unbundlePlace } from './place/sync.ts';
+import { keptWorldTile, type DynamicTileKind } from './place/onDemandTiles.ts';
+import { REPO, syncPlaceToWeb, unbundlePlace } from './place/sync.ts';
 import { enrichAirportMapItems, getPoiDetail, listFeaturedPois, loadBuiltPlaces } from './poi.ts';
 import { checkSourceEdit, testPoint } from './sourceEdit.ts';
+import { statusOf } from './statusOf.ts';
 import { boxesIntersect, loadTileSourcesFromDb, publicSource, toTileSources } from './sources.ts';
 import type { SourceRecord, TileSource } from './sources.ts';
 import {
   estimateSelection,
   getTile,
-  HttpError,
   httpErr,
   isBlankTile,
   lat2y,
@@ -670,13 +671,8 @@ async function place(c: Ctx): Promise<Response> {
     }
     if (change === 'release' || change === 'draft') {
       if (anyBuildRunning()) throw httpErr(409, 'Wait for the running build to finish.');
-      const give = change === 'draft' ? uploadDraft : releaseToPlayers;
-      return send(200, await give(STORES[store], slug, ({ kind, tile }) => getOrBakeWorldTile(db, kind, tile, PLACES_DIR)));
-    }
-    if (change === 'undo') return send(200, await undoRelease(STORES[store], slug));
-    if (change === 'withdraw') return send(200, await withdraw(STORES[store], slug));
-    if (change === 'withdraw-draft') return send(200, await withdrawDraft(STORES[store], slug));
-    throw httpErr(400, 'no such change');
+    } else if (change !== 'undo' && change !== 'withdraw' && change !== 'withdraw-draft') throw httpErr(400, 'no such change');
+    return send(200, await changeForPlayers(change, store, slug));
   }
   if (method === 'POST' && action === 'open-folder') {
     const built = await builtOf();
@@ -750,7 +746,7 @@ app.get('/api/aeroways', async (c) => {
   const lat = Number(q.get('lat') ?? NaN), lon = Number(q.get('lon') ?? NaN);
   const radius = Math.min(6000, Math.max(500, Number(q.get('radius')) || 2500));
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw httpErr(400, 'lat and lon are needed');
-  return send(200, await airportAeroways(db, { lat, lon, elevation: 0 }, radius, Number(q.get('runway')) || 0, PLACES_DIR));
+  return send(200, await airportAeroways((tile) => tileFromLane('aeroways', tile), { lat, lon, elevation: 0 }, radius, Number(q.get('runway')) || 0));
 });
 app.post('/api/batch-build', async (c) => {
   const body = await readBody<{ mode?: 'outdated' | 'all' | 'slugs'; slugs?: string[]; world?: boolean; autoSync?: boolean }>(c);
@@ -816,8 +812,9 @@ app.get('/places/tiles/:kind{terrain|imagery|trees|buildings|aeroways|streets|wa
   const f = path.resolve(PLACES_DIR, 'tiles', kind, String(z), String(x), `${y}.${ext}`);
   if (!f.startsWith(PLACES_DIR + path.sep)) return send(403, { error: 'forbidden' });
   const mime = MIME[`.${ext}`] || 'application/octet-stream';
-  const tile = await keptWorldTile(kind, f)
-    ?? (process.env.GEODATA_ON_DEMAND_TILES === '0' ? null : await getOrBakeWorldTile(db, kind, { z, x, y }, PLACES_DIR));
+  // Here only what a file's own bytes tell: a lane works out the walls of a photo's ground (photoWalls.ts), and makes what is missing.
+  const make = process.env.GEODATA_ON_DEMAND_TILES !== '0';
+  const tile = await keptWorldTile(kind, f, make ? () => Promise.resolve(true) : undefined) ?? (make ? await tileFromLane(kind, { z, x, y }) : null);
   if (!tile) return send(404, { error: 'not found' });
   return new Response(tile as BodyInit, { headers: { 'Content-Type': mime, 'Cache-Control': 'public, max-age=600' } }); // they are remade while we work on them
 });
@@ -872,9 +869,8 @@ app.notFound(notFound);
 app.onError((e) => {
   // Hono wraps what is thrown that is not an Error: its message is the thing thrown.
   const thrown = e.message === '' && e.cause !== undefined ? e.cause : e;
-  const code = thrown instanceof HttpError || thrown instanceof SyncError || thrown instanceof StoreRefusal ? thrown.code : 500;
   const msg = thrown instanceof Error ? thrown.message : String(thrown);
-  return send(code, { error: msg });
+  return send(statusOf(thrown), { error: msg });
 });
 
 // ---------- the UI (src/ui, Vue + Vite) ----------

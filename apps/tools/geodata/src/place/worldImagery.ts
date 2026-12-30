@@ -240,8 +240,8 @@ export async function compositeSubTile(
  * Whether a world photo tile is as it is made today (cleanPhoto.ts). One that says nothing of walls is looked up in
  * the heights, once a run; without them (no connection) it stays.
  */
-export const isPhotoToday = async (jpeg: Uint8Array, tile: TileKey) => tile.z < CLEAN_FROM || isClean(jpeg, tile, true)
-  || (isClean(jpeg, tile) && !await hasWalls(tile).catch(() => false));
+export const isPhotoToday = async (jpeg: Uint8Array, tile: TileKey, walls: (tile: TileKey) => Promise<boolean> = hasWalls) => tile.z < CLEAN_FROM || isClean(jpeg, tile, true)
+  || (isClean(jpeg, tile) && !await walls(tile).catch(() => false));
 
 /** Downsamples 4 already-baked child JPEGs (2 x 2) into one parent 512 x 512 JPEG with zero network I/O. */
 async function bakeFromChildren(tile: TileKey, outDir: string): Promise<Buffer | undefined> {

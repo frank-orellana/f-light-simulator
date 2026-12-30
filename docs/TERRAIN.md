@@ -140,7 +140,8 @@ the aircraft approaches, and some POIs ship with the app.
      server/CDN: 4,096 tiles, EOX Sentinel-2 cloudless).
    - *On demand:* on a cache miss geodata's
      `/places/tiles/{terrain,imagery,trees,buildings,aeroways,streets,water,piers,city}/` endpoint
-     (`place/onDemandTiles.ts`) bakes the tile and writes it atomically to disk: `z9–z13` terrain
+     (`place/onDemandTiles.ts`, in a process apart: geodata README, "What the server may do itself") bakes the tile and
+     writes it atomically to disk: `z9–z13` terrain
      (AWS Terrarium) and imagery (MassGIS in MA, US NAIP in the US, EOX Sentinel-2 cloudless
      elsewhere), `z14` trees (ESA WorldCover 10 m, conifers by Copernicus forest type 100 m,
      `FLWT` v1), `z14` buildings (OpenFreeMap MVT with real `render_height`, `FLWB` v2), `z14`

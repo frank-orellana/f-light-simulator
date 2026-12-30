@@ -260,6 +260,8 @@ for the LLC's account and domain: the address is built into each version of the 
 - Online stores can be changed only from the computer Geodata runs on: it answers the whole local network.
 - `place/playerRelease.ts`: its header lists the store's files. Every file is read back and checked;
   `index.json` is written last, only over the one that was read. A release that stops can be run again.
+- Geodata makes the changes to a store in a process of its own, one after another (`src/lanes.ts`, `src/laneWork.ts`), so it
+  answers everyone during an upload; the request itself answers when all is up. If Geodata stops, so does the upload: run it again.
 - A version's folder never changes. A number already used goes up, so a release can have a higher
   number than its build. **Undo** releases the earlier files under a new number, because the game only
   takes higher ones. **Take down** removes the map from the list; its files stay.
