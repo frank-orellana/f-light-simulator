@@ -24,8 +24,8 @@ export interface GridGround {
   colour: { heights: ArrayLike<number>; sea: number; below: Colour; above: Colour };
 }
 
-/** What a mesh is made of, its arrays its own. */
-interface GroundData { positions: Float32Array; normals: Float32Array; uvs: Float32Array; colors: Float32Array; indices: Uint32Array }
+/** What a mesh is made of, in typed arrays of its own. Only to read (ArrayLike): the mesh goes on using them. */
+type GroundData = Readonly<Record<'positions' | 'normals' | 'uvs' | 'colors' | 'indices', ArrayLike<number>>>;
 
 /** The most indices a triangle adds: itself, and a skirt of two under each side. */
 const MOST = 21;

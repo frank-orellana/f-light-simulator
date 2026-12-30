@@ -11,21 +11,21 @@ import type { BuildQueue } from './buildQueue';
 /** A version is drawn only where it is off by less than this many pixels of the screen, at the camera's zoom. */
 const FAR_PIXELS = 0.8;
 
-/** The corners and triangles of a mesh, from its place; uvs and colors as the mesh has them or not. */
-export interface GroundPart { positions: Float32Array; normals: Float32Array; uvs?: Float32Array; colors?: Float32Array; indices: Uint32Array }
+/** The corners and triangles of a mesh, from its place; uvs and colors as the mesh has them or not. Only to read (ArrayLike): a mesh may have them already. */
+export type GroundPart = Readonly<Record<'positions' | 'normals' | 'indices', ArrayLike<number>> & Partial<Record<'uvs' | 'colors', ArrayLike<number>>>>;
 /** The coarser versions, in one part with corners of their own, the coarsest first. */
 export type FarPart = GroundPart & { versions: readonly FarVersion[] };
 /** A version, and the mesh whose indices it is in. */
 export type KeptVersion = FarVersion & { mesh: Mesh };
 
-/** Puts the part into the mesh, with the kinds of data that it has. The mesh keeps these very arrays. */
+/** Puts the part into the mesh, with the kinds of data that it has. The mesh keeps these very arrays: Babylon's types ask for ones to write to, but only updates write, and ground gets none. */
 export function fillGround(mesh: Mesh, part: GroundPart) {
   const data = new VertexData();
-  data.positions = part.positions;
-  data.normals = part.normals;
-  if (part.uvs) data.uvs = part.uvs;
-  if (part.colors) data.colors = part.colors;
-  data.indices = part.indices;
+  data.positions = part.positions as Float32Array;
+  data.normals = part.normals as Float32Array;
+  if (part.uvs) data.uvs = part.uvs as Float32Array;
+  if (part.colors) data.colors = part.colors as Float32Array;
+  data.indices = part.indices as Uint32Array;
   data.applyToMesh(mesh);
 }
 

@@ -124,6 +124,24 @@ test('two under way at once do not disturb each other', () => {
   grounds.forEach((ground, i) => { assert.deepEqual(ends[i], oldGround(ground, grids[i], [])); });
 });
 
+test('a tile keeps its ground when its builder builds the next, and nobody else may write to it', () => {
+  const [first, next] = [GROUNDS['all rough'], GROUNDS.hills].map((ground) => ({ ground, grids: gridsOf(ground, [FLAT + 0.01]) }));
+  const builder = GroundBuilder.take(first.ground);
+  builder.add(first.grids[0]);
+  const data = builder.done(), was = structuredClone(data);
+  /** The kinds of data that are not as they were: not deepEqual, whose report on so many numbers takes gigabytes. */
+  const changed = () => (['positions', 'normals', 'uvs', 'colors', 'indices'] as const).filter((kind) => Array.from(data[kind]).some((v, i) => v !== was[kind][i]));
+  const again = GroundBuilder.take(next.ground);
+  assert.ok(again === builder, 'the same one, used again');
+  again.add(next.grids[0]);
+  assert.deepEqual(changed(), [], 'while the next is under way');
+  again.done();
+  assert.deepEqual(changed(), [], 'and once it is done');
+  // @ts-expect-error The type check fails if these can be written to.
+  const write = () => { data.positions[0] = 0; };
+  assert.equal(typeof write, 'function'); // never called: only its types matter
+});
+
 test("a tunnel's way is cut out as before", () => {
   const [{ mouths: [mouth] }] = TUNNELS, origin = { lat: mouth[0] - 0.02, lon: mouth[1] + 0.01, elevation: 4 }, { bores } = new WorldGround(origin), [b] = bores;
   const tile = tileOf(mouth[0], mouth[1], 15), rect = tileRect(origin, tile), size = 129;
