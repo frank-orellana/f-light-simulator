@@ -7,7 +7,8 @@
 //   pnpm playthrough lesson             the runs whose name has this: free, mission, race, lesson,
 //                                       screen (settings, controller setup, a flight that fails or waits, a flight recorded, a bug reported),
 //                                       tool (the track builder, the model editor and the Geodata tool), an id
-// Options: --browser firefox (the screens only: it draws the flights in software, too slowly).
+// Options: --browser firefox (the screens only: it draws the flights in software, too slowly);
+//   --part 2/3 (the second of three parts, for as many machines: parts.ts).
 // On CI a run whose page lost a file of the game is played once more; right the second time, it passes with a warning (playAgain).
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -20,12 +21,13 @@ import { defaultTutorialAircraft, defaultTutorialMap, isTutorialPlayable, TUTORI
 import { help } from '../../../scripts/help.ts';
 import { devServer, launch, root, withoutWorld } from './game.ts';
 import { geodata, geodataApi, geodataServer } from './geodata.ts';
+import { partOf } from './parts.ts';
 import { controlsCard, lostContext, lostContextVr, dPad, FAILS_AS, failedFlight, bugReport, menuAgainFlat, menuAgainVr, vrQuestionLate, vrQuestionStarting, flightRecording, goggles, starts, modelEditor, secondThumb, settings, silentServer, guided, powerInputs, setup, trackBuilder } from './screens.ts';
 
 help(import.meta.url);
 const { positionals, values: args } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== '--'), allowPositionals: true,
-  options: { browser: { type: 'string', default: 'chromium' } },
+  options: { browser: { type: 'string', default: 'chromium' }, part: { type: 'string' } },
 });
 if (!['chromium', 'firefox'].includes(args.browser)) throw new Error(`Not a browser this knows: ${args.browser}`);
 
@@ -48,7 +50,7 @@ const TOOLS = {
 } as const;
 const toolOf = (run: Run) => TOOLS[run.name as keyof typeof TOOLS];
 const parked: Profile['flight'] = { aircraft: 'cadet', mode: 'freeflight', map: 'marshfield' };
-const runs: Run[] = [
+const all: Run[] = [
   ...Object.keys(SCREENS).map((name): Run => ({ name, kind: 'screen', menu: /Free flight/, flight: parked })),
   ...Object.keys(TOOLS).map((name): Run => ({ name, kind: 'tool', menu: /./, flight: parked })),
   ...AIRCRAFT.filter(isFlyable).map((a): Run => ({ name: `free ${a.id}`, kind: 'free', menu: /Free flight/, flight: { aircraft: a.id, mode: 'freeflight', map: 'marshfield' } })),
@@ -57,7 +59,8 @@ const runs: Run[] = [
   ...TUTORIALS.filter(isTutorialPlayable).map((l): Run => ({ name: `lesson ${l.id}`, kind: 'lesson', menu: /Guided lessons/, flight: { aircraft: defaultTutorialAircraft(l) ?? 'cadet', mode: 'training', map: defaultTutorialMap(l), tutorial: l.id, assist: l.assist } })),
 ].filter((r) => (args.browser === 'chromium' || (r.kind === 'screen' && r.name !== 'screen second thumb')) // its touches are Chromium's to send
   && (!positionals.length || positionals.some((words) => r.name.includes(words))));
-if (!runs.length) throw new Error(`Nothing is called ${positionals.join(', ')}`);
+if (!all.length) throw new Error(`Nothing is called ${positionals.join(', ')}`);
+const runs = args.part === undefined ? all : partOf(all, args.part);
 
 interface Pretend { __axes: number[]; __down: number[]; __trigger: number; __pad: { id: string; mapping: GamepadMappingType; buttons: number } }
 /** In the page, before its scripts: one controller (__pad), moved by __axes, __down and __trigger (the right one, part way too). */
@@ -139,6 +142,7 @@ async function limited(run: Run) {
   clearTimeout(timer);
 }
 async function play(run: Run) {
+  const started = Date.now();
   const page = await browser.newPage({ viewport: { width: 900, height: 560 }, locale: 'en-US', ...(process.env.CI && { userAgent: WINDOWS }) });
   page.setDefaultTimeout(process.env.CI ? 60_000 : 25_000);
   // From the moment the page goes to another address (a reload too) until the new one is in, all it says is the old
@@ -217,7 +221,7 @@ async function play(run: Run) {
   } finally {
     await Promise.all(reading);
     await page.close();
-    console.log(`${[...problems.values()].some((names) => names.has(run.name)) ? 'FAIL' : 'ok  '} ${run.name}`);
+    console.log(`${[...problems.values()].some((names) => names.has(run.name)) ? 'FAIL' : 'ok  '} ${run.name.padEnd(28)} ${Math.round((Date.now() - started) / 1000)} s`);
   }
 }
 

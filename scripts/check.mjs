@@ -7,6 +7,7 @@
 //                       settings, controller setup and builder (pnpm playthrough screen tool) and
 //                       the render guard's visit (pnpm renders)
 //   pnpm check --browser   only what --full adds to lint, types and tests: GitHub does the two side by side
+//                       (--part 2/3: the second of three parts of its screens, for as many machines; the first does the rest too)
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism, constants, setPriority } from 'node:os';
@@ -20,6 +21,7 @@ help(import.meta.url);
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const browser = process.argv.includes('--browser');
+const part = browser && process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : undefined;
 const full = browser || process.argv.includes('--full');
 
 // GitHub checks everything, whatever its command says.
@@ -58,12 +60,12 @@ const FULL = [
   ['web: smoke test', 'pnpm --filter @f-light/web smoke:built'],
   // Every setting, the controller setup, a flight that fails, the track builder and the model
   // editor (pnpm playthrough for the rest).
-  ['web: screens', 'node apps/web/e2e/playthrough.ts screen tool'],
+  ['web: screens', `node apps/web/e2e/playthrough.ts screen tool${part ? ` --part ${part}` : ''}`],
   // The controllers app's Record, played from start to end over the owner's own Xbox entry.
   ['controllers: record', 'node apps/web/e2e/record.ts'],
   // GitHub draws in software, too slowly to tell what renders every frame.
   ...(process.env.CI ? [] : [['web: renders', 'node apps/web/e2e/renders.ts']]),
-];
+].filter(([name]) => !part || part.startsWith('1/') || name === 'web: screens');
 
 const run = ([name, command]) => new Promise((resolve) => {
   const started = Date.now();
@@ -79,8 +81,9 @@ const run = ([name, command]) => new Promise((resolve) => {
     const seconds = ((Date.now() - started) / 1000).toFixed(0);
     const tests = [...output.matchAll(/(?:ℹ|#) (pass|fail) (\d+)/g)].map(([, what, n]) => `${n} ${what}`).join(', ');
     console.log(`${passed ? 'ok  ' : 'FAIL'} ${name.padEnd(20)} ${seconds.padStart(3)} s${tests ? `  ${tests}` : ''}`);
-    // A step that passed keeps its output to itself, but not GitHub's warnings (a playthrough run right the second time).
-    if (passed) for (const line of output.split('\n')) if (line.startsWith('::warning::')) console.log(line);
+    // A step that passed keeps its output to itself, but not GitHub's warnings (a playthrough run right the second time),
+    // nor which screens a part had and how long each took.
+    if (passed) for (const line of output.split('\n')) if (line.startsWith('::warning::') || (part && /^ok   (screen|tool) /.test(line))) console.log(line);
     resolve(passed ? undefined : { name, command, output });
   });
 });
