@@ -213,8 +213,8 @@ test('the nearest trees are drawn by count, sent to the graphics card only when 
   trees.update(new Vector3(21.01, 2, 21), new Vector3(21, 2, 21), camera);
   assert.equal(sent, 0, 'the same trees: nothing to send');
   trees.show(1);
-  trees.update(new Vector3(21, 2, 21), new Vector3(21, 2, 21), camera);
-  assert.ok(sent > 0, 'another season: other tints');
+  trees.update(new Vector3(21.01, 2, 21), new Vector3(21, 2, 21), camera);
+  assert.ok(sent > 0, 'another season: other tints, with the camera still');
   assert.equal(asked, 0, 'a tree still near is not made again');
 
   trees.update(new Vector3(5000, 2, 0), new Vector3(5000, 2, 0), camera);
