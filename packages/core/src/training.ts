@@ -54,8 +54,8 @@ const GATE_FLASH_SECONDS = 1.6;
 
 export type ControlHintName = 'roll' | 'pitch' | 'yaw' | 'throttle' | 'collective' | 'flaps' | 'arm'
   | 'brake' | 'parkingBrake' | 'engineStop';
-/** Aircraft part to highlight with a 3D world-space arrow on the model itself. */
-export type PartCallout = 'rudder' | 'elevator' | 'ailerons' | 'throttle';
+/** Aircraft part to highlight on the model itself, or the RC pilot's radio (a frame round its screen). */
+export type PartCallout = 'rudder' | 'elevator' | 'ailerons' | 'throttle' | 'radio';
 /** Preferred camera view for a step on flat screens (WebXR always stays in ground or cockpit). */
 export type StepView = 'ground' | 'cockpit' | 'chase';
 

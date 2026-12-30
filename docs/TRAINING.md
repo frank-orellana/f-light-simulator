@@ -323,6 +323,9 @@ screen the banner and card are HTML, the tags 3D).
   part moved too much, off the screen or onto the banner). Flat: top right, above the banner's
   line. VR: right of the banner, fixed to the seat. In VR the banner and the card also hold
   still until the aircraft is 8° from where they were placed by.
+- The RC pilot's radio is lit the same way (`callout: 'radio'`): a frame round its screen pulses in
+  the parts' orange (`RADIO_FRAME` in `render/radioModel.ts`, flat and VR) while the text speaks of
+  it. The rest is neither dimmed nor blurred: the frame draws the eye alone, and a blur costs frames.
 
 **Controller picture** (what to press):
 - The remotes (VR, `render/xrRemotePicture.ts`): a copy of the very model Babylon loaded for the

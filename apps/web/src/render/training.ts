@@ -21,6 +21,7 @@ import type { SceneryDetail } from '@f-light/core/settings';
 import type { PartCallout, TrainingMarker } from '@f-light/core/training';
 import { createNeon } from './neon';
 import { createPartTag } from './partTag';
+import { RADIO_FRAME } from './radioModel';
 
 const GATE_POOL = 12;
 const ZONE_POOL = 4;
@@ -76,6 +77,7 @@ const CALLOUT_PARTS: Record<PartCallout, readonly string[]> = {
   elevator: ['elevator', 'tailplane'],
   ailerons: ['aileron_L', 'aileron_R'],
   throttle: ['prop'],
+  radio: [RADIO_FRAME],
 };
 /** The aircraft's parts a lesson may highlight, looked up by name. */
 export const HIGHLIGHTED_PARTS = new Set(Object.values(CALLOUT_PARTS).flat());
@@ -423,6 +425,7 @@ export function createTrainingVisuals(
 
   function clearHighlight() {
     for (const [mesh, original] of highlighted) {
+      if (mesh.name === RADIO_FRAME) mesh.setEnabled(false);
       if (!mesh.isDisposed()) mesh.material = original;
     }
     highlighted.clear();
@@ -448,7 +451,8 @@ export function createTrainingVisuals(
       if (callout) {
         const names = CALLOUT_PARTS[callout];
         const targets = new Set<AbstractMesh>();
-        for (const node of plane.getDescendants(false)) {
+        // The radio is no part of the aircraft: the flat screen's and the headset's.
+        for (const node of callout === 'radio' ? scene.meshes : plane.getDescendants(false)) {
           if (!names.includes(node.name)) continue;
           if ('material' in node && typeof (node as AbstractMesh).isDisposed === 'function') {
             targets.add(node as AbstractMesh);
@@ -459,6 +463,7 @@ export function createTrainingVisuals(
         for (const mesh of exact.length ? exact : [...targets]) {
           highlighted.set(mesh, mesh.material);
           mesh.material = partGlowMat;
+          if (callout === 'radio') mesh.setEnabled(true);
         }
         highlightedKind = callout;
       }
@@ -518,7 +523,7 @@ export function createTrainingVisuals(
     syncPartGlow(callout);
     updateTag(tag, vrSeat);
     const aircraft = look();
-    if (!callout || !aircraft || tag) {
+    if (!callout || callout === 'radio' || !aircraft || tag) {
       calloutArrows[0].setEnabled(false);
       calloutArrows[1].setEnabled(false);
       return;
@@ -686,7 +691,7 @@ export function createTrainingVisuals(
     }
 
     // Before the loops below run the counts to their ends: glowing costs a pass and its blurs.
-    kit.setGlowing(!!callout || gi + zi + vi + pi + gui + oi > 0);
+    kit.setGlowing((!!callout && callout !== 'radio') || gi + zi + vi + pi + gui + oi > 0);
     for (; gi < GATE_POOL; gi++) gates[gi].node.setEnabled(false);
     for (; zi < ZONE_POOL; zi++) zones[zi].node.setEnabled(false);
     for (; vi < VOLUME_POOL; vi++) volumes[vi].node.setEnabled(false);

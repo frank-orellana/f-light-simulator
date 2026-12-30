@@ -160,7 +160,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
       },
       {
         id: 'rc-screen', promptKey: 'rcPlaneController.rcStart', banner: 'rcScreen',
-        view: 'ground', freeze: true, scoreWeight: 0, goal: { kind: 'wait', seconds: 6 },
+        view: 'ground', freeze: true, callout: 'radio', scoreWeight: 0, goal: { kind: 'wait', seconds: 6 },
       },
       {
         id: 'rc-power', promptKey: 'rcPlaneController.power', banner: 'rcPower',

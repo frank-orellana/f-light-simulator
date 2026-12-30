@@ -18,6 +18,10 @@ import { radioModel } from '@f-light/core/model/radio';
 
 /** How far a stick leans at its end, rad. */
 export const STICK_THROW = 0.42;
+/** The frame round its screen, hidden until a lesson lights it (training.ts). */
+export const RADIO_FRAME = 'radio:frame';
+/** How wide that frame is, and how far before the screen, m. */
+const FRAME_WIDE = 0.009, FRAME_BEFORE = 0.003;
 const STICKS = ['stickLeft', 'stickRight'] as const;
 /** Where the light comes from, before the pilot and above; the share every side gets; and its shine on a smooth paint. */
 const LIGHT = new Vector3(0.3, 0.8, 0.52).normalize(), HALF = LIGHT.add(new Vector3(0, 0.34, 0.94)).normalize();
@@ -109,7 +113,22 @@ export function createRadioModel(scene: Scene, parent: TransformNode, picture: B
   }
   const face = finish('radio:screen', { positions: screen.positions, indices: screen.indices, uvs }, shown);
 
-  const meshes: readonly Mesh[] = [body, face];
+  const corners: number[] = [], out: number[] = [], round: number[] = [];
+  for (const grow of [0, FRAME_WIDE]) {
+    for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const corner = place.up.scale(y * (place.height / 2 + grow)).addInPlace(place.middle).addInPlace(place.facing.scale(FRAME_BEFORE));
+      corners.push(corner.x + x * (place.width / 2 + grow), corner.y, corner.z);
+      out.push(...place.facing.asArray());
+    }
+  }
+  for (let i = 0; i < 4; i++) {
+    const next = (i + 1) % 4;
+    round.push(i, i + 4, next + 4, i, next + 4, next);
+  }
+  const frame = finish(RADIO_FRAME, { positions: corners, normals: out, indices: round }, paint);
+  frame.setEnabled(false);
+
+  const meshes: readonly Mesh[] = [body, face, frame];
   return {
     meshes,
     /** How many of the first mesh's points are the sticks', the left one's first. */
