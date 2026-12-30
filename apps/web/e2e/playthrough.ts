@@ -226,7 +226,21 @@ async function play(run: Run) {
       // It writes this repository's files: nothing it sends gets there.
       await page.route('**/builder-api/**', (route) => (route.request().method() === 'GET' ? route.fallback() : route.abort()));
       await page.goto(tools[of]!.url + at);
+      const cdp = args.browser === 'chromium' && process.env.PROF ? await page.context().newCDPSession(page) : undefined;
+      await cdp?.send('Profiler.enable'); await cdp?.send('Profiler.setSamplingInterval', { interval: 1000 }); await cdp?.send('Profiler.start');
       await play(page, (text) => note(run, text));
+      if (cdp) {
+        const { profile } = await cdp.send('Profiler.stop'), nodes = new Map(profile.nodes.map((n) => [n.id, n])), parent = new Map<number, number>();
+        for (const n of profile.nodes) for (const c of n.children ?? []) parent.set(c, n.id);
+        const self = new Map<string, number>(), whole = new Map<string, number>();
+        profile.samples!.forEach((id, i) => {
+          const ms = profile.timeDeltas![i] / 1000, name = (n: number) => { const c = nodes.get(n)!.callFrame; return `${c.functionName || '(anon)'} ${c.url.split('/').at(-1)!.split('?')[0]}:${c.lineNumber + 1}`; };
+          self.set(name(id), (self.get(name(id)) ?? 0) + ms);
+          const seen = new Set<string>();
+          for (let n: number | undefined = id; n !== undefined; n = parent.get(n)) { const k = name(n); if (!seen.has(k)) { seen.add(k); whole.set(k, (whole.get(k) ?? 0) + ms); } }
+        });
+        for (const [title, map] of [['self', self], ['whole', whole]] as const) for (const [k, ms] of [...map].sort((a, b) => b[1] - a[1]).slice(0, title === 'self' ? 25 : 60)) console.log(`prof ${title} ${(ms / 1000).toFixed(1)} s ${k}`);
+      }
       return;
     }
     // What a screen sets up before the game opens (silentServer.before), so as not to reload it for that.
