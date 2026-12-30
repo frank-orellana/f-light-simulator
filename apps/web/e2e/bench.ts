@@ -12,6 +12,10 @@
 //                                 times and the pictures
 //   pnpm bench --menu             how long the aircraft take to show in the start menu, and the
 //                                 flight to start; with --against, before and after
+//   pnpm bench --first            how smooth the menu's first 10 s and the flight's first 30 s are, as played: scenery streamed,
+//                                 --browser firefox (or chromium), filling the main screen (Chromium: without a window, --size 3440x1440), --map marshfield,
+//                                 cold and warm; --why: what ran in the longest frames (e2e/benchFirst.ts); --against REF:
+//                                 before and after, in turns; --url: of a game already served, builds nothing
 //   pnpm bench --serve            serves the build on the LAN, for a phone or a headset: to measure, or
 //                                 without /b to play, with bug reports and telemetry to this computer's API
 //   pnpm bench --station          an address for a laptop to keep open in full screen, where it waits
@@ -51,6 +55,7 @@ import type { BenchReport, BenchResult } from '../src/dev/bench.ts';
 import { GAME_TREES } from '../src/dev/treeSet.ts';
 import { currentVersion } from '../version.ts';
 import { help } from '../../../scripts/help.ts';
+import { measureFirst, showFirst, type FirstTimes } from './benchFirst.ts';
 import { measureMenu, type MenuTimes } from './benchMenu.ts';
 import { showHistory, showResults, showServers } from './benchResults.ts';
 import { isSelfContained } from '@f-light/core/maps';
@@ -68,16 +73,17 @@ help(import.meta.url);
 const { values: args } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== '--'), // pnpm passes its own -- on
   options: {
-    save: { type: 'boolean' }, menu: { type: 'boolean' }, serve: { type: 'boolean' }, results: { type: 'boolean' },
+    save: { type: 'boolean' }, first: { type: 'boolean' }, why: { type: 'boolean' }, browser: { type: 'string', default: 'firefox' }, url: { type: 'string' }, menu: { type: 'boolean' }, serve: { type: 'boolean' }, results: { type: 'boolean' },
     history: { type: 'boolean' }, servers: { type: 'boolean' }, station: { type: 'boolean' }, on: { type: 'string' }, vr: { type: 'boolean' }, layers: { type: 'boolean' }, commit: { type: 'string' }, note: { type: 'string' }, against: { type: 'string' },
     preset: { type: 'string' }, aircraft: { type: 'string', default: 'tourer' }, only: { type: 'string' }, season: { type: 'string', default: 'summer' },
-    size: { type: 'string', default: '1600x900' }, software: { type: 'boolean' }, device: { type: 'string' }, map: { type: 'string' }, details: { type: 'boolean' },
+    size: { type: 'string' }, software: { type: 'boolean' }, device: { type: 'string' }, map: { type: 'string' }, details: { type: 'boolean' },
     app: { type: 'boolean' }, 'tree-set': { type: 'string' }, 'tree-near': { type: 'string' }, 'no-streamed': { type: 'boolean' },
-    throttle: { type: 'string', default: '4' }, runs: { type: 'string' },
+    throttle: { type: 'string', default: '4' }, runs: { type: 'string' }, port: { type: 'string', default: '4318' },
   },
 });
 
 knownSeason(args.season);
+args.size ??= args.first ? '3440x1440' : '1600x900';
 /** Another set of trees than the game's, as src/dev/treeSet.ts reads it. */
 const set = args['tree-set'] === GAME_TREES ? undefined : args['tree-set'];
 const trees = { ...(set && { tree_set: set }), ...(args['tree-near'] && { tree_near: args['tree-near'] }) };
@@ -95,7 +101,7 @@ const streamed = args['no-streamed'] || args.map || args.against || args.softwar
 /** Why this computer's places server can't give a map's scenery; undefined when it can. */
 async function noScenery(map: string) {
   const lists = await Promise.all(['index', 'drafts'].map(async (list) => {
-    const res = await fetch(`http://127.0.0.1:${process.env.GEODATA_PORT ?? 8790}/places/${list}.json`, { signal: AbortSignal.timeout(5000) });
+    const res = await fetch(`http://127.0.0.1:${process.env.GEODATA_PORT ?? 8790}/places/${list}.json`, { signal: AbortSignal.timeout(20_000) });
     return ((await res.json()) as { places: { slug: string }[] }).places;
   })).catch(() => undefined);
   if (!lists) return 'The scenery\'s server does not answer: pnpm --filter geodata dev';
@@ -130,7 +136,7 @@ function build(web: string, name: string, env?: Record<string, string>) {
   // Its process in the name: other runs here leave it alone, and the next one after it deletes it.
   const outDir = join(builds, `${name}-${process.pid}`);
   console.log(`Building ${name}…`);
-  run(web, `pnpm exec vite build --mode bench --logLevel error --emptyOutDir --outDir "${outDir}"`, env);
+  run(web, `pnpm exec vite build --mode bench --logLevel error ${args.why ? '--minify false ' : ''}--emptyOutDir --outDir "${outDir}"`, env);
   made.push(outDir);
   return outDir;
 }
@@ -147,7 +153,7 @@ function buildRef(ref: string) {
     // Not in git: a phone or headset draws them, so both builds have this copy's.
     const tiles = 'apps/web/public/tiles';
     if (existsSync(join(repo, tiles))) cpSync(join(repo, tiles), join(tree, tiles), { recursive: true });
-    return build(join(tree, 'apps/web'), sha.slice(0, 7));
+    return build(join(tree, 'apps/web'), sha.slice(0, 7), args.first ? PLAYED : undefined);
   } finally {
     removeTree(tree);
   }
@@ -381,6 +387,29 @@ async function menu(browser: Browser, urls: Record<string, string>, presets: str
   }
 }
 
+/** The first seconds of the menu and of a flight, of one build or two in turns: the median of the runs. */
+async function first(urls: Record<string, string>, presets: string[]) {
+  const [width, height] = args.size!.split('x').map(Number), map = args.map ?? STREAMED.map;
+  const missing = await noScenery(map);
+  if (missing) throw new Error(missing);
+  for (const preset of presets) {
+    const seen: Record<string, FirstTimes[]> = {};
+    for (let i = 0; i < runs; i++) {
+      for (const [side, url] of inTurn(Object.entries(urls), i)) {
+        console.log(`${map}, ${preset}: run ${i + 1} of ${runs}, ${side}`);
+        const times = await measureFirst(url, { browser: args.browser, preset, map, aircraft: args.aircraft, size: { width, height }, why: !!args.why });
+        for (const [state, one] of Object.entries(times)) (seen[`${side} ${state}`] ??= []).push(one);
+      }
+    }
+    const of = (list: FirstTimes[], part: 'menu' | 'turning' | 'flight') => Object.fromEntries((['longest', 'at', 'over17', 'over33', 'over50', 'lost'] as const).map((key) => [key, middle(list.map((r) => r[part][key]))])) as unknown as FirstTimes['menu'];
+    console.log(`\n${map}, ${preset}, ${args.browser}${args.browser === 'chromium' ? `, ${args.size}` : ''}: median of ${runs} runs`);
+    showFirst(Object.fromEntries(Object.keys(urls).flatMap((side) => ['cold', 'warm'].map((state) => {
+      const list = seen[`${side} ${state}`];
+      return [`${side} ${state}`, { shown: middle(list.map((r) => r.shown)), turns: middle(list.map((r) => r.turns)), playable: middle(list.map((r) => r.playable)), menu: of(list, 'menu'), turning: of(list, 'turning'), flight: of(list, 'flight') }];
+    }))));
+  }
+}
+
 if (args.servers) {
   if (!showServers()) console.log('No benchmark server is running: pnpm bench --serve');
   process.exit();
@@ -412,11 +441,15 @@ try {
     if (missing) throw new Error(missing);
     for (const { name, browser, ready, noGraphics, busy } of pages) console.log(`At the station: ${name}, ${browser}${noGraphics ? ', graphics off: restart that browser' : busy ? ', measuring' : ready ? ', waiting' : ', not in full screen'}`);
   }
+  if (args.first && args.url) {
+    await first(Object.fromEntries(args.url.split(',').map((url, i) => [i ? `now ${i}` : 'now', url])), presets);
+    process.exit();
+  }
   const refBuild = args.against ? buildRef(args.against) : undefined;
   const version = currentVersion(); // as the build stamps it
-  const here = args.serve ? build(root, 'serve', PLAYED) : build(root, 'here');
+  const here = args.serve ? build(root, 'serve', PLAYED) : args.first ? build(root, 'first', PLAYED) : build(root, 'here');
   // Each copy of the repo has its own port to serve on (cadet-env-1: 4321), so the address stays as it was.
-  const { url, server } = await serve(here, args.serve ? 4320 + Number(/\d+$/.exec(thisCopy().copy)?.[0] ?? 9) : 4318, args.serve);
+  const { url, server } = await serve(here, args.serve ? 4320 + Number(/\d+$/.exec(thisCopy().copy)?.[0] ?? 9) : Number(args.port), args.serve);
   servers.push(server);
   if (trees.tree_set) {
     const sets = await fetch(`${url}tree-set/`).then((res) => res.json() as Promise<string[]>);
@@ -432,10 +465,11 @@ try {
     console.log('\nIt says when it is done; then: pnpm bench --results. Ctrl+C stops this.');
     await new Promise(() => {});
   }
-  const other = refBuild ? await serve(refBuild, 4319) : undefined;
+  const other = refBuild ? await serve(refBuild, Number(args.port) + 1) : undefined;
   if (other) servers.push(other.server);
-  if (!devices) browser = await launch(args.software);
+  if (!devices && !args.first) browser = await launch(args.software);
   if (devices) failed = !await onDevices(devices, other ? [{ url: other.url, note: `before (${args.against})` }, { url, note: 'after' }] : [{ url }], presets);
+  else if (args.first) await first(other ? { before: other.url, after: url } : { now: url }, presets);
   else if (args.menu) await menu(browser!, other ? { before: other.url, after: url } : { now: url }, presets);
   else if (other) await compare(browser!, other.url, url, presets);
   else {

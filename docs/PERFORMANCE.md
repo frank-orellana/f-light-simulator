@@ -112,12 +112,21 @@ Babylon's version. It needs a computer with a GPU and Playwright's Chromium
 | `pnpm bench --history` | A line for each run kept, with its commit and copy, to compare a change with earlier ones: `--device s21 --preset high --only woods`, `--commit 6b492e5f` |
 | `pnpm bench --servers` | The benchmark servers running now in any copy, and the commit each serves |
 | `pnpm bench --menu` | Times the start menu: first aircraft, another picked, Fly until the menu closes and the model shows (Loading) |
+| `pnpm bench --first` | How smooth the menu's first 10 s and a flight's first 30 s are, as a player opens the game (below) |
 | `pnpm prof flight` | When a scene costs more: which functions, garbage, textures and meshes |
 
 Options: `--preset high`, `--only flight,ground`, `--aircraft tourer`, `--season autumn` (a lower
 sun, so longer shadows), `--throttle 4` (the CPU slowed this many times), `--runs 3` (of each
 build, with `--against`), `--size 360x594`, `--no-streamed`, `--tree-set` and `--tree-near` (other trees: "Tree sets on trial"). `--software` draws with the processor: `work` then
 shows what pixels cost, as on a phone with a slow GPU (with `--throttle 1`).
+
+**The first seconds** (`--first`, `e2e/benchFirst.ts`): the game as `pnpm preview --dev` serves it, scenery streamed, in a new
+browser with nothing kept (cold) and then again (warm), Fly pressed 10 s after the menu's aircraft shows. It counts frames over
+17, 33 and 50 ms, the longest, and the time lost in them. `--map kbos`, `--preset ultra`, `--runs 3`, `--against main`.
+Firefox by default: it fills the main screen, so leave the computer alone, and it stops if its window would lie over two screens.
+`--browser chromium` draws without a window, 3440 × 1440 or `--size`. `--url http://127.0.0.1:4173`: a game already served, or two
+with a comma between, in turns. **`--why`** also says what ran in each long frame, by functions, WebGL calls and the browser's own
+threads; slower, so its times are not for comparing.
 
 **Regression checks** cover draw calls (median, and the
 most in one frame), triangles, shadow maps redrawn, texture memory and GPU buffers. **Times** depend on the
