@@ -48,6 +48,7 @@ import { measureMenu, type MenuTimes } from './benchMenu.ts';
 import { showHistory, showResults, showServers } from './benchResults.ts';
 import { knownSeason, launch, openGame, perf, root } from './game.ts';
 import { openPlaces } from '../placesProxy.ts';
+import { devFeaturesOf } from '../devFeatures.ts';
 import { announce, removeOldBuilds, saveResult, thisCopy } from './perfStore.ts';
 import { createStation, runOnStation, STATION_PORT, waitingPages } from './station.ts';
 import { line, median } from './table.ts';
@@ -88,10 +89,11 @@ type Baseline = Record<string, Record<string, Record<Gated, number>>>;
 const run = (cwd: string, command: string, env: Record<string, string> = {}) => execFileSync(command, { cwd, shell: true, stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, ...env } });
 
 /**
- * --serve: without ?bench in the address the game is there to be played, with bug reports, the flight log and telemetry, to
- * this computer's API through the page's own server, as pnpm preview does. With ?bench it has none of them (src/platform/api.ts).
+ * --serve: without ?bench in the address the game is there to be played, as pnpm preview --dev: every developer feature, the
+ * scenery streamed from this computer's places server, and bug reports and telemetry to its API, both through the page's own
+ * server. With ?bench it has none of this (src/platform/api.ts, devFeatures.ts, placesBase.ts).
  */
-const PLAYED = { VITE_API_URL: '/api', F_LIGHT_DEV_FEATURES: 'flight-log' };
+const PLAYED = { VITE_API_URL: '/api', VITE_PLACES_BASE_URL: 'places-dev', F_LIGHT_DEV_FEATURES: devFeaturesOf(['--dev']).join() };
 
 const builds = join(perf, 'builds');
 const made: string[] = [];
@@ -378,7 +380,7 @@ try {
     console.log('\nOpen this in the device\'s browser (same Wi-Fi) and tap Start:\n');
     const urls = (server.resolvedUrls?.network ?? []).map((lan) => `${lan}${args.map === 'kbos' ? 'boston' : args.map ? `b?map=${args.map}` : 'b'}`);
     for (const lan of urls) console.log(`    ${lan}`);
-    console.log('\nTo play instead, with bug reports and the flight log (pnpm bug-reports, pnpm stats): the same address without its last part.');
+    console.log('\nTo play instead, as pnpm preview --dev, with the scenery streamed from here, bug reports and the flight log (pnpm bug-reports, pnpm stats): the same address without its last part.');
     announce(urls, version);
     showServers();
     console.log('\nIt says when it is done; then: pnpm bench --results. Ctrl+C stops this.');
