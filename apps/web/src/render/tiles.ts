@@ -75,7 +75,7 @@ export function shared(source: Geometry, name: string) {
  * shared, every tile would draw the last's). Not Mesh.clone: it walks every property there is,
  * some 5 ms a tile on a phone, seconds for a map's trees.
  */
-function copyOf(source: Mesh, name: string) {
+export function copyOf(source: Mesh, name: string) {
   const mesh = new Mesh(name, source.getScene());
   shared(source.geometry!, name).applyToMesh(mesh);
   mesh.material = source.material;
