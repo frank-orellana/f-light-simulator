@@ -142,7 +142,7 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 ### Decided
 
 - **Free, with upgrade packages later** (Frank, 2026-12-28). The game launches free, with nothing to buy. Packages that add to it come
-  later. The terms' draft adds a promise that nothing free today becomes a charge (legal/TERMS.md, "Upgrade packages"): Frank confirms it.
+  later. The terms promise that nothing free today becomes a charge without the player's yes (legal/TERMS.md, "Upgrade packages"; Frank, 2026-12-29).
 - **Realtime networking** (2026-12-15). Use one Durable Object per room behind the Worker.
   Serialize joins, countdowns and results there. Keep room rules portable in core,
   with Cloudflare bindings in server index.ts. Use the same WebSocket relay for phone
