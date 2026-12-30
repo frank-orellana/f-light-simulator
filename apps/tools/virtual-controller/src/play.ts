@@ -177,7 +177,6 @@ async function unplug(page: Page) {
   await page.getByRole('button', { name: /^Continue/ }).waitFor({ timeout: 60_000 });
   await wake(page);
   await flyFromWelcome(page);
-  await page.waitForTimeout(5000);
   await pico.pose({ axes: { [POWER]: 1 } });
   await page.waitForTimeout(500);
   await pico.unplug(4);

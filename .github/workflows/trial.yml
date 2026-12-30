@@ -13,16 +13,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: smoke chromium whole, browser: chromium, break: '' }
-          - { name: smoke chromium picture, browser: chromium, break: 'picture' }
-          - { name: smoke chromium empty, browser: chromium, break: 'empty' }
-          - { name: smoke chromium flight, browser: chromium, break: 'flight' }
-          - { name: smoke firefox whole, browser: firefox, break: '' }
-          - { name: smoke firefox picture, browser: firefox, break: 'picture' }
-          - { name: smoke firefox empty, browser: firefox, break: 'empty' }
-          - { name: smoke webkit whole, browser: webkit, break: '' }
-          - { name: smoke webkit picture, browser: webkit, break: 'picture' }
-          - { name: smoke webkit empty, browser: webkit, break: 'empty' }
+          - { name: lost context auto a, gfx: '' }
+          - { name: lost context auto b, gfx: '' }
+          - { name: lost context auto c, gfx: '' }
+          - { name: lost context low, gfx: low }
+          - { name: lost context medium, gfx: medium }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -31,14 +26,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @f-light/web exec playwright install ${{ matrix.browser == 'chromium' && 'chromium' || format('--with-deps {0}', matrix.browser) }}
-      - if: matrix.break == 'picture'
-        run: sed -i 's/^    scene\.render();$/    \/\/ broken on purpose/' apps/web/src/render/scene.ts && grep -c 'broken on purpose' apps/web/src/render/scene.ts
-      - if: matrix.break == 'flight'
-        run: sed -i 's/^  session\.update(stepDt, .*$/  \/\/ broken on purpose/' apps/web/src/App.vue && grep -c 'broken on purpose' apps/web/src/App.vue
-      - if: matrix.break == 'empty'
-        run: sed -i 's/^    scene\.render();$/    engine.clear(scene.clearColor, true, true); \/\/ broken on purpose/' apps/web/src/render/scene.ts && grep -c 'broken on purpose' apps/web/src/render/scene.ts
-      - if: matrix.browser == 'firefox'
-        run: xvfb-run -a pnpm --filter @f-light/web smoke --browser firefox --headed
-      - if: matrix.browser != 'firefox'
-        run: pnpm --filter @f-light/web smoke --browser ${{ matrix.browser }}
+      - run: pnpm --filter @f-light/web exec playwright install --with-deps firefox
+      - run: sudo apt-get install -y -q pulseaudio && pulseaudio --start --exit-idle-time=-1 && pactl load-module module-null-sink
+      - run: xvfb-run -a node apps/web/e2e/playthrough.ts "lost context" "menu again" --browser firefox --part 1/1 || true
+        env:
+          GFX: ${{ matrix.gfx }}

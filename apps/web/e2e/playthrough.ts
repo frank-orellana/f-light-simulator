@@ -18,6 +18,7 @@ import { MISSIONS, missionAircraft } from '@f-light/core/mission/missions';
 import { defaultProfile, type Profile } from '@f-light/core/profile';
 import { raceAircraft, TRACKS } from '@f-light/core/race/tracks';
 import { defaultTutorialAircraft, defaultTutorialMap, isTutorialPlayable, TUTORIALS } from '@f-light/core/tutorials';
+import { withPreset } from '@f-light/core/settings';
 import { help } from '../../../scripts/help.ts';
 import { devServer, launch, root, withoutWorld } from './game.ts';
 import { geodata, geodataApi, geodataServer } from './geodata.ts';
@@ -188,7 +189,7 @@ async function play(run: Run) {
   if (args.browser === 'firefox') await page.addInitScript(logInWords);
   await page.addInitScript(pretend);
   await page.addInitScript((text) => { if (!localStorage.getItem('f-light.profile')) localStorage.setItem('f-light.profile', text); },
-    JSON.stringify({ ...defaultProfile(), updatedAt: 1, showWelcome: false, flight: run.flight }));
+    JSON.stringify({ ...defaultProfile(), ...(process.env.GFX ? { graphics: withPreset(defaultProfile().graphics, process.env.GFX as 'low', false) } : {}), updatedAt: 1, showWelcome: false, flight: run.flight }));
   await withoutWorld(page, run.kind === 'tool' ? tools[toolOf(run).of]!.url : server.url);
   if (run.kind === 'tool' && toolOf(run).of === 'geodata') await geodataApi(page, tools.geodata!.url);
   try {

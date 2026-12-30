@@ -1020,7 +1020,8 @@ export const lostContext = Object.assign(async (page: Page, note: Note) => {
   await drawn('while a flight loads');
   await page.evaluate(() => { Object.assign(globalThis, { __axes: [0, -1, 0, 0] }); });
   await page.waitForTimeout(3000);
-  const before = await wholeGraphics(page);
+  const setNow = () => page.evaluate(() => { const g = (JSON.parse(localStorage.getItem('f-light.profile')!) as { graphics: { scenery: string; antialias: string } }).graphics; return `${g.scenery} ${g.antialias}`; });
+  const before = await wholeGraphics(page), beforeSet = await setNow();
   let last = await flight();
   const goesOn = async (when: string) => {
     await page.waitForTimeout(2500);
@@ -1057,6 +1058,7 @@ export const lostContext = Object.assign(async (page: Page, note: Note) => {
   await drawn('paused, then resumed');
   await goesOn('paused');
   const after = await wholeGraphics(page);
+  console.log(`TRIAL ${JSON.stringify({ before, beforeSet, after, afterSet: await setNow() })}`);
   if (after.buffers > before.buffers * 1.1 || after.textures > before.textures * 1.1) note(`lost context: what was drawn is kept: ${JSON.stringify({ before, after })}`);
   if (after.buffers < before.buffers * 0.8 || after.textures < before.textures * 0.8) note(`lost context: not all is drawn again: ${JSON.stringify({ before, after })}`);
 }, { before: async (page: Page) => { await page.addInitScript(countGraphics); await page.addInitScript(hearSound); } });
