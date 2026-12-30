@@ -1597,6 +1597,7 @@ The 20 s from the first moment the player sees it, Fly pressed 1.5 s after the m
       shadows are not the scene's now (`sceneryShade.ts`): 8 shaders fewer.
     - Two material plugins with the same priority go in by which was made first, and each order is a shader of its own.
       Every plugin has its own number.
+- **A hidden view that is drawn costs what a seen one does**: up to 100 ms a frame, most of it `scene.isReady()`, which asks every mesh.
 
 From Fly, it waits for what is left of the scenery, in the menu; a player who looks longer waits less.
 `pnpm bench --menu`, CPU 4× slower (2026-12-15), Low / Medium, s: the first aircraft shows 1.9 / 1.9, another picked
