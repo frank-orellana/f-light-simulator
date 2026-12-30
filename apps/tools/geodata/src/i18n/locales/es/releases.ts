@@ -68,7 +68,7 @@ export const releases = {
     withdraw: 'Retirar', withdrawTip: 'Quita el mapa de la lista. Quien ya lo tiene lo conserva.',
     confirmUndo: (n: string, v: number) => `¿Volver a la v${v} de ${n}?`, confirmWithdraw: (n: string) => `¿Retirar ${n}? Sus archivos se quedan, así que se puede volver a publicar.`,
     draft: 'Subir como borrador', draftTip: (v: number) => `Copia la versión v${v} al almacén solo para las versiones de prueba del juego. Los jugadores conservan lo que tienen.`,
-    draftNow: (v: number) => `Borrador v${v}, solo en versiones de prueba`, draftDone: (v: number) => `Borrador subido: v${v}.`,
+    noDraft: 'Sin borrador', draftNow: (v: number) => `Borrador v${v}, solo en versiones de prueba`, draftDone: (v: number) => `Borrador subido: v${v}.`,
     withdrawDraft: 'Quitar borrador', withdrawDraftTip: 'Quita el borrador de la lista de las versiones de prueba. Quien ya lo tiene lo conserva.',
     confirmWithdrawDraft: (n: string) => `¿Quitar el borrador de ${n}? Las versiones de prueba reciben la versión de los jugadores.`, draftDown: 'Borrador quitado.',
     working: 'Creando el escenario que falta, revisando y copiando… La primera vez tarda minutos.', missing: (n: number) => `Faltan ${n} teselas del escenario: ninguna fuente las tiene, o falló su creación (el registro de Geodata dice cuáles).`, done: (v: number) => `Publicada: v${v}.`, same: (v: number) => `Los jugadores ya tienen esta versión (v${v}).`, down: 'Retirado.',

@@ -62,7 +62,6 @@ async function change(what: PlayersChange): Promise<void> {
     <div class="m">
       <b v-if="settings">{{ t.players.notReady }}</b>
       <b v-else-if="state">{{ state.version === null ? t.players.none : state.restored ? t.players.restored(state.version, state.restored) : t.players.now(state.version) }}</b>
-      <span v-if="state?.draft != null">{{ t.players.draftNow(state.draft) }}</span>
       <span role="status">{{ msg }}</span>
     </div>
     <div class="row">
@@ -70,7 +69,10 @@ async function change(what: PlayersChange): Promise<void> {
       <button class="btn" :disabled="busy || !state?.undoTo" :data-tip="state?.undoTo ? t.players.undoTip(state.undoTo) : t.players.noUndo" @click="change('undo')">{{ t.players.undo }}</button>
       <button class="btn danger" :disabled="busy || state?.version == null" :data-tip="t.players.withdrawTip" @click="change('withdraw')">{{ t.players.withdraw }}</button>
     </div>
-    <div v-if="takesDrafts" class="row">
+  </div>
+  <div v-if="takesDrafts" class="target">
+    <div class="m"><b v-if="state">{{ state.draft === null ? t.players.noDraft : t.players.draftNow(state.draft) }}</b></div>
+    <div class="row">
       <button class="btn" :disabled="busy || !state || !shippable" :data-tip="shippable ? t.players.draftTip(built) : t.release.blockedTip" @click="change('draft')">{{ t.players.draft }}</button>
       <button class="btn danger" :disabled="busy || state?.draft == null" :data-tip="t.players.withdrawDraftTip" @click="change('withdraw-draft')">{{ t.players.withdrawDraft }}</button>
     </div>
