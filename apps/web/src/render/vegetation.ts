@@ -797,7 +797,7 @@ const LEVELS: Record<SceneryDetail, { near: number; billboards: number; quads: n
   ultra: { near: 300, billboards: 1200, quads: 6, core: true, fine: true },
 };
 /** How many of the nearest trees are models, in a set that has them (nearestTrees.ts). */
-const NEAREST: Record<SceneryDetail, number> = { low: 16, medium: 32, high: 64, ultra: 120 };
+const NEAREST: Record<SceneryDetail, number> = { low: 16, medium: 32, high: 128, ultra: 128 };
 /** Past this from the camera or the aircraft no tree is a model, m; nor where the billboards give way to impostors, which it does not hide. */
 const NEAREST_REACH = 500;
 /** A set to compare (dev/treeSet.ts) has models for the nearest few only, and a roof, with which 3 billboards look like 6. */

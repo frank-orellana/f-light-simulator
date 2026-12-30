@@ -172,7 +172,7 @@ back to the nearest there is, of two as near the lighter (`levelFor`, core `leve
 A library model keeps its own levels (MODELS.md, "Levels of detail"), but for one no lighter than a better one; a `.glb` has only `high`. The pictures are
 of the best level.
 
-**In the game** (`render/nearestTrees.ts`): 16, 32, 64 or 120 trees are models on Low to Ultra. By count, so a wood costs what
+**In the game** (`render/nearestTrees.ts`): 16 trees are models on Low, 32 on Medium, 128 on High and Ultra (High from Frank, 2026-12-29; the rest still open). By count, so a wood costs what
 a field does, and never past 500 m or close to where billboards become impostors (170 m on Low, 425 m on Medium). Which ones, from
 the cockpit and the chase view: "Where the models go", below. In VR, from the ground and with the free camera: the nearest to the
 camera. In every view those in the picture come first: a tree
@@ -210,7 +210,7 @@ cockpit looks at the horizon: the focal point is then at its 1,000 m and the mod
 of 500 m, so they lie in a narrow strip straight ahead and the trees close to the sides are pictures. A lower `?tree_far=` brings them back;
 "Fill from" as a function of the height is an idea not built yet.
 
-**Trees the cockpit hides** are left out, and others take their place (`render/cockpitCover.ts`, `coverGrid.ts`). The still parts of the
+**Trees the cockpit hides** are left out, and the next ones in sight take their place, so the count stays full (`render/cockpitCover.ts`, `coverGrid.ts`). The still parts of the
 aircraft are drawn once into 128 x 80 squares and read back without waiting, again only when the head turns 7 degrees or the
 aircraft changes. A tree is hidden if every square that its upright box touches is covered; what is below the drawing counts as
 covered. It errs on the safe side, so some trees just behind the cowl's edge stay models. Measured on Frank's PC (High, 128
