@@ -6,6 +6,8 @@ import { HAND_OVER } from './practice.ts';
 /** Heading offset at rcPad [0, 0, -10] facing away from the RC pilot [-12, 1.7, -30] (tail-in). */
 const TAIL_IN = Math.atan2(12, 20);
 const RC_HELI_PAD: ZoneSpec = { center: [0, 0, 0], shape: 'circle', size: [5, 0, 5] };
+/** Alone it starts on the ground: in the air it would fall before the player has raised the collective. */
+const ON_PAD: SpawnPose = { anchor: 'rcPad', headingOffset: TAIL_IN };
 /** Over the pad, tail to the pilot. */
 const OVER_PAD: SpawnPose = { anchor: 'rcPad', offset: [0, 2.2, 0], headingOffset: TAIL_IN };
 /** 5 m to the pilot's right of the pad, and to the left. */
@@ -76,14 +78,14 @@ export const RC_HELI_LESSONS: readonly LessonDefinition[] = [
         id: 'lift-hover', promptKey: 'rcHeliHover.liftHover',
         controlHint: { control: 'collective', direction: 1 },
         scoreWeight: 30, scoreLabelKey: 'takeoff', hintAfter: 14,
-        checkpoint: { anchor: 'rcPad', headingOffset: TAIL_IN }, teleportOnEnter: true, fade: true,
+        checkpoint: ON_PAD, teleportOnEnter: true, fade: true,
         goal: { kind: 'hover', center: [0, 0, 0], radius: 5, minAgl: 1, maxAgl: 4, maxSpeed: 2.2, holdSeconds: 1.5 },
       },
       {
         id: 'steady-hover', promptKey: 'rcHeliHover.steadyHover',
         controlHint: { control: 'pitch', direction: 0 },
         scoreWeight: 40, scoreLabelKey: 'hover', hintAfter: 16,
-        checkpoint: OVER_PAD,
+        checkpoint: ON_PAD,
         goal: {
           kind: 'hover', center: [0, 0, 0], radius: 5, minAgl: 1, maxAgl: 4.5, maxSpeed: 1.8,
           yawRelativeToPilot: 0, yawTolerance: 0.7, holdSeconds: 4,
@@ -156,9 +158,9 @@ export const RC_HELI_LESSONS: readonly LessonDefinition[] = [
       // Alone: a hover at each angle.
       {
         id: 'tail-in', promptKey: 'rcHeliOrientation.tailIn',
-        controlHint: { control: 'pitch', direction: 0 },
+        controlHint: { control: 'collective', direction: 1 },
         scoreWeight: 20, scoreLabelKey: 'hover', hintAfter: 14,
-        checkpoint: OVER_PAD, teleportOnEnter: true, fade: true,
+        checkpoint: ON_PAD, teleportOnEnter: true, fade: true,
         goal: {
           kind: 'hover', center: [0, 0, 0], radius: 6, minAgl: 1, maxAgl: 5, maxSpeed: 2.2,
           yawRelativeToPilot: 0, yawTolerance: 0.65, holdSeconds: 2.5,
@@ -168,7 +170,7 @@ export const RC_HELI_LESSONS: readonly LessonDefinition[] = [
         id: 'side-left', promptKey: 'rcHeliOrientation.sideLeft',
         controlHint: { control: 'yaw', direction: -1 },
         scoreWeight: 25, scoreLabelKey: 'hover', hintAfter: 16,
-        checkpoint: OVER_PAD,
+        checkpoint: ON_PAD,
         goal: {
           kind: 'hover', center: [0, 0, 0], radius: 6.5, minAgl: 1, maxAgl: 5.5, maxSpeed: 2.2,
           yawRelativeToPilot: -Math.PI / 2, yawTolerance: 0.65, holdSeconds: 3,
@@ -178,7 +180,7 @@ export const RC_HELI_LESSONS: readonly LessonDefinition[] = [
         id: 'side-right', promptKey: 'rcHeliOrientation.sideRight',
         controlHint: { control: 'yaw', direction: 1 },
         scoreWeight: 25, scoreLabelKey: 'hover', hintAfter: 16,
-        checkpoint: { ...OVER_PAD, headingOffset: TAIL_IN - Math.PI / 2 },
+        checkpoint: { ...ON_PAD, headingOffset: TAIL_IN - Math.PI / 2 },
         goal: {
           kind: 'hover', center: [0, 0, 0], radius: 6.5, minAgl: 1, maxAgl: 5.5, maxSpeed: 2.2,
           yawRelativeToPilot: Math.PI / 2, yawTolerance: 0.65, holdSeconds: 3,
@@ -188,7 +190,7 @@ export const RC_HELI_LESSONS: readonly LessonDefinition[] = [
         id: 'nose-in', promptKey: 'rcHeliOrientation.noseIn',
         controlHint: { control: 'yaw', direction: 1 },
         scoreWeight: 30, scoreLabelKey: 'hover', hintAfter: 18,
-        checkpoint: { ...OVER_PAD, headingOffset: TAIL_IN + Math.PI / 2 },
+        checkpoint: { ...ON_PAD, headingOffset: TAIL_IN + Math.PI / 2 },
         goal: {
           kind: 'hover', center: [0, 0, 0], radius: 7, minAgl: 1, maxAgl: 5.5, maxSpeed: 2.4,
           yawRelativeToPilot: Math.PI, yawTolerance: 0.7, holdSeconds: 3,
@@ -255,9 +257,9 @@ export const RC_HELI_LESSONS: readonly LessonDefinition[] = [
       // Alone: away, round the oval and back.
       {
         id: 'depart', promptKey: 'rcHeliForward.depart',
-        controlHint: { control: 'pitch', direction: -1 },
+        controlHint: { control: 'collective', direction: 1 }, alsoHints: [{ control: 'pitch', direction: -1 }],
         hintAfter: 14,
-        checkpoint: FORWARD_START, teleportOnEnter: true, fade: true,
+        checkpoint: { anchor: 'rcPad' }, teleportOnEnter: true, fade: true,
         goal: {
           kind: 'gateSequence', forgiving: true, weight: 25, labelKey: 'rings',
           gates: [{ at: [0, 4, 24], radius: 7 }],
@@ -328,9 +330,9 @@ export const RC_HELI_LESSONS: readonly LessonDefinition[] = [
       // Alone: the same landing.
       {
         id: 'hover-taxi', promptKey: 'rcHeliLanding.hoverTaxi',
-        controlHint: { control: 'pitch', direction: -1 },
+        controlHint: { control: 'collective', direction: 1 }, alsoHints: [{ control: 'pitch', direction: -1 }],
         scoreWeight: 35, scoreLabelKey: 'hover', hintAfter: 16,
-        checkpoint: LANDING_START, teleportOnEnter: true, fade: true,
+        checkpoint: { ...LANDING_START, offset: [-6, 0, -10] }, teleportOnEnter: true, fade: true,
         guidePath: [[-3.2, 3.1, -5.2], [0, 2.5, 0]],
         goal: { kind: 'hover', center: [0, 0, 0], radius: 6, minAgl: 1.5, maxAgl: 5.5, maxSpeed: 2.5, holdSeconds: 1.5 },
       },

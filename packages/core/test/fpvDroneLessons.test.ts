@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { ASSIST_LEVELS } from '../src/assist.ts';
 import { findLesson } from '../src/lessons.ts';
 import { rotate } from '../src/math.ts';
-import { assertFlown, assertNotPassedByWaiting, assertPracticeThenAlone, lessonAircraft } from './lessonFlight.ts';
+import { assertAloneWaits, assertFlown, assertNotPassedByWaiting, assertPracticeThenAlone, lessonAircraft } from './lessonFlight.ts';
 import { rotorHands, type Aim } from './rotorHands.ts';
 
 const LESSONS = ['fpv-drone-hover', 'fpv-drone-forward', 'fpv-drone-acro', 'fpv-drone-landing'];
@@ -27,6 +27,8 @@ for (const id of LESSONS) for (const { id: aircraft } of lessonAircraft(id)) {
   const need = findLesson(id)!.requireAssist;
   for (const level of need ? [need] : ASSIST_LEVELS) test(`${id} can be flown through on the ${aircraft} on ${level}`, () => assertFlown(id, aircraft, level, pilot(aircraft), { attempts: 1, aloneOnAcro: true }));
   test(`${id} is not passed by waiting on the ${aircraft}`, () => assertNotPassedByWaiting(id, aircraft, need ?? 'trainer'));
+  // Acro and the landing begin in the air.
+  if (id === 'fpv-drone-hover' || id === 'fpv-drone-forward') test(`${id} alone starts at rest on the ${aircraft}`, () => assertAloneWaits(id, aircraft));
 }
 
 test('FPV drones: only what is flown alone is graded, and every control handed over is said', () => LESSONS.forEach(assertPracticeThenAlone));

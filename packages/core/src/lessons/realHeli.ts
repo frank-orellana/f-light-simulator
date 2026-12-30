@@ -78,21 +78,21 @@ export const REAL_HELI_LESSONS: readonly LessonDefinition[] = [
         id: 'hold-hover', promptKey: 'realHeliHover.holdHover',
         controlHint: { control: 'yaw', direction: 0 },
         scoreWeight: 30, scoreLabelKey: 'hover', hintAfter: 16,
-        checkpoint: HOVERING,
+        checkpoint: ON_APRON,
         goal: { kind: 'hover', center: [0, 0, 0], radius: 10, minAgl: 2, maxAgl: 6, maxSpeed: 2.2, holdSeconds: 4 },
       },
       {
         id: 'turn-left', promptKey: 'realHeliHover.turnLeft',
         controlHint: { control: 'yaw', direction: -1 },
         scoreWeight: 20, scoreLabelKey: 'turns', hintAfter: 16,
-        checkpoint: HOVERING,
+        checkpoint: ON_APRON,
         goal: { kind: 'heading', turnDelta: -Math.PI / 2 },
       },
       {
         id: 'turn-right', promptKey: 'realHeliHover.turnRight',
         controlHint: { control: 'yaw', direction: 1 },
         scoreWeight: 20, scoreLabelKey: 'turns', hintAfter: 16,
-        checkpoint: { ...HOVERING, headingOffset: -Math.PI / 2 },
+        checkpoint: { ...ON_APRON, headingOffset: -Math.PI / 2 },
         goal: { kind: 'heading', targetOffset: 0, tolerance: 0.26, holdSeconds: 1 },
       },
     ],
@@ -159,7 +159,7 @@ export const REAL_HELI_LESSONS: readonly LessonDefinition[] = [
         id: 'climb-gates', promptKey: 'realHeliTransition.climbGates',
         controlHint: { control: 'pitch', direction: -1 },
         hintAfter: 18,
-        checkpoint: { anchor: 'apron', offset: [0, 3.5, 0] },
+        checkpoint: ON_APRON,
         goal: {
           kind: 'gateSequence', forgiving: true, weight: 45, labelKey: 'rings',
           // Matches Piston Trainer ~55% collective climb (no low-RPM droop) through translational lift.

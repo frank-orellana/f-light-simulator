@@ -76,6 +76,21 @@ export function assertNotPassedByWaiting(id: string, aircraft: string, assist: A
   assert.ok(findLesson(id)!.steps.findIndex((s) => s.id === flown.at) < flown.alone, `the practice passes with nothing done\n  ${flown.story}`);
 }
 
+/** The first step alone waits for the player: with every control let go, nothing falls. */
+export function assertAloneWaits(id: string, aircraft: string) {
+  const lesson = findLesson(id)!, { flight } = lessonAircraft(id).find((a) => a.id === aircraft)!;
+  const model = createFlightModel(flight!), session = new FlightSession(TOWN_AIRFIELD, model), index = firstAlone(lesson.steps);
+  const runner = new TrainingRunner({ ...lesson, steps: lesson.steps.slice(index) }, TOWN_AIRFIELD, (x, z) => session.sim.world.heightAt(x, z));
+  runner.start();
+  const { at, heading, options } = runner.currentCheckpoint();
+  session.resetTo(at, heading, options);
+  for (let t = 0; t < 10; t += FRAME) {
+    session.update(FRAME, NEUTRAL, true);
+    runner.update(FRAME, model.state, NEUTRAL, model.assist);
+    assert.equal(runner.snapshot().failKey, null, `${id}/${lesson.steps[index].id} after ${t.toFixed(1)} s`);
+  }
+}
+
 /** Only what is flown alone is graded, 100 points in all, and every control handed over is said. */
 export function assertPracticeThenAlone(id: string) {
   const { steps } = findLesson(id)!, alone = firstAlone(steps);

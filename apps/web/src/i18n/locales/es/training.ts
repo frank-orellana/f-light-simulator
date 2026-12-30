@@ -594,7 +594,7 @@ export const training = {
         hint: 'De frente a ti, inclinarlo a la derecha lo lleva a tu izquierda.',
       },
       'rcHeliOrientation.tailIn': {
-        prompt: 'Estacionario sobre la plataforma, con la cola hacia ti.',
+        prompt: 'Despega y haz estacionario, con la cola hacia ti.',
         hint: 'Inclinaciones pequeñas contra la deriva.',
       },
       'rcHeliOrientation.sideLeft': {
@@ -626,7 +626,7 @@ export const training = {
         hint: 'Al frenar, vuelve a nivelar el morro.',
       },
       'rcHeliForward.depart': {
-        prompt: 'Aléjate pasando por el anillo.',
+        prompt: 'Despega y aléjate pasando por el anillo.',
         hint: 'Baja un poco el morro y añade un toque de colectivo.',
       },
       'rcHeliForward.ovalOrb': {
@@ -650,7 +650,7 @@ export const training = {
         hint: 'Cuando se apoye en los patines, baja el colectivo del todo.',
       },
       'rcHeliLanding.hoverTaxi': {
-        prompt: 'Llévalo sobre la plataforma y páralo ahí.',
+        prompt: 'Despega, llévalo sobre la plataforma y páralo ahí.',
         hint: 'Despacio, siguiendo la línea.',
       },
       'rcHeliLanding.descend': {

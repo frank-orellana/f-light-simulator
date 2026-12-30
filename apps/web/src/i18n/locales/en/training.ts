@@ -594,7 +594,7 @@ export const training = {
         hint: 'Nose towards you, tilting it right moves it to your left.',
       },
       'rcHeliOrientation.tailIn': {
-        prompt: 'Hover over the pad, tail towards you.',
+        prompt: 'Lift off and hover, tail towards you.',
         hint: 'Small tilts against any drift.',
       },
       'rcHeliOrientation.sideLeft': {
@@ -626,7 +626,7 @@ export const training = {
         hint: 'As it slows, bring the nose level again.',
       },
       'rcHeliForward.depart': {
-        prompt: 'Fly away through the ring.',
+        prompt: 'Lift off, then fly away through the ring.',
         hint: 'Nose down a little, and a touch more collective.',
       },
       'rcHeliForward.ovalOrb': {
@@ -650,7 +650,7 @@ export const training = {
         hint: 'Once it stands on its skids, lower the collective all the way.',
       },
       'rcHeliLanding.hoverTaxi': {
-        prompt: 'Bring it over the pad and stop it there.',
+        prompt: 'Lift off, bring it over the pad and stop it there.',
         hint: 'Slowly, along the line.',
       },
       'rcHeliLanding.descend': {

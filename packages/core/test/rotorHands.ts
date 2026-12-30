@@ -27,7 +27,7 @@ function turned(s: AircraftState, by: number): AircraftState {
 
 /** Flies `id` ('heli…', 'whoop', 'racer') as `aims` says for each moment. */
 export function rotorHands(id: string, aims: (now: Parameters<Hands>[0]) => Aim | null): Hands {
-  let rotor: Rotor | null = null, nose = 0, stepId = '';
+  let rotor: Rotor | null = null, nose = 0, stepId = '', roll = 0, pitch = 0;
   return (now) => {
     const { snap, s, dt, level, height } = now, aim = aims(now);
     if (rotor?.level !== level) rotor = new Rotor(id, level, () => 0);
@@ -42,6 +42,9 @@ export function rotorHands(id: string, aims: (now: Parameters<Hands>[0]) => Aim 
     const want = rotate(fromAxisAngle([0, 1, 0], -nose), [dx / d * speed, aim.climb ?? clamp(0.6 * dy, 2), dz / d * speed]);
     if (s.onGround && height < 2 && (aim.climb ?? 0) < 0) return {};
     const out = rotor.vel(turned(s, nose), dt, want, speed);
-    return { ...out, aux: { collective: out.throttle } };
+    // A helicopter on acro: a hand takes a moment to move the stick; at once, it shakes and tips over as it lands.
+    const quick = level === 'acro' && id.startsWith('heli') ? 0.4 : 1;
+    roll += (out.roll - roll) * quick; pitch += (out.pitch - pitch) * quick;
+    return { ...out, roll, pitch, aux: { collective: out.throttle } };
   };
 }

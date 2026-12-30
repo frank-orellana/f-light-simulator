@@ -1,7 +1,7 @@
 // The RC helicopter lessons, each flown to a pass with the sticks alone at every assist level.
 import { test } from 'node:test';
 import { ASSIST_LEVELS } from '../src/assist.ts';
-import { assertFlown, assertNotPassedByWaiting, assertPracticeThenAlone, lessonAircraft } from './lessonFlight.ts';
+import { assertAloneWaits, assertFlown, assertNotPassedByWaiting, assertPracticeThenAlone, lessonAircraft } from './lessonFlight.ts';
 import { rotorHands, type Aim } from './rotorHands.ts';
 
 const LESSONS = ['rc-heli-hover', 'rc-heli-orientation', 'rc-heli-forward', 'rc-heli-landing'];
@@ -27,6 +27,7 @@ const pilot = (id: string, aircraft: string) => rotorHands(aircraft, ({ snap, he
 for (const id of LESSONS) for (const { id: aircraft } of lessonAircraft(id)) {
   for (const level of ASSIST_LEVELS) test(`${id} can be flown through on the ${aircraft} on ${level}`, () => assertFlown(id, aircraft, level, pilot(id, aircraft), { attempts: 1, aloneOnAcro: true }));
   test(`${id} is not passed by waiting`, () => assertNotPassedByWaiting(id, aircraft, 'trainer'));
+  test(`${id} alone starts at rest on the ${aircraft}`, () => assertAloneWaits(id, aircraft));
 }
 
 test('RC helicopters: only what is flown alone is graded, and every control handed over is said', () => LESSONS.forEach(assertPracticeThenAlone));
