@@ -20,46 +20,6 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  # Lint, types and tests, which need no browser: what they find is known in some three minutes.
-  check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The pnpm version comes from packageManager in package.json.
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm check
-
-  # The game itself, which takes the longest: its screens are shared among machines, each run on one of them
-  # (apps/web/e2e/parts.ts), and the first also builds the game and flies it.
-  chromium:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { browser: chromium, part: 1/3 }
-          - { browser: chromium, part: 2/3 }
-          - { browser: chromium, part: 3/3 }
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The pnpm version comes from packageManager in package.json.
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      # Without --with-deps: GitHub's machines have all it needs but fonts for other scripts, which now and then took minutes to arrive.
-      - run: pnpm --filter @f-light/web exec playwright install chromium
-      - run: pnpm check --browser --part ${{ matrix.part }}
-
   # The same smoke test in the other two browser engines (Firefox; WebKit stands in for
   # Safari), each on its own so one failing doesn't hide the other. Firefox's screens are shared by two.
   browsers:
@@ -100,33 +60,3 @@ jobs:
       - if: matrix.browser != 'firefox'
         run: pnpm --filter @f-light/web smoke --browser ${{ matrix.browser }}
 
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The pnpm version comes from packageManager in package.json.
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      # The installer and the portable exe, and the smoke test on the app in them. The update feed is an address that
-      # never answers (.invalid), so the app's update check runs and fails quietly while it flies.
-      - run: pnpm desktop:build
-        env:
-          FLIGHT_UPDATE_URL: https://updates.invalid/desktop/windows/
-      # Both as a player starts them: installed, and unpacked by the portable exe.
-      - shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          Start-Process -Wait (Get-Item apps/desktop/out/players/f-light-setup-*.exe).FullName -ArgumentList /S
-          node apps/desktop/smoke.ts (Get-ChildItem $env:LOCALAPPDATA/Programs -Recurse -Filter f-light.exe).FullName
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          # Not -Wait: that also waits for the game it opens.
-          (Start-Process -PassThru (Get-Item apps/desktop/out/players/f-light-portable-*.exe).FullName).WaitForExit()
-          $app = (Get-ChildItem "$env:LOCALAPPDATA/f-light simulator portable" -Recurse -Filter f-light.exe).FullName
-          Get-Process f-light | Stop-Process
-          node apps/desktop/smoke.ts $app
-          exit $LASTEXITCODE

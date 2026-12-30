@@ -18,7 +18,7 @@ download() {
   sudo timeout --kill-after=10 "$limit" sh -c 'apt-get update -q && apt-get install -yq --no-install-recommends --download-only "$@"' sh "$@"
 }
 
-if ! download 60 "$@"; then
+if ! download 1 "$@"; then
   echo '::warning::The packages did not arrive in a minute: on to another server.'
   all=$(cat "$MIRRORS")
   sudo sed -i /azure/d "$MIRRORS"
