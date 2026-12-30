@@ -26,7 +26,10 @@ const BROADLEAF = {
 const EVERGREEN: Turns = { spring: [1.35, 1.3, 1], autumn: [1, 0.96, 0.92], winter: [0.95, 0.85, 0.9] };
 /** Trees with leaves that are not an oak's; needles by their materials' names need no line here. */
 const TURNS: Readonly<Record<string, Turns>> = {
-  mapleTree: BROADLEAF.maple, birchTree: BROADLEAF.birch, cedarTree: EVERGREEN, whitePine: EVERGREEN, tallWhitePine: EVERGREEN,
+  mapleTree: BROADLEAF.maple, tallMaple: BROADLEAF.maple,
+  birchTree: BROADLEAF.birch, birchClump: BROADLEAF.birch,
+  lombardyPoplar: BROADLEAF.birch,
+  cedarTree: EVERGREEN, whitePine: EVERGREEN, tallWhitePine: EVERGREEN,
 };
 
 /** Whether a model looks different by season: a forest tree. */
