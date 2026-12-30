@@ -303,8 +303,7 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   the editor and the build. The editor is a mode of the track builder, and agents connect to it
   (MCP in its dev server, for programs on this PC only, though the editor they work in may be
   open on a paired phone; their edits land on the user's undo list).
-  The forests' trees still come from their Blender script; those in the library are made of our own shapes, and replace
-  them if they work out in the game (todo/trees.md). The Cadet proved the model first, its flight spec measured from
+  The forests' trees are the library's too, made of our own shapes ("The game draws the tree set", below), no longer from a Blender script. The Cadet proved the model first, its flight spec measured from
   it, with typed values where a shape cannot tell; Frank flew both and it replaced the old Cadet.
   A model put in another is a copy, taken again only when asked, never a reference.
 
@@ -349,6 +348,8 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **Near trees are drawn only where the camera looks, and the radio's video shows trees as pictures only** (agent, 2026-12-30;
   TREES.md, PERFORMANCE.md, "What the near trees cost"). The video is at most 512 px wide, and models cost it as many triangles as the
   whole screen. No coarser models for the far ones of the nearest trees yet: docs/todo/trees.md has the numbers.
+- **Small faults of the new trees left as they are** (agent, 2026-12-30): leaf cards seen edge-on from close above (TREES.md, "Known problems"), and
+  far pictures made smaller on a device that takes at most 4,096 px, where the change does not show (TREES.md, "Tree sets").
 - **Target device: the kPad** (Frank, 2026-12-26): 60 fps on Low, 40 to 60 on Medium. The Blackview BV4900 Pro
   is no longer the Low target. Both stay for stress tests and debugging, on High or Ultra too where it helps.
   Follow ARCHITECTURE.md "Performance"; anything that trades looks for speed joins the graphics presets.

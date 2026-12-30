@@ -21,7 +21,6 @@ too, may change or be gone tomorrow. All other tree work is stopped ([DECISIONS.
 
       Steps:
       - [ ] A baseline of today's trees on each device (PERFORMANCE.md, "A baseline before a big change"). Done but for the Quest 3.
-      - [ ] The pictures from the model build. Today by one command for a whole set (`pnpm tree-set`, TREES.md, "Tree sets").
       - [ ] A forest of them in the game, beside today's trees: done on the kPad and the S21 Ultra; the Quest 3 is left.
       - [ ] Frank looks at it near and far.
 
@@ -72,7 +71,7 @@ Stopped on 2026-12-29 and taken off this list (in git before that day): the Blen
       still open (Frank, 2026-12-28). The first set, Blender's pictures only, was better from afar but awful up close
       (Frank, 2026-12-17). It is the way "THIS WEEK" above is built. Measured on the S21, the kPad and satellite
       (PERFORMANCE.md, "Tree sets on trial"), not on the Quest:
-      - [ ] Frank looks at it, near and far, beside today's trees: `?tree_set=library-models`.
+      - [ ] Frank looks at the game's new trees, near and far, beside the old ones: `?tree_set=old-trees`.
       - [ ] Low on the kPad is dearer than today's over the woods (58 frames, not 60): fewer near models there, or cheaper pictures.
       - [ ] Frank flies the shape that the models fill (TREES.md, "Where the models go") and settles its numbers; then perhaps "Fill from" as a function of height.
       - [ ] Measure that drawing, up to 500 m, on the devices: the numbers in PERFORMANCE.md are from before it.
@@ -81,7 +80,8 @@ Stopped on 2026-12-29 and taken off this list (in git before that day): the Blen
       - [ ] Several models of one type in a set (Frank, 2026-12-30: "ideal"), such as the library's tallMaple, birchClump and
         lombardyPoplar: a set takes any number of kinds, so only the pictures' memory and the extra draws are left to measure.
       - [ ] The pictures made when the editor saves a tree: one file a tree, and a hash of the model to know which are old.
-      - [ ] If chosen: make it the game's only set, and delete what it replaces and the `tree_set` switch.
+- [ ] Leaf cards seen edge-on *(maybe)*: from close above some of a near model's cards show as thin straight blades. Hiding them takes each
+      card's true face direction in every leaf pixel; to measure on the Satellite and the Quest before it is built (TREES.md, "Known problems").
 - [ ] A coarser model for the far ones of the nearest trees *(maybe; only if the Quest is still slower at Ultra near a runway)*. From a runway all
       models stand beyond 200 m, 34 to 75 px tall, with about 1,070 triangles each at Ultra. Medium's (2.4 times fewer) would save 57k to 110k
       of 375k to 496k triangles, for 130 to 370 KB more to load, up to 10 more draws, and a change of shape that could show.
