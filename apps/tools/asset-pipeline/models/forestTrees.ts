@@ -45,7 +45,7 @@ const TREES: Record<string, Tree> = {
   mapleTree: { spanish: 'Arce', height: 14, from: { game: 'round' }, leaves: 'leafClumps', colour: '#6f9440', crown: 'ball' },
   birchTree: { spanish: 'Abedul', height: 13, from: { game: 'tall' }, leaves: 'leafClumps', colour: '#87a848', crown: 'ball' },
   spreadingOak: { spanish: 'Roble ancho', height: 11, from: { game: 'spread' }, leaves: 'leafClumps', colour: '#62843a', crown: 'ball' },
-  cedarTree: { spanish: 'Cedro', height: 12, from: { game: 'spruce' }, leaves: 'leafClumps', colour: '#3f6440', crown: 'cone' },
+  cedarTree: { spanish: 'Cedro', height: 12, from: { game: 'spruce' }, leaves: 'coniferNeedles', colour: '#3f6440', crown: 'cone' },
   forestBush: { spanish: 'Arbusto de bosque', height: 2.2, from: { game: 'bush' }, leaves: 'leafClumps', colour: '#6a8c3e', crown: 'ball' },
 };
 
@@ -97,6 +97,7 @@ const PICTURES: Record<string, { make: () => Promise<Uint8Array>; page?: string 
   oakBark: { make: () => sharp(join(PHOTOS, 'Bark012_Color.jpg')).resize(512, 512).jpeg({ quality: 78 }).toBuffer(), page: 'https://ambientcg.com/view?id=Bark012' },
   oakSpray: { make: async () => cutout(await oakSpray()), page: LEAF_PHOTOS },
   leafClumps: { make: () => cutout(sharp(join(GAME, 'sprigs.png'))), page: LEAF_PHOTOS },
+  coniferNeedles: { make: async () => readFileSync(join(SURFACES_DIR, 'coniferNeedles.png')) }, // drawn for all conifers, kept as it is
   pineSpray: { make: () => cutout(sharp(join(REVIEW, 'P1/spray.png'))) }, // painted by tree-review/generate.py
   openPineSpray: { make: () => cutout(sharp(join(REVIEW, 'P3/spray.png'))) },
 };
