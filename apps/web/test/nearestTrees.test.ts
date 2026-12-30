@@ -269,3 +269,64 @@ test('in flight each tree is asked for once as it comes near, and stands and loo
   }
   assert.ok(came > 200, `${came} came`);
 });
+
+test('all along a flight the models are the trees that measuring every one gives, and with nothing moving none is looked for', () => {
+  const ALL = 6000, MODELS = 48, REACH = 260, places = wood(ALL, 1200), scene = new Scene(new NullEngine());
+  const mesh = MeshBuilder.CreateBox('tree', {}, scene), camera = new FreeCamera('camera', Vector3.Zero(), scene), plane = new TransformNode('plane', scene), focus = createTreeFocus();
+  mesh.material = new StandardMaterial('leaves', scene);
+  let tints!: Float32Array, searches = 0;
+  const set = mesh.thinInstanceSetBuffer.bind(mesh), search = NearestPlaces.prototype.search;
+  mesh.thinInstanceSetBuffer = (name, data, ...rest) => { if (name === 'tint') tints = data as Float32Array; set(name, data, ...rest); };
+  NearestPlaces.prototype.search = function (...asked) { searches++; return search.apply(this, asked); };
+  const treeAt = (i: number) => ({ kind: 0, matrix: Matrix.Translation(places[3 * i], places[3 * i + 1], places[3 * i + 2]), looks: [[i, 0, 0, 1]] });
+  const trees = nearestTrees([[mesh]], MODELS, new StandardMaterial('pictures', scene), ALL, treeAt, REACH);
+  for (let i = 0; i < ALL; i++) trees.add(treeAt(i).matrix, 0);
+  trees.build();
+  const sight = newSight(), hides = (x: number, _y: number, z: number) => (Math.round(x + camera.position.x) + Math.round(z + camera.position.z)) % 4 === 0;
+  /** The nearest to a point, every tree measured as the shader does. */
+  function nearest(p: Vector3, most: number, curve?: Float32Array, hidden?: typeof hides, sight?: Float32Array) {
+    const far = Array.from({ length: ALL }, (_, i) => {
+      const dx = places[3 * i] - p.x, dy = places[3 * i + 1] - p.y, dz = places[3 * i + 2] - p.z, away = Math.hypot(dx, dy, dz);
+      if (away >= REACH || hidden?.(dx, dy, dz)) return { i, d: Infinity };
+      let d = away;
+      if (curve) {
+        const along = dx * curve[0] + dz * curve[1] - curve[2], side = dx * curve[1] - dz * curve[0];
+        d = (along + Math.sqrt(along * along + curve[3] * side * side)) / 2;
+      }
+      if (sight) {
+        const [ax, ay, az, ux, uy, uz, ca, sa, ch, sh] = sight, middle = dy + 8, along = dx * ax + middle * ay + dz * az;
+        const across = Math.abs(dx * (uy * az - uz * ay) + middle * (uz * ax - ux * az) + dz * (ux * ay - uy * ax)) * ca - along * sa;
+        d += 6 * Math.max(Math.max(across, Math.abs(dx * ux + middle * uy + dz * uz) * ch - along * sh) - 8, 0);
+      }
+      return { i, d: curve || d < REACH ? d : Infinity };
+    }).filter(({ d }) => d < Infinity).sort((a, b) => a.d - b.d);
+    return far.slice(0, most).map(({ i }) => i);
+  }
+  let x = -300, z = -450, yaw = 0, few = 0;
+  for (let frame = 0; frame < 600; frame++) {
+    // Chase, cockpit and from the ground in turns, out of the wood and back, and once put somewhere else.
+    const view = (['chase', 'cockpit', 'ground'] as const)[Math.floor(frame / 40) % 3], y = view === 'ground' ? 2 : 40 + 20 * Math.sin(frame / 25), rate = 0.8 * Math.sin(frame / 30);
+    yaw += rate / 20;
+    x += 1.5 * Math.sin(yaw) + (frame === 300 ? 250 : 0);
+    z += 1.5 * Math.cos(yaw);
+    if (frame === 450) x = 640;
+    plane.position.set(x + (view === 'ground' ? 70 : 0), y, z);
+    plane.rotationQuaternion = Quaternion.RotationYawPitchRoll(yaw, 0, -rate);
+    camera.position.set(x, y + 1, z);
+    camera.rotationQuaternion = Quaternion.RotationYawPitchRoll(yaw, 0.1, view === 'cockpit' ? -rate : 0);
+    camera.computeWorldMatrix();
+    const curve = focus.update(1 / 20, view, camera, plane, 0), hidden = view === 'cockpit' ? hides : undefined, forAircraft = view === 'ground' ? Math.round(MODELS / 4 * Math.min(Vector3.Distance(camera.position, plane.position) / 80, 1)) : 0;
+    const share = view === 'ground' ? forAircraft : Math.round(MODELS / 4 / 80);
+    trees.update(camera.position, plane.position, camera, curve, hidden);
+    const drawn = mesh.isVisible ? Array.from({ length: mesh.thinInstanceCount }, (_, i) => tints[4 * i]) : [];
+    const mine = new Set([...nearest(camera.position, MODELS - share, curve, hidden, sightOf(camera, sight)), ...nearest(plane.position, share)]);
+    assert.deepEqual(drawn.toSorted((a, b) => a - b), [...mine].sort((a, b) => a - b), `frame ${frame}, ${view}`);
+    if (mine.size < MODELS / 2) few++;
+    searches = 0;
+    trees.update(camera.position, plane.position, camera, curve);
+    trees.update(camera.position, plane.position, camera, curve);
+    assert.ok(searches <= (hidden ? 2 : 0) , `${searches} searches with nothing moving`);
+  }
+  assert.ok(few > 20, `${few} frames with few trees about`);
+  NearestPlaces.prototype.search = search;
+});

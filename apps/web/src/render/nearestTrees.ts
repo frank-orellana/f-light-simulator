@@ -19,6 +19,7 @@ import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase
 import { Camera } from '@babylonjs/core/Cameras/camera';
 import { Material } from '@babylonjs/core/Materials/material';
 import { Vector3, type Matrix } from '@babylonjs/core/Maths/math.vector';
+import '@babylonjs/core/Meshes/thinInstanceMesh';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { BAYER } from './distanceFade';
 import type { Hidden } from './cockpitCover';
@@ -113,55 +114,68 @@ export class NearestPlaces {
   /**
    * The nearest `most` to a point within reach, in `found`: how many. sight: those out of it count as farther; curve: how far each
    * counts as, in place of its distance (both as nearestFar in the shader). hidden: whether one, so far from the point, is left out.
+   * guess: how far the nearest are thought to reach, m, such as a little past the last search's radius. It only saves time: only the
+   * ground within it is looked at, and more if too few are there, so the answer is the same whatever it is.
    */
-  search(x: number, y: number, z: number, most: number, reach: number, sight?: Sight, curve?: Curve, hidden?: (id: number, dx: number, dy: number, dz: number) => boolean) {
-    const { found, far, cell } = this;
+  search(x: number, y: number, z: number, most: number, reach: number, sight?: Sight, curve?: Curve, hidden?: (id: number, dx: number, dy: number, dz: number) => boolean, guess = 2 * this.cell) {
+    let count = this.within(guess, x, y, z, most, reach, sight, curve, hidden);
+    while (count <= most && guess < Infinity) {
+      guess = guess < reach ? 2 * guess : Infinity;
+      count = this.within(guess, x, y, z, most, reach, sight, curve, hidden);
+    }
+    this.radius = count > most ? Math.sqrt(this.far[most]) : !curve ? reach : count ? Math.sqrt(this.far[count - 1]) + BAND : 0;
+    return Math.min(count, most);
+  }
+
+  /** The nearest `most` + 1 of those that count as nearer than `bound`: how many. */
+  private within(bound: number, x: number, y: number, z: number, most: number, reach: number, sight?: Sight, curve?: Curve, hidden?: (id: number, dx: number, dy: number, dz: number) => boolean) {
+    const { found, far, cell, across, starts, order, places } = this;
     // Its numbers by name, the way to its side among them: asked for each tree near.
     const [ax, ay, az, ux, uy, uz, cosAcross, sinAcross, cosHigh, sinHigh] = sight ?? NONE, sx = uy * az - uz * ay, sy = uz * ax - ux * az, sz = ux * ay - uy * ax;
-    // With a shape, from where it fills from: the first trees found are then the last ones left, and most cells need no look.
-    const from = curve ? Math.min(curve[2], reach) : 0, half = cell / 2, steep = curve ? cell * Math.SQRT1_2 * (1 + Math.sqrt(curve[3]) / 2) : 0;
-    const column = Math.floor((x + (curve ? curve[0] * from : 0) - this.x0) / cell), row = Math.floor((z + (curve ? curve[1] * from : 0) - this.z0) / cell);
-    let count = 0;
-    for (let ring = 0; (ring - 1) * cell < reach + from; ring++) {
-      // Rings of cells round the point's own: nothing in this one is nearer than the rings inside it are wide.
-      if (!curve && count > most && far[most] <= (Math.max(ring - 1, 0) * cell) ** 2) break;
-      for (let r = row - ring; r <= row + ring; r++) {
-        if (r < 0 || r >= this.down) continue;
-        const step = r === row - ring || r === row + ring ? 1 : 2 * ring;
-        for (let c = column - ring; c <= column + ring; c += step) {
-          if (c < 0 || c >= this.across) continue;
-          const at = r * this.across + c;
-          if (curve) {
-            if (this.starts[at] === this.starts[at + 1]) continue;
-            const mx = this.x0 + c * cell + half - x, mz = this.z0 + r * cell + half - z;
-            if (Math.max(Math.abs(mx) - half, 0) ** 2 + Math.max(Math.abs(mz) - half, 0) ** 2 >= reach * reach) continue;
-            // From its middle to its corners a cell counts as this much less at most.
-            if (count > most && Math.max(curveFar(curve, mx, mz) - steep, 0) ** 2 >= far[most]) continue;
-          }
-          for (let i = this.starts[at]; i < this.starts[at + 1]; i++) {
-            const id = this.order[i], dx = this.places[3 * id] - x, dy = this.places[3 * id + 1] - y, dz = this.places[3 * id + 2] - z;
-            let d = dx * dx + dy * dy + dz * dz;
-            if (d >= reach * reach) continue;
-            if (curve) d = curveFar(curve, dx, dz) ** 2;
-            if (count > most && d >= far[most]) continue;
-            if (sight) {
-              const middle = dy + BALL, along = dx * ax + middle * ay + dz * az;
-              const across = Math.abs(dx * sx + middle * sy + dz * sz) * cosAcross - along * sinAcross;
-              const high = Math.abs(dx * ux + middle * uy + dz * uz) * cosHigh - along * sinHigh;
-              const out = Math.max(across, high) - BALL;
-              if (out > 0) d = (Math.sqrt(d) + OUTSIDE * out) ** 2;
-            }
-            if (!curve && d >= reach * reach || count > most && d >= far[most] || hidden?.(id, dx, dy, dz)) continue;
-            let k = count > most ? most : count++;
-            for (; k > 0 && far[k - 1] > d; k--) { far[k] = far[k - 1]; found[k] = found[k - 1]; }
-            far[k] = d;
-            found[k] = id;
-          }
+    const span = curve ? reach : Math.min(reach, bound), half = cell / 2;
+    // In a row of cells a place counts as at most this much nearer than the row's middle does beside it (curveFar's slope).
+    const b = curve ? bound + 0.01 + half * (1 + Math.sqrt(curve[3]) / 2) : Infinity;
+    const top = Math.max(Math.floor((z - span - this.z0) / cell), 0), foot = Math.min(Math.floor((z + span - this.z0) / cell), this.down - 1);
+    let count = 0, limit = bound * bound;
+    for (let r = top; r <= foot; r++) {
+      const mz = this.z0 + r * cell + half - z, beside = Math.max(Math.abs(mz) - half, 0);
+      if (beside > span) continue;
+      // The stretch of the row within the span, and within the shape's copy that ends at the bound: where a quadratic of x is below 0.
+      let hi = Math.sqrt(span * span - beside * beside), lo = -hi;
+      if (curve && b < Infinity) {
+        const [cx, cz, from, bend] = curve;
+        const A = bend * cz * cz, B = cx * (4 * b - 2 * bend * cz * mz), C = bend * cx * cx * mz * mz + 4 * b * (mz * cz - from - b), root = B * B - 4 * A * C;
+        if (root < 0) continue;
+        const q = -(B + (B < 0 ? -1 : 1) * Math.sqrt(root)) / 2;
+        if (q) {
+          lo = Math.max(lo, Math.min(q / A, C / q));
+          hi = Math.min(hi, Math.max(q / A, C / q));
         }
       }
+      const first = Math.max(Math.floor((x + lo - this.x0) / cell), 0), last = Math.min(Math.floor((x + hi - this.x0) / cell), across - 1);
+      if (first > last) continue;
+      for (let i = starts[r * across + first], end = starts[r * across + last + 1]; i < end; i++) {
+        const id = order[i], dx = places[3 * id] - x, dy = places[3 * id + 1] - y, dz = places[3 * id + 2] - z;
+        let d = dx * dx + dy * dy + dz * dz;
+        if (d >= reach * reach) continue;
+        if (curve) d = curveFar(curve, dx, dz) ** 2;
+        if (d >= limit) continue;
+        if (sight) {
+          const middle = dy + BALL, along = dx * ax + middle * ay + dz * az;
+          const side = Math.abs(dx * sx + middle * sy + dz * sz) * cosAcross - along * sinAcross;
+          const high = Math.abs(dx * ux + middle * uy + dz * uz) * cosHigh - along * sinHigh;
+          const out = Math.max(side, high) - BALL;
+          if (out > 0) d = (Math.sqrt(d) + OUTSIDE * out) ** 2;
+        }
+        if (d >= limit || !curve && d >= reach * reach || hidden?.(id, dx, dy, dz)) continue;
+        let k = count > most ? most : count++;
+        for (; k > 0 && far[k - 1] > d; k--) { far[k] = far[k - 1]; found[k] = found[k - 1]; }
+        far[k] = d;
+        found[k] = id;
+        if (count > most) limit = far[most];
+      }
     }
-    this.radius = count > most ? Math.sqrt(far[most]) : !curve ? reach : count ? Math.sqrt(far[count - 1]) + BAND : 0;
-    return Math.min(count, most);
+    return count;
   }
 
   /** Of the last search's n places: the widest gap from one's distance to the next one's, past the first `sure` of them. */
@@ -283,6 +297,9 @@ varying float vNearest;
 /** A tree as it is drawn: of kind k, its matrix (from a tree 1 m tall at the origin to its place), its tints per look (r, g, b, k). */
 export interface DrawnTree { kind: number; matrix: Matrix; looks: number[][] }
 
+/** One among the nearest. round: the last choice it was in; away: how far it was from the camera when last measured, squared, m2. */
+interface NearTree extends DrawnTree { id: number; round: number; away: number }
+
 export interface NearestTrees {
   /** The models' materials, which dispose leaves. */
   materials: Material[];
@@ -305,9 +322,10 @@ export interface NearestTrees {
  */
 export function nearestTrees(models: Mesh[][], count: number, pictures: Material, all: number, treeAt: (i: number) => DrawnTree, reach: number, wider = WIDER): NearestTrees {
   const spheres = new Float32Array(25), sight: Sight = spheres.subarray(10, 20);
+  spheres[24] = reach;
   const materials = [...new Set(models.flat().map((m) => m.material!))];
   for (const m of materials) new NearestFade(m, spheres, true);
-  // Wood is solid, and what is solid is drawn first; among what is cut out it can come after the leaves that hide most of it (upload).
+  // Wood is solid, and what is solid is drawn first; among what is cut out it can come after the leaves that hide most of it (send).
   const wood = new Set(materials.filter((m) => m.transparencyMode === Material.MATERIAL_OPAQUE));
   for (const m of wood) m.needAlphaTestingForMesh = () => true;
   new NearestFade(pictures, spheres, false);
@@ -321,88 +339,104 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
     }
     return { half: high / 2, wide };
   });
-  let places: NearestPlaces | undefined, added = 0, look = 0, shown = true, drawn = 0, changed = false, shaped = false;
-  /** The trees sent last and their numbers, how many, and room for the next: a Map emptied and filled again at each of them was the most of the garbage here. */
-  let trees = new Array<DrawnTree>(count), old = new Array<DrawnTree>(count), ids = new Int32Array(count), oldIds = new Int32Array(count), had = 0;
-  const now = new Int32Array(count), before = new Int32Array(count), away = new Float32Array(count);
-  // Per kind, the copies' matrices and tints: every mesh of it draws the same ones.
+  let places: NearestPlaces | undefined, added = 0, look = 0, shown = true, shaped = false, round = 0;
+  /** The trees drawn, by number, each kept while it is among the nearest. */
+  const drawn = new Map<number, NearTree>();
+  /** What the last choice was made from (the spheres' own numbers), and whether another is due whatever they are. */
+  const asked = new Float32Array(spheres.length);
+  let stale = true;
+  /** About the camera and about the aircraft: where the widest gap starts and ends and how far out the models reach (0: none), m. */
+  const gaps = [new Float32Array(3), new Float32Array(3)];
+  // Per kind, its trees, near to far when last sent, and their matrices and tints: once on the graphics card, for all of its meshes.
   const copies = models.map((meshes) => {
-    const matrix = new Float32Array(16 * count), tint = new Float32Array(4 * count);
+    const matrix = new Float32Array(16 * count), tint = new Float32Array(4 * count), [first, ...others] = meshes;
     for (const mesh of meshes) {
-      mesh.thinInstanceSetBuffer('matrix', matrix, 16, false);
-      mesh.thinInstanceSetBuffer('tint', tint, 4, false);
-      mesh.alwaysSelectAsActiveMesh = true; // round the camera: all but always in view
       mesh.doNotSyncBoundingInfo = true;
+      mesh.thinInstanceSetBuffer('matrix', matrix, 16, false);
+      mesh.alwaysSelectAsActiveMesh = true; // round the camera: all but always in view
       mesh.isPickable = false;
       mesh.isVisible = false;
     }
-    return { meshes, matrix, tint, count: 0 };
+    first?.thinInstanceSetBuffer('tint', tint, 4, false);
+    for (const mesh of others) for (const name of ['world0', 'world1', 'world2', 'world3', 'tint']) mesh.setVerticesBuffer(first.getVertexBuffer(name)!);
+    return { meshes, matrix, tint, trees: [] as NearTree[], changed: false };
   });
-  /** The nearest to a point join `now`, and its sphere holds them. follow: how much of the way its hand-over goes to where it should be. */
-  function gather(p: Vector3, most: number, sphere: number, follow: number, sight?: Sight, curve?: Curve, hidden?: Hidden) {
-    const n = most ? places!.search(p.x, p.y, p.z, most, reach, sight, curve, hidden && ((id, dx, dy, dz) => hidden(dx, dy + rooms[2 * id], dz, rooms[2 * id], rooms[2 * id + 1]))) : 0, old = drawn;
-    spheres[sphere] = p.x;
-    spheres[sphere + 1] = p.y;
-    spheres[sphere + 2] = p.z;
-    const end = sphere + 3, start = 8 + sphere / 4;
-    if (n) {
-      places!.gap(n, Math.ceil(SURE * n));
-      const middle = (places!.start + places!.end) / 2, half = Math.min(places!.end - places!.start, BAND) / 2, part = spheres[end] ? follow : 1;
-      spheres[end] = Math.min(spheres[end] + (middle + half - spheres[end]) * part, places!.radius);
-      spheres[start] = Math.min(spheres[start] + (middle - half - spheres[start]) * part, spheres[end] - 0.1);
-    } else spheres[end] = 0;
+  /** The nearest to a point join the drawn; those already there stay as they are. */
+  function gather(p: Vector3, most: number, which: number, sight?: Sight, curve?: Curve, hidden?: Hidden) {
+    const gap = gaps[which], guess = gap[2] ? 1.05 * gap[2] + 2 : undefined; // a frame's flight farther
+    const n = most ? places!.search(p.x, p.y, p.z, most, reach, sight, curve, hidden && ((id, dx, dy, dz) => hidden(dx, dy + rooms[2 * id], dz, rooms[2 * id], rooms[2 * id + 1])), guess) : 0;
+    gap[2] = 0;
+    if (!n) return;
+    places!.gap(n, Math.ceil(SURE * n));
+    gap[0] = places!.start;
+    gap[1] = places!.end;
+    gap[2] = places!.radius;
     for (let i = 0; i < n; i++) {
-      const id = places!.found[i];
-      let k = 0;
-      while (k < old && now[k] !== id) k++;
-      if (k === old) now[drawn++] = id;
+      const id = places!.found[i], known = drawn.get(id);
+      if (known) { known.round = round; continue; }
+      const tree = { ...treeAt(id), id, round, away: 0 }, kind = copies[tree.kind];
+      drawn.set(id, tree);
+      kind.trees.push(tree);
+      kind.changed = true;
     }
   }
-  /** Puts `now` in order from the eye, near to far, whatever shape or place each was chosen by: the near ones hide what is behind them. */
-  function sortFrom(eye: Vector3) {
-    for (let i = 0; i < drawn; i++) {
-      const id = now[i], d = (feet[3 * id] - eye.x) ** 2 + (feet[3 * id + 1] - eye.y) ** 2 + (feet[3 * id + 2] - eye.z) ** 2;
-      let k = i;
-      for (; k > 0 && away[k - 1] > d; k--) { away[k] = away[k - 1]; now[k] = now[k - 1]; }
-      away[k] = d;
-      now[k] = id;
-    }
+  /** The hand-over about a point goes to its gap. follow: how much of the way. */
+  function ease(which: number, follow: number) {
+    const [from, to, radius] = gaps[which], end = 4 * which + 3, start = 8 + which;
+    if (!radius) { spheres[end] = 0; return; }
+    const middle = (from + to) / 2, half = Math.min(to - from, BAND) / 2, part = spheres[end] ? follow : 1;
+    spheres[end] = Math.min(spheres[end] + (middle + half - spheres[end]) * part, radius);
+    spheres[start] = Math.min(spheres[start] + (middle - half - spheres[start]) * part, spheres[end] - 0.1);
   }
-  function upload() {
-    for (const kind of copies) kind.count = 0;
-    [old, trees] = [trees, old];
-    [oldIds, ids] = [ids, oldIds];
-    // Copies stand about the nearest tree: their places in the whole map would shake in a float.
-    const first = drawn ? 3 * now[0] : 0, x = feet[first], y = feet[first + 1], z = feet[first + 2];
-    for (let i = 0; i < drawn; i++) {
-      const id = now[i];
-      let k = 0;
-      while (k < had && oldIds[k] !== id) k++;
-      const tree = k < had ? old[k] : treeAt(id), kind = copies[tree.kind], at = 16 * kind.count;
-      trees[i] = tree;
-      ids[i] = id;
-      tree.matrix.copyToArray(kind.matrix, at);
-      kind.matrix[at + 12] = feet[3 * id] - x;
-      kind.matrix[at + 13] = feet[3 * id + 1] - y;
-      kind.matrix[at + 14] = feet[3 * id + 2] - z;
-      kind.tint.set(tree.looks[look], 4 * kind.count++);
-    }
-    had = drawn;
-    const last = drawn ? 3 * now[drawn - 1] : 0;
+  /** The trees no longer chosen go, and each kind whose trees or tints are others is sent again. */
+  function send(eye: Vector3) {
+    let farthest: NearTree | undefined, sent = false;
     for (const kind of copies) {
-      for (const mesh of kind.meshes) {
-        mesh.isVisible = kind.count > 0;
-        if (!kind.count) continue;
-        mesh.position.set(x, y, z);
-        // What is cut out is drawn in the order of these (scene.ts): by its nearest tree. Babylon's own come of the copies as they were made, all zeros: no number.
-        // Wood goes by the farthest tree, so after every kind's leaves.
-        const { centerWorld } = mesh.getBoundingInfo().boundingSphere;
-        if (wood.has(mesh.material!)) centerWorld.set(feet[last], feet[last + 1], feet[last + 2]);
-        else centerWorld.set(x + kind.matrix[12], y + kind.matrix[13], z + kind.matrix[14]);
-        mesh.thinInstanceCount = kind.count;
-        mesh.thinInstanceBufferUpdated('matrix');
-        mesh.thinInstanceBufferUpdated('tint');
+      const { trees, matrix, tint } = kind;
+      let left = 0;
+      for (const tree of trees) {
+        if (tree.round !== round) { drawn.delete(tree.id); kind.changed = true; continue; }
+        const at = 3 * tree.id;
+        tree.away = (feet[at] - eye.x) ** 2 + (feet[at + 1] - eye.y) ** 2 + (feet[at + 2] - eye.z) ** 2;
+        if (!farthest || tree.away > farthest.away) farthest = tree;
+        trees[left++] = tree;
       }
+      trees.length = left;
+      if (!kind.changed) continue;
+      // Near to far, whatever shape or place each was chosen by: the near ones hide what is behind them. Another order alone is not worth sending.
+      for (let i = 1; i < left; i++) {
+        const tree = trees[i];
+        let k = i;
+        for (; k > 0 && trees[k - 1].away > tree.away; k--) trees[k] = trees[k - 1];
+        trees[k] = tree;
+      }
+      // Copies stand about the nearest of them: their places in the whole map would shake in a float.
+      const first = left ? 3 * trees[0].id : 0, x = feet[first], y = feet[first + 1], z = feet[first + 2];
+      for (let i = 0; i < left; i++) {
+        const { id, matrix: from, looks } = trees[i], at = 16 * i;
+        from.copyToArray(matrix, at);
+        matrix[at + 12] = feet[3 * id] - x;
+        matrix[at + 13] = feet[3 * id + 1] - y;
+        matrix[at + 14] = feet[3 * id + 2] - z;
+        tint.set(looks[look], 4 * i);
+      }
+      for (const mesh of kind.meshes) {
+        mesh.isVisible = left > 0;
+        mesh.thinInstanceCount = left;
+        mesh.position.set(x, y, z);
+      }
+      if (left) {
+        kind.meshes[0]?.thinInstanceBufferUpdated('matrix');
+        kind.meshes[0]?.thinInstancePartialBufferUpdate('tint', tint.subarray(0, 4 * left), 0);
+      }
+      kind.changed = false;
+      sent = true;
+    }
+    if (!sent || !farthest) return;
+    // What is cut out is drawn in the order of these (scene.ts): by its nearest tree. Babylon's own come of the copies as they were made, all zeros: no number.
+    // Wood goes by the farthest tree, so after every kind's leaves.
+    for (const { meshes, trees } of copies) {
+      if (trees.length) for (const mesh of meshes) mesh.getBoundingInfo().boundingSphere.centerWorld.fromArray(feet, 3 * (wood.has(mesh.material!) ? farthest : trees[0]).id);
     }
   }
   return {
@@ -415,29 +449,42 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
     },
     build() { places = new NearestPlaces(feet, count); },
     update(eye, aircraft, camera, curve, hidden) {
-      if (!places) return;
-      const were = drawn;
-      drawn = 0;
-      if (shown) {
-        const follow = 1 - Math.exp(-pictures.getScene().getEngine().getDeltaTime() / 1000 / FOLLOW);
+      if (!places || !shown) return;
+      const follow = 1 - Math.exp(-pictures.getScene().getEngine().getDeltaTime() / 1000 / FOLLOW);
+      eye.toArray(spheres, 0);
+      aircraft.toArray(spheres, 4);
+      sightOf(camera, sight, wider);
+      if (curve) spheres.set(curve, 20); else spheres[23] = -1;
+      // Chosen again only when something moved: the rest of the time, only the hand-over goes on.
+      let same = !stale && !hidden;
+      for (let i = 0; i < asked.length && same; i++) same = asked[i] === spheres[i] || i === 3 || i > 6 && i < 10;
+      if (!same) {
+        stale = !!hidden; // the cover may be another by the next frame
+        asked.set(spheres);
+        round++;
         const forAircraft = Math.round(count * AIRCRAFT * Math.min(Vector3.Distance(eye, aircraft) / APART, 1));
-        sightOf(camera, sight, wider);
-        if (curve) spheres.set(curve, 20); else spheres[23] = -1;
-        spheres[24] = reach;
-        gather(eye, count - forAircraft, 0, shaped === !!curve ? follow : 1, sight, curve, hidden);
-        shaped = !!curve;
-        gather(aircraft, forAircraft, 4, follow);
-      } else spheres[3] = spheres[7] = 0;
-      changed ||= drawn !== were;
-      for (let i = 0; i < drawn && !changed; i++) changed = now[i] !== before[i];
-      if (!changed) return;
-      changed = false;
-      before.set(now);
-      sortFrom(eye); // only when sent: another order alone is not worth sending
-      upload();
+        gather(eye, count - forAircraft, 0, sight, curve, hidden);
+        gather(aircraft, forAircraft, 1);
+        send(eye);
+      }
+      ease(0, shaped === !!curve ? follow : 1);
+      ease(1, follow);
+      shaped = !!curve;
     },
-    show(next) { look = next; changed = true; },
-    showAll(show) { shown = show; },
+    show(next) {
+      look = next;
+      stale = true;
+      for (const kind of copies) kind.changed = true;
+    },
+    showAll(show) {
+      if (show === shown) return;
+      shown = show;
+      stale = true;
+      round++; // none is among the nearest until chosen again
+      if (show) return;
+      spheres[3] = spheres[7] = 0;
+      send(Vector3.ZeroReadOnly);
+    },
     dispose() { for (const mesh of models.flat()) mesh.dispose(false, false); },
   };
 }
