@@ -2,7 +2,7 @@
 // origins.json for the app's content security policy (policy.cjs).
 import { execFileSync, execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -25,7 +25,7 @@ export async function buildWeb(mode: 'preview' | 'offline', dist: string, settin
   writeFileSync(join(dist, 'origins.json'), JSON.stringify({ connect: policy.buildOrigins(loadEnv(mode, web, 'VITE_')) }) + '\n');
 }
 
-interface Place { id: string; slug: string; path: string; version: number; shippable: boolean }
+interface Place { id: string; slug: string; path: string; version: number; shippable: boolean; preview?: string }
 interface Manifest { id: string; version: number; files: { path: string; bytes: number; sha256: string }[] }
 
 /** Checks the places in a packed app, file by file, and that nothing else is with them; says what takes the room. */
@@ -39,6 +39,11 @@ export function checkPacked(folder: string): void {
     if (!entry.shippable || !/^[\w-]+$/.test(entry.slug) || entry.path !== entry.slug + '/place.json')
       throw new Error('Unexpected bundled place: ' + entry.path);
     expected.add(entry.path);
+    if (entry.preview) {
+      if (!/^previews\/[\w-]+\.webp$/.test(entry.preview) || !existsSync(join(places, entry.preview)))
+        throw new Error('No picture of the place: ' + entry.preview);
+      expected.add(entry.preview);
+    }
     const manifest = read<Manifest>(join(places, entry.path));
     if (manifest.id !== entry.id || manifest.version !== entry.version) throw new Error('Stale place: ' + entry.slug);
     for (const file of manifest.files) {
