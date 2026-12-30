@@ -1,7 +1,7 @@
 // RC airplane training track (Cadet 140 / Kestrel 160) on the RC strip anchor.
 import type { GateSpec, LessonDefinition, LessonStep, StepFail, StepView, ZoneSpec } from '../training.ts';
 import type { Vec3 } from '../math.ts';
-import { controlScene, openingSteps } from './controller.ts';
+import { controlScene, openingSteps, turnScenes } from './controller.ts';
 
 // Stop box sits on the RC strip (world [0, 0, 36]), expressed relative to `rcTaxi` ([-17, 0, -30]).
 const TAXI_STOP_BOX: ZoneSpec = { center: [17, 0, 66], shape: 'rect', size: [12, 0, 30] };
@@ -135,18 +135,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
           { id: 'bank-left', banner: 'bankLeft', direction: -1, weight: 7 },
         ],
       }),
-      // A turn: bank and a little rudder.
-      {
-        id: 'turn', promptKey: 'rcPlaneController.turn', banner: 'turn',
-        view: 'chase', checkpoint: AIR, teleportOnEnter: true, fade: true, sceneStart: true,
-        autopilot: ['speed', 'height'], lockControls: ['throttle', 'pitch'],
-        controlHint: { control: 'roll', direction: 1 },
-        alsoHints: [{ control: 'yaw', direction: 1 }],
-        after: { textKey: 'good', seconds: 1.5 },
-        scoreWeight: 10, scoreLabelKey: 'turns',
-        goal: { kind: 'heading', turnDelta: Math.PI / 2 },
-        fail: AIR_FAILS,
-      },
+      ...turnScenes(AIR, AIR_FAILS),
       // All together: three wide, soft rings, left then right.
       {
         id: 'rings', promptKey: 'rcPlaneController.rings', banner: 'rings',

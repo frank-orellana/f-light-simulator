@@ -19,7 +19,7 @@ const LOAD_MS = 90_000;
 /** The keys a step asks for, held while its picture is taken. */
 const HELD: Record<string, string[]> = {
   'power-apply': ['KeyW'], 'yaw-right': ['KeyD'], 'yaw-left': ['KeyA'], 'pitch-up': ['ArrowDown'], 'pitch-down': ['ArrowUp'],
-  'bank-right': ['ArrowRight'], 'bank-left': ['ArrowLeft'], turn: ['ArrowRight'], 'rc-power': ['KeyW'], 'rc-lift': ['KeyW', 'ArrowDown'], 'rc-rings': ['ArrowRight'],
+  'bank-right': ['ArrowRight'], 'bank-left': ['ArrowLeft'], turn: ['ArrowRight'], 'turn-left': ['ArrowLeft'], 'rc-power': ['KeyW'], 'rc-lift': ['KeyW', 'ArrowDown'], 'rc-rings': ['ArrowRight'],
   'cockpit-power': ['KeyW'], 'cockpit-lift': ['KeyW', 'ArrowDown'],
   'lift-apply': ['KeyW'], 'tilt-forward': ['ArrowUp'], 'tilt-back': ['ArrowDown'], 'slide-right': ['ArrowRight'], 'slide-left': ['ArrowLeft'],
   'pilot-lift': ['KeyW'], 'set-down': ['KeyS'],

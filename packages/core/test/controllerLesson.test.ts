@@ -21,7 +21,7 @@ const PLAY: Record<string, Partial<Controls>> = {
   'yaw-show': { yaw: 0.5 }, 'yaw-right': { yaw: 0.5 }, 'yaw-left': { yaw: -0.5 },
   'pitch-show': { pitch: 0.5 }, 'pitch-up': { pitch: 0.5 }, 'pitch-down': { pitch: -0.5 },
   'roll-show': { roll: 0.5 }, 'bank-right': { roll: 0.5 }, 'bank-left': { roll: -0.5 },
-  turn: { roll: 0.7, yaw: 0.2 },
+  turn: { roll: 0.7, yaw: 0.2 }, 'turn-left': { roll: -0.7, yaw: -0.2 },
   'rc-power': { throttle: 1 }, 'rc-lift': { throttle: 1, pitch: 0.6 },
   'cockpit-power': { throttle: 1 }, 'cockpit-lift': { throttle: 1, pitch: 0.3 },
   'lift-show': { throttle: 0.7 }, 'lift-apply': { throttle: 0.7 }, 'pilot-lift': { throttle: 0.7 }, 'set-down': { throttle: 0.3 },

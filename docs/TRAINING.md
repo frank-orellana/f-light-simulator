@@ -280,7 +280,7 @@ pictures). Nothing is copied here, so the lesson is the source. The reasons, whi
 ### The other tracks (untried by Frank)
 
 The same scenes and words (`lessons/controller.ts`: `openingSteps`, `controlScene`); what differs:
-- **Real airplane** (`realPlane.ts`): scenes 1 to 14 in the Tourer, 300 m up at 50 m/s over the
+- **Real airplane** (`realPlane.ts`): everything up to the rings (power, each control, a turn each way) in the Tourer, 300 m up at 50 m/s over the
   main runway, wider rings further apart. The end is from the cockpit: full power, lift off.
 - **Helicopters and drone** (`rotorController`): lift off; then in a hover the autopilot holds
   the height (`hover`: the easy level with the power centred) while each control is met: turn

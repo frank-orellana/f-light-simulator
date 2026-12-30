@@ -70,6 +70,7 @@ export const training = {
       bankLeft: 'Now bank left',
       rollNotice: 'The wings tilt, and it turns.',
       turn: (bank: string, rudder: string) => `Turn right: bank (${bank}), a little rudder (${rudder})`,
+      turnLeft: (bank: string, rudder: string) => `Now turn left: bank (${bank}), a little rudder (${rudder})`,
       rings: 'Put it together: fly through the rings',
       rcStart: 'Now as an RC pilot',
       rcScreen: "Your radio's screen shows the airplane's view: use it when it is far away",

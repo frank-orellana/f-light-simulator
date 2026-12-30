@@ -2,7 +2,7 @@
 import type { Vec3 } from '../math.ts';
 import type { LessonDefinition, StepFail, ZoneSpec } from '../training.ts';
 import { checklistSteps } from './checklist.ts';
-import { controlScene, openingSteps } from './controller.ts';
+import { controlScene, openingSteps, turnScenes } from './controller.ts';
 
 // Hold-short box sits on connector A2 (world [89, 0, -180], facing west toward the main runway),
 // expressed relative to `apronTaxi` ([102, 0, -68], heading Math.PI south).
@@ -73,18 +73,7 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
           { id: 'bank-left', banner: 'bankLeft', direction: -1, weight: 7 },
         ],
       }),
-      // A turn: bank and a little rudder.
-      {
-        id: 'turn', promptKey: 'rcPlaneController.turn', banner: 'turn',
-        view: 'chase', checkpoint: AIR, teleportOnEnter: true, fade: true, sceneStart: true,
-        autopilot: ['speed', 'height'], lockControls: ['throttle', 'pitch'],
-        controlHint: { control: 'roll', direction: 1 },
-        alsoHints: [{ control: 'yaw', direction: 1 }],
-        after: { textKey: 'good', seconds: 1.5 },
-        scoreWeight: 10, scoreLabelKey: 'turns',
-        goal: { kind: 'heading', turnDelta: Math.PI / 2 },
-        fail: AIR_FAILS,
-      },
+      ...turnScenes(AIR, AIR_FAILS),
       // All together: three wide, soft rings, left then right.
       {
         id: 'rings', promptKey: 'rcPlaneController.rings', banner: 'rings',

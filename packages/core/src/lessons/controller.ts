@@ -70,6 +70,21 @@ export function controlScene({ control, at, fail, autopilot, tag, promptKey, ban
   ];
 }
 
+/** An airplane's turn, right and then left: bank and a little rudder; the autopilot holds the speed and the height. */
+export function turnScenes(at: SpawnPose, fail: readonly StepFail[]): LessonStep[] {
+  return ([['turn', 'turn', 1], ['turn-left', 'turnLeft', -1]] as const).map(([id, banner, direction]) => ({
+    id, promptKey: 'rcPlaneController.turn', banner,
+    view: 'chase', checkpoint: at, teleportOnEnter: true, fade: true, sceneStart: true,
+    autopilot: ['speed', 'height'], lockControls: ['throttle', 'pitch'],
+    controlHint: { control: 'roll', direction },
+    alsoHints: [{ control: 'yaw', direction }],
+    after: { textKey: 'good', seconds: 1.5 },
+    scoreWeight: 5, scoreLabelKey: 'turns',
+    goal: { kind: 'heading', turnDelta: direction * Math.PI / 2 },
+    fail,
+  }));
+}
+
 /** Hello, and how to pause: the start of every one, on the ground, the world still. */
 export function openingSteps(pilot?: LessonStep['pilot']): LessonStep[] {
   const shared = { view: 'chase' as const, freeze: true, intro: true, scoreWeight: 0, ...(pilot && { pilot }) };

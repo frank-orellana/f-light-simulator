@@ -71,6 +71,7 @@ export const training = {
       bankLeft: 'Ahora a la izquierda',
       rollNotice: 'Las alas se inclinan, y gira.',
       turn: (bank: string, rudder: string) => `Gira a la derecha: alabea (${bank}), un poco de timón (${rudder})`,
+      turnLeft: (bank: string, rudder: string) => `Ahora gira a la izquierda: alabea (${bank}), un poco de timón (${rudder})`,
       rings: 'Todo junto: pasa por los aros',
       rcStart: 'Ahora como piloto RC',
       rcScreen: 'La pantalla de tu radio muestra la vista del avión: úsala cuando esté lejos',
