@@ -130,4 +130,6 @@ channel, over the ground's colour). Cost by device: PERFORMANCE.md, "Ground deta
 - [ ] Ponds that are drained in winter (Boston's Public Garden) are dry ground: the map calls them `intermittent`,
       which `isWater` (geodata `treeClearings.ts`) leaves out for deserts' sake. In a park they should have water.
 - [ ] High and Ultra: relief that catches the sun (a normal map).
+- [ ] An airfield's grass is as pale as its winter photo, with trees in leaf round it (Marshfield): lawns leave airfields out
+      (`photoLawns.ts`). Ask Frank whether it turns green too, more softly than a park's: it is rough grass, and it is what an RC pilot stands on.
 - [ ] Ultra: a ring of real grass blades round the RC pilot (TREES.md). Last: it costs most for what it shows.
