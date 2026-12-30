@@ -1059,7 +1059,14 @@ export const lostContext = Object.assign(async (page: Page, note: Note) => {
   const after = await wholeGraphics(page);
   if (after.buffers > before.buffers * 1.1 || after.textures > before.textures * 1.1) note(`lost context: what was drawn is kept: ${JSON.stringify({ before, after })}`);
   if (after.buffers < before.buffers * 0.8 || after.textures < before.textures * 0.8) note(`lost context: not all is drawn again: ${JSON.stringify({ before, after })}`);
-}, { before: async (page: Page) => { await page.addInitScript(countGraphics); await page.addInitScript(hearSound); } });
+}, { before: async (page: Page) => { for (const script of [countGraphics, hearSound, keepPreset]) await page.addInitScript(script); } });
+
+/** The graphics stay as they start: lowered by the game in the middle, as on GitHub's slow computers, it holds less at the end. */
+function keepPreset() {
+  const profile = JSON.parse(localStorage.getItem('f-light.profile')!) as { graphics: { autoPreset: boolean } };
+  profile.graphics.autoPreset = false;
+  localStorage.setItem('f-light.profile', JSON.stringify(profile));
+}
 
 /** How loud the page is now (rms of what goes to the speakers), and the state of its audio: __loud(), __audio(). */
 function hearSound() {
