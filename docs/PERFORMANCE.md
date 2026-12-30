@@ -91,6 +91,11 @@ If one tile server gives each side its own tiles (`--against`), it must not tell
 takes other ports when 4318 or 4319 is busy. Compare the page the port serves with `.perf/builds/*/index.html`
 (`here-*` is after), and trust the run only if `k tris` differs where the tiles do.
 
+To compare two builds of a place, serve each from a folder of its own (`F_LIGHT_PLACES`) with the same world tiles in it and
+`GEODATA_ON_DEMAND_TILES=0`. Else the server makes missing photos meanwhile, and where their source does not answer each waits 25 s
+and holds up the others: the bench gives up after 90 s and measures a scene still being built (`settled: false` in its result). What the folder lacks stays missing:
+tree tiles of other rules than today's (core `WORLD_TREE_RULES`) leave no forest beyond the place's own, and photo tiles not made yet leave grey, blurred patches.
+
 On a phone, check that the page drew the whole screen: rows with `!` in `--history` did not. Playwright's
 `connectOverCDP` pins a page to its size before full screen; open it with an Android link
 (`am start -a android.intent.action.VIEW -d URL`), use plain DevTools, and start it with a real key press.
@@ -1246,6 +1251,31 @@ its position (`facades.ts`, `cityModels.ts` `meshData`). Not known: whether `fla
 - Medium on the PC, counted on the GPU, ground of the map: downtown Boston 14.1 k triangles in 6 draws -> 10.2 k in 2. The National Mall, together with finer
   ground only along it (`closeGround`, SIGHTS.md): at the Monument 101 k in 18 -> 62 k in 4, at the Lincoln Memorial 76 k in 11 -> 47 k in 2.
   S21 Ultra, Medium, 27 December: Marshfield's chase and downtown Boston hold 60 fps, script 7.3 and 6.3 ms a frame.
+
+### A place's own forest, seen from the air (31 December 2026)
+
+A place plants its own trees in a square round the RC start, about three times as dense as the world's beyond it. Of the usual
+2,500 m each way, an RC pilot sees the near part from the ground. From the air, with a wooded rim, all of it is in view, in every
+level of detail at once.
+
+- **Compare scenes with the same things in view.** When the Grand Canyon's walls got finer (TERRAIN.md), its start moved too, and its forest came
+  into the view of `canyonFromAir`: that looked like the walls' price. The build before, looking the same way over its own forest, draws more than the one now:
+
+  | Ultra, 2400x1350 | draws | thousand triangles | work, ms on the PC |
+  |---|---|---|---|
+  | before, no forest of its own in view | 56 | 470 | 3.3 |
+  | before, the same view over its own forest | 137 | 823 | 4.8 |
+  | now, finer walls, own trees within 800 m | 90 | 803 | 4.5 |
+
+  One run each, and the same build differed by 1.2 ms between two: go by the draws and triangles.
+- **`treeReach_m`** (in `place-settings/<place>.json`) makes the square smaller; no tree within it moves. At 500 m the canyon draws 72 calls and 615,000
+  triangles, but from the air the forest is plainly thinner, with roads and houses between the trees: so 800.
+- **The ground's far versions** are off by up to 6 m instead of 4, and by a pixel and a half instead of 0.8 (`farGround.ts`), on every map. Three
+  versions, not four: each is worked out for every block beside the game (the canyon, on the PC: 1.0 s with 1, 3 and 6 m; 1.2 with 1, 2 and 4; 1.8 with 1, 2, 4 and 6).
+  Of the canyon's ground in view from the air, 488,000 triangles at one pixel, 400,000 are left. Pictures of Boston, San Francisco, Lake Tahoe,
+  Zurich and Monument Valley differ in under 0.3% of their pixels.
+- **What finer walls cost:** the rest of the ground's gain from the air, about 85,000 triangles, most of them within 1 km. For that the worst
+  hundredth of the walls 1.5-4 km from the river is off by 4.5 m instead of 8.1.
 
 ### Distant mountains (28 December 2026)
 

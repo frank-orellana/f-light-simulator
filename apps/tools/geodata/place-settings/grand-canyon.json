@@ -24,6 +24,7 @@
       { "centre": [2259, -3674], "heading_deg": 45, "along": [-20, 60], "across": [-14, 14] }
     ]
   },
+  "treeReach_m": 800,
   "sunHour": 11,
   "spots": {
     "rcAirplane": { "start": [2259, -3674], "heading_deg": 45, "pilot": [2256.2, -3674] },

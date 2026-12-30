@@ -224,9 +224,10 @@ scenes `canyonRim`, `canyonFromAir`, `canyonRiver` and `canyonFlight` of `pnpm b
 - **Photo:** NAIP of 2019, the only year without black shadows on the walls ("Choosing a photo's year"). A wall keeps the photo's
   detail, and its shape comes from the 1 m heights ("Sheer walls smear"). Thin rock layers on an upright wall are in neither: it is fluted, not banded.
 - **Trees:** the land cover's, dense on the rim, cottonwoods at Boat Beach; none on slopes over 45°, a rule for every place (`steep.ts`);
-  115,000 in all. None on the strip in front of the start (`featureAreas.treeless`). **Water:** the USGS's river outline.
+  15,000 of the place's own, within 800 m of the start (`treeReach_m`), and beyond them the world's thinner forest. The usual 2,500 m
+  made 115,000, and from the air as much again to draw as all the rest (PERFORMANCE.md, "A place's own forest, seen from the air"). None on the strip in front of the start (`featureAreas.treeless`). **Water:** the USGS's river outline.
 - **Sun:** at eleven, near the hour of the photo.
-- **Cost:** 5.0 MB packaged, 23 files. Ground of 726,000 triangles (the Mall: 246,000): rough ground cannot be simplified. Keep packaged photos of zoom 17 and more small in such a place, as each gets
+- **Cost:** 4.2 MB packaged, 23 files. Ground of 726,000 triangles (the Mall: 246,000): rough ground cannot be simplified. Keep packaged photos of zoom 17 and more small in such a place, as each gets
   ground 4 m apart and a ring of 8 m: with four of up to 1.2 km it was 1,459,000 triangles and 12 MB and looked the same. The wider sharp photos are streamed.
   Measured with the start still at Hopi Point and 850,000 triangles of ground, drawn from the rim, the river and in flight: 562,000, 407,000 and 431,000 triangles on Medium. The kPad does 47, 60 and 51 fps on Medium, the S21 Ultra 100, 102 and 87 on High.
 - **Not included:** the airport, KGCN, is 15 km south of the middle, outside the square: it would be a map of its own, or this one moved off the river.
