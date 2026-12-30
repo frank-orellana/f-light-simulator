@@ -131,6 +131,8 @@ is not built yet is greyed out with "Later" in the UI:
       the same POI repository format with proper attribution metadata.
 
 ## Bugs and checks
+- [ ] Still done in the server's one thread, so everyone waits (2026-12-30): `/airport-list` (49 MB of text) 1.3 s, the first `/api/airports` 1.1 s,
+  `/api/content` 0.6 s. Not measured: bundling a map (`syncPlaceToWeb`). See the README, "What the server may do itself".
 - [ ] Test remaining European/international WMS/WMTS sources to confirm magic-byte sniffing,
       blank-tile detection, and region bounds behave cleanly.
 
