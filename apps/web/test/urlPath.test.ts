@@ -11,7 +11,7 @@ test('resolveUrlPath handles relative bases', () => {
 
 test('resolveUrlPath preserves HTTP and HTTPS origins', () => {
   assert.equal(resolveUrlPath('https://cdn.example.com/places', 'index.json'), 'https://cdn.example.com/places/index.json');
-  assert.equal(resolveUrlPath('https://cdn.example.com/places/', 'index.json?drafts'), 'https://cdn.example.com/places/index.json?drafts');
+  assert.equal(resolveUrlPath('https://cdn.example.com/places/', 'index.json?a=1'), 'https://cdn.example.com/places/index.json?a=1');
   assert.equal(resolveUrlPath('https://cdn.example.com/places/kghg', '../tiles/14/1/2.bin'), 'https://cdn.example.com/places/tiles/14/1/2.bin');
   assert.equal(resolveUrlPath('https://cdn.example.com', '../../escape'), 'https://cdn.example.com/escape');
   assert.equal(resolveUrlPath('http://127.0.0.1:8790/places', 'airports'), 'http://127.0.0.1:8790/places/airports');

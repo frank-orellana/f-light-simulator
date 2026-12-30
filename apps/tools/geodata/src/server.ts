@@ -836,15 +836,13 @@ app.get('/places/content/:file{[a-f0-9]{64}\\.json}', (c) => {
   const file = source.files.get(c.req.path.slice('/places/'.length));
   return file ? send(200, file) : send(404, { error: 'not found' });
 });
-app.get('/places/index.json', async (c) => {
+// As in a store: the published (or bundled) places, which the game downloads as it will from the CDN, and
+// the other builds, as drafts, which only the game's dev server and builds with drafts ask for.
+app.get('/places/:list{(index|drafts)\\.json}', async (c) => {
   const index = JSON.parse(await fsp.readFile(path.join(PLACES_DIR, 'index.json'), 'utf8').catch(() => '{"places":[]}')) as { places?: { slug: string }[] };
   index.places = (index.places ?? []).map((e) => withPreview(REPO, e));
-  // The game's dev server and previews built with drafts ask with ?drafts to see every build.
-  if (queryOf(c).has('drafts')) return send(200, index);
-  // The dev stand-in for the online index: only published (or bundled) places, so the game downloads
-  // them as it will from the CDN.
-  const built = await loadBuiltPlaces();
-  index.places = index.places.filter((e) => isListed(e.slug, built.find((b) => b.slug === e.slug)));
+  const built = await loadBuiltPlaces(), published = c.req.param('list') === 'index.json';
+  index.places = index.places.filter((e) => isListed(e.slug, built.find((b) => b.slug === e.slug)) === published);
   return send(200, index);
 });
 app.get('/places/previews/:file{[a-z0-9-]+-[a-f0-9]{8}\\.webp}', (c) => {

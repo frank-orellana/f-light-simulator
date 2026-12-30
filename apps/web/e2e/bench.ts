@@ -88,10 +88,13 @@ const streamed = args['no-streamed'] || args.map || args.against || args.softwar
 
 /** Why this computer's places server can't give a map's scenery; undefined when it can. */
 async function noScenery(map: string) {
-  const index = await fetch(`http://127.0.0.1:${process.env.GEODATA_PORT ?? 8790}/places/index.json?drafts`, { signal: AbortSignal.timeout(5000) })
-    .then((res) => res.json() as Promise<{ places: { slug: string }[] }>).catch(() => undefined);
-  if (!index) return 'The scenery\'s server does not answer: pnpm --filter geodata dev';
-  return index.places.some(({ slug }) => slug === map) ? undefined : `The places server has no map ${map}; it has ${index.places.map(({ slug }) => slug).join(', ')}`;
+  const lists = await Promise.all(['index', 'drafts'].map(async (list) => {
+    const res = await fetch(`http://127.0.0.1:${process.env.GEODATA_PORT ?? 8790}/places/${list}.json`, { signal: AbortSignal.timeout(5000) });
+    return ((await res.json()) as { places: { slug: string }[] }).places;
+  })).catch(() => undefined);
+  if (!lists) return 'The scenery\'s server does not answer: pnpm --filter geodata dev';
+  const slugs = lists.flat().map(({ slug }) => slug);
+  return slugs.includes(map) ? undefined : `The places server has no map ${map}; it has ${slugs.join(', ')}`;
 }
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url));

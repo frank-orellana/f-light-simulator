@@ -5,7 +5,7 @@ import { mapScenery } from './courseContent';
 import { SHOW_DRAFTS } from './devFeatures';
 import { describeError, reportMissing } from './errors';
 import { fetchAnswer } from './fetchAnswer';
-import { askPlace, NoAnswer, storedToList, usePlace } from './placeFiles';
+import { askPlace, fetchWith, NoAnswer, storedToList, usePlace } from './placeFiles';
 import { placesBase } from './placesBase';
 import { reportError } from './telemetry';
 import type { BuildingRow } from '@f-light/core/buildings';
@@ -104,6 +104,8 @@ export interface ResolvedPlaceEntry extends PlaceIndexEntry {
   previewUrl?: string;
   /** Where this entry came from. */
   origin: 'bundled' | 'remote';
+  /** Not released: from the list only test builds read. */
+  draft?: boolean;
 }
 
 import { dirnameUrl, resolveUrlPath } from './urlPath';
@@ -115,23 +117,29 @@ const TILES_KEY = 'f-light:places:tiles';
  *  makes each tile it is asked for (geodata). Kept, so the scenery here is found offline. */
 let remoteTiles: { folder: string; list?: PackList } = { folder: 'tiles' };
 try { remoteTiles = JSON.parse(localStorage.getItem(TILES_KEY) ?? 'null') ?? remoteTiles; } catch { /* not allowed */ }
+async function fetchTiles(folder: string, ask = (url: string) => fetchAnswer(url)): Promise<typeof remoteTiles> {
+  if (!folder.startsWith('packs/')) return { folder };
+  const res = await ask(resolveUrlPath(PLACES_BASE_URL, `${folder}.json`));
+  if (!res.ok) throw new Error(`${res.status} ${folder}.json`);
+  return { folder, list: await res.json() as PackList };
+}
 async function setTiles(folder = 'tiles') {
   if (folder === remoteTiles.folder && (remoteTiles.list || !folder.startsWith('packs/'))) return;
-  let list: PackList | undefined;
-  if (folder.startsWith('packs/')) {
-    const res = await fetchAnswer(resolveUrlPath(PLACES_BASE_URL, `${folder}.json`));
-    if (!res.ok) throw new Error(`${res.status} ${folder}.json`);
-    list = await res.json() as PackList;
-  }
-  remoteTiles = { folder, list };
+  remoteTiles = await fetchTiles(folder);
   try { localStorage.setItem(TILES_KEY, JSON.stringify(remoteTiles)); } catch { /* full or not allowed */ }
 }
 let tilesKnown: Promise<void> = Promise.resolve();
+/** The scenery of the draft that is flown, which the released list does not name. */
+let draftTiles: Promise<typeof remoteTiles | undefined> | undefined;
+/** The scenery asked for from now on is this map's. */
+export function setTilesFor(entry: ResolvedPlaceEntry | undefined): void {
+  draftTiles = entry?.tiles ? fetchTiles(entry.tiles, (url) => fetchWith(entry, url)).catch(() => undefined) : undefined;
+}
 /** Where the places server has a tile (path: kind/z/x/y with its extension), alone or in a pack; undefined: it does not. */
 export async function remoteTileAt(path: string): Promise<{ url: string; packed: boolean } | undefined> {
   if (!PLACES_BASE_URL) return undefined;
   await tilesKnown;
-  const { folder, list } = remoteTiles;
+  const { folder, list } = await draftTiles ?? remoteTiles;
   if (!list) return { url: resolveUrlPath(PLACES_BASE_URL, `${folder}/${path}`), packed: false };
   const pack = packOf(path), set = packSet(list, pack);
   return set ? { url: resolveUrlPath(PLACES_BASE_URL, `packs/${set}/${pack}`), packed: true } : undefined;
@@ -151,32 +159,39 @@ function rememberNames(places: readonly PlaceIndexEntry[]) {
 }
 
 /** Fetches a PlaceIndex JSON and resolves each entry's manifestUrl and basePath. ms: how long its answer is waited for. */
+async function readPlaceIndex(indexUrl: string, origin: ResolvedPlaceEntry['origin'], ms?: number) {
+  const res = await fetchAnswer(indexUrl, { cache: 'no-cache' }, ms); // asked each time: a release shows at once
+  if (!res.ok) throw new Error(`${res.status} ${indexUrl}`);
+  const index = (await res.json()) as PlaceIndex;
+  if (index.schema !== INDEX_SCHEMA || !Array.isArray(index.places)) throw new Error(`Not a place index: ${indexUrl}`);
+  if (origin === 'remote') rememberNames(index.places);
+  const indexDir = dirnameUrl(indexUrl);
+  const places = index.places.map((entry): ResolvedPlaceEntry => {
+    const manifestUrl = resolveUrlPath(indexDir, entry.path);
+    return {
+      ...entry,
+      manifestUrl,
+      basePath: dirnameUrl(manifestUrl),
+      ...(entry.preview && { previewUrl: resolveUrlPath(indexDir, entry.preview) }),
+      origin,
+    };
+  });
+  return { places, tiles: index.tiles };
+}
+
+/** The places in an index; none when it cannot be had. */
 export async function fetchPlaceIndex(
   indexUrl: string,
   origin: 'bundled' | 'remote',
   ms?: number,
 ): Promise<ResolvedPlaceEntry[]> {
   try {
-    const res = await fetchAnswer(indexUrl, { cache: 'no-cache' }, ms); // asked each time: a release shows at once
-    if (!res.ok) throw new Error(`${res.status} ${indexUrl}`);
-    const index = (await res.json()) as PlaceIndex;
-    if (index.schema !== INDEX_SCHEMA || !Array.isArray(index.places)) throw new Error(`Not a place index: ${indexUrl}`);
+    const { places, tiles } = await readPlaceIndex(indexUrl, origin, ms);
     if (origin === 'remote') {
       away = false;
-      rememberNames(index.places);
-      tilesKnown = setTiles(index.tiles).catch(() => {}); // not reached: those known from before
+      tilesKnown = setTiles(tiles).catch(() => {}); // not reached: those known from before
     }
-    const indexDir = dirnameUrl(indexUrl);
-    return index.places.map((entry) => {
-      const manifestUrl = resolveUrlPath(indexDir, entry.path);
-      return {
-        ...entry,
-        manifestUrl,
-        basePath: dirnameUrl(manifestUrl),
-        ...(entry.preview && { previewUrl: resolveUrlPath(indexDir, entry.preview) }),
-        origin,
-      };
-    });
+    return places;
   } catch (err) {
     // The remote one is often away (offline, or no geodata server); the game's own never should be.
     if (origin === 'remote') away = true;
@@ -190,27 +205,37 @@ export function loadBundledPlaceIndex(): Promise<ResolvedPlaceEntry[]> {
   return fetchPlaceIndex('places/index.json', 'bundled');
 }
 
+/** The maps that are not released (drafts.json, beside the index). Most servers have none; the released ones, once here, do not wait long for it. */
+async function fetchDrafts(released: Promise<unknown>, ms?: number): Promise<ResolvedPlaceEntry[]> {
+  const asked = readPlaceIndex(resolveUrlPath(PLACES_BASE_URL, 'drafts.json'), 'remote', ms)
+    .then(({ places }) => places.map((p) => ({ ...p, draft: true })), () => []);
+  await released;
+  return Promise.race([asked, new Promise<[]>((over) => { setTimeout(over, PATIENCE_MS, []); })]);
+}
+
 /**
  * Loads and merges bundled places with remote/dev places (from PLACES_BASE_URL/index.json).
  * Remote entries override bundled ones when remote.version > bundled.version.
- * Unshippable remote drafts only where this build shows drafts (devFeatures.ts), and in a benchmark of a map.
+ * Maps that are not released only where this build shows drafts (devFeatures.ts), and in a benchmark of a map.
  * ms: how long the server is waited for.
  */
 export function loadPlaceCatalog(ms?: number): PlaceCatalog {
   const bundledP = loadBundledPlaceIndex();
-  // Places not published yet too, where this build shows them: geodata lists them with ?drafts.
   const remoteP = PLACES_BASE_URL
-    ? fetchPlaceIndex(resolveUrlPath(PLACES_BASE_URL, drafts ? 'index.json?drafts' : 'index.json'), 'remote', ms)
+    ? fetchPlaceIndex(resolveUrlPath(PLACES_BASE_URL, 'index.json'), 'remote', ms)
     : Promise.resolve<ResolvedPlaceEntry[]>([]);
-  return { all: merged(bundledP, remoteP), here: merged(bundledP, []), patience: new Promise((over) => { setTimeout(over, PATIENCE_MS); }) };
+  return { all: merged(bundledP, remoteP, PLACES_BASE_URL && drafts ? fetchDrafts(remoteP, ms) : []), here: merged(bundledP, []), patience: new Promise((over) => { setTimeout(over, PATIENCE_MS); }) };
 }
 
-/** What is packed, what is stored whole, and what the server has; a newer version wins. Of a packed place the packed picture: it needs no connection. */
-async function merged(bundled: Promise<ResolvedPlaceEntry[]>, remote: ResolvedPlaceEntry[] | Promise<ResolvedPlaceEntry[]>) {
-  const listed = await remote;
-  const stored = PLACES_BASE_URL && !import.meta.env.DEV ? storedToList(!!listed.length) : [];
+/** What is packed, what is stored whole, and what the server has; a newer version wins, and a draft stands in for the released one. Of a packed place the packed picture: it needs no connection. */
+async function merged(bundled: Promise<ResolvedPlaceEntry[]>, remote: ResolvedPlaceEntry[] | Promise<ResolvedPlaceEntry[]>,
+  unreleased: ResolvedPlaceEntry[] | Promise<ResolvedPlaceEntry[]> = []) {
+  const released = await remote, own = await unreleased;
+  const listed = [...own, ...released.filter((p) => !own.some((d) => d.slug === p.slug))];
+  // Of the same version the server's entry counts: a draft that is kept here may be released since.
+  const stored = PLACES_BASE_URL && !import.meta.env.DEV ? storedToList(!!released.length).filter((p) => drafts || !p.draft) : [];
   const packed = await bundled;
-  return withPreviews(mergePlaceCatalog(packed, [...stored, ...listed], { allowUnshippable: drafts }), packed, listed, stored);
+  return withPreviews(mergePlaceCatalog(packed, [...listed, ...stored], { allowUnshippable: drafts }), packed, listed, stored);
 }
 
 /** How long a flight to a place that is here waits to hear of a newer version of it, from when the list was asked for, ms. */

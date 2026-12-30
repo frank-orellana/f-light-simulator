@@ -89,9 +89,7 @@ test('world tiles kept on disk, of the right kind and extension; the index lists
   // Not a kind of tile: a file under places/, which is not there.
   assert.deepEqual(await call('GET', '/places/tiles/foo/14/1/2.bin'), json(404, { error: 'not found' }));
   assert.deepEqual(await call('GET', '/places/index.json'), json(200, { places: [] }));
-  // With ?drafts, the file as it is.
-  const drafts = await call('GET', '/places/index.json?drafts');
-  assert.deepEqual(JSON.parse(drafts.body), { places: [{ slug: 'kxyz' }] });
+  assert.deepEqual(await call('GET', '/places/drafts.json'), json(200, { places: [{ slug: 'kxyz' }] }));
   assert.deepEqual(await call('GET', '/places/practice/a.json'), json(404, { error: 'not found' }));
 });
 

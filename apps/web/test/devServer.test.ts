@@ -22,12 +22,12 @@ const from = async (res: Promise<Response>) => ((await (await res).json()) as { 
 test('the page asks the first address, the backup when that is gone, and other sites as ever', async () => {
   const both = page({ [CABLE]: { ok: true }, [WIFI]: { ok: true } });
   followComputer(its, both);
-  assert.equal(await from(both.fetch(`http://${CABLE}:5173/places-dev/index.json?drafts`)), CABLE);
+  assert.equal(await from(both.fetch(`http://${CABLE}:5173/places-dev/drafts.json`)), CABLE);
 
   const wifi = page({ [WIFI]: { ok: true }, 'example.com': {} });
   followComputer(its, wifi);
-  assert.equal(await from(wifi.fetch(`http://${CABLE}:5173/places-dev/index.json?drafts`)), WIFI);
-  assert.equal(wifi.asked.at(-1), `http://${WIFI}:5173/places-dev/index.json?drafts`);
+  assert.equal(await from(wifi.fetch(`http://${CABLE}:5173/places-dev/drafts.json`)), WIFI);
+  assert.equal(wifi.asked.at(-1), `http://${WIFI}:5173/places-dev/drafts.json`);
   assert.equal(await atComputer(`http://${CABLE}:4320/dev.apk`), `http://${WIFI}:4320/dev.apk`);
   wifi.navigator.sendBeacon(`http://${CABLE}:5173/api/v1/telemetry`);
   assert.deepEqual(wifi.beacons, [`http://${WIFI}:5173/api/v1/telemetry`]);

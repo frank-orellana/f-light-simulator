@@ -31,7 +31,7 @@ test('requests go on only to the paths of the build\'s own server', () => {
   const server = { api: 'http://10.0.0.1:5173/api', places: 'http://10.0.0.1:5173/places-dev' };
   const target = (path: string) => policy.forwardTarget(new URL('flight://game' + path), server);
   assert.equal(target('/api/v1/health?a=1'), 'http://10.0.0.1:5173/api/v1/health?a=1');
-  assert.equal(target('/places-dev/index.json?drafts'), 'http://10.0.0.1:5173/places-dev/index.json?drafts');
+  assert.equal(target('/places-dev/index.json?a=1'), 'http://10.0.0.1:5173/places-dev/index.json?a=1');
   assert.equal(target('/places-dev//elsewhere.example/x'), 'http://10.0.0.1:5173/places-dev//elsewhere.example/x');
   for (const path of ['/api/v2/x', '/api/', '/places/index.json', '/places-dev/%2e%2e/src/main.ts', '/api/v1/%2e%2e/%2e%2e/dev-state', '/places-dev/..%2f..'])
     assert.ok(!target(path) || target(path)!.startsWith('http://10.0.0.1:5173/places-dev/'), path);

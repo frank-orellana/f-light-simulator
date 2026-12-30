@@ -151,6 +151,17 @@ async function fetchWhole(entry: ResolvedPlaceEntry, { progress, turn }: { progr
   await keepPicture(entry).catch(() => undefined); // the place is whole without it
 }
 
+/** A file of the store that goes with a place, such as the list of a draft's scenery: kept and dropped with it. */
+export async function fetchWith(entry: ResolvedPlaceEntry, url: string): Promise<Response> {
+  const here = canStore() && storedPlaces.value.some((p) => keyOf(p.entry) === keyOf(entry));
+  const cache = here ? await caches.open(cacheOf(entry)).catch(() => undefined) : undefined;
+  const hit = await cache?.match(cacheKey(url)).catch(() => undefined);
+  if (hit) return hit;
+  const response = await fetchAnswer(url);
+  if (response.ok && !response.headers.get('content-type')?.includes('text/html')) await cache?.put(cacheKey(url), response.clone()).catch(() => undefined);
+  return response;
+}
+
 async function keepPicture(entry: ResolvedPlaceEntry) {
   if (!entry.previewUrl) return;
   const cache = await caches.open(cacheOf(entry)), key = cacheKey(entry.previewUrl);

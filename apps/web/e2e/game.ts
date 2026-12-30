@@ -81,14 +81,12 @@ export async function openGame(browser: Browser, url: string, { size = { width: 
   });
   broken.catch(() => {});
   if (!world) await withoutWorld(page, url);
-  // Maps that are built but not published yet too.
-  else await page.route('**/places-dev/index.json', (route) => route.continue({ url: `${route.request().url()}?drafts` }));
   const query = new URLSearchParams({ bench: 'manual', ...options });
   await page.goto(`${url}?${query}`);
   await Promise.race([page.waitForFunction('globalThis.__bench'), broken]);
   // The game opens its usual map in place of one it can't find, with the asked map's scenes: wrong, and no error.
   if (world && options.map) {
-    const maps = await page.evaluate<string[]>("fetch('places-dev/index.json?drafts').then((res) => (res.ok ? res.json() : { places: [] })).then(({ places }) => places.map((place) => place.slug))");
+    const maps = await page.evaluate<string[]>("Promise.all(['index', 'drafts'].map((list) => fetch(`places-dev/${list}.json`).then((res) => (res.ok ? res.json() : { places: [] })))).then((lists) => lists.flatMap(({ places }) => places.map((place) => place.slug)))");
     if (!maps.includes(options.map)) throw new Error(`The places server has no map ${options.map}; it has ${maps.join(', ') || 'none, or does not answer'}`);
   }
   const names = await page.evaluate<string[]>('globalThis.__bench.names');
