@@ -425,7 +425,7 @@ function gridsOf(map: FieldMap, trees: readonly Tree[]): Grids {
   const made: Grids = {
     map, near: same?.near ?? structureGrid(structures.map((s) => grounded(s, height))), streamed: same?.streamed ?? streamedGrid(), trees, inTree: treeGrid(trees, height),
   };
-  if (onOwnGround(map, structures) && onOwnGround(map, trees)) kept = made;
+  kept = onOwnGround(map, structures) && onOwnGround(map, trees) ? made : undefined; // never the map before it
   return made;
 }
 

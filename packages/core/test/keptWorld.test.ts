@@ -1,6 +1,9 @@
 // Another flight on the same map makes another world of it: what finds its trees and buildings is used again, and answers the same.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { withTerrain, type FieldMap, type Structure, type Tree } from '../src/map.ts';
 import type { Vec3 } from '../src/math.ts';
 import type { Terrain } from '../src/terrain.ts';
@@ -63,4 +66,19 @@ test('a map on the streamed world\'s ground alone is worked out each time, as th
   seen.reads = 0;
   fieldWorld(on, list);
   assert.ok(seen.reads >= trees.length);
+});
+
+test('a map left behind goes from memory, also for one on the streamed world\'s ground alone', async () => {
+  setFlagsFromString('--expose-gc');
+  const collect = runInNewContext('gc') as () => void;
+  const left = (() => {
+    const on = map();
+    fieldWorld(on, trees);
+    return new WeakRef(on);
+  })();
+  const streamed: FieldMap = { ...map(), terrain: undefined, world: new WorldGround({ lat: 42, lon: -70, elevation: 0 }) };
+  fieldWorld(streamed, trees);
+  await setImmediate(); // a WeakRef holds on until then
+  collect();
+  assert.equal(left.deref(), undefined);
 });
