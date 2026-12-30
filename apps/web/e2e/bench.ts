@@ -347,8 +347,10 @@ try {
     const usb = usbDevices(), atStation = devices.some((device) => !usb.includes(device));
     const pages = atStation ? await waitingPages() : [];
     if (!pages) throw new Error(`Not on USB: ${devices.filter((device) => !usb.includes(device)).join(', ')}; and no station runs on this computer: pnpm bench --station`);
-    if (args.map && !await fetch(`http://127.0.0.1:${process.env.GEODATA_PORT ?? 8790}/places/index.json`).then((res) => res.ok, () => false)) {
-      throw new Error('The scenery\'s server does not answer, so the city would be missing: pnpm --filter geodata dev');
+    if (args.map) {
+      const index = await fetch(`http://127.0.0.1:${process.env.GEODATA_PORT ?? 8790}/places/index.json?drafts`).then((res) => res.json() as Promise<{ places: { slug: string }[] }>, () => undefined);
+      if (!index) throw new Error('The scenery\'s server does not answer, so the city would be missing: pnpm --filter geodata dev');
+      if (!index.places.some(({ slug }) => slug === args.map)) throw new Error(`The places server has no map ${args.map}; it has ${index.places.map(({ slug }) => slug).join(', ')}`);
     }
     for (const { name, browser, ready, noGraphics, busy } of pages) console.log(`At the station: ${name}, ${browser}${noGraphics ? ', graphics off: restart that browser' : busy ? ', measuring' : ready ? ', waiting' : ', not in full screen'}`);
   }
