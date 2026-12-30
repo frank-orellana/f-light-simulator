@@ -116,6 +116,19 @@ test("glb: a cockpit's plain colours are one draw, each in its corners; what shi
   assert.ok(colours.some((_, i) => i % 3 === 0 && leather.every((v, k) => Math.abs(v - colours[i + k]) < 1e-5)), 'the seats are leather');
 });
 
+test('glb: foliage models write volumetric crown AO into COLOR_0, plain boxes do not', () => {
+  const oak = MODELS.find((m) => m.id === 'spreadingOak')!, { json, numbers } = read(modelGlb(oak, 'high', anyPicture));
+  const leafPrim = json.meshes[0].primitives.find((p) => json.materials[p.material].alphaMode === 'MASK')!;
+  assert.ok(leafPrim.attributes.COLOR_0 !== undefined, 'expected COLOR_0 on foliage primitive');
+  const colours = numbers(leafPrim.attributes.COLOR_0);
+  assert.equal(colours.length, numbers(leafPrim.attributes.POSITION).length);
+  for (const v of colours) assert.ok(v >= 0.6 && v <= 1.15, `COLOR_0 out of range: ${v}`);
+
+  const plainBox: Model = { ...newModel('box'), parts: [{ id: 'b', shape: 'box', size: [1, 1, 1], material: 'white' }] };
+  const boxGlb = read(modelGlb(plainBox, 'high', noTextures));
+  assert.equal(boxGlb.json.meshes[0].primitives[0].attributes.COLOR_0, undefined);
+});
+
 test('the game\'s files are up to date with the model files (else: pnpm models --files)', () => {
   const wanted = MODELS.flatMap((m) => glbFiles(m));
   for (const { name, bytes } of wanted) {

@@ -197,7 +197,10 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
 
   function meshOf(part: PartMesh, look: typeof materials) {
     const mesh = new Mesh(`part:${part.part}`, scene), data = new VertexData();
-    Object.assign(data, { positions: part.positions, normals: part.normals, uvs: part.uvs, indices: part.indices });
+    Object.assign(data, {
+      positions: part.positions, normals: part.normals, uvs: part.uvs, indices: part.indices,
+      ...(part.colors ? { colors: part.colors.flatMap((v, i) => (i % 3 === 2 ? [v, 1] : [v])) } : {}),
+    });
     data.applyToMesh(mesh);
     mesh.material = look.get(part.material)!;
     return mesh;

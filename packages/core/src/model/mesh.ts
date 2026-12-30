@@ -34,6 +34,8 @@ export interface PartMesh {
   normals: number[];
   /** u, v per vertex: metres over the surface, or repeats of the material's texture; v runs down, as glTF's. */
   uvs: number[];
+  /** Optional linear r, g, b per vertex (for volumetric crown ambient occlusion on foliage). */
+  colors?: number[];
   /** Three per triangle; (b - a) × (c - a) points out of the part. */
   indices: number[];
 }
@@ -43,8 +45,8 @@ export type Piece = Pick<PartMesh, 'positions' | 'normals' | 'uvs' | 'indices'>;
 /** Outside models' pieces, as mesh parts name them ('<file>/<name>'), read from the files by the tools (asset-pipeline/models/readGlb.ts). */
 export type Pieces = ReadonlyMap<string, Piece>;
 
-/** A corner: its place and its u, v in metres. */
-interface Corner { p: Vec3; uv: Vec2 }
+/** A corner: its place, its u, v in metres, and optional linear vertex colour. */
+interface Corner { p: Vec3; uv: Vec2; c?: Vec3 }
 interface Triangle {
   corners: [Corner, Corner, Corner];
   /** Triangles of one part that share a number are shaded as one rounded surface; without it, flat. */
@@ -465,16 +467,20 @@ function normalsOf(triangles: readonly Triangle[]): Vec3[][] {
 /** A mesh being filled: equal vertices are stored once. */
 class Filling {
   readonly mesh: PartMesh;
-  private readonly seen = new Rows(8);
+  private seen?: Rows;
   constructor(part: string, material: string, more: Pick<PartMesh, 'moving' | 'piece' | 'seen'>) {
     this.mesh = { part, material, ...more, positions: [], normals: [], uvs: [], indices: [] };
   }
-  add(p: Vec3, normal: Vec3, uv: Vec2) {
-    const known = this.seen.count, i = this.seen.number(p, normal, uv);
+  add(p: Vec3, normal: Vec3, uv: Vec2, color?: Vec3) {
+    const withColor = color !== undefined || this.mesh.colors !== undefined;
+    const seen = (this.seen ??= new Rows(withColor ? 11 : 8));
+    const c = withColor ? (color ?? [1, 1, 1] as Vec3) : undefined;
+    const known = seen.count, i = c ? seen.number(p, normal, uv, c) : seen.number(p, normal, uv);
     if (i === known) {
       this.mesh.positions.push(...p);
       this.mesh.normals.push(...normal);
       this.mesh.uvs.push(...uv);
+      if (c) (this.mesh.colors ??= []).push(...c);
     }
     this.mesh.indices.push(i);
   }
@@ -569,8 +575,8 @@ export function modelMeshes(model: Pick<Model, 'materials' | 'parts'> & Partial<
           const filling = fillingFor(id, material, { ...(move ? { moving: move } : {}), ...(wingPiece ? { piece: wingPiece } : {}), ...(t.inside ? { seen: 'outside' as const } : seen ? { seen } : {}) }), size = piece || part.shape === 'foliage' ? 1 : model.materials[material].texture?.size ?? 1;
           // A mirrored copy turns the triangles inside out: wound the other way round.
           for (const k of frame.mirrored ? [0, 2, 1] : [0, 1, 2]) {
-            const { p, uv } = t.corners[k];
-            filling.add(placePoint(frame, p), placePoint(turn, normals[i][k]), [uv[0] / size, uv[1] / size]);
+            const { p, uv, c } = t.corners[k];
+            filling.add(placePoint(frame, p), placePoint(turn, normals[i][k]), [uv[0] / size, uv[1] / size], c);
           }
         });
       }

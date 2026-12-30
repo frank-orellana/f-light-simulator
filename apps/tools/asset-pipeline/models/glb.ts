@@ -28,12 +28,17 @@ export function linearColour(hex: string): [number, number, number] {
 
 /** The parts' triangles in one material, as one. */
 function merged(meshes: readonly PartMesh[]): Omit<PartMesh, 'part' | 'material'> {
-  const out = { positions: [] as number[], normals: [] as number[], uvs: [] as number[], indices: [] as number[] };
+  const withColors = meshes.some((m) => m.colors);
+  const out = { positions: [] as number[], normals: [] as number[], uvs: [] as number[], ...(withColors ? { colors: [] as number[] } : {}), indices: [] as number[] };
   for (const m of meshes) {
     const from = out.positions.length / 3;
     for (const v of m.positions) out.positions.push(v);
     for (const v of m.normals) out.normals.push(v);
     for (const v of m.uvs) out.uvs.push(v);
+    if (withColors) {
+      if (m.colors) for (const v of m.colors) out.colors!.push(v);
+      else for (let i = 0; i < m.positions.length; i++) out.colors!.push(1);
+    }
     for (const i of m.indices) out.indices.push(i + from);
   }
   return out;
@@ -143,7 +148,7 @@ export function modelGlb(model: Model, detail: Detail, readTexture: ReadTexture,
         ...(name === cockpit ? { COLOR_0: addAccessor(Float32Array.from(inIt.flatMap((x) => {
           const colour = linearColour(model.materials[x.material].colour);
           return Array.from(x.positions, (_, i) => colour[i % 3]);
-        })), 'VEC3', VERTICES) } : {}),
+        })), 'VEC3', VERTICES) } : m.colors ? { COLOR_0: addAccessor(Float32Array.from(m.colors), 'VEC3', VERTICES) } : {}),
       },
       indices: addAccessor(positions.length / 3 > 65535 ? Uint32Array.from(indices) : Uint16Array.from(indices), 'SCALAR', INDICES),
       material,

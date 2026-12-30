@@ -4,8 +4,8 @@ import { add, cross, dot, normalize, scale, sub, type Vec3 } from '../math.ts';
 import type { Detail } from '../levels.ts';
 import type { FoliagePart, PictureCrop } from './model.ts';
 
-/** A card's corner: its place, the way it faces for the light, and its place in the picture, 0 to 1 from its top left. */
-export interface LeafCorner { p: Vec3; n: Vec3; uv: [number, number] }
+/** A card's corner: its place, the way it faces for the light, its place in the picture (0 to 1 from its top left), and its linear crown AO tint. */
+export interface LeafCorner { p: Vec3; n: Vec3; uv: [number, number]; c: Vec3 }
 /** Left to right along the bottom, then back along the top. */
 export type LeafQuad = [LeafCorner, LeafCorner, LeafCorner, LeafCorner];
 
@@ -82,9 +82,18 @@ export function leafQuads({ clumps, crops = [WHOLE], upright }: Pick<FoliagePart
   const count = detail === 'low' ? Math.min(LOW_BUNCHES, Math.ceil(all * LOW_SHARE)) : all, larger = LEVELS[detail].larger * Math.sqrt(all / count);
   const ends = (k: number) => [Math.min(...clumps.map((c) => c[k] - c[3])), Math.max(...clumps.map((c) => c[k] + c[3]))];
   const box = [0, 1, 2].map(ends), middle = box.map(([from, to]) => (from + to) / 2) as Vec3;
+  const half = box.map(([from, to]) => Math.max(1e-3, (to - from) / 2)) as Vec3;
   const drawn = count < all ? sparse(clumps, count, middle) : undefined;
   /** Out of the crown and a little up, so it is lit as one round mass and not card by card. */
   const outwards = (p: Vec3) => normalize(p.map((v, k) => (v - middle[k]) / (box[k][1] - box[k][0]) + (k === 1 ? UP : 0)) as Vec3);
+  /** Soft volumetric crown ambient occlusion: cooler and dimmer deep/low inside, warm-bright on the sunlit outer crest. */
+  const crownColor = (p: Vec3, cardIndex: number): Vec3 => {
+    const dx = (p[0] - middle[0]) / half[0], dy = (p[1] - middle[1]) / half[1], dz = (p[2] - middle[2]) / half[2];
+    const rad = Math.min(1.2, Math.hypot(dx, dy * 0.85, dz)), height = Math.max(0, Math.min(1, (dy + 1) * 0.5));
+    const jitter = (share(cardIndex, 0.3819660113) - 0.5) * 0.08;
+    const open = Math.max(0, Math.min(1, 0.48 * rad + 0.54 * height - 0.04 + jitter));
+    return [0.66 + 0.42 * open, 0.70 + 0.37 * open, 0.74 + 0.26 * open].map((v) => +v.toFixed(4)) as Vec3;
+  };
   return clumps.flatMap(([x, y, z, r], i) => {
     if (drawn && !drawn.has(i)) return [];
     // A larger one moves in by what it grew, not to stick out of the crown.
@@ -93,12 +102,12 @@ export function leafQuads({ clumps, crops = [WHOLE], upright }: Pick<FoliagePart
     return cardsOf(i, cards, upright).flatMap(({ out, across, up, off }, k) => {
       const [left, top, right, bottom] = crops[(i + k) % crops.length], long = Math.max(right - left, bottom - top);
       const wide = (r * larger * (right - left)) / long, high = (r * larger * (bottom - top)) / long;
-      const [mx, my, mz] = add(at, scale(off, r));
+      const [mx, my, mz] = add(at, scale(off, r)), cardIndex = i * 3 + k;
       /** s: -1 its left edge, 1 its right; t: -1 its bottom, 1 its top. */
       const corner = (s: number, t: number): LeafCorner => {
         const a = s * wide * (folded ? Math.cos(FOLD) : 1), b = t * high, back = folded ? (0.5 - Math.abs(s)) * wide * Math.sin(FOLD) : 0; // as far before the flat card as behind it
         const p: Vec3 = [mx + across[0] * a + up[0] * b + out[0] * back, my + across[1] * a + up[1] * b + out[1] * back, mz + across[2] * a + up[2] * b + out[2] * back];
-        return { p, n: outwards(p), uv: [left + ((s + 1) / 2) * (right - left), top + ((1 - t) / 2) * (bottom - top)] };
+        return { p, n: outwards(p), uv: [left + ((s + 1) / 2) * (right - left), top + ((1 - t) / 2) * (bottom - top)], c: crownColor(p, cardIndex) };
       };
       const quad = (s0: number, s1: number): LeafQuad => [corner(s0, -1), corner(s1, -1), corner(s1, 1), corner(s0, 1)];
       return folded ? [quad(-1, 0), quad(0, 1)] : [quad(-1, 1)];

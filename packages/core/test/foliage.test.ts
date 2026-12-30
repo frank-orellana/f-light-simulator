@@ -90,6 +90,18 @@ test('foliage: measured by its bunches; one resized whole is larger, one pulled 
   assert.deepEqual(after([2, 1, 1]), [4, 5, 0, 1]);
 });
 
+test('foliage: volumetric crown AO colours are finite and brighten toward the top outer crest', () => {
+  const corners = leafQuads({ clumps }, 'high').flat();
+  for (const { c } of corners) {
+    assert.equal(c.length, 3);
+    for (const v of c) assert.ok(Number.isFinite(v) && v >= 0.6 && v <= 1.15, `AO value out of range: ${v}`);
+  }
+  const lum = (c: Vec3) => c[0] + c[1] + c[2];
+  const top = corners.reduce((best, cur) => (cur.p[1] > best.p[1] ? cur : best));
+  const lowInner = corners.reduce((best, cur) => (cur.p[1] - Math.hypot(cur.p[0], cur.p[2]) < best.p[1] - Math.hypot(best.p[0], best.p[2]) ? cur : best));
+  assert.ok(lum(top.c) > lum(lowInner.c), `expected top crest (${top.c}) brighter than lower inner (${lowInner.c})`);
+});
+
 test('foliage: bunches without a reach, and pieces outside the picture or empty, are refused', () => {
   for (const bad of [{ clumps: [] }, { clumps: [[0, 1, 0]] }, { clumps: [[0, 1, 0, 0]] }, { crops: [[0, 0, 1, 1.2]] }, { crops: [[0.5, 0, 0.5, 1]] }]) assert.throws(() => tree(bad), ModelError, JSON.stringify(bad));
 });
