@@ -17,8 +17,8 @@ export interface FarVersion { error: number; start: number; count: number }
 
 /** Chunks a side in one mesh: what is near a camera is drawn exact, block by block, so large ones draw exact ground from far away. */
 const BLOCK = 2;
-/** How far off the coarser versions may be, m, the coarsest first. */
-export const FAR_BY = [4, 2, 1];
+/** How far off the coarser versions may be, m, the coarsest first. Few: each is worked out for every block, beside the game. */
+export const FAR_BY = [6, 3, 1];
 /**
  * How far skirts hang below the edge, m, at least: twice, four times... as far where the neighbour may
  * be lower than that, as on a cliff: its grid may be another one, and a coarser version is off by more there.

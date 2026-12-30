@@ -9,7 +9,7 @@ import type { Hooks } from './batch';
 import type { BuildQueue } from './buildQueue';
 
 /** A version is drawn only where it is off by less than this many pixels of the screen, at the camera's zoom. */
-const FAR_PIXELS = 0.8;
+const FAR_PIXELS = 1.5;
 
 /** The corners and triangles of a mesh, from its place; uvs and colors as the mesh has them or not. Only to read (ArrayLike): a mesh may have them already. */
 export type GroundPart = Readonly<Record<'positions' | 'normals' | 'indices', ArrayLike<number>> & Partial<Record<'uvs' | 'colors', ArrayLike<number>>>>;
