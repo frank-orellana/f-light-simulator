@@ -27,9 +27,10 @@ export type Hands = (now: Moment) => Partial<Controls>;
 
 export const lessonAircraft = (id: string) => tutorialAircraft(findTutorial(id)!);
 
-/** Flies the lesson until it is complete, or for `limit` s, or to the end of the step `until`. */
-export function flyLesson(id: string, aircraft: string, assist: AssistLevel, hands: Hands, { limit = 400, until = '', raises = true } = {}) {
-  const lesson = findLesson(id)!, { flight } = lessonAircraft(id).find((a) => a.id === aircraft)!;
+/** Flies the lesson, or from a restart of the step `from`, until it is complete, or for `limit` s, or to the end of the step `until`. */
+export function flyLesson(id: string, aircraft: string, assist: AssistLevel, hands: Hands, { limit = 400, until = '', from = '', raises = true } = {}) {
+  const whole = findLesson(id)!, lesson = from ? { ...whole, steps: whole.steps.slice(whole.steps.findIndex((s) => s.id === from)) } : whole;
+  const { flight } = lessonAircraft(id).find((a) => a.id === aircraft)!;
   const model = createFlightModel(flight!), session = new FlightSession(TOWN_AIRFIELD, model);
   session.assist = assist;
   const ground = (x: number, z: number) => session.sim.world.heightAt(x, z);
@@ -42,6 +43,7 @@ export function flyLesson(id: string, aircraft: string, assist: AssistLevel, han
   });
   const spawn = runner.start();
   session.resetTo(spawn.at, spawn.heading, spawn.options);
+  if (from) runner.restartStep();
   for (let t = 0; t < limit && runner.snapshot().phase !== 'lesson_complete'; t += FRAME) {
     const snap = runner.snapshot(), s = model.state;
     if (until && snap.stepId === until && snap.phase === 'step_complete') break;
