@@ -265,7 +265,7 @@ top with a dither, a little grainy, in the old trees too. A near model has as ma
 
 ## In the model library
 
-Twelve trees are also models, in the model editor's category "Forest trees" (beside the spruce, made by
+Thirteen trees are also models, in the model editor's category "Forest trees" (beside the spruce, made by
 hand there), to place one by one on a map. The game's forests are drawn from six of them
 (`tree-sets/game-models.json`, "Tree sets"). They are edited in the editor or their files. **Don't run `forest-trees`**
 (`models/forestTrees.ts`) for them: it made their first version, of outside pieces, and would write that
@@ -276,6 +276,7 @@ over them.
 | `blackOak`, `cambridgeOak`, `whitePine`, `tallWhitePine` | Blender's, in `../data/trees/review` (O1, O2, P1, P3), only on Frank's PC |
 | `mapleTree`, `birchTree`, `spreadingOak`, `cedarTree`, `forestBush` | The forests' own five kinds (`../data/trees/old-trees`) |
 | `tallMaple`, `birchClump`, `lombardyPoplar` | Broadleaf variants and species made in text (`oakBark.jpg`, `leafClumps.png`) |
+| `weepingWillow` | Stylized landmark tree made in text (`oakBark.jpg`, `willowCurtains.png`, `drape: true`); **not for a tree set** |
 
 - All are made of our own shapes: `tube`s for the wood and one `foliage` for the leaves (MODELS.md), so their
   bunches, trunk and branches can be edited. Low has its own few straight limbs (the group
@@ -291,10 +292,24 @@ over them.
   | `spreadingOak` | 207 | 470 | 758 | 1094 |
   | `cedarTree` | 249 | 609 | 838 | 1282 |
   | `forestBush` | 175 | 375 | 522 | 834 |
+  | `weepingWillow` (landmark) | 429 | 1796 | 3427 | 5083 |
   | `blackOak` | 279 | 708 | 1092 | 1596 |
   | `cambridgeOak` | 275 | 692 | 1093 | 1585 |
   | `whitePine` | 258 | 552 | 812 | 1292 |
   | `tallWhitePine` | 259 | 560 | 818 | 1298 |
+
+- **Fantasy and landmark trees have separate, much higher limits than mass forest trees** (they are placed one
+  by one on fantasy, park, or hero maps, **not** used in a tree set; `weepingWillow` is a landmark tree and is
+  **not for a tree set**):
+
+  | Tier | Low | Medium | High | Ultra | Materials / Atlas | Side raw card layers |
+  |---|---|---|---|---|---|---|
+  | **Mass forest trees** (hundreds–thousands; tree sets) | `<= 250` | `~375–610` | `~520–1,300` | `<= 1,500` (tree-set hard cap `4,500`) | `<= 2`, `<= 1` shared `512 × 512` leaf atlas | `<= 9` (`<= 14` tree-set cap) |
+  | **Fantasy & landmark trees** (single-placement; **not for a tree set**) | **`<= 500`** | **`1,500–3,000`** | **`3,000–6,000`** | **`5,000–10,000`** | `<= 2–3`, `512 × 512` PNG8 atlases `<= 200 KB` | `<= 12` (tight crops, `>= 45–55%` opaque fill) |
+
+  `low <= 500` keeps distant instances light and satisfies the shared `model.test.ts` placing cap. For context,
+  industry real-time WebGL/VR hero trees typically sit around `5k–12k` triangles (and AAA PC/console SpeedTree
+  hero trees at `25k–45k` LOD0).
 - Simple solid shapes, not drawn, are what can be hit: `hitTrunk` and `hitCrown` (the bush only its crown, the Cambridge
   oak also its two leaders).
 - The Blender trees have `upright` leaf cards. The conifers share one picture (`coniferNeedles.png`), the two Blender oaks

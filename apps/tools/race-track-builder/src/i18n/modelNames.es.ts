@@ -54,6 +54,7 @@ export const es: Readonly<Record<string, string>> = {
   tallWhitePine: 'Pino blanco alto',
   mapleTree: 'Arce',
   tallMaple: 'Arce alto',
+  weepingWillow: 'Sauce llorón',
   birchTree: 'Abedul',
   birchClump: 'Grupo de abedules',
   lombardyPoplar: 'Álamo lombardo',
