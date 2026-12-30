@@ -201,7 +201,7 @@ test('one controller model retains platform, transport and unknown-layout varian
 test('tabs can change separate graphics settings', () => {
   const base = defaultProfile();
   const mine = { ...base, graphics: { ...base.graphics, autoPreset: !base.graphics.autoPreset } };
-  const stored = { ...base, graphics: { ...base.graphics, antialias: !base.graphics.antialias } };
+  const stored = { ...base, graphics: { ...base.graphics, antialias: 'off' as const } };
   assert.deepEqual(mergeForSave(mine, stored, base).graphics, {
     ...mine.graphics, antialias: stored.graphics.antialias,
   });
@@ -240,7 +240,7 @@ test('a tab saving keeps its own deletes, graphics, layouts and opt-in against o
   const stored: Profile = { ...base, updatedAt: 200, soundVolume: 0.2 };
   const mine: Profile = {
     ...base, updatedAt: 300, controllers: {}, telemetry: true, showWelcome: !base.showWelcome,
-    graphics: { ...base.graphics, antialias: !base.graphics.antialias },
+    graphics: { ...base.graphics, antialias: 'off' },
     layoutsByForm: { ...base.layoutsByForm, phone: { mine: true } as never },
   };
   const saved = mergeForSave(mine, stored, base);
@@ -256,7 +256,7 @@ test('a tab saving takes the other tab\'s layouts and graphics when it changed n
   const base: Profile = { ...defaultProfile(), updatedAt: 100 };
   const stored: Profile = {
     ...base, updatedAt: 200, layoutsByForm: { ...base.layoutsByForm, phone: { theirs: true } as never },
-    graphics: { ...base.graphics, antialias: !base.graphics.antialias },
+    graphics: { ...base.graphics, antialias: 'off' },
   };
   const mine: Profile = { ...base, updatedAt: 300, stickMode: 3 };
   const saved = mergeForSave(mine, stored, base);

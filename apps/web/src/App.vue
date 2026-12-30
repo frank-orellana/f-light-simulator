@@ -125,7 +125,7 @@ const session = new FlightSession(findMap(undefined), createFlightModel(findAirc
 });
 
 const canvas = ref<HTMLCanvasElement>();
-const canvasKey = ref(0); // a new canvas for a new renderer: WebGL fixes antialias per canvas
+const canvasKey = ref(0); // a new canvas for a new renderer: WebGL fixes MSAA per canvas
 const view = ref<View>('ground');
 /** Fast forward: the flight runs this many times faster (button, key or controller). */
 const SPEEDS = [1, 2, 4];
@@ -1211,10 +1211,10 @@ let mapLoaded = false; // the scenery waits for the first map's terrain: built w
 let look: AirplaneLook | undefined; // what the renderer shows, kept across restarts
 
 let graphicsBack: Promise<void> | undefined; // while the GPU is away (drawAgain)
-let drawnAntialias = true; // as the renderer was started: WebGL fixes it
+let drawnMsaa = true; // as the renderer was started: WebGL fixes it
 
 function startRendering(): Renderer | undefined {
-  drawnAntialias = (previewSlug.value ? previewGraphics.value : profile.value.graphics).antialias;
+  drawnMsaa = (previewSlug.value ? previewGraphics.value : profile.value.graphics).antialias === 'msaa';
   try {
     renderer = startRenderer(
       canvas.value!, frame, shownView, () => session.status.area, graphicsFailure,
@@ -1290,8 +1290,8 @@ async function applyGraphics(graphics: GraphicsSettings) {
   resetSettling(SETTLE_SECONDS);
   profile.value.graphics = graphics;
   save();
-  // Not in VR, where a new renderer would end the headset's picture: antialiasing stays as it was.
-  if (!renderer || inVr.value || graphics.antialias === drawnAntialias) return;
+  // Not in VR, where a new renderer would end the headset's picture: MSAA stays as it was.
+  if (!renderer || inVr.value || (graphics.antialias === 'msaa') === drawnMsaa) return;
   renderer.stop();
   renderer = undefined; // asked again before the new one is up: that one takes the latest settings
   canvasKey.value++;

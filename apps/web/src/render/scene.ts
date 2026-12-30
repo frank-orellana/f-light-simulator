@@ -64,6 +64,7 @@ import { mergeStillParts } from './stillParts';
 import { createGhost } from './ghost';
 import { createGoggles } from './goggles';
 import { createAmbientOcclusion } from './ambientOcclusion';
+import { createFxaa } from './fxaa';
 import { compileBeside } from './shaderFences';
 import { buildHeli, type HeliModel } from './heli';
 import { buildLowModel, type LowModel } from './lowModel';
@@ -246,7 +247,7 @@ class FlightEngine extends Engine {
 /**
  * Draws one aircraft. onFrame advances the simulation and returns what to draw.
  * onError runs when a shader fails to compile, e.g. a stale cached copy served HTML.
- * Graphics settings are read every frame, except antialias: changing it needs a new
+ * Graphics settings are read every frame, except MSAA: changing it needs a new
  * canvas, so the caller restarts the renderer. getArea: the active flying area, where the haze wall stands. getRadioScreen: where to draw the radio
  * with the onboard video, or null when it is not on the page.
  */
@@ -284,7 +285,7 @@ export function startRenderer(
   // Built again (antialiasing changed), the old one's context is given back, as a page may keep only so many.
   // A lost context: what only the GPU had (the ground's shared buffers, photos) Babylon cannot make again, so all is built
   // anew (onLost), and it need not keep copies of the textures for that. Babylon asks for the strong GPU only when it handles the loss itself: asked for here.
-  const engine = new FlightEngine(canvas, getGraphics().antialias, {
+  const engine = new FlightEngine(canvas, getGraphics().antialias === 'msaa', {
     useLargeWorldRendering: true, alpha: false, loseContextOnDispose: true, doNotHandleContextLost: !!onLost, powerPreference: 'high-performance',
   });
   compileBeside(engine);
@@ -584,7 +585,7 @@ export function startRenderer(
   const sockWind = () => airfieldAids?.windsockAt && windAt?.(airfieldAids.windsockAt);
   const main = createCameraRig(scene, plane, () => current, 'camera', (x, z) => raceGround(x, z), (x, y, z) => solidAt(x, y, z));
   const goggles = createGoggles(scene, main.camera);
-  const occlusion = createAmbientOcclusion(scene);
+  const occlusion = createAmbientOcclusion(scene), fxaa = createFxaa(scene);
   // Immersive VR: the headset's camera rides on a seat placed for the view (cameras.ts).
   let vr: WebXRCamera | null = null;
   let vrSession: WebXRSessionManager | null = null;
@@ -920,7 +921,9 @@ export function startRenderer(
     const gogglesView = vr || freeCamActive ? 'off' : graphics.goggles;
     radio.update(vr || gogglesView !== 'off' ? null : getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
     goggles.update(gogglesView);
-    occlusion.update(graphics.scenery === 'ultra' && !vr && graphics.goggles === 'off' ? (freeCamActive && freeCam) || main.camera : undefined);
+    const wholePicture = !vr && graphics.goggles === 'off' ? (freeCamActive && freeCam) || main.camera : undefined;
+    fxaa.update(graphics.antialias === 'fxaa' ? wholePicture : undefined);
+    occlusion.update(graphics.scenery === 'ultra' ? wholePicture : undefined);
     scene.render();
     warm ||= scene.isReady();
     cost.cpu = performance.now() - now;

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultProfile, migrateProfile } from '../src/profile.ts';
 import {
-  defaultGraphics, defaultOsd, emptyOsdLayout, frameRateVerdict, heldAt30, lowerPreset, normalizeGraphics, normalizeOsd, osdItemFor, osdLayoutOf, osdOpacity, osdScale, presetOf, showFrameRateByDefault, withPreset, FOV_RANGE, OSD_SCALE, PRESETS,
+  defaultGraphics, defaultOsd, emptyOsdLayout, frameRateVerdict, heldAt30, lowerPreset, normalizeGraphics, normalizeOsd, osdItemFor, osdLayoutOf, osdOpacity, osdScale, presetOf, showFrameRateByDefault, withPreset, FOV_RANGE, OSD_SCALE, GRAPHICS_PRESETS, PRESETS,
 } from '../src/settings.ts';
 
 test('profiles saved before graphics and OSD settings get the defaults', () => {
@@ -14,7 +14,7 @@ test('profiles saved before graphics and OSD settings get the defaults', () => {
 
 test('valid settings are kept', () => {
   const graphics = {
-    renderScale: 0.5, antialias: false, fpsLimit: 30, fov: { ground: 0, cockpit: -5, onboard: 5, chase: 10 },
+    renderScale: 0.5, antialias: 'fxaa', fpsLimit: 30, fov: { ground: 0, cockpit: -5, onboard: 5, chase: 10 },
     radioVideo: 'high', scenery: 'low', shadows: 'all', steadyTrees: 'always', season: 'autumn', goggles: 'stereo', autoPreset: false,
   };
   const osd = {
@@ -70,10 +70,10 @@ test('graphics presets are read from the values, and only an automatic one is lo
   const g = defaultGraphics();
   assert.equal(presetOf(g), 'medium');
   assert.equal(g.autoPreset, true);
-  assert.equal(presetOf({ ...g, antialias: false, radioVideo: 'low', scenery: 'low', shadows: 'off' }), 'low');
+  assert.equal(presetOf({ ...g, antialias: 'off', radioVideo: 'low', scenery: 'low', shadows: 'off' }), 'low');
   assert.equal(presetOf({ ...g, season: 'autumn' }), 'medium'); // taste, not speed
   assert.equal(presetOf({ ...g, goggles: 'duplicate' }), 'medium'); // the player's hardware
-  assert.equal(presetOf({ ...g, antialias: false }), 'custom');
+  assert.equal(presetOf({ ...g, antialias: 'off' }), 'custom');
   assert.equal(presetOf({ ...g, renderScale: 0.5 }), 'custom');
   assert.equal(lowerPreset(withPreset(g, 'high', true)), 'medium');
   assert.equal(lowerPreset(withPreset(g, 'low', true)), null);
@@ -102,6 +102,12 @@ test('settings saved before scenery and shadows existed keep their preset', () =
   // Saved with scenery but before shadows: the preset still holds.
   const { shadows: ____, ...low } = { ...defaultGraphics(), ...PRESETS.low, autoPreset: false };
   assert.equal(presetOf(migrateProfile({ ...defaultProfile(), graphics: low }).graphics), 'low');
+  // Saved when antialiasing was only on or off: likewise, and off stays off.
+  for (const phone of [false, true]) for (const preset of GRAPHICS_PRESETS) {
+    const now = withPreset(defaultGraphics(), preset, true, phone);
+    assert.equal(presetOf(normalizeGraphics({ ...now, antialias: preset !== 'low' })), preset);
+    assert.equal(normalizeGraphics({ ...now, antialias: false }).antialias, 'off');
+  }
   // Custom settings get the default shadows.
   assert.equal(normalizeGraphics({ renderScale: 0.5 }).shadows, defaultGraphics().shadows);
 });

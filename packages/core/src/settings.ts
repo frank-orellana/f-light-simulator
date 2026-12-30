@@ -40,10 +40,17 @@ export const SHADOW_DETAILS: ShadowDetail[] = ['off', 'aircraft', 'all'];
 
 /**
  * Where distant trees are kept from flickering as the view turns, at some cost in fps; see
- * render/softEdges.ts. On a flat screen only with anti-aliasing on.
+ * render/softEdges.ts. On a flat screen only with MSAA.
  */
 export type SteadyTrees = 'off' | 'vr' | 'always';
 export const STEADY_TREES: SteadyTrees[] = ['off', 'vr', 'always'];
+
+/**
+ * How jagged edges are smoothed: in the finished picture (fxaa, render/fxaa.ts), cheap where there are many trees on
+ * most devices, or by drawing them with 4 samples a pixel (msaa), sharper on thin lines. Not fxaa in VR or goggles.
+ */
+export type Antialias = 'off' | 'fxaa' | 'msaa';
+export const ANTIALIASES: Antialias[] = ['off', 'fxaa', 'msaa'];
 
 /** The trees' colours. */
 export type Season = 'summer' | 'autumn';
@@ -59,7 +66,7 @@ export const GOGGLES_VIEWS: GogglesView[] = ['off', 'duplicate', 'stereo'];
 
 export interface GraphicsSettings {
   renderScale: RenderScale;
-  antialias: boolean;
+  antialias: Antialias;
   fpsLimit: FpsLimit;
   /** Degrees added to each view's own field of view. */
   fov: Record<FovView, number>;
@@ -88,10 +95,10 @@ export const GRAPHICS_PRESETS = ['low', 'medium', 'high', 'ultra'] as const;
 export type GraphicsPreset = typeof GRAPHICS_PRESETS[number];
 type PresetValues = Pick<GraphicsSettings, 'renderScale' | 'antialias' | 'radioVideo' | 'scenery' | 'shadows'>;
 export const PRESETS: Record<GraphicsPreset, PresetValues> = {
-  low: { renderScale: 'auto', antialias: false, radioVideo: 'low', scenery: 'low', shadows: 'off' },
-  medium: { renderScale: 'auto', antialias: true, radioVideo: 'medium', scenery: 'medium', shadows: 'aircraft' },
-  high: { renderScale: 1, antialias: true, radioVideo: 'high', scenery: 'high', shadows: 'all' },
-  ultra: { renderScale: 1.5, antialias: true, radioVideo: 'high', scenery: 'ultra', shadows: 'all' },
+  low: { renderScale: 'auto', antialias: 'off', radioVideo: 'low', scenery: 'low', shadows: 'off' },
+  medium: { renderScale: 'auto', antialias: 'msaa', radioVideo: 'medium', scenery: 'medium', shadows: 'aircraft' },
+  high: { renderScale: 1, antialias: 'msaa', radioVideo: 'high', scenery: 'high', shadows: 'all' },
+  ultra: { renderScale: 1.5, antialias: 'msaa', radioVideo: 'high', scenery: 'ultra', shadows: 'all' },
 };
 
 /**
@@ -255,11 +262,12 @@ export function normalizeGraphics(saved: unknown): GraphicsSettings {
   const d = defaultGraphics();
   const fov = obj(s.fov);
   const renderScale = oneOf(s.renderScale, RENDER_SCALES, d.renderScale);
-  const antialias = bool(s.antialias, d.antialias);
   const radioVideo = oneOf(s.radioVideo, VIDEO_QUALITIES, d.radioVideo);
   // Saved before scenery was a setting: the one of the preset the rest matches, so it stays that preset.
-  const matching = GRAPHICS_PRESETS.find((p) => PRESETS[p].renderScale === renderScale
-    && PRESETS[p].antialias === antialias && PRESETS[p].radioVideo === radioVideo);
+  const matching = GRAPHICS_PRESETS.find((p) => [PRESETS[p], onPhone(p)].some((v) => v.renderScale === renderScale && v.radioVideo === radioVideo)
+    && (s.scenery === undefined || PRESETS[p].scenery === s.scenery));
+  // Likewise when it was only on (true) or off (false): on is the preset's own way.
+  const antialias = s.antialias === false ? 'off' : oneOf(s.antialias, ANTIALIASES, matching ? PRESETS[matching].antialias : d.antialias);
   const scenery = oneOf(s.scenery, SCENERY_DETAILS, matching ? PRESETS[matching].scenery : d.scenery);
   // Likewise before shadows were.
   const kept = matching && PRESETS[matching].scenery === scenery;
