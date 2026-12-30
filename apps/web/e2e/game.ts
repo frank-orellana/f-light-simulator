@@ -11,13 +11,16 @@ export const root = fileURLToPath(new URL('..', import.meta.url));
 export const perf = join(root, '.perf');
 const LOAD_MS = 120_000;
 
+/** What Chromium draws with on Windows: Direct3D as players' Chrome does there, or OpenGL, whose shaders it checks as on phones. */
+export type Backend = 'd3d11' | 'gl';
+
 /**
  * Chromium's options to draw with this computer's GPU, or with its processor (software): without any, it draws the
  * game with the processor, on 9 of 16 cores.
  */
-export const drawWith = (software: boolean) => (software ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info'] : ['--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])]);
+export const drawWith = (software: boolean, backend: Backend = 'd3d11') => (software ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info'] : ['--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info', ...(process.platform === 'win32' ? [`--use-angle=${backend}`] : [])]);
 
-export const launch = (software = false) => chromium.launch({ args: drawWith(software) });
+export const launch = (software = false, backend?: Backend) => chromium.launch({ args: drawWith(software, backend) });
 
 /**
  * Fills a USB phone's screen with a page of as many pixels as `view`, in the screen's own shape:
