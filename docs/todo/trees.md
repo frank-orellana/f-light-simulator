@@ -33,6 +33,9 @@ too, may change or be gone tomorrow. All other tree work is stopped ([DECISIONS.
         become impostors at 200, 300, 400 and 1,200 m (PERFORMANCE.md, "Impostors sooner on Medium"). Ultra was not tried.
         What the woods cost on the Satellite was MSAA, with any trees (26 frames a second with it, 60 without; PERFORMANCE.md, "Antialiasing over the woods"):
         Medium and High have FXAA on computers since then, at 60 there. It does not help the kPad or the S21. Not known: whether other Intel graphics pay as much.
+      - **Dotted trees**: every tree in the last 15 % of a level's reach (255-300 m on Medium, 340-400 on High) is half dots, also with the camera
+        still. To try: `?tree_dissolve=8`, each tree by itself within 8 m (`render/distanceFade.ts`). In stills few dots are left, on 1 % of the picture
+        from high on Medium. Frank to judge it moving, whether trees seem to pop; if good, make it the only way, without the option.
       - **Views**: 6 sides and the crown from above at 256 px, then 8 x 8 views at 96 px. Fewer or smaller were not tried.
       - **What draws them**: Babylon in Chromium, about 25 s a set, no Blender.
       - **Autumn** is a tint over the same grey picture.

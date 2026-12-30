@@ -151,6 +151,7 @@ pnpm tree-set <set>                              writes ../data/trees/<set>, and
 ?tree_shape=off                                  the nearest trees in view are models, not those in the shape of "Where the models go"
 ?tree_fill=75                                    one number of that shape, for every view; the table there has them all
 ?tree_cover=off                                  trees the cockpit hides take their share of the models too
+?tree_dissolve=8                                 a tree goes from one level of detail to the next as a whole, within these m, each at its own distance
 ?rings=1                                         a circle on the ground every 100 m from the camera, to judge distances
 pnpm shot --at=-450,-120 --away 45 --up 8 --sun behind --tree-set <set>
 ```
