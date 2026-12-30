@@ -10,12 +10,18 @@ import { sendPerf } from './sendPerf';
 import type { Answer, Beat, StationJob } from './stationMessages';
 
 const EVERY_MS = 4000;
+/** After a few crashes of its GPU process Chromium gives no WebGL to any page until it is started again. */
+function hasGraphics() {
+  const gl = document.createElement('canvas').getContext('webgl2');
+  gl?.getExtension('WEBGL_lose_context')?.loseContext(); // given back at once, not when memory is tidied
+  return !!gl;
+}
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function startStation() {
   setLanguage(null);
   const page = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`; // http: no randomUUID
-  let name = '', awake: ReturnType<typeof keepAwake> | undefined, last = '', answers = true, running = false;
+  let name = '', awake: ReturnType<typeof keepAwake> | undefined, last = '', answers = true, running = false, graphics = hasGraphics();
 
   document.body.style.cssText = 'margin:0;background:#10161d;color:#fff;font:18px/1.5 sans-serif';
   const card = element('div', 'position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;gap:16px;justify-content:center;max-width:32em;margin:auto;padding:24px');
@@ -36,7 +42,7 @@ export function startStation() {
     // Dim while it waits, for hours maybe.
     card.style.opacity = full ? '0.5' : '1';
     document.documentElement.style.cursor = full ? 'none' : '';
-    says.textContent = [!answers ? t.bench.station.noAnswer : full ? t.bench.station.waiting : '', last && t.bench.station.last(last)].filter(Boolean).join(' ');
+    says.textContent = [!answers ? t.bench.station.noAnswer : !graphics ? t.bench.station.noGraphics : full ? t.bench.station.waiting : '', last && t.bench.station.last(last)].filter(Boolean).join(' ');
     which.textContent = `${name} ${__APP_VERSION__}`;
   }
   button.addEventListener('click', () => {
@@ -52,7 +58,7 @@ export function startStation() {
   });
 
   async function beat(more: Partial<Beat> = {}): Promise<Answer | undefined> {
-    const said: Beat = { page, name, browser: browserSummary(), ready: whole() && !document.hidden, ...more };
+    const said: Beat = { page, name, browser: browserSummary(), ready: graphics && whole() && !document.hidden, noGraphics: !graphics || undefined, ...more };
     const answer = await fetch('/station/beat', { method: 'POST', body: JSON.stringify(said) })
       .then((res) => res.ok ? res.json() as Promise<Answer> : undefined, () => undefined);
     answers = !!answer;
@@ -96,6 +102,7 @@ export function startStation() {
 
   async function wait() {
     for (;; await sleep(EVERY_MS)) {
+      if (!graphics) graphics = hasGraphics();
       if (!name) name = await deviceName().catch(() => '');
       const answer = name ? await beat() : undefined;
       if (!name) answers = false;
@@ -106,6 +113,7 @@ export function startStation() {
         show();
         await run(answer.job).catch(reportAsyncError);
         running = false;
+        graphics = hasGraphics();
       }
       show();
     }

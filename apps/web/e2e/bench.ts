@@ -343,7 +343,7 @@ try {
     if (args.map && !await fetch(`http://127.0.0.1:${process.env.GEODATA_PORT ?? 8790}/places/index.json`).then((res) => res.ok, () => false)) {
       throw new Error('The scenery\'s server does not answer, so the city would be missing: pnpm --filter geodata dev');
     }
-    for (const { name, browser, ready, busy } of pages) console.log(`At the station: ${name}, ${browser}${busy ? ', measuring' : ready ? ', waiting' : ', not in full screen'}`);
+    for (const { name, browser, ready, noGraphics, busy } of pages) console.log(`At the station: ${name}, ${browser}${noGraphics ? ', graphics off: restart that browser' : busy ? ', measuring' : ready ? ', waiting' : ', not in full screen'}`);
   }
   const refBuild = args.against ? buildRef(args.against) : undefined;
   const version = currentVersion(); // as the build stamps it

@@ -56,6 +56,7 @@ export const settings: typeof enSettings = {
       start: 'Esperar en pantalla completa',
       waiting: 'Esperando algo que medir. Pulsa Esc para detener.',
       noAnswer: 'La otra computadora no responde. Esta página lo sigue intentando.',
+      noGraphics: 'Este navegador no da gráficos (WebGL), como ocurre tras varios fallos. Cierra todas sus ventanas y ábrelo de nuevo.',
       last: (time) => `La última prueba terminó a las ${time}.`,
     },
   },

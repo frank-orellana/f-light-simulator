@@ -56,6 +56,7 @@ export const settings = {
       start: 'Wait in full screen',
       waiting: 'Waiting for something to measure. Press Esc to stop.',
       noAnswer: 'The other computer does not answer. This page keeps trying.',
+      noGraphics: 'This browser gives no graphics (WebGL), as after several crashes. Close all its windows and open it again.',
       last: (time: string) => `Last one finished at ${time}.`,
     },
   },

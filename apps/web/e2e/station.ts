@@ -16,7 +16,7 @@ const AGAIN_MS = 15_000;
 /** port: of the build's own server, on this computer. */
 export type Job = StationJob & { port: number };
 export interface JobState { state: 'waiting' | 'running' | 'done'; page?: string; text?: string; failed?: string[] }
-export type WaitingPage = Pick<Beat, 'name' | 'browser' | 'ready'> & { busy: boolean };
+export type WaitingPage = Pick<Beat, 'name' | 'browser' | 'ready' | 'noGraphics'> & { busy: boolean };
 
 type Kept = Job & JobState & { asked: number; lost: number };
 
@@ -78,7 +78,7 @@ export function createStation(version: string, now = Date.now, log: (line: strin
   }
   const waiting = (): WaitingPage[] => {
     tidy();
-    return [...pages.values()].map(({ name, browser, ready, page }) => ({ name, browser, ready, busy: [...jobs.values()].some((job) => job.state === 'running' && job.page === page) }));
+    return [...pages.values()].map(({ name, browser, ready, noGraphics, page }) => ({ name, browser, ready, noGraphics, busy: [...jobs.values()].some((job) => job.state === 'running' && job.page === page) }));
   };
 
   /** Its requests; next() for the station's own page and files. */

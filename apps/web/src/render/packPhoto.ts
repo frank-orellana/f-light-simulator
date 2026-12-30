@@ -189,15 +189,28 @@ function timed(gl: WebGL2RenderingContext, packer: Packer, blocks: number): (() 
 }
 
 /**
+ * How many sizes the packed photo has: down to 8 px of its shorter side for sides that are powers of two, so not the
+ * last ones of a single block. Mesa 25.2.8's driver for Intel's 8th generation of graphics (HD 5500) crashes, and the context
+ * is lost, when a buffer is uploaded into a size that does not begin at a multiple of 4 blocks in the texture's
+ * memory; each begins where larger ones end, so all before it must be multiples of 16 px. No view shows a whole photo that small.
+ * 0: the sizes would end while still large, and the photo stays as it is.
+ */
+export function packedLevels(width: number, height: number): number {
+  let levels = 1;
+  while ((width | height) % (8 << levels) === 0) levels++;
+  return Math.max(width, height) >> (levels - 1) > 64 ? 0 : levels;
+}
+
+/**
  * Packs an opaque RGBA8 texture and its smaller copies, a piece at each next(); true from one that did.
  * Returns the packed one, or undefined where this device cannot. Leaves GL's state changed.
  */
 export function* packing(gl: WebGL2RenderingContext, photo: WebGLTexture, width: number, height: number): Generator<boolean, WebGLTexture | undefined> {
-  if (width % 4 || height % 4 || !packerOf(gl)) return undefined;
+  const levels = packedLevels(width, height);
+  if (width % 4 || height % 4 || !levels || !packerOf(gl)) return undefined;
   let packer: Packer | null;
   while ((packer = packerOf(gl)) && !compiled(gl, packer)) yield false;
   if (!packer) return undefined;
-  const levels = Math.floor(Math.log2(Math.max(width, height))) + 1;
   const packed = gl.createTexture(), blocks = gl.createTexture(), frame = gl.createFramebuffer(), buffer = gl.createBuffer(), corners = gl.createVertexArray();
   let whole = false;
   try {

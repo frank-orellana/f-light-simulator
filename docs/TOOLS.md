@@ -68,6 +68,8 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Make, change, look at or delete a 3D model as an agent | The `f-light-models` MCP tools, while the track builder runs (MODELS.md, "Working with an agent"); after changing them, `pnpm --filter race-track-builder agent-trial` |
 | Rebuild the props' models from their model files | `pnpm models --files` (no Blender; the model editor does it when it saves) |
 | Put our trees in the model library as outside pieces, over the ones there (don't: TREES.md) | `pnpm --filter asset-pipeline forest-trees [id ...]` (TREES.md, "In the model library") |
+| Clean a leaf picture (specks, border, colour under the clear pixels), or pack four into one, and print the `crops` | `pnpm --filter asset-pipeline leaf-atlas OUT.png IN.png` or `OUT.png A.png B.png C.png D.png` (MODELS.md, "Polishing a forest tree") |
+| Redraw the conifers' needle branches (`coniferNeedles.png`), and print the `crops` | `pnpm --filter asset-pipeline needle-atlas [OUT.png]`; then the `crops` into each conifer and rebuild it (MODELS.md, "Polishing a forest tree") |
 | Build a real place, terrain or world tiles | `pnpm --filter geodata build-place <ICAO>` and others (TERRAIN.md) |
 | Count the trees on streets and buildings, and what the places weigh | `pnpm --filter geodata measure-trees` (or `pnpm measure-trees`), `[slug ...] [--reach=km]` |
 | Try the online store for maps (key, bucket, address) | `pnpm --filter geodata check-store` (CONTENT_RELEASES.md, Maps for players) |

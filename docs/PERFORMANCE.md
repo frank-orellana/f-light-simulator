@@ -149,6 +149,9 @@ A laptop left with the station's page open needs nobody to start it, and no one 
 - Ctrl+C on a run stops it on the laptop too, within a minute. A page lost halfway (closed, crashed, no Wi-Fi;
   silent for a minute) gives its job back once. Lost again, the job fails, and the run and the station's output
   say the browser and the last scene heard of.
+- **"Graphics off":** after a few crashes of its GPU process, close together, Chromium gives no page WebGL any more, and
+  loading the page again does not help. The page says so and gets no jobs: close all of that browser's windows, open it
+  again and press the button. So stop at the first lost context, and leave minutes between two tries.
 - A Firefox crash report: open `about:crashes` there and press Submit. A submitted id starts with `bp-`; one
   without it was not sent.
 
@@ -306,7 +309,10 @@ Navigating between builds in a reused tab can leave a blank canvas: use a fresh 
 How to compare on a device:
 - **From the same temperature:** `--against` always runs the older build first, so the newer one gets a warmer phone. On the S21 Ultra that
   alone cost 6 of 88 fps (Logan, High, started at 29.5 C and at about 33). Before believing a small loss, run each build by itself once
-  `adb -s SERIAL shell dumpsys battery` says the same `temperature` (tenths of a degree).
+  `adb -s SERIAL shell dumpsys battery` says the same `temperature` (tenths of a degree),
+  or run the pair a second time the other way round (the newer build checked out, `--against` the older; then the older, `--against` the newer)
+  and average each build. 30 December 2026, S21 Ultra, High, `--app`, b15a929a and 03f8422a (haze and aircraft shadow fixes): whichever ran second was
+  slower in most scenes, by up to 7 % (chase once by 15 %); averaged, woods 39.0 and 38.9 fps, overview 47.5 and 47.5, flight 56.0 and 55.9: no cost.
 - **One thing left out at a time inside one run**, each between two whole frames that wait for the GPU, or
   shader versions swapped in shuffled turns within one loaded page: two builds page by page are too coarse
   (on the Blackview two sets of runs disagreed by 7 ms in the same scene). The kPad repeats to 0.3 ms.
@@ -425,10 +431,14 @@ Ultra and the Pavilion in Firefox: 5dd22866; the Pavilion in Edge and the Satell
 | Blackview, Low | 16.9 / 39.8 | 13.3 / 60.0 | 12.8 / 59.2 |
 | kPad, Low (1cedbabb) | 6.5 / 42.7-44.2 | 4.5 / 60 | |
 | Pavilion, Medium | 9.0 / 37.3 | 6.2 / 60 | |
-| Satellite, Medium | 15.0 / 13.8 | 10.0 / 31.9 | |
+| Satellite, Chromium, Low (7ccb0ef2) | 3.3 / 59.9 | 1.5 / 59.7 | 2.5 / 60 |
+| Satellite, Chromium, Medium (7ccb0ef2) | 6.9 / 15.9 | 3.8 / 34.5 | 4.9 / 37.9 |
+| Satellite, Chromium, High (7ccb0ef2) | 8.6 / 13.3 | 5.0 / 31.3 | 6.2 / 32.5 |
 | PC, CPU 4x slower, High | 14.8 / 54.8 | 12.3 / 58.7 | 14.2 / 54.8 |
 
 - The woods are the slow scene on nearly every device on Medium or High.
+- The Satellite's woods wait for the graphics card: 52 ms of pixels a frame on Medium, 64 on High. Its other scenes: 59-60 fps, but `sunBehind` 47 on Medium
+  and 46 on High, `overview` 46 on High (one run each).
 - Quest 3 browser window 1280×670 (cap 90), not VR, 2026-12-23 (099f4932): woods 89 / 90 / 76 / 52 on
   Low / Medium / High / Ultra, the RC view (`ground`) 90 / 90 / 90 / 38, the rest 90 (Ultra 41-90).
 - **Quest 3 in VR**, 72 Hz, both eyes in one pass: High at the runway 72 fps, script 5.6 ms, GPU 7.6 ms a frame;
@@ -681,6 +691,11 @@ None of the four has `KHR_parallel_shader_compile` or the timer: the shader stop
 frame, 48-67 ms on the S21, 16 on the kPad, under 8 on the Quest, among longer ones of the loading itself; their pieces stay at 256 px.
 `loaded` in the benchmark's results waits for the packing (Quest 16 -> 19 s, Pavilion 15 -> 21); the player does not.
 
+- **A packed photo ends at 8 px, and its sides are powers of two** (`packedLevels`; one whose copies would end above 64 px stays unpacked). Mesa
+  25.2.8's driver for Intel's 8th generation (the Satellite's HD 5500) crashes, and the WebGL context is lost, when a compressed copy that does not
+  begin at a multiple of 4 blocks in the texture's memory is uploaded from a buffer: of a 4096 px photo that of 4 px, of a 4112 px one that of 1028.
+  From the page's memory it takes them all, but reading the blocks back there costs the RTX 2060 up to 36 ms in one frame. Keep to this
+  wherever `compressedTexSubImage2D` reads from a `PIXEL_UNPACK_BUFFER`.
 - **Why not KTX2 files:** Logan's `near.jpg` is 1.6 MB; as KTX2 about 19 MB in UASTC, 14 with rate-distortion optimisation, 3.5 in ETC1S,
   which keeps less detail (reckoned from a 1024 px square of it, `ktx2-encoder` 0.6.0). It also needs a transcoder on the device.
 - **What it is for:** opaque pictures that are loaded once and stay. Not cut-outs (it drops the alpha) or normal maps, and not the world's tiles,
