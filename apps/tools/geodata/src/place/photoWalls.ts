@@ -13,11 +13,14 @@ import { TILE } from './tiles.ts';
 
 const HOME = 14;
 /** Raise it when the rules here change: the photo tiles with walls are made again, and no others. */
-const VERSION = 2;
+const VERSION = 3;
 /** What a tile's photo says when it has walls. */
 export const WALL_NOTE = ` walls ${VERSION}`;
 /** Ground is a wall from 41 degrees on, wholly from 57, by how much its normal points up: as in the game's shader. */
 const LEVEL = 0.75, WALL = 0.55;
+/** The relief comes in with how little the photo sees of the ground: from LEVEL on, wholly from 70 degrees. A slope of 50 has its
+ *  detail in the photo, and small ledges all over it: with a cliff's relief it looked like marble. */
+const SHEER = 0.35;
 /** A z14 tile with less of its ground as wall than this has none (some 60 x 60 m of 2 x 2 km). */
 const LEAST = 0.001;
 /** A tile is looked at closely only if between places this many pixels apart it rises more than ROUGH (rise over run): 20 m in 60. */
@@ -29,17 +32,20 @@ const MOST = 1.9, FEWEST = 0.45, FAINT = 14;
 /** A shadow is lit by the sky: a pixel darker than the ground further round (from the second share of its light on, wholly from the
  *  first) and bluer (by the third) takes that ground's colour, at its own light, or a lifted wall would be purple. */
 const SHADOW = [0.5, 0.9] as const, BLUER = 0.25;
-/** The relief: from which zoom, how far round a spot the wall's own surface is taken from, m, by how much standing out from it
- *  makes light, a metre, and the most it lightens and darkens. */
-const RELIEF_ZOOM = 15, ROUND = [5, 14] as const, LIGHTER = [0.3, 0.12] as const, LIGHTEST = 0.3, DARKEST = 0.35;
+/** The relief: from which zoom, how far round a spot the wall's own surface is taken from, m, how much light standing out from it
+ *  makes, by how far that is as a share of those metres, and the most it lightens and darkens. More light, and most of a cliff is at
+ *  one or the other: black and white teeth, with dots along its edge. */
+const RELIEF_ZOOM = 15, ROUND = [5, 14] as const, LIGHTER = 0.8, LIGHTEST = 0.3, DARKEST = 0.35;
+/** A pixel's height is the mean of heights this close together, m, or it would be that of the one ledge its middle meets. */
+const APART = 2;
 /** The samples past the tile's edge, so that any place in it lies between four. */
 const EDGE = 1, SIDE = TILE + 2 * EDGE;
 /** The ground beside a wall lies in its shadow: it is lifted as the wall is, less and less up to this many pixels away (60 m). */
 const BESIDE = 8;
 
 type RawPhoto = (z: number, x: number, y: number) => Promise<Buffer | undefined>;
-/** How much of a z14 tile's every pixel is wall, 0..1, and lies on or beside one, with EDGE more each way, rows from the north; none without walls. */
-export type Walls = (home: TileKey) => Promise<{ steep: Float32Array; beside: Float32Array } | undefined>;
+/** How much of a z14 tile's every pixel is wall, 0..1, is sheer enough for relief, and lies on or beside a wall, with EDGE more each way, rows from the north; none without walls. */
+export type Walls = (home: TileKey) => Promise<{ sheer: Float32Array; beside: Float32Array } | undefined>;
 
 const smooth = (from: number, to: number, v: number) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
 /** A z14 pixel's side, m. */
@@ -54,19 +60,22 @@ export const wallsOf = (height = (px: number, py: number) => elevation(HOME, px,
   // One after another: 66,000 promises at once keep the garbage collector busier than the heights do the processor.
   const m2 = SIDE + 2 * BESIDE, n = m2 + 2, at = (i: number) => i - EDGE - BESIDE - 1 + 0.5, h = new Float64Array(n * n);
   for (let i = 0; i < h.length; i++) h[i] = await height(home.x * TILE + at(i % n), home.y * TILE + at(Math.floor(i / n)));
-  const all = new Float32Array(m2 * m2), run = 2 * cellOf(home), steep = new Float32Array(SIDE * SIDE), beside = new Float32Array(SIDE * SIDE);
+  const run = 2 * cellOf(home), sheer = new Float32Array(SIDE * SIDE), beside = new Float32Array(SIDE * SIDE);
+  let sum = 0;
   for (let y = 0; y < m2; y++) for (let x = 0; x < m2; x++) {
     const i = (y + 1) * n + x + 1, up = 1 / Math.hypot(1, (h[i + 1] - h[i - 1]) / run, (h[i + n] - h[i - n]) / run);
-    const wall = all[y * m2 + x] = 1 - smooth(WALL, LEVEL, up);
+    const wall = 1 - smooth(WALL, LEVEL, up), u0 = x - BESIDE, v0 = y - BESIDE;
     if (!wall) continue;
+    if (u0 >= 0 && v0 >= 0 && u0 < SIDE && v0 < SIDE) {
+      sum += wall;
+      sheer[v0 * SIDE + u0] = 1 - smooth(SHEER, LEVEL, up);
+    }
     for (let v = Math.max(0, y - 2 * BESIDE); v <= Math.min(SIDE - 1, y); v++) for (let u = Math.max(0, x - 2 * BESIDE); u <= Math.min(SIDE - 1, x); u++) {
       const far = Math.hypot(u + BESIDE - x, v + BESIDE - y) / BESIDE, k = v * SIDE + u;
       if (far < 1) beside[k] = Math.max(beside[k], wall * Math.min(1, 1.5 * (1 - far)));
     }
   }
-  let sum = 0;
-  for (let y = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++) sum += steep[y * SIDE + x] = all[(y + BESIDE) * m2 + x + BESIDE];
-  return sum < LEAST * SIDE * SIDE ? undefined : { steep, beside };
+  return sum < LEAST * SIDE * SIDE ? undefined : { sheer, beside };
 });
 const world = wallsOf();
 
@@ -115,12 +124,16 @@ function smoothed(h: Float32Array, n: number, half: number) {
 /** How light the relief makes every pixel of a photo tile, 1 where the ground is even. height: above the sea at a zoom's pixel. */
 export async function reliefOf({ z, x, y }: TileKey, height = (at: number, px: number, py: number) => elevation(at, px, py, true, true)) {
   const cell = cellOf({ z, x, y }), halves = ROUND.map((m) => Math.max(1, Math.round(m / cell))), margin = Math.max(...halves), n = TILE + 2 * margin, h = new Float32Array(n * n);
-  for (let j = 0; j < n; j++) h.set(await Promise.all(Array.from({ length: n }, (_, i) => height(z, x * TILE + i - margin + 0.5, y * TILE + j - margin + 0.5))), j * n);
+  const parts = Math.max(1, Math.round(cell / APART)), all = n * parts;
+  for (let j = 0; j < all; j++) {
+    const row = await Promise.all(Array.from({ length: all }, (_, i) => height(z, x * TILE - margin + (i + 0.5) / parts, y * TILE - margin + (j + 0.5) / parts)));
+    row.forEach((v, i) => { h[Math.floor(j / parts) * n + Math.floor(i / parts)] += v / parts ** 2; });
+  }
   const means = halves.map((half) => smoothed(h, n, half)), out = new Float32Array(TILE * TILE);
   for (let j = 0; j < TILE; j++) for (let i = 0; i < TILE; i++) {
     const at = (j + margin) * n + i + margin, up = 1 / Math.hypot(1, (h[at + 1] - h[at - 1]) / (2 * cell), (h[at + n] - h[at - n]) / (2 * cell));
     let light = 0;
-    halves.forEach((half, k) => { light += (h[at] - means[k][(j + margin - half) * (n - 2 * half) + i + margin - half]) * up * LIGHTER[k]; });
+    halves.forEach((half, k) => { light += (h[at] - means[k][(j + margin - half) * (n - 2 * half) + i + margin - half]) * up * LIGHTER / ROUND[k]; });
     out[j * TILE + i] = 1 + (light > 0 ? LIGHTEST * Math.tanh(light / LIGHTEST) : DARKEST * Math.tanh(light / DARKEST));
   }
   return out;
@@ -168,7 +181,7 @@ export function wallPainter(photo: RawPhoto, walls: Walls = world, relief: (tile
           (c[at * n + k] * (1 - s) + c[(at + 1) * n + k] * s) * (1 - t) + (c[(at + SIDE) * n + k] * (1 - s) + c[(at + SIDE + 1) * n + k] * s) * t;
         const share = between(wall.beside, 1, 0);
         if (share <= 0) continue;
-        const to = (j * TILE + i) * 3, ledge = ledges ? 1 + (ledges[j * TILE + i] - 1) * between(wall.steep, 1, 0) : 1;
+        const to = (j * TILE + i) * 3, ledge = ledges ? 1 + (ledges[j * TILE + i] - 1) * between(wall.sheer, 1, 0) : 1;
         const own = [rgb[to], rgb[to + 1], rgb[to + 2]], ground = [6, 7, 8].map((k) => between(rock, ROCK, k)), lit = Math.max(1, light(ground[0], ground[1], ground[2]));
         const seen = own.map((c, k) => between(rock, ROCK, k) * Math.min(MOST, Math.max(FEWEST, (c + FAINT) / (between(rock, ROCK, 3 + k) + FAINT))));
         const bright = light(seen[0], seen[1], seen[2]), bluer = seen[2] / Math.max(1, bright) / Math.max(0.01, ground[2] / lit) - 1;

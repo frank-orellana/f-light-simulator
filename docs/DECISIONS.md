@@ -279,6 +279,7 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   **Steep ground takes the colour of the rock round it** (2026-12-29, `photoWalls.ts`, with its own `VERSION` too): from above a cliff is a few pixels, often in shadow, and the game
   stretches those over the whole of it. By the heights' steepness, from 41° on and wholly from 57°, for every place, in zooms 12 and up.
   The photo keeps its own detail (plain rock colour looked softer than the smeared photo: Frank), and its relief comes from the 1 m heights, which steep ground in the United States has.
+  Relief is for cliffs: none at 41°, whole from 70° (a slope of 50° looked like marble), and by how far a ledge stands out as a share of the 5 and 14 m round it, or most of a cliff is at the lightest or the darkest (teeth, dots).
   No rock layers are painted that neither shows: they would be invented. In the tiles and not in the shader, where it cost the
   phones up to a third of their frames.
 - **Water is level, by the ground's own heights** (2026-12-25). A mesh of the ground may stray metres from it where it is

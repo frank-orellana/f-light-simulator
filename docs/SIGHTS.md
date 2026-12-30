@@ -343,7 +343,7 @@ and the shadow at its foot, up to 60 m out, but not a longer one, and where all 
 
 - **Sheer walls smear.** A photo from above has almost nothing of a wall: El Capitan's 900 m are a strip a few pixels wide.
   It hurts Yosemite, Zion, Verdon, Étretat, Moher and Milford Sound most. The photo tiles are lifted there
-  out of the shadow to the light of the ground round it, with their own detail but without the sky's blue, and shaded by what stands out and lies back in the heights, where those are 1 or 2 m
+  out of the shadow to the light of the ground round it, with their own detail but without the sky's blue, and, the steeper the more, shaded by what stands out and lies back in the heights, where those are 1 or 2 m
   apart (`photoWalls.ts`): not yet looked at in any of these.
 - **Falls, arches and overhangs** are in no height grid: Niagara, Arches and Étretat need models by hand.
 - **Pits:** the finest heights (zooms 14 and 15) have false holes, down to 32 km deep (Rio, Hong Kong, Cape Town, Iguazu,

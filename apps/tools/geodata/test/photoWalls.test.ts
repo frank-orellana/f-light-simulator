@@ -73,3 +73,28 @@ test('a ledge is lighter than the wall and a cleft darker, and an even slope is 
   const at = (x: number) => light[100 * N + x];
   assert.ok(at(60) > 1.1 && at(160) < 0.9 && Math.abs(at(110) - 1) < 0.001, `${at(60)} ${at(160)} ${at(110)}`);
 });
+
+test('a cliff has more light and dark the further its ledges stand out, not two shades', async () => {
+  const tile = { z: 17, x: home.x * 8, y: home.y * 8 }, left = tile.x * N;
+  const by = async (far: number) => (await reliefOf(tile, async (_, px) => (px - left) * 0.8 + (Math.abs(px - left - 60) < 2 ? far : 0)))[100 * N + 60] - 1;
+  const [small, twice, big] = [await by(0.75), await by(1.5), await by(6)];
+  assert.ok(twice > 1.7 * small && big > 1.7 * twice, `${small} ${twice} ${big}`);
+});
+
+test('a ledge thinner than a pixel is no dot: a pixel has the mean of what is in it', async () => {
+  const tile = { z: 15, x: home.x * 2, y: home.y * 2 }, left = tile.x * N;
+  // 4 m high at the middle quarter of one pixel in each row, where a single height would meet it.
+  const light = await reliefOf(tile, async (_, px) => (Math.abs(px - left - 60.5) < 0.125 ? 4 : 0));
+  assert.ok(Math.abs(light[100 * N + 60] - 1) < 0.01, `${light[100 * N + 60]}`);
+});
+
+test('the relief is for cliffs: a slope of 50 degrees, which the photo sees, gets little of it', async () => {
+  const lit = async (rise: number) => {
+    const slope = wallsOf(async (px) => px * cell * rise), plain = Buffer.from(Array.from({ length: N * N * 3 }, (_, i) => ROCK[i % 3]));
+    const tile = { z: 15, x: home.x * 2, y: home.y * 2 }, bright = Buffer.from(plain);
+    await wallPainter(async () => plain, slope, async () => new Float32Array(N * N).fill(1.2))(bright, tile.z, tile.x, tile.y);
+    return bright[(100 * N + 100) * 3] / ROCK[0] - 1;
+  };
+  const [slope, cliff] = [await lit(Math.tan(50 * Math.PI / 180)), await lit(Math.tan(72 * Math.PI / 180))];
+  assert.ok(cliff > 0.18 && slope > 0 && slope < 0.06, `${slope} ${cliff}`);
+});
