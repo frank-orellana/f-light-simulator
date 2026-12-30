@@ -3,9 +3,9 @@
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Rendering and performance. Finished items go to [DONE.md](../others/DONE.md).
 
 Known issues, to deal with later:
-- [ ] Chrome 160 on a real phone (for everyone from 2027-01-05), in the browser and the Android app (its WebView): does
-      the game start and are the shadows there? Fixed and tried in Linux only (DECISIONS.md, "No shader function takes an array").
-      Frank has it on two devices since 2026-12-28: [steps](to-test/platforms.md), 10.
+- [ ] The Android app with Android System WebView 160 or later (Android's Settings > Apps shows its version; it updates apart from
+      Chrome): does it start on Medium and High, with the aircraft's shadow? Chrome itself passed on the kPad, in Beta 161 (2026-12-29);
+      the S21 was not checked.
 - [ ] Quest 3 (2D browser): its own controllers are not gamepads outside WebXR; a RadioMaster
       Pocket works. RC view, 2026-12-15: High 64 fps, Medium 90 (its cap). Budget phone (PowerVR):
       Low 24, Medium 17. TREES.md, Steps 1 and 2.
