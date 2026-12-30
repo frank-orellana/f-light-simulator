@@ -602,6 +602,8 @@ alone. One run a row, and rows of the same code differed by up to 5 ms over the 
 | No models at all, for comparison | 15.9, trees 6.4 | 14.1, trees 5.7 |
 
 - **The cost is pixels drawn over one another, not triangles**: at 1/64 of the pixels, 128 models take as long as none (7.1 and 6.9 ms).
+- **Near to far from the eye** (`nearestTrees.ts`, `sortFrom`): they were drawn in the order the pilot's shape chose them, so some behind came before
+  what hides them. Four runs each, in turn, trees alone: 9.15 to 8.47 ms over the woods, all four lower; 6.17 to 6.02 inside a wood, within the noise.
 - Near wood was 3.7 to 4.2 ms over the woods and is 0.4 at most: it was drawn first, then covered by leaves.
 - Tried and dropped, no gain that could be measured: lighter models for trees small on the screen (under 150 or 250 px), a
   shorter program for the wood, and the outer leaves of each tree first.

@@ -324,7 +324,7 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
   let places: NearestPlaces | undefined, added = 0, look = 0, shown = true, drawn = 0, changed = false, shaped = false;
   /** The trees drawn now, by number. */
   let trees = new Map<number, DrawnTree>(), old = new Map<number, DrawnTree>();
-  const now = new Int32Array(count), before = new Int32Array(count);
+  const now = new Int32Array(count), before = new Int32Array(count), away = new Float32Array(count);
   // Per kind, the copies' matrices and tints: every mesh of it draws the same ones.
   const copies = models.map((meshes) => {
     const matrix = new Float32Array(16 * count), tint = new Float32Array(4 * count);
@@ -358,13 +358,23 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
       if (k === old) now[drawn++] = id;
     }
   }
+  /** Puts `now` in order from the eye, near to far, whatever shape or place each was chosen by: the near ones hide what is behind them. */
+  function sortFrom(eye: Vector3) {
+    for (let i = 0; i < drawn; i++) {
+      const id = now[i], d = (feet[3 * id] - eye.x) ** 2 + (feet[3 * id + 1] - eye.y) ** 2 + (feet[3 * id + 2] - eye.z) ** 2;
+      let k = i;
+      for (; k > 0 && away[k - 1] > d; k--) { away[k] = away[k - 1]; now[k] = now[k - 1]; }
+      away[k] = d;
+      now[k] = id;
+    }
+  }
   function upload() {
     for (const kind of copies) kind.count = 0;
     [old, trees] = [trees, old];
     trees.clear();
     // Copies stand about the nearest tree: their places in the whole map would shake in a float.
     const first = drawn ? 3 * now[0] : 0, x = feet[first], y = feet[first + 1], z = feet[first + 2];
-    for (let i = 0; i < drawn; i++) { // near to far, so the near ones hide what is behind them
+    for (let i = 0; i < drawn; i++) {
       const id = now[i], tree = old.get(id) ?? treeAt(id), kind = copies[tree.kind], at = 16 * kind.count;
       trees.set(id, tree);
       tree.matrix.copyToArray(kind.matrix, at);
@@ -418,6 +428,7 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
       if (!changed) return;
       changed = false;
       before.set(now);
+      sortFrom(eye); // only when sent: another order alone is not worth sending
       upload();
     },
     show(next) { look = next; changed = true; },
