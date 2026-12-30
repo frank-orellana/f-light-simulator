@@ -29,10 +29,10 @@ too, may change or be gone tomorrow. All other tree work is stopped ([DECISIONS.
       The open questions, as far as the trial answers them:
       - **The middle distance**: the pictures, straight after the near models. A ring of 40 to 80 low models costs the kPad 3 to 6 ms
         (PERFORMANCE.md, "Tree sets on trial"). Not known for the Quest.
-      - **Where each takes over**: near models by count, not distance (32, 64, 128, 128 on Low to Ultra, those where the pilot looks first, within 500 m); billboards
-        become impostors at 200, 300, 600 and 1,200 m (PERFORMANCE.md, "Impostors sooner on Medium"). High from 400 m would win a little from high up ("Impostors sooner on High"), for Frank to decide; Ultra was not tried.
+      - **Where each takes over**: near models by count, not distance (32, 64, 256, 256 on Low to Ultra, those where the pilot looks first, within 500 m); billboards
+        become impostors at 200, 300, 400 and 1,200 m (PERFORMANCE.md, "Impostors sooner on Medium"). Ultra was not tried.
         What the woods cost on the Satellite is Medium's antialiasing, with any trees (26 frames a second with it, 60 without; PERFORMANCE.md, "Antialiasing over the woods"):
-        FXAA in its place runs at 60 there and helps the Pavilion, but not the kPad or the S21: Frank to decide whether computers get it. Not known: whether other Intel graphics pay as much.
+        FXAA in its place runs at 60 there; High has it on computers, Medium for Frank to decide. It does not help the kPad or the S21. Not known: whether other Intel graphics pay as much.
       - **Views**: 6 sides and the crown from above at 256 px, then 8 x 8 views at 96 px. Fewer or smaller were not tried.
       - **What draws them**: Babylon in Chromium, about 25 s a set, no Blender.
       - **Autumn** is a tint over the same grey picture.

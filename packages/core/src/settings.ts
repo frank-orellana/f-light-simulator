@@ -97,15 +97,17 @@ type PresetValues = Pick<GraphicsSettings, 'renderScale' | 'antialias' | 'radioV
 export const PRESETS: Record<GraphicsPreset, PresetValues> = {
   low: { renderScale: 'auto', antialias: 'off', radioVideo: 'low', scenery: 'low', shadows: 'off' },
   medium: { renderScale: 'auto', antialias: 'msaa', radioVideo: 'medium', scenery: 'medium', shadows: 'aircraft' },
-  high: { renderScale: 1, antialias: 'msaa', radioVideo: 'high', scenery: 'high', shadows: 'all' },
+  high: { renderScale: 1, antialias: 'fxaa', radioVideo: 'high', scenery: 'high', shadows: 'all' },
   ultra: { renderScale: 1.5, antialias: 'msaa', radioVideo: 'high', scenery: 'ultra', shadows: 'all' },
 };
 
 /**
  * A preset's values on a phone or tablet: no supersampling. Its pixels are too small for it to be seen (100 and 150 %
- * looked the same on the S21 Ultra at three times the size), and it cost a third of Ultra's frames there.
+ * looked the same on the S21 Ultra at three times the size), and it cost a third of Ultra's frames there. MSAA in
+ * place of FXAA, which on their graphics chips is the slower of the two (docs/PERFORMANCE.md, "High's trees and FXAA").
  */
-const onPhone = (p: GraphicsPreset): PresetValues => (PRESETS[p].renderScale === 1.5 ? { ...PRESETS[p], renderScale: 1 } : PRESETS[p]);
+const onPhone = (p: GraphicsPreset): PresetValues =>
+  ({ ...PRESETS[p], ...(PRESETS[p].renderScale === 1.5 && { renderScale: 1 }), ...(PRESETS[p].antialias === 'fxaa' && { antialias: 'msaa' }) });
 
 /** The preset these settings match, on a computer or a phone, or custom when the player changed any of its values. */
 export function presetOf(g: GraphicsSettings): GraphicsPreset | 'custom' {
@@ -266,8 +268,8 @@ export function normalizeGraphics(saved: unknown): GraphicsSettings {
   // Saved before scenery was a setting: the one of the preset the rest matches, so it stays that preset.
   const matching = GRAPHICS_PRESETS.find((p) => [PRESETS[p], onPhone(p)].some((v) => v.renderScale === renderScale && v.radioVideo === radioVideo)
     && (s.scenery === undefined || PRESETS[p].scenery === s.scenery));
-  // Likewise when it was only on (true) or off (false): on is the preset's own way.
-  const antialias = s.antialias === false ? 'off' : oneOf(s.antialias, ANTIALIASES, matching ? PRESETS[matching].antialias : d.antialias);
+  // Saved when it was only on (MSAA) or off: as it was.
+  const antialias = typeof s.antialias === 'boolean' ? (s.antialias ? 'msaa' : 'off') : oneOf(s.antialias, ANTIALIASES, d.antialias);
   const scenery = oneOf(s.scenery, SCENERY_DETAILS, matching ? PRESETS[matching].scenery : d.scenery);
   // Likewise before shadows were.
   const kept = matching && PRESETS[matching].scenery === scenery;

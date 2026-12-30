@@ -89,6 +89,9 @@ test('graphics presets are read from the values, and only an automatic one is lo
   assert.equal(presetOf(phone), 'ultra');
   assert.equal(presetOf({ ...phone, renderScale: 1.5 }), 'ultra');
   assert.equal(presetOf(withPreset(g, 'high', false, true)), 'high');
+  // High smooths edges the way that is faster on each.
+  assert.equal(withPreset(g, 'high', false).antialias, 'fxaa');
+  assert.equal(withPreset(g, 'high', false, true).antialias, 'msaa');
   // The player's own settings from before presets are never changed automatically.
   assert.equal(normalizeGraphics({ renderScale: 1 }).autoPreset, false);
   assert.equal(normalizeGraphics(undefined).autoPreset, true);
@@ -102,7 +105,7 @@ test('settings saved before scenery and shadows existed keep their preset', () =
   // Saved with scenery but before shadows: the preset still holds.
   const { shadows: ____, ...low } = { ...defaultGraphics(), ...PRESETS.low, autoPreset: false };
   assert.equal(presetOf(migrateProfile({ ...defaultProfile(), graphics: low }).graphics), 'low');
-  // Saved when antialiasing was only on or off: likewise, and off stays off.
+  // Saved when antialiasing was only on or off: the preset still holds, and off stays off.
   for (const phone of [false, true]) for (const preset of GRAPHICS_PRESETS) {
     const now = withPreset(defaultGraphics(), preset, true, phone);
     assert.equal(presetOf(normalizeGraphics({ ...now, antialias: preset !== 'low' })), preset);
