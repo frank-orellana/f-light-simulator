@@ -14,7 +14,7 @@
 //                                 flight to start; with --against, before and after
 //   pnpm bench --first            how smooth the menu's first 10 s and the flight's first 30 s are, as played: scenery streamed,
 //                                 --browser firefox (or chromium), filling the main screen (Chromium: without a window, --size 3440x1440), --map marshfield,
-//                                 cold and warm; --why: what ran in the longest frames (e2e/benchFirst.ts); --against REF:
+//                                 cold and warm (--cold: only that); --why: what ran in the longest frames (e2e/benchFirst.ts); --against REF:
 //                                 before and after, in turns; --url: of a game already served, builds nothing
 //   pnpm bench --serve            serves the build on the LAN, for a phone or a headset: to measure, or
 //                                 without /b to play, with bug reports and telemetry to this computer's API
@@ -74,7 +74,7 @@ help(import.meta.url);
 const { values: args } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== '--'), // pnpm passes its own -- on
   options: {
-    save: { type: 'boolean' }, first: { type: 'boolean' }, why: { type: 'boolean' }, browser: { type: 'string', default: 'firefox' }, url: { type: 'string' }, menu: { type: 'boolean' }, serve: { type: 'boolean' }, results: { type: 'boolean' },
+    save: { type: 'boolean' }, first: { type: 'boolean' }, why: { type: 'boolean' }, cold: { type: 'boolean' }, browser: { type: 'string', default: 'firefox' }, url: { type: 'string' }, menu: { type: 'boolean' }, serve: { type: 'boolean' }, results: { type: 'boolean' },
     history: { type: 'boolean' }, servers: { type: 'boolean' }, station: { type: 'boolean' }, on: { type: 'string' }, vr: { type: 'boolean' }, layers: { type: 'boolean' }, commit: { type: 'string' }, note: { type: 'string' }, against: { type: 'string' },
     preset: { type: 'string' }, aircraft: { type: 'string', default: 'tourer' }, only: { type: 'string' }, season: { type: 'string', default: 'summer' },
     size: { type: 'string' }, software: { type: 'boolean' }, device: { type: 'string' }, map: { type: 'string' }, details: { type: 'boolean' },
@@ -102,6 +102,7 @@ const streamed = args['no-streamed'] || args.map || args.against || args.softwar
 
 /** Why this computer's places server can't give a map's scenery; undefined when it can. */
 async function noScenery(map: string) {
+  if (isSelfContained(map)) return undefined;
   const lists = await Promise.all(['index', 'drafts'].map(async (list) => {
     const res = await fetch(`http://127.0.0.1:${process.env.GEODATA_PORT ?? 8790}/places/${list}.json`, { signal: AbortSignal.timeout(20_000) });
     return ((await res.json()) as { places: { slug: string }[] }).places;
@@ -399,13 +400,14 @@ async function first(urls: Record<string, string>, presets: string[]) {
     for (let i = 0; i < runs; i++) {
       for (const [side, url] of inTurn(Object.entries(urls), i)) {
         console.log(`${map}, ${preset}: run ${i + 1} of ${runs}, ${side}`);
-        const times = await measureFirst(url, { browser: args.browser, preset, map, aircraft: args.aircraft, size: { width, height }, why: !!args.why });
+        const times = await measureFirst(url, { browser: args.browser, preset, map, aircraft: args.aircraft, size: { width, height }, why: !!args.why, coldOnly: !!args.cold });
         for (const [state, one] of Object.entries(times)) (seen[`${side} ${state}`] ??= []).push(one);
+        if (runs > 1) showFirst(times);
       }
     }
-    const of = (list: FirstTimes[], part: 'menu' | 'turning' | 'flight') => Object.fromEntries((['longest', 'at', 'over17', 'over33', 'over50', 'lost'] as const).map((key) => [key, middle(list.map((r) => r[part][key]))])) as unknown as FirstTimes['menu'];
+    const of = (list: FirstTimes[], part: 'menu' | 'turning' | 'flight') => Object.fromEntries((['longest', 'at', 'over17', 'over25', 'over33', 'over50', 'lost'] as const).map((key) => [key, middle(list.map((r) => r[part][key]))])) as unknown as FirstTimes['menu'];
     console.log(`\n${map}, ${preset}, ${args.browser}${args.browser === 'chromium' ? `, ${args.size}` : ''}: median of ${runs} runs`);
-    showFirst(Object.fromEntries(Object.keys(urls).flatMap((side) => ['cold', 'warm'].map((state) => {
+    showFirst(Object.fromEntries(Object.keys(urls).flatMap((side) => ['cold', 'warm'].filter((state) => seen[`${side} ${state}`]).map((state) => {
       const list = seen[`${side} ${state}`];
       return [`${side} ${state}`, { shown: middle(list.map((r) => r.shown)), turns: middle(list.map((r) => r.turns)), playable: middle(list.map((r) => r.playable)), menu: of(list, 'menu'), turning: of(list, 'turning'), flight: of(list, 'flight') }];
     }))));
