@@ -150,6 +150,13 @@ types (`LessonDefinition`, `LessonStep`, `SpawnPose`, `StepGoal`, `StepFail`, `T
 Built (`training.ts` `pursuit`, `render/training.ts`), in `rc-plane-turns`, `fpv-drone-forward`
 and `rc-heli-forward`. Stereo depth makes judging the distance to a floating orb natural, so it
 suits WebXR well.
+- **An air start waits for the player** (drones and helicopters, in every lesson: `heldFor` in
+  `training.ts`): put in the air by a checkpoint, the aircraft stands still there, with no clock, goal or fail,
+  until the throttle or collective is within 5 % of where the model hovers (`FlightModel.hoverLever`: the
+  middle where the assist holds the height). It then goes on from the same place and speed. Meanwhile the
+  snapshot has `held` and `freeze`, the banner `raiseToFly` and the hint on that control. A lever already up,
+  a centred stick or an autopilot that hovers goes on at once; the other sticks alone do not, as it would
+  fall. A step with its own `freeze` or a locked throttle does not wait. Tests: `airStart.test.ts`.
 - **Path:** a Catmull-Rom spline relative to a map anchor at `heightAt + agl`, so the orb never
   clips terrain.
 - **Pace:** a `baseSpeed` per class (~6 m/s whoop and RC heli, ~12–14 Cadet and Kestrel, ~35–40

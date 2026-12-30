@@ -994,7 +994,7 @@ function watchFlight(elapsed: number) {
 }
 
 function frame(elapsed: number) {
-  DigitalSticks.whole = !!trainingSnapshot.value?.freeze; // the parts all the way, with keys too
+  DigitalSticks.whole = !!trainingSnapshot.value?.freeze && !trainingSnapshot.value.held; // the parts all the way, with keys too
   // Sources are read even when their controls are unused: the calibration screen shows them.
   const input = inputs.read(Math.min(elapsed, 0.1));
   controllerActive.value = inputs.isActive(padSource) || inputs.isActive(xrSource);
@@ -1082,7 +1082,7 @@ function frame(elapsed: number) {
     renderer?.setRaceProgress({ next: snap.nextStep, after: snap.afterStep, missed: snap.missed, guide: guide === 'track' ? undefined : guide });
   }
   if (trainingRunner && running) {
-    const snap = trainingRunner.update(stepDt, session.aircraft.state, flightControls, session.aircraft.assist);
+    const snap = trainingRunner.update(stepDt, session.aircraft.state, flightControls, session.aircraft.assist, session.aircraft.hoverLever);
     trainingSnapshot.value = snap;
     showTraining(snap);
   }

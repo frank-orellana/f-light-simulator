@@ -1,11 +1,12 @@
 // The four real airplane lessons, flown through in the Tourer: the practice with the rest held, then alone.
+import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ASSIST_LEVELS } from '../src/assist.ts';
 import type { AircraftState } from '../src/flightModel.ts';
 import type { Controls } from '../src/input.ts';
 import { rotate } from '../src/math.ts';
 import { Airplane } from './testPilot.ts';
-import { assertFlown, assertNotPassedByWaiting, assertPracticeThenAlone, lessonAircraft, type Hands, type Moment } from './lessonFlight.ts';
+import { assertFlown, assertNotPassedByWaiting, assertPracticeThenAlone, flyLesson, lessonAircraft, type Hands, type Moment } from './lessonFlight.ts';
 
 const LESSONS = ['real-plane-cockpit', 'real-plane-takeoff', 'real-plane-circuit', 'real-plane-landing'];
 const clamp = (v: number, most: number) => Math.max(-most, Math.min(most, v));
@@ -60,5 +61,11 @@ for (const id of LESSONS) for (const { id: aircraft } of lessonAircraft(id)) {
   }
   test(`${id} is not passed by waiting`, () => assertNotPassedByWaiting(id, aircraft, 'trainer'));
 }
+
+test('the circuit goes on from a restart before the turn beside the runway', () => {
+  const { phase, attempts, story } = flyLesson('real-plane-circuit', 'tourer', 'trainer', pilot(), { from: 'downwind', until: 'downwind' });
+  assert.equal(phase, 'step_complete', story);
+  assert.ok(attempts <= 2, story); // the restart itself is one
+});
 
 test('real airplanes: only what is flown alone is graded, and every control handed over is said', () => LESSONS.forEach(assertPracticeThenAlone));

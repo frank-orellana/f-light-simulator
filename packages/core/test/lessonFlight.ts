@@ -27,9 +27,10 @@ export type Hands = (now: Moment) => Partial<Controls>;
 
 export const lessonAircraft = (id: string) => tutorialAircraft(findTutorial(id)!);
 
-/** Flies the lesson until it is complete, or for `limit` s, or to the end of the step `until`. */
-export function flyLesson(id: string, aircraft: string, assist: AssistLevel, hands: Hands, { limit = 400, until = '' } = {}) {
-  const lesson = findLesson(id)!, { flight } = lessonAircraft(id).find((a) => a.id === aircraft)!;
+/** Flies the lesson, or from a restart of the step `from`, until it is complete, or for `limit` s, or to the end of the step `until`. */
+export function flyLesson(id: string, aircraft: string, assist: AssistLevel, hands: Hands, { limit = 400, until = '', from = '', raises = true } = {}) {
+  const whole = findLesson(id)!, lesson = from ? { ...whole, steps: whole.steps.slice(whole.steps.findIndex((s) => s.id === from)) } : whole;
+  const { flight } = lessonAircraft(id).find((a) => a.id === aircraft)!;
   const model = createFlightModel(flight!), session = new FlightSession(TOWN_AIRFIELD, model);
   session.assist = assist;
   const ground = (x: number, z: number) => session.sim.world.heightAt(x, z);
@@ -42,6 +43,7 @@ export function flyLesson(id: string, aircraft: string, assist: AssistLevel, han
   });
   const spawn = runner.start();
   session.resetTo(spawn.at, spawn.heading, spawn.options);
+  if (from) runner.restartStep();
   for (let t = 0; t < limit && runner.snapshot().phase !== 'lesson_complete'; t += FRAME) {
     const snap = runner.snapshot(), s = model.state;
     if (until && snap.stepId === until && snap.phase === 'step_complete') break;
@@ -51,9 +53,12 @@ export function flyLesson(id: string, aircraft: string, assist: AssistLevel, han
     const line = `${snap.stepId}/${snap.phase}${snap.failKey ? ` ${snap.failKey}` : ''}`;
     if (!log.at(-1)?.startsWith(`${line} at`)) log.push(`${line} at ${s.position.map((v) => v.toFixed(0))} ${Math.hypot(...s.velocity).toFixed(1)} m/s, ${t.toFixed(0)} s`);
     const level = step.autopilot?.length && !s.onGround ? 'easy' : assist;
-    const controls = runner.filterControls({ ...NEUTRAL, ...hands({ snap, step, s, dt: FRAME, height, time, level }) }, s, FRAME);
-    session.update(FRAME, controls, true);
-    runner.update(FRAME, s, controls, model.assist);
+    const moved = { ...NEUTRAL, ...hands({ snap, step, s, dt: FRAME, height, time, level }) };
+    // Put in the air, it waits for the lever: hands that do something raise it to where it hovers.
+    if (snap.held && raises) Object.assign(moved, { throttle: model.hoverLever, aux: { collective: model.hoverLever } });
+    const controls = runner.filterControls(moved, s, FRAME);
+    session.update(FRAME, controls, snap.freeze ? 'still' : true);
+    runner.update(FRAME, s, controls, model.assist, model.hoverLever);
   }
   const { phase, attempts, grade, stepId: at } = runner.snapshot();
   return { phase, attempts, grade, at, missed, story: log.join('\n  '), alone };
@@ -71,7 +76,7 @@ export function assertFlown(id: string, aircraft: string, assist: AssistLevel, h
 
 /** Nothing touched: not even the practice's last step is reached. */
 export function assertNotPassedByWaiting(id: string, aircraft: string, assist: AssistLevel) {
-  const flown = flyLesson(id, aircraft, assist, () => ({}), { limit: 180 });
+  const flown = flyLesson(id, aircraft, assist, () => ({}), { limit: 180, raises: false });
   assert.notEqual(flown.phase, 'lesson_complete', flown.story);
   assert.ok(findLesson(id)!.steps.findIndex((s) => s.id === flown.at) < flown.alone, `the practice passes with nothing done\n  ${flown.story}`);
 }
@@ -85,8 +90,8 @@ export function assertAloneWaits(id: string, aircraft: string) {
   const { at, heading, options } = runner.currentCheckpoint();
   session.resetTo(at, heading, options);
   for (let t = 0; t < 10; t += FRAME) {
-    session.update(FRAME, NEUTRAL, true);
-    runner.update(FRAME, model.state, NEUTRAL, model.assist);
+    session.update(FRAME, NEUTRAL, runner.snapshot().freeze ? 'still' : true);
+    runner.update(FRAME, model.state, NEUTRAL, model.assist, model.hoverLever);
     assert.equal(runner.snapshot().failKey, null, `${id}/${lesson.steps[index].id} after ${t.toFixed(1)} s`);
   }
 }

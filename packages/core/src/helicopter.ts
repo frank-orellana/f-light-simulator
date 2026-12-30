@@ -490,6 +490,7 @@ export class Helicopter implements FlightModel {
 
   /** Where the collective lever (0..1) holds a hover at sea level, in the current assist level. */
   get hoverLever() {
+    if (this.tuning.hold) return 0.5; // a climb rate: centred holds the height
     const [low, high] = this.range;
     return (this.hover.collective - low) / (high - low);
   }

@@ -55,6 +55,8 @@ export const training = {
       sidesSwap: 'Viene hacia ti: izquierda y derecha se invierten',
       flareYours: 'Ahora el morro: aterriza suave',
       allYours: 'Ahora todo, por tu cuenta',
+      // Put in the air, where it waits for the throttle or collective.
+      raiseToFly: (how: string) => `Sube la potencia hasta que vuele: ${how}`,
       powerShow: (how: string) => `Potencia: ${how}`,
       powerApply: (how: string) => `Ahora en el avión: ${how}`,
       yawShow: (how: string) => `Girar el morro: ${how}`,

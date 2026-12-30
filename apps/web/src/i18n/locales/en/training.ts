@@ -54,6 +54,8 @@ export const training = {
       sidesSwap: 'Coming towards you, left and right swap',
       flareYours: 'Now the nose: a soft landing',
       allYours: 'Now all of it, on your own',
+      // Put in the air, where it waits for the throttle or collective.
+      raiseToFly: (how: string) => `Power up until it flies: ${how}`,
       powerShow: (how: string) => `Power: ${how}`,
       powerApply: (how: string) => `Now on the plane: ${how}`,
       yawShow: (how: string) => `Turn the nose: ${how}`,

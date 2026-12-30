@@ -35,6 +35,11 @@ export const LOOK_SECONDS = 0.35;
 export const READ_SECONDS = 1;
 /** A step done with no line after it, and the next move already being made: only this pause, s. */
 const MOVING_ON_SECONDS = 0.4;
+/** The lessons whose aircraft falls with its lever down: put in the air, it waits there for it. */
+const HOVERING: ReadonlySet<TutorialTrackId> = new Set(['fpvDrone', 'rcHeli', 'realHeli']);
+/** The share of the hover's lever that ends the wait, and the seconds before it is asked for. */
+const HOVER_SHARE = 0.95;
+const HELD_ASKS = 0.3;
 /** A control asked for and not moved for this long, s: TrainingSnapshot.helpInFront. */
 export const HELP_SECONDS = 5;
 /** Slower than this on the ground, m/s, the aircraft has stopped. */
@@ -473,6 +478,8 @@ export interface TrainingSnapshot {
   banner: string | null;
   /** The world is paused: the flight model is not stepped, only its parts follow the sticks (FlightSession.update). */
   freeze: boolean;
+  /** Frozen in the air after an air start, until the player raises the throttle or collective to where it hovers. */
+  held: boolean;
   tag: StepTag | null;
   /** What the autopilot holds now (empty: nothing). */
   autopilot: readonly AutopilotHold[];
@@ -1059,6 +1066,8 @@ export class TrainingRunner {
   private sceneTime = 0;
   /** The scene began dark: seconds so, frames in a row that were steady, and seconds of its fade in, which its next steps don't cut. */
   private fadingIn: { dark: number; steady: number; clear: number } | null = null;
+  /** Put in the air where nothing holds it up yet (a drone, a helicopter): the world stands still until the lever does. Seconds so. */
+  private heldFor: number | null = null;
   /** The player asked to go elsewhere: done once the view is dark, `left` seconds from now. */
   private leaving: { to: 'next' | 'retry' | 'start'; left: number } | null = null;
   private lastSnapshot!: TrainingSnapshot;
@@ -1114,9 +1123,34 @@ export class TrainingRunner {
     // Left out, not failed: nothing to earn there.
     this.stepScores = steps.map((step, i) => (i < first ? [{ labelKey: step.scoreLabelKey ?? 'step', earned: 0, possible: 0 }] : []));
     this.enterStep(first, false);
+    return this.requestSpawn();
+  }
+
+  /** Asks for the aircraft at the step's checkpoint. A drone or helicopter in the air waits there for its throttle, but in a step that only shows. */
+  private requestSpawn(): ResolvedSpawn {
     const spawn = this.currentCheckpoint();
+    this.heldFor = HOVERING.has(this.lesson.track) && !this.currentStep.freeze && (spawn.options?.agl ?? 0) > 0 ? 0 : null;
     this.emit({ type: 'spawn_requested', spawn });
+    this.lastSnapshot = { ...this.lastSnapshot, ...this.heldNow() };
     return spawn;
+  }
+
+  /** What the snapshot says of an air start's wait: not in its first moment, so a lever already up shows nothing. */
+  private heldNow(): Pick<TrainingSnapshot, 'freeze' | 'held' | 'banner' | 'controlHint' | 'alsoHints'> {
+    const held = this.heldFor !== null, asked = held && this.heldFor! >= HELD_ASKS;
+    return {
+      freeze: held || this.still(),
+      held,
+      banner: asked ? 'raiseToFly' : this.bannerNow(),
+      controlHint: asked ? { control: this.lesson.track === 'fpvDrone' ? 'throttle' : 'collective', direction: 1 } : this.hintNow(),
+      alsoHints: asked ? [] : this.currentStep.alsoHints ?? [],
+    };
+  }
+
+  /** The air start still waits: the lever is below the hover. One the step locks is not the player's to raise. */
+  private waits(controls: Controls, hoverLever: number): boolean {
+    if (this.currentStep.lockControls?.some((c) => c === 'throttle' || c === 'collective')) return false;
+    return (controls.aux?.collective ?? controls.throttle) < hoverLever * HOVER_SHARE;
   }
 
   /** Resets only the current step back to its checkpoint. */
@@ -1127,9 +1161,7 @@ export class TrainingRunner {
     const faded = this.lessonFades();
     this.enterStep(scene ?? this.stepIndex, false, true);
     if (faded) this.fadeIn();
-    const spawn = this.currentCheckpoint();
-    this.emit({ type: 'spawn_requested', spawn });
-    return spawn;
+    return this.requestSpawn();
   }
 
   /** The player opened the pause menu (the 'pause' goal passes on the next update). */
@@ -1349,9 +1381,7 @@ export class TrainingRunner {
     this.pathStates = (step.markers ?? []).map((m) =>
       m.kind === 'path' ? Array.from({ length: Math.max(0, m.points.length - 1) }, () => 'pending') : []);
     this.emit({ type: 'step_started', stepIndex: index, stepId: step.id });
-    if (allowTeleport && step.teleportOnEnter && step.checkpoint) {
-      this.emit({ type: 'spawn_requested', spawn: this.currentCheckpoint() });
-    }
+    if (allowTeleport && step.teleportOnEnter && step.checkpoint) this.requestSpawn();
     const initMarkers = this.previewMarkersForStep(index, false);
     const courseGuide = this.buildCourseGuide(index);
     if (courseGuide) initMarkers.push(courseGuide);
@@ -1656,6 +1686,7 @@ export class TrainingRunner {
   private completeLesson(markers: readonly TrainingMarker[] = []) {
     this.phase = 'lesson_complete';
     this.phaseTimer = END_SECONDS;
+    this.heldFor = null;
     this.leaving = this.fadingIn = null;
     this.autopilot.reset();
     this.failKey = null;
@@ -1678,8 +1709,11 @@ export class TrainingRunner {
     this.emit({ type: 'step_failed', stepIndex: this.stepIndex, reasonKey });
   }
 
-  /** Advances the lesson by `dt` seconds against the latest aircraft state and controls. */
-  update(dt: number, state: AircraftState, controls: Controls, assist?: AssistLevel): TrainingSnapshot {
+  /**
+   * Advances the lesson by `dt` seconds against the latest aircraft state and controls. hoverLever: the
+   * model's (FlightModel.hoverLever), to end an air start's wait.
+   */
+  update(dt: number, state: AircraftState, controls: Controls, assist?: AssistLevel, hoverLever = 0.5): TrainingSnapshot {
     const step = this.currentStep;
     const anchor = resolveAnchor(this.map, step.checkpoint ?? this.lesson.spawn);
 
@@ -1726,6 +1760,12 @@ export class TrainingRunner {
     }
 
     // phase === 'running'
+    // Held in the air: no clock, no fail and no goal until the player holds it up.
+    if (this.heldFor !== null) {
+      this.heldFor = this.waits(controls, hoverLever) ? this.heldFor + dt : null;
+      this.lastSnapshot = { ...this.lastSnapshot, ...this.heldNow(), fade: this.fadeNow() };
+      return this.lastSnapshot;
+    }
     this.elapsed += dt;
     this.stepTime += dt;
     this.sceneTime += dt;
@@ -2064,6 +2104,8 @@ export class TrainingRunner {
         }
       }
       if (groundSpeed > goal.maxSpeed) return { key: 'slowDown', tone: 'action' };
+      const center = anchorToWorld(anchor, goal.center, this.groundAt);
+      if (Math.hypot(pos[0] - center[0], pos[2] - center[2]) > goal.radius) return null; // not there yet
       return { key: 'holdHover', tone: 'ok' };
     }
 
@@ -2090,7 +2132,8 @@ export class TrainingRunner {
       }
       if (!state.onGround && controls.throttle > 0.35) return { key: 'lessThrottle', dir: '▼', tone: 'action' };
       if (state.onGround && controls.throttle > 0.1) return { key: 'cutThrottle', dir: '▼', tone: 'action' };
-      if (state.onGround && controls.throttle <= 0.1) return { key: 'braking', tone: 'ok' };
+      // Before the box it still has to roll on: nothing to hold yet.
+      if (state.onGround && insideZone(pos, goal.zone, anchor, this.groundAt).inside) return { key: 'braking', tone: 'ok' };
       return null;
     }
 
@@ -2146,9 +2189,7 @@ export class TrainingRunner {
       view: step.view ?? this.lesson.recommendedView,
       partCallout: this.phase === 'running' || this.still() ? (step.callout ?? null) : null,
       pilot: step.pilot ? anchorToWorld(resolveAnchor(this.map, this.lesson.spawn), step.pilot, this.groundAt) : null,
-      controlHint: this.hintNow(),
       helpInFront: this.phase === 'running' && !!step.intro && !!step.controlHint && this.idleTime >= HELP_SECONDS,
-      alsoHints: step.alsoHints ?? [],
       speedState: this.phase === 'running' ? speedState : null,
       steerCue: this.phase === 'running' ? steerCue : null,
       liveCue: this.phase === 'running' ? liveCue : null,
@@ -2160,8 +2201,7 @@ export class TrainingRunner {
       attempts: this.attempts,
       grade: this.computeGrade(),
       nextTutorialId: this.nextTutorialId,
-      banner: this.bannerNow(),
-      freeze: this.still(),
+      ...this.heldNow(),
       tag: this.phase === 'running' || this.still() ? (step.tag ?? null) : null,
       autopilot: this.phase === 'lesson_complete' ? [] : (step.autopilot ?? []),
       fade: this.fadeNow(),

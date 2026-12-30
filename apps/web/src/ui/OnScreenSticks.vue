@@ -28,13 +28,17 @@ const root = document.documentElement.style;
 const measure = () => {
   if (el.value) root.setProperty('--sticks-space', `${innerHeight - el.value.offsetTop}px`);
 };
-const observer = new ResizeObserver(measure);
+// In the next frame: the OSD is observed too (OsdRadioScreen.vue), and resizing it from here is an error in the browser.
+let next = 0;
+const observer = new ResizeObserver(() => { cancelAnimationFrame(next); next = requestAnimationFrame(measure); });
 onMounted(() => {
+  measure();
   observer.observe(el.value!);
   addEventListener('resize', measure);
 });
 onBeforeUnmount(() => {
   observer.disconnect();
+  cancelAnimationFrame(next);
   removeEventListener('resize', measure);
   root.removeProperty('--sticks-space');
 });

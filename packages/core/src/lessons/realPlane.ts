@@ -52,7 +52,6 @@ const SLOPE_GATES: readonly GateSpec[] = [
 const SLOPE_SPEED = { min: 26, max: 35, warnAbove: 42, speedKind: 'air' } as const;
 const SET_FLAPS = {
   controlHint: { control: 'flaps', direction: 1 },
-  alsoHints: [{ control: 'throttle', direction: -1 }],
   hintAfter: 12,
   checkpoint: FINAL_START,
   goal: {
@@ -382,7 +381,7 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
         id: 'downwind', promptKey: 'realPlaneCircuit.downwind',
         controlHint: { control: 'roll', direction: -1 },
         hintAfter: 25,
-        checkpoint: { anchor: 'mainRunway', offset: [-720, 140, 660], headingOffset: Math.PI, speed: 40 },
+        checkpoint: { anchor: 'mainRunway', offset: [-420, 140, 860], headingOffset: -Math.PI / 2, speed: 40 }, // before the turn
         goal: {
           kind: 'gateSequence', forgiving: true, weight: 40, labelKey: 'rings',
           gates: [
@@ -441,6 +440,7 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
       {
         id: 'set-flaps', promptKey: 'realPlaneLanding.soloFlaps',
         ...SET_FLAPS,
+        alsoHints: [{ control: 'throttle', direction: -1 }],
         teleportOnEnter: true, fade: true,
         scoreWeight: 20, scoreLabelKey: 'controls',
       },
