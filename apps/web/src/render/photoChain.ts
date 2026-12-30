@@ -2,7 +2,7 @@ import type { TileKey } from '@f-light/core/worldTiles';
 
 /** Keep packaged levels and any streamed detail beyond them. A gap before
  * a bundled photo must never trigger a network request or stall the chain. */
-export function photoChain(chain: TileKey[], bundled?: ReadonlyMap<string, string>) {
+export function photoChain<T extends TileKey>(chain: readonly T[], bundled?: ReadonlyMap<string, string>): readonly T[] {
   if (!bundled?.size) return chain;
   const packed = (t: TileKey) => bundled.has(`tiles/imagery/${t.z}/${t.x}/${t.y}.jpg`);
   let last = chain.length - 1;

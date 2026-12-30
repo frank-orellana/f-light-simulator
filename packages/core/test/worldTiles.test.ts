@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { geoToLocal } from '../src/map.ts';
+import { tilesAround } from '../src/tileTree.ts';
 import {
-  ancestorTile, MAX_DETAIL_ZOOM, polygonMeetsRect, sampleSubChunk, skirtDepth, tileBounds, tileName, tileOf, tileRect, tilesAround,
+  ancestorTile, MAX_DETAIL_ZOOM, polygonMeetsRect, sampleSubChunk, skirtDepth, tileBounds, tileName, tileOf, tileRect,
   tilesNest, WORLD_TILES, WorldGround, type TileKey,
 } from '../src/worldTiles.ts';
 
