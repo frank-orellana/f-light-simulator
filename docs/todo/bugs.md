@@ -34,6 +34,8 @@ Known issues, to deal with later:
       - [ ] Garbage on High, `pnpm prof --capture` on the PC, 2026-12-29: 53 KB a frame standing still (`ground`), about 71 in
         flight. Every collection is a stutter in VR. Left in flight: new mesh copies for the trees that come near (`make` and
         `copyOf` in `tiles.ts`, 15), Babylon's own drawing, the frame in App.vue (10, with the flight step's 3.5), `worldTerrain.ts` (3).
+      - [ ] One pause of about 240 ms on the way out from Lake Tahoe (`ktvl`; PC, High, 12 km out, 2026-12-30), before
+        and after the trees were planted with less garbage (PR #141), so that is not its cause. Find which task it is.
       - [ ] `pnpm bench` and `pnpm prof --android` in our Android app instead of Chrome, which holds a page at 60 fps on the
         S21 Ultra (PERFORMANCE.md, "Measure the S21 Ultra at 120 fps"): until then their results there are capped.
       - [ ] A VR scene in the benchmark: two eyes, perhaps with an emulated headset (Meta's
