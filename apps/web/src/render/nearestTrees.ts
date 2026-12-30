@@ -9,6 +9,7 @@
 // measures the same way as the search, so a tree gives way as gradually when the camera turns as when it moves.
 // In flight the models fill a shape on the ground instead, about where the eyes are (treeFocus.ts): a tree then counts as far as
 // the smallest copy of that shape that holds it reaches. Trees the cockpit hides are left out (cockpitCover.ts).
+// Of the models chosen, only those in a camera's view are sent to be drawn (IN_VIEW): behind it a tree is neither model nor picture.
 // The hand-over: over a few metres a tree's model gives way to its picture, dot by dot (the dither of
 // distanceFade.ts). Those metres lie in the widest gap between one tree's distance and the next one's, among
 // the last third of the nearest, so with the camera still no tree is half and half: from the air, where all
@@ -39,6 +40,10 @@ const OUTSIDE = 6;
 const BALL = 8;
 /** The view is taken this much wider on each side, for turning, and never wider than WIDEST; in VR, as wide as a headset's. All from its middle, rad. */
 const WIDER = 0.17, WIDEST = 1.4, HEADSET = 1.05;
+/** A model is drawn when a ball round it, this much wider than the tree, m, is in the view: wind, and between the eyes. The view is taken this much wider, rad; the other one more, as its camera is moved later. */
+const IN_VIEW = 1, SPARE = 0.02, LATER = 0.25;
+/** One sent stays until it is this far out of view, per metre of its distance: a camera that turns to and fro does not have them sent each frame. */
+const STAY = 0.03;
 const CELL = 16;
 /** With a shape, the models give way to their pictures over the last of their reach, m: there the shape does not end by itself. */
 const EDGE = 20;
@@ -48,15 +53,25 @@ export type Sight = Float32Array;
 export const newSight = (): Sight => Float32Array.of(0, 0, 1, 0, 1, 0, 0, 1, 0, 1);
 
 const AHEAD = Vector3.Forward(), UP = Vector3.Up(), way = new Vector3();
-/** What a camera sees, the shape of its picture, and wider by as much on every side, rad. */
-export function sightOf(camera: Camera, sight: Sight, wider = WIDER) {
+/** What a camera sees, the shape of its picture, and wider by as much on every side, rad. In VR, what either eye does. */
+export function sightOf(camera: Camera, sight: Sight, wider = WIDER, aspect = camera.getEngine().getAspectRatio(camera)) {
   camera.getDirectionToRef(AHEAD, way);
   way.normalize().toArray(sight, 0);
   camera.getDirectionToRef(UP, way);
   way.normalize().toArray(sight, 3);
-  const aspect = camera.getEngine().getAspectRatio(camera), side = Math.tan(camera.fov / 2), vr = camera.rigCameras.length > 0;
-  const up = camera.fovMode === Camera.FOVMODE_HORIZONTAL_FIXED ? side / aspect : side;
-  const across = Math.min((vr ? HEADSET : Math.atan(up * aspect)) + wider, WIDEST), high = Math.min((vr ? HEADSET : Math.atan(up)) + wider, WIDEST);
+  const side = Math.tan(camera.fov / 2), up = camera.fovMode === Camera.FOVMODE_HORIZONTAL_FIXED ? side / aspect : side;
+  let across = Math.atan(up * aspect), high = Math.atan(up);
+  if (camera.rigCameras.length) across = high = HEADSET;
+  for (const eye of camera.rigCameras) {
+    // Each eye sees farther to its own side, and in some headsets looks that way too.
+    const { m } = eye.getProjectionMatrix();
+    eye.getDirectionToRef(AHEAD, way);
+    const apart = Math.acos(Math.min((way.x * sight[0] + way.y * sight[1] + way.z * sight[2]) / way.length(), 1));
+    across = Math.max(across, apart + Math.atan((1 + Math.abs(m[8])) / Math.abs(m[0])));
+    high = Math.max(high, apart + Math.atan((1 + Math.abs(m[9])) / Math.abs(m[5])));
+  }
+  across = Math.min(across + wider, WIDEST);
+  high = Math.min(high + wider, WIDEST);
   sight[6] = Math.cos(across);
   sight[7] = Math.sin(across);
   sight[8] = Math.cos(high);
@@ -65,6 +80,14 @@ export function sightOf(camera: Camera, sight: Sight, wider = WIDER) {
 }
 
 const NONE = newSight();
+
+/** How many numbers a view takes: its Sight, where from, and 1 (0: there is none). */
+const VIEW = 14;
+function see(view: Float32Array, camera: Camera, wider: number, aspect?: number) {
+  sightOf(camera, view, wider, aspect);
+  camera.globalPosition.toArray(view, 10);
+  view[13] = 1;
+}
 
 /** Finds the few places nearest a point, with no memory of its own made at each search. */
 export class NearestPlaces {
@@ -297,8 +320,12 @@ varying float vNearest;
 /** A tree as it is drawn: of kind k, its matrix (from a tree 1 m tall at the origin to its place), its tints per look (r, g, b, k). */
 export interface DrawnTree { kind: number; matrix: Matrix; looks: number[][] }
 
-/** One among the nearest. round: the last choice it was in; away: how far it was from the camera when last measured, squared, m2. */
-interface NearTree extends DrawnTree { id: number; round: number; away: number }
+/** One among the nearest. round: the last choice it was in; away: how far it was from the camera when last measured, squared, m2;
+ * out: how far out of every view, m (below 0: in one); past: the same, less by its STAY; sent: whether it is among those drawn. */
+interface NearTree extends DrawnTree { id: number; round: number; away: number; out: number; past: number; sent: boolean }
+
+/** Another camera that draws the trees at the same time, and the shape of its picture, width / height. */
+export interface OtherView { camera: Camera; aspect: number }
 
 export interface NearestTrees {
   /** The models' materials, which dispose leaves. */
@@ -306,8 +333,8 @@ export interface NearestTrees {
   /** Where the next tree stands and of which kind it is, before build. */
   add(matrix: Matrix, kind: number): void;
   build(): void;
-  /** Every frame: the models to where the camera and the aircraft are now. curve: the shape they fill, or the nearest in view; hidden: trees to leave out. */
-  update(eye: Vector3, aircraft: Vector3, camera: Camera, curve?: Curve, hidden?: Hidden): void;
+  /** Every frame: the models to where the camera and the aircraft are now. curve: the shape they fill, or the nearest in view; hidden: trees to leave out; other: a second view of them. */
+  update(eye: Vector3, aircraft: Vector3, camera: Camera, curve?: Curve, hidden?: Hidden, other?: OtherView): void;
   /** Shows look i of the tints. */
   show(look: number): void;
   showAll(shown: boolean): void;
@@ -321,7 +348,8 @@ export interface NearestTrees {
  * asked for again as it comes near: kept, it was 23 MB in a map of 195,000 trees.
  */
 export function nearestTrees(models: Mesh[][], count: number, pictures: Material, all: number, treeAt: (i: number) => DrawnTree, reach: number, wider = WIDER): NearestTrees {
-  const spheres = new Float32Array(25), sight: Sight = spheres.subarray(10, 20);
+  // Past what the shader is given: what each view sees, where from (3 numbers), and whether there is one.
+  const spheres = new Float32Array(25 + 2 * VIEW), sight: Sight = spheres.subarray(10, 20), views = [25, 25 + VIEW].map((at) => spheres.subarray(at, at + VIEW));
   spheres[24] = reach;
   const materials = [...new Set(models.flat().map((m) => m.material!))];
   for (const m of materials) new NearestFade(m, spheres, true);
@@ -359,7 +387,7 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
     }
     first?.thinInstanceSetBuffer('tint', tint, 4, false);
     for (const mesh of others) for (const name of ['world0', 'world1', 'world2', 'world3', 'tint']) mesh.setVerticesBuffer(first.getVertexBuffer(name)!);
-    return { meshes, matrix, tint, trees: [] as NearTree[], changed: false };
+    return { meshes, matrix, tint, trees: [] as NearTree[], sent: [] as NearTree[], changed: false };
   });
   /** The nearest to a point join the drawn; those already there stay as they are. */
   function gather(p: Vector3, most: number, which: number, sight?: Sight, curve?: Curve, hidden?: Hidden) {
@@ -374,10 +402,9 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
     for (let i = 0; i < n; i++) {
       const id = places!.found[i], known = drawn.get(id);
       if (known) { known.round = round; continue; }
-      const tree = { ...treeAt(id), id, round, away: 0 }, kind = copies[tree.kind];
+      const tree = { ...treeAt(id), id, round, away: 0, out: 0, past: 0, sent: false }, kind = copies[tree.kind];
       drawn.set(id, tree);
       kind.trees.push(tree);
-      kind.changed = true;
     }
   }
   /** The hand-over about a point goes to its gap. follow: how much of the way. */
@@ -388,14 +415,32 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
     spheres[end] = Math.min(spheres[end] + (middle + half - spheres[end]) * part, radius);
     spheres[start] = Math.min(spheres[start] + (middle - half - spheres[start]) * part, spheres[end] - 0.1);
   }
-  /** The trees no longer chosen go, and each kind whose trees or tints are others is sent again. */
+  /** How far each tree is out of the views. */
+  function measure() {
+    for (const tree of drawn.values()) tree.out = tree.past = Infinity;
+    for (const [ax, ay, az, ux, uy, uz, cosAcross, sinAcross, cosHigh, sinHigh, x, y, z, on] of views) {
+      if (!on) continue;
+      const sx = uy * az - uz * ay, sy = uz * ax - ux * az, sz = ux * ay - uy * ax;
+      for (const tree of drawn.values()) {
+        const { id } = tree, half = rooms[2 * id], room = Math.hypot(half, rooms[2 * id + 1]) + IN_VIEW;
+        const dx = feet[3 * id] - x, dy = feet[3 * id + 1] + half - y, dz = feet[3 * id + 2] - z, along = dx * ax + dy * ay + dz * az;
+        const side = Math.abs(dx * sx + dy * sy + dz * sz) * cosAcross - along * sinAcross, high = Math.abs(dx * ux + dy * uy + dz * uz) * cosHigh - along * sinHigh;
+        const out = Math.max(side, high) - room;
+        tree.out = Math.min(tree.out, out);
+        tree.past = Math.min(tree.past, out - STAY * Math.hypot(dx, dy, dz));
+      }
+    }
+  }
+  /** The trees no longer chosen go, and each kind with others to draw, or other tints, is sent again. */
   function send(eye: Vector3) {
     let farthest: NearTree | undefined, sent = false;
+    measure();
     for (const kind of copies) {
-      const { trees, matrix, tint } = kind;
+      const { trees, sent: near, matrix, tint } = kind;
       let left = 0;
       for (const tree of trees) {
-        if (tree.round !== round) { drawn.delete(tree.id); kind.changed = true; continue; }
+        if (tree.round !== round) { drawn.delete(tree.id); kind.changed ||= tree.sent; continue; }
+        kind.changed ||= tree.out < 0 && !tree.sent;
         const at = 3 * tree.id;
         tree.away = (feet[at] - eye.x) ** 2 + (feet[at + 1] - eye.y) ** 2 + (feet[at + 2] - eye.z) ** 2;
         if (!farthest || tree.away > farthest.away) farthest = tree;
@@ -403,17 +448,20 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
       }
       trees.length = left;
       if (!kind.changed) continue;
+      near.length = 0;
+      for (const tree of trees) if (tree.sent = tree.past < 0) near.push(tree);
+      left = near.length;
       // Near to far, whatever shape or place each was chosen by: the near ones hide what is behind them. Another order alone is not worth sending.
       for (let i = 1; i < left; i++) {
-        const tree = trees[i];
+        const tree = near[i];
         let k = i;
-        for (; k > 0 && trees[k - 1].away > tree.away; k--) trees[k] = trees[k - 1];
-        trees[k] = tree;
+        for (; k > 0 && near[k - 1].away > tree.away; k--) near[k] = near[k - 1];
+        near[k] = tree;
       }
       // Copies stand about the nearest of them: their places in the whole map would shake in a float.
-      const first = left ? 3 * trees[0].id : 0, x = feet[first], y = feet[first + 1], z = feet[first + 2];
+      const first = left ? 3 * near[0].id : 0, x = feet[first], y = feet[first + 1], z = feet[first + 2];
       for (let i = 0; i < left; i++) {
-        const { id, matrix: from, looks } = trees[i], at = 16 * i;
+        const { id, matrix: from, looks } = near[i], at = 16 * i;
         from.copyToArray(matrix, at);
         matrix[at + 12] = feet[3 * id] - x;
         matrix[at + 13] = feet[3 * id + 1] - y;
@@ -435,7 +483,7 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
     if (!sent || !farthest) return;
     // What is cut out is drawn in the order of these (scene.ts): by its nearest tree. Babylon's own come of the copies as they were made, all zeros: no number.
     // Wood goes by the farthest tree, so after every kind's leaves.
-    for (const { meshes, trees } of copies) {
+    for (const { meshes, sent: trees } of copies) {
       if (trees.length) for (const mesh of meshes) mesh.getBoundingInfo().boundingSphere.centerWorld.fromArray(feet, 3 * (wood.has(mesh.material!) ? farthest : trees[0]).id);
     }
   }
@@ -448,13 +496,15 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
       for (let k = 12; k < 15; k++) feet[added++] = m[k];
     },
     build() { places = new NearestPlaces(feet, count); },
-    update(eye, aircraft, camera, curve, hidden) {
+    update(eye, aircraft, camera, curve, hidden, other) {
       if (!places || !shown) return;
       const follow = 1 - Math.exp(-pictures.getScene().getEngine().getDeltaTime() / 1000 / FOLLOW);
       eye.toArray(spheres, 0);
       aircraft.toArray(spheres, 4);
       sightOf(camera, sight, wider);
       if (curve) spheres.set(curve, 20); else spheres[23] = -1;
+      see(views[0], camera, SPARE);
+      if (other) see(views[1], other.camera, LATER, other.aspect); else views[1].fill(0);
       // Chosen again only when something moved: the rest of the time, only the hand-over goes on.
       let same = !stale && !hidden;
       for (let i = 0; i < asked.length && same; i++) same = asked[i] === spheres[i] || i === 3 || i > 6 && i < 10;

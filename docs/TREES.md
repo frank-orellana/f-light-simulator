@@ -210,7 +210,9 @@ dither of 4 m at most, in the widest gap between the distances of two trees amon
 and all of the count are models. It moves to another gap in a moment (0.25 s), and with the camera still no tree is
 half and half: from the air, where all are about as far, that looked grainy. Of a map's trees only where each stands is
 kept for this (6 MB for 195,000); the rest is worked out as one comes near. Copies are sent to the graphics card only when
-the list changes. For a set with near models (`TREE_SET`, `vegetation.ts`), a crown's pictures are lit by where on the crown a
+what is drawn changes, kind by kind. Of the trees chosen only those in a view are drawn (`measure`): the main camera's, either eye's in VR,
+and the radio's video in the ground view. A new camera that draws trees must be given to `Field.update` too (`OtherView`), or
+trees are missing in it: a chosen tree that is not drawn has no picture either. For a set with near models (`TREE_SET`, `vegetation.ts`), a crown's pictures are lit by where on the crown a
 point is and where the eye is, not by which picture it is on, so no line shows down the trunk where two cross; trunks are lit
 as upright and round, and limbs above the crown's foot as the leaves round them. Seasons, wind and
 the leaves' short program are those of the old trees; pictures cast the shadows, and near models take none.

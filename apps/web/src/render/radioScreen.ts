@@ -11,6 +11,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { FovView, VideoQuality } from '@f-light/core/settings';
 import { createCameraRig, type CameraRig, type SolidAt } from './cameras';
+import type { OtherView } from './nearestTrees';
 import { createRadioModel, radioScreenPlace } from './radioModel';
 import { RADIO_EYE, RADIO_LEAN, RADIO_SHAPE, type RadioAt } from './radioView';
 import { skipTiles } from './treeBatch';
@@ -49,6 +50,8 @@ export interface RadioOnPage {
 }
 
 export interface RadioScreen {
+  /** What its video shows, while it is on. */
+  readonly view: OtherView | undefined;
   /**
    * Called every frame before the scene is drawn: aims the onboard camera, places the radio
    * by its place on the page and moves its sticks, or turns it all off when it is not on the page.
@@ -163,5 +166,6 @@ export function createRadioScreen(
     v.height = high / area.height;
   }
 
-  return { update, off: () => turn(false) };
+  const view = { camera: rig.camera, aspect: 1 / RADIO_SHAPE };
+  return { get view() { return on ? view : undefined; }, update, off: () => turn(false) };
 }

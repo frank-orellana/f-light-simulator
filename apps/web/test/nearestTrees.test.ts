@@ -186,7 +186,7 @@ test('the nearest trees are drawn by count, sent to the graphics card only when 
     mesh.material = new StandardMaterial(`leaves${k}`, scene);
     return [mesh];
   });
-  const camera = new FreeCamera('camera', Vector3.Zero(), scene);
+  const camera = new FreeCamera('camera', new Vector3(50, 0, -300), scene); // all of them in its view
   let asked = 0;
   const treeAt = (i: number) => {
     asked++;
@@ -227,7 +227,7 @@ test('the nearest trees are drawn by count, sent to the graphics card only when 
 });
 
 test('in flight each tree is asked for once as it comes near, and stands and looks as it should', () => {
-  const scene = new Scene(new NullEngine()), camera = new FreeCamera('camera', Vector3.Zero(), scene), places = wood(3000, 900), KINDS = 3, sent = new Map<string, Float32Array>();
+  const scene = new Scene(new NullEngine()), camera = new FreeCamera('camera', new Vector3(0, 0, -2000), scene) /* all in its view */, places = wood(3000, 900), KINDS = 3, sent = new Map<string, Float32Array>();
   const kinds = Array.from({ length: KINDS }, (_, k) => {
     const mesh = MeshBuilder.CreateBox(`tree${k}`, {}, scene);
     mesh.material = new StandardMaterial(`leaves${k}`, scene);
@@ -270,7 +270,26 @@ test('in flight each tree is asked for once as it comes near, and stands and loo
   assert.ok(came > 200, `${came} came`);
 });
 
-test('all along a flight the models are the trees that measuring every one gives, and with nothing moving none is looked for', () => {
+test('in VR the view holds what each eye sees, however wide the headset and wherever its eyes look', () => {
+  const scene = new Scene(new NullEngine()), head = new FreeCamera('head', Vector3.Zero(), scene), turn = Quaternion.RotationYawPitchRoll(0.7, 0.2, 0);
+  head.rotationQuaternion = turn.clone();
+  head.computeWorldMatrix();
+  for (const [outer, inner, high, cant] of [[0.96, 0.75, 0.9, 0], [1.1, 0.7, 1.15, 0.1]]) {
+    head.rigCameras.length = 0;
+    for (const side of [-1, 1]) {
+      const eye = new FreeCamera('eye', Vector3.Zero(), scene, false), left = Math.tan(side < 0 ? outer : inner), right = Math.tan(side < 0 ? inner : outer), up = Math.tan(high), down = Math.tan(0.6);
+      eye.rotationQuaternion = turn.multiply(Quaternion.RotationYawPitchRoll(side * cant, 0, 0));
+      eye.computeWorldMatrix();
+      eye.freezeProjectionMatrix(Matrix.FromValues(2 / (left + right), 0, 0, 0, 0, 2 / (up + down), 0, 0, (left - right) / (left + right), (down - up) / (up + down), 1, 1, 0, 0, -0.1, 0));
+      head.rigCameras.push(eye);
+    }
+    const sight = sightOf(head, newSight(), 0.05), across = Math.acos(sight[6]), up = Math.acos(sight[8]);
+    assert.ok(across >= outer + cant && across < 1.4, `${across} rad to the side`);
+    assert.ok(up >= high && up < 1.4, `${up} rad up`);
+  }
+});
+
+test('all along a flight the models are, of the trees that measuring every one gives, those in view, and with nothing moving none is looked for', () => {
   const ALL = 6000, MODELS = 48, REACH = 260, places = wood(ALL, 1200), scene = new Scene(new NullEngine());
   const mesh = MeshBuilder.CreateBox('tree', {}, scene), camera = new FreeCamera('camera', Vector3.Zero(), scene), plane = new TransformNode('plane', scene), focus = createTreeFocus();
   mesh.material = new StandardMaterial('leaves', scene);
@@ -302,7 +321,17 @@ test('all along a flight the models are the trees that measuring every one gives
     }).filter(({ d }) => d < Infinity).sort((a, b) => a.d - b.d);
     return far.slice(0, most).map(({ i }) => i);
   }
-  let x = -300, z = -450, yaw = 0, few = 0;
+  /** Whether a camera sees some of a tree 1 m tall, by its own picture. */
+  function sees(camera: FreeCamera, i: number, aspect?: number) {
+    const { m } = camera.getViewMatrix(true), up = Math.tan(camera.fov / 2), wide = up * (aspect ?? camera.getEngine().getAspectRatio(camera));
+    return [0, 1].some((top) => {
+      const [x, y, z] = [places[3 * i], places[3 * i + 1] + top, places[3 * i + 2]];
+      const [a, b, c] = [0, 1, 2].map((k) => x * m[k] + y * m[4 + k] + z * m[8 + k] + m[12 + k]);
+      return c > 0 && Math.abs(a) < c * wide && Math.abs(b) < c * up;
+    });
+  }
+  const onboard = new FreeCamera('onboard', Vector3.Zero(), scene);
+  let x = -300, z = -450, yaw = 0, few = 0, chosen = 0, sent = 0;
   for (let frame = 0; frame < 600; frame++) {
     // Chase, cockpit and from the ground in turns, out of the wood and back, and once put somewhere else.
     const view = (['chase', 'cockpit', 'ground'] as const)[Math.floor(frame / 40) % 3], y = view === 'ground' ? 2 : 40 + 20 * Math.sin(frame / 25), rate = 0.8 * Math.sin(frame / 30);
@@ -317,16 +346,25 @@ test('all along a flight the models are the trees that measuring every one gives
     camera.computeWorldMatrix();
     const curve = focus.update(1 / 20, view, camera, plane, 0), hidden = view === 'cockpit' ? hides : undefined, forAircraft = view === 'ground' ? Math.round(MODELS / 4 * Math.min(Vector3.Distance(camera.position, plane.position) / 80, 1)) : 0;
     const share = view === 'ground' ? forAircraft : Math.round(MODELS / 4 / 80);
-    trees.update(camera.position, plane.position, camera, curve, hidden);
+    onboard.position.copyFrom(plane.position);
+    onboard.rotationQuaternion = Quaternion.RotationYawPitchRoll(yaw + 2, 0, 0);
+    onboard.computeWorldMatrix();
+    const other = view === 'ground' ? { camera: onboard, aspect: 1.8 } : undefined; // the radio's screen
+    trees.update(camera.position, plane.position, camera, curve, hidden, other);
     const drawn = mesh.isVisible ? Array.from({ length: mesh.thinInstanceCount }, (_, i) => tints[4 * i]) : [];
     const mine = new Set([...nearest(camera.position, MODELS - share, curve, hidden, sightOf(camera, sight)), ...nearest(plane.position, share)]);
-    assert.deepEqual(drawn.toSorted((a, b) => a - b), [...mine].sort((a, b) => a - b), `frame ${frame}, ${view}`);
+    assert.ok(drawn.every((i) => mine.has(i)) && new Set(drawn).size === drawn.length, `frame ${frame}, ${view}`);
+    const left = [...mine].filter((i) => !drawn.includes(i));
+    assert.ok(!left.some((i) => sees(camera, i) || other && sees(onboard, i, other.aspect)), `frame ${frame}, ${view}: one in view is not drawn`);
+    chosen += mine.size;
+    sent += drawn.length;
     if (mine.size < MODELS / 2) few++;
     searches = 0;
-    trees.update(camera.position, plane.position, camera, curve);
-    trees.update(camera.position, plane.position, camera, curve);
+    trees.update(camera.position, plane.position, camera, curve, undefined, other);
+    trees.update(camera.position, plane.position, camera, curve, undefined, other);
     assert.ok(searches <= (hidden ? 2 : 0) , `${searches} searches with nothing moving`);
   }
+  assert.ok(sent < 0.7 * chosen, `${sent} of ${chosen} drawn`);
   assert.ok(few > 20, `${few} frames with few trees about`);
   NearestPlaces.prototype.search = search;
 });

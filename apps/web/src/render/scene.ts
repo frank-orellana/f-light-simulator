@@ -831,7 +831,7 @@ export function startRenderer(
       airfieldAids?.update(eye, dt, sockWind());
       previewMarkers?.update(eye);
       rings?.update(eye, freeCam);
-      field?.update(eye, freeCam.target, freeCam);
+      field?.update(eye, freeCam.target, freeCam, undefined, undefined, radio.view);
     } else {
       const shown = getView();
       // In VR the App lets the chase through only for a lesson that holds it (the comfort chase).
@@ -902,7 +902,7 @@ export function startRenderer(
         if (aboard) hidden = (cover ??= createCockpitCover(scene, plane, (mesh) => mesh.name === PROP_DISC || moves(mesh))).update(dt, main.camera);
         else cover?.changed();
       }
-      field?.update(eye, plane.position, vr ?? main.camera, curve, hidden);
+      field?.update(eye, plane.position, vr ?? main.camera, curve, hidden, radio.view);
     }
     builds.run(covered);
     const sceneryEnd = performance.now();
