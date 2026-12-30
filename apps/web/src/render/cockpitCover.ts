@@ -65,8 +65,13 @@ export function createCockpitCover(scene: Scene, plane: TransformNode, skip: (me
       mesh.computeWorldMatrix(true);
       target.setMaterialForRendering(mesh, lookOf(mesh));
     }
-    // Their little program is made on the first flight aboard: drawn once it is there.
-    if (!parts.every((mesh) => lookOf(mesh).isReady(mesh))) return false;
+    // Their little program is made on the first flight aboard: drawn once it is there. Asked for in the drawing's own pass: in the
+    // picture's it would take the place of the parts' own programs, and as their materials are frozen they would stay black.
+    const pass = engine.currentRenderPassId;
+    engine.currentRenderPassId = target.renderPassId;
+    const made = parts.every((mesh) => lookOf(mesh).isReady(mesh));
+    engine.currentRenderPassId = pass;
+    if (!made) return false;
     lens.layerMask = camera.layerMask;
     lens.position.copyFrom(camera.globalPosition);
     lens.rotationQuaternion ??= new Quaternion();
