@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formFactorFor, isHeadsetUserAgent, isIosUserAgent, memoryRoomFor, presetFor } from '../src/device.ts';
+import { formFactorFor, isHeadsetUserAgent, isIosUserAgent, memoryRoomFor, presetFor, tilesKept } from '../src/device.ts';
 
 const QUEST = 'Mozilla/5.0 (X11; Linux x86_64; Quest 3) AppleWebKit/537.36 (KHTML, like Gecko) OculusBrowser/40.1.0 Chrome/140.0.0.0 VR Safari/537.36';
 const PICO = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) PicoBrowser/3.3.22 Chrome/105.0.5195.68 VR Safari/537.36';
@@ -28,6 +28,14 @@ test('room to keep things: by the memory told, else by the kind of device', () =
   assert.deepEqual([2, 4, 8, 16, 32].map((memory) => memoryRoomFor({ ...pc, memory })), ['little', 'little', 'some', 'plenty', 'plenty']);
   assert.equal(memoryRoomFor({ ...phone, memory: 8 }), 'some');
   assert.deepEqual([pc, phone, headset].map(memoryRoomFor), ['some', 'little', 'little']);
+});
+
+test('tiles kept: all where there is plenty of memory, fewer with less', () => {
+  assert.deepEqual([64, 40].map((most) => tilesKept(most, 'plenty', 9)), [64, 40]);
+  assert.deepEqual([64, 40].map((most) => tilesKept(most, 'some', 9)), [48, 30]);
+  assert.deepEqual([64, 40].map((most) => tilesKept(most, 'little', 9)), [32, 20]);
+  assert.equal(tilesKept(64, 'little', 30), 45); // more are wanted: some past them stay all the same
+  assert.equal(tilesKept(64, 'little', 60), 64);
 });
 
 test('the first preset: headsets by chip, computers by cores and memory', () => {

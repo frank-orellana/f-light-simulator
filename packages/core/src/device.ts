@@ -60,6 +60,14 @@ export type MemoryRoom = 'little' | 'some' | 'plenty';
 export const memoryRoomFor = ({ headset, touch, memory }: DeviceHints): MemoryRoom =>
   memory === undefined ? (headset || touch ? 'little' : 'some') : memory <= 4 ? 'little' : memory <= 8 ? 'some' : 'plenty';
 
+const TILE_SHARE: Record<MemoryRoom, number> = { little: 1 / 2, some: 3 / 4, plenty: 1 };
+/**
+ * How many of a streamed layer's tiles stay built, of the most it ever keeps: those past the ones wanted now are for a pilot who
+ * turns back. Always half as many again as wanted, so a flight round and round at a tile's edge builds nothing anew.
+ * Not for the ground's: a single lap round a field wants more than half of its 160, and they are the dearest to build again.
+ */
+export const tilesKept = (most: number, room: MemoryRoom, wanted: number) => Math.min(most, Math.ceil(Math.max(most * TILE_SHARE[room], wanted * 1.5)));
+
 export type FormFactor = 'xr' | 'desktop' | 'tablet' | 'phone';
 
 /** The layout: a touch screen's short side (CSS pixels, the same either way up) tells a tablet from a phone. */

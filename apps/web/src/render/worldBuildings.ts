@@ -8,6 +8,7 @@
 //
 // Where a city's own model is open (core cityModels.ts, tiles/city), its buildings (cityModels.ts)
 // stand in place of the map's, a place's own buildings included: field.ts leaves those to this layer.
+import { tilesKept } from '@f-light/core/device';
 import { CitySolids, standsAt } from '@f-light/core/citySolids';
 import { cityOf, CITY_MODELS_VERSION, decodingCityTile, isCityTile, type CityTile } from '@f-light/core/cityModels';
 import { cityMeshes, type CityMeshes } from './cityModels';
@@ -29,14 +30,16 @@ import {
 import { seenRun } from './awayWalls';
 import { createBatch } from './batch';
 import { createPool } from './pool';
+import { memoryRoom } from '../platform/device';
 import { Footing, type BuildQueue } from './buildQueue';
 import { receiveShade } from './sceneryShade';
 import { fetchTileFile, groundUnder, onPaving, pavingOf, type Clearance } from './worldFiles';
 
 /** Seconds between checking wanted building tiles around the camera. */
 const EVERY = 0.5;
-/** Maximum cached z14 building tiles before least-recently-used tiles are evicted. */
+/** Maximum cached z14 building tiles, fewer with little memory (core tilesKept), before least-recently-used tiles are evicted. */
 const KEEP = 40;
+const ROOM = memoryRoom();
 /** No buildings this near paving: past a runway's ends, beside it, round the rest (m). */
 const CLEAR: Clearance = { ends: 50, sides: 20, other: 10 };
 /** Foundation depth below ground (m) so buildings on sloped terrain never float. */
@@ -430,9 +433,10 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
           show(entry, false);
         }
       }
-      if (loaded.size > KEEP) {
+      const most = tilesKept(KEEP, ROOM, active.size);
+      if (loaded.size > most) {
         const old = [...loaded.entries()].filter(([name]) => !active.has(name)).sort((a, b) => a[1].used - b[1].used);
-        for (const [name] of old.slice(0, loaded.size - KEEP)) drop(name);
+        for (const [name] of old.slice(0, loaded.size - most)) drop(name);
       }
     },
     dispose() {

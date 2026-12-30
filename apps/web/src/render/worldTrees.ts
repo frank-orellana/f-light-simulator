@@ -14,12 +14,14 @@ import { LOOKS, lookOf } from './worldTreeLook';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
+import { tilesKept } from '@f-light/core/device';
 import { heightAt, treeShown, waterAt, type FieldMap, type Structure } from '@f-light/core/map';
 import type { SceneryDetail, Season } from '@f-light/core/settings';
 import { terrainReach } from '@f-light/core/terrain';
 import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
 import { inMouth } from '@f-light/core/tunnels';
 import { WORLD_TREE_ZOOM, worldTree, WorldTreeTile, worldTreeTilesAround } from '@f-light/core/worldTrees';
+import { memoryRoom } from '../platform/device';
 import { reportMissing } from '../platform/errors';
 import { Footing, type BuildQueue } from './buildQueue';
 import { fetchTileFile, groundUnder, onPaving, pavingOf, type Clearance } from './worldFiles';
@@ -27,8 +29,9 @@ import { createWorldImpostorTemplate, createWorldTreeCasters, loadTreeImpostors,
 
 /** Seconds between checking wanted tree tiles around the camera. */
 const EVERY = 0.5;
-/** Maximum cached z14 tree tiles before least-recently-used tiles are evicted. */
+/** Maximum cached z14 tree tiles, fewer with little memory (core tilesKept), before least-recently-used tiles are evicted. */
 const KEEP = 64;
+const ROOM = memoryRoom();
 /** So many trees are worked out at a time (buildQueue.ts Job). */
 const STEP = 100;
 /** No trees this near paving: past a runway's ends, beside it, round the rest (m). */
@@ -355,9 +358,10 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
       for (const [name, entry] of loaded) {
         if (!active.has(name)) entry.mesh?.setEnabled(false);
       }
-      if (loaded.size > KEEP) {
+      const most = tilesKept(KEEP, ROOM, active.size);
+      if (loaded.size > most) {
         const old = [...loaded.entries()].filter(([name]) => !active.has(name)).sort((a, b) => a[1].used - b[1].used);
-        for (const [name] of old.slice(0, loaded.size - KEEP)) drop(name);
+        for (const [name] of old.slice(0, loaded.size - most)) drop(name);
       }
     },
     dispose() {

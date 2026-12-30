@@ -30,7 +30,7 @@ const files = stub({
   fetchTileFile: async (_: string, name: string) => { forest ||= name; return name === forest ? file.slice().buffer : undefined; },
   groundUnder: () => true, pavingOf: () => [], onPaving: () => false,
 });
-const errors = stub({ reportMissing: (what: string, e: unknown) => { throw new Error(what, { cause: e }); } });
+const errors = stub({ reportMissing: (what: string, e: unknown) => { throw new Error(what, { cause: e }); }, memoryRoom: () => 'plenty' });
 registerHooks({ resolve: (id, context, next) => {
   if (id === './vegetation') return vegetation;
   if (id === './worldFiles') return files;
