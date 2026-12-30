@@ -9,8 +9,9 @@
 import { freezeStill, instances } from './tiles';
 import { asBuilt } from './treeOrder';
 import { createTreeBatches } from './treeBatch';
+import { byModel, standingTree, TreeTile } from './treeTile';
+import { LOOKS, lookOf } from './worldTreeLook';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { heightAt, treeShown, waterAt, type FieldMap, type Structure } from '@f-light/core/map';
@@ -22,7 +23,7 @@ import { decodeWorldTrees, WORLD_TREE_ZOOM, worldTreeTilesAround, type WorldTree
 import { reportMissing } from '../platform/errors';
 import { Footing, type BuildQueue } from './buildQueue';
 import { fetchTileFile, groundUnder, onPaving, pavingOf, type Clearance } from './worldFiles';
-import { createWorldImpostorTemplate, createWorldTreeCasters, KINDS, loadTreeImpostors, type Kind, type TreeImpostors } from './vegetation';
+import { createWorldImpostorTemplate, createWorldTreeCasters, loadTreeImpostors, type TreeImpostors } from './vegetation';
 
 /** Seconds between checking wanted tree tiles around the camera. */
 const EVERY = 0.5;
@@ -41,21 +42,6 @@ const PRESET: Record<SceneryDetail, { reach: number; share: number; casts: boole
   ultra: { reach: 5000, share: 1.0, casts: true },
 };
 
-type Rgb = readonly [number, number, number];
-interface Leaves { summer: Rgb; autumn: readonly Rgb[] }
-const OAK: Leaves = { summer: [0.24, 0.36, 0.13], autumn: [[0.46, 0.27, 0.1], [0.52, 0.2, 0.08], [0.38, 0.3, 0.13]] };
-const MAPLE: Leaves = { summer: [0.27, 0.41, 0.15], autumn: [[0.9, 0.42, 0.08], [0.78, 0.14, 0.07], [0.9, 0.62, 0.12]] };
-const BIRCH: Leaves = { summer: [0.34, 0.47, 0.17], autumn: [[0.88, 0.72, 0.16], [0.8, 0.62, 0.12]] };
-const RED_MAPLE: Leaves = { summer: [0.22, 0.33, 0.13], autumn: [[0.76, 0.1, 0.07], [0.86, 0.26, 0.06], [0.62, 0.09, 0.1]] };
-const PINE: Leaves = { summer: [0.12, 0.25, 0.12], autumn: [[0.12, 0.24, 0.11]] };
-const CEDAR: Leaves = { summer: [0.1, 0.21, 0.13], autumn: [[0.11, 0.2, 0.12]] };
-const BROADLEAF: readonly (readonly Leaves[])[] = [
-  [OAK, OAK, OAK, OAK, OAK, MAPLE, MAPLE, MAPLE, BIRCH, BIRCH],
-  [RED_MAPLE, RED_MAPLE, RED_MAPLE, RED_MAPLE, RED_MAPLE, RED_MAPLE, BIRCH],
-  [OAK],
-];
-const pick = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
-
 /** A square of ground, x and z in the map's frame (m). */
 export interface TreeBox { x0: number; z0: number; x1: number; z1: number }
 const sameBox = (a: TreeBox | undefined, b: TreeBox | undefined) => a === b
@@ -71,8 +57,8 @@ interface TileEntry {
   mesh?: Mesh;
   /** Per kind with trees here: the shadows' (casts). */
   casters?: Mesh[];
-  summer?: Float32Array;
-  autumn?: Float32Array;
+  summer?: ArrayLike<number>;
+  autumn?: ArrayLike<number>;
   builtScenery?: SceneryDetail;
   builtSkip?: TreeBox;
   footing?: Footing;
@@ -157,11 +143,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     const r = tileRect(map.origin, entry.tile);
     const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
     const width = r.x1 - r.x0, depth = r.z1 - r.z0;
-    const turn = new Quaternion(), size = new Vector3(), pos = new Vector3();
-    const matrices: Matrix[] = [];
-    const byKind: Matrix[][] = KINDS.map(() => []);
-    const summer: number[] = [];
-    const autumn: number[] = [];
+    const planted = TreeTile.take(LOOKS.length), tree = standingTree(LOOKS.length);
     const seedBase = entry.tile.x * 31 + entry.tile.y * 97;
     const forMap = map, footing = new Footing(map.world?.chunksIn(r) ?? [], (x, z) => heightAt(forMap, x, z));
 
@@ -177,30 +159,9 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
       if (forMap.world?.surfaceAt(x, z, 6) || (forMap.world && inMouth(forMap.world.bores, x, z))) return;
 
       const ground = footing.heightAt(x, z);
-      const rn = (k: number) => pick(seedBase + i + k * 0.137);
-      const conifer = t.kind % 2 === 1;
-      const where = Math.min(2, Math.floor(t.kind / 2));
-      const yaw = rn(1) * Math.PI * 2;
-      const lean = rn(2) * 0.08, leanTo = rn(3) * Math.PI * 2;
-      const leaves = conifer
-        ? (where === 1 ? CEDAR : PINE)
-        : BROADLEAF[where][Math.floor(rn(4) * BROADLEAF[where].length)];
-      const shade = 0.82 + rn(5) * 0.36, late = rn(6) < 0.25 ? 0.5 : 1;
-      const turned = leaves.autumn[Math.floor(rn(7) * leaves.autumn.length)];
-      const sum = leaves.summer.map((c) => c * shade);
-      const aut = turned.map((c, k) => (leaves.summer[k] + (c - leaves.summer[k]) * late) * shade);
-      const kind: Kind = conifer
-        ? (where === 1 || rn(8) < 0.5 ? 'spruce' : 'tall')
-        : where === 2 ? 'bush' : leaves === BIRCH ? 'tall' : rn(8) < 0.3 ? 'spread' : 'round';
-      const k = KINDS.indexOf(kind);
-      const h = t.height, wide = h * (0.85 + rn(9) * 0.3);
-      Quaternion.RotationYawPitchRollToRef(yaw, lean * Math.cos(leanTo), lean * Math.sin(leanTo), turn);
+      lookOf(t, seedBase + i, tree);
       // Local offset relative to the tile's centre (cx, 0, cz) for float32 floating-origin precision.
-      const matrix = Matrix.Compose(size.set(wide, h, wide * (0.85 + rn(11) * 0.3)), turn, pos.set(x - cx, ground, z - cz));
-      matrices.push(matrix);
-      byKind[k].push(matrix);
-      summer.push(sum[0], sum[1], sum[2], k);
-      autumn.push(aut[0], aut[1], aut[2], k);
+      planted.add(tree, x - cx, ground, z - cz);
     };
     for (let i = 0; i < entry.trees.length; i++) {
       plant(entry.trees[i], i);
@@ -214,7 +175,8 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     entry.builtSkip = forSkip;
     entry.footing = footing;
     entry.builtSurfaceRev = surface;
-    if (!matrices.length) return;
+    const trees = planted.done(), [summer, autumn] = trees.tints;
+    if (!trees.count) return;
 
     const mesh = template.quad.clone(`worldTrees@${tileName(entry.tile)}`);
     mesh.makeGeometryUnique();
@@ -222,28 +184,27 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     mesh.position.set(cx, 0, cz);
     mesh.isPickable = false;
     mesh.receiveShadows = false;
-    instances(mesh, matrices);
-    const sumArr = new Float32Array(summer);
-    const autArr = new Float32Array(autumn);
-    const active = new Float32Array(season === 'autumn' ? autArr : sumArr);
+    instances(mesh, trees.matrices as Float32Array);
+    const active = new Float32Array(season === 'autumn' ? autumn : summer);
     mesh.thinInstanceSetBuffer('tint', active, 4, false);
     freezeStill(mesh);
     mesh.setEnabled(enabled);
     batches.add(mesh, 'worldTrees');
 
     entry.mesh = mesh;
-    entry.summer = sumArr;
-    entry.autumn = autArr;
+    entry.summer = summer;
+    entry.autumn = autumn;
     if (PRESET[scenery].casts && casterTemplates) {
-      entry.casters = byKind.flatMap((kindMatrices, k) => {
-        if (!kindMatrices.length) return [];
+      const { meshes } = casterTemplates;
+      entry.casters = byModel(trees, meshes.length).flatMap((matrices, k) => {
+        if (!matrices.length) return [];
         // A copy of the geometry, not clone(), which walks every property there is.
-        const source = casterTemplates!.meshes[k], caster = new Mesh(`${source.name}@${tileName(entry.tile)}`, scene);
+        const source = meshes[k], caster = new Mesh(`${source.name}@${tileName(entry.tile)}`, scene);
         source.geometry!.copy(caster.name).applyToMesh(caster);
         caster.material = source.material;
         caster.isPickable = false;
         caster.position.set(cx, 0, cz);
-        instances(caster, kindMatrices);
+        instances(caster, matrices as Float32Array);
         freezeStill(caster);
         caster.setEnabled(false);
         return [caster];
