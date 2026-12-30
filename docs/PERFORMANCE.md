@@ -1678,8 +1678,10 @@ Slow on every phone, and worst when the game starts. Time until the first scene 
 So the order matters (`startScene` and `menuLoading` in `App.vue`):
 1. The start menu's aircraft, alone. It loads under the welcome and the mode screen, and the menu
    keeps every aircraft it has loaded (`turntable.ts`): choosing a map does not load it again.
-2. Once the player has picked no other for 2 s, or taps Fly: the 3D view, with the model of the
-   aircraft in the menu (`prepareModel` in `scene.ts`), then the scenery.
+2. Once the player has picked no other for 0.5 s, or taps Fly: the 3D view, with the model of the
+   aircraft in the menu (`prepareModel` in `scene.ts`), then the scenery. Behind the menu it is made ready and not drawn: the
+   build queue takes 16 ms of a frame, the shaders are asked for a part of the meshes at a time (`shadersAhead.ts`), and
+   the menu's aircraft stands still until that is done (`readying`), then turns, slowly at first (`turning.ts`).
 3. Fly on the map already built keeps it.
 4. A free flight then starts under a loading screen, held, until nothing round the start is missing (`sceneryWaits` in `scene.ts`:
    tiles and photos on their way, builds, shaders), 12 s at most (`settleScenery` in `App.vue`). Meanwhile the build queue
