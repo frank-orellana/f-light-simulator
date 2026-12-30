@@ -41,7 +41,7 @@ export function rotorHands(id: string, aims: (now: Parameters<Hands>[0]) => Aim 
     else if (aim.nose === undefined && d > 3) nose = Math.atan2(dx, dz);
     const want = rotate(fromAxisAngle([0, 1, 0], -nose), [dx / d * speed, aim.climb ?? clamp(0.6 * dy, 2), dz / d * speed]);
     if (s.onGround && height < 2 && (aim.climb ?? 0) < 0) return {};
-    const out = rotor.vel(turned(s, nose), dt, want);
+    const out = rotor.vel(turned(s, nose), dt, want, speed);
     return { ...out, aux: { collective: out.throttle } };
   };
 }

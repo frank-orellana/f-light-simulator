@@ -47,6 +47,7 @@ export const training = {
       heightYours: 'Now you hold the height too',
       tiltYours: 'Now you tilt it too; the height is held',
       turnsYours: 'Now you steer; the height is held',
+      pedalsYours: 'Now the pedals; the height is held',
       sidesSwap: 'Coming towards you, left and right swap',
       flareYours: 'Now the nose: a soft landing',
       allYours: 'Now all of it, on your own',
@@ -585,41 +586,93 @@ export const training = {
         prompt: 'Set it down on the pad.',
         hint: 'Lower the collective slowly, and all the way once it is down.',
       },
+      'realHeliHover.lift': {
+        prompt: 'Raise the collective gently until it hovers.',
+        hint: 'The cyclic and the pedals are held. Stop raising it once it leaves the ground.',
+      },
+      'realHeliHover.pedalLeft': {
+        prompt: 'Left pedal: turn the nose left, towards the runway.',
+        hint: 'A quarter turn. Let go of the pedal to stop.',
+      },
+      'realHeliHover.pedalRight': {
+        prompt: 'Right pedal: turn the nose back to where it was.',
+        hint: 'Ease off the pedal before you get there.',
+      },
+      'realHeliHover.moveAhead': {
+        prompt: 'Cyclic forward a little: move into the ring ahead, and stop.',
+        hint: 'A small tilt moves it. A little back stops it.',
+      },
       'realHeliHover.liftHover': {
-        prompt: 'Raise collective smoothly into a low hover.',
-        hint: 'Use gentle pedal inputs to hold heading as the skids leave the apron.',
+        prompt: 'Lift off and hover over the pad.',
+        hint: 'Raise the collective slowly; pedals keep the nose straight.',
       },
       'realHeliHover.holdHover': {
-        prompt: 'Hold a steady hover inside the apron box.',
-        hint: 'Keep rotor RPM in the green and use small cyclic and pedal corrections.',
+        prompt: 'Keep it still, inside the ring.',
+        hint: 'Look far ahead, not down. Small moves of the cyclic.',
       },
-      'realHeliHover.pedalTurn': {
-        prompt: 'Make a smooth 90° left pedal turn in hover.',
-        hint: 'Add gentle left pedal toward the open runway while keeping position over the apron.',
+      'realHeliHover.turnLeft': {
+        prompt: 'Turn the nose a quarter turn left.',
+        hint: 'Left pedal, slowly, staying over the pad.',
+      },
+      'realHeliHover.turnRight': {
+        prompt: 'Now a quarter turn right, and hold it there.',
+        hint: 'Right pedal, slowly, staying over the pad.',
+      },
+      'realHeliTransition.lift': {
+        prompt: 'Raise the collective gently into a low hover.',
+        hint: 'The cyclic and the pedals are held.',
+      },
+      'realHeliTransition.noseDown': {
+        prompt: 'Cyclic forward a little: speed up through both rings.',
+        hint: 'The height is held. The nose goes down and it gathers speed.',
+      },
+      'realHeliTransition.climb': {
+        prompt: 'Raise the collective: climb through both rings.',
+        hint: 'Keep the speed with the cyclic. Watch that the rotor speed stays in the green.',
+      },
+      'realHeliTransition.levelOff': {
+        prompt: 'Lower the collective a little: stop the climb and keep the speed.',
+        hint: 'Above 18 m/s, between 30 and 85 m high.',
       },
       'realHeliTransition.hoverCheck': {
-        prompt: 'Lift into a steady hover above the apron.',
-        hint: 'Stabilise at 2–4 m AGL before starting forward transition.',
+        prompt: 'Lift into a low hover and hold it.',
+        hint: 'Make sure it is steady before you leave.',
       },
       'realHeliTransition.climbGates': {
-        prompt: 'Ease cyclic forward and climb through both gates.',
-        hint: 'Accelerate smoothly through translational lift and watch rotor RPM.',
+        prompt: 'Cyclic forward, then climb through both rings.',
+        hint: 'Speed first, then more collective.',
       },
       'realHeliTransition.cruise': {
-        prompt: 'Hold steady climb/cruise speed and altitude for 3 s.',
-        hint: 'Keep airspeed above 18 m/s between 30 m and 85 m AGL.',
+        prompt: 'Level off and keep the speed.',
+        hint: 'Above 18 m/s, between 30 and 85 m high.',
+      },
+      'realHeliApproach.keepSpeed': {
+        prompt: 'Cyclic forward a little: keep the speed, to the ring ahead.',
+        hint: 'The height is held. Nose down is faster, nose up is slower.',
+      },
+      'realHeliApproach.comeDown': {
+        prompt: 'Lower the collective a little: down through the three rings.',
+        hint: 'Cyclic back a little: the closer, the slower.',
+      },
+      'realHeliApproach.stopOver': {
+        prompt: 'Stop over the pad and hover.',
+        hint: 'As it slows it needs more collective.',
+      },
+      'realHeliApproach.settle': {
+        prompt: 'Lower the collective a little: set it down.',
+        hint: 'Slowly. Once it stands on its skids, lower it all the way.',
       },
       'realHeliApproach.glidepath': {
-        prompt: 'Follow the glidepath through all three approach gates.',
-        hint: 'Lower collective gently and keep forward speed to avoid vortex ring.',
+        prompt: 'Come down through the three rings, slowing all the way.',
+        hint: 'A little less collective, and the nose a little up.',
       },
       'realHeliApproach.flareHover': {
-        prompt: 'Flare gently to slow into a hover over the apron.',
-        hint: 'Pull cyclic back smoothly to bleed off speed as you enter the cylinder.',
+        prompt: 'Stop over the pad and hover.',
+        hint: 'Nose up to stop, then level, with more collective.',
       },
       'realHeliApproach.touchdown': {
-        prompt: 'Lower collective smoothly for a soft apron touchdown.',
-        hint: 'Set down vertically inside the circle and lower collective cleanly.',
+        prompt: 'Set it down on the pad.',
+        hint: 'Lower the collective slowly, and all the way once it is down.',
       },
     },
   },

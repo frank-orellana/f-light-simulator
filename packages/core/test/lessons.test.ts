@@ -202,11 +202,13 @@ test('RC and real helicopter lessons have aligned orb starts, tail-in guides, an
   const rcLandEnd = rcLandGuide.points[rcLandGuide.points.length - 1];
   assert.ok(Math.hypot(rcLandEnd[0] - 0, rcLandEnd[2] - -10) < 2, `RC heli landing guide should end at rcPad (got ${rcLandEnd})`);
 
-  // Real heli hover: pedal turn turns left (-pi/2) away from the hangars east of the apron.
+  // Real heli hover: the first pedal turn goes left (-pi/2), away from the hangars east of the apron.
   const realHover = findLesson('real-heli-hover')!;
-  const pedalTurn = realHover.steps.find((x) => x.id === 'pedal-turn')!.goal;
-  assert.equal(pedalTurn.kind, 'heading');
-  assert.ok((pedalTurn.turnDelta ?? 0) < 0, 'real-heli pedal turn should rotate left away from the hangars');
+  const firstTurns = ['pedal-left', 'turn-left'].map((id) => realHover.steps.find((x) => x.id === id)!.goal);
+  for (const goal of firstTurns) {
+    assert.equal(goal.kind, 'heading');
+    assert.ok((goal.turnDelta ?? 0) < 0, 'the first pedal turn should be to the left, away from the hangars');
+  }
 
   // Real heli approach: monotonic forward glidepath guide all the way from spawn into the apron hover pad.
   const realApproach = findLesson('real-heli-approach')!;
