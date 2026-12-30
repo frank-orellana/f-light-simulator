@@ -1137,19 +1137,19 @@ function planter(
   };
   const far = sets(), near = split ? sets() : far;
   let tree: PlantedTree | undefined;
+  /** Tree i: each once, in order. */
+  function add(i: number, { x, z }: Tree) {
+    tree = treeAt(i, tree);
+    const { matrix, nearOnly, kind } = tree, tiles = nearOnly ? near : far;
+    copies.set(i, matrix, tree.looks);
+    for (const { sources } of levels) for (const source of sources[kind]) tiles.get(source)!.add(x, z, i);
+    close?.add(x, z, kind, i);
+    nearest?.add(matrix, kind);
+    casters[kind].add(x, z, i);
+  }
   return {
-    /** Tree i: each once, in order. */
-    add(i: number, { x, z }: Tree) {
-      tree = treeAt(i, tree);
-      const { matrix, nearOnly, kind } = tree, tiles = nearOnly ? near : far;
-      copies.set(i, matrix, tree.looks);
-      for (const { sources } of levels) for (const source of sources[kind]) tiles.get(source)!.add(x, z, i);
-      close?.add(x, z, kind, i);
-      nearest?.add(matrix, kind);
-      casters[kind].add(x, z, i);
-    },
-    /** Makes the tiles one at a time, yielding each mesh. Left halfway, the materials go too. */
-    *build(): Generator<Mesh, Planted> {
+    /** Takes all the trees, then makes the tiles one at a time, yielding each mesh. Left halfway, also among the trees, all of it goes. */
+    *build(list: readonly Tree[]): Generator<Mesh | undefined, Planted> {
       let whole = false;
       const built = function* (tiles: typeof far) {
         const parts = [];
@@ -1158,6 +1158,10 @@ function planter(
       };
       let farParts, nearParts;
       try {
+        for (let i = 0; i < list.length; i++) {
+          add(i, list[i]);
+          if (i % 100 === 99) yield; // a tree is a few hundredths of a millisecond on a phone
+        }
         farParts = yield* built(far);
         nearParts = near === far ? [] : yield* built(near);
         whole = true;
@@ -1252,14 +1256,7 @@ export async function plantTrees(
     return into;
   }
   const planted = planter(scene, models, scenery, reach, share < 1, trees.length, 2, treeAt);
-  function* steps() {
-    for (let i = 0; i < trees.length; i++) {
-      planted.add(i, trees[i]);
-      if (i % 100 === 99) yield; // a tree is a few hundredths of a millisecond on a phone
-    }
-    return yield* planted.build();
-  }
-  const built = await inSlices(steps(), stopped);
+  const built = await inSlices(planted.build(trees), stopped);
   if (!built) return undefined;
   const looks: Record<Season, number> = { summer: 0, autumn: 1 };
   return { ...built, show: (season: Season) => built.show(looks[season]) };
