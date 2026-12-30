@@ -32,6 +32,7 @@
     "bench": "node apps/web/e2e/bench.ts",
     "shot": "node apps/web/e2e/shot.ts",
     "lost-context": "node apps/web/e2e/lostContext.ts",
+    "chrome-next": "node apps/web/e2e/chromeNext.ts",
     "storyboard": "node apps/web/e2e/storyboard.ts",
     "lessons": "node --import ./scripts/lessons/register.mjs scripts/lessons.ts",
     "renders": "node apps/web/e2e/renders.ts",

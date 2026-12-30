@@ -82,8 +82,8 @@ async function appPage(run: UsbRun, undo: (() => unknown)[]): Promise<Page> {
   return browser.contexts()[0].pages()[0];
 }
 
-/** A tab of its own in the device's browser, which reaches `run.url` over the cable; `undo` closes it. */
-export async function browserTab(run: Pick<UsbRun, 'url'>, adb: (...args: string[]) => string, undo: (() => unknown)[]): Promise<Page> {
+/** A tab of its own in the device's browser (on a phone, the Chrome of this package), which reaches `run.url` over the cable; `undo` closes it. */
+export async function browserTab(run: Pick<UsbRun, 'url'>, adb: (...args: string[]) => string, undo: (() => unknown)[], app = 'com.android.chrome'): Promise<Page> {
   const quest = /Quest/.test(adb('shell', 'getprop', 'ro.product.model'));
   if (quest) { // draws with nobody wearing it (docs/TOOLS.md)
     const before = adb('shell', 'settings', 'get', 'global', 'stay_on_while_plugged_in');
@@ -96,19 +96,31 @@ export async function browserTab(run: Pick<UsbRun, 'url'>, adb: (...args: string
     adb('shell', 'am', 'broadcast', '-a', 'com.oculus.vrpowermanager.prox_close');
   }
   if (/mDreamingLockscreen=true|isKeyguardShowing=true/.test(adb('shell', 'dumpsys', 'window'))) throw new Error('at its lock screen: ask Frank to unlock it');
-  const answers = () => adb('shell', 'cat', '/proc/net/unix').includes('@chrome_devtools_remote');
+  const sockets = () => [...new Set(adb('shell', 'cat', '/proc/net/unix').match(/(?<=@)chrome_devtools_remote(_\d+)?/g))];
   // On a phone not with `monkey`: it turns auto-rotate back on, and the lock had turned the screen to landscape.
-  if (!quest) adb('shell', 'am', 'start', '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER', '-p', 'com.android.chrome');
-  else if (!answers()) adb('shell', 'monkey', '-p', 'com.oculus.browser', '-c', 'android.intent.category.LAUNCHER', '1');
-  for (let i = 0; i < 20 && !answers(); i++) await new Promise((done) => setTimeout(done, 500));
+  if (!quest) adb('shell', 'am', 'start', '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER', '-p', app);
+  else if (!sockets().length) adb('shell', 'monkey', '-p', 'com.oculus.browser', '-c', 'android.intent.category.LAUNCHER', '1');
   const port = `tcp:${new URL(run.url).port}`;
-  adb('reverse', '--no-rebind', port, port);
-  undo.push(() => adb('reverse', '--remove', port));
-  const forward = adb('forward', 'tcp:0', 'localabstract:chrome_devtools_remote');
+  if (!adb('reverse', '--list').includes(` ${port} ${port}`)) { // else `pnpm devices` linked it, and it stays
+    adb('reverse', '--no-rebind', port, port);
+    undo.push(() => adb('reverse', '--remove', port));
+  }
+  /** The first Chrome started has the plain name and another one its process id after it: which is `app`, only its answer says. */
+  const find = async () => {
+    for (const socket of sockets()) {
+      const forward = adb('forward', 'tcp:0', `localabstract:${socket}`);
+      const version = await fetch(`http://127.0.0.1:${forward}/json/version`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json() as Promise<Record<string, string>>, () => undefined);
+      if (version && (quest || version['Android-Package'] === app)) return forward;
+      adb('forward', '--remove', `tcp:${forward}`);
+    }
+    return undefined;
+  };
+  // A browser that has just started has no socket, then hangs up for some seconds.
+  let forward: string | undefined;
+  for (let i = 0; i < 20 && !(forward = await find()); i++) await new Promise((done) => setTimeout(done, 1000));
+  if (!forward) throw new Error(`${quest ? 'the browser' : app} does not answer: is it installed, and past its first-run screen?`);
   undo.push(() => adb('forward', '--remove', `tcp:${forward}`));
   const devtools = `http://127.0.0.1:${forward}`;
-  // A browser that has just started hangs up for some seconds first.
-  for (let i = 0; i < 20 && !await fetch(`${devtools}/json/version`).then((r) => r.ok, () => false); i++) await new Promise((done) => setTimeout(done, 1000));
   // A run whose device dropped off USB could not close its tab, and open it slows this one. The device is ours, so none of these is in use.
   const tabs = await fetch(`${devtools}/json/list`).then((r) => r.json() as Promise<{ id: string; url: string }[]>);
   for (const { id, url } of tabs) if (/[?&]bench=/.test(url)) await fetch(`${devtools}/json/close/${id}`);
@@ -117,7 +129,7 @@ export async function browserTab(run: Pick<UsbRun, 'url'>, adb: (...args: string
   const context = browser.contexts()[0];
   // Without a tab Chrome shows its list of them, and one opened from here would stay hidden behind it: Android opens the first.
   const first = !quest && !context.pages().length ? context.waitForEvent('page', { timeout: 15_000 }) : undefined;
-  if (first) adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'about:blank', '-p', 'com.android.chrome');
+  if (first) adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'about:blank', '-p', app);
   const page = await (first ?? context.newPage());
   undo.push(() => page.close());
   await page.bringToFront();

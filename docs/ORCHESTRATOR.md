@@ -53,6 +53,8 @@ devices **before** the push, against the build before it: the Quest, and the S21
 which needs nobody there and no lock (Frank, 2026-12-28). Name them in the worker's task. Then update `~/.f-light/orchestrator.md`, and
 [todo/FRANK.md](todo/FRANK.md) when Frank should try it.
 
+Each new Chrome Beta, and before each release: [TOOLS.md](TOOLS.md#check-the-next-chrome-beta), "Check the next Chrome (Beta)".
+
 ## Fresh sessions
 Within a topic, go on in the same session: it knows things no document has. Start afresh when the topic changes and little of the old one is
 of use, not after a number of summaries. Restarting is not a saving in itself: a new session begins at about 64,000 tokens plus what it

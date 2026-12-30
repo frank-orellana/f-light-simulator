@@ -578,6 +578,23 @@
       ],
       "examples": ["--map kbos --eye=-900,350,-1500", "--times 4"]
     },
+    "chrome-next": {
+      "summary": "Runs the whole game in the next Chrome, before players get it, and reports shader, graphics and console errors.",
+      "details": "Start screen, free flights, a city, a race and a lesson on each preset, with pictures and fps. On this computer with OpenGL, then Direct3D; with --on, in Chrome Beta on a USB phone or tablet (lock it first). Saves PNGs into apps/web/.perf/chrome-next.",
+      "category": "perf",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "--on <serial>", "description": "On a USB phone or tablet, in Chrome Beta.", "example": "--on T102664GB21394591939" },
+        { "name": "--package <app>", "description": "With --on: another Chrome.", "default": "com.chrome.beta", "example": "--package com.android.chrome" },
+        { "name": "--backends <list>", "description": "On this computer: what Chromium draws with.", "default": "gl,d3d11" },
+        { "name": "--presets <list>", "description": "Graphics presets.", "example": "--presets medium,high" },
+        { "name": "--flights <list>", "description": "Where to fly.", "default": "runway,houses,city,race,lesson" },
+        { "name": "--url <url>", "description": "A server that runs already, instead of one of its own." },
+        { "name": "--out <folder>", "description": "Where the pictures go." }
+      ],
+      "examples": ["--backends gl", "--on T102664GB21394591939"]
+    },
     "shot": {
       "summary": "Captures clean PNG screenshots of the 3D game from any view, benchmark scene, or world coordinates (without menus).",
       "details": "Saves PNGs into apps/web/.perf. Requires Playwright Chromium. World coordinates are in meters (x = right/east, y = up/altitude, z = forward/north).",

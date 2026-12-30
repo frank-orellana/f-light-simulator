@@ -37,6 +37,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Push what I committed | `pnpm ship`: pulls, checks the two together, pushes |
 | See how something looks | `pnpm shot cockpit`, `pnpm shot --at 950,700`: a picture from anywhere, without the menus |
 | Know if the game survives a lost graphics context (a phone that slept) | `pnpm playthrough "lost context"`: in the menu, loading, in flight, paused, in VR; `pnpm lost-context --map kbos`: pictures, and what the scene holds before and after; `--crash`: Chrome's GPU process crashes, a real loss; `--on SERIAL`: in a flight on a USB phone, and `--sleep`: its screen off for a minute (last: a phone with a PIN stays locked; `--home` instead puts the game behind the home screen) |
+| Know if the game works in the next Chrome, before players get it | `pnpm chrome-next`; on a phone or tablet: `--on SERIAL` ("Check the next Chrome (Beta)", below) |
 | See a lesson or VR step by step without playing it | `pnpm storyboard --open`: a picture of each moment, in a page ([more](#storyboards)) |
 | Read a lesson's steps in plain words, without playing it | `pnpm lessons rc-plane-controller`: its steps in order (`pnpm lessons` lists the lessons; `--open` a page with the pictures) ([more](#lessons)) |
 | Know if everything still plays, start to pause, before testing by hand | `pnpm playthrough` (every aircraft, mission, race and lesson, every setting, the controller setup, the track builder, model editor and Geodata tool; `pnpm playthrough lesson` for some; `pnpm playthrough screen --browser firefox` for the screens in Firefox; on CI a run whose page lost a file is played once more, and right the second time it passes with a warning) |
@@ -404,6 +405,22 @@ tabs before it starts; a script of your own lists them first:
 `curl 127.0.0.1:9333/json/close/ID`, and `adb -s SERIAL forward --remove tcp:9333`. On the Blackview, the kPad
 and the S21 you may close old tabs too. Measure the S21 at 120 fps, never at 60, which hides what got slower: its
 Chrome is held at 60, our app is not (docs/PERFORMANCE.md, "Measure the S21 Ultra at 120 fps").
+
+### Check the next Chrome (Beta)
+Chrome can refuse shaders that the Chrome before it took: from 160 on, it did so to every one of ours with shadows. So run
+the whole game in the next one, each time Chrome Beta gets a new major version (about every four weeks) and before each release:
+1. **On the PC:** `pnpm chrome-next`. Playwright's Chromium is newer than Chrome Beta or close to it (after
+   `pnpm up playwright`), and with OpenGL it checks shaders as Chrome on Android does; with Direct3D, Chrome's
+   default on Windows, it does not. The second half, with Direct3D, is there to compare the pictures.
+2. **On a device:** lock it, close its old tabs, then `pnpm chrome-next --on SERIAL --presets medium,high --flights runway,houses,lesson,race`,
+   close what is left and unlock. It opens Chrome Beta, which has to be installed and past its first-run screen: a person does
+   that once; agents never sign in or accept terms. To compare the fps: the same with `--package com.android.chrome`, today's Chrome.
+   After "Target page, context or browser has been closed", look at `adb devices`: the kPad drops off USB now and then. Run what is missing again.
+
+It passes when the command ends with "Nothing wrong", the version it prints is the new one, and the pictures show the ground, the houses and,
+from Medium up, the aircraft's shadow on the ground, alike with both backends. "A shader function with textures and an array: refused" is
+expected: it shows that this Chrome checks. A failure becomes an item in [todo/bugs.md](todo/bugs.md), with the version, the
+backend or device, the preset and the exact message.
 
 ## Pushing
 `pnpm ship` wants everything committed. It stops without pushing if the pull conflicts or a check
