@@ -11,6 +11,7 @@ import type { PreviewStats } from '../dev/PoiPreviewHud.vue';
 import { findTrack, isTestTrack, mapScenery } from '../platform/courseContent';
 import { reportAsyncError } from '../platform/errors';
 import { finishPlace } from '../platform/placeFiles';
+import { keptMaps } from '../platform/keptMaps';
 import { catalogFor, clearPlaceCache, loadPlaceCatalog, placesAway, resolveMap, setTilesFor, type PlaceCatalog, type ResolvedPlaceEntry } from '../platform/places';
 import { setTelemetryEnabled } from '../platform/telemetry';
 import { loadTerrain } from '../render/field';
@@ -90,6 +91,7 @@ export function usePoiPreview(deps: PoiPreviewDeps) {
     setTilesFor(catalog.find((p) => p.slug === map.id));
     renderer?.setMap(map);
     if (deps.session.map !== map) deps.session.setMap(map);
+    keptMaps.fly(map.id);
     if (previewSlug.value) {
       const entry = catalog.find((p) => p.slug === map.id);
       previewStats.slug = map.id;

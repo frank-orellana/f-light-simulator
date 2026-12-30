@@ -14,7 +14,7 @@ const stub = (code: string) => ({ url: `data:text/javascript,${encodeURIComponen
 registerHooks({ resolve: (id, context, next) => {
   if (id === '../dev/treeSet') return stub(`export const GAME_TREES = 'game', OLD_TREES = 'old-trees', treeSet = () => 'game', treeFolder = () => 'trees';
     export const treeDissolve = () => undefined, treeMargin = () => undefined, treeReach = () => undefined, treesNear = () => undefined, focusAsked = () => ({});`);
-  if (id.startsWith('../platform/')) return stub('export const placeFetch = undefined, reportMissing = undefined;');
+  if (id.startsWith('../platform/')) return stub('export const placeFetch = undefined, reportMissing = undefined, keptMaps = { store: () => new Map() };');
   return next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/\w+$/.test(id) ? `${id}.ts` : id, context);
 } });
 const { plantTrees } = await import('../src/render/vegetation.ts');
