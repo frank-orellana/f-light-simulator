@@ -8,8 +8,11 @@ import type { TerrainChunk } from '@f-light/core/terrain';
  * More the more jobs wait, up to MOST: with the least alone a slow device never caught up, and flew over bare ground.
  */
 const LEAST = 2, MOST = 8, A_JOB = 0.2;
-/** The same while a loading screen covers the view: no smooth frame is owed, only one now and then for its shaders. */
-const COVERED = 100;
+/**
+ * The same while the view is not seen. Under a loading screen no smooth frame is owed, only one now and then for its
+ * shaders; under the menu, whose aircraft stands still meanwhile (turning.ts), the menu must still answer at once.
+ */
+const UNSEEN = { loading: 100, menu: 16 };
 
 /**
  * What builds something. A long one is a generator: it yields every ms or so, and goes on in the same frame
@@ -39,10 +42,10 @@ export function createBuildQueue() {
     addGround(key: object, job: Job) { add(ground, key, job); },
     /** After all of those, and halted while there are any: what only makes the scene lighter to draw. */
     addLast(key: object, job: Job) { add(last, key, job); },
-    /** Each frame. covered: a loading screen is over the view. */
-    run(covered = false) {
+    /** Each frame. under: what is over the view. */
+    run(under?: keyof typeof UNSEEN) {
       if (!jobs.size && !ground.size && !last.size && !begun && !begunLast) return;
-      const until = performance.now() + (covered ? COVERED : Math.min(MOST, LEAST + A_JOB * (jobs.size + ground.size)));
+      const until = performance.now() + (under ? UNSEEN[under] : Math.min(MOST, LEAST + A_JOB * (jobs.size + ground.size)));
       do {
         const now: Begun | undefined = begun ?? (jobs.size || ground.size ? undefined : begunLast);
         if (now) {
