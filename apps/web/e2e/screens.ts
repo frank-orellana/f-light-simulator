@@ -887,6 +887,22 @@ export function countGraphics() {
   } });
 }
 export interface Graphics { made: number; live: number; lost: boolean; buffers: number; textures: number }
+/**
+ * __graphics() once all the scenery is in: no buffer more or fewer for 3 s, 40 s at most. The loading screen goes after
+ * 12 s (App.vue, START_WAIT), and on a slow computer the rest, up to 1900 buffers, comes in while the game is flown.
+ */
+async function wholeGraphics(page: Page) {
+  const graphics = () => page.evaluate(() => (globalThis as unknown as { __graphics: () => Graphics }).__graphics());
+  const until = Date.now() + 40_000;
+  let now = await graphics(), still = Date.now();
+  while (Date.now() < Math.min(until, still + 3000)) {
+    await page.waitForTimeout(250);
+    const next = await graphics();
+    if (next.buffers !== now.buffers) still = Date.now();
+    now = next;
+  }
+  return now;
+}
 
 /** On a phone held upright, what the menu's bar says stands above Resume and New flight, not in a narrow column beside them. */
 async function barUpright(page: Page, note: Note) {
@@ -912,7 +928,7 @@ async function menuAgain(page: Page, note: Note, vr: boolean) {
     await page.mouse.click(450, 280); // the remotes' guide, the first time
   }
   await page.waitForTimeout(2500);
-  const before = await graphics();
+  const before = await wholeGraphics(page);
   for (let i = 0; i < OPENINGS; i++) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(700); // time to load the aircraft on the turntable
@@ -927,7 +943,7 @@ async function menuAgain(page: Page, note: Note, vr: boolean) {
   if (after.lost) note('the game lost its graphics context');
   if (after.live > before.live) note(`the menu keeps graphics contexts: ${before.live} live before, ${after.live} after ${OPENINGS} openings`);
   if (vr && after.made > before.made) note(`in VR the menu made ${after.made - before.made} graphics contexts`);
-  // The scenery still coming in adds a few buffers; the menu's own would be hundreds.
+  // The menu's own would be hundreds.
   if (after.buffers > before.buffers * 1.1 || after.textures > before.textures * 1.1) note(`the menu keeps what it draws: ${JSON.stringify({ before, after })}`);
   if (!vr) await barUpright(page, note);
 }
@@ -970,6 +986,8 @@ export const lostContext = Object.assign(async (page: Page, note: Note) => {
   const graphics = () => page.evaluate(() => (globalThis as unknown as { __graphics: () => Graphics }).__graphics());
   const lose = (away = 500) => page.evaluate((ms) => (globalThis as unknown as { __takeGraphics: (away: number) => void }).__takeGraphics(ms), away);
   const loud = () => page.evaluate(() => (globalThis as unknown as { __loud: () => number }).__loud());
+  /** Whether sound plays at all: in Firefox it never starts on a computer with no sound device. */
+  const audio = () => page.evaluate(() => (globalThis as unknown as { __audio: () => string }).__audio());
   const reload = page.locator('.graphics-error'), bugBar = page.locator('.bug .alert');
   const fly = page.locator('button.fly'), loading = page.locator('.race-loading');
   let stayedAway = false;
@@ -996,7 +1014,7 @@ export const lostContext = Object.assign(async (page: Page, note: Note) => {
   await drawn('while a flight loads');
   await page.evaluate(() => { Object.assign(globalThis, { __axes: [0, -1, 0, 0] }); });
   await page.waitForTimeout(3000);
-  const before = await graphics();
+  const before = await wholeGraphics(page);
   let last = await flight();
   const goesOn = async (when: string) => {
     await page.waitForTimeout(2500);
@@ -1014,7 +1032,7 @@ export const lostContext = Object.assign(async (page: Page, note: Note) => {
   await lose(13_000);
   await page.waitForTimeout(3000);
   const still = await loud();
-  if (!(flying > 0.001) || still > flying / 20) note(`lost context: heard at ${flying} in flight, ${still} while it stands still`);
+  if (!(flying > 0.001) || still > flying / 20) note(`lost context: heard at ${flying} in flight, ${still} while it stands still (${await audio()})`);
   if (await reload.count()) note('lost context: told to reload after 3 s');
   await reload.waitFor({ timeout: 9000 }).catch(() => note('lost context: not told to reload after 12 s'));
   stayedAway = true;
@@ -1032,12 +1050,12 @@ export const lostContext = Object.assign(async (page: Page, note: Note) => {
   await fly.first().waitFor({ state: 'detached' });
   await drawn('paused, then resumed');
   await goesOn('paused');
-  const after = await graphics();
+  const after = await wholeGraphics(page);
   if (after.buffers > before.buffers * 1.1 || after.textures > before.textures * 1.1) note(`lost context: what was drawn is kept: ${JSON.stringify({ before, after })}`);
   if (after.buffers < before.buffers * 0.8 || after.textures < before.textures * 0.8) note(`lost context: not all is drawn again: ${JSON.stringify({ before, after })}`);
 }, { before: async (page: Page) => { await page.addInitScript(countGraphics); await page.addInitScript(hearSound); } });
 
-/** How loud the page is now (rms of what goes to the speakers): __loud(). */
+/** How loud the page is now (rms of what goes to the speakers), and the state of its audio: __loud(), __audio(). */
 function hearSound() {
   const meters: AnalyserNode[] = [];
   const connect = AudioNode.prototype.connect as (this: AudioNode, ...args: unknown[]) => unknown;
@@ -1049,7 +1067,7 @@ function hearSound() {
     }
     return connect.apply(this, args);
   } as typeof AudioNode.prototype.connect;
-  Object.assign(globalThis, { __loud: () => Math.max(0, ...meters.map((meter) => {
+  Object.assign(globalThis, { __audio: () => meters.map(({ context: { state, currentTime } }) => `${state} at ${currentTime.toFixed(1)} s`).join(', ') || 'no audio made', __loud: () => Math.max(0, ...meters.map((meter) => {
     const wave = new Float32Array(meter.fftSize);
     meter.getFloatTimeDomainData(wave);
     return Math.sqrt(wave.reduce((sum, v) => sum + v * v, 0) / wave.length);

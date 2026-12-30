@@ -53,6 +53,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @f-light/web exec playwright install --with-deps ${{ matrix.browser }}
+      # Firefox starts no sound without a sound device, and one screen listens to the engine: a device nobody hears.
+      - if: matrix.browser == 'firefox'
+        run: |
+          sudo apt-get install -y pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink
       # Firefox has WebGL without a GPU only in a window, so it runs in a virtual display.
       - if: matrix.browser == 'firefox'
         run: xvfb-run -a pnpm --filter @f-light/web smoke --browser firefox --headed
