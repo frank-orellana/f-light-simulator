@@ -316,8 +316,8 @@ export const training = {
         hint: '¿Muy bajo? Un poco más de potencia. El morro sigue nivelado solo.',
       },
       'rcPlaneLanding.cutPower': {
-        prompt: 'Bajo y cerca de la pista: corta la potencia.',
-        hint: 'Hasta abajo del todo. El resto lo planea.',
+        prompt: 'La pista está cerca: corta la potencia.',
+        hint: 'Hasta abajo del todo, y déjala así. Planea hasta la pista.',
       },
       'rcPlaneLanding.flare': {
         prompt: 'Justo sobre el suelo, tira suavemente hacia atrás.',

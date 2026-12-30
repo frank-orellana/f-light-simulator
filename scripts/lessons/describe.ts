@@ -193,6 +193,7 @@ function goalText(goal: StepGoal, ctx: Ctx): string {
       else if (goal.min !== undefined) parts.push(bound(goal.min, true, goal.control, L));
       else if (goal.max !== undefined) parts.push(bound(goal.max, false, goal.control, L));
       if (goal.absMin !== undefined) parts.push(L.eitherWay(percent(goal.absMin)));
+      if (goal.maxAgl !== undefined) parts.push(L.belowGround(goal.maxAgl));
       return L.control(name, parts.join(', ') || L.anyPosition) + hold(goal.holdSeconds);
     }
     case 'takeoff':

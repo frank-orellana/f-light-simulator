@@ -72,8 +72,13 @@ const OVAL_GATES: readonly GateSpec[] = [
 const APPROACH_START = { anchor: 'rcStrip', offset: [0, 34, -185] as Vec3, speed: 13 };
 const SHORT_FINAL = { anchor: 'rcStrip', offset: [0, 6, -55] as Vec3, speed: 12 };
 const APPROACH_GATES: readonly GateSpec[] = [{ at: [0, 21, -115], radius: 12 }, { at: [0, 8, -35], radius: 10 }];
-/** What less power alone does with the nose level: a shallower way down than the approach's. */
-const DESCENT_GATES: readonly GateSpec[] = [{ at: [0, 27, -115], radius: 12 }, { at: [0, 19, -35], radius: 12 }];
+/**
+ * The practice, one flight down to the strip: less power alone, the nose level, is a shallower way
+ * down than the approach's, so it begins lower and nearer. With the power cut at the last ring, at
+ * whatever height the rings were left, it glides (1 m down in 8.5) onto the strip.
+ */
+const PRACTICE_START = { anchor: 'rcStrip', offset: [0, 18, -170] as Vec3, speed: 13 };
+const DESCENT_GATES: readonly GateSpec[] = [{ at: [0, 15.5, -125], radius: 10 }, { at: [0, 12, -80], radius: 10 }];
 const LAND = {
   controlHint: { control: 'pitch', direction: 1 },
   hintAfter: 18,
@@ -411,7 +416,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
     id: 'rc-plane-landing',
     track: 'rcPlane',
     recommendedView: 'ground',
-    spawn: APPROACH_START,
+    spawn: PRACTICE_START,
     steps: [
       // Power alone brings it down, the nose level by itself.
       {
@@ -419,18 +424,18 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         autopilot: ['straight'], lockControls: ['roll', 'pitch', 'yaw'],
         controlHint: { control: 'throttle', direction: -1 },
         hintAfter: 15,
-        checkpoint: APPROACH_START,
+        checkpoint: PRACTICE_START,
         goal: { kind: 'gateSequence', forgiving: true, weight: 0, gates: DESCENT_GATES },
       },
-      // Low, whatever height the rings were left at.
+      // Flies on from the rings, and glides until it is low enough to pull back.
       {
         id: 'cut-power', promptKey: 'rcPlaneLanding.cutPower',
         autopilot: ['straight'], lockControls: ['roll', 'pitch', 'yaw'],
         controlHint: { control: 'throttle', direction: -1 },
         scoreWeight: 0,
         after: { textKey: 'flareYours', seconds: 1 },
-        checkpoint: SHORT_FINAL, teleportOnEnter: true, fade: true,
-        goal: { kind: 'control', control: 'throttle', max: 0.1, holdSeconds: 0.2 },
+        checkpoint: SHORT_FINAL,
+        goal: { kind: 'control', control: 'throttle', max: 0.1, maxAgl: 4, holdSeconds: 0.2 },
       },
       {
         ...LAND, id: 'flare', promptKey: 'rcPlaneLanding.flare',

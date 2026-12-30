@@ -84,6 +84,29 @@ for (const id of LESSONS) for (const level of ASSIST_LEVELS) for (const { id: ai
   });
 }
 
+// However much less power the player gives, one flight goes from the first ring to a stop on the strip.
+for (const { id: aircraft, flight } of tutorialAircraft(findTutorial('rc-plane-landing')!)) for (const throttle of [0, 0.15, 0.3, 0.5]) for (const pull of [0, 0.3, 1]) {
+  test(`the landing's practice is one flight on the ${aircraft} with power ${throttle} and ${pull} of the stick back`, () => {
+    const model = createFlightModel(flight!), session = new FlightSession(TOWN_AIRFIELD, model);
+    session.assist = 'trainer';
+    const ground = (x: number, z: number) => session.sim.world.heightAt(x, z);
+    const runner = new TrainingRunner(findLesson('rc-plane-landing')!, TOWN_AIRFIELD, ground);
+    const spawn = runner.start();
+    session.resetTo(spawn.at, spawn.heading, spawn.options);
+    let moved = false; // the first cut: only to fly it alone
+    runner.on((e) => { if (e.type === 'spawn_requested') moved = true; });
+    for (let t = 0; t < 60 && !moved; t += FRAME) {
+      const s = model.state, { stepId } = runner.snapshot(), low = s.position[1] - ground(s.position[0], s.position[2]) < 3;
+      const controls = runner.filterControls({ ...NEUTRAL, throttle: stepId === 'descend' ? throttle : 0, pitch: stepId === 'flare' && low ? pull : 0 }, s, FRAME);
+      session.update(FRAME, controls, true);
+      runner.update(FRAME, s, controls, model.assist);
+    }
+    assert.ok(moved);
+    assert.equal(runner.snapshot().stepId, 'approach-gates');
+    assert.equal(runner.snapshot().attempts, 1);
+  });
+}
+
 test('only what is flown alone is graded, and every control handed over is said', () => {
   for (const id of LESSONS) {
     const { steps } = findLesson(id)!;

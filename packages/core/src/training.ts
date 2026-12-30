@@ -123,6 +123,8 @@ export type StepGoal =
       absMin?: number;
       /** Passes once it has been this far each way, in any order, for holdSeconds in all on each side. */
       bothWays?: number;
+      /** Counts only this low, m above the ground: the control stays so on the way down. */
+      maxAgl?: number;
       holdSeconds?: number;
     }
   | {
@@ -765,7 +767,8 @@ function evaluateGoal(goal: StepGoal, rt: GoalRuntime, ctx: EvalContext, idPrefi
       const okMin = goal.min === undefined || value >= goal.min;
       const okMax = goal.max === undefined || value <= goal.max;
       const okAbs = goal.absMin === undefined || Math.abs(value) >= goal.absMin;
-      return holdCheck(okMin && okMax && okAbs, goal.holdSeconds);
+      const okAgl = goal.maxAgl === undefined || agl <= goal.maxAgl;
+      return holdCheck(okMin && okMax && okAbs && okAgl, goal.holdSeconds);
     }
 
     case 'takeoff': {

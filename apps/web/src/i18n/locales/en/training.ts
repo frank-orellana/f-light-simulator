@@ -316,8 +316,8 @@ export const training = {
         hint: 'Too low? A little more power. The nose stays level by itself.',
       },
       'rcPlaneLanding.cutPower': {
-        prompt: 'Low and close to the strip: cut the power.',
-        hint: 'All the way down. It glides the rest.',
+        prompt: 'The strip is near: cut the power.',
+        hint: 'All the way down, and keep it there. It glides to the strip.',
       },
       'rcPlaneLanding.flare': {
         prompt: 'Just above the ground, pull back gently.',
