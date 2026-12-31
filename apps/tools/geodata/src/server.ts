@@ -159,7 +159,7 @@ function startBuildPlace(slug: string, args: string[]): BuildPlaceJob {
     stage: '',
     steps: [],
     startedAt: new Date().toISOString(),
-    log: [`$ pnpm build-place ${args.join(' ')}`],
+    log: [`$ pnpm places build ${args.join(' ')}`],
   };
   BUILD_JOBS.set(id, job);
   const child = spawn(process.execPath, argv, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -846,7 +846,7 @@ app.get('/places/previews/:file{[a-z0-9-]+-[a-f0-9]{8}\\.webp}', (c) => {
   const name = c.req.path.slice('/places/'.length), now = previewOf(REPO, name.slice('previews/'.length, -'-01234567.webp'.length));
   return now?.name === name ? send(200, now.data, MIME['.webp']) : send(404, { error: 'not found' });
 });
-// For the API's place search (pnpm places:load), not the game: /places/ is all the dev servers pass on.
+// For the API's place search (pnpm places load), not the game: /places/ is all the dev servers pass on.
 app.get('/airport-list/version', async () => send(200, { version: await airportListVersion(db) }));
 app.get('/airport-list', async () => send(200, Buffer.from(await airportListText(db)), 'application/json'));
 app.get('/places/*', async (c) => {

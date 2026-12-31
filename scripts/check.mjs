@@ -8,6 +8,7 @@
 //                       the render guard's visit (pnpm renders)
 //   pnpm check --browser   only what --full adds to lint, types and tests: GitHub does the two side by side
 //                       (--part 2/3: the second of three parts of its screens, for as many machines; the first does the rest too)
+//   pnpm check --github    all of it, of the commit you are on, on GitHub's machines (--no-renders: nothing here; checkOnGitHub.ts)
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism, constants, setPriority } from 'node:os';
@@ -18,6 +19,10 @@ import { createScope, fromGit } from './scope.ts';
 import { takeTurn } from './turn.ts';
 
 help(import.meta.url);
+if (process.argv.includes('--github')) {
+  await import('./checkOnGitHub.ts');
+  process.exit();
+}
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const browser = process.argv.includes('--browser') && !process.argv.includes('--full');
@@ -46,7 +51,7 @@ const STEPS = [
   ...PROJECTS.map(([name, folder]) => [`tests: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} test`, folder]),
   ['types: virtual-controller', 'pnpm --filter virtual-controller build', 'apps/tools/virtual-controller'], // played by hand: it needs its Pico
   ['types: scripts', 'pnpm exec tsc --noEmit -p scripts/tsconfig.json', 'scripts'],
-  ['tests: scripts', 'node --test scripts/scope.test.ts scripts/appBuild.test.ts scripts/webTest.test.ts scripts/turn.test.ts scripts/doneItems.test.ts scripts/landing.test.ts', 'scripts'],
+  ['tests: scripts', 'node --test scripts/scope.test.ts scripts/commands.test.ts scripts/appBuild.test.ts scripts/webTest.test.ts scripts/turn.test.ts scripts/doneItems.test.ts scripts/landing.test.ts', 'scripts'],
   ['tests: lessons', 'node --import ./scripts/lessons/register.mjs --test scripts/lessons.test.ts', 'scripts'],
   // The web app's types and build are above; its tests are scans of its sources and profile
   // sync's run through Vite's module loader, with no browser.

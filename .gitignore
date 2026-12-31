@@ -1,7 +1,7 @@
 node_modules
 dist
 dist-android
-# The Windows downloads, and the app before it is packed (pnpm desktop:build)
+# The Windows downloads, and the app before it is packed (pnpm desktop build)
 apps/desktop/out
 apps/desktop/stage
 # Performance measurements (pnpm bench, devices on the dev server)

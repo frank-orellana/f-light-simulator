@@ -77,7 +77,7 @@ The steps, who does each and how to check: [The test site](../../apps/server/REA
 - [ ] When Frank wants accounts in the test builds: `TEST_ACCOUNTS` to true (`apps/web/testServers.ts`), the landing page's list of what is not sent
       names the account again, his sign-in settings on the test server (step 3), and a deploy. To look at then: the session cookie over https, and
       Google, Steam and email with real accounts.
-- [ ] Backups by themselves (a timer) and a copy off that machine and this computer, once the data there matters: `pnpm api-test:backup` is by hand.
+- [ ] Backups by themselves (a timer) and a copy off that machine and this computer, once the data there matters: `pnpm test-site backup` is by hand.
 
 ### Connect staging
 

@@ -42,9 +42,9 @@ export function controllerRoutes({ stores, now, ownerAccess }: AppDeps) {
   const owner = ownerOnly(ownerAccess);
   const app = new Hono();
 
-  // What the game may use; also what `pnpm controllers:export` writes into core.
+  // What the game may use; also what `pnpm controllers export` writes into core.
   // Cached for a few minutes, so every game start doesn't read the whole database; a layout
-  // shipped reaches players within that time. pnpm controllers:export fetches from Node, which
+  // shipped reaches players within that time. pnpm controllers export fetches from Node, which
   // keeps no HTTP cache, so it always gets fresh data.
   app.get('/shipped', async (c) => {
     c.header('Cache-Control', `public, max-age=${SHIPPED_MAX_AGE}`);

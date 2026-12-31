@@ -1,4 +1,4 @@
-// Files in a folder: the place search's (pnpm places:load --folder) and the bug reports'.
+// Files in a folder: the place search's (pnpm places load --folder) and the bug reports'.
 import { mkdir, open, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { PrivateFiles } from '../src/stores/bugs.ts';

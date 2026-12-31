@@ -17,7 +17,7 @@ Everything is built and tested first in Chrome on a computer. The targets (docs/
 
 Gotcha: the desktop app turns background throttling off (so controllers keep working behind
 other windows), so the page never learns it is hidden; `apps/desktop/main.cjs` mutes on hide and
-minimise. `pnpm desktop:smoke` checks Electron's full screen and that mute.
+minimise. `pnpm smoke desktop` checks Electron's full screen and that mute.
 
 ## Features
 

@@ -1,8 +1,8 @@
 // How many trees stand on streets and buildings, and what the places weigh (docs/todo/geodata.md,
 // "Automatic tree exclusion from streets"). Reads what is built and cached; downloads nothing.
-//   pnpm measure-trees                 every built place
-//   pnpm measure-trees kbos marshfield these only, by slug
-//   pnpm measure-trees --reach=10      the world's tree tiles this far, km (default 5)
+//   pnpm places trees                 every built place
+//   pnpm places trees kbos marshfield these only, by slug
+//   pnpm places trees --reach=10      the world's tree tiles this far, km (default 5)
 // A tree is on a street as wide as the game draws it: a city's own trees stand closer to it than made-up ones.
 // Streets and buildings are OpenStreetMap's, as cached from OpenFreeMap: a tree in a tile that was
 // never downloaded is counted as "unknown", not as clear.

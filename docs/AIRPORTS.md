@@ -183,7 +183,7 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
 - **Open:** how much of the bay front has roofs.
 
 ### 2. Washington National (KDCA)
-- **Built** 2026-12-25: `pnpm build-place KDCA`, `scans/national.json`, `place/washingtonModels.ts`. Not published yet.
+- **Built** 2026-12-25: `pnpm places build KDCA`, `scans/national.json`, `place/washingtonModels.ts`. Not published yet.
 - **Data:** scan of 2022, buildings marked: the airport, Crystal City. The city's 3D model of **2013** (103,073 buildings, real
   roofs, the monuments too), and its photo of 2025, 8 cm, which also has the airport's east half. Round it the national photo.
 - **Not used:** the city's 3D buildings of 2024 are only outlines pulled up to one height (the Capitol has no dome). What was
@@ -199,7 +199,7 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
   outlines at all for its buildings. A finer scan can be read to a coarser level (`depth`): 0.6 GB, not 3.
 
 ### 3. Zurich (LSZH)
-- **Begun** 2026-12-25: `pnpm build-place LSZH --world`, `place/swissModels.ts`. Not published yet. Any Swiss field needs only its
+- **Begun** 2026-12-25: `pnpm places build LSZH --world`, `place/swissModels.ts`. Not published yet. Any Swiss field needs only its
   box in core `CITIES`, a line in `cities.ts` and the photo's box in `onDemandTiles.ts`.
 - **Data:** the national buildings, the airport's sheets in the 2025 edition, with roofs and overhangs. National scan, 2024. 10 cm
   photos, seen to be there at the airport.
@@ -217,7 +217,7 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
   compared with photos; phones and laptops not tried.
 
 ### 4. San Francisco (KSFO)
-- **Built** 2026-12-30: `pnpm build-place KSFO --world`, `scans/san-francisco-airport.json`, `place/scanCities.ts`. Not published yet;
+- **Built** 2026-12-30: `pnpm places build KSFO --world`, `scans/san-francisco-airport.json`, `place/scanCities.ts`. Not published yet;
   a draft in the test store.
 - **Data:** the best scans found, both of 2023: `CA_SanFrancisco_1_B23` for the city, `CA_CaliforniaGaps_3_B23` for the airport and what is
   round it. Photos of 2024, 60 cm. The city's outlines (2010). No open model with roofs.

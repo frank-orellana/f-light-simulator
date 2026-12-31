@@ -9,11 +9,11 @@ Only items 2 (a Quest 3) and 4 (a second device on the LAN) need a device; skip 
 1. `pnpm console`, open the dashboard (http://127.0.0.1:5190), Scripts.
 2. Open `bench`: its options list `--device <name>` and `--details`. `prof`: `--schedule <frame>`
    and `--half`. `db:pull`: `--local`. `models`: `[ids ...]`, `--files`.
-   `controllers:sdl-names`: `[commit]`, `--file <path>`, `--commit <sha>`. `desktop:smoke`:
+   `controllers sdl-names`: `[commit]`, `--file <path>`, `--commit <sha>`. `smoke desktop`:
    `[executable]`. `bootstrap`: the summary names packages, the local database, world terrain,
    Chromium and the tests.
 3. Run `models` from the dashboard with `--files`: it builds the model files and asks for no Blender.
-4. Open docs/TOOLS.md: rows for `pnpm build` / `pnpm test`, `pnpm controllers:sdl-names`, and
+4. Open docs/TOOLS.md: rows for `pnpm build` / `pnpm test`, `pnpm controllers sdl-names`, and
    `db:pull` with `--local`.
 Fails if: the dashboard refuses dev-dashboard.json, an option is missing, or `models --files` errors.
 
@@ -88,11 +88,11 @@ is asked for.
 1. Geodata UI, a place in the app (KOWD), Release step: "Bundled in these builds" with six boxes
    (Web, Android, iOS, Desktop, Steam, Quest), all ticked for the places of PR 80.
 2. Untick Quest: "What will happen" lists "Bundled in: Web, Android, iOS, Desktop, Steam". Apply.
-3. The Releases page shows the place bundled in those five. `pnpm places:bundle --target quest`
+3. The Releases page shows the place bundled in those five. `pnpm places bundle --target quest`
    leaves it out; `--target web` keeps it.
 4. Tick Quest again and Apply. A place whose licences can't ship (red "Can't ship"): its boxes can't
    be ticked.
-Fails if: Apply errors, the choice is lost on reload, or places:bundle ignores it.
+Fails if: Apply errors, the choice is lost on reload, or places bundle ignores it.
 
 ## 9. Fly a place from a link (docs/todo/geodata.md, game link)
 1. `pnpm dev` and `pnpm --filter geodata dev`. In the geodata UI, a place that is Online or in the
@@ -128,7 +128,7 @@ Fails if: the box holds the word "Pilot" as text, or the card shows nothing or E
 3. `curl -s http://127.0.0.1:8787/v1/controllers/reports/skipped` from the same machine (local dev
    may write) prints a JSON list, `[]` on a fresh database.
 4. `curl -sI http://127.0.0.1:8787/v1/controllers/shipped` shows `cache-control: public, max-age=300`.
-5. `pnpm controllers:export` against the local server still writes shipped.json with no change.
+5. `pnpm controllers export` against the local server still writes shipped.json with no change.
 6. In the game, Settings > Controls still names a known controller (the shipped list loads).
 Fails if: health shows skippedEvents, the report is reachable without owner access in production, or
 the export or the game's controller names break.

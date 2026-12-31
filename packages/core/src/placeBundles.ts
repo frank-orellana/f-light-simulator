@@ -24,7 +24,7 @@ export const BUNDLE_BUDGET_BYTES: Record<BuildTarget, number> = {
 export const SMALL_PLACE_TARGETS: readonly BuildTarget[] = ['web', 'android', 'ios', 'quest'];
 
 /**
- * How much one place may take, MiB as `pnpm places:bundle` counts them (todo/geodata.md, settled
+ * How much one place may take, MiB as `pnpm places bundle` counts them (todo/geodata.md, settled
  * 2026-12-27 on Frank's idea of 2026-12-23): 15 in a web, Android, iOS or Quest build; up to 40 in
  * the desktop and Steam builds, for sharper imagery. So a place over 15 is for those two only.
  */

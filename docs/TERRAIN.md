@@ -12,7 +12,7 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
   that from zoom 12 on, for maps and world tiles alike: Switzerland's 2 m grid (`src/place/swissGround.ts`,
   4 m kept), and the United States' 10 m of today (`src/place/usgsGround.ts`: the USGS's files of a degree, read a piece
   at a time). Another country is one more such file.
-- **Importer.** `pnpm build-place <ICAO>` (`src/place/terrain.ts`) runs on our
+- **Importer.** `pnpm places build <ICAO>` (`src/place/terrain.ts`) runs on our
   machines only. A place gets ground photos of its own only if `place-settings/<slug>.json` names an `imagerySourceId`
   (`us-naip` in the United States); without one the build says nothing, and the ground up close is the blurred world photo.
   After adding it: `--only=ground`. Tiles are cached in its `data/cache/build`. Players get our file and never contact AWS.
@@ -98,7 +98,7 @@ coarse mesh with one small photo, drawn on High and Ultra. A flat place gets no 
   kilometres, where the other has none.
 - **Files** of the place, named in place.json (`mountains`), so they come and stay offline with it: `mountains.bin` (FLMT) and
   `mountains.jpg` (1024 × 512, the cloudless Sentinel-2 mosaic, credited with the map's pictures).
-  For a place already built: `pnpm build-place <ID> --only=mountains` changes nothing else in it.
+  For a place already built: `pnpm places build <ID> --only=mountains` changes nothing else in it.
 - **Drawing** (`render/farMountains.ts`): one draw, no lights, no shadows, not in the physics. They are where they really are on the
   screen, but in the depth buffer they stand at about 11.2 km, and they are drawn after the ground. So nearer ground hides them,
   while ground beyond, faded to the sky's colour, does not cut its shape out of them, and the cameras' far end
@@ -127,7 +127,7 @@ stands across the harbour from Logan before the tiles arrive, and without a conn
   gzip. Its cover is only the ground under those buildings, so the map's own houses beside them stay. Logan: 149 buildings in 8 tiles,
   38,000 triangles, 372 kB. From 40 m up it would be 0.7 MB, from 100 m up 0.15 MB with 51 buildings; what is long but low
   (High's skyline shows that too) comes to 1.2 MB, for piers and terminals that hardly show.
-- For a place already built: `pnpm build-place <ID> --only=skyline` changes nothing else in it. Again after the city's tiles are made anew.
+- For a place already built: `pnpm places build <ID> --only=skyline` changes nothing else in it. Again after the city's tiles are made anew.
 - **Drawing** (`render/worldBuildings.ts`): a tile of the file is a city's tile that is there at once, with the same facades, night, seasons, and
   walls to crash into. When the streamed one comes, its meshes are built out of sight and take over in one frame (`cityMeshes`'
   `before`); if it is there first, the file's is not built. Seen from close by, a tower of the file stays its far shape.

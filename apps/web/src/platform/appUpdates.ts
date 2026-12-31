@@ -29,7 +29,7 @@ export async function builtApps(): Promise<AppUpdates> {
   if (!res.ok) throw new Error(`App updates answered ${res.status}`);
   return res.json();
 }
-/** Whether this is the hosted test site (pnpm web-test:deploy): its newest build is the one published there. */
+/** Whether this is the hosted test site (pnpm test-site deploy-web): its newest build is the one published there. */
 export const HOSTED_TEST = import.meta.env.MODE === 'test';
 /** The newest build's number: on the hosted test site, of version.json beside the page; for a web preview, main's, which its server passes on (vite.config.ts). Rejects when it is not known. */
 export async function newestBuild(): Promise<number> {

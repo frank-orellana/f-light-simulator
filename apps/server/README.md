@@ -42,7 +42,7 @@ Known controllers, their inputs, layouts, mappings per browser and known issues
 
 | Route | Who | What |
 | --- | --- | --- |
-| `GET /v1/controllers/shipped` | anyone | what the owner shipped (what `pnpm controllers:export` writes into core) |
+| `GET /v1/controllers/shipped` | anyone | what the owner shipped (what `pnpm controllers export` writes into core) |
 | `GET /v1/controllers/images/:model` | anyone | a model's reference image |
 | `GET /v1/controllers` | admin token | the whole database |
 | `GET /v1/controllers/seen` | admin token | controllers players connected (from telemetry), by key, with install counts, saved setups and the model each matches |
@@ -88,7 +88,7 @@ word in the name or city, larger airports first; codes that start so. `503 no_pl
   bytes of one place are read. `current.json` names those that count; the API looks for new ones every 5 minutes.
 - They are in a bucket of their own (`PLACES`; `src/d1/r2Files.ts`), as only the API may read them. The Node server reads
   them from a folder (`node/folderFiles.ts`); another home needs another `Files`.
-- Geodata makes the list (`src/airportList.ts` there). `pnpm places:load` puts it in when it changed; `pnpm dev` does so
+- Geodata makes the list (`src/airportList.ts` there). `pnpm places load` puts it in when it changed; `pnpm dev` does so
   before it starts the API, with Geodata running. `--env staging` or `production` loads a deployed one: first
   `wrangler r2 bucket create f-light-places-staging`, and again whenever the airports change.
 - 60 requests a minute per IP (`SEARCH_RATE_LIMITER`); browsers keep an answer for a day.
@@ -105,7 +105,7 @@ goes in front (it must set `cf-connecting-ip`, by which requests are limited).
   `AUTH_BASE_URL` (the server's own public address, no path) are set. Email codes also need `EMAIL_PROVIDER` (`resend` or `postmark`), `EMAIL_FROM`
   and `EMAIL_API_KEY`; Google needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and its tokens are never stored; Steam needs nothing more, and shows the player's Steam name
   with `STEAM_WEB_API_KEY` (src/authConfig.ts). A new `AUTH_SECRET` signs everybody out.
-- `pnpm api-test:deploy` puts it on our test server, an Ubuntu machine, and sets that up the first time (`node/setup.sh`: Node, a
+- `pnpm test-site deploy-api` puts it on our test server, an Ubuntu machine, and sets that up the first time (`node/setup.sh`: Node, a
   systemd service `f-light-api` that may write only its data). `--fresh` starts with an empty database and no bug reports, `--places` brings the airports.
   `ADMIN_TOKEN` and the sign-in settings go in `/etc/f-light-api.env` there (`NAME=value` lines, readable by root only; then
   `sudo systemctl restart f-light-api`), and stay from one deploy to the next.
@@ -118,7 +118,7 @@ goes in front (it must set `cf-connecting-ip`, by which requests are limited).
 - Its sign-in is not switched on yet: [The test site](#the-test-site), step 3. About 145 MB of memory with the world's airports in it.
 
 ### The test site
-`https://f-light-test.frank-orellana.com`, beside that API: open to everybody who has the link, not for search engines. `pnpm web-test:deploy`
+`https://f-light-test.frank-orellana.com`, beside that API: open to everybody who has the link, not for search engines. `pnpm test-site deploy-web`
 publishes it as a Cloudflare Worker with files only (`f-light-web-test`); the DNS record and the certificate come with it. At `/` the landing page
 (`apps/landing`), at `/play/` the web game built with Vite mode `test`: the test API and Test store, drafts shown, tag `web-test`.
 A file that is not there is a real 404 in both. `--dry-run` does all but publish and says what publishing still needs.
@@ -128,7 +128,7 @@ In this order. (Another name must be on the API's domain, or browsers hold the s
 1. **Log in (Frank, once).** wrangler, with what this needs and no more:
    `pnpm --filter @f-light/server exec wrangler login --scopes account:read user:read workers:write workers_scripts:write workers_routes:write zone:read`.
    A login for `pnpm db:pull` or the production Worker needs more (`d1:write`) and replaces this one.
-2. **API first (agent).** `pnpm api-test:backup`, then `pnpm api-test:deploy`: the new site needs the new API, never the other way round. It applies the migrations the
+2. **API first (agent).** `pnpm test-site backup`, then `pnpm test-site deploy-api`: the new site needs the new API, never the other way round. It applies the migrations the
    server lacks. Check: `curl -si -H "Origin: https://f-light-test.frank-orellana.com" https://api-test.frank-orellana.com/v1/health` has `access-control-allow-origin` with that name.
 3. **Sign-in (Frank).** Skipped for now: the test builds have no accounts (`TEST_ACCOUNTS` in `apps/web/testServers.ts`). Not before step 2: only from migration 0014 on are Google's tokens not stored. On the server:
 
@@ -146,7 +146,7 @@ In this order. (Another name must be on the API's domain, or browsers hold the s
    - Steam needs nothing.
 
    Check: `curl -s https://api-test.frank-orellana.com/v1/auth/providers` says `"configured":true`, and `true` for each method set up.
-4. **Site.** `pnpm web-test:deploy` in a terminal: wrangler asks there before it takes over a name that is in use. An agent, which has no terminal, adds `--yes`,
+4. **Site.** `pnpm test-site deploy-web` in a terminal: wrangler asks there before it takes over a name that is in use. An agent, which has no terminal, adds `--yes`,
    once it is sure that the name is free or this site's. It ends by asking the site which build it has.
 5. **Look (agent).** `/`, and from there the game: the tag `web-test` with the build number at the top; the Test store's maps, drafts too; a flight. Settings, General says
    that it is the newest build. Once accounts are on: each way of signing in, back to the same page, still signed in after a reload. On a phone or the Quest too: a tab there can be
@@ -157,8 +157,8 @@ on to `https://` until "Always Use HTTPS" is on in Cloudflare (SSL/TLS, Edge Cer
 page has no gamepads and no VR.
 
 **Going back.** The site: `pnpm --filter @f-light/server exec wrangler rollback --name f-light-web-test`, or deploy an older commit. The API: deploy an older commit. An older program
-works with newer tables unless a migration took away what it needs (0013 did: before it, the program wrote `user_installs`); then `pnpm api-test:restore` a
-backup of that time after the deploy. Or start over: `pnpm api-test:deploy --fresh`.
+works with newer tables unless a migration took away what it needs (0013 did: before it, the program wrote `user_installs`); then `pnpm test-site restore` a
+backup of that time after the deploy. Or start over: `pnpm test-site deploy-api --fresh`.
 
 **A page left open over a deploy** can miss a part it had not loaded yet, as only the newest files are there: reload. Files with a hash in their name are kept by the browser for a day, not
 longer, because Cloudflare gives a 404 the same headers (`scripts/webTestSite.ts`).
@@ -167,11 +167,11 @@ longer, because Cloudflare gives a 404 the same headers (`scripts/webTestSite.ts
 the browser's CORS check cannot log in there.
 
 ### Backups of the test server's database
-- `pnpm api-test:backup` puts a copy in `~/.f-light/backups/api-test/<time>.sqlite` on this computer, taken by SQLite itself while the API runs, and checks it.
-- `pnpm api-test:restore FILE` puts one back: it shows what both hold and asks you to type `restore`. The API stops, the database there is kept aside, the copy goes
+- `pnpm test-site backup` puts a copy in `~/.f-light/backups/api-test/<time>.sqlite` on this computer, taken by SQLite itself while the API runs, and checks it.
+- `pnpm test-site restore FILE` puts one back: it shows what both hold and asks you to type `restore`. The API stops, the database there is kept aside, the copy goes
   in, and the API applies the migrations it lacks as it starts. Then it compares the rows. If the API does not start with it, the database from before comes back. A
   copy that a newer API made is refused: deploy that one first.
-- Each `pnpm api-test:deploy` also copies the database to `/srv/f-light/backups/<time>/` on that machine first, where a restore puts its own too; a deploy that works keeps
+- Each `pnpm test-site deploy-api` also copies the database to `/srv/f-light/backups/<time>/` on that machine first, where a restore puts its own too; a deploy that works keeps
   the newest 3. One of those back: `sudo systemctl stop f-light-api`, then `sudo sh -c 'cd /srv/f-light/backups/TIME && test -s f-light.sqlite && rm -f /srv/f-light/data/f-light.sqlite* && cp -p f-light.sqlite* /srv/f-light/data/'`
   and `sudo systemctl start f-light-api`.
 - A copy has the reports of bugs but not their files (`data/bugs/`), nor the airports or `/etc/f-light-api.env`. It has e-mail addresses once people sign in, also of players who deleted

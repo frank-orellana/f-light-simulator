@@ -2,15 +2,12 @@
 // more), with the one part they have no graphics card for here at the same time (pnpm renders). Some 6 minutes, 1 of them on
 // this computer. For a branch, before it goes to main; the commit becomes public with it.
 //
-//   pnpm check:github              wait for the result
-//   pnpm check:github --no-renders nothing on this computer, for a change that draws nothing
+//   pnpm check --github              wait for the result
+//   pnpm check --github --no-renders nothing on this computer, for a change that draws nothing
 //
 // It goes up as a branch of its own, check/COMMIT, which is taken away again at the end. The exit code is 0 only if all passed.
 import { execFileSync, spawn } from 'node:child_process';
 import { setTimeout as wait } from 'node:timers/promises';
-import { help } from './help.ts';
-
-help(import.meta.url);
 
 const run = (file: string, ...args: string[]) => execFileSync(file, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 if (run('git', 'status', '--porcelain')) {

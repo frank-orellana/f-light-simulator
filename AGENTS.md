@@ -37,7 +37,8 @@ by its number (`pnpm bug-reports K7FQ2`), and once it is fixed: `pnpm bug-report
   (`$X` one node, `$$$` any number; e.g. `-p 'new Vector3($$$)'`). It reads `.ts`, not `.vue`.
 - Edit or check translations without opening full locale files: `pnpm i18n` (`find`, `get`, `set`, `check`).
   Locales are split by domain under each app's `src/i18n/locales/{en,es}/`.
-- Adding or changing a root `package.json` script or its options: update `dev-dashboard.json` (the
+- A new command goes into a group where it fits (`scripts/group.ts`: `pnpm places build`, `pnpm smoke android`), not into the root
+  `package.json`. Adding or changing a root script, a group or its options: update `dev-dashboard.json` (the
   developer dashboard's descriptions and parameters).
 - Before starting a dev, preview, API or tool server, ping `http://127.0.0.1:5190/dashboard-api/health`
   (`curl -skL`: it may be on https); if the developer dashboard runs, start, restart and stop services
@@ -84,7 +85,7 @@ by its number (`pnpm bug-reports K7FQ2`), and once it is fixed: `pnpm bug-report
 - Review corrections go in their own commits with `Review-Of: <commit>`; for a confirmed defect add
   `Fixes: <commit>` (the commit that introduced it, even a review correction). No `Fixes` for
   improvements or when the cause is uncertain.
-- After corrections, reviewers run the full check on the final revision before approving or merging: `pnpm check:github`, on
+- After corrections, reviewers run the full check on the final revision before approving or merging: `pnpm check --github`, on
   GitHub's machines (Frank, 2026-12-31), or `pnpm check --full` where that can't be: a review edit once broke the core type check (`16cd817`).
 - Push after each finished task with `pnpm ship` (pull with rebase, `pnpm check`, push). If the pull
   conflicts, fix it and run it again.

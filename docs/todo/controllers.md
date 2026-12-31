@@ -18,20 +18,20 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             - [ ] ViGEmBus on Frank's Windows PC (installed 2026-12-28; it works after a restart, which is Frank's): a virtual
               Xbox 360 pad, tried first on the `xinput` layout in Firefox. Keep `navigator.webdriver`
               hidden, or the game ignores controllers, and press a button first.
-            - [ ] The Pico 2 W (`pnpm virtual-controller`, TOOLS.md) moved over Wi-Fi, to plug it into
+            - [ ] The Pico 2 W (`pnpm controllers virtual`, TOOLS.md) moved over Wi-Fi, to plug it into
               the phones and the Quest.
             - [ ] The Pico as other controllers: the HOTAS One and the Emax E8, from their own report
               descriptors.
             - [ ] Try Linux `uhid` on GitHub's machines, for a check on every push.
       - [ ] Verify on real hardware, each on its own:
-            - [ ] What the app's "To check" tab lists (`pnpm controllers:checks`; CONTROLLER_DB.md, "To check"): the
+            - [ ] What the app's "To check" tab lists (`pnpm controllers checks`; CONTROLLER_DB.md, "To check"): the
               Xbox One controller and its guided calibration, the RadioMaster Pocket over USB and Bluetooth, the
               HOTAS One, the left Joy-Con, the Quest 3 remotes. How to connect each:
               [to-test/controllers.md](to-test/controllers.md).
             - [ ] RadioMaster Pocket's pitch over Bluetooth: right in Chromium on Windows, the other way round in
               Chrome on Android, so one of the two is likely wrong. Check both, Firefox on Android and the desktop
-              app. Then an agent runs `pnpm controllers:export`, takes the "Not pitch" exception out of `known` in
-              `apps/tools/virtual-controller/src/play.ts`, and runs `pnpm virtual-controller known`.
+              app. Then an agent runs `pnpm controllers export`, takes the "Not pitch" exception out of `known` in
+              `apps/tools/virtual-controller/src/play.ts`, and runs `pnpm controllers virtual known`.
             - [ ] Not on the list until Frank presses "I have this one" there: Switch Pro over Bluetooth, the
               right Joy-Con and the pair, Emax E8 over USB and through Betaflight on a Tinyhawk.
       - [ ] A setup lost once in Firefox (2026-12-15, cause not proven). Suspect: a tab on older code
@@ -45,7 +45,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
         game and none is.
             - [ ] Choose which issues to ship (confirmed ones only).
             - [ ] Word each for players, in every language.
-            - [ ] Mark them shipped and export (`pnpm controllers:export`).
+            - [ ] Mark them shipped and export (`pnpm controllers export`).
       - [ ] Ship the HOTAS One layouts that test well. Its Chromium/Electron layout on Windows
         is tested (all 15 buttons, stick, twist, throttle, rocker, hat).
             - [ ] Test the inputs still guessed in Edge (they are in "To check").
@@ -58,7 +58,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
               axis).
             - [ ] Deal with the answers to the questions in "To check": where "B2 (4)" is, and which axes move in
               the 5/8-axis mode (GUIDE), where the rocker separates (4, 5, 7 and 9 moved nothing).
-            - [ ] Ship both layouts: `pnpm controllers:export`.
+            - [ ] Ship both layouts: `pnpm controllers export`.
       - [ ] HOTAS One in Firefox: it has no mapping of its own; "To check" there records it (Firefox orders the
         channels its own way and names it `044f-b68d-T.Flight Hotas One`).
       - [ ] Rudder from the twist or the rocker (the HOTAS One's 5/8-axis mode separates them):

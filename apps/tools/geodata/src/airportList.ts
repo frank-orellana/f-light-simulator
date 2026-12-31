@@ -1,6 +1,6 @@
 // The world's airports for the game's search, from OurAirports (public domain) and, for the United States, the
 // FAA's data in this copy's index (pnpm --filter geodata airports). They go into the API's files
-// (pnpm places:load, apps/server), which searches them for players: the list itself is for this computer.
+// (pnpm places load, apps/server), which searches them for players: the list itself is for this computer.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

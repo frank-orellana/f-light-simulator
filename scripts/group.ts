@@ -1,0 +1,69 @@
+// Commands that belong together, as one command with a first word: pnpm places build kbos, pnpm smoke android SERIAL.
+// `pnpm places` alone says what it can do; `pnpm places build --help` says the options of one.
+// To add one: a line below, its description in dev-dashboard.json (the dashboard) and docs/TOOLS.md. Not a new root script.
+import { spawnSync } from 'node:child_process';
+import { join, resolve } from 'node:path';
+
+/** What it does, its file, and the folder it runs in (none: the repo's); words that go before the user's own. */
+interface Command { does: string; file: string; in?: string; first?: string[] }
+interface Group { [name: string]: Command }
+
+const SERVER = 'apps/server', GEODATA = 'apps/tools/geodata', ASSETS = 'apps/tools/asset-pipeline';
+const GROUPS: Record<string, Group> = {
+  smoke: {
+    preview: { does: 'the running preview and its API, in a browser: [port] [--browser firefox] [--headed]', file: 'apps/web/e2e/smoke.ts', first: ['--preview'] },
+    android: { does: 'an installed Android app, on a device: SERIAL [--test | --dev]', file: 'apps/web/e2e/android.ts' },
+    desktop: { does: 'the desktop app: [executable [--test | --dev]] [--offline=kdca,lszh] [--shots=FOLDER]', file: 'apps/desktop/smoke.ts' },
+  },
+  desktop: {
+    open: { does: 'builds the game and opens it in Electron: [--no-build] [--controllers]', file: 'apps/desktop/open.ts' },
+    build: { does: 'the Windows downloads: as players get them, or [--test | --dev]; [--no-smoke]', file: 'apps/desktop/build.ts' },
+  },
+  places: {
+    build: { does: 'a map from its settings: SLUG or airport code [--only=skyline] [--offline]', file: 'src/buildPlace.ts', in: GEODATA },
+    rebuild: { does: 'many maps again: --outdated, --world, --sync', file: 'src/rebuildPlaces.ts', in: GEODATA },
+    'city-tiles': { does: 'the city tiles around maps', file: 'src/cityTiles.ts', in: GEODATA },
+    'check-bridges': { does: 'faults under the bridges of built city tiles: [ICAO [km]]', file: 'src/checkBridges.ts', in: GEODATA },
+    trees: { does: 'counts the trees on streets and buildings: [SLUG ...] [--reach=km]', file: 'src/measureTrees.ts', in: GEODATA },
+    bundle: { does: 'what a build packs, and its size: --target android [--dist FOLDER]', file: 'scripts/places-bundle.ts' },
+    load: { does: "the world's airports to where the API searches them: [--env staging] [--folder DIR]", file: 'scripts/loadPlaces.ts', in: SERVER },
+  },
+  controllers: {
+    checks: { does: 'what is left to check on real controllers: [--system firefox-windows] [--json]', file: 'apps/server/scripts/controllerChecks.ts' },
+    export: { does: 'the local controller database into the game, to ship it', file: 'scripts/exportControllers.ts', in: SERVER },
+    'sdl-names': { does: "controller names from SDL's database: [COMMIT]", file: 'scripts/import-sdl-names.ts' },
+    virtual: { does: 'plays the controller screens with the Pico plugged in: [guided unplug ...] [--browser firefox]', file: 'apps/tools/virtual-controller/src/play.ts' },
+  },
+  'test-site': {
+    'deploy-api': { does: 'the API to our test server: [--fresh] [--places]', file: 'apps/server/scripts/nodeDeploy.ts' },
+    'deploy-web': { does: 'the landing page and the web game: [--dry-run] [--yes] [--host=NAME]', file: 'scripts/webTestDeploy.ts' },
+    backup: { does: "the test server's database to this computer", file: 'apps/server/scripts/testDatabase.ts', first: ['backup'] },
+    restore: { does: 'a backup back to the test server: FILE; asks first', file: 'apps/server/scripts/testDatabase.ts', first: ['restore'] },
+  },
+  assets: {
+    ground: { does: "the ground's close-up detail picture", file: 'models/ground.ts', in: ASSETS },
+    'old-trees': { does: 'the trees from before the set, to compare (Blender)', file: 'models/trees.ts', in: ASSETS },
+    'leaf-atlas': { does: 'cleans a leaf picture, or packs four: OUT.png IN.png ...', file: 'models/leafAtlas.ts', in: ASSETS },
+    'broadleaf-atlas': { does: 'the broadleaf leaf and bark pictures: [OUT_DIR]', file: 'models/broadleafAtlas.ts', in: ASSETS },
+    'needle-atlas': { does: "the conifers' needle branches: [OUT.png]", file: 'models/needleAtlas.ts', in: ASSETS },
+    'willow-atlas': { does: "the weeping willow's hanging strips: [OUT.png]", file: 'models/willowAtlas.ts', in: ASSETS },
+  },
+};
+/** What a group does when its first word is no command: pnpm desktop --no-build. */
+const USUAL: Record<string, string> = { desktop: 'open' };
+
+const [group, ...words] = process.argv.slice(2).filter((word) => word !== '--');
+const commands = GROUPS[group], usual = USUAL[group];
+const named = Object.hasOwn(commands, words[0] ?? '');
+const asked = words[0] === '--help' || words[0] === '-h';
+if (asked || (!named && (!usual || (words[0] && !words[0].startsWith('-'))))) {
+  const wide = Math.max(...Object.keys(commands).map((name) => name.length));
+  if (words[0] && !asked) console.error(`pnpm ${group} has no "${words[0]}".`);
+  console.log([...Object.entries(commands).map(([name, { does }]) => `pnpm ${group} ${name.padEnd(wide)}  ${does}`),
+    ...(usual ? [`Without a word: ${usual}.`] : []), `Options of one: pnpm ${group} ${Object.keys(commands)[0]} --help`].join('\n'));
+  process.exit(asked || !words[0] ? 0 : 1);
+}
+const command = commands[named ? words[0] : usual], root = resolve(import.meta.dirname, '..'), folder = join(root, command.in ?? '');
+const { status, error } = spawnSync(process.execPath, [join(folder, command.file), ...(command.first ?? []), ...words.slice(named ? 1 : 0)], { cwd: folder, stdio: 'inherit' });
+if (error) throw error;
+process.exit(status ?? 1);

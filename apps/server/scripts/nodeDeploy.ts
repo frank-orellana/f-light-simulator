@@ -1,7 +1,7 @@
 // pnpm api-test:deploy: builds the API for Node and puts it on our test server (node/setup.sh sets that up too, the first time).
-//   pnpm api-test:deploy             the program; its database stays, with new migrations applied
-//   pnpm api-test:deploy --fresh     with an empty database, and no bug reports' files
-//   pnpm api-test:deploy --places    the world's airports too, when they changed (needs Geodata)
+//   pnpm test-site deploy-api             the program; its database stays, with new migrations applied
+//   pnpm test-site deploy-api --fresh     with an empty database, and no bug reports' files
+//   pnpm test-site deploy-api --places    the world's airports too, when they changed (needs Geodata)
 // The server is named in ~/.f-light/test-server.json (testMachine.ts). The API lets our test site in (TEST_SITE), and that file's `origins`.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

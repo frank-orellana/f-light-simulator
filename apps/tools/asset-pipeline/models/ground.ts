@@ -3,7 +3,7 @@
 // green: dirt with pebbles; blue: paving, small stones in tar or cement. Each is how light or
 // dark the ground is there, with a mean of one half: the colour comes from the map, and from
 // far away, where the pattern averages out, nothing changes. Ours, so no licence to keep.
-//   pnpm ground      writes apps/web/public/ground/detail.png
+//   pnpm assets ground      writes apps/web/public/ground/detail.png
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync, crc32 } from 'node:zlib';
 import { dirname, resolve } from 'node:path';

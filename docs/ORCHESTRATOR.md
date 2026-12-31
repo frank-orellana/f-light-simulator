@@ -25,7 +25,7 @@ comes back, and the worker ends with its topic.
     priority there, for trees and models. How: [TOOLS.md](TOOLS.md), "The copy on the Pavilion".
   - Beside them one or two Haikus for clerical work: sorting reports, looking things up, texts, docs, trying things on phones. They need
     no copy to read or to drive a device, and may edit docs in copy 0. One agent to a device (`pnpm devices lock`).
-  - Full checks run on GitHub (`pnpm check:github`), as many at once as you like; here one benchmark or `pnpm check --full` at a time, whoever runs it. No more code than the orchestrator can read before it is pushed.
+  - Full checks run on GitHub (`pnpm check --github`), as many at once as you like; here one benchmark or `pnpm check --full` at a time, whoever runs it. No more code than the orchestrator can read before it is pushed.
   - Start a Haiku when there is work for it and go on with the same one (SendMessage) while that kind of work lasts. None on standby: once
     its cache has expired, its whole conversation is paid for again, and a new one begins at 38,000 tokens. One or two commands: do them yourself.
 - **Its name** starts with the copy: "env1: helicopter cyclic step". `pnpm workers` shows it.

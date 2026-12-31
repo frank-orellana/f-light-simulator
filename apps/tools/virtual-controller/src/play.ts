@@ -2,10 +2,10 @@
 // really sees: a Pico 2 W posing as a RadioMaster Pocket (docs/TOOLS.md, Virtual controller). For what
 // pnpm playthrough's pretend controller, made inside the page, cannot show: each browser's own ids
 // and axis order, and a cable pulled out. The browsers are hidden, and other controllers left out.
-//   pnpm virtual-controller                        everything, in Chromium and Firefox
-//   pnpm virtual-controller guided unplug          only these: inputs, known, guided, unplug,
+//   pnpm controllers virtual                        everything, in Chromium and Firefox
+//   pnpm controllers virtual guided unplug          only these: inputs, known, guided, unplug,
 //                                                  capture, record
-//   pnpm virtual-controller --browser firefox
+//   pnpm controllers virtual --browser firefox
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import type { BrowserMapping } from '@f-light/core/controllers/db';

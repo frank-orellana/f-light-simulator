@@ -36,7 +36,7 @@ is not built yet is greyed out with "Later" in the UI:
       - [ ] A race package with only its race area: the ground, imagery, buildings and objects
             within the track's race radius of its course (RACING.md, "The race area").
 - [P] Airport imagery fetcher: fit additional aerial imagery around airports into the ground
-      pipeline (`pnpm build-place`, cached in `data/cache/build`):
+      pipeline (`pnpm places build`, cached in `data/cache/build`):
       - [P] Fit the extra imagery into the ground pipeline.
       - [ ] Two sources' licences, to confirm with their publishers before shipping (checked 2026-12-27, the rest are
             confirmed): England's Environment Agency vertical photos (`gb-ea-vertical-aerial`: the official page gives the

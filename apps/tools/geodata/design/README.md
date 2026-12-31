@@ -209,7 +209,7 @@ status, one chip".
 ## World around
 
 The "±10 km" is `worldReach_m: 10000`, set in the recipes and in `buildPlace.ts`. Today it can be
-changed only per run (`pnpm build-place KGHG --world=km`), not in the UI or place.json. It is how far
+changed only per run (`pnpm places build KGHG --world=km`), not in the UI or place.json. It is how far
 the builder bakes coarse world tiles (terrain, photos, distant trees, z9–z13) around the place, so the
 horizon is there offline. Separately, the game streams world tiles within 12 km of the camera
 (`WORLD_TILES.reach` in core, fixed). In the design it becomes the fourth area, **World around**,

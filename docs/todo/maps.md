@@ -53,7 +53,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] The other copies of the repo have the old memorials, Capitol, White House and Potomac bridges (one that did this
         before the Capitol was made does it once more: that, the White House and the World War II Memorial are in `4685` `6267` and `6268.bin`, `4687/6268.bin`): there delete these in `apps/tools/geodata/data/places/tiles/city/14`:
         `4684` and `4685` `6267` to `6270.bin`, `4686/6268.bin`, `4687` `6266` to `6269.bin`, `4688` `6268` and `6269.bin`; then in `apps/tools/geodata`
-        `node src/cityTiles.ts 38.8893,-77.0362 6` (a minute), `pnpm build-place national-mall` and `pnpm build-place kdca`.
+        `node src/cityTiles.ts 38.8893,-77.0362 6` (a minute), `pnpm places build national-mall` and `pnpm places build kdca`.
       - [ ] Frank's second look (1228-VNXMP, low priority): the White House, the Capitol and the World War II
             Memorial are made by hand now (the report's four photos show people: for reference only, never into the repo).
             Fly it again: those three, the water's new colours, the bridge's road, the columns inside the memorial.

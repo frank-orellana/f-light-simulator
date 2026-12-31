@@ -37,9 +37,9 @@ pnpm landmarks wikidata --bbox -71.5,41.5,-69.8,42.6 --kinds mountain,lighthouse
 pnpm landmarks gnis MA RI                        # GNIS Domestic Names by state (or a downloaded .txt/.zip)
 
 # 4. Build a place for f-light-simulator (docs/POI_MANIFEST.md) into data/places/<slug>/
-pnpm build-place plymouth          # a place by slug or airport code, from place-settings/<slug>.json
-pnpm build-place KPYM              # a new airport gets a settings file, all on Default
-pnpm build-place KGHG --offline    # only what is cached in data/cache/build
+pnpm places build plymouth          # a place by slug or airport code, from place-settings/<slug>.json
+pnpm places build KPYM              # a new airport gets a settings file, all on Default
+pnpm places build KGHG --offline    # only what is cached in data/cache/build
 pnpm world-terrain KGHG            # shared world terrain tiles around it
 pnpm world-terrain --check --fix   # finds baked tiles with false peaks or holes, and bakes those again
 pnpm scan-buildings logan          # an airport's buildings from a public laser scan: scans/logan.json -> logan.solids.json (in Git)
@@ -52,7 +52,7 @@ pnpm check-bridges KSFO            # looks under the bridges of the built city t
 pnpm seed
 # a changed credit or licence reaches a built place without baking it again: seed, then only its manifest and
 # ATTRIBUTION.txt are written (a new version of the place, the other files as they are)
-pnpm build-place LSZH --only= --offline
+pnpm places build LSZH --only= --offline
 
 # Type-check
 pnpm build

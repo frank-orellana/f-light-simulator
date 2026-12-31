@@ -1,8 +1,8 @@
 // What is left to check of the controllers the owner has, on each browser and system, and what they
 // found (docs/CONTROLLER_DB.md, "To check"). It only reads, from this computer's API (pnpm dev).
-//   pnpm controllers:checks                             each system's count, what was found wrong or corrected, answers
-//   pnpm controllers:checks --system firefox-windows    one system, input by input
-//   pnpm controllers:checks --json                      all of it, for a script
+//   pnpm controllers checks                             each system's count, what was found wrong or corrected, answers
+//   pnpm controllers checks --system firefox-windows    one system, input by input
+//   pnpm controllers checks --json                      all of it, for a script
 import { parseArgs } from 'node:util';
 import { validateDb } from '@f-light/core/controllers/db';
 import { CHECK_SYSTEMS, checkLines, hasController, questionStates, type CheckLine, type OwnerChecks, type ReadsAs } from '@f-light/core/controllers/checks';

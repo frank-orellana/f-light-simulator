@@ -149,7 +149,7 @@ Mont-Saint-Michel, Neuschwanstein, Carcassonne and Kinderdijk.
 
 ## The National Mall
 
-Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm build-place national-mall`, settings in
+Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm places build national-mall`, settings in
 `place-settings/national-mall.json`; pictures and speed by `pnpm shot` and `pnpm bench` with `--map national-mall`.
 
 - **Ground:** the city's photo of 2025 along the Mall at 0.5 m a pixel, packaged; wider round it, streamed. The terrain is as fine as an
@@ -194,7 +194,7 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm build-place n
 
 ## The Grand Canyon
 
-Built 2026-12-29, not published: `pnpm build-place grand-canyon`, settings in `place-settings/grand-canyon.json`; pictures by `pnpm shot`,
+Built 2026-12-29, not published: `pnpm places build grand-canyon`, settings in `place-settings/grand-canyon.json`; pictures by `pnpm shot`,
 scenes `canyonRim`, `canyonFromAir`, `canyonRiver` and `canyonFlight` of `pnpm bench`, with `--map grand-canyon`. Heights and photo only.
 
 - **Area:** 14.3 km square, its middle on the Tonto platform between rim and river (36.088, -112.100), so that all of it is worth flying over: the South Rim from
@@ -230,7 +230,7 @@ scenes `canyonRim`, `canyonFromAir`, `canyonRiver` and `canyonFlight` of `pnpm b
 
 ## Monument Valley
 
-Built 2026-12-29, not published: `pnpm build-place monument-valley`, settings in `place-settings/monument-valley.json`; scenes `valleyMittens`, `valleyFromAir`,
+Built 2026-12-29, not published: `pnpm places build monument-valley`, settings in `place-settings/monument-valley.json`; scenes `valleyMittens`, `valleyFromAir`,
 `valleyWestMitten` and `valleyFlight` of `pnpm bench`, with `--map monument-valley`. Heights and photo only.
 
 - **Area:** 14.3 km square, its middle at the foot of West Mitten (37.0, -110.095): both Mittens, Merrick Butte, the visitor centre, Sentinel, Mitchell and Eagle Mesa, Brighams Tomb,
@@ -266,7 +266,7 @@ Built 2026-12-29, not published: `pnpm build-place monument-valley`, settings in
 
 ## Hoover Dam
 
-Not built yet: `pnpm build-place hoover-dam`, settings in `place-settings/hoover-dam.json`; scenes `damFromAir`, `damFace`, `damCarPark` and `damFlight` of `pnpm bench`, with `--map hoover-dam`.
+Not built yet: `pnpm places build hoover-dam`, settings in `place-settings/hoover-dam.json`; scenes `damFromAir`, `damFace`, `damCarPark` and `damFlight` of `pnpm bench`, with `--map hoover-dam`.
 
 - **The dam** is `hooverDam` of the model library, with its powerhouse, intake towers and visitor centre: measured from the USGS's 1 m heights and the photo, its height, crest and base as
   [Reclamation](https://www.usbr.gov/projects/index.php?id=122) gives them. About 7,100 triangles near by, 600 far away. The two spillways are only in the photo. The bypass bridge, over the river below, is still missing.

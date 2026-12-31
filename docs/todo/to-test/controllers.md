@@ -1,7 +1,7 @@
 # To test: controllers
 
 What is left to check is in the controllers app, tab **To check**, for the browser it is open in
-([CONTROLLER_DB.md](../../CONTROLLER_DB.md), "To check"). Agents: `pnpm controllers:checks`. Results are saved
+([CONTROLLER_DB.md](../../CONTROLLER_DB.md), "To check"). Agents: `pnpm controllers checks`. Results are saved
 there, so nothing is written here. This page only says how to connect each thing.
 
 Run `pnpm dev`, then `pnpm --filter game-controllers dev`, and open http://localhost:5181 in the browser to

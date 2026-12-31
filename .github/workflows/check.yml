@@ -139,7 +139,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # The installer and the portable exe. The app in them is flown from both below, so not here too (--no-smoke). The
       # update feed is an address that never answers (.invalid), so the app's update check runs and fails quietly while it flies.
-      - run: pnpm desktop:build --no-smoke
+      - run: pnpm desktop build --no-smoke
         env:
           FLIGHT_UPDATE_URL: https://updates.invalid/desktop/windows/
       # Both as a player starts them: installed, and unpacked by the portable exe.

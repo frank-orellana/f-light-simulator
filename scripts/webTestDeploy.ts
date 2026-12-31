@@ -1,9 +1,9 @@
 // pnpm web-test:deploy: publishes our test site: the landing page (apps/landing) at /, and at /play/ the web game built for the
 // test servers (vite mode "test": drafts shown, tag web-test). A Cloudflare Worker with files only; the DNS record and the certificate come with it.
-//   pnpm web-test:deploy                 publishes; in a terminal, where wrangler asks before it takes a name that is in use
-//   pnpm web-test:deploy --dry-run       all but publishing, and says what publishing still needs, such as the login
-//   pnpm web-test:deploy --host=NAME     at another name than TEST_SITE (apps/web/testServers.ts); the API must let it in ("origins", apps/server/scripts/testMachine.ts)
-//   pnpm web-test:deploy --yes           not in a terminal (an agent): the name is free, or already this site's
+//   pnpm test-site deploy-web                 publishes; in a terminal, where wrangler asks before it takes a name that is in use
+//   pnpm test-site deploy-web --dry-run       all but publishing, and says what publishing still needs, such as the login
+//   pnpm test-site deploy-web --host=NAME     at another name than TEST_SITE (apps/web/testServers.ts); the API must let it in ("origins", apps/server/scripts/testMachine.ts)
+//   pnpm test-site deploy-web --yes           not in a terminal (an agent): the name is free, or already this site's
 // First time, sign-in, going back: apps/server/README.md, The test site.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -48,7 +48,7 @@ mkdirSync(folder, { recursive: true });
 if (!/\+\d+\.[^.]+$/.test(version)) must(`commit your changes first, in a copy with its whole history: the site says which build it is, and this one is ${version}`);
 const lets = await fetch(`${TEST_API}/v1/health`, { headers: { Origin: origin }, signal: AbortSignal.timeout(15_000) })
   .then((res) => res.headers.get('access-control-allow-origin') === origin, () => false);
-if (!lets) must(`${TEST_API} does not let ${origin} in yet: pnpm api-test:deploy`);
+if (!lets) must(`${TEST_API} does not let ${origin} in yet: pnpm test-site deploy-api`);
 const login = loginProblem(spawnSync(process.execPath, [join(root, WRANGLER), 'whoami', '--json'], { cwd: folder, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).stdout, process.env.CLOUDFLARE_ACCOUNT_ID);
 if (login) must(login);
 if (!dryRun && !process.stdout.isTTY && !args.includes('--yes')) {

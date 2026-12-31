@@ -3,8 +3,8 @@
 > **For agents.** The known-controller database. Types and checks: core `controllers/db.ts`; the
 > tool: `apps/tools/game-controllers`. Record shapes: "Records"; adding or checking a controller: "The
 > manager (`apps/tools/game-controllers`)" and "Seed"; into the game: "Shipping" (`pnpm
-> controllers:export`); "At runtime". What the owner still has to check: "To check" (`pnpm
-> controllers:checks`). Open work: todo/controllers.md.
+> controllers export`); "At runtime". What the owner still has to check: "To check" (`pnpm
+> controllers checks`). Open work: todo/controllers.md.
 > Layouts and browser mappings, and why they are apart: [CONTROLLER_LAYOUTS.md](CONTROLLER_LAYOUTS.md).
 > How the game reads controllers at all: [CONTROLLERS.md](CONTROLLERS.md).
 
@@ -88,7 +88,7 @@ so in its notes.
 `packages/core/src/data/controllers/sdl-names.json` holds 858 controller names by USB
 `vendor:product`, taken from [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB)
 (zlib licence, kept in `SDL_GameControllerDB-LICENSE.txt` beside it) at a pinned commit.
-`pnpm controllers:sdl-names` rebuilds it (`scripts/import-sdl-names.ts`; pass a newer commit to
+`pnpm controllers sdl-names` rebuilds it (`scripts/import-sdl-names.ts`; pass a newer commit to
 update). Where ids are shared by unrelated cheap pads (like `0079:0006`) or SDL names them only
 "USB Gamepad", the key gets no name. Only the controller manager reads it (`sdlName` in
 `controllers/sdlNames.ts`): a model made from telemetry is named from it when the browser's
@@ -234,7 +234,7 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
 The **To check** tab lists what the owner still has to check on the browser and system the page is
 open in, then what is done there, then the other systems. Nobody keeps the list: core
 `controllers/checks.ts` works it out as (controllers the owner has) x (their layouts) x (systems), less
-what is checked and still holds. Agents read it with `pnpm controllers:checks` (`--system
+what is checked and still holds. Agents read it with `pnpm controllers checks` (`--system
 firefox-windows` input by input, `--json`); don't copy it into docs.
 
 - **Systems** (`CHECK_SYSTEMS`): Chromium, Firefox and the desktop app on Windows; Chromium, Firefox
@@ -334,7 +334,7 @@ Ship marks every layout and mapping of it, and writes that controller, and no ot
 (`packages/core/src/controllers/shipped.ts`). The game works offline with only that file. After a
 later change the button is "Ship these changes", until the file has them (`gameIsCurrent`). A
 controller already in the file under the same name is replaced. Commit the file; players get it with
-the next release. `pnpm controllers:export` writes every shipped controller at once.
+the next release. `pnpm controllers export` writes every shipped controller at once.
 
 ## At runtime
 

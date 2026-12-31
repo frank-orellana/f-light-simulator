@@ -106,7 +106,7 @@ The order to do them: Xbox, HOTAS, Pocket. The rest follow when one is at hand.
 2. **Every controller, every flow,** in a browser from the first screen to the save, on a copy of the data.
 3. **Clumsy hands:** the wrong stick, the opposite way, letting go early, two things at once, unplugging halfway. None may
    end in a wrong save.
-4. **A real USB device:** the Pico playing the Pocket (`pnpm virtual-controller`).
+4. **A real USB device:** the Pico playing the Pocket (`pnpm controllers virtual`).
 5. **Frank, last.** Frank gets a stage only when 1 to 4 pass, and it should be to judge how it feels, not to find bugs.
 
 It is good enough when an unknown gamepad is set up in under 2 minutes, what it saves works in the game with no change there,

@@ -655,7 +655,7 @@ export async function getPoiDetail(params: PoiQueryParams, db: DatabaseSync | nu
           name: recipe.name,
           worldReach_m: recipe.worldReach_m,
           imagerySourceId: recipe.imagerySourceId ?? null,
-          buildCommand: `pnpm build-place ${recipe.slug}`,
+          buildCommand: `pnpm places build ${recipe.slug}`,
         }
       : null,
     regionalFeatures: (() => {

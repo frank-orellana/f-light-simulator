@@ -1,9 +1,9 @@
 // Builds the Android app's debug APK, on the checked-in Gradle wrapper. Three apps, which install side by side:
 //   pnpm android         as players get it: only their own servers ("f-light simulator", ID ....debug). There is no
 //                        public store yet: until then only what is packed
-//   pnpm android:test    what is on the Test store (docs/CONTENT_RELEASES.md), and Boston's scenery packed; our test
+//   pnpm android --test    what is on the Test store (docs/CONTENT_RELEASES.md), and Boston's scenery packed; our test
 //                        server's API (apps/server/README.md) ("f-light test")
-//   pnpm android:dev     a snapshot of the code on this computer's own servers, over Wi-Fi ("f-light dev"): every
+//   pnpm android --dev     a snapshot of the code on this computer's own servers, over Wi-Fi ("f-light dev"): every
 //                        airport in the world, places not published yet, the flight log. --server=http://... for
 //                        another address than this computer's own on the network
 // The dev and test apps are kept for phones to update from (apps/tools/app-updates), when nothing in them is uncommitted.
@@ -15,8 +15,10 @@ import { join, resolve } from 'node:path';
 import { findJdk, isChannel, keepApp, PORT as UPDATES_PORT } from '../apps/tools/app-updates/src/kept.ts';
 import { currentVersion } from '../apps/web/version.ts';
 import { readVersion } from '../packages/core/src/version.ts';
+import { help } from './help.ts';
 import { announce, appBuild, packedScenery, writeScenery } from './appBuild.ts';
 
+help(import.meta.url);
 const root = resolve(import.meta.dirname, '..');
 /** Not dist: a preview may be served from there meanwhile. */
 const dist = join(root, 'apps/web/dist-android');

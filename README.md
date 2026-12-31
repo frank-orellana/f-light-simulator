@@ -15,7 +15,7 @@ check), live in `apps/tools/`.
     pnpm preview     # build and play on http://localhost:4173 + local API on :8787
     pnpm android     # offline debug APK (JDK 21 and Android SDK, see docs/TOOLS.md)
     pnpm desktop        # build and open the desktop app, using the local API if running
-    pnpm desktop:build  # make the Windows downloads: an installer and a portable exe (also :test, :dev)
+    pnpm desktop build  # make the Windows downloads: an installer and a portable exe (--test, --dev: the other two apps)
     pnpm check       # lint, types and tests of what changed (--full: of every project)
     pnpm build       # type-check and production build
 

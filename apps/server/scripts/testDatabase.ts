@@ -1,6 +1,6 @@
 // The test server's database: a copy of it here, and a copy put back. The files of bug reports are not in it.
-//   pnpm api-test:backup          to ~/.f-light/backups/api-test/TIME.sqlite, while the API runs
-//   pnpm api-test:restore FILE    in place of the one there, which stays in /srv/f-light/backups on that machine; it asks first
+//   pnpm test-site backup          to ~/.f-light/backups/api-test/TIME.sqlite, while the API runs
+//   pnpm test-site restore FILE    in place of the one there, which stays in /srv/f-light/backups on that machine; it asks first
 // It holds what players gave us, e-mail addresses too: never into the repo, and delete copies that are no longer needed.
 import { once } from 'node:events';
 import { closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
@@ -12,7 +12,7 @@ import { connection, run } from './testMachine.ts';
 
 help(import.meta.url);
 const [what, file, ...more] = process.argv.slice(2);
-if (more.length || (what === 'restore' ? !file : what !== 'backup' || file)) stop('pnpm api-test:backup, or pnpm api-test:restore FILE');
+if (more.length || (what === 'restore' ? !file : what !== 'backup' || file)) stop('pnpm test-site backup, or pnpm test-site restore FILE');
 
 interface Look { migrations: string[]; rows: Record<string, number> }
 const tool = join(import.meta.dirname, '../node/database.ts'), toolText = readFileSync(tool, 'utf8');
@@ -44,7 +44,7 @@ function backUp(): void {
 async function restore(from: string): Promise<void> {
   const copy = lookHere(from), now = lookThere();
   const known = ssh('ls /srv/f-light/app/migrations').split('\n'), unknown = copy.migrations.filter((name) => !known.includes(name));
-  if (unknown.length) stop(`Nothing was changed: the API there is older than this copy (it has no ${unknown.join(', ')}). Deploy a newer one first: pnpm api-test:deploy`);
+  if (unknown.length) stop(`Nothing was changed: the API there is older than this copy (it has no ${unknown.join(', ')}). Deploy a newer one first: pnpm test-site deploy-api`);
   console.log(`There now: ${summary(now)}\nThe copy:  ${summary(copy)}`);
   const ask = createInterface({ input: process.stdin, output: process.stdout });
   const answer = await Promise.race([ask.question('What was saved since that copy is gone then. Type restore to go on: '), once(ask, 'close').then(() => '')]);

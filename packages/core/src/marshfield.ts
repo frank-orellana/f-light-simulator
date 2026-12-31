@@ -77,14 +77,14 @@ export const MARSHFIELD: FieldMap = {
   // Drones: a clearing among the houses and trees west of the airport, open sky for 16 m round.
   spots: { drone: { position: [-409, 0, 134], heading: Math.PI / 6, pilot: pilotBeside([-409, 0, 134], Math.PI / 6) } },
   hills: HILLS,
-  // Trees where the land cover says forest (geodata: pnpm build-place KGHG), drawn from a file.
+  // Trees where the land cover says forest (geodata: pnpm places build KGHG), drawn from a file.
   trees: [],
   treeFile: 'places/marshfield/trees.bin',
   water,
   structures: STRUCTURES,
-  // From MassGIS footprints (geodata: pnpm build-place KGHG).
+  // From MassGIS footprints (geodata: pnpm places build KGHG).
   buildingsFile: 'places/marshfield/buildings.json',
-  // MassGIS 2025 aerial imagery (geodata: pnpm build-place KGHG): the flying area at 2.4 m a pixel, the 2 km
+  // MassGIS 2025 aerial imagery (geodata: pnpm places build KGHG): the flying area at 2.4 m a pixel, the 2 km
   // around the airport (the ground view's area) at 1 m, and 600 m around the RC pilot at 0.3 m.
   imagery: [
     { file: 'places/marshfield/far.jpg', half: 2500, pixels: 2048 },
@@ -92,7 +92,7 @@ export const MARSHFIELD: FieldMap = {
     { file: 'places/marshfield/pilot.jpg', half: 300, pixels: 2048, centre: xz(at(-200, -35, 0)) },
   ],
   imageryCredit: 'MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS',
-  // The airport, levelled out to just past the runway's ends (geodata: pnpm build-place KGHG).
+  // The airport, levelled out to just past the runway's ends (geodata: pnpm places build KGHG).
   pois: [{ name: 'KGHG', x: CENTRE[0], z: CENTRE[1], radius: RUNWAY_LENGTH / 2 + 100, flatten: 0, blend: 300 }],
   terrainFile: 'places/marshfield/terrain.bin',
   terrainCredit: 'USGS 3DEP, via Terrain Tiles on AWS (Mapzen)',

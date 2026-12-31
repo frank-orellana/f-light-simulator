@@ -9,10 +9,10 @@
       "includeEntryExports": true
     },
     "apps/desktop": {
-      "entry": ["preload.cjs", "servers.ts", "signIn.ts"]
+      "entry": ["build.ts", "open.ts", "preload.cjs", "servers.ts", "signIn.ts"]
     },
     "apps/server": {
-      "entry": ["node/server.ts", "node/database.ts"]
+      "entry": ["node/server.ts", "node/database.ts", "scripts/{controllerChecks,nodeDeploy,testDatabase}.ts"]
     },
     "apps/web": {
       "entry": ["src/dev/treeViewer.ts", "e2e/*.ts"]

@@ -103,47 +103,6 @@
       ],
       "examples": ["", "--dev", "--drafts --flight-log"]
     },
-    "preview:smoke": {
-      "summary": "Runs an automated Playwright smoke test against an already-running preview server and local API.",
-      "details": "Checks that the preview bundle loads, talks to the local API, and flies without errors. Install the selected Playwright browser first.",
-      "category": "quality",
-      "runnable": true,
-      "supportsArgs": true,
-      "params": [
-        {
-          "name": "<port>",
-          "description": "Optional port number if preview started on a port other than 4173.",
-          "default": "4173",
-          "example": "4174"
-        },
-        {
-          "name": "--browser",
-          "description": "Playwright engine (chromium, firefox or webkit).",
-          "default": "chromium",
-          "example": "webkit"
-        },
-        {
-          "name": "--headed",
-          "description": "Show the browser window. Firefox needs this for software WebGL."
-        }
-      ],
-      "examples": ["", "4174"]
-    },
-    "copies": {
-      "summary": "Who holds each copy of the repo (cadet-env-0, -1 ... on this computer, and pavilion on that laptop), and what uncommitted or unpushed work lies in it.",
-      "details": "Shares the copies between agents and people, as `devices` does the phones. `lock COPY --by NAME --why \"...\"` takes one (8 hours unless `--for 2d`; again with the same name extends it), `unlock COPY --by NAME` gives it back. Refused when someone else holds it, or when nobody does but it has work in it (`--force` when that work is yours). Locks are in C:\\dev\\flight-simulator\\data\\misc\\copy-locks.json, beside the copies, and run out on their own.",
-      "category": "app",
-      "runnable": true,
-      "supportsArgs": true,
-      "params": [
-        {
-          "name": "<status | lock COPY | unlock COPY>",
-          "description": "Blank or `status` shows every copy; `lock` takes one and `unlock` gives it back.",
-          "example": "status",
-          "examples": ["", "lock 2 --by \"Codex\" --why \"controllers app\"", "unlock 2 --by \"Codex\""]
-        }
-      ]
-    },
     "devices": {
       "summary": "Links USB-connected phones and headsets to the local servers, so they open dev (:5173), preview (:4173), the API (:8787) and geodata (:8790) at localhost.",
       "details": "Runs adb reverse for each port. adb drops the links when a cable is unplugged: run it again after replugging. Use localhost on the device, not the PC's LAN IP: WebXR (VR) needs localhost or https. Requires adb on PATH and USB debugging allowed on the device. Also shares the devices between agents: `status` shows who holds each one, `lock SERIAL` takes one (30 min unless `--for 2h`; `--why` says what for), `unlock SERIAL` releases it. A lock turns a phone or tablet to landscape (not with `--portrait`), and unlocking puts its rotation settings back. `fast SERIAL [PORT|URL]`, on a device you hold, sets it up to measure at the screen's full speed (120 fps on the S21 Ultra) in the dev app, checks that it gets it, and opens the build served at PORT; unlocking undoes it. Locks are in C:\\dev\\flight-simulator\\data\\misc\\device-locks.json, beside the repo copies, and run out on their own; the holder's name is the repo copy's folder unless `--by NAME`.",
@@ -159,104 +118,140 @@
         }
       ]
     },
+    "copies": {
+      "summary": "Who works in each copy of the repo (environment: cadet-env-0, -1 ... here, and pavilion on that laptop), and what uncommitted or unpushed work lies in it.",
+      "details": "Shares the copies between agents and people, as `devices` does the phones. `lock COPY --by NAME --why \"...\"` takes one (8 hours unless `--for 2d`; again with the same name extends it), `unlock COPY --by NAME` gives it back. Refused when someone else holds it, or when nobody does but it has work in it (`--force` when that work is yours). Locks are in C:\\dev\\flight-simulator\\data\\misc\\copy-locks.json, beside the copies, and run out on their own.",
+      "category": "app",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "<status | lock COPY | unlock COPY>", "description": "Blank or `status` shows every copy; `lock` takes one and `unlock` gives it back.", "example": "status", "examples": ["", "lock 2 --by \"Codex\" --why \"controllers app\"", "unlock 2 --by \"Codex\""] }
+      ]
+    },
+    "workers": {
+      "summary": "What each of the orchestrator's workers does now: its task, model, level, last step and the copies of the repo it works in. Reads their logs, so it costs no tokens.",
+      "category": "app",
+      "params": [
+        { "name": "--hours", "description": "How far back to look (12)." },
+        { "name": "--watch", "description": "Look again every 5 seconds, until stopped." },
+        { "name": "--usage", "description": "What each conversation cost instead, sessions too: steps, summaries, size, cost a step." }
+      ],
+      "examples": ["", "--hours 48", "--usage --hours 400"]
+    },
+    "load": {
+      "summary": "What slows the computer now: processor, memory, and the programs using them most, with the copy of the repo each belongs to.",
+      "category": "app",
+      "params": [
+        { "name": "--log", "description": "What the Load watch service wrote when the computer struggled." },
+        { "name": "--watch", "description": "Keep watching, and write to ~/.f-light/load.log only then (the Load watch service)." }
+      ]
+    },
     "android": {
-      "summary": "Builds the Android app as players get it: only their own servers, and until those exist only what is packed. Keeps only the places bundled in Android, verifies brand assets, syncs Capacitor, and builds a debug APK.",
-      "details": "Requires JDK 21, Android SDK platform 37, build-tools 36.0.0, and platform-tools. Outputs apps/web/android/app/build/outputs/apk/debug/app-debug.apk.",
+      "summary": "Builds an Android app: the one players get, or with --test or --dev the test or dev app, which install beside it.",
+      "details": "Requires JDK 21, Android SDK platform 37, build-tools 36.0.0, and platform-tools. Players': only their own servers, and until those exist only what is packed; outputs apps/web/android/app/build/outputs/apk/debug/app-debug.apk. Test: online maps from the Test store, our test server's API, Boston's scenery packed; needs Boston built in this copy's Geodata (F_LIGHT_PLACES names another's); .cache/android/f-light-test.apk. Dev: the code of now on this computer's own servers over Wi-Fi, every airport and unpublished places; .cache/android/f-light-dev.apk.",
       "category": "app",
-      "runnable": true
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "--test", "description": "The test app (f-light test)." },
+        { "name": "--dev", "description": "The dev app (f-light dev)." },
+        { "name": "--server=<url>", "description": "With --dev: the dev server's address, instead of this computer's own.", "example": "--server=http://10.0.0.5:5173" }
+      ],
+      "examples": ["", "--test", "--dev"]
     },
-    "android:test": {
-      "summary": "Builds the Android test app: online maps from the Test store and the test server's API, with Boston's scenery packed. Installs beside the offline app.",
-      "details": "Named f-light test, ID com.flightsimulator.flight.test. Says first which app and version it builds. Needs what android needs, and Boston built in this copy's Geodata (F_LIGHT_PLACES names another copy's places); outdated tiles are built again. Outputs .cache/android/f-light-test.apk.",
+    "desktop": {
+      "summary": "Opens the game in Electron, or with `build` makes the Windows downloads: an installer and a portable exe.",
+      "details": "Alone: builds the web app in preview mode into apps/desktop/dist and opens it, not packaged; start the local API separately if you need it. `build` (Windows only): the players' app in apps/desktop/out/players, or --test or --dev, each beside the others with its own saved profile, then the smoke test. With nothing uncommitted, the test and dev apps are kept for other computers (App updates). Unsigned. FLIGHT_UPDATE_URL (an https folder) builds the players' installer with auto-update.",
       "category": "app",
-      "runnable": true
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "<build>", "description": "Makes the Windows downloads. Blank opens the game.", "examples": ["", "build"] },
+        { "name": "--no-build", "description": "Opening: the last one built, without building it again." },
+        { "name": "--controllers", "description": "Opening: the controller manager instead of the game. Its dev server must run on port 5181; nothing is built." },
+        { "name": "--test", "description": "build: the test app (Test store, test server, Boston packed)." },
+        { "name": "--dev", "description": "build: the dev app (this computer's servers); its smoke test needs `pnpm dev` and Geodata running." },
+        { "name": "--server=<url>", "description": "build --dev: the dev server's address, instead of this computer's own." },
+        { "name": "--no-smoke", "description": "build: without the smoke test, which opens the game for some 20 seconds." }
+      ],
+      "examples": ["", "--no-build", "build", "build --test", "build --dev"]
     },
-    "android:dev": {
-      "summary": "Builds the Android dev app: a snapshot of the code that uses this computer's own servers, with every airport in the world and places not published yet.",
-      "details": "Named f-light dev, ID com.flightsimulator.flight.dev. The phone reaches the servers (dev on 5173, the API, Geodata) over Wi-Fi, without a cable, at the address this computer has when it is built (`--server=http://...` for another). Outputs .cache/android/f-light-dev.apk.",
-      "category": "app",
-      "runnable": true
+    "assets": {
+      "summary": "Redraws the pictures that models and ground use: the ground's detail, leaves, needles, the willow's strips; and the old trees.",
+      "details": "`ground`: public/ground/detail.png. `old-trees`: the trees from before the set, only to compare, to ../data/trees/old-trees; needs Blender. The atlases print the `crops` to put into the trees (docs/MODELS.md, Polishing a forest tree).",
+      "category": "assets",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "<ground | old-trees | leaf-atlas OUT IN... | broadleaf-atlas | needle-atlas | willow-atlas>", "description": "What to draw. Blank lists them.", "examples": ["ground", "old-trees", "needle-atlas"] }
+      ],
+      "examples": ["ground", "needle-atlas"]
     },
-    "android:smoke": {
-      "summary": "Runs the automated Playwright WebView smoke test on a USB-connected Android device.",
-      "details": "Stops/starts the debug app, connects Playwright via adb forward, taps Fly, tests WebGL 2, sticks, audio suspend/resume, and Back button. Keep the device unlocked.",
+    "test-site": {
+      "summary": "Our test server and test site: deploys the API and the web game, and copies the database here or back.",
+      "details": "`deploy-api` first, then `deploy-web` (https://f-light-test.frank-orellana.com; needs `wrangler login`, and a terminal or --yes). The server is named in ~/.f-light/test-server.json. `backup` copies its database to ~/.f-light/backups/api-test while the API runs: it can hold e-mail addresses, never put it in the repo. `restore FILE` puts one back and asks you to type restore: run that one in a terminal.",
+      "category": "data",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "<deploy-api | deploy-web | backup | restore FILE>", "description": "What to do. Blank lists them, and changes nothing.", "examples": ["deploy-api", "deploy-web --dry-run", "backup"] },
+        { "name": "--fresh", "description": "deploy-api: deletes the test server's database and starts with an empty one." },
+        { "name": "--places", "description": "deploy-api: the world's airports too, when they changed. Needs Geodata." },
+        { "name": "--dry-run", "description": "deploy-web: builds and checks it, publishes nothing." },
+        { "name": "--host=<name>", "description": "deploy-web: another name." },
+        { "name": "--yes", "description": "deploy-web: without a terminal: the name is free, or already this site's." }
+      ],
+      "examples": ["deploy-web --dry-run", "backup"]
+    },
+    "controllers": {
+      "summary": "The controller database: what is left to check, shipping it, names from SDL, and a play-through with a real USB controller.",
+      "details": "`checks` reads the local API (pnpm dev) and changes nothing. `export` writes what was shipped in the manager into the game. `sdl-names` takes only names from SDL's database. `virtual` plays the controller screens with a Raspberry Pi Pico 2 W posing as a RadioMaster Pocket, about two minutes (docs/TOOLS.md, Virtual controller). See docs/CONTROLLER_DB.md.",
+      "category": "data",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "<checks | export | sdl-names [commit] | virtual [name ...]>", "description": "What to do. Blank lists them. virtual can take only some of: inputs, known, guided, unplug, capture, record.", "examples": ["checks", "export", "sdl-names", "virtual", "virtual guided unplug"] },
+        { "name": "--system", "description": "checks: one system, input by input.", "example": "firefox-windows" },
+        { "name": "--json", "description": "checks: all of it as JSON." },
+        { "name": "--browser <name>", "description": "virtual: chromium or firefox.", "default": "both" },
+        { "name": "--file <path>", "description": "sdl-names: a gamecontrollerdb.txt already downloaded; with --commit." },
+        { "name": "--commit <sha>", "description": "sdl-names: the commit that file came from." }
+      ],
+      "examples": ["checks", "checks --system firefox-windows", "virtual guided unplug"]
+    },
+    "places": {
+      "summary": "Everything about maps: builds them and their city tiles, checks bridges and trees, says what a build packs, and loads the airports to search.",
+      "details": "`build` makes a map from apps/tools/geodata/place-settings/<slug>.json into data/places (a new airport gets a file; downloads are cached; it replaces the map as built before; publishes nothing). `rebuild`: many maps. `city-tiles`: a city's tiles. `check-bridges`: faults under the bridges of built tiles. `trees`: counts trees on streets and buildings. `bundle`: a build's places and budget; with --dist, verifies and trims its places folder. `load`: the world's airports to where the API searches them; needs Geodata running. `pnpm places build --help`: the options of one.",
+      "category": "data",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "<build SLUG | rebuild | city-tiles | check-bridges | trees | bundle | load>", "description": "What to do. Blank lists them.", "examples": ["build kbos", "build kbos --only=skyline", "check-bridges KBOS", "trees kbos", "bundle --target android", "load"] },
+        { "name": "--only=<part>", "description": "build: only this part: ground, terrain, features, mountains or skyline.", "example": "--only=skyline" },
+        { "name": "--offline", "description": "build: only what is cached; a missing tile is an error." },
+        { "name": "--world[=km]", "description": "build: also the shared world tiles around it." },
+        { "name": "--reach=<km>", "description": "trees: how far around a place its world tree tiles are counted.", "default": "5" },
+        { "name": "--target <web | android | ios | desktop | steam | quest>", "description": "bundle: the build whose content to list or verify.", "example": "--target quest" },
+        { "name": "--env", "description": "load: a deployed bucket, staging or production; needs `wrangler login`." },
+        { "name": "--folder", "description": "load: a folder instead of a bucket." }
+      ],
+      "examples": ["build marshfield", "build kbos --only=skyline", "bundle --target android"]
+    },
+    "smoke": {
+      "summary": "A quick automatic flight in the preview, an Android app or the desktop app, to know that it works.",
+      "details": "`preview`: the running preview and local API, in a Playwright browser. `android SERIAL`: the installed app on an unlocked device: Fly, WebGL 2, sticks, audio, Back. `desktop`: Electron with a temporary profile, with the local API running; or a packaged app.",
       "category": "quality",
       "runnable": true,
       "supportsArgs": true,
       "params": [
-        {
-          "name": "<SERIAL>",
-          "description": "Device serial from `adb devices -l`.",
-          "example": "R5CR123456A"
-        }
-      ]
-    },
-    "desktop": {
-      "summary": "Builds the web app in preview mode into apps/desktop/dist and opens it in Electron, not packaged.",
-      "details": "Only the places bundled in desktop. Downloads Electron on first run. Start the local API separately if you need API features.",
-      "category": "app",
-      "runnable": true,
-      "supportsArgs": true,
-      "params": [
-        { "name": "--no-build", "description": "Opens the last one built, without building it again." },
-        { "name": "--controllers", "description": "Opens the controller manager in the desktop app instead of the game, to check controllers there. Its dev server must run on port 5181; nothing is built." }
-      ]
-    },
-    "desktop:build": {
-      "summary": "Makes the Windows downloads as players get them, in apps/desktop/out/players: the installer (f-light-setup-<version>.exe) and a portable exe, then runs the smoke test on the app in them.",
-      "details": "Windows only. The offline game (no API or remote places), its branding and every packed place checked. Each build replaces the one before; the last lines are the paths and sizes of both files. Unsigned. Set FLIGHT_UPDATE_URL (an https folder) to build the installer with auto-update; the build then lists latest.yml, the installer and its .blockmap to upload there.",
-      "category": "release",
-      "runnable": true,
-      "supportsArgs": true,
-      "params": [
-        { "name": "--no-smoke", "description": "Without the smoke test, which opens the game for some 20 seconds." }
-      ]
-    },
-    "desktop:test": {
-      "summary": "Makes the Windows test app (f-light test), an installer and a portable exe in apps/desktop/out/test: the Test store's maps, Boston's scenery packed, our test server's API.",
-      "details": "Windows only. Installs beside the players' app, with a saved profile of its own. With nothing uncommitted it is kept for other computers to download (App updates).",
-      "category": "app",
-      "runnable": true,
-      "supportsArgs": true,
-      "params": [
-        { "name": "--no-smoke", "description": "Without the smoke test, which opens the game for some 20 seconds." }
-      ]
-    },
-    "desktop:dev": {
-      "summary": "Makes the Windows dev app (f-light dev), an installer and a portable exe in apps/desktop/out/dev: the code of now, on this computer's dev server, API and Geodata over the home network.",
-      "details": "Windows only. Installs beside the players' app, with a saved profile of its own. With nothing uncommitted it is kept for other computers to download (App updates). Its smoke test needs `pnpm dev` and Geodata running.",
-      "category": "app",
-      "runnable": true,
-      "supportsArgs": true,
-      "params": [
-        { "name": "--server=<url>", "description": "The dev server's address, instead of this computer's own.", "example": "--server=http://10.0.0.5:5173" },
-        { "name": "--no-smoke", "description": "Without the smoke test, which opens the game for some 20 seconds." }
-      ]
-    },
-    "build-place": {
-      "summary": "Builds a map (an airport or another place) from its settings, into the Geodata tool's data/places. Publishes nothing.",
-      "details": "Settings are in apps/tools/geodata/place-settings/<slug>.json; a new airport gets a file. A map with ground photos of its own needs imagerySourceId there. Downloads are cached, so a second build fetches nothing. Replaces the map as it was built before.",
-      "category": "data",
-      "runnable": true,
-      "supportsArgs": true,
-      "params": [
-        { "name": "<slug or airport code>", "description": "Which map.", "example": "kbos" },
-        { "name": "--only=<part>", "description": "Only this part: ground, terrain, features, mountains or skyline.", "example": "--only=skyline" },
-        { "name": "--offline", "description": "Only what is cached; a missing tile is an error." },
-        { "name": "--world[=km]", "description": "Also the shared world tiles around it.", "default": "the settings' reach" }
+        { "name": "<preview | android SERIAL | desktop [executable]>", "description": "What to try. Blank lists them.", "examples": ["preview", "preview 4174", "android R5CR123456A", "desktop"] },
+        { "name": "--browser", "description": "preview: chromium, firefox or webkit.", "default": "chromium", "example": "firefox" },
+        { "name": "--headed", "description": "preview: a visible window. Firefox needs this for software WebGL." },
+        { "name": "--test | --dev", "description": "android, desktop: it is the test or the dev app." },
+        { "name": "--offline=kdca,lszh", "description": "desktop, test or dev app: the first map, flown online, flies again without a connection; the second is refused. Some 2 min." },
+        { "name": "--shots=<folder>", "description": "desktop, with --offline: pictures." }
       ],
-      "examples": ["marshfield", "kbos --only=skyline"]
-    },
-    "measure-trees": {
-      "summary": "Counts the trees that stand on streets and buildings, for each built place and the world's tree tiles around it, with file sizes.",
-      "details": "Reads what is built and cached in apps/tools/geodata/data; downloads nothing. Streets and buildings are OpenStreetMap's, from the cached OpenFreeMap tiles; trees where no tile is cached are listed as unknown.",
-      "category": "data",
-      "runnable": true,
-      "supportsArgs": true,
-      "params": [
-        { "name": "slug ...", "description": "Only these places.", "example": "kbos marshfield" },
-        { "name": "--reach=<km>", "description": "How far around a place its world tree tiles are counted.", "default": "5", "example": "--reach=10" }
-      ]
+      "examples": ["preview", "desktop"]
     },
     "version:bump": {
       "summary": "Raises the game's version for a release in apps/web, apps/desktop and packages/core together, so the desktop app's auto-update sees the new installer as newer.",
@@ -271,34 +266,6 @@
           "example": "minor",
           "examples": ["minor", "major", "0.4.0"]
         }
-      ]
-    },
-    "places:bundle": {
-      "summary": "Lists places, scenery and courses with their combined budget. With --dist, verifies the content files and trims the places folder.",
-      "details": "Reads the places index and content/targets.json. Required dependencies are included automatically. Budgets: BUNDLE_BUDGET_BYTES in packages/core/src/placeBundles.ts. Fails on a place that is not shippable, an unknown target or a build over budget. The android and desktop builds run it.",
-      "category": "release",
-      "runnable": true,
-      "supportsArgs": true,
-      "params": [
-        {
-          "name": "--target <web | android | ios | desktop | steam | quest>",
-          "description": "The build whose content to list or verify.",
-          "example": "--target android",
-          "examples": ["--target android", "--target quest", "--target desktop --dist apps/desktop/dist"]
-        }
-      ]
-    },
-    "desktop:smoke": {
-      "summary": "Runs the automated Electron desktop smoke test with a temporary profile.",
-      "details": "Requires the local API Worker (:8787) running. Checks launch mode, sandbox, catalog, fullscreen, flight, and audio mute/restore.",
-      "category": "quality",
-      "runnable": true,
-      "supportsArgs": true,
-      "params": [
-        { "name": "[executable]", "description": "A packaged app to test instead of apps/desktop run by Electron (pnpm desktop:build passes the one it made)." },
-        { "name": "--test | --dev", "description": "It is the test or the dev app, whose servers must answer." },
-        { "name": "--offline=kdca,lszh", "description": "Instead, of the test or dev app: the first map, flown online, flies again without a connection; the second is refused. Some 2 min." },
-        { "name": "--shots=<folder>", "description": "With --offline: pictures." }
       ]
     },
     "build": {
@@ -357,38 +324,13 @@
       "runnable": true,
       "supportsArgs": true,
       "params": [
-        {
-          "name": "--full",
-          "description": "Checks every project, and also runs the full production web build, brand check, Playwright smoke test, `pnpm playthrough screen tool` and `pnpm renders` (GitHub PR checks run all but the last)."
-        },
-        {
-          "name": "--browser",
-          "description": "Only what --full adds: the web build, brand check, smoke test, screens, tools and renders (GitHub skips the renders). GitHub runs it beside lint, types and tests."
-        },
-        {
-          "name": "--part",
-          "description": "With --browser: one of several parts of the screens, as 2/3, for as many machines. The first also does the build, the smoke test and the record."
-        }
+        { "name": "--full", "description": "Checks every project, and also runs the full production web build, brand check, Playwright smoke test, `pnpm playthrough screen tool` and `pnpm renders` (GitHub PR checks run all but the last)." },
+        { "name": "--browser", "description": "Only what --full adds: the web build, brand check, smoke test, screens, tools and renders (GitHub skips the renders). GitHub runs it beside lint, types and tests." },
+        { "name": "--part", "description": "With --browser: one of several parts of the screens, as 2/3, for as many machines. The first also does the build, the smoke test and the record." },
+        { "name": "--github", "description": "All of --full for the commit you are on, on GitHub's machines, with the render guard here meanwhile. Some 6 minutes, 1 of them here. Commit first; the commit becomes public. Requires gh, signed in." },
+        { "name": "--no-renders", "description": "With --github: runs nothing on this computer, for a change that draws nothing." }
       ],
-      "examples": ["", "--full", "--browser"]
-    },
-    "load": {
-      "summary": "What slows the computer now: processor, memory, and the programs using them most, with the copy of the repo each belongs to.",
-      "category": "perf",
-      "params": [
-        { "name": "--log", "description": "What the Load watch service wrote when the computer struggled." },
-        { "name": "--watch", "description": "Keep watching, and write to ~/.f-light/load.log only then (the Load watch service)." }
-      ]
-    },
-    "workers": {
-      "summary": "What each of the orchestrator's workers does now: its task, model, level, last step and the copies of the repo it works in. Reads their logs, so it costs no tokens.",
-      "category": "perf",
-      "params": [
-        { "name": "--hours", "description": "How far back to look (12)." },
-        { "name": "--watch", "description": "Look again every 5 seconds, until stopped." },
-        { "name": "--usage", "description": "What each conversation cost instead, sessions too: steps, summaries, size, cost a step." }
-      ],
-      "examples": ["", "--hours 48", "--usage --hours 400"]
+      "examples": ["", "--full", "--github", "--github --no-renders"]
     },
     "ship": {
       "summary": "Pulls latest remote commits with rebase, runs `pnpm check`, and pushes your committed branch to GitHub.",
@@ -519,21 +461,10 @@
       "examples": ["", "--menu", "--against main~3", "--only flight,ground --preset high", "--results --details",
         "--history --device s21 --preset high"]
     },
-    "check:github": {
-      "summary": "The full check of the commit you are on, on GitHub's machines, with the render guard here at the same time.",
-      "details": "Some 6 minutes, 1 of them on this computer. Commit first; the commit becomes public. Requires gh, signed in.",
-      "category": "quality",
-      "runnable": true,
-      "supportsArgs": true,
-      "params": [
-        { "name": "--no-renders", "description": "Runs nothing on this computer, for a change that draws nothing." }
-      ],
-      "examples": ["", "--no-renders"]
-    },
     "renders": {
       "summary": "Visits the game's screens and the controller app with pretend controllers, and fails if a part of the interface renders every frame when it should rest.",
       "details": "Takes under a minute. Dev builds report the same in the browser console. Requires Playwright Chromium.",
-      "category": "perf",
+      "category": "quality",
       "runnable": true,
       "supportsArgs": true,
       "params": [
@@ -546,7 +477,7 @@
     "playthrough": {
       "summary": "Plays every aircraft, mission, race and lesson with a pretend Xbox controller, changes every setting, sets the controller up, and fails on page errors, console warnings, screens with no way on or values shown as NaN.",
       "details": "Takes about a minute and a half for everything. Lessons are skipped step by step to their end. Requires Playwright Chromium.",
-      "category": "perf",
+      "category": "quality",
       "runnable": true,
       "supportsArgs": true,
       "params": [
@@ -556,22 +487,10 @@
       ],
       "examples": ["", "lesson", "race", "free cadet", "screen --browser firefox"]
     },
-    "virtual-controller": {
-      "summary": "Plays the controller setup, the guided calibration, an unplugged cable, and capturing and recording in the controller manager, with a real USB controller: a Raspberry Pi Pico 2 W posing as a RadioMaster Pocket.",
-      "details": "Needs that Pico plugged into this Windows computer (docs/TOOLS.md, Virtual controller). Takes about two minutes, in hidden browsers. Requires Playwright Chromium and Firefox.",
-      "category": "perf",
-      "runnable": true,
-      "supportsArgs": true,
-      "params": [
-        { "name": "[name ...]", "description": "Only these: inputs, known, guided, unplug, capture, record.", "default": "all", "example": "guided unplug" },
-        { "name": "--browser <name>", "description": "chromium or firefox.", "default": "both" }
-      ],
-      "examples": ["", "guided unplug", "--browser firefox"]
-    },
     "storyboard": {
       "summary": "Plays lessons and VR menus by itself (VR in the emulated Quest) and keeps a picture of each moment, in a page to step through and compare with the run before.",
       "details": "Saves to STORYBOARD_DIR, else D:\\dev\\flight-simulator\\storyboards where D:\\dev\\flight-simulator exists, else apps/web/.perf/storyboards. Open index.html there. Requires Playwright Chromium; VR needs internet for the remotes' models.",
-      "category": "perf",
+      "category": "quality",
       "runnable": true,
       "supportsArgs": true,
       "params": [
@@ -592,7 +511,7 @@
     "lessons": {
       "summary": "Reads the lessons in plain words, without playing them: each step's big message, card, goal with its units, fails and where they go back to, the autopilot, the stick cue, and whether the scene fades or is new.",
       "details": "From the lesson data (packages/core/src/lessons) and the game's texts for the language; changes nothing. --open writes lessons-<lang>.html next to the storyboard runs and opens it, with each step's storyboard picture where a run has one (matched by its lesson and step id; flat and VR both, each from its newest run).",
-      "category": "data",
+      "category": "quality",
       "runnable": true,
       "supportsArgs": true,
       "params": [
@@ -606,7 +525,7 @@
     "lost-context": {
       "summary": "Takes the graphics context from the game and gives it back, with a picture and what the scene holds before and after.",
       "details": "Prints meshes, geometries, textures, GPU objects, script memory and console errors each time: they should stay the same. Saves PNGs into apps/web/.perf/lost-context.",
-      "category": "perf",
+      "category": "quality",
       "runnable": true,
       "supportsArgs": true,
       "params": [
@@ -627,7 +546,7 @@
     "chrome-next": {
       "summary": "Runs the whole game in the next Chrome, before players get it, and reports shader, graphics and console errors.",
       "details": "Start screen, free flights, a city, a race and a lesson on each preset, with pictures and fps. On this computer with OpenGL, then Direct3D; with --on, in Chrome Beta on a USB phone or tablet (lock it first). Saves PNGs into apps/web/.perf/chrome-next.",
-      "category": "perf",
+      "category": "quality",
       "runnable": true,
       "supportsArgs": true,
       "params": [
@@ -644,7 +563,7 @@
     "map-previews": {
       "summary": "Takes the pictures of the maps shown in the game's menu, each from its own view, without building or releasing a map.",
       "details": "Opens the game at Ultra with the maps of the Geodata server (GEODATA_PORT: another than 8790). Saves apps/tools/geodata/previews/<slug>.webp and updates the maps in the app; the views are in views.json there. Requires Playwright Chromium.",
-      "category": "perf",
+      "category": "assets",
       "runnable": true,
       "supportsArgs": true,
       "params": [
@@ -656,7 +575,7 @@
     "shot": {
       "summary": "Captures clean PNG screenshots of the 3D game from any view, benchmark scene, or world coordinates (without menus).",
       "details": "Saves PNGs into apps/web/.perf. Requires Playwright Chromium. World coordinates are in meters (x = right/east, y = up/altitude, z = forward/north).",
-      "category": "perf",
+      "category": "quality",
       "runnable": true,
       "supportsArgs": true,
       "params": [
@@ -902,7 +821,7 @@
     "bug-reports": {
       "summary": "Lists the open bug reports sent from inside the game and copies each, with its picture, log and flight, into a folder.",
       "details": "Reads the local API (pnpm dev must run), or another server named in ~/.f-light/bug-servers.json. The folder is D:\\dev\\flight-simulator\\bug-reports where there is one.",
-      "category": "perf",
+      "category": "data",
       "runnable": true,
       "supportsArgs": true,
       "params": [
@@ -934,53 +853,6 @@
       ],
       "examples": ["", "K7FQ2", "--all"]
     },
-    "places:load": {
-      "summary": "Puts the world's airports from Geodata into the files the API searches for players.",
-      "details": "Needs Geodata running. Without options: this copy's local bucket (pnpm dev does it too, before it starts the API). A deployed one needs an authenticated `wrangler login` session.",
-      "category": "data",
-      "runnable": true,
-      "supportsArgs": true,
-      "params": [
-        { "name": "--env", "description": "A deployed API's bucket: staging or production." },
-        { "name": "--folder", "description": "A folder instead of a bucket." }
-      ]
-    },
-    "api-test:deploy": {
-      "summary": "Builds the API for plain Node and puts it on our test server.",
-      "details": "The server and its SSH key are named in ~/.f-light/test-server.json. Its database stays, unless --fresh.",
-      "category": "data",
-      "runnable": true,
-      "supportsArgs": true,
-      "params": [
-        { "name": "--fresh", "description": "Deletes the test server's database and starts with an empty one." },
-        { "name": "--places", "description": "Puts the world's airports there too, when they changed. Needs Geodata." }
-      ]
-    },
-    "api-test:backup": {
-      "summary": "Copies the test server's database to ~/.f-light/backups/api-test, while the API runs.",
-      "details": "The copy is checked, and its rows are counted. It can hold e-mail addresses: never put it in the repo.",
-      "category": "data",
-      "runnable": true
-    },
-    "api-test:restore": {
-      "summary": "Puts a copy of api-test:backup back on the test server, and checks the API with it.",
-      "details": "The database there is kept aside on that machine. It asks you to type restore, so run it in a terminal: pnpm api-test:restore FILE.",
-      "category": "data",
-      "runnable": false,
-      "reason": "Needs a file, and asks for a typed word: run it from your terminal."
-    },
-    "web-test:deploy": {
-      "summary": "Publishes our test site: the landing page, and the web game for the test servers at /play/.",
-      "details": "https://f-light-test.frank-orellana.com. Deploy the API first (api-test:deploy). Publishing needs an authenticated `wrangler login` session, and a terminal or --yes.",
-      "category": "data",
-      "runnable": true,
-      "supportsArgs": true,
-      "params": [
-        { "name": "--dry-run", "description": "Builds and checks it, publishes nothing, and says what publishing still needs." },
-        { "name": "--host", "description": "Another name: --host=NAME." },
-        { "name": "--yes", "description": "Without a terminal: the name is free, or already this site's." }
-      ]
-    },
     "db:pull": {
       "summary": "Downloads a copy of the production Cloudflare D1 database into apps/server/data/f-light.sqlite.",
       "details": "Production needs an authenticated `wrangler login` session; --local copies the local `wrangler dev` database instead.",
@@ -989,36 +861,6 @@
       "supportsArgs": true,
       "params": [
         { "name": "--local", "description": "The local `wrangler dev` database instead of production." }
-      ]
-    },
-    "controllers:checks": {
-      "summary": "Lists what is left to check of the controllers the owner has, on each browser and system, and what they found.",
-      "details": "Reads the local API (pnpm dev must run) and changes nothing. See docs/CONTROLLER_DB.md, To check.",
-      "category": "data",
-      "runnable": true,
-      "supportsArgs": true,
-      "params": [
-        { "name": "--system", "description": "One system, input by input.", "example": "firefox-windows" },
-        { "name": "--json", "description": "All of it as JSON, for a script." }
-      ],
-      "examples": ["", "--system firefox-windows"]
-    },
-    "controllers:export": {
-      "summary": "Exports the local controller database from the dev API into the repository for shipping.",
-      "details": "See docs/CONTROLLER_DB.md for the controller release workflow.",
-      "category": "data",
-      "runnable": true
-    },
-    "controllers:sdl-names": {
-      "summary": "Imports human-readable controller names from SDL GameControllerDB into the controller dataset.",
-      "details": "Writes packages/core/src/data/controllers/sdl-names.json from the pinned commit (only the names; docs/CONTROLLER_DB.md, Names from SDL).",
-      "category": "data",
-      "runnable": true,
-      "supportsArgs": true,
-      "params": [
-        { "name": "[commit]", "description": "Another SDL_GameControllerDB commit to download (then update COMMIT in the script).", "default": "the pinned commit" },
-        { "name": "--file <path>", "description": "Reads a gamecontrollerdb.txt already downloaded; use with --commit." },
-        { "name": "--commit <sha>", "description": "The commit that file came from, recorded in the output." }
       ]
     },
     "models": {
@@ -1033,12 +875,6 @@
       ],
       "examples": ["", "--files", "cadet"]
     },
-    "trees": {
-      "summary": "Rebuilds the trees the game had before its set, only to compare them (docs/TREES.md, Tree sets).",
-      "details": "Writes to ../data/trees/old-trees. Requires Blender.",
-      "category": "assets",
-      "runnable": true
-    },
     "tree-set": {
       "summary": "Makes a set of the game's trees from models of the library or .glb files, and says what each tree costs (docs/TREES.md, Tree sets).",
       "details": "Writes to ../data/trees/<set>; see it with ?tree_set=<set>. No Blender needed.",
@@ -1049,11 +885,6 @@
         { "name": "<set ...>", "description": "Files of apps/tools/asset-pipeline/tree-sets, without .json.", "example": "game-models" }
       ],
       "examples": ["game-models", "game-models library-models"]
-    },
-    "ground": {
-      "summary": "Draws the ground's close-up detail picture: grass, dirt and paving (public/ground/detail.png).",
-      "category": "assets",
-      "runnable": true
     }
   }
 }

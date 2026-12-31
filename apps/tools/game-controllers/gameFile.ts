@@ -1,6 +1,6 @@
 // The dev server's /game-file: the controllers built into the game (packages/core/src/data/controllers/
 // shipped.json). GET reads them; POST { modelId } puts that controller in as it is shipped on the local
-// server, or takes it out, and leaves the others alone. `pnpm controllers:export` writes them all.
+// server, or takes it out, and leaves the others alone. `pnpm controllers export` writes them all.
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';

@@ -1,8 +1,8 @@
 // pnpm places:load: the world's airports, from Geodata on this computer into the two files the API searches
 // (src/stores/places.ts), when they are not those it has.
-//   pnpm places:load                    this copy's local bucket; pnpm dev does it too, before it starts the API
-//   pnpm places:load --folder DIR       a folder
-//   pnpm places:load --env staging      a deployed bucket (needs `wrangler login`); or production
+//   pnpm places load                    this copy's local bucket; pnpm dev does it too, before it starts the API
+//   pnpm places load --folder DIR       a folder
+//   pnpm places load --env staging      a deployed bucket (needs `wrangler login`); or production
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,7 +13,7 @@ import { CURRENT, FILES_FORMAT, placeFileNames, placeFiles, type CurrentPlaces }
 
 const [option, value, ...more] = process.argv.slice(2);
 if (more.length || (option && !(option === '--folder' && value) && !(option === '--env' && ['staging', 'production'].includes(value)))) {
-  console.error('Usage: pnpm places:load [--folder DIR | --env staging|production]');
+  console.error('Usage: pnpm places load [--folder DIR | --env staging|production]');
   process.exit(1);
 }
 const folder = option === '--folder' ? resolve(process.env.INIT_CWD ?? '.', value) : undefined; // where pnpm was called
@@ -67,7 +67,7 @@ let version: string;
 try {
   version = filesOf(await ask<{ version: string }>('/airport-list/version'));
 } catch (err) {
-  console.error(`Places to search: Geodata on ${from} does not answer (${(err as Error).message}). Start it, then pnpm places:load.`);
+  console.error(`Places to search: Geodata on ${from} does not answer (${(err as Error).message}). Start it, then pnpm places load.`);
   process.exit(1);
 }
 const target = folder ? folderTarget(folder) : bucketTarget(option && value), text = target.get(CURRENT);

@@ -13,7 +13,7 @@
       "migrations_dir": "migrations"
     }
   ],
-  // The files of the place search (src/stores/places.ts), filled by pnpm places:load, and of the bug reports (src/routes/bugs.ts).
+  // The files of the place search (src/stores/places.ts), filled by pnpm places load, and of the bug reports (src/routes/bugs.ts).
   "r2_buckets": [{ "binding": "PLACES", "bucket_name": "f-light-places" }, { "binding": "BUGS", "bucket_name": "f-light-bugs" }],
   "vars": {
     // Comma-separated. In dev the web app calls through the Vite proxy, so CORS is unused.

@@ -1,6 +1,6 @@
 // A place's settings: everything the builder needs beyond the public data (airport index, sources),
 // one JSON file per place in place-settings/ (in Git: they are authored, like tracks). The UI's
-// steps edit them; `pnpm build-place <slug>` reads them. A field left out means Default: what the
+// steps edit them; `pnpm places build <slug>` reads them. A field left out means Default: what the
 // builder picks fresh for this kind of place at build time, never what an earlier build had, so a
 // place on Default follows builder updates.
 import { planAreas, validAreas, type SharpArea } from './sharpAreas.ts';

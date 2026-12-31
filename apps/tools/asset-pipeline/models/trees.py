@@ -1,5 +1,5 @@
 # The trees the game had before its set (docs/TREES.md), five kinds, each a tree 1 m tall with its foot at the
-# origin (the game scales it per tree). Run through trees.ts (pnpm trees):
+# origin (the game scales it per tree). Run through trees.ts (pnpm assets old-trees):
 #
 #   blender --background --factory-startup --python trees.py -- <out_dir>
 #

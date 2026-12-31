@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Release: the licence checklist, then where players get the place: Online (the places index every
 // build downloads from; in dev this tool's, in prod R2 behind the CDN, still to do) and bundled in the
-// app (apps/web/public/places), for the builds picked (bundleIn: pnpm places:bundle keeps it in those
+// app (apps/web/public/places), for the builds picked (bundleIn: pnpm places bundle keeps it in those
 // alone; the others download it).
 import { computed, ref, watch } from 'vue';
 import { t } from '../../i18n/index.ts';

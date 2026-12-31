@@ -169,14 +169,14 @@ export interface GeoPoint { lat: number; lon: number; elevation: number }
 /**
  * An aerial photo laid on the ground: a square of side 2 x half metres, north up, centred
  * on the origin or on centre [x, z], in a file under the web app's public folder (made by
- * geodata: pnpm build-place).
+ * geodata: pnpm places build).
  */
 export interface GroundImage { file: string; half: number; pixels: number; centre?: [number, number] }
 
 /**
  * Where the ground is water: square cells of side cell metres over the square of side
  * 2 x reach on the origin, in rows from the south; each row lists runs of wet columns as
- * [from, to) pairs. Made by geodata (pnpm build-place). outlines: the shapes the cells were filled
+ * [from, to) pairs. Made by geodata (pnpm places build). outlines: the shapes the cells were filled
  * from, for a sharp shore where it is drawn; each a ring x, z, x, z... (m), islands the other way round.
  */
 export interface WaterGrid { cell: number; reach: number; rows: number[][]; outlines?: number[][] }

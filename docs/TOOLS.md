@@ -7,24 +7,28 @@ Run from the repo root. **Use these before writing a script or doing steps by ha
 will be wanted again, add an option rather than a throwaway. `--help` after `pnpm check`, `ship`,
 `bench`, `shot`, `prof` and `stats` lists the options.
 
+**Commands with a first word:** `pnpm smoke`, `places`, `controllers`, `test-site`, `assets` and `desktop` each hold several (`scripts/group.ts`).
+Alone, all but `desktop` list what they can do and change nothing. A new command goes into one of these where it fits, not
+into the root `package.json`. `pnpm check` fails on a root command that the dashboard or this page lacks.
+
 | I want to | Run |
 |---|---|
 | Set up a new computer | `pnpm bootstrap` |
 | Play it while developing | `pnpm dev` |
 | Play the bundled game against the local API | `pnpm preview` (rebuilds on each start, no hot reload; `--dev`: a developer snapshot, below). Open the printed URL, normally http://localhost:4173; the Network URL on a trusted LAN. |
-| Check that bundle and API together | In another terminal, `pnpm preview:smoke` (append the printed port if different). Needs Playwright Chromium (below). |
+| Check that bundle and API together | In another terminal, `pnpm smoke preview` (append the printed port if different). Needs Playwright Chromium (below). |
 | Open the local servers on a USB phone or headset | `pnpm devices` (again after replugging), then `localhost:5173` on the device; VR needs localhost, not the LAN IP |
 | Measure the S21 Ultra at 120 fps (never at 60) | `pnpm devices lock R5CR92XQR4B --why "..."`, `pnpm devices fast R5CR92XQR4B PORT` (your build's port on this PC), measure, `pnpm devices unlock R5CR92XQR4B` |
 | Take a copy of the repo no other agent is using | `pnpm copies`, then `pnpm copies lock COPY --by NAME --why "..."`, `pnpm copies unlock COPY --by NAME` after ("Several agents on one computer") |
 | Use a USB device another agent may be using | `pnpm devices status`, then `pnpm devices lock SERIAL --why "..."` before driving it, `pnpm devices unlock SERIAL` after. Locks: `C:\dev\flight-simulator\data\misc\device-locks.json`; they run out (30 min, `--for 2h`). A lock turns a phone to landscape (`--portrait`: not), unlocking puts its rotation back |
 | Enter VR on a Quest 3 nobody is wearing, measure it and see both eyes | `pnpm bench --on SERIAL --vr --preset high` (`--only woods,flight`, `--runs 2`, `--against REF`, `--tree-set`): it keeps the headset awake, enters and leaves VR and closes its tab ([more](#vr-with-nobody-wearing-it), also by hand) |
-| Build and test on an Android device | `pnpm android`, install with adb, then `pnpm android:smoke SERIAL` ([instructions](#android-debug-build)) |
+| Build and test on an Android device | `pnpm android`, install with adb, then `pnpm smoke android SERIAL` ([instructions](#android-debug-build)) |
 | Try the desktop app | `pnpm desktop`: builds the game and opens it in Electron ([details](#desktop-app)); `--no-build` opens the last one; `--controllers` opens the controller manager in it instead (CONTROLLER_DB.md, "To check") |
-| Make the Windows downloads | `pnpm desktop:build` (as players get it), `desktop:test`, `desktop:dev`: an installer and a portable exe in `apps/desktop/out`, then the smoke test (`--no-smoke`: without) ([details](#windows-downloads)) |
+| Make the Windows downloads | `pnpm desktop build` (as players get it), with `--test` or `--dev` the other two apps: an installer and a portable exe in `apps/desktop/out`, then the smoke test (`--no-smoke`: without) ([details](#windows-downloads)) |
 | Get the dev and test apps on a phone or another computer | App updates in the dashboard, or `pnpm --filter app-updates dev`; then `http://<this computer>:4320` there, or on the phone the dev app's Settings, General ([how](#updating-from-the-phone)) |
-| Check the combined size of places, race courses and scenery | `pnpm places:bundle --target android` (`web`, `android`, `ios`, `desktop`, `steam`, `quest`), from place settings and `content/targets.json` (Geodata Releases), dependencies included. `pnpm android` and the desktop builds run it with `--dist`, which verifies content files and removes the other places from the build |
-| Test maps without a connection, in the Windows test or dev app | `pnpm desktop:smoke apps/desktop/out/test/win-unpacked/f-light-test.exe --test --offline=kdca,lszh` (`--shots=<folder>`; CONTENT_RELEASES.md, Downloads and offline maps) |
-| Test the desktop bundle | `pnpm desktop:smoke` with the local API running: a temporary profile, checks the API and sandbox, that the 3D view shows a picture and the aircraft moves, and closes |
+| Check the combined size of places, race courses and scenery | `pnpm places bundle --target android` (`web`, `android`, `ios`, `desktop`, `steam`, `quest`), from place settings and `content/targets.json` (Geodata Releases), dependencies included. `pnpm android` and the desktop builds run it with `--dist`, which verifies content files and removes the other places from the build |
+| Test maps without a connection, in the Windows test or dev app | `pnpm smoke desktop apps/desktop/out/test/win-unpacked/f-light-test.exe --test --offline=kdca,lszh` (`--shots=<folder>`; CONTENT_RELEASES.md, Downloads and offline maps) |
+| Test the desktop bundle | `pnpm smoke desktop` with the local API running: a temporary profile, checks the API and sandbox, that the 3D view shows a picture and the aircraft moves, and closes |
 | Know which files, exports and dependencies nothing uses | `pnpm knip` (knip.json lists the entries it can't find itself: Electron's preload, the Node API server, dev pages, Blender's scripts). Part of `pnpm check` |
 | Tidy what you changed before a commit | `pnpm tidy`: takes `export` off what nothing else uses, drops unused imports, fixes what ESLint can in the files that differ from origin/main, and lists what is left |
 | Find code by its structure (every call of a function, every `new Vector3`) without reading whole files | `pnpm exec ast-grep run -l ts -p 'new Vector3($$$)' apps/web/src`: `$X` matches one node, `$$$` any number; `--json` for scripts. TypeScript only, not `.vue` files |
@@ -59,17 +63,17 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Open owner reports | `pnpm --filter game-controllers dev` → Telemetry. Token blank for local dev; a remote API needs HTTPS and the server's admin token, kept in the tab's form until you leave the page |
 | Delete a player's account, as when a parent says that the player is under 13 | `pnpm accounts delete <email or handle>` shows it; again with `--yes` deletes it for good (`--from test`: another server) |
 | Copy the production database here | `pnpm db:pull` (`--local`: the local `wrangler dev` one) |
-| Put the world's airports where the API searches them | `pnpm places:load` (`--env staging`: a deployed one, `--folder DIR`: files; apps/server/README.md) |
-| Put the API on our test server | `pnpm api-test:deploy` (`--fresh`: with an empty database; `--places`: the airports too; apps/server/README.md) |
-| Copy the test server's database here, or put a copy back | `pnpm api-test:backup`; `pnpm api-test:restore FILE` (apps/server/README.md, Backups of the test server's database) |
-| Publish our test site: the landing page, and the web game at `/play/` | `pnpm web-test:deploy`, after the API (`--dry-run`: all but publishing; apps/server/README.md, The test site) |
-| Test controllers with one the computer really sees, unplugged too | `pnpm virtual-controller`, with the Pico plugged in (Virtual controller, below) |
-| See what the owner still has to check on real controllers | `pnpm controllers:checks` (`--system firefox-windows`, `--json`; CONTROLLER_DB.md, To check) |
-| Ship the controller database | `pnpm controllers:export` (CONTROLLER_DB.md) |
-| Rebuild the aircraft with their menu pictures, or the trees from before the game's set | `pnpm models`, `pnpm trees` (need Blender) |
+| Put the world's airports where the API searches them | `pnpm places load` (`--env staging`: a deployed one, `--folder DIR`: files; apps/server/README.md) |
+| Put the API on our test server | `pnpm test-site deploy-api` (`--fresh`: with an empty database; `--places`: the airports too; apps/server/README.md) |
+| Copy the test server's database here, or put a copy back | `pnpm test-site backup`; `pnpm test-site restore FILE` (apps/server/README.md, Backups of the test server's database) |
+| Publish our test site: the landing page, and the web game at `/play/` | `pnpm test-site deploy-web`, after the API (`--dry-run`: all but publishing; apps/server/README.md, The test site) |
+| Test controllers with one the computer really sees, unplugged too | `pnpm controllers virtual`, with the Pico plugged in (Virtual controller, below) |
+| See what the owner still has to check on real controllers | `pnpm controllers checks` (`--system firefox-windows`, `--json`; CONTROLLER_DB.md, To check) |
+| Ship the controller database | `pnpm controllers export` (CONTROLLER_DB.md) |
+| Rebuild the aircraft with their menu pictures, or the trees from before the game's set | `pnpm models`, `pnpm assets old-trees` (need Blender) |
 | Try other trees in the whole game, from library models or `.glb` files | `pnpm tree-set <set>`, then `?tree_set=<set>` (TREES.md, "Tree sets") |
-| Name controllers from SDL's database | `pnpm controllers:sdl-names` (CONTROLLER_DB.md, Names from SDL) |
-| Redraw the ground's close-up detail (grass, dirt, paving) | `pnpm ground` |
+| Name controllers from SDL's database | `pnpm controllers sdl-names` (CONTROLLER_DB.md, Names from SDL) |
+| Redraw the ground's close-up detail (grass, dirt, paving) | `pnpm assets ground` |
 | Make, change, look at or delete a 3D model as an agent | The `f-light-models` MCP tools, while the track builder runs (MODELS.md, "Working with an agent"); after changing them, `pnpm --filter race-track-builder agent-trial` |
 | Rebuild the props' models from their model files | `pnpm models --files` (no Blender; the model editor does it when it saves) |
 | Put our trees in the model library as outside pieces, over the ones there (don't: TREES.md) | `pnpm --filter asset-pipeline forest-trees [id ...]` (TREES.md, "In the model library") |
@@ -77,9 +81,9 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Rebuild the broadleaf leaf pictures (`leafClumps.png`, `oakSpray.png`) and neutral `256 × 256` `oakBark.jpg`, and print the `crops` | `pnpm --filter asset-pipeline broadleaf-atlas [OUT_DIR]`; then the `crops` into each tree and rebuild it (MODELS.md, "Polishing a forest tree") |
 | Redraw the conifers' needle branches (`coniferNeedles.png`), and print the `crops` | `pnpm --filter asset-pipeline needle-atlas [OUT.png]`; then the `crops` into each conifer and rebuild it (MODELS.md, "Polishing a forest tree") |
 | Redraw the weeping willow's hanging curtain strips (`willowCurtains.png`), and print the `crops` | `pnpm --filter asset-pipeline willow-atlas [OUT.png]`; then the `crops` into `weepingWillow.json` and rebuild it (MODELS.md, "Polishing a forest tree") |
-| Build a real place, terrain or world tiles | `pnpm build-place <ICAO>` and others (TERRAIN.md) |
-| Look under every bridge of the built city tiles for air that the game crashes in, decks without a top, and piers that end in the air | `pnpm --filter geodata check-bridges` (all), `check-bridges KBOS [km]`; `build-place` and `city-tiles` run it when they are done (AIRPORTS.md, "Under bridges") |
-| Count the trees on streets and buildings, and what the places weigh | `pnpm --filter geodata measure-trees` (or `pnpm measure-trees`), `[slug ...] [--reach=km]` |
+| Build a real place, terrain or world tiles | `pnpm places build <ICAO>` and others (TERRAIN.md) |
+| Look under every bridge of the built city tiles for air that the game crashes in, decks without a top, and piers that end in the air | `pnpm places check-bridges` (all), `pnpm places check-bridges KBOS [km]`; `build-place` and `city-tiles` run it when they are done (AIRPORTS.md, "Under bridges") |
+| Count the trees on streets and buildings, and what the places weigh | `pnpm places trees`, `[slug ...] [--reach=km]` |
 | Try the online store for maps (key, bucket, address) | `pnpm --filter geodata check-store` (CONTENT_RELEASES.md, Maps for players) |
 | See and change the models placed on maps | `pnpm --filter race-track-builder dev`, then "Models" (MODELS.md, The editor) |
 | Edit race tracks, or controllers | `pnpm --filter race-track-builder dev`, `pnpm --filter game-controllers dev` |
@@ -96,7 +100,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 - **Lint:** the changed files and all whose types come from them, so a function made async is still caught where it is called.
 - **Not twice:** a step that passed here on the same files is not run again (`node_modules/.cache/f-light/check.json`; `--full` ignores
   it). So `pnpm ship` right after `pnpm check` has little left to do, unless the pull brought something in.
-- **The full check on GitHub:** `pnpm check:github` (`scripts/checkOnGitHub.ts`) checks the commit you are on there, in some 6 minutes, and runs here only what needs
+- **The full check on GitHub:** `pnpm check --github` (`scripts/checkOnGitHub.ts`) checks the commit you are on there, in some 6 minutes, and runs here only what needs
   a graphics card (`pnpm renders`, 1 minute). It is the usual way (Frank, 2026-12-31): the computer stays cool and free for maps, pictures and
   benchmarks. Several branches may be checked at once. `pnpm check --full` does it all here.
 - **The computer stays usable:** it runs at a lower priority than other programs, and each test run has at most four processes.
@@ -145,8 +149,8 @@ preview pages by these titles (`titleHint` in `dev-dashboard.json`).
 
 | App on the phone | Made by | ID ends in | Maps come from | Tag at the top |
 |---|---|---|---|---|
-| f-light dev | `pnpm android:dev` | `.dev` | this computer's Geodata, over Wi-Fi: every airport in the world with its scenery, places not published yet | `android-app-dev` |
-| f-light test | `pnpm android:test` | `.test` | the Test store, `maps-test.frank-orellana.com`, and the test server's API, `api-test.frank-orellana.com`; Boston's scenery is packed | `android-app-test` |
+| f-light dev | `pnpm android --dev` | `.dev` | this computer's Geodata, over Wi-Fi: every airport in the world with its scenery, places not published yet | `android-app-dev` |
+| f-light test | `pnpm android --test` | `.test` | the Test store, `maps-test.frank-orellana.com`, and the test server's API, `api-test.frank-orellana.com`; Boston's scenery is packed | `android-app-test` |
 | f-light simulator | `pnpm android` | `.debug` until it is in a store | the players' store alone; there is none yet, so only what is packed | none |
 
 They install side by side with separate saved data. To try a change at once, open the dev server in the phone's
@@ -178,7 +182,7 @@ The test app takes Boston from this copy's Geodata, and builds there every tile 
 before: some 10 minutes the first time, seconds after that. To save it, set `F_LIGHT_PLACES` to the
 `apps/tools/geodata/data/places` of a copy that has them (what is missing is then built in that copy).
 Sizes on 2026-12-25: test 137.2 MB, of which Boston's scenery is 142 MB (its 3D model 94 MB); the players' own 46.6 MB.
-The test app is saved as `.cache/android/f-light-test.apk`; `pnpm android:smoke SERIAL --test` tests it.
+The test app is saved as `.cache/android/f-light-test.apk`; `pnpm smoke android SERIAL --test` tests it.
 
 The APK requires Android 11 (API 30) or newer. Use the kPad for minimum-version tests.
 Use the BV4900Pro only with the browser (`pnpm bench --on BV4900ProUS0007641 --preset low`).
@@ -215,7 +219,7 @@ at the earliest (`packages/core/src/serverChoice.ts`). What is downloaded and sa
 
 No cable, no adb: `apps/tools/app-updates` (port 4320; App updates in the dashboard) gives the phones and computers of the home network the newest dev and test app, for Android and Windows.
 
-- **What it gives:** `pnpm android:dev`, `android:test`, `desktop:dev` and `desktop:test`, in any copy of the repo, keep their build in `~/.f-light/apps` when nothing in it is uncommitted
+- **What it gives:** `pnpm android --dev`, `android --test`, `desktop build --dev` and `desktop build --test`, in any copy of the repo, keep their build in `~/.f-light/apps` when nothing in it is uncommitted
   and no newer one is there.
 - **In the dev app:** Settings, General, App updates: what is on the phone, what is newer, Update. It updates the test app too, or installs it. Android asks
   before each; the first time it also asks to allow the dev app to install apps. Settings and flights stay. The dev app closes when
@@ -234,7 +238,7 @@ With an unlocked device and USB debugging authorized:
 ```sh
 adb devices -l
 adb -s SERIAL install -r apps/web/android/app/build/outputs/apk/debug/app-debug.apk
-pnpm android:smoke SERIAL
+pnpm smoke android SERIAL
 ```
 
 The test stops and starts only the debug app, keeps its saved data and connects
@@ -260,9 +264,9 @@ Three apps, which install side by side, as Android's: each has its own name, Sta
 
 | | Maps and servers | Folder in `apps/desktop/out` |
 |---|---|---|
-| `pnpm desktop:build`: f-light simulator | only what is packed; no servers (the app answers 404) | `players` |
-| `pnpm desktop:test`: f-light test | the Test store's, Boston's scenery packed; our test server's API, which has no sign-in yet | `test` |
-| `pnpm desktop:dev`: f-light dev | this computer's dev server, API and Geodata, over the home network ([its addresses](#this-computers-addresses)) | `dev` |
+| `pnpm desktop build`: f-light simulator | only what is packed; no servers (the app answers 404) | `players` |
+| `pnpm desktop build --test`: f-light test | the Test store's, Boston's scenery packed; our test server's API, which has no sign-in yet | `test` |
+| `pnpm desktop build --dev`: f-light dev | this computer's dev server, API and Geodata, over the home network ([its addresses](#this-computers-addresses)) | `dev` |
 
 Run them on Windows. Each builds the game, checks branding and every packed place, and has electron-builder
 (`apps/desktop/build.ts`, DECISIONS.md, Desktop) replace its folder's files. For the players':
@@ -288,7 +292,7 @@ computer's addresses the dev app uses is decided there too. Sign-in cookies stay
 
 **Auto-update.** Build with `FLIGHT_UPDATE_URL` set to the https folder the update files will be
 served from, for example a `desktop/windows/` folder beside the places on R2:
-`$env:FLIGHT_UPDATE_URL = "https://<your host>/desktop/windows/"; pnpm desktop:build` in
+`$env:FLIGHT_UPDATE_URL = "https://<your host>/desktop/windows/"; pnpm desktop build` in
 PowerShell. The address goes into the app, and the build prints the three files to upload to that
 folder: `latest.yml`, `f-light-setup-<version>.exe` and its `.blockmap`. Upload each new version's
 three (the new `latest.yml` replaces the old one; older installers can stay). An installed copy
@@ -342,7 +346,7 @@ The PC ran out of memory about 20 times from 2026-12-19 to 26, with several heav
 - **A trial of other versions or a second install** (a compiler, a bundler) goes by itself, with nothing heavy beside it: one took 19 GB.
 - **Windows opened by tests** do not take the keyboard and go to the screen named in `~/.f-light/test-screen` (part of its
   name: `O34` on Frank's PC), or without that file to one that is not the main display. The desktop app does so with `--aside`
-  (`pnpm desktop:smoke` passes it; an app built before 2026-12-31 does not read the file).
+  (`pnpm smoke desktop` passes it; an app built before 2026-12-31 does not read the file).
 - **A new copy** beside the others: `git clone git@github.com:frank-orellana/f-light-simulator.git cadet-env-3`, then `pnpm bootstrap` in it.
   Not in Git: for work on scenery, copy `apps/tools/geodata/data` from another copy too (1 to 5 GB; copy 0
   has the newest), or the new copy builds what is missing. The servers on 5173, 8787, 8790 and 5190 belong to one copy: use them, or other ports.
@@ -357,7 +361,7 @@ The PC ran out of memory about 20 times from 2026-12-19 to 26, with several heav
 
 ## Browser test tools
 
-`bench`, `shot`, `prof` and `preview:smoke` need Playwright's Chromium, once:
+`bench`, `shot`, `prof` and `smoke preview` need Playwright's Chromium, once:
 `pnpm --filter @f-light/web exec playwright install chromium` (`pnpm bootstrap` does it). Their
 pictures and numbers go to `apps/web/.perf` (not in git); what devices measured, to
 `~/.f-light-sim/perf`, shared by the repo's copies. More on them: PERFORMANCE.md.
@@ -397,7 +401,7 @@ run has one (matched by its lesson and step id; flat and VR both, each from its 
 in both languages with no missing text (`scripts/lessons.test.ts`).
 
 ## Virtual controller
-`pnpm virtual-controller` tests with a controller the computer really sees: a Raspberry Pi Pico 2 W on
+`pnpm controllers virtual` tests with a controller the computer really sees: a Raspberry Pi Pico 2 W on
 USB that poses as a RadioMaster Pocket (EdgeTX's ids, name, 8 axes and 24 buttons), moved by the test
 (`apps/tools/virtual-controller`). Most tests belong in `pnpm playthrough` (a controller made inside
 the page, quicker, runs anywhere); this is for what that skips: each browser's own ids and axis

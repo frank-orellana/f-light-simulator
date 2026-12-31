@@ -5,7 +5,7 @@ import { _electron, type ElectronApplication } from 'playwright';
 import { checkFlight, checkPicture, flyFromWelcome } from '../web/e2e/freeFlight.ts';
 import { offlineMaps } from './offlineMaps.ts';
 
-// Flies the desktop app with a profile of its own: pnpm desktop:smoke [executable [--test | --dev]]
+// Flies the desktop app with a profile of its own: pnpm smoke desktop [executable [--test | --dev]]
 //   nothing: apps/desktop run by Electron, with the local API; an executable: a packaged app, the players' (no servers), or
 //   the test or dev app, whose servers must answer
 //   --offline=kdca[,lszh]: instead, that a map flown online flies again without a connection, and that the second, never

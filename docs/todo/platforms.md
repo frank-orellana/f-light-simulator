@@ -114,8 +114,8 @@ before building further.
       - [ ] Upload builds with SteamPipe (depots per OS); a beta branch for testing.
       - [ ] Store page assets (capsules, screenshots, trailer).
 - [ ] Packaging (tool, OSes and distribution as decided in DECISIONS.md):
-      - [P] Build per OS from one script: Windows has `pnpm desktop:build` (electron-builder,
-            an NSIS installer and a portable exe, built in CI; `desktop:test` and `desktop:dev` beside it; TOOLS.md, Windows downloads). Linux next, below; macOS later.
+      - [P] Build per OS from one script: Windows has `pnpm desktop build` (electron-builder,
+            an NSIS installer and a portable exe, built in CI; `desktop build --test` and `desktop build --dev` beside it; TOOLS.md, Windows downloads). Linux next, below; macOS later.
       - [ ] App icon: for now the game's favicon: `apps/desktop/icon.ico` for Windows (made from it by
             `asset-pipeline/brand/windowsIcon.ts`), and its goggles alone as the Android adaptive icon (`mipmap-anydpi-v26`) and
             opening screen (`values/styles.xml`) (Frank, 2026-12-23: "see how it goes"). Revisit

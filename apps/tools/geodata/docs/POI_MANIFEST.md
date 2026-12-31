@@ -24,7 +24,7 @@ places/                      data/places, or F_LIGHT_PLACES; or --out=dir
   tiles/trees/14/x/y.bin     shared z14 world tree tiles (FLWT v1; --world, or pnpm world-trees)
 ```
 
-Build: `pnpm build-place <ICAO> [--offline] [--only=ground,terrain,features,mountains,skyline] [--world[=km]]
+Build: `pnpm places build <ICAO> [--offline] [--only=ground,terrain,features,mountains,skyline] [--world[=km]]
 [--flying-area=x,z,half|auto] [--out=dir]`.
 The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its recipe in
 `src/place/recipes.ts`. Downloads are cached in `data/cache/build`; `--offline` uses only that.
@@ -72,7 +72,7 @@ The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its
 | `detailTiles[]` | optional `{z, x, y}`: painted Web Mercator tiles; tiles in and around each stream down to its own zoom (at most 19 for photos and 15 for terrain), kept by rebuilds |
 | `sources[]` | `{id, licence, credit, commercialRedistribution, attributionRequired, termsUrl, vintage}` for every source used (FAA NASR always) |
 | `release` | `{shippable, reasons[]}`. Shippable only if every source has `commercial_redistribution = 'yes'` and a `verification` starting with `verified`. |
-| `bundleIn` | the build targets whose package includes the place, from `web`, `android`, `ios`, `desktop` (the Electron download), `steam`, `quest`; empty: online only. Written from the place's settings (`bundleIn`); only a shippable place may be bundled. Packaging keeps a target's places and checks them against its budget: `pnpm places:bundle --target <t>` (core `placeBundles.ts`). |
+| `bundleIn` | the build targets whose package includes the place, from `web`, `android`, `ios`, `desktop` (the Electron download), `steam`, `quest`; empty: online only. Written from the place's settings (`bundleIn`); only a shippable place may be bundled. Packaging keeps a target's places and checks them against its budget: `pnpm places bundle --target <t>` (core `placeBundles.ts`). |
 | `files[]` | `{path, bytes, sha256}` for every file but place.json |
 
 Taxiways and aprons are not in place.json: the game streams them from `tiles/aeroways`, which
@@ -101,7 +101,7 @@ offline maps". What concerns the manifest:
 - **Draft:** built into `apps/tools/geodata/data/places/<slug>/` and served to `apps/web` in dev
   through the Vite proxy (`/places-dev/*`), to fly at once without copying files.
 - **Bundled:** each build keeps only the places whose `bundleIn` names it
-  (`pnpm places:bundle --target <t> --dist <build>`, run by `pnpm android` and the desktop builds).
+  (`pnpm places bundle --target <t> --dist <build>`, run by `pnpm android` and the desktop builds).
 - **Online:** the game takes a store's place only when its `version` is higher than its own copy's
   and its `schema` is supported.
 - **Licence gate:** geodata hides non-recommended and non-commercial sources by default (a toggle

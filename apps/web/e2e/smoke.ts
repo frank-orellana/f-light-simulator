@@ -3,7 +3,7 @@
 // view is blank, or if the aircraft doesn't move.
 //   pnpm --filter @f-light/web smoke     (builds first; needs a Playwright Chromium:
 //                                         pnpm --filter @f-light/web exec playwright install chromium)
-//   pnpm preview:smoke [port]           (against a running pnpm preview and its local API)
+//   pnpm smoke preview [port]           (against a running pnpm preview and its local API)
 //   --browser firefox|webkit             (another engine: playwright install firefox / webkit;
 //                                         GitHub runs both on pull requests)
 //   --headed                             (a visible window; Firefox needs one for WebGL without a GPU)

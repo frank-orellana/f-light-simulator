@@ -58,8 +58,10 @@ function thisComputer(args: readonly string[]): string[] {
 /** The servers behind one of its addresses. */
 export const serversAt = (computer: string) => ({ api: `${computer}/api`, places: `${computer}/places-dev` });
 
-/** The app the options ask for: --dev, --test, or neither. */
-export function appBuild(args: readonly string[] = process.argv): AppBuild {
+/** The app the options ask for: --dev, --test, or neither. Any other word is refused: it would build the players' app, unasked. */
+export function appBuild(args: readonly string[] = process.argv.slice(2)): AppBuild {
+  const wrong = args.find((arg) => !/^--(dev|test|no-smoke|server=.+)?$/.test(arg));
+  if (wrong) throw new Error(`${wrong}? The app is --test, --dev, or neither (the players').`);
   const channel: Build = args.includes('--dev') ? 'dev' : args.includes('--test') ? 'test' : '';
   const computers = channel === 'dev' ? thisComputer(args) : [], dev = serversAt(computers[0] ?? '');
   return {

@@ -10,7 +10,7 @@ import {
   type PlaceIndexEntry, type PlaceManifest,
 } from '../src/place.ts';
 
-// Marshfield as geodata builds it (pnpm build-place KGHG): the same place as marshfield.ts.
+// Marshfield as geodata builds it (pnpm places build KGHG): the same place as marshfield.ts.
 const place = JSON.parse(readFileSync(new URL('./cases/marshfield.place.json', import.meta.url), 'utf8')) as PlaceManifest;
 
 const near = (a: number, b: number, within: number, what: string) =>

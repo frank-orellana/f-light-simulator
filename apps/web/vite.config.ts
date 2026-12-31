@@ -245,7 +245,7 @@ export default defineConfig(({ command, mode }) => ({
       'import.meta.env.VITE_PLACES_BASE_URL': JSON.stringify('places-dev'),
       ...devFeatureDefines(process.env.F_LIGHT_DEV_FEATURES),
     }),
-    // The hosted test site's game (pnpm web-test:deploy).
+    // The hosted test site's game (pnpm test-site deploy-web).
     ...(mode === 'test' && {
       'import.meta.env.VITE_API_URL': JSON.stringify(builtUrls(mode)[0]),
       'import.meta.env.VITE_PLACES_BASE_URL': JSON.stringify(builtUrls(mode)[1]),

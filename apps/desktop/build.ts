@@ -1,8 +1,8 @@
 // Makes the Windows downloads with electron-builder (docs/DECISIONS.md, Desktop packaging tool). Three apps, which install
 // side by side, each with its own saved profile, as Android's are (scripts/android.ts; what they share: scripts/appBuild.ts):
-//   pnpm desktop:build   as players get it: only what is packed, no servers ("f-light simulator")
-//   pnpm desktop:test    what is on the Test store, and Boston's scenery packed; our test server's API ("f-light test")
-//   pnpm desktop:dev     a snapshot of the code on this computer's own servers, over the home network ("f-light dev");
+//   pnpm desktop build   as players get it: only what is packed, no servers ("f-light simulator")
+//   pnpm desktop build --test    what is on the Test store, and Boston's scenery packed; our test server's API ("f-light test")
+//   pnpm desktop build --dev     a snapshot of the code on this computer's own servers, over the home network ("f-light dev");
 //                        --server=http://... for another address than this computer's own
 // Run on Windows. In apps/desktop/out/players, test or dev, which each build of that app replaces:
 //   f-light-setup-<version>.exe      the installer (f-light-test-setup-..., f-light-dev-setup-...)

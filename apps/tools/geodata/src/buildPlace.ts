@@ -3,13 +3,13 @@
 // its point, into places/<slug>/ (place.json and its files, docs/POI_MANIFEST.md), then rewrites
 // places/index.json. What the settings leave out is the builder's fresh default, never an earlier
 // build's. Downloads are cached in data/cache/build, so building again fetches nothing.
-//   pnpm build-place marshfield               by slug, or by airport code (KGHG); a new airport gets settings
-//   pnpm build-place KGHG --offline           only what is cached; a missing tile is an error
-//   pnpm build-place KGHG --only=terrain      some steps: ground, terrain, features, mountains, skyline
-//   pnpm build-place KGHG --only=mountains    only the mountains in sight, in the place as it is built (place/addToPlace.ts)
-//   pnpm build-place KBOS --only=skyline      only the tall buildings of a city in sight, the same way (place/skyline.ts)
-//   pnpm build-place KGHG --world[=km]        also the shared world tiles (default: the settings' reach)
-//   pnpm build-place KGHG --out=D:/places     another places folder (default data/places, or F_LIGHT_PLACES)
+//   pnpm places build marshfield               by slug, or by airport code (KGHG); a new airport gets settings
+//   pnpm places build KGHG --offline           only what is cached; a missing tile is an error
+//   pnpm places build KGHG --only=terrain      some steps: ground, terrain, features, mountains, skyline
+//   pnpm places build KGHG --only=mountains    only the mountains in sight, in the place as it is built (place/addToPlace.ts)
+//   pnpm places build KBOS --only=skyline      only the tall buildings of a city in sight, the same way (place/skyline.ts)
+//   pnpm places build KGHG --world[=km]        also the shared world tiles (default: the settings' reach)
+//   pnpm places build KGHG --out=D:/places     another places folder (default data/places, or F_LIGHT_PLACES)
 // --source=id|none, --tier, --pilot-half, --near-half, --far-half, --detail-radius, --detail-zoom and
 // --flying-area=x,z,half|auto change this run only; edit the settings file to keep a choice.
 import { renameSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -67,7 +67,7 @@ const flag = (name: string) => {
 };
 const code = args.find((a) => !a.startsWith('--'));
 if (!code) {
-  console.error('usage: build-place <slug | ICAO> [--source=id|none] [--offline] [--no-cache] [--clean] [--only=ground,terrain,features,mountains,skyline] [--world[=km]] [--flying-area=x,z,half|auto] [--tier=hero|high|medium|low] [--out=dir]');
+  console.error('usage: pnpm places build <slug | ICAO> [--source=id|none] [--offline] [--no-cache] [--clean] [--only=ground,terrain,features,mountains,skyline] [--world[=km]] [--flying-area=x,z,half|auto] [--tier=hero|high|medium|low] [--out=dir]');
   process.exit(1);
 }
 network.offline = flag('offline') !== undefined;

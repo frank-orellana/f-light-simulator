@@ -18,7 +18,7 @@ varied by scale, turn and colour, and wind in the vertex shader.
 
 | Stage | Where | What it does |
 |---|---|---|
-| Generate | geodata (`pnpm build-place`), listed in the place's `place.json` (`features.trees`, read by core `place.ts`) | Land-cover raster over a 5 km square, a 9 m jittered grid, a tree per cell by stand density, none on a building or a street (core `treeBlocker`, one rule for places and streamed tiles alike: clear of the paving everywhere, and of the pavement too unless OpenStreetMap marks the ground as grass, wood, wetland or farmland), and none where the ground is steeper than 45° (geodata `steep.ts`, which says how that was measured). In Boston, Washington and San Francisco the city's own trees stand where the city lists them ("Cities' own trees"). Kind = shape (broadleaf, conifer) + 2 × place (upland, swamp, scrub). |
+| Generate | geodata (`pnpm places build`), listed in the place's `place.json` (`features.trees`, read by core `place.ts`) | Land-cover raster over a 5 km square, a 9 m jittered grid, a tree per cell by stand density, none on a building or a street (core `treeBlocker`, one rule for places and streamed tiles alike: clear of the paving everywhere, and of the pavement too unless OpenStreetMap marks the ground as grass, wood, wetland or farmland), and none where the ground is steeper than 45° (geodata `steep.ts`, which says how that was measured). In Boston, Washington and San Francisco the city's own trees stand where the city lists them ("Cities' own trees"). Kind = shape (broadleaf, conifer) + 2 × place (upland, swamp, scrub). |
 | Store | `trees.bin` in `apps/web/public/places/<place>` | Core `treeFile.ts`, 'FLTE': a header with the species, trees sorted by 125 m tile with an index, 8 bytes a tree: x, z, height (dm), species, seed. Marshfield: 13,277 trees, 106 KB, mean height 15.5 m (6.7k upland broadleaf, 2.2k upland conifer, 3.8k swamp broadleaf, 0.5k swamp conifer, 84 scrub). |
 | Load | `render/vegetation.ts` `loadTreeFile`, core `treeFile.ts` `decodeTrees` | Fetched once on the main thread, decoded into one JS object per tree. Fetched twice in effect: for the renderer and for the physics (`App.vue` `solidTrees`), sharing the promise. |
 | Thin out | core `treeShown(index, share)` | Far from both the camera and the aircraft only: low 30 %, medium 55 %, high 100 % of trees, by index. Near (300 m low, 500 m medium) every tree is drawn. |
@@ -76,7 +76,7 @@ scene a candidate list without them.
 ### The old trees: clusters near, billboards, impostors far
 
 The trees the game had until 2026-12-30, kept to compare: `?tree_set=old-trees` draws them as they were, from
-`../data/trees/old-trees` (not in git; `pnpm trees` makes it), in dev and benchmark builds only. Their drawing code stays
+`../data/trees/old-trees` (not in git; `pnpm assets old-trees` makes it), in dev and benchmark builds only. Their drawing code stays
 until Frank says it can go (todo/trees.md). Chosen in a tree lab (a developers' tool, since removed; in git history) that
 showed five kinds of tree by each technique side by side:
 
@@ -101,7 +101,7 @@ Each level hands over to the next with the complementary dither fade. The plan w
 near technique only where a map marks it (the first tree lines round an airfield, later
 other places of interest); for now the ring round the camera stands in for it.
 
-**Files.** `pnpm trees` runs `apps/tools/asset-pipeline/models/trees.py` in Blender (about 30 s) and writes
+**Files.** `pnpm assets old-trees` runs `apps/tools/asset-pipeline/models/trees.py` in Blender (about 30 s) and writes
 `../data/trees/old-trees`: `trees.glb` (per kind `trunk_<kind>` and `clusters_<kind>`,
 occlusion in vertex colours, UV2 the cluster corners), `billboards.png` (per kind a row of
 6 views at 256 px and above it a row of leaf cover, so bark stays untinted),

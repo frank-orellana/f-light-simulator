@@ -1,4 +1,4 @@
-// What pnpm web-test:deploy (webTestDeploy.ts) publishes: a Worker that has files and no code. At / the landing page
+// What pnpm test-site deploy-web (webTestDeploy.ts) publishes: a Worker that has files and no code. At / the landing page
 // (apps/landing), at /play/ the game. And what must hold for them.
 // Cloudflare's limits, and what it does with _headers and missing files: developers.cloudflare.com/workers/static-assets.
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';

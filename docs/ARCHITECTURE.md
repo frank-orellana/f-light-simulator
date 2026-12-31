@@ -17,8 +17,8 @@
 | `apps/tools/app-updates` | gives the Android and Windows dev and test apps to the home network, and builds the newest `main` (TOOLS.md, Updating from the phone) | core; `scripts/android.ts` and `apps/desktop/build.ts` use it |
 | `apps/tools/virtual-controller` | a Pico 2 W posing as a USB radio, and the tests played with it (TOOLS.md, Virtual controller) | core, `apps/web/e2e` by path; `apps/tools/game-controllers`, served to test it |
 | `apps/tools/game-controllers` | controller manager, a dev tool (CONTROLLER_DB.md): edits, captures and ships the controller database through the server's API | core, `apps/web/src` by path (VR board); local translations |
-| `apps/tools/geodata` | place and terrain data tools (`pnpm build-place <ICAO>`, `pnpm world-terrain`; see TERRAIN.md) | core |
-| `apps/tools/asset-pipeline` | build-time generators, run by hand: `pnpm models` (aircraft GLBs from their model files; Blender takes the menu pictures), `pnpm tree-set` (the trees' near models and pictures; TREES.md), `pnpm trees` (the trees from before them, only to compare); `brand/` checks the build for forbidden brand terms | core |
+| `apps/tools/geodata` | place and terrain data tools (`pnpm places build <ICAO>`, `pnpm world-terrain`; see TERRAIN.md) | core |
+| `apps/tools/asset-pipeline` | build-time generators, run by hand: `pnpm models` (aircraft GLBs from their model files; Blender takes the menu pictures), `pnpm tree-set` (the trees' near models and pictures; TREES.md), `pnpm assets old-trees` (the trees from before them, only to compare); `brand/` checks the build for forbidden brand terms | core |
 
 `@f-light/core` is source-only: `import { x } from '@f-light/core/input'` resolves to
 `packages/core/src/input.ts`; Vite and wrangler bundle it.

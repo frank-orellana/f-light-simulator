@@ -157,7 +157,7 @@ One change for each. Much of 1 to 6 is built (the sections below): check them be
 5. Shared review page and local catalogue writer. Replace track-only promotion with the shared
    transaction. Reuse Geodata Release styling, source checklist and target picker. Add stale
    dependency and failed-write tests. Include model drafts and translated course names.
-6. Game and packaging. Consume the same plan in places:bundle, web precache and native builds.
+6. Game and packaging. Consume the same plan in places bundle, web precache and native builds.
    Add dev draft discovery and record isolation tests. Split downloadable assets out of static
    imports. Verify install and cache behavior on each target before enabling it.
 7. Hosting and operations. Staged indexes, authenticated publish, rollback, archive, auditing
@@ -385,7 +385,7 @@ Clear. The map and race of a flight under way cannot be removed.
 - World tiles (`render/worldFiles.ts`): what was seen is used offline; after 4 requests in a row without an answer
   no more are sent for 5 s. Past 1,500 files (packs of tiles) the oldest go, down to 1,000.
 - Races and map scenery that a new release no longer lists are removed at start.
-- Test, in the packaged Windows apps: `pnpm desktop:smoke <exe> --test --offline=kdca,lszh` flies the first online, waits
+- Test, in the packaged Windows apps: `pnpm smoke desktop <exe> --test --offline=kdca,lszh` flies the first online, waits
   until the cached list of maps has run out (60 s), and flies it with the network cut off; the second must be refused.
 - Not covered: distant scenery never flown over, and opening the website itself without a
   connection (no service worker, todo/platforms.md).
@@ -459,8 +459,8 @@ parent, places too.
   on failure. Content versions are digest-derived identifiers, not schema or leaderboard
   versions. Full SHA-256 digests pin payloads. File sizes cover serialized data, not already
   shared model code. All plans include the base map and any permanent layer required by a
-  selected course. Run pnpm places:bundle --target android to inspect them.
-- One part of a built place can be made anew alone: `pnpm build-place <ID> --only=mountains` or `--only=skyline`, with
+  selected course. Run pnpm places bundle --target android to inspect them.
+- One part of a built place can be made anew alone: `pnpm places build <ID> --only=mountains` or `--only=skyline`, with
   `--out=<repo>/apps/web/public/places` for the bundled copy. It counts the place's version up and brings place.json and index.json up to
   date. Do the same in the places folder that is published, or the next sync brings the place back without it.
 - Models are assets (2026-12-23). Each model file that a released map layer or a race's scenery

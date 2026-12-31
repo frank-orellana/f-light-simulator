@@ -126,7 +126,7 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   Windows updates go through Squirrel and an update server. The same config can make an MSIX
   package for the Microsoft Store later (the Store signs and updates that one), and an AppImage
   for Linux and the Steam Deck. Steam builds turn the updater off: Steam updates
-  them. Built by `pnpm desktop:build` (`apps/desktop/build.ts`), with a portable exe
+  them. Built by `pnpm desktop build` (`apps/desktop/build.ts`), with a portable exe
   beside the installer: one file, unpacked once per build by our own script (`portable.nsi`), as
   electron-builder's portable target unpacks on every start.
 
@@ -359,7 +359,7 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   - The old trees are out of the app. `?tree_set=old-trees` draws them as they were, by their own rules, to compare;
     before the switch that name drew their pictures with only the nearest few near, a mix nobody played with.
   - Their drawing code stays until Frank, with the measurements, says it can go.
-  - `pnpm trees` writes only to `../data/trees/old-trees`: it can no longer replace the game's trees or what is solid.
+  - `pnpm assets old-trees` writes only to `../data/trees/old-trees`: it can no longer replace the game's trees or what is solid.
   - The physics knows only the game's own trees: with `?tree_set=old-trees` an aircraft hits the new shapes. Good
     enough to compare looks and speed.
 - **Near trees are drawn only where the camera looks, and the radio's video shows trees as pictures only** (agent, 2026-12-30;

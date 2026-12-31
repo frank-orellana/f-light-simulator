@@ -18,7 +18,7 @@ export const system = systemFromUserAgent(navigator.userAgent, false, navigator.
 export const knownDb = shallowRef<ControllerDb>(SHIPPED_DB);
 
 // Under pnpm dev, the local server's shipped models replace the same built-in ones, so a mapping
-// shipped on the controller manager is tried at once, before `pnpm controllers:export`. A model
+// shipped on the controller manager is tried at once, before `pnpm controllers export`. A model
 // this server never shipped (another copy did) keeps its built-in setup.
 if (import.meta.env.DEV && API && !navigator.webdriver) {
   // Never the browser's copy: a mapping just changed in the controllers app shows on reload.
