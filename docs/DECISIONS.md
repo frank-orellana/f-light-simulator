@@ -375,6 +375,7 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **Near trees are drawn only where the camera looks, and the radio's video shows trees as pictures only** (agent, 2026-12-30;
   TREES.md, PERFORMANCE.md, "What the near trees cost"). The video is at most 512 px wide, and models cost it as many triangles as the
   whole screen. No coarser models for the far ones of the nearest trees yet: docs/todo/trees.md has the numbers.
+- **In VR only trees beyond 400 m have soft edges, nearer ones hard** (Frank, 2026-12-31; PERFORMANCE.md, "Distant trees that flicker").
 - **On Low a tree is a model only where its picture has too few pixels for the screen** (agent, 2026-12-30; TREES.md, "In the game"). From the air near
   models cost the Blackview 5 to 7 frames a second there and showed nothing the pictures do not. Medium, High and Ultra keep the reach and shape
   that Frank approved on 2026-12-29 until Frank has seen pictures: on High and Ultra models would end at some 110 m for a tree of 15 m at 1,080 lines,

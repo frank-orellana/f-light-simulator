@@ -43,7 +43,7 @@ import { levelFor } from '@f-light/core/levels';
 import { forestOf, impostorGrid, treeLook, treeRandom, treeShape, type Forest, type SpeciesKinds, type TreeSpecies } from '@f-light/core/trees';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
-import { coverByAlpha, defineSoft, freezeSoft, softEdges } from './softEdges';
+import { coverByAlpha, defineSoft, freezeSoft, SOFT_FROM, softEdges } from './softEdges';
 import { treeDissolve, OLD_TREES, treeFolder, treeMargin, treeReach, treeSet, treeSharp, treesNear } from '../dev/treeSet';
 import { nearestTrees, pixelsOf, type DrawnTree, type NearestTrees } from './nearestTrees';
 import { packPhoto } from './packPhoto';
@@ -311,6 +311,8 @@ interface Look {
   sway?: boolean;
   /** Impostor: blends the three views nearest the eye's direction, not just the nearest (High and Ultra). */
   blend?: boolean;
+  /** Drawn past SOFT_FROM: its edges are soft in a headset too (softEdges.ts). */
+  far?: boolean;
 }
 
 /**
@@ -736,6 +738,8 @@ const SMALL = [71, 57];
 class TreeLook extends MaterialPluginBase {
   private readonly trees: Pick<Trees, 'info' | 'impostor' | 'impostorNormal'>;
   private readonly look: Look;
+  /** Whether its edges are, in the picture being drawn. */
+  private readonly soft: () => boolean;
 
   constructor(material: Material, trees: Pick<Trees, 'info' | 'impostor' | 'impostorNormal'>, look: Look) {
     super(material, 'TreeLook', 220, {
@@ -744,8 +748,11 @@ class TreeLook extends MaterialPluginBase {
     });
     this.trees = trees;
     this.look = look;
+    const scene = material.getScene();
+    this.soft = () => look.leaves !== 'none' && softEdges(scene, !!look.far);
     this._enable(true);
-    if (look.leaves !== 'none') coverByAlpha(material);
+    if (look.leaves !== 'none') coverByAlpha(material, this.soft);
+    freezeSoft(material, this.soft);
   }
 
   /** Impostor: each view's outline, two pixels each (treeHold). */
@@ -759,9 +766,9 @@ class TreeLook extends MaterialPluginBase {
   /** treeBillboards' length: per kind, two for each view and two more (merged). */
   private get billboardsSize() { return this.trees.info.kinds.length * (2 * this.trees.info.sides + 2); }
   override getClassName() { return 'TreeLook'; }
-  override prepareDefines(defines: Record<string, unknown>, scene: Scene) {
+  override prepareDefines(defines: Record<string, unknown>) {
     defines.TREE_LOOK = true;
-    if (this.look.leaves !== 'none') defineSoft(defines, 'TREE_SOFT', softEdges(scene));
+    defineSoft(defines, 'TREE_SOFT', this.soft());
     defines.TREE_LEAVES = this.look.leaves !== 'none';
     if (this.look.leaves === 'none') defines.ALPHATEST = false; // solid, even where it is drawn among what is cut out (nearestTrees.ts)
     defines.SPECULARTERM = false; // bark does not shine
@@ -916,7 +923,6 @@ function treeMaterial(scene: Scene, name: string, trees: Trees, texture: Texture
     m.backFaceCulling = false; // seen from both sides
   }
   new TreeLook(m, trees, look);
-  freezeSoft(m);
   return m;
 }
 
@@ -1039,8 +1045,7 @@ export function createWorldImpostorTemplate(scene: Scene, impostors: TreeImposto
   material.specularColor = Color3.Black();
   material.backFaceCulling = false;
   material.transparencyMode = Material.MATERIAL_ALPHATEST; // as treeMeshes has it: after the near trees that hide it
-  new TreeLook(material, impostors, { leaves: 'impostor', blend });
-  freezeSoft(material);
+  new TreeLook(material, impostors, { leaves: 'impostor', blend, far: true });
   fadeWithDistance(material, reach * (1 - BAND), reach, -2, -1, true, treeDissolve());
   quad.material = material;
   quad.setEnabled(false);
@@ -1100,9 +1105,9 @@ export function createWorldTreeCasters(scene: Scene, impostors: TreeImpostors) {
 
 /**
  * fine: High and Ultra's looks, the trees cameras draw swaying in the breeze (Look.sway; the
- * shadows' stand still) and the impostors blending views (Look.blend).
+ * shadows' stand still) and the impostors blending views (Look.blend). far: the billboards' Look.far.
  */
-export function treeMeshes(scene: Scene, trees: Trees, quads = trees.info.sides, fine = false): TreeMeshes {
+export function treeMeshes(scene: Scene, trees: Trees, quads = trees.info.sides, fine = false, far = false): TreeMeshes {
   const sway = fine;
   const { kinds, crops, outlines, radius, tops, frame: half = BILLBOARD_HALF } = trees.info;
   const bark = trees.near && treeMaterial(scene, 'treeBark', trees, trees.near.bark, { leaves: 'none', sway });
@@ -1110,7 +1115,7 @@ export function treeMeshes(scene: Scene, trees: Trees, quads = trees.info.sides,
   const leaves = trees.near && treeMaterial(scene, 'treeClusters', trees, trees.near.sprigs, { leaves: 'all', facing: true, through: 0.9, sway });
   const core = trees.crowns && treeMaterial(scene, 'treeCores', trees, trees.crowns, { leaves: 'all', sway });
   const billboard = treeMaterial(scene, 'treeBillboardKinds', trees, trees.billboards, { leaves: 'cover', planes: !!tops });
-  const merged = treeMaterial(scene, 'treeBillboards', trees, trees.billboards, { leaves: 'cover', planes: !!tops, merged: true, sway });
+  const merged = treeMaterial(scene, 'treeBillboards', trees, trees.billboards, { leaves: 'cover', planes: !!tops, merged: true, sway, far });
   const mesh = (name: string, data: VertexData, material: Material) => {
     const m = new Mesh(name, scene);
     data.applyToMesh(m);
@@ -1118,13 +1123,12 @@ export function treeMeshes(scene: Scene, trees: Trees, quads = trees.info.sides,
     return m;
   };
   const impostor = impostorQuad(scene, 'treeImpostor', radius);
-  const far = new StandardMaterial('treeImpostor', scene);
-  far.specularColor = Color3.Black();
-  far.backFaceCulling = false;
-  far.transparencyMode = Material.MATERIAL_ALPHATEST; // or it is drawn with what is solid, before the near trees that hide it
-  new TreeLook(far, trees, { leaves: 'impostor', blend: fine });
-  freezeSoft(far);
-  impostor.material = far;
+  const pictures = new StandardMaterial('treeImpostor', scene);
+  pictures.specularColor = Color3.Black();
+  pictures.backFaceCulling = false;
+  pictures.transparencyMode = Material.MATERIAL_ALPHATEST; // or it is drawn with what is solid, before the near trees that hide it
+  new TreeLook(pictures, trees, { leaves: 'impostor', blend: fine, far: true });
+  impostor.material = pictures;
   return {
     trunks: !bark ? [] : kinds.map((k, i) => mesh(`treeTrunk_${k}`, trees.trunks[i], bark)),
     clusters: !leaves ? [] : kinds.map((k, i) => {
@@ -1200,7 +1204,7 @@ function planter(
   scene: Scene, trees: Trees, scenery: SceneryDetail, reach: number, split: boolean, all: number, looks: number, treeAt: (i: number, into?: PlantedTree) => PlantedTree,
 ) {
   const { near: end0, billboards: end1, quads, core, fine, nearest: count, sharp } = levelsOf(scenery);
-  const meshes = treeMeshes(scene, trees, quads, fine);
+  const meshes = treeMeshes(scene, trees, quads, fine, end1 > SOFT_FROM);
   const nearMeshes = [meshes.trunks, meshes.clusters, ...core ? [meshes.cores] : []];
   const materials = (list: Mesh[][]) => [...new Set(list.flat().map((m) => m.material!))];
   if (end0) for (const m of materials(nearMeshes)) fadeWithDistance(m, end0 * (1 - BAND), end0, -2, -1, false, treeDissolve());

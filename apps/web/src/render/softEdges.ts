@@ -2,9 +2,8 @@
 // coverage) rather than cut pixel by pixel. Cut, distant trees flicker as the view turns, and the fade's
 // dots, fixed to the screen, differ between the eyes. The player's choice (GraphicsSettings.steadyTrees):
 // in a headset only unless changed, as it costs some 5-7% of the fps in the woods on phones
-// (docs/PERFORMANCE.md, "Distant trees that flicker"). Only in a picture that is antialiased: without, leaves grow instead.
+// (docs/PERFORMANCE.md, "Distant trees that flicker"). A headset has them on far trees only (SOFT_FROM). Only in a picture that is antialiased: without, leaves grow instead.
 import type { Material } from '@babylonjs/core/Materials/material';
-import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Scene } from '@babylonjs/core/scene';
 import type { SteadyTrees } from '@f-light/core/settings';
 import { redraw } from './aircraftShade';
@@ -23,13 +22,19 @@ export function setSteadyTrees(scene: Scene, when: SteadyTrees) {
 }
 
 /**
- * Whether the picture being drawn has them: a headset's, or the screen's own, not the radio's or a mirror's. A headset's is taken to be
+ * In a headset only what is drawn past this has them, m (Frank, 2026-12-31): nearly all they cost is on the near trees, and what flickers
+ * is the far ones. By material, as coverage is on or off for a whole draw: a level of detail that reaches past it has them all over.
+ */
+export const SOFT_FROM = 400;
+
+/**
+ * Whether the picture being drawn has them, on what reaches past SOFT_FROM (far) or not: a headset's, or the screen's own, not the radio's or a mirror's. A headset's is taken to be
  * antialiased: both eyes in one pass are (multiview.ts). Each eye by itself is not in the Quest's browser, which says it is; it draws in one pass.
  */
-export function softEdges(scene: Scene): boolean {
+export function softEdges(scene: Scene, far: boolean): boolean {
   const choice = chosen.get(scene), camera = scene.activeCamera;
   if (!choice || choice.when === 'off') return false;
-  if ((camera?.rigParent ?? camera)?.getClassName() === 'WebXRCamera') return true;
+  if ((camera?.rigParent ?? camera)?.getClassName() === 'WebXRCamera') return far;
   return choice.when === 'always' && choice.antialiased && !engineOf(scene)._currentRenderTarget;
 }
 
@@ -41,26 +46,26 @@ export function defineSoft(defines: Record<string, unknown>, name: string, on: b
 }
 
 /**
- * Freezes a material that defineSoft may change, so that Babylon does not go through all it is made of at each draw. It looks again
+ * Freezes a material whose TREE_SOFT is soft(), set by defineSoft, so that Babylon does not go through all it is made of at each draw. It looks again
  * where edges are soft in one picture and not in the next, and once a light, a shadow or a plugin changes it; not for a new colour.
  */
-export function freezeSoft(material: StandardMaterial) {
-  const scene = material.getScene(), ready = material.isReadyForSubMesh.bind(material);
+export function freezeSoft(material: Material, soft: () => boolean) {
+  const ready = material.isReadyForSubMesh.bind(material);
   material.isReadyForSubMesh = (mesh, subMesh, useInstances) => {
-    const defines = subMesh.materialDefines as unknown as { isDirty: boolean; TREE_SOFT?: boolean; FADE_SOFT?: boolean } | null, soft = softEdges(scene);
-    if (defines && (defines.isDirty || (defines.TREE_SOFT ?? soft) !== soft || (defines.FADE_SOFT ?? soft) !== soft)) redraw(mesh);
+    const defines = subMesh.materialDefines as unknown as { isDirty: boolean; TREE_SOFT: boolean } | null;
+    if (defines && (defines.isDirty || defines.TREE_SOFT !== soft())) redraw(mesh);
     return ready(mesh, subMesh, useInstances);
   };
   material.freeze();
 }
 
-/** Draws the material by its alpha as coverage where edges are soft: its shader must write it. */
-export function coverByAlpha(material: Material) {
-  const scene = material.getScene(), gl = engineOf(scene)._gl;
+/** Draws the material by its alpha as coverage where its edges are soft: its shader must write it. */
+export function coverByAlpha(material: Material, soft: () => boolean) {
+  const gl = engineOf(material.getScene())._gl;
   if (!gl) return; // tests
   let on = false;
   material.onBindObservable.add(() => {
-    if (on || !softEdges(scene)) return;
+    if (on || !soft()) return;
     on = true;
     gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     gl.colorMask(true, true, true, false); // or the picture is see-through there
