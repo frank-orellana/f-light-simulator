@@ -7,6 +7,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import sharp from 'sharp';
+import { impostorGrid } from '../../../../packages/core/src/trees.ts';
 
 /** A picture's cover, 0 to 255, its rows from the bottom up. */
 export interface Cover { width: number; height: number; at(x: number, y: number): number }
@@ -69,12 +70,16 @@ export async function addOutlines(folder: string) {
     const size = cover.width / (sides + (info.tops ? 1 : 0));
     return kinds.map((_, k) => crops.billboards[k].map((box, v) => short(outline(cover, v * size, rows * k * size, size, 3, box).slice(4))));
   };
-  const cell = impostor.height / grid;
+  const [cols, rows] = impostorGrid(kinds.length);
+  const cell = impostor.height / (rows * grid);
   info.outlines = {
     billboards: views(billboards, 2),
     ...crowns && { crowns: views(crowns, 1) },
-    impostor: kinds.map((_, k) => Array.from({ length: grid * grid }, (_, i) =>
-      inBytes(outline(impostor, (k * grid + i % grid) * cell, Math.floor(i / grid) * cell, cell, 2)))),
+    impostor: kinds.map((_, k) => {
+      const kc = k % cols, kr = Math.floor(k / cols);
+      return Array.from({ length: grid * grid }, (_, i) =>
+        inBytes(outline(impostor, (kc * grid + i % grid) * cell, (kr * grid + Math.floor(i / grid)) * cell, cell, 2)));
+    }),
   };
   // A short list on one line: the impostors' alone are 320.
   writeFileSync(file, `${JSON.stringify(info, null, 2).replace(/\[[^[\]{}]*\]/g, (list) => list.replace(/\s+/g, ' ').replace('[ ', '[').replace(' ]', ']'))}\n`);

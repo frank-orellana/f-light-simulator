@@ -28,6 +28,12 @@ const MODELS: Record<string, TreeSolid> = data.kinds;
 /** The models' kinds, in their order in the pictures. */
 export const TREE_KINDS: readonly string[] = Object.keys(MODELS);
 
+/** Columns and rows of kinds in the impostor pictures, as square as they go so wide sets stay under 4096 px. */
+export function impostorGrid(kinds: number): [cols: number, rows: number] {
+  const cols = Math.ceil(Math.sqrt(kinds));
+  return [cols, Math.ceil(kinds / cols)];
+}
+
 /** A kind's solid parts, to show them (the developers' tree viewer). */
 export const treeSolids = (kind: string): Readonly<TreeSolid> => MODELS[kind];
 

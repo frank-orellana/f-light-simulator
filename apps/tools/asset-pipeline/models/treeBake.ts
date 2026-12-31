@@ -13,6 +13,8 @@ export interface BakeOptions {
   pictures: string[];
   /** Pixels of a billboard view and of an impostor view; views round a tree, and a side of the impostor's square of them. */
   view: number; cell: number; sides: number; grid: number;
+  /** Columns and rows of kinds in the impostor pictures. */
+  impostorCols: number; impostorRows: number;
   /** Half of what a billboard view shows, and an impostor's, m. */
   frame: number; radius: number;
 }
@@ -26,7 +28,7 @@ export interface Baked {
   leaves: number[]; covered: number[];
 }
 
-export async function bake({ kinds, pictures, view: VIEW, cell: CELL, sides: SIDES, grid: GRID, frame: FRAME, radius }: BakeOptions): Promise<Baked> {
+export async function bake({ kinds, pictures, view: VIEW, cell: CELL, sides: SIDES, grid: GRID, impostorCols, impostorRows, frame: FRAME, radius }: BakeOptions): Promise<Baked> {
   const OVER = 4; // drawn so many times larger, then averaged
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = Math.max(VIEW, CELL) * OVER;
@@ -181,20 +183,21 @@ export async function bake({ kinds, pictures, view: VIEW, cell: CELL, sides: SID
       billboards.push([i, 2 * k + 1, spread(v, VIEW)]);
     });
     const far: Float32Array[] = [];
+    const kc = k % impostorCols, kr = Math.floor(k / impostorCols);
     for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) {
       const a = (i / (GRID - 1)) * 2 - 1, b = (j / (GRID - 1)) * 2 - 1, x = (a + b) / 2, z = (a - b) / 2, y = 1 - Math.abs(x) - Math.abs(z);
       const dir = [x, y, z].map((v) => v / Math.hypot(x, y, z)), colour = view(k, dir, radius, CELL, false);
       far.push(colour);
-      impostor.push([k * GRID + i, j, spread(colour, CELL)]);
-      normal.push([k * GRID + i, j, spread(view(k, dir, radius, CELL, true), CELL)]);
+      impostor.push([kc * GRID + i, kr * GRID + j, spread(colour, CELL)]);
+      normal.push([kc * GRID + i, kr * GRID + j, spread(view(k, dir, radius, CELL, true), CELL)]);
     }
     crops.impostor.push(crop(far, CELL, 2));
   });
   return {
     images: {
       billboards: picture(SIDES + 1, 2 * kinds.length, VIEW, billboards),
-      impostor: picture(GRID * kinds.length, GRID, CELL, impostor),
-      'impostor-normal': picture(GRID * kinds.length, GRID, CELL, normal),
+      impostor: picture(GRID * impostorCols, GRID * impostorRows, CELL, impostor),
+      'impostor-normal': picture(GRID * impostorCols, GRID * impostorRows, CELL, normal),
     },
     crops, tops, leaves, covered,
   };

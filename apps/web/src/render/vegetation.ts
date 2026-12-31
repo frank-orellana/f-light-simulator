@@ -40,7 +40,7 @@ import { decodeTrees } from '@f-light/core/treeFile';
 import { keptMaps } from '../platform/keptMaps';
 import { placeFetch } from '../platform/placeFiles';
 import { levelFor } from '@f-light/core/levels';
-import { forestOf, treeLook, treeRandom, treeShape, type Forest, type SpeciesKinds, type TreeSpecies } from '@f-light/core/trees';
+import { forestOf, impostorGrid, treeLook, treeRandom, treeShape, type Forest, type SpeciesKinds, type TreeSpecies } from '@f-light/core/trees';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { coverByAlpha, defineSoft, freezeSoft, softEdges } from './softEdges';
@@ -108,7 +108,7 @@ export interface Trees {
   billboards: Texture;
   /** The same of the leaves alone, colour only. */
   crowns?: Texture;
-  /** The impostors' views: colour; normal (rg), leaves (b, as the row of leaf cover). Alpha: cover. Kinds left to right. */
+  /** The impostors' views: colour; normal (rg), leaves (b, as the row of leaf cover). Alpha: cover. Kinds in a 2D grid (impostorGrid). */
   impostor: Texture;
   impostorNormal: Texture;
 }
@@ -382,9 +382,12 @@ void treeHold(vec2 cell, float grid, float kind, inout vec4 box, inout vec4 slan
   slants = vec4(min(slants.x, s.x), max(slants.yz, s.yz), min(slants.w, s.w));
 }
 // Where a corner of the quad is in the pictures, in the view at cell of a kind's grid.
-vec2 treeImpostorUV(vec2 cell, vec2 corner, float grid, float kind, float kinds) {
+vec2 treeImpostorUV(vec2 cell, vec2 corner, float grid, float kind, vec2 tiles) {
+  float k = floor(kind + 0.5);
+  float row = floor((k + 0.5) / tiles.x);
+  float col = k - row * tiles.x;
   vec2 uv = (min(cell, vec2(grid - 1.0)) + corner + 0.5) / grid;
-  return vec2((uv.x + kind) / kinds, uv.y);
+  return (uv + vec2(col, row)) / tiles;
 }
 #endif
 #endif
@@ -479,12 +482,12 @@ const worldVertex = /* glsl */ `
     vec2 corner = treeEighth(box, cuts, step(0.0, position.xy), position.z > 0.0) - 0.5;
     worldPos = vec4(centre + (right * corner.x + up * corner.y) * 2.0 * size, 1.0);
 #ifdef TREE_BLEND
-    vImpostorUV = treeImpostorUV(cell, corner, grid, tint.w, treeLook.z);
-    vImpostorUV1 = treeImpostorUV(cell1, corner, grid, tint.w, treeLook.z);
-    vImpostorUV2 = treeImpostorUV(cell2, corner, grid, tint.w, treeLook.z);
+    vImpostorUV = treeImpostorUV(cell, corner, grid, tint.w, vec2(float(TREE_IMPOSTOR_COLS), float(TREE_IMPOSTOR_ROWS)));
+    vImpostorUV1 = treeImpostorUV(cell1, corner, grid, tint.w, vec2(float(TREE_IMPOSTOR_COLS), float(TREE_IMPOSTOR_ROWS)));
+    vImpostorUV2 = treeImpostorUV(cell2, corner, grid, tint.w, vec2(float(TREE_IMPOSTOR_COLS), float(TREE_IMPOSTOR_ROWS)));
     vImpostorWeights = shares;
 #else
-    vImpostorUV = treeImpostorUV(cell, corner, grid, tint.w, treeLook.z);
+    vImpostorUV = treeImpostorUV(cell, corner, grid, tint.w, vec2(float(TREE_IMPOSTOR_COLS), float(TREE_IMPOSTOR_ROWS)));
 #endif
     vImpostorRight = right;
     vImpostorUp = up;
@@ -737,7 +740,7 @@ class TreeLook extends MaterialPluginBase {
   constructor(material: Material, trees: Pick<Trees, 'info' | 'impostor' | 'impostorNormal'>, look: Look) {
     super(material, 'TreeLook', 220, {
       TREE_LOOK: false, TREE_LEAVES: false, TREE_COVER: false, TREE_IMPOSTOR: false, TREE_FACING: false, TREE_THROUGH: false, TREE_PLANES: false,
-      TREE_MERGED: false, TREE_SIDES: 0, TREE_COLS: 0, TREE_HALF: 0, TREE_SWAY: false, TREE_BLEND: false, TREE_SOFT: false, TREE_SET: false,
+      TREE_MERGED: false, TREE_SIDES: 0, TREE_COLS: 0, TREE_HALF: 0, TREE_IMPOSTOR_COLS: 0, TREE_IMPOSTOR_ROWS: 0, TREE_SWAY: false, TREE_BLEND: false, TREE_SOFT: false, TREE_SET: false,
     });
     this.trees = trees;
     this.look = look;
@@ -775,6 +778,11 @@ class TreeLook extends MaterialPluginBase {
     defines.TREE_SIDES = sides;
     defines.TREE_COLS = sides + (tops ? 1 : 0);
     defines.TREE_HALF = this.trees.info.frame ?? BILLBOARD_HALF;
+    if (this.impostor) {
+      const [cols, rows] = impostorGrid(this.trees.info.kinds.length);
+      defines.TREE_IMPOSTOR_COLS = cols;
+      defines.TREE_IMPOSTOR_ROWS = rows;
+    }
   }
   override getAttributes(attributes: string[]) {
     attributes.push('tint');
@@ -1056,7 +1064,9 @@ export function createWorldTreeCasters(scene: Scene, impostors: TreeImpostors) {
   material.specularColor = Color3.Black();
   // The view's cell in the grid, and the screen's right seen from there (TREE_IMPOSTOR).
   const views = [{ cell: [grid - 1, 0], right: [-1, 0] }, { cell: [grid - 1, grid - 1], right: [0, 1] }];
+  const [cols, rows] = impostorGrid(kinds.length);
   const meshes = kinds.map((kind, k) => {
+    const kc = k % cols, kr = Math.floor(k / cols);
     const [x0, y0, x1, y1] = crops.impostor[k];
     const positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [];
     for (const { cell, right } of views) {
@@ -1065,7 +1075,7 @@ export function createWorldTreeCasters(scene: Scene, impostors: TreeImpostors) {
         const across = (x - 0.5) * 2 * radius;
         positions.push(centre[0] + right[0] * across, centre[1] + (y - 0.5) * 2 * radius, centre[2] + right[1] * across);
         normals.push(0, 1, 0);
-        uvs.push(((cell[0] + x) / grid + k) / kinds.length, (cell[1] + y) / grid);
+        uvs.push(((cell[0] + x) / grid + kc) / cols, ((cell[1] + y) / grid + kr) / rows);
       }
       indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }

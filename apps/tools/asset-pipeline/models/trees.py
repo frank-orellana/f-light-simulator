@@ -12,7 +12,7 @@
 #                        billboards), 256 px a view: a row of colour (leaves untinted), above it
 #                        a row of leaf cover (white leaves, black wood); kinds bottom up
 #   crowns.png           the same of the leaves alone, colour only: the core of near trees
-#   impostor.png         per kind (left to right), GRID x GRID views above the horizon
+#   impostor.png         per kind in a cols x rows grid, GRID x GRID views above the horizon
 #                        (hemi-octahedral), straight colour, alpha = cover
 #   impostor-normal.png  the same views: rg = normal x, y in the view, b = leaves (1) or wood
 #   sprigs.png           4 sprigs, the leaf clusters' pictures (untinted)
@@ -623,8 +623,18 @@ for k in range(0, len(billboards), 2):   # the leaves' cover where the tree is, 
     billboards[k + 1][..., 3] = billboards[k][..., 3]
 save(dilate(np.concatenate(billboards, axis=0), 6), 'billboards.png')
 save(dilate(np.concatenate(crowns, axis=0), 6), 'crowns.png')
-save(dilate(np.concatenate(impostor, axis=1), 4), 'impostor.png')
-save(dilate(np.concatenate(impostor_normal, axis=1), 4), 'impostor-normal.png', data=True)
+def pack_impostor(sheets):
+    cols = math.ceil(math.sqrt(len(sheets)))
+    rows = math.ceil(len(sheets) / cols)
+    blank = np.zeros_like(sheets[0])
+    return np.concatenate([
+        np.concatenate([sheets[r * cols + c] if r * cols + c < len(sheets) else blank for c in range(cols)], axis=1)
+        for r in range(rows)
+    ], axis=0)
+
+
+save(dilate(pack_impostor(impostor), 4), 'impostor.png')
+save(dilate(pack_impostor(impostor_normal), 4), 'impostor-normal.png', data=True)
 
 sprigs = []
 for k in range(4):

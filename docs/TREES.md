@@ -271,10 +271,10 @@ trees were left out. The chase view has no such check, and WebGL 1 cannot have i
 Each tree's triangles and layers, level by level: `pnpm tree-set <set>` prints them. On 2026-12-31 every tree of both
 sets keeps to all of it: `library-models` at most 1,508 triangles, 10.2 layers and 4 pictures, `game-models` 1,166, 8.8 and 3.
 
-**Each kind more** makes `impostor.png` 768 px wider and `billboards.png` 512 px taller, and is up to two draws more for the near models
-(cheap ones, while its pictures are those other kinds use: the material is bound once).
-Six kinds are 4,608 px wide; a device that takes at most 4,096 gets the picture made smaller by Babylon as it loads. Tried on a desktop
-made to report 4,096 and then 2,048: no error, and far trees that differ from the full picture by 0.6 and 0.7 % of the pixels.
+**Each kind more** grows `impostor.png` in a 2D `cols × rows` grid of 768 × 768 tiles (`impostorGrid`, `packages/core/src/trees.ts`), makes
+`billboards.png` 512 px taller, and is up to two draws more for the near models (cheap ones, while its pictures are those other kinds use: the
+material is bound once). Six kinds are 3 × 2, 2,304 × 1,536 px (same pixels as 4,608 × 768, under the 4,096 px limit of phones such as the
+Blackview, and packing cleanly at 6 mip levels in `packPhoto.ts`); up to nine kinds fit under 4,096 px in 3 × 3 (2,304 × 2,304 px, though `packedLevels` currently stops above 64 px).
 
 **Known problems**, of the method: the old trees still draw trunks darker in their pictures than near, as they are lit as the crown is, and have the pale edges and
 the lines down the crowns that `TREE_SET` mends (their pictures would have to be baked by `pnpm tree-set`). Where two trees stand
