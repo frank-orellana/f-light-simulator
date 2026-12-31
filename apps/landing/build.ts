@@ -13,7 +13,7 @@ export interface Landing {
   /** The game's build as people read it: core version.ts, buildLabel. */
   build: string;
   date: Date;
-  /** What the game downloads until its menu shows, the first time. Not known: the page has no line about it. */
+  /** What the game downloads the first time, until the first flight has begun. Not known: the page has no line about it. */
   firstDownloadMB?: number;
   /** The game has VR in a headset's browser (developer feature "vr", apps/web/devFeatures.ts). */
   vr?: boolean;

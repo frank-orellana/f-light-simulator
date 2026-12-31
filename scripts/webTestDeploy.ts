@@ -23,6 +23,11 @@ const dryRun = args.includes('--dry-run');
 
 const root = resolve(import.meta.dirname, '..'), folder = join(root, '.cache/web-test'), site = join(folder, 'site');
 const config = join(folder, 'wrangler.json');
+/**
+ * What a first visit downloads, from Play until it flies at Marshfield, the map the game starts with: 19.0 MB on a computer, 18.9 at a
+ * phone's size (2026-12-30, this site in wrangler dev; 2 MB of it before the menu shows). Testers' own: pnpm stats, menu and map added.
+ */
+const FIRST_DOWNLOAD_MB = 19;
 
 function stop(why: string): never {
   console.error(why);
@@ -54,7 +59,7 @@ console.log(`Building ${version} for ${origin}`);
 const built = node('apps/web/node_modules/vite/bin/vite.js', ['build', '--mode', 'test', '--outDir', join(site, GAME), '--emptyOutDir', '--logLevel', 'warn'],
   join(root, 'apps/web'), { VITE_API_URL: TEST_API, VITE_PLACES_BASE_URL: TEST_STORE });
 if (!built || !node('apps/tools/asset-pipeline/brand/check.ts', [])) stop('Not published: the build failed.');
-finishSite(site, (folder) => buildLanding(folder, { build: buildLabel(version), date: new Date(), vr: TEST_FEATURES.split(',').includes('vr') }));
+finishSite(site, (folder) => buildLanding(folder, { build: buildLabel(version), date: new Date(), firstDownloadMB: FIRST_DOWNLOAD_MB, vr: TEST_FEATURES.split(',').includes('vr') }));
 const { problems, summary } = checkSite(site);
 if (problems.length) stop(`Not published:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`);
 console.log(summary);
