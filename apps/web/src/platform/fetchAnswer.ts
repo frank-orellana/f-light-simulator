@@ -8,11 +8,9 @@ const ANSWER_MS = 15_000;
  * for: the system itself waits over two minutes for a server that is gone (130 s on Android).
  */
 export async function fetchAnswer(url: string, init?: RequestInit, ms = ANSWER_MS): Promise<Response> {
-  const stop = new AbortController();
+  const stop = new AbortController(), start = performance.now();
   const timer = setTimeout(() => { stop.abort(new Error(`No answer in ${ms / 1000} s: ${url}`)); }, ms);
   try {
-    const answer = await fetch(url, { ...init, signal: stop.signal });
-    answered(url, answer);
-    return answer;
+    return answered(url, await fetch(url, { ...init, signal: stop.signal }), start);
   } finally { clearTimeout(timer); }
 }

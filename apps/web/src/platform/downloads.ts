@@ -5,6 +5,8 @@
 // The maps' store is another origin, of whose files the browser tells only when they came, unless it answers with
 // Timing-Allow-Origin. Without that the size is what the answer says of itself (answered), which one compressed on its
 // way does not; the time to the first byte, and whether the browser had the file itself, are then not known.
+// Electron tells nothing of what comes under the app's own address (flight://), the maps too: those are counted as the
+// game gets them (counted).
 import { createDownloads } from '@f-light/core/downloads';
 
 /** Since the page opened, or the last report. */
@@ -21,6 +23,9 @@ const came = new Map<string, number | undefined>();
 /** Counts what the browser has not told of yet; undefined: nothing is counted here. */
 let arrived: (() => void) | undefined;
 
+/** Where the maps come from, if the browser tells nothing of what comes from there. */
+let untold: string | undefined;
+
 const absolute = (url: string) => new URL(url, location.href).href;
 
 interface Page {
@@ -36,13 +41,15 @@ interface Page {
 export function countDownloads({ api, app, places }: Page) {
   if (typeof PerformanceObserver === 'undefined' || !PerformanceObserver.supportedEntryTypes?.includes('resource')) return;
   const own = new URL('/', location.href).href, apiAt = api && absolute(api), placesAt = places && absolute(places);
+  untold = placesAt?.startsWith(own) && !own.startsWith('http') ? placesAt : undefined;
   const add = (file: PerformanceResourceTiming) => {
     const { name: url, startTime: start, responseEnd: end, responseStatus: status, encodedBodySize: size, transferSize, initiatorType } = file;
     const said = sizes.get(url);
     sizes.delete(url);
     if (!/^(https?|flight|capacitor):/.test(url) || (apiAt && url.startsWith(apiAt)) || initiatorType === 'beacon') return;
     const isOwn = url.startsWith(own);
-    if (app && isOwn && !(placesAt && url.startsWith(placesAt))) return downloads.app();
+    if (untold && url.startsWith(untold)) return;
+    if (app && isOwn) return downloads.app();
     const kind = later.delete(url) ? 'later' : undefined;
     if (status === 404) return downloads.missing(url);
     // 0: no answer; or a picture from another origin, of which the page is told nothing.
@@ -62,10 +69,27 @@ export function countDownloads({ api, app, places }: Page) {
 /** Files that are in but not told of yet, counted: before the sums are read. */
 export const countArrived = () => { arrived?.(); };
 
-/** The server's answer for a file, its body still to come. */
-export function answered(url: string, answer: Response) {
-  const size = arrived && Number(answer.headers.get('content-length'));
-  if (size) sizes.set(absolute(url), size);
+/** The server's answer for a file asked for at `start` (performance.now()), its body still to come: what to read it from. */
+export function answered(url: string, answer: Response, start: number): Response {
+  if (!arrived) return answer;
+  const at = absolute(url), size = Number(answer.headers.get('content-length')) || undefined;
+  if (untold && at.startsWith(untold)) return counted(at, answer, start, size);
+  if (size) sizes.set(at, size);
+  return answer;
+}
+
+/** The answer, which counts itself once all of it is in, whether it is read, copied or only kept. */
+function counted(url: string, answer: Response, start: number, bytes?: number): Response {
+  const kind = later.delete(url) ? 'later' : undefined, firstByte = performance.now() - start;
+  if (answer.status === 404) downloads.missing(url);
+  else if (!answer.ok) downloads.failed(url);
+  if (!answer.ok || !answer.body) return answer;
+  const flush = () => {
+    if (came.has(url)) downloads.cached(bytes ?? 0);
+    else downloads.network({ url, start, end: performance.now(), kind, bytes, firstByte });
+    came.set(url, bytes);
+  };
+  return new Response(answer.body.pipeThrough(new TransformStream({ flush })), answer);
 }
 
 /** A file found among those the game keeps: counted the first time. */

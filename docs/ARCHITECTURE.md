@@ -51,6 +51,8 @@ game knew). All also show in the console, where `pnpm playthrough` fails on them
 meanwhile), and `downloads` in a flight's `performance`: sums by kind of file, speed, first byte, what was kept, failed
 or tried again; never an address. `platform/downloads.ts` counts from the browser's Resource Timing, and the
 Cache API's files where they are found (`countKept`): code that keeps files there calls `countKept` and `fetching`.
+Electron's Resource Timing leaves out `flight://`, so there the maps count as their answers end: fetch them with
+`fetchAnswer`, or pass the answer through `answered`.
 A new sort of file: add its path to `KINDS` in core `downloads.ts`. Files inside an app count apart (`app`).
 **Crashes**, where a page can report nothing itself: each page on screen keeps a heartbeat in
 localStorage, and the next page to start reports a stale one as `crash` (every browser).

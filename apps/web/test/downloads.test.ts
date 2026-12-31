@@ -10,7 +10,7 @@ Object.assign(globalThis, {
 });
 const own = (file: Told) => ({ startTime: 100, requestStart: 110, responseStart: 150, responseEnd: 1100, responseStatus: 200, initiatorType: 'fetch', transferSize: (file.encodedBodySize ?? 0) + 300, ...file });
 const foreign = (file: Told) => ({ ...own(file), requestStart: 0, responseStart: 0, transferSize: 0, encodedBodySize: 0 });
-const sized = (url: string, size: number) => { answered(url, new Response('', { headers: { 'content-length': String(size) } })); };
+const sized = (url: string, size: number) => { answered(url, new Response('', { headers: { 'content-length': String(size) } }), 0); };
 const open = (href: string, page: Parameters<typeof countDownloads>[0]) => {
   Object.assign(globalThis, { location: { href } });
   countDownloads(page);
@@ -39,13 +39,19 @@ test('the web: from the network, from the browser\'s cache, missing, failed and 
   });
 });
 
-test('an app: its own files are no downloads; the maps are, also under its own address', () => {
+test('an app: its own files are no downloads; the maps under its own address are, read or only kept', async () => {
   open('flight://game/index.html', { app: true, api: '/api', places: 'places-dev' });
+  const keep = async (path: string, status = 200) => {
+    const answer = answered(path, new Response('12345', { status, headers: { 'content-length': '5' } }), performance.now());
+    assert.equal(answer.status, status);
+    assert.equal(await answer.clone().text(), '12345'); // as the cache does, the answer itself unread
+  };
+  for (const [path, status] of [['kbos/near.jpg', 200], ['kbos/near.jpg', 200], ['kbos/x.bin', 404], ['kbos/y.bin', 502]] as const) await keep('places-dev/' + path, status);
   const { seconds: _, firstByte: __, ...sums } = told(
     own({ name: 'flight://game/assets/a.js', encodedBodySize: 1000 }), own({ name: 'flight://game/api/v1/me', encodedBodySize: 10 }),
-    own({ name: 'flight://game/places-dev/kbos/near.jpg', encodedBodySize: 5000 }),
+    own({ name: 'flight://game/places-dev/kbos/near.jpg', encodedBodySize: 5 }),
   );
-  assert.deepEqual(sums, { app: 1, kinds: { photo: { files: 1, bytes: 5000 } } });
+  assert.deepEqual(sums, { app: 1, cached: { files: 1, bytes: 5 }, missing: 1, failed: 1, kinds: { photo: { files: 1, bytes: 5 } } });
 });
 
 test('what the game keeps counts once a page, and not when the page itself fetched it; the rest of a map is for later', () => {

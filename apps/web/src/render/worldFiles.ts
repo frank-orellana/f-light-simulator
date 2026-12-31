@@ -30,14 +30,14 @@ let unanswered = 0, lastAsked = 0;
 async function ask(url: string): Promise<Response> {
   if (unanswered >= NONE && Date.now() - lastAsked < AWAY_MS) throw new Error('No connection: ' + url);
   lastAsked = Date.now();
+  const start = performance.now();
   // 5xx: a proxy, or the desktop app, that reaches no server.
-  const res = await fetch(url).catch((err: unknown) => { unanswered++; throw err; });
+  const res = answered(url, await fetch(url).catch((err: unknown) => { unanswered++; throw err; }), start);
   if (res.status >= 500) {
     unanswered++;
     throw new Error(`${res.status} ${url}`);
   }
   unanswered = 0;
-  answered(url, res);
   return res;
 }
 
