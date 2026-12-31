@@ -555,22 +555,22 @@ const fragmentDefinitions = /* glsl */ `
 #else
 #define TREE_CUT(a, cut) if (a < cut) discard;
 #endif
-varying vec4 vTint;
+varying mediump vec4 vTint;
 #ifdef TREE_PLANES
-varying float vTreeShown;
+varying mediump float vTreeShown;
 #endif
 #if defined(TREE_COVER) && defined(TREE_SET)
-varying vec4 vTreeWood;
+varying mediump vec4 vTreeWood;
 #endif
 #ifdef TREE_IMPOSTOR
 varying vec2 vImpostorUV;
-varying vec3 vImpostorRight;
-varying vec3 vImpostorUp;
-varying vec3 vImpostorView;
+varying mediump vec3 vImpostorRight;
+varying mediump vec3 vImpostorUp;
+varying mediump vec3 vImpostorView;
 #ifdef TREE_BLEND
 varying vec2 vImpostorUV1;
 varying vec2 vImpostorUV2;
-varying vec3 vImpostorWeights;
+varying mediump vec3 vImpostorWeights;
 #endif
 uniform sampler2D impostorAlbedo;
 uniform sampler2D impostorNormal;
@@ -587,9 +587,14 @@ uniform sampler2D impostorNormal;
 // Sunlight through the leaves (after Habel et al. 2007, much simplified): bright looking
 // towards the sun, on the leaves facing away from it; occlusion (vertex colours) dims it
 // deep in the crown, where light would have come through many leaves.
+// Its numbers are mediump, colours and directions: phones do those faster, and the digits they lose show nothing. Where in a
+// picture stays highp, and what is worked out from a place or a uniform is until it is put in one of these.
 const fragmentLeaves = /* glsl */ `
 #ifdef TREE_LEAVES
   {
+    precision mediump float;
+    vec4 sun = treeSun;
+    vec3 sunColour = treeSunColour, sky = treeSky, ground = treeGround;
 #ifdef TREE_IMPOSTOR
 #ifdef TREE_BLEND
     // Each view weighed by its cover too, so the empty edge of one does not darken the others.
@@ -643,8 +648,8 @@ const fragmentLeaves = /* glsl */ `
     leaf *= vColor.rgb;
 #endif
 #endif
-    float facing = dot(n, -treeSun.xyz);
-    vec3 light = min(mix(treeGround, treeSky, n.y * 0.5 + 0.5) + max(facing, 0.0) * treeSunColour, 1.0);
+    float facing = dot(n, -sun.xyz);
+    vec3 light = min(mix(ground, sky, n.y * 0.5 + 0.5) + max(facing, 0.0) * sunColour, 1.0);
 #if defined(TREE_SET) && defined(TREE_COVER)
     vec3 woodLight = min(vTreeWood.rgb, 1.0);
 #ifdef TREE_MERGED
@@ -654,9 +659,9 @@ const fragmentLeaves = /* glsl */ `
     light = vec3(1.0);
 #endif
 #ifdef TREE_THROUGH
-    float into = max(dot(normalize(vPositionW - vEyePosition.xyz), -treeSun.xyz), 0.0);
+    float into = max(dot(normalize(vPositionW - vEyePosition.xyz), -sun.xyz), 0.0);
     into *= into;
-    light += treeSunColour * (treeSun.w * (0.3 + 0.7 * into * into) * (0.35 + 0.65 * (1.0 - max(facing, 0.0))));
+    light += sunColour * (sun.w * (0.3 + 0.7 * into * into) * (0.35 + 0.65 * (1.0 - max(facing, 0.0))));
 #endif
 #ifdef TREE_SOFT
 #ifdef FADE_SOFT
