@@ -75,6 +75,17 @@ function at0011(file: string): DatabaseSync {
   return db;
 }
 
+test('a database of 0011 with rows keeps them through the newer migrations', () => {
+  const db = at0011(':memory:');
+  assert.equal(migrate(db, migrations)[0], '0012_code_requests.sql');
+  const row = (sql: string) => ({ ...db.prepare(sql).get() });
+  assert.deepEqual(row('SELECT email FROM "user"'), { email: 'ann@example.com' });
+  assert.deepEqual(row('SELECT accountId, scope, accessToken FROM account'), { accountId: 'g1', scope: 'openid', accessToken: null });
+  assert.deepEqual(row('SELECT version FROM user_profiles'), { version: 3 });
+  assert.deepEqual(row('SELECT id, user_id FROM bug_reports'), { id: '1226-K7FQ2', user_id: null });
+  assert.deepEqual(row('SELECT count(*) AS n FROM events'), { n: 1 });
+});
+
 test('a copy of a database that is in use is whole, and a damaged one is told', () => {
   const dir = folder({ 'text.sqlite': 'x'.repeat(5000) }), file = join(dir, 'f-light.sqlite'), copy = join(dir, 'copy.sqlite');
   const tool = (...args: string[]) => spawnSync(process.execPath, [join(import.meta.dirname, '../node/database.ts'), ...args], { maxBuffer: 2 ** 26 });
