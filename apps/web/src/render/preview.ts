@@ -181,8 +181,8 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
   }
 
   function clear() {
+    if (onStage) for (const node of onStage.rootNodes) node.parent = null; // first: the container warns of parents that are not its own
     onStage?.removeAllFromScene();
-    if (onStage) for (const node of onStage.rootNodes) node.parent = null;
     onStage = undefined;
     for (const child of holder.getChildren()) child.dispose(false, true);
   }
