@@ -148,6 +148,13 @@ test('at the Hoover Dam a full-size airplane starts flying, a seaplane floats, a
   for (const kind of ['rcAirplane', 'rcHelicopter', 'drone'] as const) assert.deepEqual(ids(kind), ['damCarPark', 'powerhouseRoof'], kind);
 });
 
+test('at San Francisco the bridge and Alcatraz have room for what hovers, and an airplane may start facing the bridge', () => {
+  const bay: FieldMap = { ...MALL, id: 'ksfo', origin: { lat: 37.61880555, lon: -122.37541666, elevation: 4 } };
+  const ids = (kind: Parameters<typeof startPoints>[1]) => startPoints(bay, kind).map((p) => p.id);
+  for (const kind of ['helicopter', 'rcHelicopter', 'drone'] as const) for (const id of ['goldenGateBridge', 'alcatraz']) assert.ok(ids(kind).includes(id), `${kind} ${id}`);
+  assert.deepEqual(ids('airplane'), ['overGoldenGate']);
+});
+
 test('after a crash an airplane that started flying starts flying again', () => {
   const spawns: unknown[] = [], model = new (class extends Parked {
     override reset(at: Vec3, _heading?: number, spawn?: unknown) { super.reset(at); spawns?.push(spawn); }
