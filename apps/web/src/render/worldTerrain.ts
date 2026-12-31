@@ -280,6 +280,8 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   /** How often tiles were chosen, and which are to be shown: a list used again. */
   let chosen = 0;
   const toShow: Loaded[] = [];
+  /** Those to be fetched, and with what: tiles or their photos. */
+  const ask: [TileNode, (tile: TileNode) => void][] = [];
   let map: FieldMap | undefined, skip = 0, wait = 0, asked = 0, choice: TileChoice = WORLD_TILES, clock = 0, enabled = true, coversOrigin = false;
   const setCoversOrigin = (next: boolean) => {
     if (coversOrigin === next) return;
@@ -483,6 +485,16 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
 
   function insideLocal(r: ReturnType<typeof tileRect>) {
     return skip > 0 && r.x0 >= -skip && r.x1 <= skip && r.z0 >= -skip && r.z1 <= skip;
+  }
+
+  /** Fetches what is asked for, one at a time: each request is up to a millisecond of a headset's, and tens come at once. */
+  function* asking() {
+    for (let next = ask.shift(); next; next = ask.shift()) {
+      const [t, loads] = next;
+      if ((loads === load ? loaded : imagery).has(t.name)) continue;
+      loads(t);
+      yield;
+    }
   }
 
   function loadImagery(tile: TileKey) {
@@ -737,7 +749,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       }
       tiles = map && treeOf(map);
       photosOf = new WeakMap();
-      toShow.length = 0;
+      toShow.length = ask.length = 0;
       wait = 0;
     },
     setEnabled(on: boolean) {
@@ -766,7 +778,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       // Each wanted tile, or the nearest loaded parent standing in for it.
       chosen++;
       toShow.length = 0;
-      const ask: [TileNode, (tile: TileNode) => void][] = [];
+      ask.length = 0;
       for (const tile of wanted) {
         // Walk top-down from minZoom (z9) -> tile.z so unbaked regions stop at the coarse parent
         // instead of firing dozens of 404s for z10..z13 children. Where one level's file has come, all
@@ -812,7 +824,10 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
         }
       }
       // The coarser first: they stand in for the rest. Several wanted tiles share a parent: once each.
-      for (const [t, loads] of ask.sort((a, b) => a[0].z - b[0].z)) if (!(loads === load ? loaded : imagery).has(t.name)) loads(t);
+      if (ask.length) {
+        ask.sort((a, b) => a[0].z - b[0].z);
+        builds.addGround(ask, asking);
+      }
       // A parent standing in hides its children, so the two never overlap.
       for (const entry of toShow) {
         const { chain } = entry.tile;
