@@ -5,7 +5,7 @@ import { emptyCover } from '@f-light/core/cityModels';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import type { CityPart } from '../src/place/cityTiles.ts';
 import { landmark } from '../src/place/washingtonLandmarks.ts';
-import { box, stack } from '../src/place/rings.ts';
+import { box, stack } from './rings.ts';
 import { facesOf, type Solid } from '../src/place/solid.ts';
 
 /** More than nothing where the faces look out. */

@@ -1,6 +1,5 @@
-// The shapes that buildings made by hand are put together from (loganTower.ts, lincolnMemorial.ts):
-// outlines one above the other, joined into a solid.
-import type { Solid } from './solid.ts';
+// Shapes to test buildings with: outlines one above the other, joined into a solid.
+import type { Solid } from '../src/place/solid.ts';
 
 /** Its corners, m: how far north and how far east, going round anticlockwise as seen from above. */
 export type Ring = [number, number][];
@@ -19,6 +18,5 @@ export function stack(levels: readonly Level[], { floor = true } = {}): Solid {
   return { points, triangles };
 }
 
-export const circle = (r: number, n: number, north = 0, east = 0): Ring => Array.from({ length: n }, (_, i) => [north + r * Math.sin(i / n * 2 * Math.PI), east + r * Math.cos(i / n * 2 * Math.PI)]);
 /** Half its sides, round a middle. */
 export const box = (n: number, e: number, north = 0, east = 0): Ring => [[north - n, east - e], [north - n, east + e], [north + n, east + e], [north + n, east - e]];

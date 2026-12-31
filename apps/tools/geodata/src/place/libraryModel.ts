@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import type { CityPart } from './cityTiles.ts';
 import { withoutHidden } from './hidden.ts';
-import { type GeoPoint, type Model, modelMeshes, parseModel } from './simCore.ts';
+import { type Facade, type GeoPoint, type Model, modelMeshes, parseModel } from './simCore.ts';
 import type { Solid } from './solid.ts';
 
 type Colour = [number, number, number];
@@ -22,6 +22,8 @@ export interface Standing {
   /** Walls and roofs of another colour than the model's, by material. */
   walls?: Readonly<Record<string, Colour>>;
   roofs?: Readonly<Record<string, Colour>>;
+  /** Walls with windows, or that mirror the sky, by material; else plain. */
+  facades?: Readonly<Record<string, Facade>>;
   /** Where the open map has buildings that are none, as the stairs up to it: corners round it, m, in the model's axes. */
   clears?: readonly (readonly [x: number, z: number])[];
 }
@@ -35,7 +37,7 @@ const TOUCH = 0.02;
 const NONE: Solid = { points: [], triangles: [] };
 
 /** The model's parts: one for each material that it has near by or far away, or more where its blocks go into each other. */
-export function modelParts(model: Model, { place, at: [east, north] = [0, 0], heading = 0, lot, foot = 5, walls = {}, roofs = {}, clears }: Standing): CityPart[] {
+export function modelParts(model: Model, { place, at: [east, north] = [0, 0], heading = 0, lot, foot = 5, walls = {}, roofs = {}, facades = {}, clears }: Standing): CityPart[] {
   const sin = Math.sin(heading), cos = Math.cos(heading);
   const turned = (x: number, z: number): [number, number] => [x * cos + z * sin + east, z * cos - x * sin + north];
   const placed = ({ points, triangles }: Solid): Solid => ({ points: points.map(([x, y, z]) => { const [e, n] = turned(x, z); return [e, y, n]; }), triangles });
@@ -45,7 +47,7 @@ export function modelParts(model: Model, { place, at: [east, north] = [0, 0], he
     return (own.length || !far.has(material) ? own : [NONE]).map((solid, i) => ({ material, solid, far: i ? NONE : far.get(material) ?? NONE }));
   });
   return parts.map(({ material, solid, far }, i) => {
-    const own = colourOf(model.materials[material].colour), look = { facade: 'plain' as const, wall: walls[material] ?? own, roof: roofs[material] ?? own };
+    const own = colourOf(model.materials[material].colour), look = { facade: facades[material] ?? 'plain', wall: walls[material] ?? own, roof: roofs[material] ?? own };
     return {
       solid: placed(solid), far: placed(far), centre: place, lot: lot + i, whole: true, foot,
       look: () => look, ...(i ? {} : { clears: clears?.map(([x, z]) => turned(x, z)) }),
