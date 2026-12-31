@@ -81,6 +81,12 @@ test('steps come out of our ground where that takes them for a slope', () => {
   assert.equal(Math.max(...tops(11.5)), 1.5);
 });
 
+test('a stair of tall boxes that stand in each other keeps its risers', () => {
+  const stair = Array.from({ length: 6 }, (_, i) => box([-14, 0, 10 + 0.5 * i], [14, 3 - 0.2 * i, 11 + 0.5 * i], STONE, GRASS)).flat(), risers = new Set<string>();
+  for (const { solid: { points, triangles } } of partsOf(stair)) for (const t of triangles) { const zs = t.map((i) => points[i][2]); if (Math.max(...zs) - Math.min(...zs) < 0.01) risers.add(zs[0].toFixed(1)); }
+  assert.ok(risers.size >= 6);
+});
+
 test('lines on a wall or a roof are left out, a pole on the ground is not', () => {
   const house = box([-10, 0, -10], [10, 12, 10], STONE, ROOF), count = (faces: OutsideFace[]) => partsOf(faces).reduce((n, p) => n + p.solid.triangles.length, 0);
   assert.equal(count([...house, ...box([-9, 11.98, 0], [9, 12.03, 0.1], GRASS, GRASS)]), count(house));
