@@ -1,0 +1,213 @@
+// What is painted on the ground (streets, taxiways, aprons), laid on the ground's own triangles as they are drawn and cut
+// along their edges. Between its corners a large flat triangle sinks into the ground or floats over it, and the height
+// looked up at a place (core heightAt) is not quite the drawn one: either way the ground shows through what lies a few
+// centimetres above it. No Babylon here: tested by itself (test/onGround.test.ts, test/streetRibbons.test.ts).
+
+/** A part of the ground's mesh, placed at (x, z), and the rectangle it lies in. count: only so many of its indices, the first. */
+export interface GroundPart {
+  x: number; z: number; positions: ArrayLike<number>; normals: ArrayLike<number>; indices: ArrayLike<number>; count?: number;
+  x0: number; z0: number; x1: number; z1: number;
+}
+
+/** What to draw; positions from the place it was laid round, the height as it is. */
+export interface OnGround { positions: Float32Array; normals: Float32Array; indices: Uint32Array }
+
+/** Of each triangle: x, y, z and the normal of its three corners, its area from above twice over, and the box it lies in. */
+const CORNER = 6, AREA = 3 * CORNER, BOX = AREA + 1, TRIANGLE = BOX + 4;
+/** The most cells a side that the triangles are sorted into. */
+const CELLS = 64;
+
+/** a, or one at least twice as long with the same in it where a has no room for needed. */
+function roomFor<T extends Float64Array | Float32Array | Uint32Array>(a: T, needed: number): T {
+  if (needed <= a.length) return a;
+  const more = new (a.constructor as new (length: number) => T)(Math.max(needed, 2 * a.length));
+  more.set(a);
+  return more;
+}
+
+/** The ground's triangles in a rectangle, counter-clockwise from above (x right, z up). begin, add each part, sort: its lists are used again by the next. */
+export class GroundTriangles {
+  /** TRIANGLE numbers each, one after the other. */
+  at = new Float64Array(512 * TRIANGLE);
+  count = 0;
+  private x0 = 0;
+  private z0 = 0;
+  private x1 = 0;
+  private z1 = 0;
+  /** Cells a side, and the triangles that reach into each: those from starts[cell] to starts[cell + 1] of `inCells`. */
+  private side = 1;
+  private readonly starts = new Uint32Array(CELLS * CELLS + 1);
+  private inCells = new Uint32Array(1024);
+  /** The last search that came past each triangle, which may be in many cells. */
+  private seen = new Uint32Array(512);
+  private search = 0;
+  private near = new Uint32Array(256);
+
+  begin(x0: number, z0: number, x1: number, z1: number) {
+    this.x0 = x0;
+    this.z0 = z0;
+    this.x1 = x1;
+    this.z1 = z1;
+    this.count = 0;
+  }
+
+  /** Whether the part reaches in: another took no time. */
+  add(part: GroundPart): boolean {
+    if (part.x0 >= this.x1 || part.x1 <= this.x0 || part.z0 >= this.z1 || part.z1 <= this.z0) return false;
+    const { x, z, positions: p, normals: n, indices } = part, count = part.count ?? indices.length;
+    const left = this.x0 - x, right = this.x1 - x, low = this.z0 - z, high = this.z1 - z;
+    for (let t = 0; t < count; t += 3) {
+      const a = 3 * indices[t];
+      let b = 3 * indices[t + 1], c = 3 * indices[t + 2];
+      const ax = p[a], az = p[a + 2], bx = p[b], bz = p[b + 2], cx = p[c], cz = p[c + 2];
+      if ((ax <= left && bx <= left && cx <= left) || (ax >= right && bx >= right && cx >= right)
+        || (az <= low && bz <= low && cz <= low) || (az >= high && bz >= high && cz >= high)) continue;
+      // Not its skirts, which stand upright.
+      if (Math.abs((bx - ax) * (cz - az) - (bz - az) * (cx - ax)) < 1e-3) continue;
+      const g = this.count++ * TRIANGLE, at = this.at = roomFor(this.at, g + TRIANGLE);
+      const area = (x + bx - (x + ax)) * (z + cz - (z + az)) - (z + bz - (z + az)) * (x + cx - (x + ax));
+      if (area < 0) [b, c] = [c, b];
+      for (let corner = 0, k = a, o = g; corner < 3; corner++, k = corner === 1 ? b : c, o += CORNER) {
+        at[o] = x + p[k];
+        at[o + 1] = p[k + 1];
+        at[o + 2] = z + p[k + 2];
+        at[o + 3] = n[k];
+        at[o + 4] = n[k + 1];
+        at[o + 5] = n[k + 2];
+      }
+      at[g + AREA] = Math.abs(area);
+      at[g + BOX] = x + Math.min(ax, bx, cx);
+      at[g + BOX + 1] = x + Math.max(ax, bx, cx);
+      at[g + BOX + 2] = z + Math.min(az, bz, cz);
+      at[g + BOX + 3] = z + Math.max(az, bz, cz);
+    }
+    return true;
+  }
+
+  private column(x: number) { return Math.min(this.side - 1, Math.max(0, Math.floor((x - this.x0) / (this.x1 - this.x0) * this.side))); }
+  private row(z: number) { return Math.min(this.side - 1, Math.max(0, Math.floor((z - this.z0) / (this.z1 - this.z0) * this.side))); }
+
+  /** Into cells, some two triangles in each, once all are added. */
+  sort() {
+    const { at, count, starts } = this, side = this.side = Math.min(CELLS, Math.max(1, Math.round(Math.sqrt(count / 2))));
+    starts.fill(0);
+    // How many are in each cell, then where the cell's end is; filled from there back.
+    for (let g = BOX; g < count * TRIANGLE; g += TRIANGLE) {
+      const i1 = this.column(at[g + 1]), j1 = this.row(at[g + 3]);
+      for (let j = this.row(at[g + 2]); j <= j1; j++) for (let i = this.column(at[g]); i <= i1; i++) starts[j * side + i]++;
+    }
+    for (let cell = 1; cell <= side * side; cell++) starts[cell] += starts[cell - 1];
+    const inCells = this.inCells = roomFor(this.inCells, starts[side * side]);
+    for (let k = count - 1; k >= 0; k--) {
+      const g = k * TRIANGLE + BOX, i1 = this.column(at[g + 1]), j1 = this.row(at[g + 3]);
+      for (let j = this.row(at[g + 2]); j <= j1; j++) for (let i = this.column(at[g]); i <= i1; i++) inCells[--starts[j * side + i]] = k;
+    }
+    this.seen = roomFor(this.seen, count);
+    this.near = roomFor(this.near, count);
+  }
+
+  /** How many triangles reach into the box: where each starts in `at` is in the list, good until the next search. */
+  within(x0: number, z0: number, x1: number, z1: number): { list: Uint32Array; found: number } {
+    const { at, side, starts, inCells, seen, near } = this, search = ++this.search;
+    const i1 = this.column(x1), j1 = this.row(z1), i0 = this.column(x0);
+    let found = 0;
+    for (let j = this.row(z0); j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const cell = j * side + i;
+      for (let k = starts[cell]; k < starts[cell + 1]; k++) {
+        const triangle = inCells[k];
+        if (seen[triangle] === search) continue;
+        seen[triangle] = search;
+        const g = triangle * TRIANGLE;
+        if (at[g + BOX + 1] <= x0 || at[g + BOX] >= x1 || at[g + BOX + 3] <= z0 || at[g + BOX + 2] >= z1) continue;
+        near[found++] = g;
+      }
+    }
+    return { list: near, found };
+  }
+}
+
+/** A triangle cut by the three sides of another has six corners at most, x and z each: before a cut, and after it. */
+let shape = new Float64Array(16), cut = new Float64Array(16);
+
+/** Cuts the first n corners of shape down to what is on the left of the line from a to b; how many are left, none where fewer than three. */
+function keepLeftOf(n: number, ax: number, az: number, bx: number, bz: number): number {
+  const dx = bx - ax, dz = bz - az;
+  let kept = 0, px = shape[2 * n - 2], pz = shape[2 * n - 1], sp = dx * (pz - az) - dz * (px - ax);
+  for (let i = 0; i < 2 * n; i += 2) {
+    const qx = shape[i], qz = shape[i + 1], sq = dx * (qz - az) - dz * (qx - ax);
+    if ((sp < 0) !== (sq < 0)) {
+      const t = sp / (sp - sq);
+      cut[kept++] = px + (qx - px) * t;
+      cut[kept++] = pz + (qz - pz) * t;
+    }
+    if (sq >= 0) { cut[kept++] = qx; cut[kept++] = qz; }
+    px = qx;
+    pz = qz;
+    sp = sq;
+  }
+  [shape, cut] = [cut, shape];
+  return kept < 6 ? 0 : kept / 2;
+}
+
+/** Triangles laid on the ground: begin, then each, then take. Its lists are used again by the next. */
+export class Laid {
+  private positions = new Float32Array(3 * 4096);
+  private normals = new Float32Array(3 * 4096);
+  private indices = new Uint32Array(3 * 4096);
+  private corners = 0;
+  private used = 0;
+  private x0 = 0;
+  private z0 = 0;
+  private lift = 0;
+
+  /** Positions from (x0, z0), lifted lift metres above the ground. */
+  begin(x0: number, z0: number, lift: number) {
+    this.x0 = x0;
+    this.z0 = z0;
+    this.lift = lift;
+    this.corners = this.used = 0;
+  }
+
+  /** Lays p, q, r on the ground, either way round. */
+  triangle(ground: GroundTriangles, px: number, pz: number, qx: number, qz: number, rx: number, rz: number) {
+    const { x0, z0, lift } = this, { at } = ground, { list, found } = ground.within(Math.min(px, qx, rx), Math.min(pz, qz, rz), Math.max(px, qx, rx), Math.max(pz, qz, rz));
+    // A sharp bend folds some over.
+    const up = (qx - px) * (rz - pz) - (qz - pz) * (rx - px) > 0;
+    for (let f = 0; f < found; f++) {
+      const g = list[f], b = g + CORNER, c = b + CORNER, area = at[g + AREA];
+      const ax = at[g], az = at[g + 2], bx = at[b], bz = at[b + 2], cx = at[c], cz = at[c + 2];
+      shape[0] = px; shape[1] = pz;
+      shape[2] = qx; shape[3] = qz;
+      shape[4] = rx; shape[5] = rz;
+      let n = keepLeftOf(3, ax, az, bx, bz);
+      if (n) n = keepLeftOf(n, bx, bz, cx, cz);
+      if (n) n = keepLeftOf(n, cx, cz, ax, az);
+      if (!n) continue;
+      const { corners } = this;
+      const positions = this.positions = roomFor(this.positions, 3 * (corners + n));
+      const normals = this.normals = roomFor(this.normals, 3 * (corners + n));
+      const indices = this.indices = roomFor(this.indices, this.used + 3 * (n - 2));
+      for (let i = 0, o = 3 * corners; i < n; i++, o += 3) {
+        const x = shape[2 * i], z = shape[2 * i + 1];
+        const wb = ((x - ax) * (cz - az) - (z - az) * (cx - ax)) / area, wc = ((bx - ax) * (z - az) - (bz - az) * (x - ax)) / area, wa = 1 - wb - wc;
+        positions[o] = x - x0;
+        positions[o + 1] = at[g + 1] * wa + at[b + 1] * wb + at[c + 1] * wc + lift;
+        positions[o + 2] = z - z0;
+        for (let k = 0; k < 3; k++) normals[o + k] = at[g + 3 + k] * wa + at[b + 3 + k] * wb + at[c + 3 + k] * wc;
+      }
+      // Counter-clockwise from above (x right, z up), Babylon's front.
+      for (let i = 2; i < n; i++) {
+        indices[this.used++] = corners;
+        indices[this.used++] = corners + (up ? i - 1 : i);
+        indices[this.used++] = corners + (up ? i : i - 1);
+      }
+      this.corners += n;
+    }
+  }
+
+  /** All of them, in lists of their own. */
+  take(): OnGround {
+    const { corners, used } = this;
+    return { positions: this.positions.slice(0, 3 * corners), normals: this.normals.slice(0, 3 * corners), indices: this.indices.slice(0, used) };
+  }
+}

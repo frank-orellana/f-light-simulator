@@ -17,7 +17,6 @@ import type { FieldMap } from '@f-light/core/map';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { STREET_FILE_VERSION, type Street, type StreetKind } from '@f-light/core/streetFile';
 import { decodeStreetTile, streetBox, WORLD_STREET_ZOOM } from '@f-light/core/worldStreets';
-import type { TerrainBlock } from '@f-light/core/terrainMesh';
 import { tileName, type TileKey } from '@f-light/core/worldTiles';
 import { worldTreeTilesAround } from '@f-light/core/worldTrees';
 import { reportAsyncError } from '../platform/errors';
@@ -25,6 +24,7 @@ import { detailGround } from './groundDetail';
 import { noShine } from './noShine';
 import { receiveShade } from './sceneryShade';
 import { groundUnder, layRibbons, OUT, streetTiles, type Stretch } from './streetRibbons';
+import type { TerrainPart } from './terrain';
 import { fetchTileFile, onPaving, pavingOf } from './worldFiles';
 
 /** Side of a tile, m: at 125 the draws alone cost the kPad 1 ms a frame more. */
@@ -78,14 +78,10 @@ class StreetFade extends MaterialPluginBase {
 interface Square { i: number; j: number; x: number; z: number; top: number; stretches: Stretch[]; mesh?: Mesh | null }
 
 /** The streets on these blocks of a map's ground; undefined: it has none. changed: a mesh came, went, showed or hid. */
-export function createStreets(scene: Scene, map: FieldMap, terrain: readonly { mesh: Mesh; block: TerrainBlock }[], scenery: SceneryDetail, changed: () => void) {
+export function createStreets(scene: Scene, map: FieldMap, parts: readonly TerrainPart[], scenery: SceneryDetail, changed: () => void) {
   const { reach, main } = DETAIL[scenery], { origin } = map;
-  if (!terrain.length || !(map.streets?.length || origin)) return undefined;
+  if (!parts.length || !(map.streets?.length || origin)) return undefined;
   const paving = pavingOf(map), have = streetBox(map.streets ?? []);
-  const parts = terrain.map(({ mesh, block }) => {
-    const { minimumWorld: low, maximumWorld: high } = mesh.getBoundingInfo().boundingBox;
-    return { ...block, x0: low.x, z0: low.z, x1: high.x, z1: high.z, top: high.y };
-  });
 
   const material = new StandardMaterial('streets', scene);
   material.diffuseColor = new Color3(0.2, 0.2, 0.205);

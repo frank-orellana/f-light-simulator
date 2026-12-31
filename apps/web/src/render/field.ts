@@ -45,6 +45,7 @@ import { buildRunwayOverlay } from './runwayOverlay';
 import { createTreeBatches } from './treeBatch';
 import { createBatch, isBatched, isDrawnLate } from './batch';
 import type { BuildQueue } from './buildQueue';
+import type { GroundPart } from './onGround';
 import { createStreets } from './streets';
 import type { WorldWater } from './worldWater';
 
@@ -338,6 +339,8 @@ export interface Field {
   readonly version: number;
   /** Whether mesh is a tile of trees, houses or streets with no part within reach (level metres) of (x, z). */
   tileBeyond(mesh: AbstractMesh, x: number, z: number, reach: number): boolean;
+  /** The map's own ground, to lay things on (onGround.ts). */
+  readonly ground: readonly GroundPart[];
   /** Whether a mesh is the nearest trees' models, which a camera of pictures only leaves out (nearestTrees.ts). */
   isTreeModel(mesh: AbstractMesh): boolean;
   /**
@@ -451,7 +454,7 @@ export function buildField(
     return g;
   })();
   let fallbackGround: Mesh | undefined;
-  const blocks = map.terrain ? terrainMeshes(scene, map.terrain, groundPaint, builds) : [], terrain = blocks.map(({ mesh }) => mesh);
+  const blocks = map.terrain ? terrainMeshes(scene, map.terrain, groundPaint, builds) : [], terrain = blocks.map(({ mesh }) => mesh), parts = blocks.map(({ part }) => part);
   if (map.terrain) meshes.push(...terrain);
   else {
     // Ground: flat inside the field, hills beyond (heightAt), lit by recomputed normals.
@@ -491,7 +494,7 @@ export function buildField(
   // sees that alone): only the meshes on layers of their own.
   const special = { data: [] as AbstractMesh[], length: 0 };
   let stale = true;
-  const streets = createStreets(scene, map, blocks, scenery, () => { stale = true; });
+  const streets = createStreets(scene, map, parts, scenery, () => { stale = true; });
   const added = scene.onNewMeshAddedObservable.add(() => { stale = true; });
   const removedMesh = scene.onMeshRemovedObservable.add(() => { stale = true; });
   scene.getActiveMeshCandidates = () => {
@@ -643,6 +646,7 @@ export function buildField(
     },
     trees,
     get version() { return version; },
+    ground: parts,
     tileBeyond: (mesh, x, z, reach) => (isTree.has(mesh) || isHouse.has(mesh) || !!streets?.meshes.has(mesh as Mesh)) && levelDistance(mesh, x, z) > reach,
     isTreeModel: (mesh) => !!nearest?.meshes.has(mesh),
     get modelTrees() { return !!nearest; },

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Street } from '@f-light/core/streetFile';
-import { groundUnder, layRibbons, streetTiles, type GroundPart, type Ribbons, type Stretch } from '../src/render/streetRibbons.ts';
+import { groundUnder, layRibbons, streetTiles, type Stretch } from '../src/render/streetRibbons.ts';
+import type { GroundPart, OnGround } from '../src/render/onGround.ts';
 
 const street = (points: [number, number][], more: Partial<Street> = {}): Street => ({ kind: 'minor', width_m: 8, points, ...more });
 const nowhere = () => false;
@@ -20,7 +21,7 @@ function ground(height: (x: number, z: number) => number, cell: number): GroundP
 const lay = (tiles: Map<string, Stretch[]>, part: GroundPart, lift = 0) =>
   [...tiles].map(([key, list]) => layRibbons(list, 0, 0, groundUnder([part], ...key.split(',').map(Number) as [number, number], 125), lift));
 /** The area of its triangles from above, m2: negative for one that faces down. */
-function areas({ positions: p, indices }: Ribbons) {
+function areas({ positions: p, indices }: OnGround) {
   return Array.from({ length: indices.length / 3 }, (_, t) => {
     const [a, b, c] = [0, 1, 2].map((k) => 3 * indices[3 * t + k]);
     return ((p[b] - p[a]) * (p[c + 2] - p[a + 2]) - (p[b + 2] - p[a + 2]) * (p[c] - p[a])) / 2;
