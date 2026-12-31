@@ -254,7 +254,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   material.diffuseColor = Color3.White(); // the vertices' colours
   material.specularColor = Color3.Black();
   noShine(material);
-  const water = createWorldWater(scene);
+  const water = createWorldWater(scene, builds);
   water.shade(material);
   detailWorld(material);
   setBack(material, WORLD_SLOPE, WORLD_BACK); // farthest ground tier: behind local terrain (+36), aprons (+30), taxiways, runways, and buildings (0)
