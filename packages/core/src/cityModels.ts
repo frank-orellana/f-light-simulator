@@ -22,7 +22,7 @@ import { tileBounds } from './worldTiles.ts';
 export const FACADES = ['plain', 'boards', 'brick', 'office', 'glass', 'hall', 'decks', 'strips'] as const;
 export type Facade = (typeof FACADES)[number];
 
-export type CityId = 'boston' | 'washington' | 'zurich' | 'sanfrancisco';
+export type CityId = 'boston' | 'washington' | 'zurich' | 'sanfrancisco' | 'hooverdam';
 /** Where there are cities' models: tiles are asked for only there. */
 export const CITIES: readonly {
   id: CityId; south: number; north: number; west: number; east: number;
@@ -34,6 +34,8 @@ export const CITIES: readonly {
   { id: 'zurich', south: 47.33, north: 47.5, west: 8.45, east: 8.62, centre: { lat: 47.373, lon: 8.542, radius: 2500 } },
   // Its airport too, what lies between, and the Bay Bridge to Oakland's shore.
   { id: 'sanfrancisco', south: 37.596, north: 37.834, west: -122.516, east: -122.327, centre: { lat: 37.791, lon: -122.406, radius: 2500 } },
+  // No city: the dam, made by hand, in one tile.
+  { id: 'hooverdam', south: 36.01, north: 36.022, west: -114.746, east: -114.731, centre: { lat: 36.0153, lon: -114.7384, radius: 2500 } },
 ];
 /**
  * The middles of the cities within reach (m) of a map's origin, in its frame. A city further out than the
