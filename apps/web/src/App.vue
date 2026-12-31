@@ -1255,7 +1255,7 @@ function startRendering(): Renderer | undefined {
     return undefined;
   }
   if (look) renderer.setAircraft(look);
-  renderer.setSolid(solidAt);
+  renderer.setSolid(solidAt, (x, z, below) => session.sim.world.heightAt(x, z, below));
   renderer.setWind((point) => session.sim.world.air(point, session.sim.time).wind);
   if (mapLoaded) renderer.setMap(session.map);
   if (previewSlug.value) {

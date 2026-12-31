@@ -10,7 +10,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { FovView, VideoQuality } from '@f-light/core/settings';
-import { createCameraRig, type CameraRig, type SolidAt } from './cameras';
+import { createCameraRig, type CameraRig, type FloorAt, type SolidAt } from './cameras';
 import { picturesOnly } from './nearestTrees';
 import { createRadioModel, radioScreenPlace } from './radioModel';
 import { RADIO_EYE, RADIO_LEAN, RADIO_SHAPE, type RadioAt } from './radioView';
@@ -67,9 +67,9 @@ export interface RadioScreen {
  */
 export function createRadioScreen(
   scene: Scene, plane: TransformNode, look: () => AirplaneLook | undefined, main: CameraRig,
-  skip: (mesh: AbstractMesh, eye: Vector3) => boolean, groundAt: (x: number, z: number) => number, solidAt: SolidAt,
+  skip: (mesh: AbstractMesh, eye: Vector3) => boolean, floorAt: FloorAt, solidAt: SolidAt,
 ): RadioScreen {
-  const rig = createCameraRig(scene, plane, look, 'radio', groundAt, solidAt);
+  const rig = createCameraRig(scene, plane, look, 'radio', floorAt, solidAt);
 
   // The onboard view, drawn into a texture.
   const video = new RenderTargetTexture('radioVideo', videoSize(0, 'low'), scene);

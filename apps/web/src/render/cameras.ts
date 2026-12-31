@@ -127,13 +127,17 @@ const FPV_NEAR = 0.05, FPV_NEAR_SHARE = 0.4, FPV_NEAR_STEP = 0.7;
 const RESTED_KEPT = 0.5, RESTED_STILL = 0.001;
 /** Whether a place, world axes, is inside something solid: a wall, a gate, a tree. */
 export type SolidAt = (x: number, y: number, z: number) => boolean;
+/** The height of what one stands on there: the ground, a roof, a deck, a tunnel's road; the highest that is not above `below`. */
+export type FloorAt = (x: number, z: number, below?: number) => number;
+/** How fast the chase camera goes back to its own distance after something was in its way, 1/s. */
+const CHASE_BACK = 3;
 /** The most a buffet turns the view on board, rad (about 0.6°). */
 const SHAKE = 0.01;
 
-/** A camera following plane; look() is the aircraft shown, if any; groundAt: the ground's height, or the water's, which the chase stays above; solidAt: for a drone's FPV camera. */
+/** A camera following plane; look() is the aircraft shown, if any; floorAt: what the chase stays above; solidAt: what it stays out of under a roof, and how near a drone's FPV camera draws. */
 export function createCameraRig(
   scene: Scene, plane: TransformNode, look: () => AirplaneLook | undefined, name = 'camera',
-  groundAt: (x: number, z: number) => number = () => 0, solidAt: SolidAt = () => false,
+  floorAt: FloorAt = () => 0, solidAt: SolidAt = () => false,
 ): CameraRig {
   const camera = new UniversalCamera(name, PILOT.clone(), scene);
   camera.minZ = 0.05;
@@ -184,6 +188,49 @@ export function createCameraRig(
   /** Where a spot gliding after the aircraft would be, from it; and the aircraft a frame ago. */
   const trail = new Vector3(), trailed = new Vector3(), planeWas = new Vector3();
   const heading = new Vector3(0, 0, 1);
+  /** How much of its distance the camera has: less where a tunnel's wall or a bridge's deck is in the way. */
+  let room = 1;
+  /** How far a roof holds it down, m. */
+  let lowered = 0;
+  /**
+   * The camera's height at this share of its way from the aircraft, over the ground by `clear`; undefined: something is there.
+   * Where there is a roof over it (a tunnel, a deck, an overhang) it stays under that, as the aircraft does. covered: so is the aircraft.
+   */
+  function heightThere(share: number, clear: number, covered: boolean): number | undefined {
+    const { x: px, y: py, z: pz } = plane.position, x = px + (chaseAt.x - px) * share, z = pz + (chaseAt.z - pz) * share, y = py + (chaseAt.y - py) * share;
+    const top = floorAt(x, z);
+    if (!covered && y >= top + clear) return y;
+    const floor = floorAt(x, z, py);
+    if (floor >= top) return covered && top > py ? undefined : Math.max(y, top + clear);
+    // Up from the aircraft's height, or the floor's, as far as nothing is in the way.
+    const low = Math.max(Math.min(y, py), floor + clear), high = Math.max(y, low);
+    if (solidAt(x, low, z)) return covered ? undefined : y;
+    let free = low, step = Math.max(clear, (high - low) / 12);
+    while (free < high && !solidAt(x, Math.min(high, free + step) + clear, z)) free = Math.min(high, free + step);
+    if (free < high) for (let i = 0; i < 10; i++) if (!solidAt(x, free + (step /= 2) + clear, z)) free += step;
+    return Math.min(free, high);
+  }
+  /** Puts the camera where there is room for it: nearer the aircraft where there is not. */
+  function keepClear(clear: number, dt: number) {
+    const covered = floorAt(plane.position.x, plane.position.z) > plane.position.y + clear;
+    room = Math.min(1, room + (1 - room) * (1 - Math.exp(-CHASE_BACK * dt)) + 1e-4);
+    let y = heightThere(room, clear, covered);
+    if (y === undefined) {
+      let open = 0, shut = room;
+      for (let i = 0; i < 12; i++) {
+        const half = (open + shut) / 2, there = heightThere(half, clear, covered);
+        if (there === undefined) shut = half;
+        else { open = half; y = there; }
+      }
+      room = Math.max(open, 0.05);
+    }
+    const { x: px, y: py, z: pz } = plane.position, x = px + (chaseAt.x - px) * room, z = pz + (chaseAt.z - pz) * room, wanted = py + (chaseAt.y - py) * room;
+    y ??= py + clear;
+    // From under a roof it rises slowly, not at once.
+    lowered = Math.max(wanted - y, lowered * Math.exp(-CHASE_BACK * dt));
+    if (lowered > 0.001) y = Math.max(wanted - lowered, Math.min(y, floorAt(x, z, py) + clear));
+    chaseAt.set(x, y, z);
+  }
   const flat = new Vector3(), side = new Vector3(), goal = new Vector3(), chaseTarget = new Vector3();
   let chasing = false;
   function chase(dt: number, look: AirplaneLook, crashed: boolean, turn: Look) {
@@ -211,6 +258,8 @@ export function createCameraRig(
     planeWas.copyFrom(plane.position);
     if (!chasing || trail.length() > 30) {
       chaseOffset.copyFrom(goal);
+      room = 1;
+      lowered = 0;
       trail.setAll(0);
     } else {
       const ease = 1 - Math.exp(-5 * dt);
@@ -226,7 +275,7 @@ export function createCameraRig(
       const most = CHASE_TRAIL * distance;
       chaseAt.addInPlace(trail.scaleToRef(most / (most + trail.length()), trailed));
     }
-    chaseAt.y = Math.max(chaseAt.y, groundAt(chaseAt.x, chaseAt.z) + Math.min(0.3, look.chase.height * scale));
+    keepClear(Math.min(0.3, look.chase.height * scale), dt);
     camera.minZ = Math.min(FARTHEST_NEAR, distance / 5); // a whoop is a few centimetres away
     chasing = true;
     lookAt(chaseAt, side.scaleToRef(look.length * scale * up, chaseTarget).addInPlace(plane.position));
@@ -302,7 +351,7 @@ export function createCameraRig(
         camera.minZ = headset ? OWN_NEAR : restingNear(dt);
       } else if (cockpit?.fpv) {
         const { x, y, z } = camera.position;
-        const near = Math.min(FPV_NEAR, FPV_NEAR_SHARE * (y - groundAt(x, z)));
+        const near = Math.min(FPV_NEAR, FPV_NEAR_SHARE * (y - floorAt(x, z, y)));
         camera.minZ = near <= OWN_NEAR || touches(near) ? OWN_NEAR : near;
       }
     }

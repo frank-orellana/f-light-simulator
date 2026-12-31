@@ -32,7 +32,7 @@ import type { AircraftState } from '@f-light/core/flightModel';
 import { buffetOf } from '@f-light/core/sound';
 import type { PartCallout, TrainingMarker } from '@f-light/core/training';
 import type { FovView, GraphicsSettings, RenderScale, SceneryDetail, Season } from '@f-light/core/settings';
-import { COCKPIT_LAYER, EXTERIOR_LAYER, PILOT, createCameraRig, fieldOfView, groundFieldOfView, type SolidAt } from './cameras';
+import { COCKPIT_LAYER, EXTERIOR_LAYER, PILOT, createCameraRig, fieldOfView, groundFieldOfView, type FloorAt, type SolidAt } from './cameras';
 import type { View } from './views';
 import { createBoundary } from './boundary';
 import { buildField, inFront, type Field } from './field';
@@ -156,8 +156,8 @@ export interface Renderer {
   setGhost(pose: { position: Vec3; orientation: Quat } | null): void;
   /** Moves the RC pilot's eyes in Ground view (e.g. for a lesson anchor). */
   setPilot(at: Vec3): void;
-  /** What is solid in the world flown in, for how near a drone's FPV camera draws (cameras.ts); nothing without it. */
-  setSolid(at: SolidAt): void;
+  /** What is solid in the world flown in, and what one stands on, for the cameras (cameras.ts); the bare ground without it. */
+  setSolid(at: SolidAt, floor: FloorAt): void;
   /** The wind of the world flown in, at a point, for the windsock; still air without it. */
   setWind(at: (point: Vec3) => Vec3): void;
   /** Dev preview: enables free orbit/pan/zoom ArcRotateCamera over the map. */
@@ -580,10 +580,10 @@ export function startRenderer(
     return node;
   }
 
-  let solidAt: SolidAt = () => false;
+  let solidAt: SolidAt = () => false, floorAt: FloorAt = (x, z) => raceGround(x, z);
   let windAt: ((point: Vec3) => Vec3) | undefined;
   const sockWind = () => airfieldAids?.windsockAt && windAt?.(airfieldAids.windsockAt);
-  const main = createCameraRig(scene, plane, () => current, 'camera', (x, z) => raceGround(x, z), (x, y, z) => solidAt(x, y, z));
+  const main = createCameraRig(scene, plane, () => current, 'camera', (x, z, below) => floorAt(x, z, below), (x, y, z) => solidAt(x, y, z));
   const goggles = createGoggles(scene, main.camera);
   const occlusion = createAmbientOcclusion(scene), fxaa = createFxaa(scene);
   // Immersive VR: the headset's camera rides on a seat placed for the view (cameras.ts).
@@ -708,7 +708,7 @@ export function startRenderer(
   // The radio's small video shows near trees and houses only.
   const radio = createRadioScreen(
     scene, plane, () => current, main, (mesh, eye) => !!field && (field.isTreeModel(mesh) || field.tileBeyond(mesh, eye.x, eye.z, RADIO_TILES)),
-    (x, z) => raceGround(x, z), (x, y, z) => solidAt(x, y, z),
+    (x, z, below) => floorAt(x, z, below), (x, y, z) => solidAt(x, y, z),
   );
   let trainingQuality: SceneryDetail = getGraphics().scenery;
   let training: ReturnType<typeof createTrainingVisuals> | undefined;
@@ -858,7 +858,7 @@ export function startRenderer(
         // the seat rises instead.
         vrSeat.computeWorldMatrix(true);
         Vector3.TransformCoordinatesToRef(vr.position, vrSeat.getWorldMatrix(), vrEye);
-        const floor = raceGround(vrEye.x, vrEye.z) + VR_EYE_FLOOR * scale;
+        const floor = floorAt(vrEye.x, vrEye.z, plane.position.y) + VR_EYE_FLOOR * scale;
         if (vrEye.y < floor) vrSeat.position.y += floor - vrEye.y;
         const remotes = vrInput?.controllers ?? [];
         const gripped = (remote: (typeof remotes)[number]) => (remote.inputSource.gamepad?.buttons[XR_GRIP]?.value ?? 0) > 0.5;
@@ -1039,7 +1039,7 @@ export function startRenderer(
     vrBoardsMoved: () => vrPanels?.moved() ?? false,
     putVrBoardsBack: () => vrPanels?.putBack(),
     vrPointed: () => vrPointed,
-    setSolid(at) { solidAt = at; },
+    setSolid(at, floor) { solidAt = at; floorAt = floor; },
     setWind(at) { windAt = at; },
     setPilot(at) {
       if (debugPilot) return; // a test spot stays put
