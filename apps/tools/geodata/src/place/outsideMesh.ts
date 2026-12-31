@@ -52,6 +52,8 @@ const SUNK = 2;
 const RISE = 0.1;
 /** What starts this near to its own ground stood on it, m. */
 const STOOD = 0.2;
+/** Pieces no longer than this are small parts, which show from near only, m: windows' frames, brackets, a baluster. From 400 m on a phone, 8 pixels; columns are longer. */
+const SLIGHT = 4;
 /** Its walls go on down by this into a slope, m. */
 const FOOT = 6;
 
@@ -119,7 +121,7 @@ export function outsideParts(near: readonly OutsideFace[], far: readonly Outside
   return { down, parts: [...parts.values()].flatMap(({ look: { wall, roof }, blocks, far }) => {
     const solids = blocks.length ? layered(blocks).map((faces) => solidOf([...faces, ...ceilings(faces, sight)])) : [NONE];
     return solids.map((solid, i): CityPart => ({
-      solid: placed(solid), far: i ? NONE : placed(solidOf(far)), centre, lot: lot + n++, whole: true, foot: FOOT, look: () => ({ facade: 'plain', wall, roof }),
+      solid: placed(solid), far: i ? NONE : placed(solidOf(far)), centre, lot: lot + n++, whole: true, slight: SLIGHT, foot: FOOT, look: () => ({ facade: 'plain', wall, roof }),
     }));
   }) };
 }

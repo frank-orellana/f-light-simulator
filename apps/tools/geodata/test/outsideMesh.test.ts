@@ -136,3 +136,10 @@ test('its shape for far away is small', () => {
 test('each landmark of the list has its two files, which name its place', () => {
   for (const { id } of Object.values(LANDMARKS).flat()) for (const name of [id, `${id}-small`]) assert.ok(readOutside(fileOf(name)).location, name);
 });
+
+test('its small pieces show from near only, its columns from as far as its walls; all are solid', () => {
+  const parts = partsOf([...box([0, 0, 0], [20, 10, 20], STONE, ROOF), ...box([24, 0, 8], [25, 8, 9], STONE, ROOF), ...box([5, 5, -2], [7, 7, -0.1], STONE, ROOF, true)]);
+  const small = parts.map((p) => facesOf(p.solid, p)).flatMap(({ points, faces, large, own }) => faces.slice(large, own).flatMap((f) => Array.from(f.corners, (i) => points[i][1] - 1)));
+  assert.ok(small.length > 0 && Math.min(...small) > 4.9 && Math.max(...small) < 7.1, `${Math.min(...small)} to ${Math.max(...small)}`);
+  assert.ok(solidIn(parts)(6, 6, -1));
+});
