@@ -70,6 +70,6 @@ Before a restart:
 4. Then ask Frank to open a new session with "Read docs/ORCHESTRATOR.md and continue".
 
 ## For Frank
-- `pnpm workers` shows what each worker does now, its model and its last step; `--watch` keeps it on screen. It reads their
+- `pnpm workers` shows what each worker does now, its model, its last step and the copies it works or worked in; `--watch` keeps it on screen. It reads their
   logs, so it costs no tokens and disturbs nobody. `~/.f-light/orchestrator.md` has the plan and the queue.
 - For work you want to do together, step by step, open a session of its own, in a free copy (`pnpm copies`), and have it hold that copy.

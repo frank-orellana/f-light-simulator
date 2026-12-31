@@ -381,7 +381,7 @@
       ]
     },
     "workers": {
-      "summary": "What each of the orchestrator's workers does now: its task, model, level and last step. Reads their logs, so it costs no tokens.",
+      "summary": "What each of the orchestrator's workers does now: its task, model, level, last step and the copies of the repo it works in. Reads their logs, so it costs no tokens.",
       "category": "perf",
       "params": [
         { "name": "--hours", "description": "How far back to look (12)." },

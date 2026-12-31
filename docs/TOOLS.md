@@ -352,7 +352,7 @@ The PC ran out of memory about 20 times from 2026-12-19 to 26, with several heav
   or more start nothing heavy on it (checks, builds, bakes, benchmarks) until it is back at 78 °C (Frank, 2026-12-30). Light work, and
   benchmarks on the phones, the tablet, the Quest and the laptops, go on meanwhile. The processor's figure
   is the board's own sensor, the only one Windows gives without administrator rights; the processor's limit is 95 °C.
-- **What each worker does:** `pnpm workers` (`--watch`), from the logs of the agents the orchestrator started (ORCHESTRATOR.md).
+- **What each worker does:** `pnpm workers` (`--watch`), and in which copies of the repo, from the logs of the agents the orchestrator started (ORCHESTRATOR.md).
 - **What each conversation cost:** `pnpm workers --usage --hours 400`: steps, summaries, size and cost a step, sessions and workers.
 
 ## Browser test tools
