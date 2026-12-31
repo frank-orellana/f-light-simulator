@@ -4,7 +4,7 @@
 // here and nothing for one: a model that needs more is made in the model editor instead.
 import { MeshoptSimplifier } from 'meshoptimizer';
 import type { CityPart } from './cityTiles.ts';
-import { Sight } from './sight.ts';
+import { Sight, spotsOf } from './sight.ts';
 import type { GeoPoint } from './simCore.ts';
 import type { Solid } from './solid.ts';
 
@@ -174,10 +174,18 @@ function byCell(faces: readonly OutsideFace[], far: number): (q: Point) => Outsi
   return (q) => cells.get(q.map((v) => Math.floor(v / SIZE)).join()) ?? [];
 }
 
-/** Lifts what one walks on out of our ground, corner by corner, and the walls under it with it. */
+/** Lifts what one walks on out of our ground, and the walls under it with it: a step as one, as the ground may bulge into its middle, what is larger corner by corner. */
 function overGround(faces: readonly OutsideFace[], over: (p: Point) => number): OutsideFace[] {
-  const key = (q: Point) => q.map((v) => Math.round(v / WELD)).join(), up = new Map<string, number>();
-  for (const { p } of faces) if (way(p)[1] > GROUND.level) for (const q of p) { const by = THICK - over(q); if (q[1] > STANDS && by > 0 && by < SUNK) up.set(key(q), by); }
+  const key = (q: Point) => q.map((v) => Math.round(v / WELD)).join(), up = new Map<string, number>(), flat = faces.filter((f) => way(f.p)[1] > GROUND.level);
+  const lift = (at: readonly Point[], spots: readonly Point[]) => {
+    const by = Math.max(...spots.map((q) => THICK - over(q)));
+    if (by > 0 && by < SUNK) for (const q of at) if (q[1] > STANDS) up.set(key(q), Math.max(by, up.get(key(q)) ?? 0));
+  };
+  for (const step of groups(flat, joined(flat)).values()) {
+    const corners = step.flatMap((f) => f.p);
+    if (step.reduce((sum, f) => sum + areaOf(f.p), 0) < GROUND.area) lift(corners, step.flatMap((f) => spotsOf(f.p)));
+    else for (const q of corners) lift([q], [q]);
+  }
   return up.size ? faces.map((f) => ({ ...f, p: f.p.map((q) => [q[0], q[1] + (up.get(key(q)) ?? 0), q[2]]) as unknown as OutsideFace['p'] })) : [...faces];
 }
 
