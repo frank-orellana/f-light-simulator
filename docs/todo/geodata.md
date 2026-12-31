@@ -153,6 +153,7 @@ is not built yet is greyed out with "Later" in the UI:
 - [ ] The other main airports with their cities, in the order of [AIRPORTS.md](../AIRPORTS.md) (25, by data, surroundings and
       importance; asked by Frank 2026-12-25). Washington National (KDCA) and San Francisco (KSFO) are built, not published; Zurich (LSZH) is begun.
 - [ ] Washington: what its entry in AIRPORTS.md calls open (the river's two shades, a sharper airport photo, Terminal 2's vaults).
+- [ ] A row of brick windows is cut off where a building's lower part meets the upper one, seen close up (Washington, K Street from 400, 40, 1460 to 700, 20, 1490).
 - [ ] Washington: what was built or taken down since the model of 2013, from the city's roofs and heights of 2024 ([SOURCES.md](../SOURCES.md), "What would beat what we have"): the tall ones first.
 - [ ] San Francisco: what its entry in AIRPORTS.md calls open.
       Downtown is done; what is left there: see-through crowns are solid, and walls are guessed by size and year (Salesforce Tower is of glass).
