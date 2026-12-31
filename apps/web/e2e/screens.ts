@@ -8,7 +8,7 @@ import type { Profile } from '@f-light/core/profile';
 import { parseFlightRecording, RECORDING_STRIDE } from '@f-light/core/flightRecording';
 import { encodeWorldWater, WATER_SIDE } from '@f-light/core/worldWater';
 import { readFileSync } from 'node:fs';
-import type { Page, Route } from 'playwright';
+import type { Locator, Page, Route } from 'playwright';
 
 /** The longest wait for the page to answer: GitHub builds the scenery with no graphics card, which holds it. */
 export const SLOW = process.env.CI ? 60_000 : 15_000;
@@ -816,7 +816,7 @@ export async function bugReport(page: Page, note: Note) {
   await page.waitForTimeout(1500);
   await drawn(page); // flown at least a frame: before that there is no flight to send
   await page.keyboard.press('F9');
-  await page.locator('.dlg canvas').waitFor({ timeout: SLOW }).catch(() => note('bug report: no picture of the screen'));
+  await page.locator('.dlg .sheet:not(.waits)').waitFor({ timeout: SLOW }).catch(() => note('bug report: no picture of the screen'));
   await page.keyboard.type('rmv The wing');
   await page.locator('.dlg input[type=file]').setInputFiles([
     { name: 'my flight.json', mimeType: '', buffer: Buffer.from('{"mine":1}') }, { name: 'program.exe', mimeType: 'application/x-msdownload', buffer: Buffer.from('no') },
@@ -825,7 +825,7 @@ export async function bugReport(page: Page, note: Note) {
   // Closed to look at something: what was written and added is still there.
   await page.keyboard.press('Escape');
   await page.keyboard.press('F9');
-  await page.locator('.dlg canvas').waitFor({ timeout: SLOW });
+  await page.locator('.dlg .sheet:not(.waits)').waitFor({ timeout: SLOW });
   if (await page.locator('#bug-text').inputValue() !== 'rmv The wing' || await page.locator('.dlg .added li').count() !== 1) note('bug report: closing it loses the draft');
   const refused = page.waitForResponse((r) => r.url().endsWith('/v1/bugs'), { timeout: SLOW }).catch(() => note('bug report: not sent at once'));
   await page.keyboard.press('Control+Enter');
@@ -845,7 +845,7 @@ export async function bugReport(page: Page, note: Note) {
   let held = true;
   await page.route('**/v1/bugs', (route) => (held ? undefined : route.fallback()));
   await page.keyboard.press('F9');
-  await page.locator('.dlg canvas').waitFor({ timeout: SLOW });
+  await page.locator('.dlg .sheet:not(.waits)').waitFor({ timeout: SLOW });
   await page.keyboard.type('Gone meanwhile');
   for (const box of await page.locator('.dlg .along input').all()) await box.uncheck();
   await page.keyboard.press('Control+Enter');
@@ -874,7 +874,7 @@ export async function bugDrafts(page: Page, note: Note) {
     sent.push(route.request().postDataBuffer()?.toString('latin1') ?? '');
     await route.fulfill({ status: answer, contentType: 'application/json', body: '{}' });
   });
-  const dialog = page.locator('.dlg'), small = dialog.locator('.strip .small'), rows = dialog.locator('.drafts li');
+  const dialog = page.locator('.dlg'), small = dialog.locator('.strip button.small'), rows = dialog.locator('.drafts li');
   const button = (name: string | RegExp, within: Locator = dialog) => within.getByRole('button', { name, exact: typeof name === 'string' });
   const gone = (what: Locator, why: string) => what.waitFor({ state: 'detached', timeout: SLOW }).catch(() => note(`bug drafts: ${why}`));
   const start = async () => {
@@ -886,7 +886,7 @@ export async function bugDrafts(page: Page, note: Note) {
   };
   const begin = async (words: string) => {
     await page.keyboard.press('F9');
-    await dialog.locator('canvas').waitFor({ timeout: SLOW });
+    await dialog.locator('.sheet:not(.waits)').waitFor({ timeout: SLOW });
     await page.keyboard.type(words);
   };
   const keep = async (words: string) => {
@@ -894,8 +894,26 @@ export async function bugDrafts(page: Page, note: Note) {
     await button('Save draft').click();
     await gone(dialog, `"${words}" does not become a draft`);
   };
+  /** Where the dialog's buttons are, from the moment it opens until its picture is there: one that moves under a finger is not pressed. */
+  const still = async (when: string) => {
+    const moved = await page.evaluate((slow) => new Promise<string[]>((resolve) => {
+      const places = new Map<string, Set<number>>(), end = performance.now() + slow;
+      const look = () => {
+        const taken = document.querySelector('.dlg .under input') && !document.querySelector('.dlg .waits');
+        for (const b of document.querySelectorAll('.dlg .head button, .dlg .acts button')) places.set(b.textContent, (places.get(b.textContent) ?? new Set()).add(Math.round(b.getBoundingClientRect().top)));
+        if (!taken && performance.now() < end) return void requestAnimationFrame(look);
+        requestAnimationFrame(() => {
+          for (const b of document.querySelectorAll('.dlg .head button, .dlg .acts button')) places.get(b.textContent)?.add(Math.round(b.getBoundingClientRect().top));
+          resolve([...places].filter(([, tops]) => tops.size > 1).map(([name, tops]) => `${name}: ${[...tops].join(', ')}`));
+        });
+      };
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'F9' }));
+      requestAnimationFrame(look);
+    }), SLOW);
+    if (moved.length) note(`bug drafts: the dialog's buttons move as ${when} comes: ${moved.join('; ')}`);
+  };
   const list = async (count: number) => {
-    await page.keyboard.press('F9');
+    await still('the picture');
     await button(/^Drafts/).click({ timeout: SLOW });
     await rows.nth(count - 1).waitFor({ timeout: SLOW }).catch(() => note(`bug drafts: not ${count} in the list`));
   };
@@ -910,7 +928,7 @@ export async function bugDrafts(page: Page, note: Note) {
   await button('+ Picture from the game').click();
   await gone(dialog, 'the game is not there for the next picture');
   await page.waitForTimeout(1500);
-  await page.keyboard.press('F9');
+  await still('the second picture');
   await small.nth(1).waitFor({ timeout: SLOW }).catch(() => note('bug drafts: no second picture'));
   if (await page.locator('#bug-text').inputValue() !== 'First') note('bug drafts: the words are gone after the second picture');
   await button('Save draft').click();
@@ -958,6 +976,17 @@ export async function bugDrafts(page: Page, note: Note) {
   await page.context().setOffline(false);
   for (let i = 0; i < 40 && sent.length < 2; i++) await page.waitForTimeout(250);
   for (const words of ['Third', 'Fourth']) if (!sent.some((body) => body.includes(words))) note(`bug drafts: "${words}" does not go once online`);
+
+  // A browser that keeps nothing: it says so, and what was written stays in the dialog, to be sent.
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+  await begin('Fifth');
+  await button('Save draft').click();
+  await dialog.locator('.refused').filter({ hasText: 'could not keep the draft' }).waitFor({ timeout: SLOW }).catch(() => note('bug drafts: one that cannot be kept is not said'));
+  sent.length = 0;
+  await button('Send').click();
+  await dialog.locator('.number').waitFor({ timeout: SLOW }).catch(() => note('bug drafts: one that cannot be kept cannot be sent'));
+  if (!sent[0]?.includes('Fifth')) note('bug drafts: one that could not be kept is not sent');
   await page.unroute('**/v1/bugs');
 }
 
