@@ -454,8 +454,16 @@ const worldVertex = /* glsl */ `
 #ifdef TREE_BLEND
     vec2 at = octa * (grid - 1.0), cell = floor(at), f = at - cell;
     bool across = f.x > f.y;
-    treeHold(cell + (across ? vec2(1.0, 0.0) : vec2(0.0, 1.0)), grid, tint.w, box, slants);
-    treeHold(cell + 1.0, grid, tint.w, box, slants);
+    vec2 cell1 = cell + (across ? vec2(1.0, 0.0) : vec2(0.0, 1.0)), cell2 = cell + 1.0;
+    vec3 shares = across ? vec3(1.0 - f.x, f.x - f.y, f.y) : vec3(1.0 - f.y, f.y - f.x, f.x);
+    // A view of a small share isn't read. Its share fades to nothing first, so none comes or goes at once as the eye moves.
+    shares = max(shares - 0.25, 0.0);
+    shares /= shares.x + shares.y + shares.z;
+    // The view of the largest share first: it alone tells most of the empty pixels, which then read no other (fragmentLeaves).
+    if (shares.y > shares.x) { vec2 was = cell; cell = cell1; cell1 = was; shares.xy = shares.yx; }
+    if (shares.z > shares.x) { vec2 was = cell; cell = cell2; cell2 = was; shares.xz = shares.zx; }
+    if (shares.y > 0.0) treeHold(cell1, grid, tint.w, box, slants);
+    if (shares.z > 0.0) treeHold(cell2, grid, tint.w, box, slants);
 #else
     vec2 cell = floor(octa * (grid - 1.0) + 0.5);
 #endif
@@ -466,12 +474,9 @@ const worldVertex = /* glsl */ `
     worldPos = vec4(centre + (right * corner.x + up * corner.y) * 2.0 * size, 1.0);
 #ifdef TREE_BLEND
     vImpostorUV = treeImpostorUV(cell, corner, grid, tint.w, treeLook.z);
-    vImpostorUV1 = treeImpostorUV(cell + (across ? vec2(1.0, 0.0) : vec2(0.0, 1.0)), corner, grid, tint.w, treeLook.z);
-    vImpostorUV2 = treeImpostorUV(cell + 1.0, corner, grid, tint.w, treeLook.z);
-    vImpostorWeights = across ? vec3(1.0 - f.x, f.x - f.y, f.y) : vec3(1.0 - f.y, f.y - f.x, f.x);
-    // A view of a small share isn't read. Its share fades to nothing first, so none comes or goes at once as the eye moves.
-    vImpostorWeights = max(vImpostorWeights - 0.15, 0.0);
-    vImpostorWeights /= vImpostorWeights.x + vImpostorWeights.y + vImpostorWeights.z;
+    vImpostorUV1 = treeImpostorUV(cell1, corner, grid, tint.w, treeLook.z);
+    vImpostorUV2 = treeImpostorUV(cell2, corner, grid, tint.w, treeLook.z);
+    vImpostorWeights = shares;
 #else
     vImpostorUV = treeImpostorUV(cell, corner, grid, tint.w, treeLook.z);
 #endif
@@ -552,8 +557,10 @@ const fragmentDefinitions = /* glsl */ `
 #ifdef TREE_LOOK
 #ifdef TREE_SOFT
 #define TREE_CUT(a, cut) float edge = clamp((a - cut) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0); if (edge <= 0.0) discard;
+#define TREE_EMPTY 0.3
 #else
 #define TREE_CUT(a, cut) if (a < cut) discard;
+#define TREE_EMPTY 0.49
 #endif
 varying mediump vec4 vTint;
 #ifdef TREE_PLANES
@@ -599,8 +606,9 @@ const fragmentLeaves = /* glsl */ `
 #ifdef TREE_BLEND
     // Each view weighed by its cover too, so the empty edge of one does not darken the others.
     // The shares are the same all over a tree, so reading within an if is safe: a pixel's neighbours read too.
-    vec4 seen0 = vec4(0.0), seen1 = vec4(0.0), seen2 = vec4(0.0);
-    if (vImpostorWeights.x > 0.0) seen0 = texture2D(impostorAlbedo, vImpostorUV);
+    vec4 seen0 = texture2D(impostorAlbedo, vImpostorUV), seen1 = vec4(0.0), seen2 = vec4(0.0);
+    // Empty whatever the others show: most of a tree's empty pixels end here, after one read (TREE_EMPTY: the cut, less what a soft edge reaches past it).
+    if (seen0.a * vImpostorWeights.x + 1.0 - vImpostorWeights.x < TREE_EMPTY) discard;
     if (vImpostorWeights.y > 0.0) seen1 = texture2D(impostorAlbedo, vImpostorUV1);
     if (vImpostorWeights.z > 0.0) seen2 = texture2D(impostorAlbedo, vImpostorUV2);
     vec3 weights = vImpostorWeights * vec3(seen0.a, seen1.a, seen2.a);
@@ -608,8 +616,7 @@ const fragmentLeaves = /* glsl */ `
     TREE_CUT(cover, 0.5)
     weights /= max(cover, 0.01);
     vec4 seen = vec4(seen0.rgb * weights.x + seen1.rgb * weights.y + seen2.rgb * weights.z, cover);
-    vec3 far = vec3(0.0);
-    if (vImpostorWeights.x > 0.0) far += texture2D(impostorNormal, vImpostorUV).rgb * weights.x;
+    vec3 far = texture2D(impostorNormal, vImpostorUV).rgb * weights.x;
     if (vImpostorWeights.y > 0.0) far += texture2D(impostorNormal, vImpostorUV1).rgb * weights.y;
     if (vImpostorWeights.z > 0.0) far += texture2D(impostorNormal, vImpostorUV2).rgb * weights.z;
 #else
