@@ -16,16 +16,14 @@ design viewer to run.
 
 ## Landing page of the test site (`landing/`)
 
-Two directions for https://f-light-test.frank-orellana.com, for Frank to choose from (2026-12-30). Nothing is built yet.
-Each is one file to open in a browser, with its fonts and pictures inside; `?as=quest` (`android`, `iphone`,
-`windows`, `mac`, `linux`) shows it as on that device.
+**A was built**, which Frank picked (2026-12-30), with two changes of his: "What it sends" became a popup, and the radio's
+sticks and the plane's surfaces move a little. It is in `apps/landing/`, whose README has how to change and check it. The two directions for
+https://f-light-test.frank-orellana.com stay here as mockups, each one file to open in a browser, with its fonts and
+pictures inside; `?as=quest` (`android`, `iphone`, `windows`) shows it as on that device.
 
 - `landing/a.html`, "At the field": the game's Ground view fills the first screen, the notice left of the radio and Play right.
 - `landing/b.html`, "One runway open": a lit runway for the web version, closed ones (yellow X) for the stores and installers.
-- Placeholders: `~NN MB`, `Build NNNN`, `DD Month, HH:MM`. A's big picture is a stand-in: the Grand Canyon is a draft
-  map, not cleared for publishing.
-- What the pages say about reports follows `docs/legal/PRIVACY.md`: change both together. "Download sizes and times" is
-  true only once the game reports its whole download; today only the aircraft models' are sent.
+- Their texts are the first ones: some were not true of the test site (VR, for one). The page's are in `apps/landing/texts/`.
 
 ## Decisions
 - Flow: mode first, then aircraft and map.
