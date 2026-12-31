@@ -39,7 +39,7 @@ import { addOutlines, readCover } from './treeOutlines.ts';
 import { treeSolid, type Standing } from './treeSolid.ts';
 
 const root = join(import.meta.dirname, '../../../..'), SETS = join(import.meta.dirname, '../tree-sets');
-const VIEW = 256, CELL = 96, SIDES = 6, GRID = 8;
+const VIEW = 256, CELL = 64, SIDES = 6, GRID = 8;
 /** The least half of a billboard's view, m. */
 const FRAME = 0.6;
 /** How bright leaves are in the pictures on average, 0 to 1: what the game's tints of species and season are made for. */
