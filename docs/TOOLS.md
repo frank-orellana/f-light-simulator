@@ -84,6 +84,7 @@ into the root `package.json`. `pnpm check` fails on a root command that the dash
 | Redraw the weeping willow's hanging curtain strips (`willowCurtains.png`), and print the `crops` | `pnpm --filter asset-pipeline willow-atlas [OUT.png]`; then the `crops` into `weepingWillow.json` and rebuild it (MODELS.md, "Polishing a forest tree") |
 | Build a real place, terrain or world tiles | `pnpm places build <ICAO>` and others (TERRAIN.md) |
 | Look under every bridge of the built city tiles for air that the game crashes in, decks without a top, and piers that end in the air | `pnpm places check-bridges` (all), `pnpm places check-bridges KBOS [km]`; `build-place` and `city-tiles` run it when they are done (AIRPORTS.md, "Under bridges") |
+| Measure a landmark of the Tiltshift library against the laser scan and the city's own model, and take it into the city's tiles | `pnpm --filter geodata measure-landmark <city>/<name> ... [--library DIR] [--take] [--pictures DIR]` (SOURCES.md, "A landmark into a city") |
 | Count the trees on streets and buildings, and what the places weigh | `pnpm places trees`, `[slug ...] [--reach=km]` |
 | Try the online store for maps (key, bucket, address) | `pnpm --filter geodata check-store` (CONTENT_RELEASES.md, Maps for players) |
 | See and change the models placed on maps | `pnpm --filter race-track-builder dev`, then "Models" (MODELS.md, The editor) |
