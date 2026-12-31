@@ -6,4 +6,5 @@
 *.png binary
 *.jpg binary
 *.glb binary
+*.br binary
 *.ico binary
