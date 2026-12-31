@@ -28,7 +28,7 @@ export const hitchesFile = () => join(perfDir(), 'hitches.jsonl');
 
 /** The copy of the repo that took a result: its folder's name, the branch it was on, and what was tried (--note). */
 export interface From { copy: string; branch?: string; note?: string }
-interface Kept { name?: string; device?: Hardware; gpu?: string; browser?: string; screen?: string; preset?: string; map?: string; session?: string; from?: From }
+interface Kept { name?: string; device?: Hardware; gpu?: string; browser?: string; screen?: string; preset?: string; refresh?: number; awake?: boolean; map?: string; session?: string; from?: From }
 export interface Serving { pid: number; urls: string[]; version: string; from: From; since: string }
 
 const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
