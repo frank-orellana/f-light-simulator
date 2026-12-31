@@ -233,6 +233,20 @@
         { "name": "--no-smoke", "description": "Without the smoke test, which opens the game for some 20 seconds." }
       ]
     },
+    "build-place": {
+      "summary": "Builds a map (an airport or another place) from its settings, into the Geodata tool's data/places. Publishes nothing.",
+      "details": "Settings are in apps/tools/geodata/place-settings/<slug>.json; a new airport gets a file. A map with ground photos of its own needs imagerySourceId there. Downloads are cached, so a second build fetches nothing. Replaces the map as it was built before.",
+      "category": "data",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "<slug or airport code>", "description": "Which map.", "example": "kbos" },
+        { "name": "--only=<part>", "description": "Only this part: ground, terrain, features, mountains or skyline.", "example": "--only=skyline" },
+        { "name": "--offline", "description": "Only what is cached; a missing tile is an error." },
+        { "name": "--world[=km]", "description": "Also the shared world tiles around it.", "default": "the settings' reach" }
+      ],
+      "examples": ["marshfield", "kbos --only=skyline"]
+    },
     "measure-trees": {
       "summary": "Counts the trees that stand on streets and buildings, for each built place and the world's tree tiles around it, with file sizes.",
       "details": "Reads what is built and cached in apps/tools/geodata/data; downloads nothing. Streets and buildings are OpenStreetMap's, from the cached OpenFreeMap tiles; trees where no tile is cached are listed as unknown.",

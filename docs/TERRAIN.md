@@ -12,7 +12,7 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
   that from zoom 12 on, for maps and world tiles alike: Switzerland's 2 m grid (`src/place/swissGround.ts`,
   4 m kept), and the United States' 10 m of today (`src/place/usgsGround.ts`: the USGS's files of a degree, read a piece
   at a time). Another country is one more such file.
-- **Importer.** `pnpm --filter geodata build-place <ICAO>` (`src/place/terrain.ts`) runs on our
+- **Importer.** `pnpm build-place <ICAO>` (`src/place/terrain.ts`) runs on our
   machines only. A place gets ground photos of its own only if `place-settings/<slug>.json` names an `imagerySourceId`
   (`us-naip` in the United States); without one the build says nothing, and the ground up close is the blurred world photo.
   After adding it: `--only=ground`. Tiles are cached in its `data/cache/build`. Players get our file and never contact AWS.

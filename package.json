@@ -53,6 +53,7 @@
     "models": "pnpm --filter asset-pipeline models",
     "trees": "pnpm --filter asset-pipeline trees",
     "tree-set": "pnpm --filter asset-pipeline tree-set",
+    "build-place": "pnpm --filter geodata build-place",
     "measure-trees": "pnpm --filter geodata measure-trees",
     "ground": "pnpm --filter asset-pipeline ground",
     "knip": "knip",
