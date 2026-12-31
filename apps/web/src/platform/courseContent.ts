@@ -6,6 +6,7 @@ import { parseModel } from '@f-light/core/model/model';
 import { raceCatalog } from '@f-light/core/race/catalog';
 import { parseTrack, type RaceTrack } from '@f-light/core/race/track';
 import { addModels, findModel, parseMapObjects, type MapObjects } from '@f-light/core/props';
+import { countKept } from './downloads.ts';
 import { fetchAnswer } from './fetchAnswer.ts';
 import { cacheKey, resolveUrlPath } from './urlPath.ts';
 
@@ -43,6 +44,7 @@ async function read(file: AnyFile, cachedOnly = false): Promise<unknown> {
   const cache = await globalThis.caches?.open(CACHE).catch(() => undefined);
   const cached = await cache?.match(cacheKey(path));
   if (cached) {
+    countKept(path, cached);
     try { return await decode(cached, file); }
     catch { await cache?.delete(cacheKey(path)); }
   }

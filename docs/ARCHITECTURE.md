@@ -45,6 +45,11 @@ stop there and the aircraft is put back), `setting_not_kept` (a new setting `mig
 with all sent beside it), and, flying with a controller, `control_held`, `no_takeoff`, `crash_loop`
 (core `controlWatch.ts`) and `known_setup_corrected` (the player turned round a stick of a setup the
 game knew). All also show in the console, where `pnpm playthrough` fails on them.
+**Downloads:** `download` once the menu shows and once a map can be flown (seconds waited, and what came
+meanwhile), and `downloads` in a flight's `performance`: sums by kind of file, speed, first byte, what was kept, failed
+or tried again; never an address. `platform/downloads.ts` counts from the browser's Resource Timing, and the
+Cache API's files where they are found (`countKept`): code that keeps files there calls `countKept` and `fetching`.
+A new sort of file: add its path to `KINDS` in core `downloads.ts`. Files inside an app count apart (`app`).
 **Crashes**, where a page can report nothing itself: each page on screen keeps a heartbeat in
 localStorage, and the next page to start reports a stale one as `crash` (every browser).
 Chrome and Edge also send their own crash report (`crash_oom`, `crash_unresponsive`) to

@@ -1,0 +1,78 @@
+// What the page downloads, summed for telemetry (core downloads.ts). The browser tells of each file once it is in
+// (Resource Timing), whoever asked for it; only what the game itself keeps (the Cache API) never shows there, and is
+// counted where it is found (countKept). Nothing here runs in a frame or reads a file.
+//
+// The maps' store is another origin, of whose files the browser tells only when they came, unless it answers with
+// Timing-Allow-Origin. Without that the size is what the answer says of itself (answered), which one compressed on its
+// way does not; the time to the first byte, and whether the browser had the file itself, are then not known.
+import { createDownloads } from '@f-light/core/downloads';
+
+/** Since the page opened, or the last report. */
+export const downloads = createDownloads();
+/** Addresses of files fetched to have a map whole, not for the flight. */
+const later = new Set<string>();
+/** What answers said their size is, until the browser tells that the file is in. */
+const sizes = new Map<string, number>();
+/** Files the game keeps that this page has had: read again, they are no download saved. */
+const had = new Set<string>();
+
+/** Counts what the browser has not told of yet; undefined: nothing is counted here. */
+let arrived: (() => void) | undefined;
+
+const absolute = (url: string) => new URL(url, location.href).href;
+
+interface Page {
+  /** The API's address: what is asked there is no download. */
+  api?: string;
+  /** An app, whose own files are on the device. */
+  app: boolean;
+  /** Where the maps come from: in the desktop app under its own address. */
+  places?: string;
+}
+
+/** Counts from the page's own address on, what came before this too. */
+export function countDownloads({ api, app, places }: Page) {
+  if (typeof PerformanceObserver === 'undefined' || !PerformanceObserver.supportedEntryTypes?.includes('resource')) return;
+  const own = new URL('/', location.href).href, apiAt = api && absolute(api), placesAt = places && absolute(places);
+  const add = (file: PerformanceResourceTiming) => {
+    const { name: url, startTime: start, responseEnd: end, responseStatus: status, encodedBodySize: size, transferSize, initiatorType } = file;
+    const said = sizes.get(url);
+    sizes.delete(url);
+    if (!/^(https?|flight|capacitor):/.test(url) || (apiAt && url.startsWith(apiAt)) || initiatorType === 'beacon') return;
+    const isOwn = url.startsWith(own);
+    if (app && isOwn && !(placesAt && url.startsWith(placesAt))) return downloads.app();
+    const kind = later.delete(url) ? 'later' : undefined;
+    if (status === 404) return downloads.missing(url);
+    // 0: no answer; or a picture from another origin, of which the page is told nothing.
+    if (status >= 400 || (status === 0 && (isOwn || initiatorType === 'fetch'))) return downloads.failed(url);
+    // Without a first byte the browser hides how it came: then it counts as downloaded.
+    const told = file.responseStart > 0 && file.requestStart > 0;
+    if (told && size > 0 && transferSize < size) return downloads.cached(size); // had, or asked whether it still holds
+    downloads.network({ url, start, end, kind, bytes: size || said, firstByte: told ? file.responseStart - file.requestStart : undefined });
+  };
+  const observer = new PerformanceObserver((list) => { (list.getEntries() as PerformanceResourceTiming[]).forEach(add); });
+  (performance.getEntriesByType('navigation') as PerformanceResourceTiming[]).forEach(add); // the page itself
+  observer.observe({ type: 'resource', buffered: true });
+  arrived = () => { (observer.takeRecords() as PerformanceResourceTiming[]).forEach(add); };
+}
+/** Files that are in but not told of yet, counted: before the sums are read. */
+export const countArrived = () => { arrived?.(); };
+
+/** The server's answer for a file, its body still to come. */
+export function answered(url: string, answer: Response) {
+  const size = arrived && Number(answer.headers.get('content-length'));
+  if (size) sizes.set(absolute(url), size);
+}
+
+/** A file found among those the game keeps: counted the first time. */
+export function countKept(url: string, file: Response) {
+  if (had.has(url)) return;
+  had.add(url);
+  downloads.cached(Number(file.headers.get('content-length')) || 0);
+}
+
+/** A file the game keeps is about to be fetched. forLater: to fly its map offline another time, not for this flight. */
+export function fetching(url: string, forLater = false) {
+  had.add(url);
+  if (forLater && arrived) later.add(absolute(url));
+}

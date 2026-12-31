@@ -1,3 +1,5 @@
+import { answered } from './downloads.ts';
+
 /** A server that has said nothing for this long is taken as not there, ms. */
 const ANSWER_MS = 15_000;
 
@@ -9,6 +11,8 @@ export async function fetchAnswer(url: string, init?: RequestInit, ms = ANSWER_M
   const stop = new AbortController();
   const timer = setTimeout(() => { stop.abort(new Error(`No answer in ${ms / 1000} s: ${url}`)); }, ms);
   try {
-    return await fetch(url, { ...init, signal: stop.signal });
+    const answer = await fetch(url, { ...init, signal: stop.signal });
+    answered(url, answer);
+    return answer;
   } finally { clearTimeout(timer); }
 }

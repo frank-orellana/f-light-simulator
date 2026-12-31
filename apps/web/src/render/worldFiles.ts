@@ -4,6 +4,7 @@ import type { FieldMap, Structure } from '@f-light/core/map';
 import { tileRect, WORLD_PHOTO_VERSION, type TileKey } from '@f-light/core/worldTiles';
 import { readPack, tileIn } from '@f-light/core/tilePacks';
 import { reportMissing } from '../platform/errors';
+import { answered, countKept, fetching } from '../platform/downloads.ts';
 import { placeFetch } from '../platform/placeFiles';
 import { remoteTileAt } from '../platform/places';
 import { cacheKey } from '../platform/urlPath.ts';
@@ -36,6 +37,7 @@ async function ask(url: string): Promise<Response> {
     throw new Error(`${res.status} ${url}`);
   }
   unanswered = 0;
+  answered(url, res);
   return res;
 }
 
@@ -44,7 +46,11 @@ async function fetchKept(url: string): Promise<Response> {
   const useCache = !import.meta.env.DEV && typeof caches !== 'undefined';
   const cache = useCache ? await caches.open(TILE_CACHE).catch(() => undefined) : undefined;
   const hit = await cache?.match(cacheKey(url)).catch(() => undefined);
-  if (hit?.ok && !remade(hit)) return hit;
+  if (hit?.ok && !remade(hit)) {
+    countKept(url, hit);
+    return hit;
+  }
+  fetching(url);
   const res = await ask(url).catch((err: unknown) => { if (hit?.ok) return hit; throw err; });
   if (cache && res !== hit && res.ok) void cache.put(cacheKey(url), res.clone()).then(() => (++added % CHECK ? undefined : trimTiles(cache))).catch(() => {});
   return res;
