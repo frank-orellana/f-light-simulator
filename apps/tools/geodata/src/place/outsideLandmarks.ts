@@ -7,7 +7,7 @@ import { MeshoptSimplifier } from 'meshoptimizer';
 import { numberOf, type CityPart, type CityReader } from './cityTiles.ts';
 import { elevation } from './elevation.ts';
 import { outsideParts, readOutside, type OutsideFace, type Placing } from './outsideMesh.ts';
-import { geoToLocal, localToGeo, tileBounds, type CityId, type GeoPoint } from './simCore.ts';
+import { cityOf, geoToLocal, localToGeo, tileBounds, type CityId, type GeoPoint, type TileKey } from './simCore.ts';
 import { heights } from './solid.ts';
 import { mercatorPixel } from './tiles.ts';
 
@@ -108,6 +108,45 @@ function roofs(parts: readonly CityPart[], centre: GeoPoint) {
 
 /** A landmark's line in the list. */
 export const landmarkLine = (id: string) => Object.values(LANDMARKS).flat().find((l) => l.id === id);
+
+/** Cells this wide say where a landmark stands, m: a gate narrower than this shuts its yard. What is lower than TREE over its ground is ground, where trees may stand. */
+const PLOT = 4, TREE = 1;
+const plots = new Map<string, { at: GeoPoint; rows: readonly [x0: number, x1: number, z: number][] }>();
+/** Where no tree stands for a landmark: under it and in what it encloses, a stadium's field or a yard. Strips PLOT wide, m from its place. */
+function plotOf(l: OutsideLandmark) {
+  let plot = plots.get(l.id);
+  if (plot) return plot;
+  const { faces, location } = readOutside(fileOf(l.id)), [east, north] = l.shift ?? [0, 0];
+  if (!location) throw new Error(`${l.id}: its file names no place`);
+  const rows = closedRows(faces);
+  plots.set(l.id, plot = { at: { lat: location.lat + north / 110990, lon: location.lon + east / (111320 * Math.cos(location.lat * Math.PI / 180)), elevation: 0 }, rows });
+  return plot;
+}
+export function closedRows(faces: readonly OutsideFace[]): [x0: number, x1: number, z: number][] {
+  const n = Math.ceil(faces.reduce((m, { p }) => p.reduce((k, [x, , z]) => Math.max(k, Math.abs(x), Math.abs(z)), m), 0) / PLOT) + 2, side = 2 * n, fine = 4;
+  const top = heights(faces.map((f) => f.p), -n * PLOT, -n * PLOT, side * fine, side * fine, PLOT / fine), open = new Uint8Array(side * side), stands = new Uint8Array(side * side);
+  top.forEach((y, o) => { if (y > TREE) stands[Math.floor(Math.floor(o / (side * fine)) / fine) * side + Math.floor(o % (side * fine) / fine)] = 1; });
+  for (const todo = [0]; todo.length;) {
+    const o = todo.pop()!;
+    if (open[o] || stands[o]) continue;
+    open[o] = 1;
+    const i = o % side;
+    if (i > 0) todo.push(o - 1);
+    if (i < side - 1) todo.push(o + 1);
+    if (o >= side) todo.push(o - side);
+    if (o < side * (side - 1)) todo.push(o + side);
+  }
+  const rows: [number, number, number][] = [];
+  for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) if (!open[j * side + i]) { const from = i; while (i < side && !open[j * side + i]) i++; rows.push([(from - n) * PLOT, (i - n) * PLOT, (j - n) * PLOT]); }
+  return rows;
+}
+/** The same of all landmarks near a tile, as shapes in its units, as the map's buildings are (treeClearings.ts). */
+export function landmarkPlots(tile: TileKey, extent: number): [x: number, y: number][][][] {
+  const city = cityOf(tile), b = tileBounds(tile);
+  const unit = (at: GeoPoint, x: number, z: number): [number, number] => { const [lat, lon] = localToGeo(at, x, z); return [(lon - b.west) / (b.east - b.west) * extent, (b.north - lat) / (b.north - b.south) * extent]; };
+  return (city && LANDMARKS[city] || []).map(plotOf).filter(({ at }) => at.lat > b.south - REACH && at.lat < b.north + REACH && at.lon > b.west - REACH && at.lon < b.east + REACH)
+    .flatMap(({ at, rows }) => rows.map(([x0, x1, z]) => [[unit(at, x0, z), unit(at, x1, z), unit(at, x1, z + PLOT), unit(at, x0, z + PLOT)]]));
+}
 
 const made = new Map<string, Promise<Standing>>();
 /** No landmark reaches farther from its middle, degrees. */

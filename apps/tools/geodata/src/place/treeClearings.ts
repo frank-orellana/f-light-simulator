@@ -2,6 +2,7 @@
 // cached tiles the world buildings come from): building footprints, road corridors and water. Land
 // cover is 10 m pixels, so on its own it puts trees on houses, in streets and in rivers.
 import { decodeLayers, decodeMvtGeometryRings, fetchCachedOpenFreeMapPbf } from './openFreeMapBuildings.ts';
+import { landmarkPlots } from './outsideLandmarks.ts';
 import {
   clipLine, STREET_KINDS, tileBounds, tileOf, tileRect, treesClearOf, WORLD_TREE_ZOOM,
   encodeStreetTile, localToGeo, streetTileOrigin, type GeoPoint, type Street, type StreetKind, type TileKey, type TreeClearings, type WorldTree,
@@ -69,7 +70,7 @@ async function load(tile: TileKey): Promise<TileClearings> {
       line, half: wide.half / metresPerUnit, paved: wide.paved / metresPerUnit, drawn: (isStreet(kind) ? STREET_WIDTH_M[kind] / 2 : wide.paved) / metresPerUnit, kind, bridge: over === 'bridge',
     }));
   });
-  return { extent, buildings: areas('building'), roads, green: areas('landcover', GREEN), water: (layers.get('water')?.features ?? []).filter(isWater).map((f) => decodeMvtGeometryRings(f.geom)) };
+  return { extent, buildings: [...areas('building'), ...landmarkPlots(tile, extent)], roads, green: areas('landcover', GREEN), water: (layers.get('water')?.features ?? []).filter(isWater).map((f) => decodeMvtGeometryRings(f.geom)) };
 }
 
 /** A world tile's trees without those on buildings, on roads and in water. */
