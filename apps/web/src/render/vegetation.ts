@@ -350,7 +350,9 @@ varying float vTreeShown;
 #if defined(TREE_MERGED) && defined(TREE_SET)
 // The crown as a ball stretched to its size: its middle and half its size, in the tree's axes.
 vec3 treeCrownAt, treeCrownHalf;
-varying float vTreeInCrown;
+#endif
+#if defined(TREE_COVER) && defined(TREE_SET)
+varying vec4 vTreeWood; // the light on wood; how far up out of the crown's foot, 0 to 1 over the height where limbs come to have the leaves'
 #endif
 #ifdef TREE_MERGED
 attribute vec4 treeBillboard;
@@ -488,8 +490,17 @@ const crownVertex = /* glsl */ `
     vec3 eye = normalize(((vEyePosition.xyz - (finalWorld * vec4(treeCrownAt, 1.0)).xyz) * mat3(finalWorld)) / treeCrownHalf);
     vec3 at = (positionUpdated - treeCrownAt) / treeCrownHalf;
     at += eye * (0.667 - dot(at, eye)); // the mean depth of a ball: a straight line across a quad stays one
-    vTreeInCrown = positionUpdated.y - treeCrownAt.y + treeCrownHalf.y;
+    vTreeWood.w = (positionUpdated.y - treeCrownAt.y + treeCrownHalf.y + 0.06) / 0.1;
     vNormalW = mat3(finalWorld) * (at / treeCrownHalf + vec3(0.0, 0.2, 0.0));
+  }
+#endif
+#if defined(TREE_COVER) && defined(TREE_SET)
+  {
+    // The normals are the crown's, which face the ground at its foot: wood is lit as an upright round trunk is
+    // on the average of the side seen, by how far round it the sun is from the eye. Between a quad's corners it is as good as straight.
+    float low = max(length(treeSun.xz), 0.0001);
+    float lit = max(0.5 - 0.5 * dot(normalize(vEyePosition.xz - worldPos.xz), treeSun.xz / low), 0.0);
+    vTreeWood.rgb = 0.5 * (treeGround + treeSky) + 0.785 * lit * sqrt(lit) * low * treeSunColour;
   }
 #endif
 `;
@@ -548,8 +559,8 @@ varying vec4 vTint;
 #ifdef TREE_PLANES
 varying float vTreeShown;
 #endif
-#if defined(TREE_MERGED) && defined(TREE_SET)
-varying float vTreeInCrown; // how far above the crown's foot, m of a tree 1 m tall
+#if defined(TREE_COVER) && defined(TREE_SET)
+varying vec4 vTreeWood;
 #endif
 #ifdef TREE_IMPOSTOR
 varying vec2 vImpostorUV;
@@ -635,13 +646,9 @@ const fragmentLeaves = /* glsl */ `
     float facing = dot(n, -treeSun.xyz);
     vec3 light = min(mix(treeGround, treeSky, n.y * 0.5 + 0.5) + max(facing, 0.0) * treeSunColour, 1.0);
 #if defined(TREE_SET) && defined(TREE_COVER)
-    // The normals are the crown's, which face the ground at its foot: wood is lit as an upright round trunk is
-    // on the average of the side seen, by how far round it the sun is from the eye.
-    float low = max(length(treeSun.xz), 0.0001);
-    float lit = 0.5 - 0.5 * dot(normalize(vEyePosition.xz - vPositionW.xz), treeSun.xz / low);
-    vec3 woodLight = min(0.5 * (treeGround + treeSky) + 0.785 * lit * sqrt(max(lit, 0.0)) * low * treeSunColour, 1.0);
+    vec3 woodLight = min(vTreeWood.rgb, 1.0);
 #ifdef TREE_MERGED
-    woodLight = mix(woodLight, light, smoothstep(-0.06, 0.04, vTreeInCrown)); // limbs among the leaves: as the leaves (darkened there too, treeSet.ts)
+    woodLight = mix(woodLight, light, smoothstep(0.0, 1.0, vTreeWood.w)); // limbs among the leaves: as the leaves (darkened there too, treeSet.ts)
 #endif
     leaf = leaf * light + wood * woodLight;
     light = vec3(1.0);
