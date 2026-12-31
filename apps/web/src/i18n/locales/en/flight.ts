@@ -268,6 +268,7 @@ export const flight = {
       treasureIsland: 'Treasure Island',
       overRim: 'In the air, over the South Rim', hopiPoint: 'Hopi Point', boatBeach: 'Boat Beach, by the Colorado River', plateauPoint: 'Plateau Point',
       overValley: 'In the air, over Monument Valley', visitorCentre: 'Visitor centre, facing the Mittens', johnFordPoint: "John Ford's Point",
+      overLakeMead: 'In the air, over Lake Mead', lakeMead: 'On Lake Mead', damCarPark: 'Car park above the dam, Arizona side', powerhouseRoof: 'Powerhouse roof, at the foot of the dam',
       overPotomac: 'In the air, over the Potomac',
       potomac: 'On the Potomac',
       monumentLawn: 'Lawn by the Washington Monument',
