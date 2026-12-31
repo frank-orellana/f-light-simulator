@@ -4,9 +4,9 @@
   "slug": "kbos",
   "name": "Boston Logan International Airport",
   "kind": "airport",
-  "version": 25,
-  "built": "2026-12-30T18:32:57.458Z",
-  "builder": "geodata build-place 15",
+  "version": 26,
+  "built": "2026-12-31T19:45:58.579Z",
+  "builder": "geodata build-place 18",
   "origin": {
     "lat": 42.36294444,
     "lon": -71.00638888,
@@ -643,6 +643,15 @@
       "vintage": null
     },
     {
+      "id": "us-ma-boston-3d-models",
+      "licence": "PDDL 1.0 (public domain dedication)",
+      "credit": "Boston Planning Department",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "no",
+      "termsUrl": "https://opendatacommons.org/licenses/pddl/1-0/",
+      "vintage": null
+    },
+    {
       "id": "us-ma-ccap-2016",
       "licence": "Public domain",
       "credit": null,
@@ -677,15 +686,6 @@
       "attributionRequired": "yes",
       "termsUrl": "https://openfreemap.org/",
       "vintage": null
-    },
-    {
-      "id": "us-ma-boston-3d-models",
-      "licence": "PDDL 1.0 (public domain dedication)",
-      "credit": "Boston Planning Department",
-      "commercialRedistribution": "yes",
-      "attributionRequired": "no",
-      "termsUrl": "https://opendatacommons.org/licenses/pddl/1-0/",
-      "vintage": null
     }
   ],
   "release": {
@@ -703,8 +703,8 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 4080,
-      "sha256": "c46ecf90332961185a374f625eef74ba431f4aefc5b0aa92df59ed77fbdfdf78"
+      "bytes": 4102,
+      "sha256": "e092df15442d978080e4884890e7ae670ec473dffdc2098c8b4d7c84280efea4"
     },
     {
       "path": "buildings.json",
@@ -713,18 +713,18 @@
     },
     {
       "path": "far.jpg",
-      "bytes": 2242750,
-      "sha256": "820bae42bdb8a68567b8c27b37c967791983517c1b7886039e37104ef48f72e3"
+      "bytes": 2282074,
+      "sha256": "fe01773807583cf79a0fb9e98af77aff31a1c854aa706b89e9bc97f51a960f97"
     },
     {
       "path": "near.jpg",
-      "bytes": 1590455,
-      "sha256": "c17979ed94c0e5132e99b585621f94457b33e3d126443da421aca9afbaf94de0"
+      "bytes": 1688290,
+      "sha256": "115f0597166ac01f794d8e18084f63a9981d2bbca07de6a2470f77c09ebc4572"
     },
     {
       "path": "pilot.jpg",
-      "bytes": 317885,
-      "sha256": "dbde510022d57859c27343c6415ac967eed24dde396c8d36c19c9f8cbd4307dc"
+      "bytes": 339837,
+      "sha256": "fb15c9019371269c47f89ab853432ef8feb548c03d1ee83f21dc586298abb247"
     },
     {
       "path": "skyline.bin",
