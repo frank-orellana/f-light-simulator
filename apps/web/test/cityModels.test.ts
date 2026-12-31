@@ -86,6 +86,32 @@ test('beyond its reach only what is large, all of a tile in one', () => {
   other.dispose();
 });
 
+test('beyond its reach a bridge keeps its short and low pieces', () => {
+  const from = built.length, piece = { ...building, tall: 3, sea: true };
+  const other = cityMeshes({ cover: emptyCover(), buildings: [building, piece] }, rect, 'short', scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => { if (m) built.push(m); });
+  other.show(9000, 2200, reach);
+  runAll();
+  assert.deepEqual(built.slice(from).map((m) => [m.name, m.subMeshes[0].indexCount]), [['worldCitySky@short', 6]]);
+  other.dispose();
+});
+
+test("from afar a bridge's deck is deep enough for a pixel, a cable less so", () => {
+  // A plate `wide` m by 40 m, 1.6 m thick: its top and, half a metre aside as simplifying leaves it, its underside.
+  const plate = (wide: number): CityBuilding => ({
+    ...building, sea: true, tall: 12,
+    points: [0, 12, 0, 40, 12, 0, 40, 12, wide, 0, 12, wide, 0.5, 10.4, 0, 40.5, 10.4, 0, 40.5, 10.4, wide, 0.5, 10.4, wide],
+    faces: [{ corners: [0, 1, 2, 0, 2, 3], start: 0, length: 0 }, { corners: [4, 6, 5, 4, 7, 6], start: 0, length: 0 }], large: 0, own: 0,
+  });
+  for (const [wide, x, under] of [[10, 4000, 8], [10, 9000, 8], [2, 4000, 9.5]]) {
+    const from = built.length, bridge = cityMeshes({ cover: emptyCover(), buildings: [plate(wide)] }, rect, 'deck', scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => { if (m) built.push(m); });
+    bridge.show(x, 2200, reach);
+    runAll();
+    const ys = built.slice(from).flatMap((m) => Array.from(m.getVerticesData('position')!)).filter((_, i) => i % 3 === 1);
+    assert.deepEqual([...new Set(ys)].sort((a, b) => b - a).map((y) => y + 6), [12, under]);
+    bridge.dispose();
+  }
+});
+
 test('a bridge stands above the sea, whatever the ground; nothing of it is a foundation', () => {
   const from = built.length, bridge = cityMeshes({ cover: emptyCover(), buildings: [{ ...building, sea: true }] }, rect, 'b', scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => { if (m) built.push(m); });
   bridge.show(2000, 2200, reach);

@@ -1184,7 +1184,11 @@ only where a new one came, and not those that finer ones cover. The same picture
 - Medium on the PC, all that is drawn, the same code with old and new tiles: airport 252 k -> 220 k, terminals 248 k -> 224 k, downtown 162 k -> 145 k,
   the Bay Bridge 168 k -> 125 k.
 - The kPad gained nothing measurable from the far shapes: at the airport it draws the near ones. What helped it is the next section.
-- Long low bridges count for the skyline now: 3% more of it in San Francisco, up to a quarter in Boston, whose ramps are finely modelled.
+- Every piece of a bridge counts for the skyline, however short or low (31 December): a bridge comes in pieces, and with only those over 110 m long on High
+  it had holes past 2.6 km. The skyline's triangles, whole city, High: San Francisco 193 k -> 199 k, Washington 164 k -> 171 k, Boston 141 k -> 150 k;
+  Low, where only pieces over 250 m counted: 73 k -> 85 k, 39 k -> 50 k, 70 k -> 91 k. Decks are drawn at least 4 m deep from afar, cables 2.5 m
+  (`deepDecks` in `cityModels.ts`): the 1.6 m of a scanned deck are under a pixel at 3.4 km, 1080 lines high, and drew a row of dashes. It is done while
+  a tile's far mesh is built, up to 5 ms for a tile full of bridges on the PC, in steps under one (12 ms once in a run over all tiles); no more triangles, no tile made again.
 
 ### What held the kPad back at San Francisco's airport: the ground's triangles (26 December 2026)
 

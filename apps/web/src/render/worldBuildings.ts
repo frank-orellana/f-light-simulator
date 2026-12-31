@@ -49,7 +49,7 @@ const CLEAR: Clearance = { ends: 50, sides: 20, other: 10 };
 /** Foundation depth below ground (m) so buildings on sloped terrain never float. */
 const FOUNDATION = 1.2;
 
-/** reach: how far buildings are drawn; skyline: a city's largest, the tall and those this long; itself, detail: a city's models as they are, not simpler, and their small parts (m); minArea: no smaller ones (m²). */
+/** reach: how far buildings are drawn; skyline: a city's largest, the tall, the bridges and those this long; itself, detail: a city's models as they are, not simpler, and their small parts (m); minArea: no smaller ones (m²). */
 const PRESET: Record<SceneryDetail, { reach: number; skyline: number; long: number; minArea: number; itself: number; detail: number }> = {
   low: { reach: 1000, skyline: 4500, long: 250, minArea: 60, itself: 500, detail: 0 },
   medium: { reach: 1600, skyline: 7000, long: 200, minArea: 30, itself: 950, detail: 400 },

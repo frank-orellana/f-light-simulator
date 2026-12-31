@@ -62,6 +62,9 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] The library's San Francisco bridges have small faults, seen by nobody in flight yet. The Bay Bridge's eastern viaduct: 41 slivers "no top",
             0.5 to 2.4 m² each, all along its ramp down to Oakland (37.8188,-122.3504 to 37.8220,-122.3288). The Golden Gate: "solid air" of 5 m³, 68 to 74 m up,
             at both ends (37.82548,-122.47933 and 37.81400,-122.47799).
+      - [ ] The easternmost of the 14th Street bridges in Washington, the railway's (Long Bridge), has a jagged, stepped deck from near; the real one is level.
+      - [ ] Landmarks made by hand that are under 60 m tall and 110 m long (the Jefferson Memorial) go past 2.6 km on High, 1.6 km on Medium, as any
+            house does: a mark in the tile would keep them in the skyline, as bridges are (`isLandmark` in `cityModels.ts`).
       - [ ] Asking what is solid costs more where bridges are dense since bars and cracks count right. City tile 4957/6059 (the Zakim), on the PC: in and round
             its bridges 10 -> 13 µs a question on average, the dearest 0.5 -> 1.0 ms. Not measured on a phone.
 - [ ] GPS support: start at the closest airport (2026-12-18, Frank).
