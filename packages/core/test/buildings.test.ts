@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildingCover, fromRows, withBuildings, type BuildingRow } from '../src/buildings.ts';
+import { buildingCover, fromRows, withBuildings, withDoors, type BuildingRow } from '../src/buildings.ts';
 import { doorsOn, facing, paintsFor } from '../src/hangars.ts';
 import type { FieldMap, Structure } from '../src/map.ts';
 
@@ -65,4 +65,12 @@ test('paintsFor: the same lot has the same paints, and different ones differ', (
   assert.deepEqual(paintsFor(0.4), paintsFor(0.4));
   assert.ok(new Set(lots.map((p) => p.walls)).size > 4 && new Set(lots.map((p) => p.cover)).size > 4);
   assert.equal(paintsFor(0.3, 'charcoal').cover, 'charcoal');
+});
+
+test('withDoors: hangars with doors keep them, and no paving means none', () => {
+  const own = [{ side: 0 as const, along: 0, width: 5, height: 3 }];
+  const map = { structures: [hangar({}), hangar({ doors: own }), paving({})] } as unknown as FieldMap;
+  assert.deepEqual(withDoors(map).structures.map((s) => s.doors?.[0].side), [3, 0, undefined]);
+  assert.equal(withDoors(withDoors(map)).structures[1].doors, own);
+  assert.equal(withDoors({ ...map, structures: map.structures.slice(0, 1) }).structures[0].doors, undefined);
 });

@@ -27,15 +27,17 @@ export const fromRows = (rows: readonly BuildingRow[]): Structure[] =>
     ...look,
   }));
 
-/**
- * The map with these buildings added (its buildingsFile, once loaded). A hangar opens
- * on the side that faces the nearest runway, taxiway or apron.
- */
+/** The map with doors on its hangars that have none: they open on the side that faces the nearest runway, taxiway or apron. */
+export function withDoors(map: FieldMap): FieldMap {
+  const paved = map.structures.filter((s) => s.kind === 'runway' || s.kind === 'taxiway' || s.kind === 'apron');
+  if (!paved.length) return map;
+  return { ...map, structures: map.structures.map((s) => (s.kind === 'hangar' && !s.doors ? { ...s, doors: doorsOn(s, facing(s, paved)) } : s)) };
+}
+
+/** The map with these buildings added (its buildingsFile, once loaded). */
 export function withBuildings(map: FieldMap, rows: readonly BuildingRow[]): FieldMap {
   if (!rows.length) return map;
-  const paved = map.structures.filter((s) => s.kind === 'runway' || s.kind === 'taxiway' || s.kind === 'apron');
-  const added = fromRows(rows).map((b) => (b.kind === 'hangar' && paved.length ? { ...b, doors: doorsOn(b, facing(b, paved)) } : b));
-  return { ...map, structures: [...map.structures, ...added] };
+  return withDoors({ ...map, structures: [...map.structures, ...fromRows(rows)] });
 }
 
 /** The building whose footprint is over a point, taken away or not (its place in the list); the nearest middle of several. */
