@@ -60,7 +60,8 @@ is not built yet is greyed out with "Later" in the UI:
       - [ ] High-zoom terrain tiles from them.
 - [ ] Streets past a map's own terrain (7 km each way), and on maps without one: `render/streets.ts` draws the
       world's street tiles on the map's own ground only. The streamed ground's meshes change as it sharpens, so
-      streets on it must be laid again each time.
+      streets on it must be laid again each time. Where one flies close, a sharper photo shows them well
+      enough (the Golden Gate's toll plaza: docs/SIGHTS.md, Sharper than the basemap).
 - [ ] **Airport details Phase 3:**
       - [ ] Ramp/gate spawn selection from `FLWA` `gates[]`.
       - [ ] Cockpit radio/VOR integration using the published `airportMeta.frequencies` and
