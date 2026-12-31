@@ -59,6 +59,11 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Frank's second look (1228-VNXMP, low priority): the White House, the Capitol and the World War II
             Memorial are made by hand now (the report's four photos show people: for reference only, never into the repo).
             Fly it again: those three, the water's new colours, the bridge's road, the columns inside the memorial.
+- [ ] Bridges (what `check-bridges` and the pictures show; [AIRPORTS.md](../AIRPORTS.md), "Under bridges"):
+      - [ ] The Bay Bridge's middle anchorage goes straight down into the water, 56 by 25 m: a wider base at the waterline, as the plan's towers have (`base`).
+      - [ ] Seven legs of the Tobin's piers end 5.6 m over the ground or the water in Boston's own model: down to the ground.
+      - [ ] Asking what is solid costs more where bridges are dense since bars and cracks count right. City tile 4957/6059 (the Zakim), on the PC: in and round
+            its bridges 10 -> 13 µs a question on average, the dearest 0.5 -> 1.0 ms. Not measured on a phone.
 - [ ] GPS support: start at the closest airport (2026-12-18, Frank).
 - [ ] A Japanese garden and a minigolf course (Frank's idea, 2026-12-22). Their models are ready, as sets of the
       model catalogue (MODELS.md, "The catalogue" and "Minigolf pieces"); none is on a map yet.
