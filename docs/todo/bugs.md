@@ -63,6 +63,9 @@ Known issues, to deal with later:
 - [ ] Check with a free camera from outside the flying area that window bands and roofs no
       longer show through the boundary wall (fixed 2026-12-16).
 - [ ] Boundary haze wall: check it up close on a phone and on a computer.
+- [ ] A lighter part of the sky with a hard upright edge, in VR on High (2026-12-31, main at 3a760eab): plain at the Mall's `georgetown`, where it lies over
+      the houses too, faint at `keyBridge` and Boston's `longfellowBridge`. Probably the haze wall's end or corner; not looked at on a screen.
+      `pnpm bench --on SERIAL --vr --map national-mall --preset high --only georgetown` shows it.
 - [ ] Stall warning: tune the 0.85 on / 0.80 off thresholds in flight (it now beeps, and the
       wing buffets from 0.9: heard, and shaking the views on board).
 
