@@ -178,7 +178,7 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm places build 
 - **Parts made by hand:** a part's corners must not lie just below its own ground point: the game takes those down to its foundation (1.2 m), so it is counted from its lowest
   ground. One part on another ends a hair below it, or it is hollow to fly into. A part made whole may be lower than 2 m, and as large as another.
 - **Level ground under one:** the elevation grid smears a terrace out over what is beside it. The landmarks name their level ground (`LANDMARK_GROUND` in `washingtonLandmarks.ts`; `Levelled` in `terrain.ts`),
-  and every place's terrain file is built with it.
+  and every place's terrain file is built with it, and the world's tiles of zoom 14 and 15 (`levelled.ts` has all of it).
 - **Starts:** no runway, so full-size airplanes start flying over the Potomac; the Tourer on floats on the river; the others on lawns
   and at the foot of the Lincoln Memorial (core `starts.ts`).
 - **Sun:** at ten in the morning, by the place's own `sunHour` (8 to 16; every other map has noon): the Lincoln Memorial looks east, and at noon its front
@@ -284,9 +284,10 @@ The bridge (`goldenGateBridge`) ends at its pylons; what joins it to US 101 are 
   and `goldenGateNorthApproach` (506 m: the anchorage, the viaduct and a last 80 m on a bank between walls, as the game's ground lies up to 5 m under the road there). They take the place of all the scan had of both.
 - **The plaza** (`goldenGateTollPlaza`: canopy, booths, offices, Round House and the road itself) and **the visitors' buildings** on the lower plaza (`goldenGateWelcomeCenter`) stand on the ground: geodata
   `place/tollPlaza.ts`, which also takes out the scan's and the open map's buildings there. The road is a slab 15 to 70 cm over the ground, near by only: from further off the photo has it. No barrier stands in the middle of the bridge or its viaducts, as one does in truth: aircraft start there.
-- **To do:** on the last 60 m of the north end the game's ground stands up to 0.9 m over the road's east edge, and shows in patches on the walkway: that ground wants levelling, as at the Hoover Dam's bypass.
+- **Where the road meets the ground,** at US 101 and on the north bank, `banks` of those rows level it to the road's height: the heights stood half a metre under it at one, and over its east edge at the other.
+- **To do:** the lanes' dashes on the bridge itself, which has the yellow line only: as plates of 12 triangles each they cost 6,700, half of what the bridge has near by.
 - **Measured** from the USGS's scan of 2023 (`CA_SanFrancisco_1_B23`): lines, heights, outlines, roofs. **By eye,** from photos not in the repo: colours, windows, booths, signs, lamps, the viaducts' legs and bracing.
-- **Triangles,** near by and far away: south 5,080 and 276, north 8,920 and 444, plaza 5,832 and 280, visitors' buildings 516 and 120.
+- **Triangles,** near by and far away: south 5,080 and 276, north 8,920 and 444, plaza 5,856 and 304, visitors' buildings 516 and 120.
 
 ## Hoover Dam
 
