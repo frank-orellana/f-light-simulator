@@ -219,19 +219,17 @@ export function createAirfieldAids(scene: Scene, map: FieldMap, scenery: Scenery
       segMat.freeze();
       materials.push(segMat);
 
-      const radius = 7.5;
-      const count = 12;
-      for (let i = 0; i < count; i++) {
+      const radius = 7.5, count = 12;
+      const circle = MeshBuilder.CreateGround('segmentedCircle', { width: 2.3, height: 0.9 }, scene);
+      instances(circle, Array.from({ length: count }, (_, i) => {
         const a = (i / count) * Math.PI * 2;
-        const panel = MeshBuilder.CreateGround(`segCircle_${i}`, { width: 2.3, height: 0.9, subdivisions: 1 }, scene);
-        panel.position.set(Math.sin(a) * radius, 0.016, Math.cos(a) * radius);
-        panel.rotation.y = a;
-        panel.material = segMat;
-        panel.isPickable = false;
-        panel.parent = root;
-        panel.freezeWorldMatrix();
-        disposables.push(panel);
-      }
+        return Matrix.RotationY(a).setTranslationFromFloats(Math.sin(a) * radius, 0.016, Math.cos(a) * radius);
+      }));
+      circle.material = segMat;
+      circle.isPickable = false;
+      circle.parent = root;
+      circle.freezeWorldMatrix();
+      disposables.push(circle);
     }
 
     const model = airfieldModel('windsock'), parts = modelMeshes(model, scenery), isSock = (part: { part: string }) => part.part.startsWith('sock/');
