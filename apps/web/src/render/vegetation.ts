@@ -42,6 +42,7 @@ import { placeFetch } from '../platform/placeFiles';
 import { levelFor } from '@f-light/core/levels';
 import { forestOf, impostorGrid, treeLook, treeRandom, treeShape, type Forest, type SpeciesKinds, type TreeSpecies } from '@f-light/core/trees';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
+import { setBatched } from './batch';
 import { fadeWithDistance } from './distanceFade';
 import { coverByAlpha, defineSoft, freezeSoft, SOFT_FROM, softEdges } from './softEdges';
 import { treeDissolve, OLD_TREES, treeFolder, treeMargin, treeReach, treeSet, treeSharp, treesNear } from '../dev/treeSet';
@@ -1095,6 +1096,7 @@ export function createWorldTreeCasters(scene: Scene, impostors: TreeImpostors) {
     mesh.material = material;
     mesh.isPickable = false;
     mesh.setEnabled(false);
+    setBatched(mesh);
     return mesh;
   });
   return {
