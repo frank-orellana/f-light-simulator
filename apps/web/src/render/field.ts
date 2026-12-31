@@ -35,7 +35,7 @@ import { prepareTerrain, terrainMeshes } from './terrain';
 import { DEFAULT_LAYERS } from './cameras';
 import type { Hidden } from './cockpitCover';
 import type { Curve } from './treeFocus';
-import { paintOf } from './buildingPaint';
+import { paintOf, wholeAt } from './buildingPaint';
 import { wallLot } from './facades';
 import { Houses, houseMaterial, type House } from './houses';
 import { freezeStill, instances, levelDistance, TILE, type CloseUp } from './tiles';
@@ -119,16 +119,9 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
   const overlays: Mesh[] = [], hangars: Matrix[] = [], slabs: ReturnType<typeof slabTop>[] = [];
   const BELOW = 0.02; // flat paving sits flush on the ground
   const FOUNDATION = 1.5; // buildings extend below ground so sloped hills never expose gaps
-  let n = 0, area = 0, tall = 0; // the building's number, which its colours go by, the ground all its parts cover and the highest's height
+  let whole = wholeAt(structures, 0); // the building that the parts are of
   for (const [i, s] of structures.entries()) {
-    if (!s.joined) {
-      n = i;
-      area = tall = 0;
-      for (let j = i; j === i || structures[j]?.joined; j++) {
-        area += structures[j].width * structures[j].length;
-        tall = Math.max(tall, structures[j].top - (structures[j].ground ?? 0));
-      }
-    }
+    if (!s.joined) whole = wholeAt(structures, i);
     if (s.removed) continue;
     const turn = Quaternion.RotationAxis(Vector3.Up(), s.heading ?? 0);
     // A part in the structure's own axes: centre (x, y, z) from its footprint's centre.
@@ -170,7 +163,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       const flat = s.ridge === undefined;
       const house: House = {
         x: s.x, z: s.z, heading: s.heading ?? 0, width: s.width, length: s.length, foot: s.top - h, ground, top: s.top, ridge: s.ridge, shape: s.roof,
-        eave: s.kind === 'hangar' ? 0.3 : 0.4, doors: s.doors, ...paintOf({ kind: s.kind, tall, area, flat, walls: s.walls, cover: s.cover, doors: s.doors }, n, wallLot(n, tall), FLAT_ROOF),
+        eave: s.kind === 'hangar' ? 0.3 : 0.4, doors: s.doors, ...paintOf({ kind: s.kind, ...whole, flat, walls: s.walls, cover: s.cover, doors: s.doors }, whole.n, wallLot(whole.n, whole.tall), FLAT_ROOF),
       };
       if (s.kind === 'hangar' || (s.kind !== 'house' && flat)) {
         (large ??= new Houses(0, 0)).add(house);

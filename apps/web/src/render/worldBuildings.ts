@@ -15,7 +15,7 @@ import { CitySolids, standsAt } from '@f-light/core/citySolids';
 import { cityOf, CITY_MODELS_VERSION, decodingCityTile, fitBridges, isCityTile, type CityTile } from '@f-light/core/cityModels';
 import { cityMeshes, type CityMeshes } from './cityModels';
 import { paintOf } from './buildingPaint';
-import { wallLot } from './facades';
+import { lotAt, wallLot } from './facades';
 import { Houses, houseMaterial } from './houses';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -85,8 +85,8 @@ interface Cell {
 // terminals and commercial blocks in OSM) share identical shading and never z-fight at distance.
 const FLAT_ROOF_COL = [0.35, 0.36, 0.38] as const;
 
-/** The place's own have the looks its file gives them. */
-type Built = WorldBuilding & Pick<Structure, 'roof' | 'doors' | 'walls' | 'cover'>;
+/** The place's own have the looks its file gives them, and their colours by where they stand (facades.ts, lotAt). */
+type Built = WorldBuilding & Pick<Structure, 'roof' | 'doors' | 'walls' | 'cover'> & { lot?: number };
 
 /** A part to be built: where it stands, and its building's number, ground covered and height (buildTileMeshes). */
 interface Planned { b: Built; isOwn: boolean; x: number; z: number; n: number; area: number; tall: number }
@@ -187,7 +187,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     for (let i = 0; i < all.length; i++) {
       const b = all[i], isOwn = i < own.length;
       if (!b.joined) {
-        n = i;
+        n = b.lot ?? seedBase + i;
         area = b.width * b.length;
         tall = b.eave;
         let there = inCity(b) ? area : 0;
@@ -223,7 +223,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       houses.add({
         x, z, heading: b.heading, width: b.width, length: b.length, foot: ground - FOUNDATION, ground, top: ground + b.eave,
         ridge: pitched ? ground + b.ridge : undefined, eave: 0.35, shape: b.roof, doors: b.doors,
-        ...paintOf({ kind: b.kind, tall, area, flat: !pitched, walls: b.walls, cover: b.cover, doors: b.doors }, seedBase + n, wallLot(seedBase + n, tall), FLAT_ROOF_COL),
+        ...paintOf({ kind: b.kind, tall, area, flat: !pitched, walls: b.walls, cover: b.cover, doors: b.doors }, n, wallLot(n, tall), FLAT_ROOF_COL),
       });
     };
 
@@ -295,7 +295,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       found.push({
         u: (s.x - r.x0) / (r.x1 - r.x0), v: (s.z - r.z0) / (r.z1 - r.z0), width: s.width, length: s.length, heading: s.heading ?? 0,
         eave: s.top - ground, ridge: (s.ridge ?? s.top) - ground, kind: s.kind, joined: !!s.joined,
-        roof: s.roof, doors: s.doors, walls: s.walls, cover: s.cover,
+        roof: s.roof, doors: s.doors, walls: s.walls, cover: s.cover, lot: lotAt(s.x, s.z),
       });
     }
     return found;

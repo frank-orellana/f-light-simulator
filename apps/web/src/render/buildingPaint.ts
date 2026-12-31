@@ -1,7 +1,8 @@
 // The colours of a building of a map: those its place has for it, a hangar's by lot, and the usual ones
 // of its kind of walls. For the map's own (field.ts) and those drawn with the world's (worldBuildings.ts).
 import { DOOR_PAINTS, paintsFor, ROOF_PAINTS, WALL_PAINTS, type Colour, type RoofPaint, type WallPaint } from '@f-light/core/hangars';
-import { facadeOf, wallColour, type Facade } from './facades';
+import type { Structure } from '@f-light/core/map';
+import { facadeOf, lotAt, wallColour, type Facade } from './facades';
 
 /** Repeatable 0..1 from a number, for colours that stay put. */
 export const pick = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
@@ -13,6 +14,16 @@ interface Painted {
   tall: number; area: number; flat: boolean;
   walls?: WallPaint; cover?: RoofPaint;
   doors?: readonly unknown[];
+}
+
+/** The building of a map's list whose first part is the i-th: the number its colours go by, the ground all its parts cover and the highest's height. */
+export function wholeAt(structures: readonly Structure[], i: number): { n: number; area: number; tall: number } {
+  let area = 0, tall = 0;
+  for (let j = i; j < structures.length && (j === i || structures[j].joined); j++) {
+    area += structures[j].width * structures[j].length;
+    tall = Math.max(tall, structures[j].top - (structures[j].ground ?? 0));
+  }
+  return { n: structures[i] ? lotAt(structures[i].x, structures[i].z) : 0, area, tall };
 }
 
 /** What the walls, the roof and the doors look like; n: the building's number, lot: that of its walls (facades.ts, wallLot). flatRoof: the usual shade of a flat roof. */
