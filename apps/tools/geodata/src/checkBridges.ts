@@ -15,7 +15,7 @@ import { scannedBuildings, solidOf } from './place/scanned.ts';
 import { cityOf, geoToLocal, tileName, tileOf, WORLD_BUILDING_ZOOM, type TileKey } from './place/simCore.ts';
 
 /** Processes at once: each needs a core and up to 1 GB of memory. */
-const LANES = 4;
+const LANES = 3;
 /** Faults smaller than this are only counted: a crack between two of a model's triangles. Not by what they cover, m², alone: a curtain a few cm thin, from a truss down to the water, stops an airplane too, m³. */
 const SMALL = { area: 0.5, room: 1 };
 /** A bridge's name goes to a fault this near to one of its corners, m. */
