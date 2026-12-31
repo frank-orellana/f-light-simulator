@@ -38,7 +38,7 @@ export const es: Texts = {
   learnTitle: 'Aprende a volar',
   learnPath: 'Entrenamiento, Cómo volar.',
   learnText: 'Un control cada vez, y después un vuelo por los anillos. Empieza aquí si nunca has volado nada.',
-  learnAlt: 'Una lección: un avión amarillo y azul va hacia un anillo verde en el cielo, sobre un aeródromo y una pista de karts.',
+  learnAlt: 'Una lección: un avión rojo y blanco va hacia un anillo verde en el cielo, sobre un aeródromo y una pista de karts.',
   landTitle: 'Aterriza desde la cabina',
   landPath: 'Entrenamiento, Aproximación, flaps y aterrizaje.',
   landText: 'Baja por tres anillos hasta la pista.',

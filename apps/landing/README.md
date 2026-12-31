@@ -56,6 +56,10 @@ It opens the game at Lake Tahoe (KTVL) with the Cadet, and a pretend controller 
 taken. Radio and plane so always agree, as the game draws both. Look at the frames afterwards (`apps/web/.perf/landing-hero`):
 stick right is the right aileron up, stick back the elevator up, rudder stick right the rudder to the right.
 
+`--pilot X,Z` is where the pilot stands and `--radio UP,TURNS` how high and how small the radio is; with `--still` it takes only the
+picture at rest, in half a minute, to choose them. The mountains must stay under the title and the sticks above four fifths of
+the height, because a wide, low window (1920 x 950) cuts the picture there. Look at 1366 x 650 and at a phone too.
+
 How it is shown: a picture of all the patches that differ from the still, which `page.js` puts on a canvas over it. No video: one
 has colours of its own, so its edges would show, and browsers may refuse to start it. Each width of the still has patches of its
 own, cut on the same pixels. They load after the page, and move only in sight. Not at all for those who asked for less motion or
@@ -64,5 +68,11 @@ less data; everyone else has a button to stop them.
 If the part of the picture shown changes (`STILLS` in `hero.ts`), look at the page's sky too: `--sky` in `page.css` and `theme-color` in
 `page.html` carry on the picture's.
 
-**The others:** `node apps/landing/pictures.ts NAME FILE` cuts and shrinks a screenshot (`lesson`, `cockpit`, `race`; which part is in its
-table), such as those of `pnpm storyboard` and `pnpm renders --shots`. Only of maps cleared for publishing.
+**The others:** `node apps/landing/pictures.ts NAME FILE` cuts and shrinks a screenshot 1280 wide or larger (which part is in its table). Only of
+maps cleared for publishing.
+
+| Name | Its screenshot |
+|---|---|
+| `lesson` | `pnpm storyboard how-to-fly --plain --dir apps/web/.perf/plain`: the one called `rings`. `--plain` leaves out the game's texts, which are in one language |
+| `cockpit` | `pnpm storyboard real-landing --dir apps/web/.perf/plain`: the one called `glideslope` |
+| `race` | `pnpm renders --shots`: `game-a-race-view-1.png` |

@@ -14,7 +14,7 @@ interface Picture {
 }
 
 const PICTURES: Record<string, Record<string, Picture>> = {
-  lesson: { lesson: { of: 1280, part: [312, 72, 688, 560], widths: [480, 880], quality: 56 } },
+  lesson: { lesson: { of: 1280, part: [200, 0, 885, 720], widths: [480, 880], quality: 56 } },
   cockpit: { cockpit: { of: 1280, part: [274, 233, 731, 487], widths: [400, 640], quality: 58 } },
   race: { race: { of: 1280, part: [256, 215, 768, 512], widths: [400, 640], quality: 58 } },
 };

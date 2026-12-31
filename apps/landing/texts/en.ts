@@ -37,7 +37,7 @@ export const en = {
   learnTitle: 'Learn to fly',
   learnPath: 'Training, How to fly.',
   learnText: 'One control at a time, then a flight through the rings. Start here if you have never flown anything.',
-  learnAlt: 'A lesson: a yellow and blue plane heading for a green ring in the sky, over an airfield and a kart track.',
+  learnAlt: 'A lesson: a red and white plane heading for a green ring in the sky, over an airfield and a kart track.',
   landTitle: 'Land from the cockpit',
   landPath: 'Training, Approach, flaps &amp; landing.',
   landText: 'Down through three rings to the runway.',
