@@ -75,6 +75,7 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
 - **`bevel`** on a box: how far its edges are rounded off, m, in high detail. Its sides stay flat, and the strips
   between them are shaded round: 44 triangles in place of 12.
 - **`flutes`** on a cylinder: the grooves of an old stone column, how deep as a share of its radius (0.1), in high and ultra detail. Every other of its `sides` corners lies in, so 20 make ten.
+- **`arc`** on a lathe: turned only from one heading to another (rad, clockwise from the front) and flat at both ends: a curved wall, a stand, a dam. `sides` are then those along the arc.
 - **`mirror` and `repeat`** keep pairs and rows as one part: changing one rung changes them all.
 - **Ids are stable.** The editor, undo and agents name a part by its id, `railing/post` in a group.
 - **Solid parts make what can be hit.** Each is a box in the physics, with the shape in it that is solid when

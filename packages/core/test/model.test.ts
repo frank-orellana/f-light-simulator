@@ -68,6 +68,8 @@ test('mesh: every shape is closed, faces out and has the volume it should, in bo
       ['dome', { shape: 'sphere', radius: 0.5, stretch: [1, 0.6, 1.2], dome: true }, undefined],
       // Radius 0.2 to 0.3, its height going from 0.2 to 0.1: the sum of radius times height.
       ['tyre', { shape: 'lathe', profile: TYRE }, ring * (0.01 - 0.019 / 3)],
+      ['part of a turn', { shape: 'lathe', profile: TYRE, arc: [-0.5, 1], sides: 6 }, detail === 'high' ? 6 * Math.sin(0.25) * (0.01 - 0.019 / 3) : 3 * Math.sin(0.5) * (0.01 - 0.019 / 3)],
+      ['a wedge', { shape: 'lathe', profile: [[0, 0], [1, 0], [1, 1], [0, 1]], arc: [0, 1] }, undefined],
       ['tube', { shape: 'tube', radius: 0.05, path: [[0, 0, 0], [0, 0, 2]] }, tube * 2],
       // Mitred at its bends, a bar holds as much as its middle line is long.
       ['bent tube', { shape: 'tube', radius: 0.05, path: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 1.5, 0.7]] }, tube * (2 + Math.hypot(0.5, 0.7))],
@@ -208,7 +210,7 @@ test('solids: boxes hold every point of the solid part drawn (nearly, if round),
   const place = { at: [2, 1, -1], heading: 0.5, pitch: -0.4, roll: 0.3, mirror: 'x', repeat: { count: 2, step: [0, 3, 0.5] }, solid: true, material: 'red' };
   const shapes: Record<string, unknown>[] = [
     { shape: 'box', size: [1, 0.5, 2] }, { shape: 'cylinder', radius: 0.3, height: 1 }, { shape: 'plate', outline: L, thickness: 0.2 },
-    { shape: 'lathe', profile: TYRE }, { shape: 'sphere', radius: 0.4 }, { shape: 'sphere', radius: 0.4, stretch: [1, 1.5, 0.7] }, { shape: 'sphere', radius: 0.4, stretch: [1, 0.8, 1.3], dome: true }, { shape: 'tube', radius: 0.05, path: [[0, 0, 0], [0.3, 1, 0.2]] }, { shape: 'tube', radius: [0.3, 0.1], path: [[0, 0, 0], [0.3, 1, 0.2]] },
+    { shape: 'lathe', profile: TYRE }, { shape: 'lathe', profile: TYRE, arc: [-0.5, 1] }, { shape: 'sphere', radius: 0.4 }, { shape: 'sphere', radius: 0.4, stretch: [1, 1.5, 0.7] }, { shape: 'sphere', radius: 0.4, stretch: [1, 0.8, 1.3], dome: true }, { shape: 'tube', radius: 0.05, path: [[0, 0, 0], [0.3, 1, 0.2]] }, { shape: 'tube', radius: [0.3, 0.1], path: [[0, 0, 0], [0.3, 1, 0.2]] },
   ];
   const holds = (b: PropBox, p: Vec3, spare: number) => axesOf(b.heading, b.pitch, b.roll).every((a, k) => Math.abs(dot(sub(p, b.at), a)) <= b.size[k] / 2 + spare);
   for (const shape of shapes) {
@@ -221,6 +223,13 @@ test('solids: boxes hold every point of the solid part drawn (nearly, if round),
       for (const c of p) assert.ok(boxes.some((b) => holds(b, c, spare)), `${String(shape.shape)} at ${c.join()}`);
     }
   }
+  // A curved wall: solid along its arc and nowhere else, also in its hollow.
+  const wall = parseModel(model([{ id: 'w', shape: 'lathe', profile: [[9, 0], [10, 0], [10, 3], [9.5, 3]], arc: [0, Math.PI / 2], material: 'red', solid: true }]));
+  const inWall = (r: number, y: number, h: number) => solidBoxes(wall).some((b) => insideStructure(asStructure(b), [r * Math.sin(h), y, r * Math.cos(h)], touch()));
+  for (const h of [0.02, 0.4, 0.8, 1.55]) assert.deepEqual([[8.8, 0.1], [9.1, 0.1], [9.9, 0.1], [9.2, 2.9], [9.6, 2.9], [10.2, 2.9]].map(([r, y]) => inWall(r, y, h)), [false, true, true, false, true, false], `at ${h}`);
+  for (const h of [-0.05, 1.63, 3]) assert.equal(inWall(9.5, 1, h), false);
+  assert.ok(near(modelBounds(wall).min[0], 0, 1e-9) && near(modelBounds(wall).max[2], 10, 1e-9));
+  assert.match(problemsOf(model([{ ...wall.parts[0], arc: [1, 0] }])).join(), /arc/);
   // A loft: one shape per stretch, that rises with it, whichever way its sections go: open air under the chute.
   const sections = [{ z: -1, y: 1, width: 0.5, height: 0.1 }, { z: 0, width: 0.6, height: 0.1 }, { z: 1, width: 0.6, height: 0.1 }];
   for (const list of [sections, [...sections].reverse()]) {

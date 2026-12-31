@@ -7,7 +7,7 @@ export const MODEL_ID = /^[a-z][A-Za-z0-9]{0,62}$/;
 
 /** A part's fields in the file's order; `parts` goes last, a line each. */
 const PART_KEYS = [
-  'id', 'shape', 'from', 'piece', 'at', 'heading', 'pitch', 'roll', 'size', 'bevel', 'radius', 'stretch', 'dome', 'topRadius', 'hole', 'height', 'path', 'outline', 'profile', 'sides', 'flutes', 'thickness',
+  'id', 'shape', 'from', 'piece', 'at', 'heading', 'pitch', 'roll', 'size', 'bevel', 'radius', 'stretch', 'dome', 'topRadius', 'hole', 'height', 'path', 'outline', 'profile', 'arc', 'sides', 'flutes', 'thickness',
   'span', 'chord', 'tipChord', 'sweep', 'airfoil', 'thicknessRatio', 'inside', 'controls', 'sections', 'clumps', 'crops', 'upright', 'drape',
   'material', 'faces', 'repeat', 'mirror', 'solid', 'role', 'moves', 'mass', 'seen', 'detail',
 ];

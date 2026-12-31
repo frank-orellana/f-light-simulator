@@ -96,7 +96,7 @@ export const model = {
     fields: {
       id: 'Nombre', x: 'Derecha (m)', y: 'Arriba (m)', z: 'Frente (m)', heading: 'Rumbo (°)', pitch: 'Cabeceo (°)', roll: 'Alabeo (°)',
       width: 'Ancho (m)', height: 'Alto (m)', length: 'Largo (m)', radius: 'Radio (m)', topRadius: 'Radio de arriba (m)', hole: 'Radio del hueco (m)', stretch: 'Estirar', dome: 'Solo la mitad de arriba (una cúpula)', bevel: 'Bordes redondeados (m)', flutes: 'Estrías (parte del radio)', sides: 'Lados', auto: 'según su tamaño', thickness: 'Grosor (m)',
-      path: 'Recorrido: derecha, arriba, frente (m)', taper: 'Con radio en cada punto', taperPath: 'Recorrido: derecha, arriba, frente, radio (m)', outline: 'Contorno: derecha, arriba (m)', profile: 'Perfil: radio, arriba (m)',
+      path: 'Recorrido: derecha, arriba, frente (m)', taper: 'Con radio en cada punto', taperPath: 'Recorrido: derecha, arriba, frente, radio (m)', outline: 'Contorno: derecha, arriba (m)', profile: 'Perfil: radio, arriba (m)', arcFrom: 'Girado desde (°)', arcTo: 'hasta (°)', allRound: 'toda la vuelta',
       material: 'Material', faces: 'Otros materiales en algunas caras', sameFace: 'Como el resto', count: 'Copias', step: 'Cada copia se mueve', mirror: 'Reflejada', detail: 'Se ve en detalle', solid: 'Sólida: las aeronaves chocan', solidShape: 'Se choca como',
       span: 'Envergadura, un lado (m)', chord: 'Cuerda (m)', tipChord: 'Cuerda en la punta (m)', sweep: 'Flecha (m)', inside: 'Dentro del cuerpo (m)', thicknessRatio: 'Grosor ÷ cuerda', airfoil: 'Perfil del ala',
       clumps: 'Ramilletes: derecha, arriba, frente, alcance (m)', crops: 'En la imagen: izquierda, arriba, derecha, abajo (%)', upright: 'La imagen se queda derecha',
@@ -172,6 +172,7 @@ export const model = {
       taper: 'Más gruesa en un sitio que en otro: una rama, un mástil, un cuerno',
       outline: 'Las esquinas de la lámina, en orden. Sus lados no pueden cruzarse',
       profile: 'El contorno que se gira: a qué distancia del centro y a qué altura, punto a punto',
+      arc: 'Solo una parte de la vuelta, para un muro curvo o una presa: 0 es el frente, 90 la derecha. Vacío: toda la vuelta',
       clumps: 'Dónde está cada ramillete de hojas y hasta dónde llegan sus hojas. Cada uno son imágenes planas que se cruzan, más cuanto mayor es el nivel de detalle',
       crops: 'Cada ramillete de hojas de la imagen, desde sus bordes izquierdo y superior. Los de la parte los toman por turno',
       upright: 'La parte de arriba de la imagen se queda arriba, para una rama con hojas que cuelga o crece hacia un lado. Sin marcar: girada de cualquier modo, para un ramillete redondo',

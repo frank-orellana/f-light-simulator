@@ -29,7 +29,14 @@ function shapeBounds(part: ShapePart): Bounds {
     case 'box': case 'mesh': return { min: part.size.map((v) => -v / 2) as Vec3, max: part.size.map((v) => v / 2) as Vec3 };
     case 'cylinder': return round(Math.max(part.radius, part.topRadius ?? 0), -part.height / 2, part.height / 2);
     case 'sphere': { const [x, y, z] = radiiOf(part); return { min: [-x, part.dome ? 0 : -y, -z], max: [x, y, z] }; }
-    case 'lathe': return round(range(part.profile, 0)[1], ...range(part.profile, 1));
+    case 'lathe': {
+      const [r0, r1] = range(part.profile, 0), [y0, y1] = range(part.profile, 1);
+      if (!part.arc) return round(r1, y0, y1);
+      // Its two ends, and where it is widest to the front, back and sides on the way.
+      const [from, to] = part.arc, quarter = Math.PI / 2, turns = [from, to];
+      for (let k = Math.ceil(from / quarter); k * quarter < to; k++) turns.push(k * quarter);
+      return boundsOf(turns.flatMap((h) => [r0, r1].flatMap((r) => [y0, y1].map((y): Vec3 => [r * Math.sin(h), y, r * Math.cos(h)]))));
+    }
     case 'plate': {
       const [x0, x1] = range(part.outline, 0), [y0, y1] = range(part.outline, 1);
       return { min: [x0, y0, -part.thickness / 2], max: [x1, y1, part.thickness / 2] };
@@ -117,7 +124,7 @@ function stretch(frame: Frame, along: 0 | 1 | 2, [a, b]: readonly [Station, Stat
 
 /** How far a lathe or a loft may be from its few stretches: this share of its half width, m. */
 const STRAY = 0.06;
-/** And a plate, as a share of its longer side. */
+/** And a plate, or a lathe that is not turned all round, as a share of its longer side. */
 const PLATE_STRAY = 0.01;
 /** A loft with corners rounder than this is an ellipse across, else a box. */
 const ROUND = 0.75;
@@ -137,6 +144,18 @@ function turnedRuns(profile: readonly Vec2[]): [Station, Station][] {
   // What is within one that was closed is in it already.
   return solid.filter((two, i) => !solid.some((o, j) => j !== i && !o[0].hole && o[0].t <= two[0].t + 1e-9 && o[1].t >= two[1].t - 1e-9
     && two.every((s, k) => all[j][k].hole![0] > 0 && s.half[0] <= Math.max(...all[j].map((h) => h.hole![0])) + stray)));
+}
+
+/** The most one straight piece of a lathe's arc turns, rad. */
+const ARC_STEP = Math.PI / 18;
+
+/** A lathe turned only part of the way: upright pieces side by side along its arc, each its place there and its shape across. */
+function arcPieces(profile: readonly Vec2[], [from, to]: Vec2): { heading: number; two: [Station, Station] }[] {
+  const count = Math.ceil((to - from) / ARC_STEP), step = (to - from) / count, wide = Math.tan(step / 2);
+  const runs = runsOf(profile.map(([r, y]): Vec2 => [y, r]), 0).flatMap((run) => stretches(run, range(profile, 0)[1] * PLATE_STRAY));
+  return Array.from({ length: count }, (_, i) => from + (i + 0.5) * step).flatMap((heading) => runs.map((two) => ({
+    heading, two: two.map((s): Station => ({ t: s.t, at: [0, s.at[0]], half: [(s.at[0] + s.half[0]) * wide, s.half[0]] })) as [Station, Station],
+  })));
 }
 
 const holeOf = (hole?: number): { hole?: Vec2 } => (hole && hole >= LEAST_HOLE ? { hole: [hole, hole] } : {});
@@ -192,7 +211,8 @@ export function solidBoxes(model: { parts: readonly ModelPart[] }): PropBox[] {
         const end = (r: number, t: number): Station => ({ t, at: [0, 0], half: [r, r], ...holeOf(part.hole) });
         out.push(stretch(frame, 1, [end(part.radius, -part.height / 2), end(part.topRadius ?? part.radius, part.height / 2)], true));
       } else if (part.shape === 'lathe') {
-        for (const two of turnedRuns(part.profile)) out.push(stretch(frame, 1, two, true));
+        if (!part.arc) for (const two of turnedRuns(part.profile)) out.push(stretch(frame, 1, two, true));
+        else for (const { heading, two } of arcPieces(part.profile, part.arc)) out.push(stretch({ ...frame, axes: axesOf(heading).map((a) => applyAxes(frame.axes, a)) as Axes }, 1, two, false));
       } else if (part.shape === 'wing') {
         const { span, chord, tipChord = chord, sweep = 0 } = part;
         const y = range(airfoilOutline(part.airfoil, part.thicknessRatio ?? THICKNESS_RATIO, 20), 1);
