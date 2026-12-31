@@ -1371,7 +1371,8 @@ the GPU at 8.2 to 11.9 ms. Slowest are the views that move or have the most scri
 | `kbos` | harbour 73, downtown 72, street 72, Back Bay 71, avenue 67, terminals 69, Tobin 69, Zakim 67, Longfellow 67, flight 68 | avenue, Zakim, Longfellow: 8.3-8.4 ms of script |
 | `national-mall` | from the air 71, Lincoln 72, Monument 68, Capitol 71, pool 72, Georgetown 72, Arlington 73, Key Bridge 72, flight 65 | flight: 10.1 ms, 12 late frames a second. Georgetown is the GPU's heaviest: 11.9 ms, 92 % busy |
 
-The geodata server was away for a moment at the Mall's Monument or Capitol, so measure those two again before comparing with them.
+The geodata server was away for a moment at the Mall's Monument or Capitol. Measured again the same evening (8415b8dc, with the change to soft edges): Monument
+69 fps, 10.4 ms, Capitol 70 fps, 9.9 ms, Georgetown 70 fps, 11.5 ms, flight 63 fps, 9.8 ms, with 17 late frames a second.
 
 ### Tried and left out
 

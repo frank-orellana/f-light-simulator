@@ -7,18 +7,18 @@ const HEIGHT = 800;
 export const FADE = 480;
 /** The ground is looked at in so many places along each side, this many of them a frame. */
 const PLACES = 64, A_FRAME = 4;
-/** This far outside the area an eye sees nothing of the far haze, m. */
-const OUTSIDE = 100;
+/** From this far inside the area's edge the far haze fades, to nothing at the edge, m: the warning grid is there by then. */
+const AT_EDGE = 100;
 /** The wall goes this far under the lowest of them, m, and this part of their range: between two it may be lower. */
 const UNDER = 10, UNDER_PART = 0.1;
 
 /**
- * How much of the far haze an eye at x, z sees, 0 to 1. It is what lies beyond the edge as seen from inside: from outside, the
- * wall would be a pale block with upright edges in the sky and over the houses.
+ * How much of the far haze an eye at x, z sees, 0 to 1. It is what lies beyond the edge as seen from inside: from outside, however
+ * near, the wall would be a pale block with upright edges in the sky and over the houses.
  */
 export function hazeSeenFrom({ x0, x1, z0, z1 }: Area, x: number, z: number) {
-  const outside = Math.max(x0 - x, x - x1, z0 - z, z - z1);
-  return 1 - Math.min(1, Math.max(0, outside / OUTSIDE));
+  const inside = Math.min(x - x0, x1 - x, z - z0, z1 - z);
+  return Math.min(1, Math.max(0, inside / AT_EDGE));
 }
 
 /**
