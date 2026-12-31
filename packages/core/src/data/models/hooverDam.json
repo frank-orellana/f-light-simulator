@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "id": "hooverDam",
+  "category": "buildings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "concrete": { "colour": "#cfc3ad", "rough": 0.95 },
+    "walk": { "colour": "#ddd4c2", "rough": 0.95 },
+    "road": { "colour": "#55534f", "rough": 0.95 },
+    "powerhouse": { "colour": "#d9cfbb", "rough": 0.9 },
+    "visitor": { "colour": "#b98f6c", "rough": 0.9 },
+    "roof": { "colour": "#8c8577", "rough": 0.7 },
+    "glass": { "colour": "#2f3a40", "rough": 0.3 },
+    "bronze": { "colour": "#5a4a35", "rough": 0.5, "metal": 0.5 },
+    "steel": { "colour": "#8f9391", "rough": 0.6, "metal": 0.3 }
+  },
+  "parts": [
+    { "id": "near", "shape": "group", "detail": "high", "parts": [
+      { "id": "dam", "shape": "lathe", "profile": [[51, 0], [152.3, 0], [152.3, 178.7], [138.6, 178.7], [136.3, 166], [134.3, 158], [132.3, 153], [128.3, 144], [122.3, 132], [112.3, 119], [92.3, 91], [72.3, 63], [52.3, 41]], "arc": [-1.0821, 1.0821], "sides": 48, "material": "concrete", "solid": true },
+      { "id": "road", "shape": "lathe", "profile": [[141.4, 178.6], [149.6, 178.6], [149.6, 179], [141.4, 179]], "arc": [-1.0821, 1.0821], "sides": 48, "material": "road" },
+      { "id": "upstreamWalk", "shape": "lathe", "profile": [[149.6, 178.6], [152.3, 178.6], [152.3, 180.3], [151.8, 180.3], [151.8, 179.2], [149.6, 179.2]], "arc": [-1.0821, 1.0821], "sides": 48, "material": "walk" },
+      { "id": "downstreamWalk", "shape": "lathe", "profile": [[138.6, 178.6], [141.4, 178.6], [141.4, 179.2], [139.1, 179.2], [139.1, 180.3], [138.6, 180.3]], "arc": [-1.0821, 1.0821], "sides": 48, "material": "walk" },
+      { "id": "pilaster0", "shape": "group", "at": [0, 0, 137.6], "heading": 0, "parts": [
+        { "id": "shaft", "shape": "box", "at": [0, 173.5, 0], "size": [3, 17, 3.6], "material": "concrete" }
+      ] },
+      { "id": "pilaster1", "shape": "group", "at": [17.36, 0, 136.5], "heading": 0.1265, "mirror": "x", "parts": [
+        { "id": "shaft", "shape": "box", "at": [0, 173.5, 0], "size": [3, 17, 3.6], "material": "concrete" }
+      ] },
+      { "id": "pilaster3", "shape": "group", "at": [50.99, 0, 127.8], "heading": 0.3796, "mirror": "x", "parts": [
+        { "id": "shaft", "shape": "box", "at": [0, 173.5, 0], "size": [3, 17, 3.6], "material": "concrete" }
+      ] },
+      { "id": "pilaster4", "shape": "group", "at": [66.71, 0, 120.35], "heading": 0.5061, "mirror": "x", "parts": [
+        { "id": "shaft", "shape": "box", "at": [0, 173.5, 0], "size": [3, 17, 3.6], "material": "concrete" }
+      ] },
+      { "id": "pilaster5", "shape": "group", "at": [81.36, 0, 110.97], "heading": 0.6327, "mirror": "x", "parts": [
+        { "id": "shaft", "shape": "box", "at": [0, 173.5, 0], "size": [3, 17, 3.6], "material": "concrete" }
+      ] },
+      { "id": "pilaster7", "shape": "group", "at": [106.56, 0, 87.06], "heading": 0.8858, "mirror": "x", "parts": [
+        { "id": "shaft", "shape": "box", "at": [0, 173.5, 0], "size": [3, 17, 3.6], "material": "concrete" }
+      ] },
+      { "id": "pilaster8", "shape": "group", "at": [116.69, 0, 72.92], "heading": 1.0123, "mirror": "x", "parts": [
+        { "id": "shaft", "shape": "box", "at": [0, 173.5, 0], "size": [3, 17, 3.6], "material": "concrete" }
+      ] },
+      { "id": "crestTower2", "shape": "group", "at": [34.2, 0, 132.25], "heading": 0.2531, "mirror": "x", "parts": [
+        { "id": "shaft", "shape": "box", "at": [0, 175.5, 0], "size": [7, 27, 6.4], "material": "concrete", "solid": true },
+        { "id": "head", "shape": "box", "at": [0, 190, 0], "size": [5.6, 2, 5], "material": "concrete", "solid": true },
+        { "id": "door", "shape": "box", "at": [0, 180.6, 3.25], "size": [1.8, 3.2, 0.12], "material": "bronze" },
+        { "id": "slits", "shape": "box", "at": [-1.8, 185.5, 3.25], "size": [0.7, 5, 0.12], "material": "glass", "repeat": { "count": 3, "step": [1.8, 0, 0] } },
+        { "id": "slitsBack", "shape": "box", "at": [-1.8, 181, -3.25], "size": [0.7, 11, 0.12], "material": "glass", "repeat": { "count": 3, "step": [1.8, 0, 0] } }
+      ] },
+      { "id": "crestTower6", "shape": "group", "at": [94.03, 0, 99.09], "heading": 0.7592, "mirror": "x", "parts": [
+        { "id": "shaft", "shape": "box", "at": [0, 175.5, 0], "size": [7, 27, 6.4], "material": "concrete", "solid": true },
+        { "id": "head", "shape": "box", "at": [0, 190, 0], "size": [5.6, 2, 5], "material": "concrete", "solid": true },
+        { "id": "door", "shape": "box", "at": [0, 180.6, 3.25], "size": [1.8, 3.2, 0.12], "material": "bronze" },
+        { "id": "slits", "shape": "box", "at": [-1.8, 185.5, 3.25], "size": [0.7, 5, 0.12], "material": "glass", "repeat": { "count": 3, "step": [1.8, 0, 0] } },
+        { "id": "slitsBack", "shape": "box", "at": [-1.8, 181, -3.25], "size": [0.7, 11, 0.12], "material": "glass", "repeat": { "count": 3, "step": [1.8, 0, 0] } }
+      ] },
+      { "id": "nevadaNear", "shape": "group", "at": [-98, 0, 178], "parts": [
+        { "id": "core", "shape": "cylinder", "at": [0, 150, 0], "radius": 8, "topRadius": 7.4, "height": 58, "sides": 12, "material": "concrete", "solid": true },
+        { "id": "fins0", "shape": "plate", "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "fins1", "shape": "plate", "heading": 0.5236, "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "fins2", "shape": "plate", "heading": 1.0472, "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "fins3", "shape": "plate", "heading": 1.5708, "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "fins4", "shape": "plate", "heading": 2.0944, "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "fins5", "shape": "plate", "heading": 2.618, "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "gallery", "shape": "cylinder", "at": [0, 178.5, 0], "radius": 10.4, "height": 1.2, "sides": 24, "material": "concrete", "solid": true },
+        { "id": "house", "shape": "cylinder", "at": [0, 184, 0], "radius": 8, "height": 10, "sides": 12, "material": "concrete", "solid": true },
+        { "id": "step", "shape": "cylinder", "at": [0, 190, 0], "radius": 6.4, "height": 2.4, "sides": 12, "material": "concrete", "solid": true },
+        { "id": "roof", "shape": "cylinder", "at": [0, 192.2, 0], "radius": 5, "topRadius": 1.2, "height": 2, "sides": 12, "material": "roof" }
+      ] },
+      { "id": "nevadaFar", "shape": "group", "at": [-94, 0, 237], "parts": [
+        { "id": "core", "shape": "cylinder", "at": [0, 150, 0], "radius": 8, "topRadius": 7.4, "height": 58, "sides": 12, "material": "concrete", "solid": true },
+        { "id": "fins0", "shape": "plate", "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "fins1", "shape": "plate", "heading": 0.5236, "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "fins2", "shape": "plate", "heading": 1.0472, "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "fins3", "shape": "plate", "heading": 1.5708, "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "fins4", "shape": "plate", "heading": 2.0944, "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "fins5", "shape": "plate", "heading": 2.618, "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "gallery", "shape": "cylinder", "at": [0, 178.5, 0], "radius": 10.4, "height": 1.2, "sides": 24, "material": "concrete", "solid": true },
+        { "id": "house", "shape": "cylinder", "at": [0, 184, 0], "radius": 8, "height": 10, "sides": 12, "material": "concrete", "solid": true },
+        { "id": "step", "shape": "cylinder", "at": [0, 190, 0], "radius": 6.4, "height": 2.4, "sides": 12, "material": "concrete", "solid": true },
+        { "id": "roof", "shape": "cylinder", "at": [0, 192.2, 0], "radius": 5, "topRadius": 1.2, "height": 2, "sides": 12, "material": "roof" }
+      ] },
+      { "id": "arizonaNear", "shape": "group", "at": [103, 0, 146], "parts": [
+        { "id": "core", "shape": "cylinder", "at": [0, 150, 0], "radius": 8, "topRadius": 7.4, "height": 58, "sides": 12, "material": "concrete", "solid": true },
+        { "id": "fins0", "shape": "plate", "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "fins1", "shape": "plate", "heading": 0.5236, "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "fins2", "shape": "plate", "heading": 1.0472, "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "fins3", "shape": "plate", "heading": 1.5708, "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "fins4", "shape": "plate", "heading": 2.0944, "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "fins5", "shape": "plate", "heading": 2.618, "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "gallery", "shape": "cylinder", "at": [0, 178.5, 0], "radius": 10.4, "height": 1.2, "sides": 24, "material": "concrete", "solid": true },
+        { "id": "house", "shape": "cylinder", "at": [0, 184, 0], "radius": 8, "height": 10, "sides": 12, "material": "concrete", "solid": true },
+        { "id": "step", "shape": "cylinder", "at": [0, 190, 0], "radius": 6.4, "height": 2.4, "sides": 12, "material": "concrete", "solid": true },
+        { "id": "roof", "shape": "cylinder", "at": [0, 192.2, 0], "radius": 5, "topRadius": 1.2, "height": 2, "sides": 12, "material": "roof" }
+      ] },
+      { "id": "arizonaFar", "shape": "group", "at": [107.5, 0, 204], "parts": [
+        { "id": "core", "shape": "cylinder", "at": [0, 150, 0], "radius": 8, "topRadius": 7.4, "height": 58, "sides": 12, "material": "concrete", "solid": true },
+        { "id": "fins0", "shape": "plate", "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "fins1", "shape": "plate", "heading": 0.5236, "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "fins2", "shape": "plate", "heading": 1.0472, "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "fins3", "shape": "plate", "heading": 1.5708, "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "fins4", "shape": "plate", "heading": 2.0944, "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "fins5", "shape": "plate", "heading": 2.618, "outline": [[-11.6, 121], [11.6, 121], [9.7, 178], [-9.7, 178]], "thickness": 1.5, "material": "concrete" },
+        { "id": "gallery", "shape": "cylinder", "at": [0, 178.5, 0], "radius": 10.4, "height": 1.2, "sides": 24, "material": "concrete", "solid": true },
+        { "id": "house", "shape": "cylinder", "at": [0, 184, 0], "radius": 8, "height": 10, "sides": 12, "material": "concrete", "solid": true },
+        { "id": "step", "shape": "cylinder", "at": [0, 190, 0], "radius": 6.4, "height": 2.4, "sides": 12, "material": "concrete", "solid": true },
+        { "id": "roof", "shape": "cylinder", "at": [0, 192.2, 0], "radius": 5, "topRadius": 1.2, "height": 2, "sides": 12, "material": "roof" }
+      ] },
+      { "id": "nevadaBridge", "shape": "group", "at": [-84.01, 0, 151.98], "heading": -0.4934, "parts": [
+        { "id": "deck", "shape": "box", "at": [0, 178.4, 0], "size": [4.4, 0.9, 43.1], "material": "concrete", "solid": true },
+        { "id": "truss", "shape": "box", "at": [-1.9, 176.9, 0], "size": [0.3, 2.2, 43.1], "material": "steel", "mirror": "x" },
+        { "id": "rail", "shape": "box", "at": [-2.1, 179.4, 0], "size": [0.15, 1.1, 43.1], "material": "steel", "mirror": "x" }
+      ] },
+      { "id": "nevadaFarBridge", "shape": "group", "at": [-96, 0, 207.5], "heading": 0.0677, "parts": [
+        { "id": "deck", "shape": "box", "at": [0, 178.4, 0], "size": [4.4, 0.9, 43.1], "material": "concrete", "solid": true },
+        { "id": "truss", "shape": "box", "at": [-1.9, 176.9, 0], "size": [0.3, 2.2, 43.1], "material": "steel", "mirror": "x" },
+        { "id": "rail", "shape": "box", "at": [-2.1, 179.4, 0], "size": [0.15, 1.1, 43.1], "material": "steel", "mirror": "x" }
+      ] },
+      { "id": "arizonaBridge", "shape": "group", "at": [91.62, 0, 132.99], "heading": 0.7188, "parts": [
+        { "id": "deck", "shape": "box", "at": [0, 178.4, 0], "size": [4.4, 0.9, 18.6], "material": "concrete", "solid": true },
+        { "id": "truss", "shape": "box", "at": [-1.9, 176.9, 0], "size": [0.3, 2.2, 18.6], "material": "steel", "mirror": "x" },
+        { "id": "rail", "shape": "box", "at": [-2.1, 179.4, 0], "size": [0.15, 1.1, 18.6], "material": "steel", "mirror": "x" }
+      ] },
+      { "id": "arizonaFarBridge", "shape": "group", "at": [105.25, 0, 175], "heading": 0.0774, "parts": [
+        { "id": "deck", "shape": "box", "at": [0, 178.4, 0], "size": [4.4, 0.9, 42.2], "material": "concrete", "solid": true },
+        { "id": "truss", "shape": "box", "at": [-1.9, 176.9, 0], "size": [0.3, 2.2, 42.2], "material": "steel", "mirror": "x" },
+        { "id": "rail", "shape": "box", "at": [-2.1, 179.4, 0], "size": [0.15, 1.1, 42.2], "material": "steel", "mirror": "x" }
+      ] },
+      { "id": "middle", "shape": "box", "at": [0, 16, 28], "size": [134, 48, 52], "material": "powerhouse", "solid": true },
+      { "id": "middleParapet", "shape": "box", "at": [0, 40.6, 2.6], "size": [134, 1.2, 1.2], "material": "powerhouse" },
+      { "id": "wing", "shape": "box", "at": [-52.5, 12.5, -79], "size": [29, 41, 162], "material": "powerhouse", "mirror": "x", "solid": true },
+      { "id": "wingParapet", "shape": "box", "at": [-38.6, 33.6, -79], "size": [1.2, 1.2, 162], "material": "powerhouse", "mirror": "x" },
+      { "id": "deck", "shape": "box", "at": [-30, 1, -79], "size": [16, 18, 162], "material": "concrete", "mirror": "x", "solid": true },
+      { "id": "wingWindows", "shape": "box", "at": [-37.95, 20.5, -154], "size": [0.12, 17, 4.4], "material": "glass", "repeat": { "count": 19, "step": [0, 0, 8] }, "mirror": "x" },
+      { "id": "middleWindows", "shape": "box", "at": [-18, 22, 1.95], "size": [4.4, 26, 0.12], "material": "glass", "repeat": { "count": 5, "step": [9, 0, 0] } },
+      { "id": "transformers", "shape": "box", "at": [-34.5, 12.2, -150], "size": [4, 4.4, 5.5], "material": "steel", "repeat": { "count": 9, "step": [0, 0, 16] }, "mirror": "x" },
+      { "id": "roofVents", "shape": "box", "at": [-52, 33.9, -150], "size": [4, 1.8, 6], "material": "concrete", "repeat": { "count": 13, "step": [0, 0, 12] }, "mirror": "x" },
+      { "id": "visitorCentre", "shape": "cylinder", "at": [-119, 174, 3], "radius": 16, "height": 24, "sides": 24, "material": "visitor", "solid": true },
+      { "id": "visitorTower", "shape": "cylinder", "at": [-126, 178, 28], "radius": 6, "height": 34, "sides": 8, "material": "visitor", "solid": true },
+      { "id": "visitorGlass", "shape": "cylinder", "at": [-126, 192, 28], "radius": 6.12, "height": 5, "sides": 8, "material": "glass" }
+    ] },
+    { "id": "far", "shape": "group", "detail": "low", "parts": [
+      { "id": "dam", "shape": "lathe", "profile": [[51, 0], [152.3, 0], [152.3, 179.2], [138.6, 179.2], [134.3, 158], [122.3, 132], [112.3, 119], [52.3, 41]], "arc": [-1.0821, 1.0821], "sides": 16, "material": "concrete", "solid": true },
+      { "id": "crestTower2", "shape": "group", "at": [34.2, 0, 132.25], "heading": 0.2531, "mirror": "x", "parts": [
+        { "id": "shaft", "shape": "box", "at": [0, 176.5, 0], "size": [7, 29, 6.4], "material": "concrete" }
+      ] },
+      { "id": "crestTower6", "shape": "group", "at": [94.03, 0, 99.09], "heading": 0.7592, "mirror": "x", "parts": [
+        { "id": "shaft", "shape": "box", "at": [0, 176.5, 0], "size": [7, 29, 6.4], "material": "concrete" }
+      ] },
+      { "id": "nevadaNear", "shape": "cylinder", "at": [-98, 156, 178], "radius": 11.4, "topRadius": 8, "height": 70, "sides": 8, "material": "concrete", "solid": true },
+      { "id": "nevadaFar", "shape": "cylinder", "at": [-94, 156, 237], "radius": 11.4, "topRadius": 8, "height": 70, "sides": 8, "material": "concrete", "solid": true },
+      { "id": "arizonaNear", "shape": "cylinder", "at": [103, 156, 146], "radius": 11.4, "topRadius": 8, "height": 70, "sides": 8, "material": "concrete", "solid": true },
+      { "id": "arizonaFar", "shape": "cylinder", "at": [107.5, 156, 204], "radius": 11.4, "topRadius": 8, "height": 70, "sides": 8, "material": "concrete", "solid": true },
+      { "id": "nevadaBridge", "shape": "group", "at": [-84.01, 0, 151.98], "heading": -0.4934, "parts": [
+        { "id": "deck", "shape": "box", "at": [0, 178.4, 0], "size": [4.4, 0.9, 43.1], "material": "concrete", "solid": true }
+      ] },
+      { "id": "nevadaFarBridge", "shape": "group", "at": [-96, 0, 207.5], "heading": 0.0677, "parts": [
+        { "id": "deck", "shape": "box", "at": [0, 178.4, 0], "size": [4.4, 0.9, 43.1], "material": "concrete", "solid": true }
+      ] },
+      { "id": "arizonaBridge", "shape": "group", "at": [91.62, 0, 132.99], "heading": 0.7188, "parts": [
+        { "id": "deck", "shape": "box", "at": [0, 178.4, 0], "size": [4.4, 0.9, 18.6], "material": "concrete", "solid": true }
+      ] },
+      { "id": "arizonaFarBridge", "shape": "group", "at": [105.25, 0, 175], "heading": 0.0774, "parts": [
+        { "id": "deck", "shape": "box", "at": [0, 178.4, 0], "size": [4.4, 0.9, 42.2], "material": "concrete", "solid": true }
+      ] },
+      { "id": "middle", "shape": "box", "at": [0, 16, 28], "size": [134, 48, 52], "material": "powerhouse", "solid": true },
+      { "id": "wing", "shape": "box", "at": [-52.5, 12.5, -79], "size": [29, 41, 162], "material": "powerhouse", "mirror": "x", "solid": true },
+      { "id": "deck", "shape": "box", "at": [-30, 1, -79], "size": [16, 18, 162], "material": "concrete", "mirror": "x", "solid": true },
+      { "id": "visitorCentre", "shape": "cylinder", "at": [-119, 174, 3], "radius": 16, "height": 24, "sides": 8, "material": "visitor", "solid": true },
+      { "id": "visitorTower", "shape": "cylinder", "at": [-126, 178, 28], "radius": 6, "height": 34, "sides": 8, "material": "visitor", "solid": true }
+    ] }
+  ]
+}
