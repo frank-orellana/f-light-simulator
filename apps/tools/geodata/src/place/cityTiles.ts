@@ -36,8 +36,10 @@ export interface CityPart {
   fine?: number;
   /** How far down its walls go, m, on a slope. */
   foot?: number;
-  /** All of it shows from as far as the largest of it does, on every graphics level, however low it is. */
+  /** All of it shows from as far as the largest of it does, on every graphics level, however low it is; but for what is `slight`. */
   whole?: boolean;
+  /** Of a whole one: pieces no longer than this are small parts all the same, m. */
+  slight?: number;
   /** Its shape for far away, made by hand. */
   far?: Solid;
   /** Where the open map has buildings that are none, as the stairs up to it: corners round it, m, from its centre. */
@@ -60,8 +62,8 @@ export async function bakeCityTile(tile: TileKey, parts: CityReader, photos: rea
   /** Where each building that is in stands: the city has some twice. */
   const stood: { lat: number; lon: number; tall: number; area: number }[] = [];
   /** Heights from the ground, or a bridge's from the sea. */
-  function add(solid: Solid, centre: GeoPoint, lot: number, look: CityPart['look'], { bridge = false, error = 2, fine, foot, whole, far, clears = [] }: Pick<CityPart, 'bridge' | 'error' | 'fine' | 'foot' | 'whole' | 'far' | 'clears'> = {}) {
-    const { points, faces, large, own } = facesOf(solid, { raised: bridge, error, fine, foot, whole, far });
+  function add(solid: Solid, centre: GeoPoint, lot: number, look: CityPart['look'], { bridge = false, error = 2, fine, foot, whole, slight, far, clears = [] }: Pick<CityPart, 'bridge' | 'error' | 'fine' | 'foot' | 'whole' | 'slight' | 'far' | 'clears'> = {}) {
+    const { points, faces, large, own } = facesOf(solid, { raised: bridge, error, fine, foot, whole, slight, far });
     if (!faces.length) return;
     /** Its triangles that face up by more than this, on the tile. */
     const from = (up: number) => solid.triangles.map((t) => t.map((i) => solid.points[i])).filter((t) => upward(t) > up).map((t) => t.map(([x, , z]) => {
