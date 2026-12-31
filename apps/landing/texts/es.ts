@@ -106,6 +106,14 @@ export const es: Texts = {
   bugsText: 'Avisa desde el propio juego: pulsa <kbd>F9</kbd>, o el bichito del borde izquierdo de la pantalla. Cuenta qué pasó y qué esperabas.',
   bugsMore: 'Tus ajustes y el tipo de dispositivo van con el aviso. También una imagen de la pantalla, el registro del juego y los últimos minutos de tu vuelo, salvo que los quites. No se envía nada hasta que pulsas Enviar. Recibes un número corto, como <code>K7FQ2</code>, para referirte a él.',
 
+  privacyTitle: 'Privacidad y contacto',
+  privacyGuest: 'Juegas como invitado: esta prueba no tiene cuentas, ni anuncios, ni rastreadores de otras empresas. Tus ajustes y tu progreso se quedan en tu dispositivo. Para quitarlos, borra los datos de este sitio en tu navegador.',
+  privacyReports: 'El juego nos envía informes de uso, sin tu nombre ni tu correo. Puedes desactivarlos. Qué llevan:',
+  privacyBugs: 'Un aviso de fallo solo sale cuando pulsas Enviar.',
+  privacyAddress: 'Cloudflare entrega este sitio y pasa a nuestro servidor lo que envía el juego. Para eso, los dos ven tu dirección de internet (IP). Nuestro servidor no la guarda.',
+  privacyKept: 'Borramos los informes de uso y los avisos de fallos a los 180 días. Las copias de seguridad de nuestra base de datos pueden conservarlos más tiempo.',
+  privacyContact: '¿Tienes preguntas, o quieres que borremos un aviso de fallo (danos su número)? Escribe a',
+
   disclaimer: 'Las aeronaves se inspiran en clases reales de aeronaves. No están afiliadas a ningún fabricante, ni respaldadas ni patrocinadas por ninguno, y no llevan nombres ni marcas de fabricantes.',
   maps: 'Mapas:',
   osm: '© colaboradores de OpenStreetMap',
