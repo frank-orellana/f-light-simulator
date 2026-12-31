@@ -221,7 +221,9 @@ the aircraft approaches, and some POIs ship with the app.
      (`tiles/water/12`, core `worldWater.ts`, OpenStreetMap, some 4 KB each).
      `render/worldWater.ts` paints them on two pictures that go with the camera, read by the
      map's own ground and the world's alike; the map's own `water.json` (2.5 km, with the
-     editor's corrections) goes over them.
+     editor's corrections) goes over them. In it a reservoir is as low as the day its ground was measured, not
+     as full as its outline (geodata `place/lakeShore.ts`): where half of a body of water lies within 1 m of one
+     height, its cells more than 3 m over that are dry. Rivers have no such height and stay as drawn.
    - Where no tile is shown, the edge of the map's terrain carries on. At Marshfield the two
      differ by 0.4 m on average (2.7 m at worst): the tiles ease into the terrain's edge over
      250 m (`EDGE_BLEND`), and the physics stands on the eased tiles. A tile turning into its
