@@ -22,12 +22,14 @@ The most important first. Each is a **[bracket]** in the texts.
 7. **Legal basis for each use, and data that leaves the EU or UK** (lawyer). Is a representative there needed?
 8. **How players hear of a change** (Frank): in the game, by email or both. Neither exists yet.
 9. **The game's final name** (Frank).
-10. **The companies that handle data** (Frank): the mail service, and where players' API will run. D1's
-    [restore copies](https://developers.cloudflare.com/d1/reference/time-travel/) last 7 days on Cloudflare's free plan and 30 on a
-    paid one, and cannot be turned off. Copies made with `pnpm db:pull` stay until somebody deletes them.
-11. **Pictures and videos of the game** (Frank): the draft lets players publish them and earn from them.
-12. **Shared tracks** (Frank): may others copy and change them? Only once sharing is built.
-13. **The map data's licence next to a store's copy protection** (lawyer): OpenStreetMap's licence limits such protection.
+10. **The companies that handle data** (Frank): the mail service, and where players' API will run. If on Cloudflare: D1's
+    [restore copies](https://developers.cloudflare.com/d1/reference/time-travel/) last 7 days on the free plan and 30 on a
+    paid one, and cannot be turned off, and copies made with `pnpm db:pull` stay until somebody deletes them.
+11. **How long copies of the test server's database are kept** (Frank). `pnpm test-site backup` makes one by hand on Frank's computer, and it stays until
+    somebody deletes it. Each deploy and each restore leaves one on the server, and a deploy that works keeps the newest 3 there, however old.
+12. **Pictures and videos of the game** (Frank): the draft lets players publish them and earn from them.
+13. **Shared tracks** (Frank): may others copy and change them? Only once sharing is built.
+14. **The map data's licence next to a store's copy protection** (lawyer): OpenStreetMap's licence limits such protection.
 
 ## Not what one expects
 
@@ -44,6 +46,7 @@ True today, and in the notice for that reason. Each could be changed instead.
 | --- | --- |
 | Usage reports, their fields, the switch | core `telemetry.ts`; web `platform/telemetry.ts` |
 | 180 days, daily clean-up | server `cleanUp.ts` |
+| Copies of the database, and where the server is | server `scripts/testDatabase.ts`, `node/setup.sh`, `node/restore.sh`; its README, Backups of the test server's database |
 | Browser crash reports | `apps/web/securityHeaders.ts`; server `routes/reports.ts` |
 | Bug reports, and the day's record on the device | core `bugReport.ts`; web `platform/bugReport.ts`, `bugStore.ts`, `ui/BugReport.vue`; server `routes/bugs.ts` |
 | Account, sign-ins, codes | server `auth.ts`, `steamPlugin.ts`, `migrations/0005_auth.sql` |
