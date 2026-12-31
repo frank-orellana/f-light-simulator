@@ -96,7 +96,7 @@ export const model = {
     fields: {
       id: 'Name', x: 'Right (m)', y: 'Up (m)', z: 'Front (m)', heading: 'Heading (°)', pitch: 'Pitch (°)', roll: 'Roll (°)',
       width: 'Width (m)', height: 'Height (m)', length: 'Length (m)', radius: 'Radius (m)', topRadius: 'Top radius (m)', hole: 'Hole radius (m)', stretch: 'Stretch', dome: 'Upper half only (a dome)', bevel: 'Rounded edges (m)', flutes: 'Grooves (share of the radius)', sides: 'Sides', auto: 'by its size', thickness: 'Thickness (m)',
-      path: 'Path: right, up, front (m)', taper: 'Tapered: a radius at each point', taperPath: 'Path: right, up, front, radius (m)', outline: 'Outline: right, up (m)', profile: 'Profile: radius, up (m)',
+      path: 'Path: right, up, front (m)', taper: 'Tapered: a radius at each point', taperPath: 'Path: right, up, front, radius (m)', outline: 'Outline: right, up (m)', profile: 'Profile: radius, up (m)', arcFrom: 'Turned from (°)', arcTo: 'to (°)', allRound: 'all round',
       material: 'Material', faces: 'Other materials on some sides', sameFace: 'As the rest', count: 'Copies', step: 'Each copy moved by', mirror: 'Mirrored', detail: 'Shown in detail', solid: 'Solid: aircraft hit it', solidShape: 'Aircraft hit it as',
       span: 'Span, one side (m)', chord: 'Chord (m)', tipChord: 'Tip chord (m)', sweep: 'Sweep (m)', inside: 'Inside the body (m)', thicknessRatio: 'Thickness ÷ chord', airfoil: 'Airfoil',
       clumps: 'Bunches: right, up, front, reach (m)', crops: 'In the picture: left, top, right, bottom (%)', upright: 'Picture stays upright',
@@ -172,6 +172,7 @@ export const model = {
       taper: 'Thicker in one place than in another: a limb, a mast, a horn',
       outline: 'The corners of the sheet, in order round it. Its sides may not cross',
       profile: 'The outline that is turned: how far from the middle, and how high, point by point',
+      arc: 'Only part of the way round, for a curved wall or a dam: 0 is the front, 90 the right. Empty: all round',
       clumps: 'Where each bunch of leaves is, and how far its leaves reach. Each is made of flat pictures that cross, more of them in a higher level of detail',
       crops: 'Each bunch of leaves in the picture, from its left and top edges. The bunches of the part take them in turn',
       upright: "The picture's top stays up, for a spray of leaves that hangs or grows one way. Off: turned any way, for a round bunch",
