@@ -10,7 +10,7 @@ import type { AuthInstance } from '../auth.ts';
 import { apiError, isAllowedOrigin, ownerOnly, rateLimit, readJson } from '../http.ts';
 import { readSession } from './auth.ts';
 
-/** From everyone together, in a day: what a flood could fill the store with (some 5 GB at the very most). */
+/** From everyone together, in a day: what a flood could fill the store with (some 8 GB at the very most). */
 export const BUGS_A_DAY = 500;
 const DAY = 24 * 60 * 60 * 1000;
 

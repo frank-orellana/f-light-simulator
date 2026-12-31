@@ -61,7 +61,7 @@ database by reaching the server's address. On a deployed server set the token wi
 `wrangler secret put ADMIN_TOKEN` (none is set, so nobody can).
 
 ## Bug reports
-Sent from inside the game (docs/ARCHITECTURE.md, Bug reports). A row each in `bug_reports`; their files (picture, logs, flights) are
+Sent from inside the game (docs/ARCHITECTURE.md, Bug reports). A row each in `bug_reports`; their files (pictures, logs, flights) are
 private, by the report's number: a bucket on Cloudflare (`BUGS`, `r2PrivateFiles`), the folder `DATA_DIR/bugs` on the Node server.
 
 | Route | Who | What |
@@ -72,7 +72,7 @@ private, by the report's number: a bucket on Cloudflare (`BUGS`, `r2PrivateFiles
 | `PATCH`, `DELETE /v1/bugs/:id` | admin token | `{ status: open or done, note }`; deletes it with its files |
 
 - `pnpm bug-reports` reads them. Another server than this computer's: `~/.f-light/bug-servers.json`, with its address and `ADMIN_TOKEN`.
-- Limits: 10 MB a report (held in memory), 5 a minute per IP (`BUG_RATE_LIMITER`), 500 a day from everyone. Deleted after 180 days.
+- Limits: 16 MB a report (held in memory; five pictures of the screen, `screenshot` to `screenshot5`, and four added files), 5 a minute per IP (`BUG_RATE_LIMITER`), 500 a day from everyone. Deleted after 180 days.
 - Anyone can send them; reading them takes the admin token.
 - With `contact: true` the row keeps the session's account (`user_id`), never one that the report names; without a session it is kept without
   one. Without `contact` the session is not looked up. The owner's routes give `contact: { email }` with the address of the moment, null for a

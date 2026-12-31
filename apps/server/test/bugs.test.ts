@@ -42,14 +42,14 @@ for (const [name, stores] of [
 ] as const) {
   test(`${name}: a report is taken once, read by the owner only, marked done and cleaned up`, async () => {
     const app = appOf(stores), get = (path: string) => app.request(`/v1/bugs${path}`, { headers: owner });
-    const first = await send(app, form(report, { screenshot: picture, log: new Blob(['Zürich'], { type: 'text/plain' }), odd: picture }));
+    const first = await send(app, form(report, { screenshot: picture, screenshot5: picture, log: new Blob(['Zürich'], { type: 'text/plain' }), odd: picture }));
     assert.equal(first.status, 201);
     assert.deepEqual(await first.json(), { id: report.id });
     assert.equal((await send(app, form(report))).status, 200); // sent again: still the first
 
     for (const path of ['', `/${report.id}`, `/${report.id}/screenshot`]) assert.equal((await app.request(`/v1/bugs${path}`)).status, 403, path);
     assert.equal((await app.request(`/v1/bugs/${report.id}`, { method: 'DELETE' })).status, 403);
-    const files = [{ name: 'screenshot', type: 'image/webp', bytes: 3 }, { name: 'log', type: 'text/plain', bytes: 7 }];
+    const files = [{ name: 'screenshot', type: 'image/webp', bytes: 3 }, { name: 'screenshot5', type: 'image/webp', bytes: 3 }, { name: 'log', type: 'text/plain', bytes: 7 }];
     const kept = { report, receivedAt: 1000, status: 'open', note: '', files };
     assert.deepEqual(await (await get('?status=open')).json(), { bugs: [kept] });
     assert.deepEqual(await (await get(`/${report.id}`)).json(), kept);
@@ -69,7 +69,7 @@ for (const [name, stores] of [
     assert.equal((await get(`/${report.id}`)).status, 200);
     await cleanUp(stores, 1001 + 180 * 86_400_000);
     assert.equal((await get(`/${report.id}`)).status, 404);
-    assert.equal(await stores.bugFiles!.get(`${report.id}/screenshot.webp`), undefined);
+    for (const name of ['screenshot', 'screenshot5']) assert.equal(await stores.bugFiles!.get(`${report.id}/${name}.webp`), undefined);
   });
 }
 
@@ -86,7 +86,7 @@ test('what is no report is refused, and floods are held back', async () => {
   assert.equal((await send(app, form({ ...report, id: '../../etc' }))).status, 400);
   assert.equal((await send(app, form(report, { screenshot: new Blob(['<svg/>'], { type: 'image/svg+xml' }) }))).status, 400);
   assert.equal((await send(app, form(report, { log: new Blob(['x'.repeat(600_000)], { type: 'text/plain' }) }))).status, 400);
-  assert.equal((await send(app, form(report, { log: new Blob(['x'.repeat(11_000_000)], { type: 'text/plain' }) }))).status, 413);
+  assert.equal((await send(app, form(report, { log: new Blob(['x'.repeat(17_000_000)], { type: 'text/plain' }) }))).status, 413);
   assert.equal(stores.bugFiles.kept.size, 0);
   assert.equal((await send(appOf(stores, undefined, { allowBugs: async () => false }), form(report))).status, 429);
   assert.equal((await send(appOf({ ...stores, bugFiles: undefined } as never), form(report))).status, 503);
