@@ -223,7 +223,8 @@ the aircraft approaches, and some POIs ship with the app.
      map's own ground and the world's alike; the map's own `water.json` (2.5 km, with the
      editor's corrections) goes over them. In it a reservoir is as low as the day its ground was measured, not
      as full as its outline (geodata `place/lakeShore.ts`): where half of a body of water lies within 1 m of one
-     height, its cells more than 3 m over that are dry. Rivers have no such height and stay as drawn.
+     height, its cells more than 3 m over that are dry. Rivers have no such height and stay as drawn, and so does
+     the sea (a level of 2 m or less): it was measured at low water, with its flats bare.
    - Where no tile is shown, the edge of the map's terrain carries on. At Marshfield the two
      differ by 0.4 m on average (2.7 m at worst): the tiles ease into the terrain's edge over
      250 m (`EDGE_BLEND`), and the physics stands on the eased tiles. A tile turning into its

@@ -5,6 +5,8 @@
 const LEVEL_SHARE = 0.5;
 /** Its outline is dry where the ground is this much higher, m: a little for the shore that the heights smear. */
 const ABOVE = 3;
+/** A body no higher than this, m, is the sea or a tidal river: it was measured at low water, and what stands dry then is under water at others. */
+const TIDAL = 2;
 
 /** Takes the dry shores of its lakes out of `wet`, n x n cells. heightAt: the ground at a cell, m; asked of wet ones alone. Tells how many went. */
 export async function dryShores(wet: Uint8Array, n: number, heightAt: (i: number, j: number) => Promise<number>): Promise<number> {
@@ -27,6 +29,7 @@ export async function dryShores(wet: Uint8Array, n: number, heightAt: (i: number
       cells.set(metre, (cells.get(metre) ?? 0) + 1);
     }
     const [level] = [...cells].reduce((most, one) => (one[1] > most[1] ? one : most));
+    if (level <= TIDAL) continue;
     if ([-1, 0, 1].reduce((sum, d) => sum + (cells.get(level + d) ?? 0), 0) < body.length * LEVEL_SHARE) continue;
     body.forEach((at, k) => { if (heights[k] > level + ABOVE) { wet[at] = 0; dried++; } });
   }
