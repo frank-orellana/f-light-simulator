@@ -457,7 +457,11 @@ const worldVertex = /* glsl */ `
     vec2 cell1 = cell + (across ? vec2(1.0, 0.0) : vec2(0.0, 1.0)), cell2 = cell + 1.0;
     vec3 shares = across ? vec3(1.0 - f.x, f.x - f.y, f.y) : vec3(1.0 - f.y, f.y - f.x, f.x);
     // A view of a small share isn't read. Its share fades to nothing first, so none comes or goes at once as the eye moves.
+#ifdef TREE_SOFT
+    shares = max(shares - 0.15, 0.0); // the slower a view gives way to the next, the less far trees shimmer in a headset
+#else
     shares = max(shares - 0.25, 0.0);
+#endif
     shares /= shares.x + shares.y + shares.z;
     // The view of the largest share first: it alone tells most of the empty pixels, which then read no other (fragmentLeaves).
     if (shares.y > shares.x) { vec2 was = cell; cell = cell1; cell1 = was; shares.xy = shares.yx; }
