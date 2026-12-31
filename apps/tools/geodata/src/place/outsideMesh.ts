@@ -46,6 +46,8 @@ const THICK = 0.04;
 const LEVEL = 0.05, ROOF = 0.35;
 /** Colours no further apart than this, of 255, are one: a map's shading, baked in. */
 const SAME = 14;
+/** Steps that lie under our ground by no more than this are lifted out of it, m: the ground's data take stairs for a slope. */
+const SUNK = 2;
 /** Its walls go on down by this into a slope, m. */
 const FOOT = 6;
 
@@ -91,7 +93,7 @@ export function outsideParts(near: readonly OutsideFace[], far: readonly Outside
   const sin = Math.sin(turn), cos = Math.cos(turn);
   const turned = (faces: readonly OutsideFace[]) => faces.map((f): OutsideFace => ({ ...f, p: f.p.map(([x, y, z]) => [x * cos + z * sin, y, z * cos - x * sin]) as unknown as OutsideFace['p'] }));
   const over = (p: Point) => p[1] + sea - ground(p[0], p[2]);
-  const own = withoutLines(withoutGround(turned(near), over)), sight = new Sight(own.map((f) => f.p)), shown = seen(own, sight);
+  const own = overGround(withoutLines(withoutGround(turned(near), over)), over), sight = new Sight(own.map((f) => f.p)), shown = seen(own, sight);
   // The game counts heights from its ground at one spot, and takes what is under that for foundation: the lowest there is.
   let foot: Point = [0, Infinity, 0];
   for (const { p } of shown) for (const [x, , z] of p) { const y = ground(x, z); if (y < foot[1]) foot = [x, y, z]; }
@@ -165,6 +167,13 @@ function byCell(faces: readonly OutsideFace[], far: number): (q: Point) => Outsi
     for (let x = xs[0]; x <= xs[1]; x++) for (let y = ys[0]; y <= ys[1]; y++) for (let z = zs[0]; z <= zs[1]; z++) { const key = `${x},${y},${z}`, c = cells.get(key); if (c) c.push(f); else cells.set(key, [f]); }
   }
   return (q) => cells.get(q.map((v) => Math.floor(v / SIZE)).join()) ?? [];
+}
+
+/** Lifts what one walks on out of our ground, corner by corner, and the walls under it with it. */
+function overGround(faces: readonly OutsideFace[], over: (p: Point) => number): OutsideFace[] {
+  const key = (q: Point) => q.map((v) => Math.round(v / WELD)).join(), up = new Map<string, number>();
+  for (const { p } of faces) if (way(p)[1] > GROUND.level) for (const q of p) { const by = THICK - over(q); if (q[1] > STANDS && by > 0 && by < SUNK) up.set(key(q), by); }
+  return up.size ? faces.map((f) => ({ ...f, p: f.p.map((q) => [q[0], q[1] + (up.get(key(q)) ?? 0), q[2]]) as unknown as OutsideFace['p'] })) : [...faces];
 }
 
 /** What a model's colours by themselves are for far away: only what is large, with fewer corners the more there is of it. */
