@@ -14,6 +14,7 @@
 // --flying-area=x,z,half|auto change this run only; edit the settings file to keep a choice.
 import { renameSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { warnOfBridges } from './cityLanes.ts';
 import { ensureSourcesSeeded, openIndex } from './db.ts';
 import { DEFAULT_SOURCES } from './defaultSources.ts';
 import { mergeLandmarks } from './landmarks/merge.ts';
@@ -639,3 +640,4 @@ console.log(`place.json: version ${manifest.version}, ${files.length} files, `
 // --- places/index.json -------------------------------------------------------------------
 
 console.log(`index.json: ${writePlacesIndex(placesDir)} places`);
+warnOfBridges(placesDir, place.slug);

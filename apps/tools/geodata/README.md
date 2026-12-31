@@ -46,6 +46,7 @@ pnpm scan-buildings logan          # an airport's buildings from a public laser 
                                    # a scan that marks no buildings: "unmarked": true (place/unmarkedRoofs.ts); a whole city of one: place/scanCities.ts
 pnpm city-tiles KSFO               # the city tiles round a place beforehand, three at once: out of a scan each takes a minute or two
                                    # or round a point: pnpm city-tiles 37.79,-122.4 3
+pnpm check-bridges KSFO            # looks under the bridges of the built city tiles round a place (without one: all of them)
 
 # Optional: upsert/refresh the default source rows into data/index.sqlite
 pnpm seed

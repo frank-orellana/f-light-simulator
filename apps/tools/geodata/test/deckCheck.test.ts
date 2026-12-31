@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { checkDecks, type DeckFault } from '../src/place/deckCheck.ts';
+import { emptyCover, encodeCityTile, tileBounds, type CityBuilding } from '../src/place/simCore.ts';
+import type { Solid } from '../src/place/solid.ts';
+
+/** x east, y up, z north; the sides a box has: all but those named. */
+type Side = 'top' | 'under' | 'west' | 'east' | 'south' | 'north';
+function box([x0, x1]: [number, number], [y0, y1]: [number, number], [z0, z1]: [number, number], ...without: Side[]): Solid {
+  const points: Solid['points'] = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]];
+  const sides: Record<Side, [number, number, number, number]> = { top: [4, 5, 6, 7], under: [3, 2, 1, 0], south: [0, 1, 5, 4], east: [1, 2, 6, 5], north: [2, 3, 7, 6], west: [3, 0, 4, 7] };
+  return { points, triangles: (Object.keys(sides) as Side[]).filter((s) => !without.includes(s)).flatMap((s) => { const [a, b, c, d] = sides[s]; return [[a, b, c], [a, c, d]] as [number, number, number][]; }) };
+}
+const whole = (...all: Solid[]): Solid => all.reduce((s, o) => ({ points: [...s.points, ...o.points], triangles: [...s.triangles, ...o.triangles.map(([a, b, c]) => [a + s.points.length, b + s.points.length, c + s.points.length] as [number, number, number])] }));
+
+const TILE = { z: 14, x: 4958, y: 6058 }, middle = tileBounds(TILE);
+/** What the check says of things in the middle of a tile without ground, so all of it is over water. */
+function check(...all: (Solid & { sea?: boolean })[]) {
+  const buildings = all.map(({ points, triangles, sea = true }): CityBuilding => ({
+    u: 0.5, v: 0.5, tall: 20, facade: 'plain', wall: [1, 1, 1], roof: [1, 1, 1], ...(sea ? { sea } : {}), points: points.flat(),
+    faces: [{ corners: triangles.flat(), start: 0, length: 0 }], large: 1, own: 1,
+  }));
+  const bytes = encodeCityTile({ cover: emptyCover(), buildings });
+  return checkDecks(TILE, (kind, t) => (kind === 'city' && t.x === TILE.x && t.y === TILE.y ? bytes : undefined));
+}
+const kinds = (faults: DeckFault[]) => faults.map((f) => f.kind);
+
+const deck = box([0, 60], [10, 11.6], [0, 10]);
+
+test('a whole deck, its piers, its abutment and the wall of its ramp are no faults', () => {
+  const pier = box([28, 32], [0, 10], [3, 7], 'under'), abutment = box([-10, 0], [0, 11.6], [0, 10], 'under');
+  const { faults, area } = check(whole(deck, pier, abutment));
+  assert.deepEqual(faults, []);
+  assert.ok(Math.abs(area - 60 * 10 - 4 * 4 - 10 * 10) < 1, `${area} m²`);
+});
+
+test('a deck without its underside is solid air, with its place and heights', () => {
+  const bare = box([0, 30], [10, 11.6], [0, 10], 'under'), { faults: [fault, ...more] } = check(whole(bare, box([30, 60], [10, 11.6], [0, 10], 'west')));
+  assert.deepEqual([fault.kind, more.length], ['solid', 0]);
+  assert.ok(Math.abs(fault.area - 300) < 1 && fault.from === 0 && Math.abs(fault.to - 11.6) < 0.05, JSON.stringify(fault));
+  assert.ok(Math.abs(fault.lat - (middle.south + middle.north) / 2) < 1e-3 && Math.abs(fault.lon - (middle.west + middle.east) / 2) < 1e-3);
+});
+
+test('a strut of which only the upper side is drawn is solid down to the water', () => {
+  // Leaning, 60 cm wide, as the trusses of Boston's bridges have them.
+  const strut: Solid = { points: [[10, 2, -5], [25, 9, -5], [25, 9, -4.4], [10, 2, -4.4]], triangles: [[0, 1, 2], [0, 2, 3]] };
+  assert.deepEqual(kinds(check(whole(deck, strut)).faults), ['solid']);
+});
+
+test('a deck that is seen from below only has no top', () => {
+  const under: Solid = { points: deck.points, triangles: box([0, 60], [10, 11.6], [0, 10], 'top', 'west', 'east', 'south', 'north').triangles };
+  const [fault] = check(under).faults;
+  assert.deepEqual([fault.kind, Math.round(fault.area)], ['no top', 600]);
+});
+
+test('a building is not looked under, a footbridge between two is', () => {
+  const house = { ...box([0, 20], [-1, 8], [0, 10], 'under'), sea: false }, arm = { ...box([20, 40], [5, 8], [3, 6]), sea: false };
+  assert.deepEqual(check(house), { area: 0, faults: [] });
+  assert.deepEqual(check(house, arm).faults, []);
+  // The floor in the middle of the arm is missing.
+  const broken = { ...whole(box([20, 28], [5, 8], [3, 6], 'east'), box([28, 32], [5, 8], [3, 6], 'under', 'west', 'east'), box([32, 40], [5, 8], [3, 6], 'west')), sea: false };
+  assert.deepEqual(kinds(check(house, broken).faults), ['solid']);
+});
