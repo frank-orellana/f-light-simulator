@@ -392,7 +392,7 @@ export function startRenderer(
     previewMarkers?.setMap(map);
     rings?.setMap(map);
     field = buildField(scene, map, paint, scenery, season, world.water, world.baseTexture, (box) => worldTrees.setSkip(box), builds);
-    airfieldAids = createAirfieldAids(scene, map);
+    airfieldAids = createAirfieldAids(scene, map, scenery);
     if (world.coversOrigin) field.showFallbackGround(false);
     fieldMap = map;
     sun.place(map, season);

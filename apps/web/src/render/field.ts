@@ -23,6 +23,8 @@ import { keptMaps } from '../platform/keptMaps';
 import { placeFetch } from '../platform/placeFiles';
 import { WORLD_BUILDING_ZOOM } from '@f-light/core/worldBuildings';
 import { tileOf } from '@f-light/core/worldTiles';
+import { airfieldModel, HANGAR } from '@f-light/core/model/airfield';
+import { modelMeshes } from '@f-light/core/model/mesh';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { detailGround } from './groundDetail';
 import { GRASS, groundMaterial, type WorldBaseTexture } from './groundMaterial';
@@ -38,7 +40,7 @@ import { Houses, houseMaterial, type House } from './houses';
 import { freezeStill, instances, levelDistance, TILE, type CloseUp } from './tiles';
 import { disposeTrees, loadTreeFile, loadTrees, plantTrees, type Planted } from './vegetation';
 import type { TreeBox } from './worldTrees';
-import { createMapObjects } from './mapObjects';
+import { createMapObjects, paintedMesh } from './mapObjects';
 import { buildRunwayOverlay } from './runwayOverlay';
 import { createTreeBatches } from './treeBatch';
 import { createBatch, isBatched, isDrawnLate } from './batch';
@@ -155,7 +157,7 @@ const FLAT_ROOF = [0.38, 0.37, 0.36];
  * photo: the ground's material when it shows aerial photos, which then show on paving too.
  * Houses are in tiles that show within reach.
  */
-function buildStructures(scene: Scene, structures: readonly Structure[], paint: Paint, reach: number, photo?: Material) {
+function buildStructures(scene: Scene, structures: readonly Structure[], paint: Paint, reach: number, scenery: SceneryDetail, photo?: Material) {
   const tinted = houseMaterial(paint('tinted', 1, 1, 1)); // coloured per house
   const parts: Record<string, { material: Material; shape: 'box' | 'wallBox' | 'flatRoof' | 'slopes' | 'ends' }> = {
     paving: { material: photo ?? paint('paving', 0.3, 0.3, 0.32), shape: 'box' },
@@ -177,7 +179,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
   const placed: Record<string, Matrix[]> = Object.fromEntries(Object.keys(parts).map((p) => [p, []]));
   const tiles = new Map<string, Houses>();
   let large: Houses | undefined; // terminals, towers and offices: seen from any distance
-  const overlays: Mesh[] = [];
+  const overlays: Mesh[] = [], hangars: Matrix[] = [];
   const BELOW = 0.02; // flat paving sits flush on the ground
   const FOUNDATION = 1.5; // buildings extend below ground so sloped hills never expose gaps
   let n = 0, area = 0, tall = 0; // the building's number, which its colours go by, the ground all its parts cover and the highest's height
@@ -226,6 +228,12 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       }
     } else if (s.kind === 'apron') body('concrete');
     else if (s.kind === 'hangar') {
+      if (s.ridge === undefined && s.door !== undefined) {
+        // The library's, its front to the door's side, sized to this one's walls.
+        const { width, height, depth } = HANGAR, front = Quaternion.RotationAxis(Vector3.Up(), (s.heading ?? 0) + s.door * Math.PI / 2);
+        hangars.push(Matrix.Compose(new Vector3(s.length / width, (s.top - ground) / height, s.width / depth), front, new Vector3(s.x, ground, s.z)));
+        continue;
+      }
       body('hangar');
       if (s.ridge !== undefined) pitched('hangarRoof', 'hangarEnds', 0.3);
       else add('roof', 0, s.top, 0, s.width, 1, s.length);
@@ -266,6 +274,12 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
     instances(mesh, matrices);
     meshes.push(mesh);
     if (BUILDING_PARTS.has(name)) buildings.push(mesh);
+  }
+  if (hangars.length) {
+    const model = airfieldModel('hangar'), mesh = paintedMesh(scene, 'hangars', model, modelMeshes(model, scenery), paint('hangars', 1, 1, 1));
+    instances(mesh, hangars);
+    meshes.push(mesh);
+    buildings.push(mesh);
   }
   for (const [key, tile] of tiles) {
     const mesh = tile.mesh(`houses@${key}`, scene, tinted);
@@ -447,7 +461,7 @@ export function buildField(
     meshes.push(ground);
   }
 
-  let builtStructures = buildStructures(scene, withoutCity(map, map.structures), paint, reach, photo);
+  let builtStructures = buildStructures(scene, withoutCity(map, map.structures), paint, reach, scenery, photo);
   const authored = createMapObjects(scene, scenery, paint);
   /** What casts shadows: the map's own buildings, and the objects placed on it. */
   const buildings = () => [...builtStructures.buildings, ...authored.meshes];
@@ -578,7 +592,7 @@ export function buildField(
     for (const material of new Set(builtStructures.buildings.map((m) => m.material))) material?.dispose(true, true);
     for (const mesh of old) mesh.dispose();
     // The paving stays as it is.
-    const { buildings: made, houses } = buildStructures(scene, withoutCity(map, structures).map((s) => (isBuildingKind(s.kind) ? s : { ...s, removed: true })), paint, reach, photo);
+    const { buildings: made, houses } = buildStructures(scene, withoutCity(map, structures).map((s) => (isBuildingKind(s.kind) ? s : { ...s, removed: true })), paint, reach, scenery, photo);
     builtStructures = { ...builtStructures, buildings: made, houses };
     for (const mesh of houses) {
       isHouse.add(mesh);

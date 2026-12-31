@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "papiUnit",
+  "category": "buildings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "housing": { "colour": "#1e2126", "rough": 0.6 },
+    "hood": { "colour": "#2b3038", "rough": 0.6 },
+    "steel": { "colour": "#8d9299", "rough": 0.4, "metal": 0.6 },
+    "concrete": { "colour": "#a5a39c", "rough": 0.95 },
+    "glass": { "colour": "#4a5560", "rough": 0.15 }
+  },
+  "parts": [
+    { "id": "pad", "shape": "box", "at": [0, -0.04, 0], "size": [2, 0.16, 1.2], "material": "concrete" },
+    { "id": "leg", "shape": "cylinder", "at": [0.6, 0.14, 0.24], "radius": 0.03, "height": 0.22, "sides": 6, "material": "steel", "mirror": "xz", "detail": "high" },
+    { "id": "body", "shape": "box", "at": [0, 0.51, -0.01], "size": [1.5, 0.56, 0.76], "material": "housing", "solid": true },
+    { "id": "hood", "shape": "box", "at": [0, 0.815, 0.04], "size": [1.58, 0.05, 0.92], "material": "hood" },
+    { "id": "cheek", "shape": "box", "at": [0.745, 0.54, 0.43], "size": [0.05, 0.52, 0.14], "material": "hood", "mirror": "x", "detail": "high" },
+    { "id": "sill", "shape": "box", "at": [0, 0.26, 0.43], "size": [1.5, 0.05, 0.14], "material": "hood", "detail": "high" },
+    { "id": "lens", "shape": "box", "at": [-0.4, 0.55, 0.375], "size": [0.3, 0.24, 0.03], "material": "glass", "repeat": { "count": 3, "step": [0.4, 0, 0] }, "detail": "high" },
+    { "id": "box", "shape": "box", "at": [0, 0.5, -0.44], "size": [0.4, 0.3, 0.12], "material": "steel", "detail": "high" }
+  ]
+}

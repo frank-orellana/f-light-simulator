@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "windsock",
+  "category": "buildings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "white": { "colour": "#f2f3f5", "rough": 0.6 },
+    "orange": { "colour": "#f25c19", "rough": 0.7 },
+    "steel": { "colour": "#8d9299", "rough": 0.4, "metal": 0.6 },
+    "inside": { "colour": "#6e2b10", "rough": 0.9 },
+    "concrete": { "colour": "#a5a39c", "rough": 0.95 },
+    "red": { "colour": "#d3261f", "rough": 0.3, "glow": 0.5 }
+  },
+  "parts": [
+    { "id": "base", "shape": "cylinder", "at": [0, -0.05, 0], "radius": 0.38, "height": 0.3, "sides": 12, "material": "concrete", "solid": true },
+    { "id": "foot", "shape": "cylinder", "at": [0, 0.13, 0], "radius": 0.17, "height": 0.06, "sides": 10, "material": "steel", "detail": "high" },
+    { "id": "mast", "shape": "tube", "radius": [0.08, 0.07, 0.05], "path": [[0, 0, 0], [0, 2.7, 0], [0, 5.4, 0]], "sides": 10, "material": "white", "solid": true },
+    { "id": "swivel", "shape": "cylinder", "at": [0, 5.25, 0], "radius": 0.085, "height": 0.22, "sides": 10, "material": "steel", "detail": "high" },
+    { "id": "light", "shape": "sphere", "at": [0, 5.44, 0], "radius": 0.07, "sides": 8, "material": "red", "detail": "high" },
+    { "id": "sock", "shape": "group", "at": [0, 5.25, 0], "parts": [
+      { "id": "arm", "shape": "tube", "radius": 0.014, "path": [[0, 0, 0.05], [0, 0.27, 0.24]], "sides": 5, "material": "steel", "detail": "high" },
+      { "id": "armLow", "shape": "tube", "radius": 0.014, "path": [[0, 0, 0.05], [0, -0.27, 0.24]], "sides": 5, "material": "steel", "detail": "high" },
+      { "id": "armSide", "shape": "tube", "radius": 0.014, "path": [[0, 0, 0.05], [0.27, 0, 0.24]], "sides": 5, "material": "steel", "mirror": "x", "detail": "high" },
+      { "id": "hoop", "shape": "cylinder", "at": [0, 0, 0.24], "pitch": 1.5707963267948966, "radius": 0.292, "hole": 0.262, "height": 0.04, "sides": 14, "material": "steel", "detail": "high" },
+      { "id": "mouth", "shape": "cylinder", "at": [0, 0, 0.235], "pitch": 1.5707963267948966, "radius": 0.262, "height": 0.01, "sides": 14, "material": "inside", "detail": "high" },
+      { "id": "band1", "shape": "cylinder", "at": [0, 0, 0.47], "pitch": -1.5707963267948966, "radius": 0.28, "topRadius": 0.25, "height": 0.5, "sides": 14, "material": "orange" },
+      { "id": "band2", "shape": "cylinder", "at": [0, 0, 0.97], "pitch": -1.5707963267948966, "radius": 0.25, "topRadius": 0.22, "height": 0.5, "sides": 14, "material": "white" },
+      { "id": "band3", "shape": "cylinder", "at": [0, 0, 1.47], "pitch": -1.5707963267948966, "radius": 0.22, "topRadius": 0.19, "height": 0.5, "sides": 14, "material": "orange" },
+      { "id": "band4", "shape": "cylinder", "at": [0, 0, 1.97], "pitch": -1.5707963267948966, "radius": 0.19, "topRadius": 0.16, "height": 0.5, "sides": 14, "material": "white" },
+      { "id": "band5", "shape": "cylinder", "at": [0, 0, 2.47], "pitch": -1.5707963267948966, "radius": 0.16, "topRadius": 0.13, "height": 0.5, "sides": 14, "material": "orange" }
+    ] }
+  ]
+}

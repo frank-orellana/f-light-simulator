@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "hangar",
+  "category": "buildings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete", "stretch": true },
+  "materials": {
+    "wall": { "colour": "#adb8c2", "rough": 0.6 },
+    "rib": { "colour": "#98a4af", "rough": 0.6 },
+    "plinth": { "colour": "#8f8e88", "rough": 0.95 },
+    "roof": { "colour": "#6c6b69", "rough": 0.95 },
+    "trim": { "colour": "#3f4853", "rough": 0.6 },
+    "door": { "colour": "#566273", "rough": 0.5 },
+    "doorFrame": { "colour": "#6f7c8e", "rough": 0.5 },
+    "glass": { "colour": "#a9c3cf", "rough": 0.15 },
+    "lamp": { "colour": "#fff3cf", "rough": 0.3, "glow": 0.6 }
+  },
+  "parts": [
+    { "id": "walls", "shape": "box", "at": [0, 3.7, 0], "size": [22, 8.4, 26], "material": "wall", "solid": true },
+    { "id": "roof", "shape": "box", "at": [0, 7.95, 0], "size": [21.5, 0.14, 25.5], "material": "roof" },
+    { "id": "eavesSide", "shape": "box", "at": [10.95, 7.82, 0], "size": [0.3, 0.5, 26.2], "material": "trim", "mirror": "x" },
+    { "id": "eavesFront", "shape": "box", "at": [0, 7.82, 12.95], "size": [21.6, 0.5, 0.3], "material": "trim", "mirror": "z" },
+    { "id": "plinthSide", "shape": "box", "at": [11, 0.1, 0], "size": [0.16, 0.7, 26.16], "material": "plinth", "mirror": "x", "detail": "high" },
+    { "id": "plinthBack", "shape": "box", "at": [0, 0.1, -13], "size": [22, 0.7, 0.16], "material": "plinth", "detail": "high" },
+    { "id": "ribSide", "shape": "box", "at": [11.02, 4, -12.7], "size": [0.18, 7.2, 0.32], "material": "rib", "repeat": { "count": 6, "step": [0, 0, 5.08] }, "mirror": "x", "detail": "high" },
+    { "id": "ribBack", "shape": "box", "at": [-10.7, 4, -13.02], "size": [0.32, 7.2, 0.18], "material": "rib", "repeat": { "count": 6, "step": [4.28, 0, 0] }, "detail": "high" },
+    { "id": "windowSide", "shape": "box", "at": [11.02, 6.3, -10.16], "size": [0.08, 0.9, 3.4], "material": "glass", "repeat": { "count": 5, "step": [0, 0, 5.08] }, "mirror": "x", "detail": "high" },
+    { "id": "leafBack", "shape": "box", "at": [-7.35, 3, 13.04], "size": [3.1, 6, 0.08], "material": "door", "repeat": { "count": 3, "step": [5.88, 0, 0] } },
+    { "id": "leafFront", "shape": "box", "at": [-4.41, 3, 13.11], "size": [3.1, 6, 0.1], "material": "door", "repeat": { "count": 3, "step": [5.88, 0, 0] } },
+    { "id": "kickBack", "shape": "box", "at": [-7.35, 0.35, 13.07], "size": [3, 0.5, 0.06], "material": "doorFrame", "repeat": { "count": 3, "step": [5.88, 0, 0] }, "detail": "high" },
+    { "id": "kickFront", "shape": "box", "at": [-4.41, 0.35, 13.16], "size": [3, 0.5, 0.06], "material": "doorFrame", "repeat": { "count": 3, "step": [5.88, 0, 0] }, "detail": "high" },
+    { "id": "railBack", "shape": "box", "at": [-7.35, 2.9, 13.07], "size": [2.7, 0.16, 0.06], "material": "doorFrame", "repeat": { "count": 3, "step": [5.88, 0, 0] }, "detail": "high" },
+    { "id": "railFront", "shape": "box", "at": [-4.41, 2.9, 13.16], "size": [3, 0.16, 0.06], "material": "doorFrame", "repeat": { "count": 3, "step": [5.88, 0, 0] }, "detail": "high" },
+    { "id": "paneBack", "shape": "box", "at": [-7.35, 4.6, 13.07], "size": [2.2, 0.9, 0.05], "material": "glass", "repeat": { "count": 3, "step": [5.88, 0, 0] }, "detail": "high" },
+    { "id": "paneFront", "shape": "box", "at": [-4.41, 4.6, 13.15], "size": [2.4, 0.9, 0.05], "material": "glass", "repeat": { "count": 3, "step": [5.88, 0, 0] }, "detail": "high" },
+    { "id": "track", "shape": "box", "at": [0, 6.2, 13.12], "size": [19.4, 0.4, 0.3], "material": "trim" },
+    { "id": "sideDoor", "shape": "box", "at": [-10, 1.1, 13.02], "size": [1, 2.2, 0.08], "material": "door", "detail": "high" },
+    { "id": "lamp", "shape": "box", "at": [-10, 2.6, 13.06], "size": [0.4, 0.14, 0.2], "material": "lamp", "detail": "high" },
+    { "id": "lampDoor", "shape": "box", "at": [-5.6, 6.85, 13.12], "size": [0.9, 0.18, 0.28], "material": "lamp", "mirror": "x", "detail": "high" }
+  ]
+}

@@ -11,7 +11,7 @@ import { levelFor } from '@f-light/core/levels';
 import { cross, normalize, sub, type Vec3 } from '@f-light/core/math';
 import { bendMesh } from '@f-light/core/model/bend';
 import { withoutCovered } from '@f-light/core/model/covered';
-import { modelMeshes } from '@f-light/core/model/mesh';
+import { modelMeshes, type PartMesh } from '@f-light/core/model/mesh';
 import { filesOf, levelsOf, type Model } from '@f-light/core/model/model';
 import { findModel, findProp, roadSurface, scaleOf, type MapObject, type MapObjects, type RoadPiece } from '@f-light/core/props';
 import type { SceneryDetail } from '@f-light/core/settings';
@@ -163,6 +163,10 @@ function joined(shapes: readonly { shape: Shape; colour: Color3 }[]): VertexData
   }
   return Object.assign(new VertexData(), { positions, normals, indices, colors });
 }
+
+/** Parts of a model as one mesh, their colours in its vertices, for a white material. */
+export const paintedMesh = (scene: Scene, name: string, { materials }: Model, parts: readonly PartMesh[], material: StandardMaterial): Mesh =>
+  newMesh(scene, name, joined(withoutCovered(parts, materials).map((shape) => ({ shape, colour: Color3.FromHexString(materials[shape.material].colour) }))), material);
 
 /** The objects and roads drawn on a map. */
 export interface DrawnObjects {

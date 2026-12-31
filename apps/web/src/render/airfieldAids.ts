@@ -5,7 +5,7 @@
 //     points downwind and lifts/ripples with wind speed.
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
@@ -14,6 +14,11 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import { heightAt, type FieldMap } from '@f-light/core/map';
 import type { Vec3 } from '@f-light/core/math';
+import { airfieldModel } from '@f-light/core/model/airfield';
+import { modelMeshes } from '@f-light/core/model/mesh';
+import type { SceneryDetail } from '@f-light/core/settings';
+import { paintedMesh } from './mapObjects';
+import { instances } from './tiles';
 
 const WHITE_LIGHT = new Color3(1, 0.98, 0.9);
 const RED_LIGHT = new Color3(1, 0.12, 0.08);
@@ -83,9 +88,8 @@ interface WindsockRig {
   x: number;
   z: number;
   root: TransformNode;
-  yawNode: TransformNode;
-  droopNode: TransformNode;
-  segments: Mesh[];
+  /** The sock, on its pivot. */
+  cone: Mesh;
 }
 
 export interface AirfieldAids {
@@ -96,21 +100,20 @@ export interface AirfieldAids {
   dispose(): void;
 }
 
-export function createAirfieldAids(scene: Scene, map: FieldMap): AirfieldAids {
+export function createAirfieldAids(scene: Scene, map: FieldMap, scenery: SceneryDetail): AirfieldAids {
   const disposables: (Mesh | TransformNode)[] = [];
   const materials: StandardMaterial[] = [];
-  const papis: PapiUnit[] = [], housings: Mesh[] = [], lenses: Lens[] = [];
+  const papis: PapiUnit[] = [], housings: Matrix[] = [], lenses: Lens[] = [];
   let windsock: WindsockRig | undefined;
   let visible = true;
   let clock = 0;
   let flutterPhase = 0, ripplePhase = 0; // integrated: their rates follow a wind that changes
   const colour = new Color3();
 
-  const housingMat = new StandardMaterial('papiHousing', scene);
-  housingMat.diffuseColor = Color3.FromHexString('#1e2126');
-  housingMat.specularColor = Color3.Black();
-  housingMat.freeze();
-  materials.push(housingMat);
+  const painted = new StandardMaterial('airfieldAids', scene); // white: the models' colours are in their corners
+  painted.specularColor = Color3.Black();
+  painted.freeze();
+  materials.push(painted);
 
   // --- 1. PAPI / VASI visual glide slope units per runway end ---
   for (const s of map.structures) {
@@ -162,10 +165,7 @@ export function createAirfieldAids(scene: Scene, map: FieldMap): AirfieldAids {
         const bz = s.z + (alongFromCentre + dir * alongExtra) * cos + sideSign * rowLat * rightZ;
         const by = heightAt(map, bx, bz);
 
-        const body = MeshBuilder.CreateBox('vgsiBox', { width: 1.5, height: 0.55, depth: 0.75 }, scene);
-        body.position.set(bx, by + 0.45, bz);
-        body.rotation.y = faceYaw;
-        housings.push(body);
+        housings.push(Matrix.RotationY(faceYaw).setTranslationFromFloats(bx, by, bz));
 
         // The lens is on the box's front, towards the approach.
         lenses.push({ x: bx - fwdX * 0.42, y: by + 0.55, z: bz - fwdZ * 0.42, yaw: faceYaw + Math.PI, thresholdDeg: angles[i] });
@@ -185,10 +185,11 @@ export function createAirfieldAids(scene: Scene, map: FieldMap): AirfieldAids {
   }
 
   let lights: ReturnType<typeof lensMesh> | undefined;
-  const housing = Mesh.MergeMeshes(housings, true, true);
-  if (housing) {
-    housing.name = 'vgsiBoxes';
-    housing.material = housingMat;
+  let housing: Mesh | undefined;
+  if (housings.length) {
+    const model = airfieldModel('papiUnit');
+    housing = paintedMesh(scene, 'vgsiBoxes', model, modelMeshes(model, scenery), painted);
+    instances(housing, housings);
     housing.isPickable = false;
     housing.freezeWorldMatrix();
     const lensMat = new StandardMaterial('vgsiLenses', scene);
@@ -207,18 +208,6 @@ export function createAirfieldAids(scene: Scene, map: FieldMap): AirfieldAids {
     const root = new TransformNode('windsockRoot', scene);
     root.position.set(sock.x, wy, sock.z);
     disposables.push(root);
-
-    const whiteMat = new StandardMaterial('windsockWhite', scene);
-    whiteMat.diffuseColor = Color3.FromHexString('#f2f3f5');
-    whiteMat.specularColor = Color3.Black();
-    whiteMat.freeze();
-    materials.push(whiteMat);
-
-    const orangeMat = new StandardMaterial('windsockOrange', scene);
-    orangeMat.diffuseColor = Color3.FromHexString('#f25c19');
-    orangeMat.specularColor = Color3.Black();
-    orangeMat.freeze();
-    materials.push(orangeMat);
 
     // Optional white segmented circle (12 flat panels in a 15 m diameter ring)
     if (sock.segmentedCircle) {
@@ -245,54 +234,27 @@ export function createAirfieldAids(scene: Scene, map: FieldMap): AirfieldAids {
       }
     }
 
-    // Mast pole
-    const pole = MeshBuilder.CreateCylinder('windsockPole', { height: 5.6, diameter: 0.14, tessellation: 10 }, scene);
-    pole.position.set(0, 2.6, 0);
-    pole.material = whiteMat;
-    pole.isPickable = false;
-    pole.parent = root;
-    pole.freezeWorldMatrix();
-    disposables.push(pole);
+    const model = airfieldModel('windsock'), parts = modelMeshes(model, scenery), isSock = (part: { part: string }) => part.part.startsWith('sock/');
+    const mast = paintedMesh(scene, 'windsockMast', model, parts.filter((p) => !isSock(p)), painted);
+    mast.isPickable = false;
+    mast.parent = root;
+    mast.freezeWorldMatrix();
+    disposables.push(mast);
 
-    // Pivoting cone assembly (points along +Z in yawNode local frame, droops around +X)
-    const yawNode = new TransformNode('windsockYaw', scene);
-    yawNode.position.set(0, 5.25, 0);
-    yawNode.parent = root;
-    disposables.push(yawNode);
+    // The sock points along its own +z: turned to the wind first, then drooping about its x.
+    const pivot = model.parts.find((p) => p.id === 'sock')!.at!;
+    const cone = paintedMesh(scene, 'windsockSock', model, parts.filter(isSock), painted);
+    cone.bakeTransformIntoVertices(Matrix.Translation(-pivot[0], -pivot[1], -pivot[2]));
+    cone.position.fromArray(pivot);
+    cone.isPickable = false;
+    cone.parent = root;
+    disposables.push(cone);
 
-    const droopNode = new TransformNode('windsockDroop', scene);
-    droopNode.position.set(0, 0, 0.22);
-    droopNode.parent = yawNode;
-    disposables.push(droopNode);
-
-    // 5 alternating orange/white tapered bands along +Z (total length 2.5 m)
-    const bands = 5;
-    const bandLen = 0.5;
-    const segments: Mesh[] = [];
-    for (let i = 0; i < bands; i++) {
-      const d0 = 0.56 - (i / bands) * 0.3;
-      const d1 = 0.56 - ((i + 1) / bands) * 0.3;
-      const seg = MeshBuilder.CreateCylinder(`windsockBand_${i}`, {
-        height: bandLen,
-        diameterBottom: d0,
-        diameterTop: d1,
-        tessellation: 12,
-      }, scene);
-      // Cylinder runs along +Y -> rotate +90° around X so it points along +Z
-      seg.rotation.x = Math.PI / 2;
-      seg.position.set(0, 0, i * bandLen + bandLen / 2);
-      seg.material = i % 2 === 0 ? orangeMat : whiteMat;
-      seg.isPickable = false;
-      seg.parent = droopNode;
-      disposables.push(seg);
-      segments.push(seg);
-    }
-
-    windsock = { x: sock.x, z: sock.z, root, yawNode, droopNode, segments };
+    windsock = { x: sock.x, z: sock.z, root, cone };
   }
 
   return {
-    windsockAt: windsock && [windsock.x, windsock.root.position.y + windsock.yawNode.position.y, windsock.z],
+    windsockAt: windsock && [windsock.x, windsock.root.position.y + windsock.cone.position.y, windsock.z],
     update(eye: Vector3, dt: number, wind?: Vec3) {
       if (!visible) return;
       clock += dt;
@@ -333,12 +295,12 @@ export function createAirfieldAids(scene: Scene, map: FieldMap): AirfieldAids {
         flutterPhase += dt * (2.6 + speed * 0.7);
         ripplePhase += dt * (3.1 + speed * 0.9);
         const flutter = (0.04 + Math.min(0.08, speed * 0.01)) * Math.sin(flutterPhase);
-        windsock.yawNode.rotation.y = baseYaw + flutter;
+        windsock.cone.rotation.y = baseYaw + flutter;
 
         // Droop ~80° when calm, lifting smoothly to ~4° at 7.5 m/s (~15 kt)
         const fill = Math.min(1, speed / 7.5);
         const droop = (1 - fill) * 1.33 + 0.07 + Math.sin(ripplePhase) * (0.025 + fill * 0.04);
-        windsock.droopNode.rotation.x = droop;
+        windsock.cone.rotation.x = droop;
       }
     },
     setVisible(on: boolean) {
