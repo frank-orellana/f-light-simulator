@@ -970,6 +970,7 @@ export function createWorldImpostorTemplate(scene: Scene, impostors: TreeImposto
   const material = new StandardMaterial('worldTreeImpostor', scene);
   material.specularColor = Color3.Black();
   material.backFaceCulling = false;
+  material.transparencyMode = Material.MATERIAL_ALPHATEST; // as treeMeshes has it: after the near trees that hide it
   new TreeLook(material, impostors, { leaves: 'impostor', blend });
   fadeWithDistance(material, reach * (1 - BAND), reach, -2, -1, true, treeDissolve());
   quad.material = material;
