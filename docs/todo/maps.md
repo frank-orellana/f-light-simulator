@@ -148,9 +148,12 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       back. Possible fix: top corners of their own for the skirts, marked, and set back in `GroundOffset`'s shader; see to it that no cracks
       open. Not less slope for the paving: it would cover the runways.
 - [ ] Air that is solid by landmarks from outside, 1 m and more from anything one sees (`ceilings` in geodata's `place/outsideMesh.ts`; points
-      in the air tried at random): Boston City Hall under its overhangs (223 of 20,208), American Indian museum under its ledges (135 of 17,269), African
+      in the air tried at random): Boston City Hall under its overhangs (223 of 20,208), American Indian museum under its ledges (134 of 17,269), African
       American History museum behind its lattice and under its porch (85 of 13,690), Supreme Court between columns and wall (57 of 16,532).
       Pieces (`PIECE`) of 4 m instead of 8 halve it, but the American Indian museum then has 21,000 triangles instead of 9,800: left so for now.
+      `check-bridges` warns of another kind: a roof's edge, a cornice or a terrace that has a top and no underside in the model, so the air under it
+      is solid, mostly within 1 m of the wall: 40 on the Mall and 27 in Boston, most of it at the State House (415 m² of edges). At Fenway Park
+      five are farther than 2 m from a wall (some 50 m², under the stands).
 - [ ] A helipad on a pier is laid on the water below it, not on the deck: Boston, (-3611, 640) on kbos (`render/worldAeroways.ts`).
 - [ ] The first parked airliners take 26 to 41 ms in one frame, and the first taxiway signs 15 (kbos, desktop, High; `render/parkedAirliners.ts`,
       `taxiwaySigns.ts`): they are made as the first tile with some comes near. Make them at load, or in steps.
