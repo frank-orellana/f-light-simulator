@@ -84,8 +84,8 @@ by its number (`pnpm bug-reports K7FQ2`), and once it is fixed: `pnpm bug-report
 - Review corrections go in their own commits with `Review-Of: <commit>`; for a confirmed defect add
   `Fixes: <commit>` (the commit that introduced it, even a review correction). No `Fixes` for
   improvements or when the cause is uncertain.
-- After corrections, reviewers run `pnpm check --full` on the final revision before approving or
-  merging (or `pnpm ship --full`): a review edit once broke the core type check (`16cd817`).
+- After corrections, reviewers run the full check on the final revision before approving or merging: `pnpm check:github`, on
+  GitHub's machines (Frank, 2026-12-31), or `pnpm check --full` where that can't be: a review edit once broke the core type check (`16cd817`).
 - Push after each finished task with `pnpm ship` (pull with rebase, `pnpm check`, push). If the pull
   conflicts, fix it and run it again.
 - When you finish a to-do item, move it in the same commit with `pnpm done move` from its `docs/todo/` file

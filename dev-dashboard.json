@@ -519,6 +519,17 @@
       "examples": ["", "--menu", "--against main~3", "--only flight,ground --preset high", "--results --details",
         "--history --device s21 --preset high"]
     },
+    "check:github": {
+      "summary": "The full check of the commit you are on, on GitHub's machines, with the render guard here at the same time.",
+      "details": "Some 6 minutes, 1 of them on this computer. Commit first; the commit becomes public. Requires gh, signed in.",
+      "category": "quality",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "--no-renders", "description": "Runs nothing on this computer, for a change that draws nothing." }
+      ],
+      "examples": ["", "--no-renders"]
+    },
     "renders": {
       "summary": "Visits the game's screens and the controller app with pretend controllers, and fails if a part of the interface renders every frame when it should rest.",
       "details": "Takes under a minute. Dev builds report the same in the browser console. Requires Playwright Chromium.",

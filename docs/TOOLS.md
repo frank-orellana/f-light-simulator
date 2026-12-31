@@ -96,6 +96,9 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 - **Lint:** the changed files and all whose types come from them, so a function made async is still caught where it is called.
 - **Not twice:** a step that passed here on the same files is not run again (`node_modules/.cache/f-light/check.json`; `--full` ignores
   it). So `pnpm ship` right after `pnpm check` has little left to do, unless the pull brought something in.
+- **The full check on GitHub:** `pnpm check:github` (`scripts/checkOnGitHub.ts`) checks the commit you are on there, in some 6 minutes, and runs here only what needs
+  a graphics card (`pnpm renders`, 1 minute). It is the usual way (Frank, 2026-12-31): the computer stays cool and free for maps, pictures and
+  benchmarks. Several branches may be checked at once. `pnpm check --full` does it all here.
 - **The computer stays usable:** it runs at a lower priority than other programs, and each test run has at most four processes.
   A check of everything (its lint alone takes 3 GB) and the flights of `--full` go one at a time on the computer: a second, from any copy of
   the repo, says whose turn it is and waits (`scripts/turn.ts`).

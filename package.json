@@ -26,6 +26,7 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "check": "node scripts/check.mjs",
+    "check:github": "node scripts/checkOnGitHub.ts",
     "ship": "node scripts/ship.mjs",
     "load": "node scripts/load.ts",
     "workers": "node scripts/workers.ts",
