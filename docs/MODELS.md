@@ -419,6 +419,8 @@ scenery, need little more than a path (`RoadPiece`).
 
 ## Importing models
 
+When to keep an outside mesh and when to build in our own format: [SOURCES.md](SOURCES.md).
+
 In the editor, "Bring in an outside model": a `.glb`, its new name, its longest side in metres, where
 it came from and its licence (RACING.md lists the sources allowed). Then name its parts, paint and
 place them, and save. Other formats (OBJ, FBX, `.gltf` with files beside it) go through Blender first.

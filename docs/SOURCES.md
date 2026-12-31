@@ -24,7 +24,10 @@ are open ([tiltshift-maps/tiltshift](https://github.com/tiltshift-maps/tiltshift
   plain colours too, so that is no loss there. Colours are a map's, brighter than real ones: match them to photos.
 - **Left out by the conversion:** plants, shaders, night lighting, the fit to the terrain.
 - **Check for yourself** size, direction and place against our photo, scan or the city's model. Take out the building it replaces.
-- **Judge it:** use it, adapt it, take its dimensions, or build better. Our standard does not go down to fit a model.
+- **As it is, or in our format** (Frank, 2026-12-31): a model from here or elsewhere that is good enough (looks, frame rate, size, licence)
+  keeps its mesh and is used directly. One that must be changed, or that we make ourselves, is made in the model editor's format
+  ([MODELS.md](MODELS.md)) from the beginning: don't edit an outside mesh. What the pipeline does by itself for every model (axes, place,
+  colours to our light, hidden faces) is not a change. Our standard does not go down to fit a model.
 
 ## The sources behind it
 
