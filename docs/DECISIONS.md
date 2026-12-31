@@ -361,18 +361,15 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   The test: would it still be of use, unchanged, if every tree were swapped for another tomorrow?
   - Goes on: what takes any model from the library and works the rest out from it (its levels, far pictures, what is
     solid), and how trees are placed, batched, faded, shaded and measured, whichever they are.
-  - Stopped: anything for one set or kind, such as new trees or pictures from Blender, tuning `trees.py` or the
-    `?tree_set=blender` trial, or a number in the code that fits one tree.
+  - Stopped: anything for one set or kind, such as new trees or pictures from Blender, or a number in the code that fits one tree.
   - A tree is used to try such work, never as its goal: try it on two that differ much, such as a maple and a pine.
   - How the trees in the model library look is Frank's own work in the model editor.
 - **The game draws the tree set `game-models`** (Frank, 2026-12-30: "start using the new trees"). Decided with it:
   - Its files are `apps/web/public/trees`, and what is solid of them core's `data/trees.json`, both in git;
     `../data/trees/game-models` is where they are made.
-  - The old trees are out of the app. `?tree_set=old-trees` draws them as they were, by their own rules, to compare;
-    before the switch that name drew their pictures with only the nearest few near, a mix nobody played with.
-  - Their drawing code stays until Frank, with the measurements, says it can go.
-  - `pnpm assets old-trees` writes only to `../data/trees/old-trees`: it can no longer replace the game's trees or what is solid.
-  - The physics knows only the game's own trees: with `?tree_set=old-trees` an aircraft hits the new shapes. Good
+  - The trees from before, and all code that made or drew them, are deleted (Frank, 2026-12-31: "let's start removing it all").
+    What they were: docs/others/history/TREES.md, "The old trees". `?tree_set=` still compares any set that `pnpm tree-set` makes.
+  - The physics knows only the game's own trees: with `?tree_set=<set>` an aircraft still hits those. Good
     enough to compare looks and speed.
 - **Near trees are drawn only where the camera looks, and the radio's video shows trees as pictures only** (agent, 2026-12-30;
   TREES.md, PERFORMANCE.md, "What the near trees cost"). The video is at most 512 px wide, and models cost it as many triangles as the
