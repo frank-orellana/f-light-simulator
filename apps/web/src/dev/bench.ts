@@ -53,6 +53,10 @@ const BOSTON: Record<string, Scene> = {
   bostonStreet: { eye: [-3700, 40, -700], look: [-3860, 5, -420] },
   bostonBackBay: { eye: [-4900, 170, -900], look: [-5150, 0, -1150] },
   bostonTerminals: { eye: [-560, 30, 640], look: [-760, 5, 480] },
+  /** The city's three great bridges, each whole and near. */
+  tobinBridge: { eye: [-3066, 90, 2676], look: [-3276, 45, 2612] },
+  zakimBridge: { eye: [-5147, 110, 681], look: [-4682, 45, 642] },
+  longfellowBridge: { eye: [-5971, 70, -391], look: [-5686, 10, -159] },
   bostonFlight: { from: [-3000, -300], to: [-5600, -1200], up: 220, frames: 900 },
 };
 /** With ?map=ksfo: San Francisco, out of its laser scan: the airport, and downtown and the two bridges 20 km from it. */
@@ -72,6 +76,9 @@ const NATIONAL_MALL: Record<string, Scene> = {
   /** Low over the Reflecting Pool, towards Lincoln: the dearest view of the Mall, most trees and triangles. */
   mallPool: { eye: [-560, 25, -22], look: [-1200, -5, -22] },
   /** Along the Mall from Lincoln, past the Monument: what a moving camera costs, such as shadows drawn anew. */
+  /** The Potomac's two bridges, 2 and 3 km from the Monument. */
+  arlingtonBridge: { eye: [-1890, 90, -667], look: [-1757, 8, -242] },
+  keyBridge: { eye: [-2775, 90, 1080], look: [-2997, 15, 1437] },
   mallFlight: { from: [-1300, -70], to: [1400, -70], up: 60, frames: 900 },
 };
 /** With ?map=grand-canyon: from the South Rim's start, from the airplane's, by the river, and out over the rim. */

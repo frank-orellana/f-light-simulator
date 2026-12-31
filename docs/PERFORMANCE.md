@@ -448,7 +448,7 @@ Ultra and the Pavilion in Firefox: 5dd22866; the Pavilion in Edge and the Satell
   **`--against` always measures the older commit first, on the cooler phone.** A commit against itself, three pairs, Boston: the second
   run lost 2.5 to 6.8 fps in Back Bay and 7 to 24 downtown. So before calling a drop a regression, run `--against HEAD` as well: that is
   what the order alone costs. Or compare first runs only, each after 2 minutes of rest.
-  A scene the older commit lacks (`mallPool`, before 28 December) makes its half fail: leave it out with `--only`.
+  A scene the older commit lacks (`mallPool`, before 28 December) makes its half fail: leave it out with `--only`. To measure it all the same, compare with a local branch: the older commit with only the scene's commit on it (`git cherry-pick`).
 - The S21 loads the Mall in 15.7 s (672 files, 106.5 MB), Boston in 13.2 s.
 
 **Marshfield**, full screen, script ms / fps, on e908de82 (25 December, trees and city batched):
