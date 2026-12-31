@@ -283,12 +283,12 @@ function* meshData(list: readonly Placed[], x0: number, z0: number, range: Range
   yield;
   const arranged = arrange(n > 65535 ? indices : new Uint16Array(indices), ways, ends);
   yield;
-  return { ...inOrderOfUse({ positions, normals, colours, walls }, n, arranged.indices), arranged };
+  return { ...yield* inOrderOfUse({ positions, normals, colours, walls }, n, arranged.indices), arranged };
 }
 
 /** Corners in the order they are first used, those of the walls that face one way together: phones'
  * GPUs work them out some neighbours at a time, wanted or not. The indices are changed to it in place. */
-function inOrderOfUse({ positions, normals, colours, walls }: { positions: Float32Array; normals: Int8Array; colours: Uint8Array; walls: Int16Array }, n: number, indices: Uint16Array | Uint32Array) {
+function* inOrderOfUse({ positions, normals, colours, walls }: { positions: Float32Array; normals: Int8Array; colours: Uint8Array; walls: Int16Array }, n: number, indices: Uint16Array | Uint32Array) {
   const place = new Int32Array(n).fill(-1), of = new Uint32Array(n);
   let next = 0;
   for (let i = 0; i < indices.length; i++) {
@@ -301,7 +301,14 @@ function inOrderOfUse({ positions, normals, colours, walls }: { positions: Float
     for (let i = 0; i < n; i++) for (let j = 0; j < size; j++) out[size * i + j] = data[size * of[i] + j];
     return out;
   };
-  return { positions: inOrder(positions, 3), normals: inOrder(normals, 4), colours: inOrder(colours, 4), walls: inOrder(walls, 4) };
+  yield;
+  const places = inOrder(positions, 3);
+  yield;
+  const ways = inOrder(normals, 4);
+  yield;
+  const paints = inOrder(colours, 4);
+  yield;
+  return { positions: places, normals: ways, colours: paints, walls: inOrder(walls, 4) };
 }
 
 function cityMesh(name: string, scene: Scene, material: Material, x: number, z: number, { arranged, ...data }: NonNullable<ReturnType<ReturnType<typeof meshData>['next']>['value']>, pool?: Pool) {
