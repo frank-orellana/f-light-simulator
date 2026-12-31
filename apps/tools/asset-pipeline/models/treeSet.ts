@@ -32,9 +32,10 @@ import { forestOf, type SpeciesKinds, type TreeSolids } from '../../../../packag
 import { launch } from '../../../web/e2e/game.ts';
 import { piecesOf, SURFACES_DIR } from './modelFiles.ts';
 import { glbPieces, importGlb } from './readGlb.ts';
+import { withoutHiddenLeaves } from './hiddenLeaves.ts';
 import { bake, type Baked, type BakeKind, type BakeOptions, type Roof } from './treeBake.ts';
 import { glb, largestLimbs, type FileMesh } from './treeMesh.ts';
-import { addOutlines } from './treeOutlines.ts';
+import { addOutlines, readCover } from './treeOutlines.ts';
 import { treeSolid, type Standing } from './treeSolid.ts';
 
 const root = join(import.meta.dirname, '../../../..'), SETS = join(import.meta.dirname, '../tree-sets');
@@ -218,6 +219,9 @@ async function makeSet(name: string, page: { evaluate(f: typeof bake, options: B
   trees.forEach((_, k) => shade(k, 0.5)); // dim enough that nothing is cut off at white
   (await draw()).leaves.forEach((bright, k) => shade(k, LEAF / bright));
   const baked = await draw();
+  // The pictures are of all of a tree. Its models leave out what of it others hide.
+  const covers = await Promise.all(images.map((p) => p.cutout ? readCover(p.bytes) : undefined));
+  for (const of of levels) for (const [, tree] of of) tree.meshes = withoutHiddenLeaves(tree.meshes, (picture) => covers[picture]!);
 
   const out = join(process.env.F_LIGHT_DATA || join(root, '../data'), 'trees', name);
   mkdirSync(out, { recursive: true });

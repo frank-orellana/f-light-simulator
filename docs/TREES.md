@@ -60,7 +60,8 @@ The tint (species, place, season) colours the leaves; each model is scaled to th
 what their pictures show (`crops` in `trees.json`) and have 3 quads a tree; billboards and impostors have their corners cut
 (`outlines`): eight sides close round what each picture shows, for the impostors in each of their 64 views
 (`models/treeOutlines.ts`, run by `pnpm tree-set`). A tree out of a level's range is dropped in the vertex shader
-(`distanceFade.ts`). Leaf cards stay whole: cut, they cost more (PERFORMANCE.md, "Trees by their outline").
+(`distanceFade.ts`). Leaf cards stay whole: cut, they cost more (PERFORMANCE.md, "Trees by their outline"). Those that
+others hide from every side are left out ("What the command makes").
 
 **Draw calls.** Cameras draw the billboards of all kinds in one mesh a tile (`mergedBillboards`): each vertex names a corner of
 a quad or of the roof, and the shader places it from the kind's crops (the kind in the tint's w), as `crossedBillboards` does on
@@ -191,6 +192,11 @@ back to the nearest there is, of two as near the lighter (`levelFor`, core `leve
 A library model keeps its own levels (MODELS.md, "Levels of detail"), but for one no lighter than a better one; a `.glb` has only `high`. The pictures are
 of the best level.
 
+**Leaf cards nobody sees are left out** of the near models (`models/hiddenLeaves.ts`): a crown is up to ten cards deep, and each is worked out for
+every pixel it covers. The command looks at each level of each tree from 96 sides and drops the cards that show least, one at a time and counting
+again after each, until a tenth of what is seen would change; a pixel where the sky would come through counts as 30 that show another
+leaf. That is about one card in ten, with any model. The pictures for afar keep them all.
+
 **In the game** (`render/nearestTrees.ts`): 32 trees are models on Low, 64 on Medium, 256 on High and Ultra (Frank, 2026-12-30; what that costs on slow devices: PERFORMANCE.md, "What the near trees cost"). By count, so a wood costs what
 a field does, and never past 500 m or close to where billboards become impostors (170 m on Low, 255 m on Medium).
 **On Low only where the picture runs out of pixels** (`NEAREST_SHARP`, how strict each preset is: 1 on Low, 0, not at all, on the rest; `?tree_sharp=1` tries it there): a tree is a model no farther than `its size x the screen's pixels per radian / the pixels its
@@ -262,8 +268,8 @@ trees were left out. The chase view has no such check, and WebGL 1 cannot have i
 | Layers of leaves | 14 | Leaf cards over one another, seen from the side: what fills the screen with pixels |
 | Pictures in a file | 4, of 512 px | Memory |
 
-Each tree's triangles and layers, level by level: `pnpm tree-set <set>` prints them. On 2026-12-30 every tree of both
-sets keeps to all of it: `library-models` at most 1,596 triangles, 8.9 layers and 4 pictures, `game-models` 1,282, 9.0 and 3.
+Each tree's triangles and layers, level by level: `pnpm tree-set <set>` prints them. On 2026-12-31 every tree of both
+sets keeps to all of it: `library-models` at most 1,508 triangles, 10.2 layers and 4 pictures, `game-models` 1,166, 8.8 and 3.
 
 **Each kind more** makes `impostor.png` 768 px wider and `billboards.png` 512 px taller, and is up to two draws more for the near models
 (cheap ones, while its pictures are those other kinds use: the material is bound once).
