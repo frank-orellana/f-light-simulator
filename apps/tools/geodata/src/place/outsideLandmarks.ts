@@ -3,12 +3,15 @@
 // that is off, or looks no better than the city's own, does not go in. Their records: ../provenance.json.
 import { readFileSync } from 'node:fs';
 import { brotliDecompressSync } from 'node:zlib';
+import { MeshoptSimplifier } from 'meshoptimizer';
 import { numberOf, type CityPart, type CityReader } from './cityTiles.ts';
-import { outsideParts, readOutside, type Placing } from './outsideMesh.ts';
-import { geoToLocal, tileBounds, type CityId, type GeoPoint } from './simCore.ts';
+import { elevation } from './elevation.ts';
+import { outsideParts, readOutside, type OutsideFace, type Placing } from './outsideMesh.ts';
+import { geoToLocal, localToGeo, tileBounds, type CityId, type GeoPoint } from './simCore.ts';
 import { heights } from './solid.ts';
+import { mercatorPixel } from './tiles.ts';
 
-export interface OutsideLandmark extends Omit<Placing, 'at' | 'lot'> {
+export interface OutsideLandmark extends Pick<Placing, 'sea' | 'turn'> {
   /** Its file: imported/tiltshift/<id>.glb.br and, for far away, <id>-small.glb.br. */
   id: string;
   /** How far to move it from the place its file names, m east and north. */
@@ -17,35 +20,38 @@ export interface OutsideLandmark extends Omit<Placing, 'at' | 'lot'> {
 
 const LANDMARKS: Partial<Record<CityId, readonly OutsideLandmark[]>> = {
   washington: [
-    { id: 'washington-dc/natural-history', foot: [-129, -21, 3.1] },
-    { id: 'washington-dc/smithsonian-castle', foot: [63, 11, 0.8] },
-    { id: 'washington-dc/national-gallery-west', foot: [90, 49, 2.3] },
-    { id: 'washington-dc/union-station', foot: [-76, 85, 6.9] },
+    { id: 'washington-dc/natural-history', sea: 5.3 },
+    { id: 'washington-dc/smithsonian-castle', sea: 9.6 },
+    { id: 'washington-dc/national-gallery-west', sea: 3.6 },
+    { id: 'washington-dc/union-station', sea: 18.6 },
   ],
   boston: [
-    { id: 'boston/custom-house', foot: [-17, 19, 0.1] },
-    { id: 'boston/state-house', foot: [1, 86, 6.6] },
-    { id: 'boston/fenway-park' },
+    { id: 'boston/custom-house', sea: 2.8 },
+    { id: 'boston/state-house', sea: 27.2 },
+    { id: 'boston/fenway-park', sea: 1.6 },
   ],
 };
 
 const FILES = new URL('../../../asset-pipeline/models/imported/tiltshift/', import.meta.url);
 /** A file of the library, packed: as it came, but for that. */
-const fileOf = (id: string) => brotliDecompressSync(readFileSync(new URL(`${id}.glb.br`, FILES)));
+export const fileOf = (id: string) => brotliDecompressSync(readFileSync(new URL(`${id}.glb.br`, FILES)));
 
 /** Its own ground's side of a cell, m, and how much of a building has to stand in it to be the same one. */
-const CELL = 1, MOST = 0.5;
+
+const CELL = 1;
+export const MOST = 0.5;
 /** What is lower than this is a terrace or stairs, m: no building of the city's goes for it. */
 export const LOW = 2.5;
 
-export interface Standing { parts: CityPart[]; centre: GeoPoint; /** Of a building's cells, the share that stands where this does. */ covers: (part: CityPart) => number; /** The highest of it at a place, m from its foot; NaN: nothing. */ top: (at: GeoPoint) => number }
+export interface Standing { /** How high its own ground is over its foot, m. */ down: number; parts: CityPart[]; centre: GeoPoint; /** Of a building's cells, the share that stands where this does. */ covers: (part: CityPart) => number; /** The highest of it at a place, m from its foot; NaN: nothing. */ top: (at: GeoPoint) => number }
 /** A landmark's parts, and where they stand. */
-export function standing(l: OutsideLandmark, read = fileOf): Standing {
+export async function standing(l: OutsideLandmark, read = fileOf): Promise<Standing> {
   const near = readOutside(read(l.id)), far = readOutside(read(`${l.id}-small`));
   if (!near.location) throw new Error(`${l.id}: its file names no place`);
   const { lat, lon } = near.location, [east, north] = l.shift ?? [0, 0];
   const at = { lat: lat + north / 110990, lon: lon + east / (111320 * Math.cos(lat * Math.PI / 180)), elevation: 0 };
-  const parts = outsideParts(near.faces, far.faces, { ...l, at, lot: numberOf(l.id) }), centre = parts[0].centre, down = l.foot?.[2] ?? 0;
+  const [ground] = await Promise.all([groundRound(at, near.faces), MeshoptSimplifier.ready]);
+  const { parts, down } = outsideParts(near.faces, far.faces, { ...l, at, ground, lot: numberOf(l.id) }), centre = parts[0].centre;
   const grid = roofs(parts, centre);
   const top = (p: GeoPoint) => { const [x, z] = geoToLocal(centre, p.lat, p.lon); return grid.at(x, z); };
   const covers = (part: CityPart) => {
@@ -54,7 +60,18 @@ export function standing(l: OutsideLandmark, read = fileOf): Standing {
     for (const [x, z] of own.cells()) { all++; if (grid.at(x + dx, z + dz) > LOW + down) on++; }
     return on / (all || 1);
   };
-  return { parts, centre, covers, top };
+  return { down, parts, centre, covers, top };
+}
+
+/** Our ground this far apart, m, and at this zoom, as in steep.ts, for all of a model. */
+const STEP = 4, ZOOM = 15;
+async function groundRound(at: GeoPoint, faces: readonly OutsideFace[]): Promise<Placing['ground']> {
+  const reach = faces.reduce((m, { p }) => p.reduce((n, [x, , z]) => Math.max(n, Math.hypot(x, z)), m), 0), n = Math.ceil(reach / STEP) + 1, side = 2 * n + 1;
+  const heights = await Promise.all(Array.from({ length: side * side }, (_, i) => elevation(ZOOM, ...mercatorPixel(...localToGeo(at, (i % side - n) * STEP, (Math.floor(i / side) - n) * STEP), ZOOM))));
+  return (x, z) => {
+    const u = x / STEP + n, v = z / STEP + n, i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, h = (a: number, b: number) => heights[(j + b) * side + i + a];
+    return (1 - t) * ((1 - s) * h(0, 0) + s * h(1, 0)) + t * ((1 - s) * h(0, 1) + s * h(1, 1));
+  };
 }
 
 /** The highest of some parts over each cell. */
@@ -71,7 +88,7 @@ function roofs(parts: readonly CityPart[], centre: GeoPoint) {
 /** A landmark's line in the list. */
 export const landmarkLine = (id: string) => Object.values(LANDMARKS).flat().find((l) => l.id === id);
 
-const made = new Map<string, Standing>();
+const made = new Map<string, Promise<Standing>>();
 /** No landmark reaches farther from its middle, degrees. */
 const REACH = 0.004;
 /** A city's buildings with its landmarks from outside in the stead of its own. One made by hand stays. */
@@ -80,8 +97,8 @@ export const withLandmarks = (city: CityId, read: CityReader): CityReader => asy
   for (const l of LANDMARKS[city] ?? []) {
     let own = made.get(l.id);
     if (!own) made.set(l.id, own = standing(l));
-    const { lat, lon } = own.centre;
-    if (lat > b.south - REACH && lat < b.north + REACH && lon > b.west - REACH && lon < b.east + REACH) here.push(own);
+    const it = await own, { lat, lon } = it.centre;
+    if (lat > b.south - REACH && lat < b.north + REACH && lon > b.west - REACH && lon < b.east + REACH) here.push(it);
   }
   for (const { parts } of here) yield* parts;
   for await (const part of read(tile)) if (part.bridge || part.whole || !here.some((l) => l.covers(part) > MOST)) yield part;
