@@ -15,6 +15,8 @@ pnpm workspace: `apps/web` (the game), `apps/server` (API), `packages/core` (sha
   PERFORMANCE, FLIGHT_MODEL, ACCOUNTS, PLATFORMS, VOICE_COMMANDS) open with a "For agents" block: read it, then only
   the section named. Editing, releasing and packaging content: docs/CONTENT_RELEASES.md. The
   ground's shape: docs/TERRAIN.md.
+- Before you build a bridge, landmark, building or new area, or want data for one: docs/SOURCES.md (the shared
+  Tiltshift library on D:, the public data behind it, licences and the record to keep).
 - docs/ORCHESTRATOR.md: only for the session that runs the other agents on Frank's PC.
 - docs/ARCHITECTURE.md: layout and seams, when a change crosses packages.
 - Don't read docs/others/ (the done log, and `history/`: old text moved out of the docs) unless
