@@ -9,6 +9,8 @@ import type { StandardMaterial } from '@babylonjs/core/Materials/standardMateria
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { IndicesArray } from '@babylonjs/core/types';
+import type { Door } from '@f-light/core/hangars';
+import { ARCH_FACES, roofLine, type RoofShape } from '@f-light/core/roofs';
 import { drawWalls, wallCorner, type Facade } from './facades';
 
 /** Corners of flat faces, one after another, each wound clockwise from outside; quads or triangles. */
@@ -32,6 +34,27 @@ const GABLES: Shape = [
 ];
 const FLAT: Shape = [[[-0.5, 0, -0.5], [0.5, 0, -0.5], [0.5, 0, 0.5], [-0.5, 0, 0.5]]];
 
+/**
+ * The same of a lean-to or an arch: what is above it, and the walls up to it. A lean-to reaches `eave` (m) past its low
+ * wall only: at its high one another often begins. An arch comes down to its walls.
+ */
+function shapeOf(roof: RoofShape, width: number, rise: number, eave: number): { slopes: Shape; ends: Shape } {
+  const line = roofLine(roof, width, rise).map(([across, up]) => [across / width, up / rise] as const), last = line[line.length - 1];
+  const over = line.slice(1, last[1] ? undefined : -1); // the corners above the eaves
+  const past = roof === 'lean' ? eave / width : 0, edge = [[line[0][0] - past, line[0][1] - past] as const, ...line.slice(1)];
+  return {
+    slopes: edge.slice(1).map(([u, v], i) => [[edge[i][0], edge[i][1], -0.5], [u, v, -0.5], [u, v, 0.5], [edge[i][0], edge[i][1], 0.5]]),
+    ends: [
+      [[-0.5, 0, -0.5], [0.5, 0, -0.5], ...[...over].reverse().map(([u, v]) => [u, v, -0.5] as const)],
+      [[0.5, 0, 0.5], [-0.5, 0, 0.5], ...over.map(([u, v]) => [u, v, 0.5] as const)],
+      ...(last[1] ? [[[0.5, 0, -0.5], [0.5, 0, 0.5], [0.5, 1, 0.5], [0.5, 1, -0.5]] as const] : []),
+    ],
+  };
+}
+
+/** How far a door stands out from its wall, m, and how wide each of its leaves is, about: every other one is a little darker. */
+const OUT = 0.05, LEAF = 4.5, DARKER = 0.9;
+
 export interface House {
   x: number;
   z: number;
@@ -45,11 +68,16 @@ export interface House {
   ground: number;
   top: number;
   ridge?: number;
+  /** The shape of a roof with a ridge, where it is not two slopes. */
+  shape?: RoofShape;
   /** How far a pitched roof reaches past the walls, m. */
   eave: number;
   wall: readonly number[];
   roof: readonly number[];
   facade: Facade;
+  doors?: readonly Door[];
+  /** The doors' colour (none: the roof's). */
+  door?: readonly number[];
 }
 
 /** Roofs this many steps of the depth buffer ahead of the walls whose tops lie in their planes. */
@@ -58,7 +86,7 @@ const AHEAD = 8;
 /**
  * Draws roofs in front of the walls they rest on: far away a depth step is several centimetres,
  * and a wall's top edge flickered through. (A depth bias as inFront's is for a whole draw call.)
- * The roofs are what has alpha 0 in its colours, which nothing else uses.
+ * Doors are ahead of their walls the same way. They are what has alpha 0 in its colours, which nothing else uses.
  */
 class RoofsAhead extends MaterialPluginBase {
   constructor(material: Material) {
@@ -85,8 +113,8 @@ export function houseMaterial(material: StandardMaterial) {
   return material;
 }
 
-/** The most a part of a house adds: four faces of four corners. */
-const CORNERS = 16, INDICES = 24;
+/** The most a part of a house adds: an arch's faces of four corners. */
+const CORNERS = 4 * ARCH_FACES, INDICES = 6 * ARCH_FACES;
 const moved = <T extends Float64Array | Int8Array | Uint8Array | Int16Array | Uint32Array>(list: T, into: T): T => { into.set(list); return into; };
 
 /** The lists houses are gathered in, kept for the next mesh: they are built as one flies, and growing new ones each time was most of a flight's garbage. */
@@ -132,11 +160,26 @@ export class Houses {
   add(h: House) {
     const tall = h.top - h.foot, rise = h.ridge === undefined ? 0 : h.ridge - h.top;
     this.part(SIDES, h, h.foot + tall / 2, h.width, tall, h.length, h.wall, false);
-    if (rise > 0) {
+    if (rise > 0 && h.shape) {
+      const { slopes, ends } = shapeOf(h.shape, h.width, rise, h.eave);
+      this.part(slopes, h, h.top, h.width, rise, h.length + 2 * h.eave, h.roof, true);
+      this.part(ends, h, h.top, h.width, rise, h.length, h.wall, false);
+    } else if (rise > 0) {
       const drop = h.eave * rise / Math.max(1, h.width / 2); // the slope carried on past the walls
       this.part(SLOPES, h, h.top - drop, h.width + 2 * h.eave, rise + drop, h.length + 2 * h.eave, h.roof, true);
       this.part(GABLES, h, h.top, h.width, rise, h.length, h.wall, false);
     } else this.part(FLAT, h, h.top, h.width, 1, h.length, h.roof, true);
+    for (const d of h.doors ?? []) this.door(h, d, h.door ?? h.roof);
+  }
+
+  private door(h: House, { side, along, width, height }: Door, colour: readonly number[]) {
+    const leaves = Math.max(1, Math.round(width / LEAF)), to = side < 2 ? 1 : -1, end = side % 2 === 0;
+    const out = to * ((end ? h.length : h.width) / 2 + OUT), way = end ? -to : to; // from left to right, seen from outside
+    const at = (a: number, up: number) => (end ? [a, up, out] as const : [out, up, a] as const);
+    for (let i = 0; i < leaves; i++) {
+      const a = along + way * width * (i / leaves - 0.5), b = along + way * width * ((i + 1) / leaves - 0.5);
+      this.part([[at(a, 0), at(b, 0), at(b, height), at(a, height)]], h, h.ground, 1, 1, 1, i % 2 ? colour.map((c) => c * DARKER) : colour, true);
+    }
   }
 
   private part(shape: Shape, h: House, y: number, w: number, tall: number, l: number, colour: readonly number[], roof: boolean) {

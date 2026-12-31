@@ -79,6 +79,15 @@ const COLOURS: Record<Facade, readonly Colour[]> = {
 };
 
 /**
+ * The number a map's own building has its colours by: where the middle of its first part is, to the metre. Its place in
+ * the map's list would not do: one building more, or a runway, and all after it had other colours.
+ */
+export const lotAt = (x: number, z: number) => {
+  const mixed = Math.imul(Math.imul(Math.round(x), 73856093) ^ Math.imul(Math.round(z), 19349663), 0x9e3779b1);
+  return (mixed ^ (mixed >>> 15)) & 0xffff;
+};
+
+/**
  * The number a building's walls are drawn by lot from. A tall one's is its height: public maps often have a
  * tower twice, or in parts that touch, and walls that differ would flicker through each other.
  */

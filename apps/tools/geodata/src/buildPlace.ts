@@ -27,6 +27,7 @@ import { nearUnitedStates } from './place/usgsGround.ts';
 import { cleanerFor } from './place/onDemandTiles.ts';
 import { buildSkyline, placeSkyline, SKYLINE_FILE } from './place/skyline.ts';
 import { attribution, listFiles, placeSource, sourceRow as rowOf } from './place/placeSources.ts';
+import { LIDAR_SOURCE_ID } from './place/airportRoofs.ts';
 import { buildFeatures, FEATURE_FILES, STREETS_SOURCE_ID, typesForest, type FeatureRecipe } from './place/features.ts';
 import { FOREST_TYPE_SOURCE_ID } from './place/forestTypes.ts';
 import { buildImage } from './place/ground.ts';
@@ -307,7 +308,9 @@ const features: FeatureRecipe | undefined = wantFeatures && regional?.features
   })()
   : undefined;
 const worldReach_m = (place.worldReach_km ?? DEFAULT_WORLD_KM) * 1000;
-const vintage = regional?.vintage ?? {};
+const vintage: Record<string, string> = {
+  ...regional?.vintage, ...(place.airportScan && { [LIDAR_SOURCE_ID]: /_(20\d\d)$/.exec(place.airportScan)?.[1] ?? place.airportScan }),
+};
 
 /** Each kind of aircraft's start spot, from the settings (plan.ts, resolveSpots). */
 const spots = (() => {
@@ -465,7 +468,10 @@ let builtWaterSourceId: string | undefined;
 let treeSourceIds = (previous?.sources ?? []).map((s) => s.id).filter((id) => CITY_TREES.some((list) => list.source === id));
 if (features && doStep('features')) {
   markStep('Features');
-  const built = await buildFeatures({ slug: place.slug, origin, outDir, pilot: [pilot[0], pilot[2]], fixes: place.sceneryFixes }, features);
+  const src = imageryPlan && sourceRow(imageryPlan.sourceId), tiles = src?.sample_url ?? src?.endpoint;
+  const photo = imageryPlan && isTileAddress(tiles) ? { sourceId: imageryPlan.sourceId, tiles, maxZoom: imageryPlan.maxZoom } : undefined;
+  const airportScan = place.airportScan ? { project: place.airportScan, photo } : undefined;
+  const built = await buildFeatures({ slug: place.slug, origin, outDir, pilot: [pilot[0], pilot[2]], fixes: place.sceneryFixes }, { ...features, airportScan });
   ({ waterSourceId: builtWaterSourceId, treeSourceIds } = built);
 }
 // After the features: the airport's levelling leaves the place's water alone.
@@ -563,6 +569,7 @@ const used = [...new Set([
   ...(mountains ? [mountains.sourceId, mountains.photoSourceId] : []),
   ...(skyline ? [skyline.sourceId] : []),
   ...Object.values(featureFiles ?? {}).map((f) => f.sourceId),
+  ...(featureFiles?.buildings && place.airportScan ? [LIDAR_SOURCE_ID] : []),
   ...(features && featureFiles?.trees && typesForest(features) ? [FOREST_TYPE_SOURCE_ID] : []),
   ...(featureFiles?.trees ? treeSourceIds : []),
   ...landmarks.flatMap((l) => (l.sourceId ? [l.sourceId] : [])),

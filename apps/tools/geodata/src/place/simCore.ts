@@ -38,7 +38,9 @@ export {
   clipLine, encodeStreets, isStreetFile, STREET_FILE_FORMAT, STREET_KINDS, type Street, type StreetKind,
 } from '@f-light/core/streetFile';
 export { encodeStreetTile, streetTileOrigin, WORLD_STREET_ZOOM } from '@f-light/core/worldStreets';
-export { buildingCover, type BuildingKind, type BuildingRow } from '@f-light/core/buildings';
+export { buildingCover, type BuildingKind, type BuildingLook, type BuildingRow } from '@f-light/core/buildings';
+export { paintsFor, ROOF_PAINTS, type RoofPaint } from '@f-light/core/hangars';
+export { type RoofShape } from '@f-light/core/roofs';
 export { PLACE_TIERS, placeDetailAreas, TIER_MAX_ZOOM } from '@f-light/core/place';
 export { RC_SPOT_KINDS, SPOT_KINDS, type SpotKind } from '@f-light/core/aircraft';
 export { modelMeshes } from '@f-light/core/model/mesh';
