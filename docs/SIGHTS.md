@@ -276,6 +276,17 @@ lighthouse and the walls of the warden's burnt house), `alcatrazWaterTower`, `al
 USGS's scan of 2023 (`CA_SanFrancisco_1_B23`); windows, cornices and bracing are drawn by eye. The library of Tiltshift has no Alcatraz. Where they stand: geodata `place/alcatraz.ts`, which also takes out the scan's
 cellhouse. Barracks, workshops and powerhouse stay the scan's, the small houses the open map's. Start there: `alcatraz` in core `starts.ts`, on the parade ground.
 
+## The Golden Gate's ends
+
+The bridge (`goldenGateBridge`) ends at its pylons; what joins it to US 101 are models of the library too, since 2026-12-31. The library of Tiltshift has only the bridge and Fort Point.
+
+- **The two viaducts** are rows of `LIBRARY_BRIDGES` in the bridge's own axes: `goldenGateSouthApproach` (224 m, curving to the plaza; with it the overpass of US 101 south of the plaza, which the heights fill in)
+  and `goldenGateNorthApproach` (506 m: the anchorage, the viaduct and a last 80 m on a bank between walls, as the game's ground lies up to 5 m under the road there). They take the place of all the scan had of both.
+- **The plaza** (`goldenGateTollPlaza`: canopy, booths, offices, Round House and the road itself) and **the visitors' buildings** on the lower plaza (`goldenGateWelcomeCenter`) stand on the ground: geodata
+  `place/tollPlaza.ts`, which also takes out the scan's and the open map's buildings there. The road is a slab 15 to 70 cm over the ground, near by only: from further off the photo has it. No barrier stands in the middle of the bridge or its viaducts, as one does in truth: aircraft start there.
+- **Measured** from the USGS's scan of 2023 (`CA_SanFrancisco_1_B23`): lines, heights, outlines, roofs. **By eye,** from photos not in the repo: colours, windows, booths, signs, lamps, the viaducts' legs and bracing.
+- **Triangles,** near by and far away: south 5,080 and 276, north 8,920 and 444, plaza 5,832 and 280, visitors' buildings 516 and 120.
+
 ## Hoover Dam
 
 Built 2026-12-31 (43 s), not published: `pnpm places build hoover-dam`, settings in `place-settings/hoover-dam.json`; scenes `damFromAir`, `damFace`, `damCarPark` and `damFlight` of `pnpm bench`, with `--map hoover-dam`.
