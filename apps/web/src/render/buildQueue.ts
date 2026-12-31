@@ -10,6 +10,25 @@ import type { TerrainChunk } from '@f-light/core/terrain';
 const LEAST = 2, MOST = 8, A_JOB = 0.2;
 /** The same while a loading screen covers the view: no smooth frame is owed, only one now and then for its shaders. */
 const COVERED = 100;
+/** ms of a frame left free: for what comes between two of them, and the last step begun. */
+const SPARE = 4;
+/** ms a frame builds even with less left; and with more jobs than MANY waiting it may be late: the scenery is far behind. */
+const FLOOR = 1, MANY = 120;
+
+/**
+ * How long a frame may build and still be in time for the screen, asked once all else in it is done. Built without
+ * a look at that, a good part of the late frames of a flight in a headset were late for it.
+ */
+export function createFrameRoom() {
+  /** ms from frame to frame, near the shortest of late, and what one spends on average without building. */
+  let every = 1000 / 60, usual = 0;
+  /** dt: ms since the last frame; spent: of this one so far. undefined: it is late whatever is built, as on a slow device. */
+  return (dt: number, spent: number): number | undefined => {
+    every += (Math.min(dt, 50) - every) * (dt < every ? 0.05 : 0.01);
+    usual += (spent - usual) * 0.05;
+    return every - usual < FLOOR ? undefined : every - spent - SPARE;
+  };
+}
 
 /**
  * What builds something. A long one is a generator: it yields every ms or so, and goes on in the same frame
@@ -39,10 +58,11 @@ export function createBuildQueue() {
     addGround(key: object, job: Job) { add(ground, key, job); },
     /** After all of those, and halted while there are any: what only makes the scene lighter to draw. */
     addLast(key: object, job: Job) { add(last, key, job); },
-    /** Each frame. covered: a loading screen is over the view. */
-    run(covered = false) {
+    /** Each frame. covered: a loading screen is over the view; room: ms left of the frame (createFrameRoom), none given where it is late anyway. */
+    run(covered = false, room = MOST) {
       if (!jobs.size && !ground.size && !last.size && !begun && !begunLast) return;
-      const until = performance.now() + (covered ? COVERED : Math.min(MOST, LEAST + A_JOB * (jobs.size + ground.size)));
+      const wait = jobs.size + ground.size, most = wait > MANY ? MOST : Math.min(MOST, Math.max(FLOOR, room));
+      const until = performance.now() + (covered ? COVERED : Math.min(most, LEAST + A_JOB * wait));
       do {
         const now: Begun | undefined = begun ?? (jobs.size || ground.size ? undefined : begunLast);
         if (now) {
