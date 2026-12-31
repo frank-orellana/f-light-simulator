@@ -4,9 +4,12 @@ import { atTrueHeight, bridgeHeights, type Measured } from '../src/place/bridgeH
 
 const near = (a: number, b: number, by = 0.05) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`);
 
+/** The heights of corners alone. */
+const heightsOf = (points: readonly (readonly [number, number, number])[], at: Measured) => atTrueHeight(points, [], at).heights;
+
 test('a deck moves to where the scan has it, a pier\'s foot stays', () => {
   const at: Measured = [[0, 0, 4, 10], [30, 0, 4, 10], [60, 0, 4, 10]];
-  const [deck, tower, beam, foot] = atTrueHeight([[30, 10, 0], [30, 25, 0], [30, 7.5, 0], [30, 0, 0]], at);
+  const [deck, tower, beam, foot] = heightsOf([[30, 10, 0], [30, 25, 0], [30, 7.5, 0], [30, 0, 0]], at);
   near(deck, 14);
   near(tower, 29);
   near(beam, 11.5);
@@ -15,7 +18,7 @@ test('a deck moves to where the scan has it, a pier\'s foot stays', () => {
 
 test('between two measurements the deck goes from one to the other', () => {
   const at: Measured = [[0, 0, 0, 10], [100, 0, -6, 10]];
-  const heights = atTrueHeight([0, 25, 50, 75, 100].map((x) => [x, 10, 0] as const), at);
+  const heights = heightsOf([0, 25, 50, 75, 100].map((x) => [x, 10, 0] as const), at);
   near(heights[0], 10, 0.1);
   near(heights[2], 7);
   near(heights[4], 4, 0.1);
@@ -24,9 +27,33 @@ test('between two measurements the deck goes from one to the other', () => {
 
 test('a lower road beside a higher one keeps its own measurement', () => {
   const at: Measured = [[0, 0, 6, 0], [30, 0, 0, 12]];
-  const [low, high] = atTrueHeight([[14, 0, 0], [16, 12, 0]], at);
+  const [low, high] = heightsOf([[14, 0, 0], [16, 12, 0]], at);
   assert.ok(low > 5, `${low}`);
   near(high, 12, 0.6);
+});
+
+test('a road under another moves with it, only the pier under both is stretched', () => {
+  const at: Measured = [[0, 0, 8, 40], [60, 0, 8, 40]];
+  const [upper, lower, beam, foot] = heightsOf([[30, 40, 0], [30, 27, 0], [30, 24, 0], [60, 0, 0]], at);
+  near(upper, 48);
+  near(lower, 35);
+  near(beam, 32);
+  near(foot, 0);
+});
+
+test('one long slab bends where the scan has it higher in its middle', () => {
+  const at: Measured = [[-150, 0, 0, 20], [-75, 0, 6, 20], [0, 0, 12, 20], [75, 0, 6, 20], [150, 0, 0, 20]];
+  const slab = [[-150, 20, -5], [150, 20, -5], [150, 20, 5], [-150, 20, 5]] as const, sides = [[0, 1, 2], [0, 2, 3]] as const;
+  const { heights, triangles, added } = atTrueHeight(slab, sides, at), points: (readonly number[])[] = [...slab];
+  for (const [a, b, share] of added) points.push(points[a].map((v, k) => v + (points[b][k] - v) * share));
+  const middle = heights.filter((_, i) => Math.abs(points[i][0]) < 1);
+  assert.ok(middle.length >= 2);
+  for (const y of middle) near(y, 32, 0.5);
+  // As large as before and turned the same way.
+  const areas = triangles.map(([a, b, c]) => ((points[b][0] - points[a][0]) * (points[c][2] - points[a][2]) - (points[c][0] - points[a][0]) * (points[b][2] - points[a][2])) / 2);
+  near(areas.reduce((sum, area) => sum + area, 0), 3000, 1e-6);
+  assert.ok(areas.every((area) => area > 0));
+  assert.equal(atTrueHeight(slab, sides, [[0, 0, 3, 20]]).triangles.length, 2, 'a deck that is only too low is not cut');
 });
 
 test('the measured bridges are Boston\'s, none by more than twenty metres', () => {

@@ -7,8 +7,14 @@ import { readFileSync } from 'node:fs';
 export type Measured = readonly (readonly [east: number, north: number, off: number, deck: number])[];
 export interface BridgeHeights { name: string; lat: number; lon: number; at: Measured }
 
-/** A deck, with the beams under it, is no deeper than this, m: all of it moves as one. */
+/** A deck is with the beams under it at least this deep, m: all of it moves as one. */
 const DEEP = 3;
+/** The side of the parts that a bridge is looked at in, how far round one its ground is looked for, m, and the share of the way up to the deck that is still its foot. */
+const PART = 20, GROUND = 150, STANDS = 1 / 3;
+/** A long bridge is cut across every so often, m, where an edge would else be off by more than this; a corner this near a cut is on it. */
+const EVERY = 60, BENDS = 0.3, NEAR = 0.05;
+/** A corner between two others: how much of the way from the first to the second. */
+type Between = readonly [a: number, b: number, share: number];
 /** How far a measurement reaches before the next ones count as much, m. */
 const REACH = 15;
 /** Decks at other heights are others: a metre up or down counts as this many along, for the first few. */
@@ -30,20 +36,84 @@ function between(at: Measured, x: number, y: number, z: number): { off: number; 
 }
 
 /**
- * The heights (m) of a bridge's corners (east, height, north of its middle), its deck and all above it moved to where
- * the scan has them. A pier's foot stays: what is between is stretched.
+ * A bridge moved to where the scan has its decks: the heights (m) of its corners (east, height, north of its middle), and
+ * its triangles, cut across the bridge where the long ones must bend. Corners after the given ones are between two (`added`).
+ * All of the bridge moves as its deck does, a road under it and its trusses too. Only what stands on the ground or
+ * in the water stays there: it is stretched, up to the lowest that the bridge hangs.
  */
-export function atTrueHeight(points: readonly (readonly [number, number, number])[], at: Measured): number[] {
-  // The feet: the lowest corner of each part of the bridge, and of those round it.
-  const PART = 20, feet = new Map<string, number>(), part = (v: number) => Math.floor(v / PART);
+export function atTrueHeight(points: readonly (readonly [number, number, number])[], triangles: readonly (readonly [number, number, number])[], at: Measured) {
+  // The lowest corner of each part of the bridge and of those round it, and the ground: the lowest of all that are not far.
+  const lows = new Map<string, number>(), part = (v: number) => Math.floor(v / PART), key = (x: number, z: number) => `${part(x)},${part(z)}`;
   for (const [x, y, z] of points) {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-      const key = `${part(x) + i},${part(z) + j}`;
-      feet.set(key, Math.min(y, feet.get(key) ?? Infinity));
+      const k = `${part(x) + i},${part(z) + j}`;
+      lows.set(k, Math.min(y, lows.get(k) ?? Infinity));
     }
   }
-  return points.map(([x, y, z]) => {
-    const { off, deck } = between(at, x, y, z), under = deck - DEEP, foot = Math.min(feet.get(`${part(x)},${part(z)}`)!, under - 1);
+  const grounds = new Map<string, number>(), far = Math.ceil(GROUND / PART);
+  const groundAt = (x: number, z: number) => {
+    const k = key(x, z);
+    let ground = grounds.get(k);
+    if (ground === undefined) {
+      ground = Infinity;
+      for (let i = -far; i <= far; i++) for (let j = -far; j <= far; j++) ground = Math.min(ground, lows.get(`${part(x) + i},${part(z) + j}`) ?? Infinity);
+      grounds.set(k, ground);
+    }
+    return ground;
+  };
+  /** Of what is at a place: the lowest there, if it is under the beams and stands on something. */
+  const footAt = (x: number, y: number, z: number, deck: number) => {
+    const low = Math.min(y, lows.get(key(x, z)) ?? Infinity), ground = Math.min(low, groundAt(x, z));
+    return low < deck - DEEP - 1 && low - ground < (deck - ground) * STANDS ? low : undefined;
+  };
+  const there = points.map(([x, y, z]) => { const { off, deck } = between(at, x, y, z); return { off, deck, foot: footAt(x, y, z, deck) }; });
+  /** How far the bridge reaches under its deck where it stands on nothing. */
+  const deep = there.reduce((most, { deck, foot }, i) => (foot === undefined ? Math.max(most, deck - points[i][1]) : most), DEEP);
+  const moved = (y: number, { off, deck, foot }: (typeof there)[number]) => {
+    if (foot === undefined) return y + off;
+    const under = Math.max(deck - deep, foot + 1);
     return y + off * Math.min(1, Math.max(0, (y - foot) / (under - foot)));
-  });
+  };
+  const all = [...points], heights = points.map(([, y], i) => moved(y, there[i])), added: Between[] = [];
+  const between3 = ([a, b, share]: Between) => [0, 1, 2].map((k) => all[a][k] + (all[b][k] - all[a][k]) * share) as [number, number, number];
+  const heightOf = ([x, y, z]: readonly number[]) => { const { off, deck } = between(at, x, y, z); return moved(y, { off, deck, foot: footAt(x, y, z, deck) }); };
+  // Along the bridge: from its middle to the corner that is farthest from there, and on.
+  const [ex, , ez] = points.reduce((most, p) => (Math.hypot(p[0], p[2]) > Math.hypot(most[0], most[2]) ? p : most), [0, 0, 0] as const), long = Math.hypot(ex, ez) || 1;
+  const along = ([x, , z]: readonly number[]) => (x * ex + z * ez) / long;
+  // What only stands under the bridge need not bend.
+  const stretched = there.map(({ off }, i) => Math.abs(heights[i] - points[i][1] - off) > NEAR), cuts = new Set<number>();
+  for (const [a, b, c] of triangles) {
+    for (const [p, q] of [[a, b], [b, c], [c, a]]) {
+      if (stretched[p] || stretched[q]) continue;
+      const from = along(all[p]), to = along(all[q]);
+      for (let n = Math.ceil((from + NEAR) / EVERY); p < q === from < to && n * EVERY < to - NEAR; n++) {
+        const share = (n * EVERY - from) / (to - from);
+        if (!cuts.has(n) && Math.abs(heightOf(between3([p, q, share])) - heights[p] - (heights[q] - heights[p]) * share) > BENDS) cuts.add(n);
+      }
+    }
+  }
+  let cut = triangles;
+  for (const n of cuts) {
+    const known = new Map<string, number>(), side = (p: number) => { const off = along(all[p]) - n * EVERY; return Math.abs(off) <= NEAR ? 0 : Math.sign(off); };
+    /** Where an edge crosses, the same corner for each triangle at it. */
+    const cross = (p: number, q: number) => {
+      const [a, b] = p < q ? [p, q] : [q, p], k = `${a},${b}`, had = known.get(k);
+      if (had !== undefined) return had;
+      const from = along(all[a]), here: Between = [a, b, (n * EVERY - from) / (along(all[b]) - from)], corner = all.push(between3(here)) - 1;
+      heights.push(heightOf(all[corner]));
+      added.push(here);
+      known.set(k, corner);
+      return corner;
+    };
+    cut = cut.flatMap((t) => {
+      const sides = t.map(side);
+      if (!sides.includes(1) || !sides.includes(-1)) return [t];
+      // Its corner alone on a side is seen as the first, or one that is on the cut.
+      const first = sides.includes(0) ? sides.indexOf(0) : sides.findIndex((s) => sides.filter((o) => o === s).length === 1), [p, q, r] = [0, 1, 2].map((i) => t[(first + i) % 3]);
+      if (sides.includes(0)) { const h = cross(q, r); return [[p, q, h], [p, h, r]] as const; }
+      const g = cross(p, q), h = cross(p, r);
+      return [[p, g, h], [g, q, r], [g, r, h]] as const;
+    });
+  }
+  return { heights, triangles: cut, added };
 }

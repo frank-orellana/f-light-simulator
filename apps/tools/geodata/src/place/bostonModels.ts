@@ -158,12 +158,13 @@ const inMetres = (points: readonly (readonly [number, number, number])[], from: 
   return [east, z * FOOT, north] as [number, number, number];
 });
 
-/** A bridge's corners at the heights that the laser scan has it at, where it was measured (bridgeHeights.ts). */
-function trueHeights(id: string, points: [number, number, number][]): [number, number, number][] {
+/** A bridge at the height that the laser scan has it at, where it was measured (bridgeHeights.ts). */
+function atHeight(id: string, model: ReturnType<typeof parseObj>): ReturnType<typeof parseObj> {
   const measured = bridgeHeights()[id];
-  if (!measured) return points;
-  const heights = atTrueHeight(inMetres(points, measured), measured.at);
-  return points.map(([x, y], i) => [x, y, heights[i] / FOOT]);
+  if (!measured) return model;
+  const { heights, triangles, added } = atTrueHeight(inMetres(model.points, measured), model.triangles, measured.at), points = [...model.points];
+  for (const [a, b, share] of added) points.push([0, 1, 2].map((k) => points[a][k] + (points[b][k] - points[a][k]) * share) as [number, number, number]);
+  return { points: points.map(([x, y], i) => [x, y, heights[i] / FOOT]), triangles: triangles.map(([a, b, c]) => [a, b, c]) };
 }
 
 /** Every bridge of the city, as its model has it: surveyed, or made by hand. */
@@ -186,8 +187,7 @@ export async function* bostonParts(tile: TileKey, bridges = false): AsyncGenerat
   const parcels = await walls;
   for (const name of bostonTiles(tile)) {
     for await (const { meta, obj } of modelsIn(name, bridges)) {
-      const raw = parseObj(obj);
-      if (meta.StructType === 'Bridge') raw.points = trueHeights(meta.Model_ID, raw.points);
+      const own = parseObj(obj), raw = meta.StructType === 'Bridge' ? atHeight(meta.Model_ID, own) : own;
       const read3d = turnShells(raw, 1 / FOOT), model = meta.StructType === 'Bridge' ? closeDecks(read3d, 1 / FOOT) : read3d, lot = numberOf(meta.Model_ID);
       if (!model.triangles.length) continue;
       /** Some of its triangles, their heights above `ground` (feet). */
