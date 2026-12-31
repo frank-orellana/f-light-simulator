@@ -199,6 +199,8 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   an aircraft that floats. Full-size helicopters anywhere: still open. On a map without a runway, a
   full-size airplane starts flying, after a crash too (the National Mall: over the Potomac). The flying area is round the
   start when that is far from the map's middle (`core/starts.ts`, `session.ts`).
+  An RC aircraft put where it can't stand starts in the air over it (Frank, 1231-ZVZCC, 2026-12-31), an airplane also where walls or
+  trees leave it no way out: tried with the aircraft itself, 3 s with its controls let go (`core/flyingStart.ts`). A drone or helicopter waits there for its lever.
 - **A map's picture is apart from its build** (2026-12-30, Frank: changing it must not mean rebuilding). It is in Git, and the
   index names it by its contents: `pnpm map-previews` (CONTENT_RELEASES.md, "Pictures of the maps").
 - **Maps that are not released go to test builds alone** (2026-12-30, Frank: to test servers, never to production ones). They have

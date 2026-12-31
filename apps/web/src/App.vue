@@ -21,6 +21,7 @@ import {
   openingViewOf, startViewOf, viewsOf,
 } from '@f-light/core/aircraft';
 import { pilotOnGround, type FieldMap, type MapAnchor } from '@f-light/core/map';
+import { flyingStart } from '@f-light/core/flyingStart';
 import { heightFrom, chosenStart, onWater, startKindOf, usualStart } from '@f-light/core/starts';
 import { terrainReach } from '@f-light/core/terrain';
 import { findMap } from '@f-light/core/maps';
@@ -659,9 +660,14 @@ function watchStart(elapsed: number) {
     settleStart(usual && Math.hypot(usual.position[0] - x, usual.position[2] - z) > UNTOUCHED ? farStart(usual) : undefined);
     showHint(t.starts.wasWater, FAILED_MS);
   }
+  const air = wet ? undefined : flyingStart(session.aircraft, session.sim.world, kind, at);
+  if (air) {
+    session.startAt = air;
+    showHint(t.starts[air.spawn?.speed ? 'inAir' : 'inAirWaits'], FAILED_MS);
+  }
   session.reset();
   prepareGroundStart();
-  renderer?.setPilot(session.startAt === at && at.pilot ? pilotOnGround(session.start(), at.heading, groundAt) : session.startAt?.pilot ?? map.pilot);
+  renderer?.setPilot(!wet && at.pilot ? pilotOnGround(session.start(), at.heading, groundAt) : session.startAt?.pilot ?? map.pilot);
 }
 // Its HUD: loaded only in preview mode, and left out of the game's own build.
 const PoiPreviewHud = defineAsyncComponent(() => (import.meta.env.DEV ? import('./dev/PoiPreviewHud.vue') : Promise.reject(new Error('preview: developers only'))));

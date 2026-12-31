@@ -248,6 +248,8 @@ export const flight: typeof enFlight = {
     anywhereTip: 'Toca cualquier punto del mapa o elige un lugar.',
     placesTip: 'Elige un lugar para empezar.',
     wasWater: 'Ese lugar está en el agua: empiezas en el lugar habitual.',
+    inAir: 'Desde ahí no se puede despegar: empiezas en el aire.',
+    inAirWaits: 'Ahí hay demasiada pendiente: empiezas en el aire. Sube la potencia para volar.',
     places: {
       mainRunway: 'Pista principal',
       smallStrip: 'Pista pequeña',

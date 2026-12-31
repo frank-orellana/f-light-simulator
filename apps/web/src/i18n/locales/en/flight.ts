@@ -262,6 +262,8 @@ export const flight = {
     anywhereTip: 'Tap anywhere on the map, or pick a place.',
     placesTip: 'Pick a place to start.',
     wasWater: 'That place is in water: you start at the usual place.',
+    inAir: 'You can’t take off from there: you start in the air.',
+    inAirWaits: 'It is too steep to stand there: you start in the air. Raise the power to fly.',
     places: {
       mainRunway: 'Main runway',
       smallStrip: 'Small runway',

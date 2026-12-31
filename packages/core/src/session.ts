@@ -24,6 +24,8 @@ export const OUT_OF_SIGHT_RESET = 30;
 const ROOM = 1;
 /** How far above where it is put back to look for what it would be inside, m. */
 const PROBE = 0.5;
+/** The share of the hover's lever that ends the wait of what starts in the air standing still. */
+const LIFTS = 0.95;
 
 /** Why the aircraft was put back: asked (a reset, another map), a crash, too long outside; or why a crash did not restart where it happened. */
 export type PutBackWhy = 'asked' | 'crash' | 'outside' | 'water' | 'outsideArea';
@@ -56,6 +58,8 @@ export class FlightSession {
   readonly status: SessionStatus = { distance: 0, startHeading: 0, outside: false, resetIn: 0, returnIn: 0, area: { x0: 0, x1: 0, z0: 0, z1: 0 }, assistBySwitch: false };
   private crashLeft: number | undefined; // counts down while crashed and running
   private outsideLeft: number | undefined; // counts down while outside, flying and running
+  /** Put in the air at its start with no speed (a drone, a helicopter): it waits there for its lever instead of falling. */
+  private waiting = false;
 
   map: FieldMap;
   /**
@@ -202,7 +206,9 @@ export class FlightSession {
 
   /** Back on the runway, countdowns cleared. why: for flight recordings (putBack). */
   reset(why: PutBackWhy = 'asked') {
-    this.resetTo(this.start(), this.startAt?.heading ?? this.map.startHeading, this.startAt?.spawn);
+    const spawn = this.startAt?.spawn;
+    this.resetTo(this.start(), this.startAt?.heading ?? this.map.startHeading, spawn);
+    this.waiting = !!spawn?.agl && !spawn.speed && this.aircraft.hoverLever !== undefined;
     this.noteBack('start', why);
   }
 
@@ -210,6 +216,7 @@ export class FlightSession {
   resetTo(at: Vec3, heading = 0, spawn?: SpawnOptions) {
     this.crashLeft = undefined;
     this.outsideLeft = undefined;
+    this.waiting = false;
     const grounded: Vec3 = [at[0], this.sim.world.heightAt(at[0], at[2]), at[2]];
     this.startGround = grounded[1];
     this.aircraft.reset(grounded, heading, this.wet(at[0], at[2], grounded[1]) ? { ...spawn, afloat: true } : spawn);
@@ -225,7 +232,6 @@ export class FlightSession {
    */
   update(elapsed: number, controls: Controls, run: boolean | 'still') {
     if (!Number.isFinite(elapsed)) elapsed = 0;
-    const running = run === true;
     const model = this.aircraft;
     const position = controls.aux?.flightMode === undefined ? undefined : Math.round(controls.aux.flightMode);
     if (position !== undefined && this.lastSwitch !== undefined && position !== this.lastSwitch) {
@@ -235,6 +241,11 @@ export class FlightSession {
     // Rescue, held: the easy level levels it whatever the chosen one; let go, back to that one.
     if ('assist' in model) model.assist = controls.aux?.rescue === 1 ? 'easy' : this.switchedAssist ?? this.chosenAssist;
     this.status.assistBySwitch = this.switchedAssist !== undefined;
+    if (run === true && this.waiting) {
+      this.waiting = (controls.aux?.collective ?? controls.throttle) < (model.hoverLever ?? 0) * LIFTS;
+      if (this.waiting) run = 'still';
+    }
+    const running = run === true;
     if (running) this.sim.advance(elapsed, () => controls);
     else if (run === 'still') model.pose?.(controls, elapsed);
     const s = this.aircraft.state;
