@@ -32,6 +32,8 @@ export const es: Readonly<Record<string, string>> = {
   greenhouse: 'Invernadero', lighthouse: 'Faro', marketStall: 'Puesto de mercado', marquee: 'Carpa', pagoda: 'Pagoda',
   petrolStation: 'Gasolinera', radioMast: 'Torre de radio', silo: 'Silo', smallHangar: 'Hangar pequeño', templeRuin: 'Ruinas de un templo',
   townHouse: 'Casa de ciudad', waterTower: 'Torre de agua', windTurbine: 'Aerogenerador', windmill: 'Molino de viento',
+  capitol: 'Capitolio', jeffersonMemorial: 'Monumento a Jefferson', lincolnMemorial: 'Monumento a Lincoln', washingtonMonument: 'Monumento a Washington',
+  whiteHouse: 'Casa Blanca', wwiiMemorial: 'Monumento a la Segunda Guerra Mundial',
   // Bridges
   coveredBridge: 'Puente cubierto', footbridge: 'Pasarela', pier: 'Muelle', ropeBridge: 'Puente de cuerda', stoneBridge: 'Puente de piedra',
   suspensionBridge: 'Puente colgante', trussBridge: 'Puente de celosía', woodenBridge: 'Puente de madera',
