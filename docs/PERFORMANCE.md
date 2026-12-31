@@ -909,14 +909,20 @@ the dots the farthest trees fade out through (`distanceFade.ts`, fixed to the sc
 leaves cut out at half their alpha. Depth precision hardly matters.
 
 **What is done** (`render/softEdges.ts`): both go into the picture's antialiasing (alpha to coverage). About 25-40 %
-fewer pixels jump between frames. The player's choice, "Steady distant trees" (`steadyTrees`): in VR only unless
+fewer pixels jump between frames (measured with every tree soft). The player's choice, "Steady distant trees" (`steadyTrees`): in VR only unless
 changed; `?bench=manual&steady=always` (or `off`, `vr`) measures it, and `&antialias=msaa`, `fxaa` or `off` antialiasing alone. On the Quest in VR 0-8 fps on High ("VR: both eyes in one pass"); kPad Medium 1-2 fps,
 S21 High woods about 2.
 
-**If it is needed elsewhere**: `softEdges()` says in which pictures. Only an antialiased one: with a single sample a
+**In a headset only trees beyond 400 m have them** (Frank, 2026-12-31; `SOFT_FROM`): the near ones cost the most and gain the least ("VR: both eyes
+in one pass"). It goes by material, so by level of detail, with no draw call or test in a shader more: the models are hard, the impostors soft, and the
+billboards soft only where they reach past 400 m. So it changes where the impostors take over: 400 m on High, but 300 m on Medium and 200 m on Low; on Ultra
+(billboards to 1,200 m) only the models are hard. The streamed world's trees are all impostors, so all soft. Between two levels the dots stay each other's
+complement, whichever is soft. On a screen "Always" still means every tree.
+
+**If it is needed elsewhere**: `softEdges()` says in which pictures, for something far or near. Only an antialiased one: with a single sample a
 leaf is drawn whole and grows, so "Always" does nothing with anti-aliasing off (Low), nor on the radio's screen.
 Other scenery cut out or faded by dots (houses through `fadeWithDistance`, fences) can have it too:
-`coverByAlpha(material)`, a shader that writes its edge as alpha, and `fadeWithDistance(..., soft)` for a last level
+`coverByAlpha(material, soft)`, a shader that writes its edge as alpha, and `fadeWithDistance(..., soft)` for a last level
 only (between two levels the dots are each other's complement; soft, both would be half there).
 
 ### What the GPU worked out and nobody saw
@@ -1336,7 +1342,8 @@ the browser offers `OCULUS_multiview`; elsewhere each eye is drawn as before.
   with a render target). A direct call to WebGL before that is wiped by it: from 25 to 30 December all of Boston's buildings were missing in VR
   (`drawRuns` in `render/pool.ts`; a flat page had them). And a clear in the middle of the picture costs the GPU, even with nothing to be seen
   missing: woods 45 -> 59 fps (19.8 -> 14.9 ms), inside them 49 -> 64, flight 67 -> 70. Call `engine._lazyClearBeforeDraw()` first, as there.
-- **Antialiasing costs 1-3 ms**; the soft edges of the leaves 1-2 ms, nearly all of it on the near trees' models.
+- **Antialiasing costs 1-3 ms**; the soft edges of the leaves 1-2 ms, nearly all of it on the near trees' models: since 2026-12-31 only trees beyond
+  400 m have them ("Distant trees that flicker"), the table's fourth row.
 - **Two passes only look faster**: the headset's own buffer (`XRWebGLLayer`) says `antialias: true`, but its edges are stairs
   and its `SAMPLES` is 0. Compare edges in the pictures before comparing times.
 - **Foveation does nothing in one pass**: the GPU's counters are the same at 0 and 1. Chromium keeps the value of a projection

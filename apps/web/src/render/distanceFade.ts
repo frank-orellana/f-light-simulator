@@ -43,7 +43,7 @@ class DistanceFade extends MaterialPluginBase {
   override prepareDefines(defines: Record<string, unknown>, scene: Scene) {
     defines.DISTANCE_FADE = true;
     defines.FADE_BY_TREE = this.dissolve !== undefined;
-    if (this.soft) defineSoft(defines, 'FADE_SOFT', softEdges(scene));
+    if (this.soft) defineSoft(defines, 'FADE_SOFT', softEdges(scene, true)); // the last level: far
   }
   override getUniforms() {
     return {

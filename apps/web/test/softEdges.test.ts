@@ -21,15 +21,17 @@ for (const antialias of [true, false]) test(`Trees' edges are soft where the pla
   const headset = new FreeCamera('headset', Vector3.Zero(), scene), eye = new FreeCamera('left', Vector3.Zero(), scene);
   headset.getClassName = () => 'WebXRCamera';
   eye.rigParent = headset;
-  const where = () => [flat, headset, eye].map((camera) => { scene.activeCamera = camera; return softEdges(scene); });
+  const where = (far = true) => [flat, headset, eye].map((camera) => { scene.activeCamera = camera; return softEdges(scene, far); });
   assert.deepEqual(where(), [false, false, false], 'nothing chosen');
   setSteadyTrees(scene, 'vr');
   assert.deepEqual(where(), [false, true, true]);
+  assert.deepEqual(where(false), [false, false, false], 'near trees in a headset');
   setSteadyTrees(scene, 'always');
   assert.deepEqual(where(), [antialias, true, true]);
+  assert.deepEqual(where(false), [antialias, false, false], 'on a screen near trees too');
   inside._currentRenderTarget = {}; // the radio's picture
   scene.activeCamera = flat;
-  assert.equal(softEdges(scene), false);
+  assert.equal(softEdges(scene, true), false);
   setSteadyTrees(scene, 'off');
   assert.deepEqual(where(), [false, false, false]);
 });
@@ -44,13 +46,13 @@ test('a frozen tree is looked at again only when its edges or the lights change'
   class Edges extends MaterialPluginBase {
     override prepareDefines(defines: Record<string, unknown>) {
       looks++;
-      defineSoft(defines, 'TREE_SOFT', softEdges(scene));
+      defineSoft(defines, 'TREE_SOFT', softEdges(scene, true));
       soft = !!defines.TREE_SOFT;
     }
   }
   const material = new StandardMaterial('tree', scene);
   new Edges(material, 'Edges', 200, { TREE_SOFT: false }, true, true);
-  freezeSoft(material);
+  freezeSoft(material, () => softEdges(scene, true));
   CreateBox('box', {}, scene).material = material;
   /** Also while the shader is made. */
   const looked = async () => { looks = 0; scene.render(); await scene.whenReadyAsync(); scene.render(); return looks; };
@@ -72,11 +74,42 @@ test('a frozen tree is looked at again only when its edges or the lights change'
   assert.equal(await looked(), 0);
 });
 
+test('in a headset far trees alone are soft, and near ones stay frozen beside them', async () => {
+  const engine = new NullEngine(), scene = new Scene(engine), canvas = engine as unknown as { _gl?: unknown };
+  canvas._gl = { getContextAttributes: () => ({ antialias: true }) };
+  setSteadyTrees(scene, 'vr');
+  canvas._gl = undefined;
+  new FreeCamera('headset', new Vector3(0, 0, -5), scene).getClassName = () => 'WebXRCamera';
+  const looks = { near: 0, far: 0 }, drawn: Record<string, unknown> = {};
+  for (const name of ['near', 'far'] as const) {
+    const soft = () => softEdges(scene, name === 'far');
+    class Edges extends MaterialPluginBase {
+      override prepareDefines(defines: Record<string, unknown>) {
+        looks[name]++;
+        defineSoft(defines, 'TREE_SOFT', soft());
+        drawn[name] = defines.TREE_SOFT;
+      }
+    }
+    const material = new StandardMaterial(name, scene);
+    new Edges(material, 'Edges', 200, { TREE_SOFT: false }, true, true);
+    freezeSoft(material, soft);
+    CreateBox(name, {}, scene).material = material;
+  }
+  for (let i = 0; i < 3; i++) {
+    looks.near = looks.far = 0;
+    scene.render();
+    await scene.whenReadyAsync();
+    scene.render();
+  }
+  assert.deepEqual(drawn, { near: false, far: true });
+  assert.deepEqual(looks, { near: 0, far: 0 });
+});
+
 test('a frozen tree follows the sun when the season moves it', async () => {
   const scene = new Scene(new NullEngine()), sun = new DirectionalLight('sun', new Vector3(0, -1, 0), scene);
   new FreeCamera('eye', new Vector3(0, 0, -5), scene);
   const material = new StandardMaterial('tree', scene);
-  freezeSoft(material);
+  freezeSoft(material, () => false);
   CreateBox('box', {}, scene).material = material;
   scene.render();
   await scene.whenReadyAsync();
