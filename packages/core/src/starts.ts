@@ -62,7 +62,7 @@ const LISTED: Record<string, readonly Listed[]> = {
 };
 /** Where a kind usually starts on a map, one of its named places, when that is not the spot the map itself has for it (place.json). */
 const USUAL: Record<string, Partial<Record<StartKind, string>>> = {
-  ksfo: { drone: 'crissyField', rcAirplane: 'doloresPark', rcHelicopter: 'doloresPark' }, // in the city: the airport is 20 km from it
+  ksfo: { drone: 'crissyField', rcAirplane: 'crissyField', rcHelicopter: 'crissyField' }, // by the Golden Gate: the airport is 20 km from it
 };
 /** The ids of every listed place, for the game's texts. */
 export const LISTED_STARTS = [...new Set(Object.values(LISTED).flatMap((l) => l.map((s) => s.id)))];

@@ -204,8 +204,8 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **Maps that are not released go to test builds alone** (2026-12-30, Frank: to test servers, never to production ones). They have
   a list of their own that only test builds read, and a store for players refuses it in its own code, not in a
   button: every store says whether it takes drafts (CONTENT_RELEASES.md, "Maps that are not released, in test builds").
-- **San Francisco starts in the city** (2026-12-31, Frank): drones at Crissy Field by the Golden Gate, RC
-  in Dolores Park, real aircraft at the airport as before (`USUAL` in `packages/core/src/starts.ts`).
+- **San Francisco starts by the Golden Gate** (2026-12-31, Frank): drones and RC at Crissy Field,
+  real aircraft at the airport as before (`USUAL` in `packages/core/src/starts.ts`).
 - **The flying area takes in the map's city** (2026-12-26, Frank: from San Francisco's airport one flies to
   the city). A map in a city with a model of its own (`cityModels.ts`) has all of it and 2 km past it, besides
   the distance round the airport. A rule for every such city, not a setting (`flyingArea` in core `map.ts`).

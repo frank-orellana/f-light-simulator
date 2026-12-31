@@ -168,13 +168,13 @@ test('after a crash an airplane that started flying starts flying again', () => 
   assert.deepEqual([model.state.position[0], model.state.position[2]], [session.startAt!.position[0], session.startAt!.position[2]]);
 });
 
-test('at San Francisco a drone starts by the Golden Gate and RC in Dolores Park, an airplane at the airport', () => {
+test('at San Francisco drones and RC start by the Golden Gate, an airplane at the airport', () => {
   const spot = { position: [5, 0, 5] as Vec3, heading: 0 };
   const sf: FieldMap = { ...TOWN_AIRFIELD, id: 'ksfo', origin: { lat: 37.6188, lon: -122.3754, elevation: 4 }, spots: { airplane: spot, drone: spot, rcAirplane: spot, rcHelicopter: spot } };
-  const at = (id: string) => startPoints(sf, 'drone').find((p) => p.id === id)!;
-  for (const [kind, id] of [['drone', 'crissyField'], ['rcAirplane', 'doloresPark'], ['rcHelicopter', 'doloresPark']] as const) {
+  const field = startPoints(sf, 'drone').find((p) => p.id === 'crissyField')!;
+  for (const kind of ['drone', 'rcAirplane', 'rcHelicopter'] as const) {
     const start = usualStart(sf, kind);
-    near(start!.position[0], at(id).x); near(start!.position[2], at(id).z);
+    near(start!.position[0], field.x); near(start!.position[2], field.z);
     assert.ok(start?.pilot, `${kind}: someone holds the transmitter`);
   }
   assert.deepEqual(usualStart(sf, 'airplane')?.position, spot.position);
