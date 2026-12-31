@@ -11,13 +11,14 @@ import { BUILD_CACHE, UA } from '../paths.ts';
 import { atTrueHeight, bridgeHeights } from './bridgeHeights.ts';
 import { geoToLocal, tileBounds, type Facade, type TileKey } from './simCore.ts';
 import { numberOf, type CityPart } from './cityTiles.ts';
-import { BRICK, CONCRETE, GLASS, HOUSES, METAL, PALE, WOOD, type Colours } from './cityWalls.ts';
+import { BRICK, CONCRETE, GLASS, PALE, WOOD } from './cityWalls.ts';
 import { closeDecks, otherSides } from './decks.ts';
 import { grounded } from './grounded.ts';
 import { turnShells } from './shells.ts';
 import type { Solid } from './solid.ts';
 import { fromStatePlane, toStatePlane } from './statePlane.ts';
 import { cached, network } from './tiles.ts';
+import { finished, mostSaid, type Walls } from './wallRecords.ts';
 
 const MODELS = 'https://maps.bostonplans.org/3d/Bos3d_BldgModels_20260624_OBJ';
 const RECORDS = 'https://data.boston.gov/dataset/e02c44d2-3c64-459c-8fe2-e1ce5f38a035/resource/ee73430d-96c0-423e-ad21-c4cfb54c8961/download/fy2026-property-assessment-data_rev.csv';
@@ -51,7 +52,6 @@ export function bostonTiles(tile: TileKey): string[] {
   return names;
 }
 
-interface Walls { finish: string; year: number }
 let walls: Promise<Map<string, Walls>> | undefined;
 /** Each parcel's walls. Only that is kept of the records, which name the owners. */
 async function parcelWalls(): Promise<Map<string, Walls>> {
@@ -66,47 +66,20 @@ async function parcelWalls(): Promise<Map<string, Walls>> {
   return new Map(Object.entries(JSON.parse(readFileSync(file, 'utf8')) as Record<string, Walls>));
 }
 
-/** What most of a parcel's records say (a block of flats has one for each). */
-export function wallsOf(records: Record<string, string>[]): Map<string, Walls> {
-  const votes = new Map<string, Map<string, number>>(), years = new Map<string, number>();
-  for (const r of records) {
-    const finish = (r.EXT_FNISHED ?? '').replace(/^\w+ - /, '').trim(), year = parseInt(r.YR_BUILT, 10) || 0;
-    for (const id of new Set([r.PID, r.GIS_ID].map((v) => (v ?? '').replace(/\s/g, '').padStart(10, '0')))) {
-      if (year) years.set(id, year);
-      if (!finish || !/[1-9]/.test(id)) continue;
-      const of = votes.get(id) ?? new Map<string, number>();
-      of.set(finish, (of.get(finish) ?? 0) + 1);
-      votes.set(id, of);
-    }
-  }
-  const all = new Map<string, Walls>();
-  for (const id of new Set([...votes.keys(), ...years.keys()])) {
-    const finish = [...(votes.get(id) ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
-    all.set(id, { finish, year: years.get(id) ?? 0 });
-  }
-  return all;
-}
-/** How the records' finishes look; the first that fits. */
-const FINISHES: readonly (readonly [RegExp, Facade, Colours])[] = [
-  [/concr & glass/i, 'office', CONCRETE],
-  [/glass/i, 'glass', GLASS],
-  [/brick\/stone/i, 'brick', HOUSES],
-  [/^brick|brck|sill/i, 'brick', BRICK],
-  [/stone|marble/i, 'office', PALE],
-  [/concr|stucco|tile/i, 'office', CONCRETE],
-  [/block/i, 'hall', CONCRETE],
-  [/metal siding|corrug/i, 'hall', METAL],
-  [/vinyl|wood|frame|cement board|asbestos|asphalt|alum/i, 'boards', WOOD],
-];
+/** By parcel, and by the parcel that the map draws. */
+export const wallsOf = (records: Record<string, string>[]): Map<string, Walls> => mostSaid(records.flatMap((r) => {
+  const finish = (r.EXT_FNISHED ?? '').replace(/^\w+ - /, '').trim(), year = parseInt(r.YR_BUILT, 10) || 0;
+  return [...new Set([r.PID, r.GIS_ID].map((v) => (v ?? '').replace(/\s/g, '').padStart(10, '0')))].map((id) => ({ id, finish: /[1-9]/.test(id) ? finish : '', year }));
+}));
 
 /** Walls known better than the records have them, by the model's name. */
 const KNOWN: Record<string, string> = { 'Custom House': 'Stone' };
 
 /** A building's walls: as recorded, or by its height and age where nothing is. */
 export function dress(w: Walls | undefined, tall: number, area: number, lot: number): { facade: Facade; wall: readonly [number, number, number] } {
-  let [, facade, colours] = FINISHES.find(([is]) => w?.finish && is.test(w.finish)) ?? [];
+  let [facade, colours] = finished(w?.finish, tall) ?? [];
   if (tall < 4) return { facade: 'plain', wall: PALE[lot % PALE.length] }; // a monument, a kiosk: no windows
-  if (!facade || !colours || (facade === 'boards' && tall > 25)) {
+  if (!facade || !colours) {
     if (tall > 45) [facade, colours] = (w?.year ?? 0) >= 1975 ? ['glass', GLASS] : ['office', CONCRETE];
     else if (area > 2500 && tall < 14) [facade, colours] = ['hall', CONCRETE];
     else if (tall < 9 && area < 200) [facade, colours] = ['boards', WOOD];
