@@ -48,8 +48,8 @@ const LEVEL = 0.05, ROOF = 0.35;
 const SAME = 14;
 /** Steps that lie under our ground by no more than this are lifted out of it, m: the ground's data take stairs for a slope. */
 const SUNK = 2;
-/** Of steps lifted out of it, each is at least this much over the one before, m: a step reaches in under the next one, and two tops at one height flicker. */
-const RISE = 0.05;
+/** Steps that our ground brings nearer to each other's height than this become one, m: so low a riser is drawn as dashes. */
+const RISE = 0.1;
 /** What starts this near to its own ground stood on it, m. */
 const STOOD = 0.2;
 /** Its walls go on down by this into a slope, m. */
@@ -179,25 +179,27 @@ function byCell(faces: readonly OutsideFace[], far: number): (q: Point) => Outsi
   return (q) => cells.get(q.map((v) => Math.floor(v / SIZE)).join()) ?? [];
 }
 
-/** Lifts what one walks on out of our ground, and the walls under it with it: a step as one, as the ground may bulge into its middle, and no higher than the next one; what is larger corner by corner. */
+/** Lifts what one walks on out of our ground, and the walls under it with it: a step as one, as the ground may bulge into its middle, with those that then are about as high; what is larger corner by corner. */
 function overGround(faces: readonly OutsideFace[], over: (p: Point) => number): OutsideFace[] {
   const key = (q: Point) => q.map((v) => Math.round(v / WELD)).join(), up = new Map<string, number>(), flat = faces.filter((f) => way(f.p)[1] > GROUND.level);
-  const lift = (at: readonly Point[], spots: readonly Point[], least = 0) => {
-    const by = Math.max(least, ...spots.map((q) => THICK - over(q)));
-    if (by <= 0 || by >= SUNK) return 0;
-    for (const q of at) if (q[1] > STANDS) up.set(key(q), Math.max(by, up.get(key(q)) ?? 0));
-    return by;
-  };
-  const steps = [...groups(flat, joined(flat)).values()].map((step) => {
-    const at = step.flatMap((f) => f.p), [x, y, z] = [0, 1, 2].map((k) => { const v = at.map((q) => q[k]); return [Math.min(...v), Math.max(...v)]; });
-    return { step, at, x, z, top: y[1] };
-  }).sort((a, b) => a.top - b.top), lifted: { x: number[]; z: number[]; top: number; now: number }[] = [];
-  for (const { step, at, x, z, top } of steps) {
-    if (step.reduce((sum, f) => sum + areaOf(f.p), 0) >= GROUND.area) { for (const q of at) lift([q], [q]); continue; }
-    const before = lifted.filter((o) => o.top < top - WELD && o.x[0] < x[1] && o.x[1] > x[0] && o.z[0] < z[1] && o.z[1] > z[0]);
-    const by = lift(at, step.flatMap((f) => spotsOf(f.p)), Math.max(0, ...before.map((o) => o.now + RISE - top)));
-    if (by) lifted.push({ x, z, top, now: top + by });
+  const need = (spots: readonly Point[]) => Math.max(0, ...spots.map((q) => THICK - over(q)));
+  const lift = (at: readonly Point[], by: number) => { if (by > 0 && by < SUNK) for (const q of at) if (q[1] > STANDS) up.set(key(q), Math.max(by, up.get(key(q)) ?? 0)); };
+  // From the lowest: each with how high it has to be, and what lies in one tread with it.
+  const steps: { at: Point[]; top: number; box: number[]; tread: { low: number; high: number } }[] = [];
+  const small = [...groups(flat, joined(flat)).values()].filter((step) => {
+    if (step.reduce((sum, f) => sum + areaOf(f.p), 0) < GROUND.area) return true;
+    for (const q of step.flatMap((f) => f.p)) lift([q], need([q]));
+    return false;
+  }).map((step) => ({ step, top: Math.max(...step.flatMap((f) => f.p.map((q) => q[1]))) })).sort((a, b) => a.top - b.top);
+  for (const { step, top } of small) {
+    const at = step.flatMap((f) => f.p), by = need(step.flatMap((f) => spotsOf(f.p))), xs = at.map((q) => q[0]), zs = at.map((q) => q[2]), box = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+    const before = steps.findLast((o) => o.top < top - WELD && o.box[0] < box[1] && o.box[1] > box[0] && o.box[2] < box[3] && o.box[3] > box[2])?.tread, high = top + by;
+    if (!before && (!by || by >= SUNK)) continue;
+    if (before && high < before.low + RISE) { before.high = Math.max(before.high, high); steps.push({ at, top, box, tread: before }); continue; }
+    const least = before ? Math.max(high, before.high + RISE) : high;
+    if (least > top) steps.push({ at, top, box, tread: { low: least, high: least } });
   }
+  for (const { at, top, tread } of steps) lift(at, tread.high - top);
   return up.size ? faces.map((f) => ({ ...f, p: f.p.map((q) => [q[0], q[1] + (up.get(key(q)) ?? 0), q[2]]) as unknown as OutsideFace['p'] })) : [...faces];
 }
 
