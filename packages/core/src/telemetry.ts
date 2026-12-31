@@ -9,6 +9,7 @@ import {
   GRAPHICS_PRESETS, SCENERY_DETAILS, SHADOW_DETAILS, type GraphicsPreset, type SceneryDetail, type ShadowDetail,
 } from './settings.ts';
 import { osFromUserAgent } from './controllers/system.ts';
+import { DOWNLOAD_COUNTS, DOWNLOAD_KINDS, type DownloadKind, type Downloads, type FileSum } from './downloads.ts';
 
 export const TELEMETRY_VERSION = 1;
 export const LIMITS = { events: 50, name: 40, id: 200, text: 64, version: 48, message: 500, bytes: 32 * 1024 };
@@ -95,14 +96,21 @@ export type TelemetryEvent =
     // 50 ms (stutter). radioScreen: share of the time the radio screen was drawn.
     // width and height: pixels drawn (in VR, both eyes' together). xr: in immersive VR.
     // heat: the hottest it got, only from the Android app: the battery, °C, and near, how near the phone was to
-    // slowing itself down (1: it did). Device details are coarse: no user agent.
+    // slowing itself down (1: it did). downloads: what came in during the flight. Device details are coarse: no user agent.
     type: 'performance'; at: number; seconds: number;
     fps: { avg: number; min: number; max: number }; slow: number;
     preset: GraphicsPreset | 'custom'; autoPreset: boolean; radioScreen: number;
     width: number; height: number; browser?: string; gpu?: string; cores?: number; memory?: number;
     aircraft?: string; map?: string; shadows?: ShadowDetail; scenery?: SceneryDetail; views?: Record<string, ViewCost>;
     page?: number; // seconds since the page loaded: whether it runs the latest code
-    xr?: boolean; heat?: { battery?: number; near?: number };
+    xr?: boolean; heat?: { battery?: number; near?: number }; downloads?: Downloads;
+  }
+  | {
+    // What had to come before the player could go on (downloads.ts). menu: from opening the page until the menu shows;
+    // first: a browser that had not sent anything yet. map: from Fly until the flight can be flown; its downloads
+    // are all since the last such report, so what came behind the menu too; first: this map's first on the page.
+    type: 'download'; at: number; until: 'menu' | 'map'; first: boolean; seconds: number; map?: string;
+    downloads: Downloads; browser?: string;
   }
   | {
     // How long an aircraft model took to show, ms: download (or bytes fetched before),
@@ -190,6 +198,11 @@ function validViews(v: unknown): boolean {
     && num(c.draws, 0, 1e6) && num(c.triangles, 0, 1e6) && optNum(c.gpu, 0, 10000));
 }
 
+const validSum = (v: unknown) => isObj(v) && num(v.files, 0, 1e7) && num(v.bytes, 0, 1e12);
+const validDownloads = (v: unknown) => isObj(v) && num(v.seconds, 0, 1e7) && isObj(v.kinds)
+  && Object.entries(v.kinds).every(([kind, sum]) => DOWNLOAD_KINDS.includes(kind as DownloadKind) && validSum(sum))
+  && optNum(v.firstByte, 0, 1e7) && (v.cached === undefined || validSum(v.cached)) && DOWNLOAD_COUNTS.every((c) => optNum(v[c], 0, 1e7));
+
 export function validEvent(e: unknown): e is TelemetryEvent {
   if (!isObj(e) || typeof e.at !== 'number' || !Number.isFinite(e.at)) return false;
   switch (e.type) {
@@ -239,8 +252,11 @@ export function validEvent(e: unknown): e is TelemetryEvent {
         && (e.scenery === undefined || SCENERY_DETAILS.includes(e.scenery as SceneryDetail))
         && validViews(e.views) && optNum(e.page, 0, 1e7)
         && (e.heat === undefined || (isObj(e.heat) && optNum(e.heat.battery, -50, 150) && optNum(e.heat.near, 0, 100)))
-        && (e.xr === undefined || typeof e.xr === 'boolean');
+        && (e.xr === undefined || typeof e.xr === 'boolean') && (e.downloads === undefined || validDownloads(e.downloads));
     }
+    case 'download':
+      return (e.until === 'menu' || e.until === 'map') && typeof e.first === 'boolean' && num(e.seconds, 0, 1e6)
+        && optStr(e.map, LIMITS.text) && validDownloads(e.downloads) && optStr(e.browser, LIMITS.text);
     case 'model_load':
       return str(e.model, LIMITS.text) && MODEL_PLACES.includes(e.where as ModelPlace)
         && typeof e.first === 'boolean'
@@ -309,16 +325,24 @@ const FIELDS: Record<TelemetryEvent['type'], string[]> = {
     'type', 'at', 'seconds', 'fps', 'slow', 'preset', 'autoPreset', 'radioScreen',
     'width', 'height', 'browser', 'gpu', 'cores', 'memory', 'aircraft', 'map', 'shadows', 'scenery', 'page', 'xr',
   ],
+  download: ['type', 'at', 'until', 'first', 'seconds', 'map', 'browser'],
   model_load: [
     'type', 'at', 'model', 'where', 'first', 'download', 'parse', 'compile', 'total', 'bytes',
     'placeholder', 'browser', 'gpu',
   ],
   error: ['type', 'at', 'level', 'code', 'message', 'source', 'browser', 'gpu'],
 };
+const pickSum = ({ files, bytes }: FileSum): FileSum => ({ files, bytes });
+const pickDownloads = (d: Downloads): Downloads => ({
+  seconds: d.seconds, kinds: Object.fromEntries(Object.entries(d.kinds).map(([kind, sum]) => [kind, pickSum(sum)])),
+  ...(d.firstByte !== undefined && { firstByte: d.firstByte }), ...(d.cached && { cached: pickSum(d.cached) }),
+  ...Object.fromEntries(DOWNLOAD_COUNTS.filter((c) => d[c] !== undefined).map((c) => [c, d[c]])),
+});
 function pickKnown(e: TelemetryEvent): TelemetryEvent {
   const src = e as unknown as Obj;
   const out: Obj = {};
   for (const k of FIELDS[e.type]) if (src[k] !== undefined) out[k] = src[k];
+  if ((e.type === 'performance' || e.type === 'download') && e.downloads) out.downloads = pickDownloads(e.downloads);
   if (e.type === 'performance') {
     out.fps = { avg: e.fps.avg, min: e.fps.min, max: e.fps.max };
     if (e.heat) out.heat = { ...(e.heat.battery !== undefined && { battery: e.heat.battery }), ...(e.heat.near !== undefined && { near: e.heat.near }) };

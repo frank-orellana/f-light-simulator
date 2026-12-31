@@ -137,6 +137,27 @@ test('accepts frame-rate reports, keeping known fields only', () => {
   assert.equal(validateBatch(batch([{ ...perf, xr: 'yes' }])).ok, false);
 });
 
+test('accepts downloads, alone and in a flight\'s report, keeping known fields only', () => {
+  const downloads = {
+    seconds: 3.1, kinds: { code: { files: 12, bytes: 2_100_000 }, photo: { files: 3, bytes: 900_000 } },
+    firstByte: 40, cached: { files: 2, bytes: 5000 }, app: 1, unsized: 1, missing: 2, failed: 1, retried: 1,
+  };
+  const load = { type: 'download', at: 5, until: 'map', first: true, seconds: 4.2, map: 'kbos', downloads, browser: 'Chrome 140 Windows' };
+  const sent = { ...load, url: 'x', downloads: { ...downloads, urls: ['x'], cached: { ...downloads.cached, url: 'x' }, kinds: { ...downloads.kinds, photo: { files: 3, bytes: 900_000, url: 'x' } } } };
+  const flight = {
+    type: 'performance', at: 5, seconds: 60, fps: { avg: 50, min: 40, max: 60 }, slow: 0, preset: 'high',
+    autoPreset: false, radioScreen: 0.5, width: 1280, height: 800, downloads,
+  };
+  const r = validateBatch(batch([sent, flight]));
+  assert.ok(r.ok);
+  assert.deepEqual(r.batch.events, [load, flight]);
+  for (const bad of [{ until: 'lunch' }, { seconds: -1 }, { downloads: undefined }, { downloads: { ...downloads, kinds: { 'a file': { files: 1, bytes: 1 } } } },
+    { downloads: { ...downloads, kinds: { code: { files: 1 } } } }, { downloads: { ...downloads, failed: 'one' } }]) {
+    assert.equal(validateBatch(batch([{ ...load, ...bad }])).ok, false, JSON.stringify(bad));
+  }
+  assert.equal(validateBatch(batch([{ ...flight, downloads: { seconds: 1 } }])).ok, false);
+});
+
 test('accepts model load times, keeping known fields only', () => {
   const load = {
     type: 'model_load', at: 5, model: 'cadet', where: 'flight', first: false, download: 3, parse: 120,
