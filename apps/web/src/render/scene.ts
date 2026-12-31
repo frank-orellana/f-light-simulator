@@ -38,7 +38,7 @@ import { createBoundary } from './boundary';
 import { buildField, inFront, type Field } from './field';
 import { setSteadyTrees } from './softEdges';
 import { createSun } from './sun';
-import { buildsNeeded, createBuildQueue } from './buildQueue';
+import { buildsNeeded, createBuildQueue, createFrameRoom } from './buildQueue';
 import { slicesUnderWay } from './slices';
 import { tilesOnTheWay } from './worldFiles';
 import { createFarMountains } from './farMountains';
@@ -326,7 +326,7 @@ export function startRenderer(
   // The flying area's edge fades to a paler sky colour.
   const boundary = createBoundary(scene, new Vector3(0.75, 0.83, 0.93));
   const sun = createSun(scene);
-  const builds = createBuildQueue();
+  const builds = createBuildQueue(), frameRoom = createFrameRoom();
   const world = createWorldTerrain(scene, builds, (covered) => field?.showFallbackGround(!covered));
   const farMountains = createFarMountains(scene);
   const worldTrees = createWorldTrees(scene, builds);
@@ -912,7 +912,6 @@ export function startRenderer(
       }
       field?.update(eye, plane.position, vr ?? main.camera, curve, hidden);
     }
-    builds.run(covered);
     const sceneryEnd = performance.now();
     sun.update(graphics.shadows, graphics.scenery === 'ultra', shadowCasters, plane.position, sceneryCasters(), (freeCamActive && freeCam ? freeCam : main.camera).globalPosition, raceGround);
     if (cabin && !freeCamActive && getView() === 'cockpit') cabin.update(state, dt);
@@ -934,9 +933,13 @@ export function startRenderer(
     occlusion.update(graphics.scenery === 'ultra' ? wholePicture : undefined);
     scene.render();
     warm ||= scene.isReady();
-    cost.cpu = performance.now() - now;
+    // Last, in what is left of the frame: it shows in the next one.
+    const drawn = performance.now();
+    builds.run(covered, frameRoom(dt * 1000, drawn - now));
+    const built = performance.now() - drawn;
+    cost.cpu = drawn + built - now;
     cost.sim = simEnd - simStart;
-    cost.scenery = sceneryEnd - simEnd;
+    cost.scenery = sceneryEnd - simEnd + built;
     cost.draws = counters.drawCallsCounter.current;
     cost.triangles = scene.getActiveIndices() / 3;
     if (timed) cost.gpu = engine.getGPUFrameTimeCounter().lastSecAverage / 1e6; // ns

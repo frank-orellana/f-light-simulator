@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TerrainChunk } from '@f-light/core/terrain';
-import { buildsNeeded, buildsWaiting, createBuildQueue, Footing } from '../src/render/buildQueue.ts';
+import { buildsNeeded, buildsWaiting, createBuildQueue, createFrameRoom, Footing } from '../src/render/buildQueue.ts';
 
 const chunk = (): TerrainChunk => ({ size: 2, heights: new Float32Array(4) });
 
@@ -85,4 +85,22 @@ test('under a loading screen a frame builds much more; what only makes it lighte
   assert.equal(buildsNeeded(), 0);
   assert.ok(buildsWaiting() > 0);
   while (buildsWaiting()) queue.run();
+});
+
+test('a frame builds only as long as it stays in time for the screen, where it can be in time at all', () => {
+  const headset = createFrameRoom(), slow = createFrameRoom();
+  for (let i = 0; i < 1000; i++) {
+    headset(13.9, 8);
+    slow(30, 30);
+  }
+  assert.ok(Math.abs(headset(13.9, 8)! - 1.9) < 0.1, 'what is left of its 13.9 ms, but a little');
+  assert.ok(headset(13.9, 13)! < 0, 'none after a frame that did much else already');
+  assert.equal(slow(30, 30), undefined);
+});
+
+test('a frame with no room still builds one step', () => {
+  const queue = createBuildQueue(), seen: number[] = [];
+  queue.add({}, function* () { for (let i = 0; i < 3; i++) { work(); seen.push(i); yield; } });
+  while (!seen.length) queue.run(false, -5);
+  assert.deepEqual(seen, [0]);
 });
