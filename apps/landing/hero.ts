@@ -20,11 +20,13 @@ export const TAKE = join(import.meta.dirname, '../web/.perf/landing-hero');
 
 /** The part of the frame shown (x, y, width, height, on 2560 x 1440), the widths made, and Webp's quality. */
 const STILLS: Record<string, { part: [number, number, number, number]; widths: number[]; quality: number }> = {
-  hero: { part: [0, 0, 2560, 1440], widths: [1280, 1920, 2560], quality: 72 },
-  'hero-phone': { part: [608, 152, 1344, 752], widths: [780, 1170], quality: 62 },
+  hero: { part: [0, 0, 2560, 1440], widths: [1280, 1920, 2560], quality: 80 },
+  'hero-phone': { part: [660, 190, 1240, 1060], widths: [780, 1170], quality: 62 },
 };
 /** Of 255: less is noise, not a part that moved. */
 const CHANGED = 9;
+/** Fewer pixels than these are no part of the plane. */
+const SPECK = 10;
 /** Regions are whole blocks of Webp's, so that a patch does not bleed into its neighbour. */
 const BLOCK = 16;
 /** Graphics chips of old phones take no wider picture. */
@@ -109,6 +111,16 @@ function cut({ data, width, height }: Pixels, rect: Rect): Buffer {
   return part;
 }
 
+/** The part of a mask in a rectangle; 0 past the picture's edges. */
+function within(mask: Uint8Array, width: number, height: number, rect: Rect): Uint8Array {
+  const inside = new Uint8Array(rect.width * rect.height);
+  for (let i = 0; i < inside.length; i++) {
+    const x = rect.x + i % rect.width, y = rect.y + Math.floor(i / rect.width);
+    if (x < width && y < height) inside[i] = mask[y * width + x]!;
+  }
+  return inside;
+}
+
 export async function makeHero(take = TAKE): Promise<void> {
   const { fps, frames, poses }: Take = JSON.parse(readFileSync(join(take, 'take.json'), 'utf8'));
   const rests = readdirSync(take).filter((file) => /^rest-\d+\.png$/.test(file)).map((file) => join(take, file)).sort();
@@ -136,20 +148,23 @@ export async function makeHero(take = TAKE): Promise<void> {
       restless = grown(restless, width, height, 2);
       const moved = new Uint8Array(width * height);
       const changed = (picture: Pixels) => changes(still.data, picture.data).map((yes, i) => (restless[i] ? 0 : yes));
-      for (let n = 0; n < poses; n++) changed(await read(pose(n))).forEach((yes, i) => { if (yes) moved[i] = 1; });
-      const regions = regionsOf(moved, width, height);
+      const masks: Uint8Array[] = [];
+      for (let n = 0; n < poses; n++) {
+        const mask = changed(await read(pose(n)));
+        masks.push(mask);
+        mask.forEach((yes, i) => { if (yes) moved[i] = 1; });
+      }
+      // A tree may also stand in a pose as it did in no frame at rest: such places are all trees, so they stay out.
+      const pixels = (mask: Uint8Array, rect: Rect) => within(mask, width, height, rect).reduce((sum, yes) => sum + yes, 0);
+      const regions = regionsOf(moved, width, height).filter((rect) => pixels(moved, rect) > Math.max(SPECK, pixels(restless, rect)));
       if (!regions.length) throw new Error(`Nothing moves in ${stillFile}: did the game get the controller?`);
 
       // Each region's patches, one for poses that look the same there (the ailerons, while the rudder moves).
       const patches: { colours: Buffer; alpha: Uint8Array }[][] = regions.map(() => []), looks: number[][] = [];
       for (let n = 0; n < poses; n++) {
-        const picture = await read(pose(n)), mask = changed(picture);
+        const picture = await read(pose(n)), mask = masks[n]!;
         looks.push(regions.map((rect, r) => {
-          const inside = new Uint8Array(rect.width * rect.height);
-          for (let i = 0; i < inside.length; i++) {
-            const x = rect.x + i % rect.width, y = rect.y + Math.floor(i / rect.width);
-            if (x < width && y < height) inside[i] = mask[y * width + x]!;
-          }
+          const inside = within(mask, width, height, rect);
           if (inside.reduce((sum, yes) => sum + yes, 0) < 3) return -1;
           const colours = cut(picture, rect);
           const same = patches[r]!.findIndex((other) => changes(other.colours, colours).every((yes, i) => !yes || (!inside[i] && !other.alpha[i])));
