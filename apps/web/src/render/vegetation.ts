@@ -43,7 +43,7 @@ import { levelFor } from '@f-light/core/levels';
 import { forestOf, treeLook, treeRandom, treeShape, type Forest, type SpeciesKinds, type TreeSpecies } from '@f-light/core/trees';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
-import { coverByAlpha, defineSoft, softEdges } from './softEdges';
+import { coverByAlpha, defineSoft, freezeSoft, softEdges } from './softEdges';
 import { treeDissolve, OLD_TREES, treeFolder, treeMargin, treeReach, treeSet, treeSharp, treesNear } from '../dev/treeSet';
 import { nearestTrees, type DrawnTree, type NearestTrees } from './nearestTrees';
 import { closeUp, Copies, tiled, type CloseUp } from './tiles';
@@ -861,6 +861,7 @@ function treeMaterial(scene: Scene, name: string, trees: Trees, texture: Texture
     m.backFaceCulling = false; // seen from both sides
   }
   new TreeLook(m, trees, look);
+  freezeSoft(m);
   return m;
 }
 
@@ -979,6 +980,7 @@ export function createWorldImpostorTemplate(scene: Scene, impostors: TreeImposto
   material.backFaceCulling = false;
   material.transparencyMode = Material.MATERIAL_ALPHATEST; // as treeMeshes has it: after the near trees that hide it
   new TreeLook(material, impostors, { leaves: 'impostor', blend });
+  freezeSoft(material);
   fadeWithDistance(material, reach * (1 - BAND), reach, -2, -1, true, treeDissolve());
   quad.material = material;
   quad.setEnabled(false);
@@ -1059,6 +1061,7 @@ export function treeMeshes(scene: Scene, trees: Trees, quads = trees.info.sides,
   far.backFaceCulling = false;
   far.transparencyMode = Material.MATERIAL_ALPHATEST; // or it is drawn with what is solid, before the near trees that hide it
   new TreeLook(far, trees, { leaves: 'impostor', blend: fine });
+  freezeSoft(far);
   impostor.material = far;
   return {
     trunks: !bark ? [] : kinds.map((k, i) => mesh(`treeTrunk_${k}`, trees.trunks[i], bark)),

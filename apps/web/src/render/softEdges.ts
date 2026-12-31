@@ -4,8 +4,10 @@
 // in a headset only unless changed, as it costs some 5-7% of the fps in the woods on phones
 // (docs/PERFORMANCE.md, "Distant trees that flicker"). Only in a picture that is antialiased: without, leaves grow instead.
 import type { Material } from '@babylonjs/core/Materials/material';
+import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Scene } from '@babylonjs/core/scene';
 import type { SteadyTrees } from '@f-light/core/settings';
+import { redraw } from './aircraftShade';
 
 /** Babylon's own, which its types leave out. */
 interface Engine { _gl?: WebGL2RenderingContext; _currentRenderTarget: unknown }
@@ -36,6 +38,20 @@ export function defineSoft(defines: Record<string, unknown>, name: string, on: b
   if (defines[name] === on) return;
   defines[name] = on;
   (defines as unknown as { markAsUnprocessed(): void }).markAsUnprocessed();
+}
+
+/**
+ * Freezes a material that defineSoft may change, so that Babylon does not go through all it is made of at each draw. It looks again
+ * where edges are soft in one picture and not in the next, and once a light, a shadow or a plugin changes it; not for a new colour.
+ */
+export function freezeSoft(material: StandardMaterial) {
+  const scene = material.getScene(), ready = material.isReadyForSubMesh.bind(material);
+  material.isReadyForSubMesh = (mesh, subMesh, useInstances) => {
+    const defines = subMesh.materialDefines as unknown as { isDirty: boolean; TREE_SOFT?: boolean; FADE_SOFT?: boolean } | null, soft = softEdges(scene);
+    if (defines && (defines.isDirty || (defines.TREE_SOFT ?? soft) !== soft || (defines.FADE_SOFT ?? soft) !== soft)) redraw(mesh);
+    return ready(mesh, subMesh, useInstances);
+  };
+  material.freeze();
 }
 
 /** Draws the material by its alpha as coverage where edges are soft: its shader must write it. */
