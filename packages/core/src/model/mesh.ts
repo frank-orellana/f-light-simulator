@@ -142,8 +142,8 @@ const areaOf = (outline: readonly Vec2[]) =>
   outline.reduce((sum, p, i) => { const q = outline[(i + 1) % outline.length]; return sum + (p[0] * q[1] - q[0] * p[1]) / 2; }, 0);
 const anticlockwise = (outline: readonly Vec2[]): Vec2[] => (areaOf(outline) < 0 ? [...outline].reverse() : [...outline]);
 
-/** An outline (radius, y) turned about y. round: no corner of the outline stays sharp. */
-function latheTriangles(profile: readonly Vec2[], detail: Detail, given?: number, round = false): Triangle[] {
+/** An outline (radius, y) turned about y. round: no corner of the outline stays sharp. flutes: how far in every other corner round it lies, as a share of the radius: its sides are flat then. */
+function latheTriangles(profile: readonly Vec2[], detail: Detail, given?: number, round = false, flutes = 0): Triangle[] {
   const line = anticlockwise(profile), n = line.length;
   const widest = Math.max(...line.map((p) => p[0])), sides = sidesOf(given, widest, detail);
   // From axis to axis, the side along the axis itself is not turned.
@@ -162,11 +162,12 @@ function latheTriangles(profile: readonly Vec2[], detail: Detail, given?: number
   let along = 0;
   for (let i = 0; i < count; i++) {
     const a = at(i), b = at(i + 1), next = along + Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const more = { smooth: joined && bands[i] === last ? 0 : bands[i] };
+    const more = flutes ? {} : { smooth: joined && bands[i] === last ? 0 : bands[i] };
     const level = a[1] === b[1]; // an end, or a step: its picture lies flat on it
     const corner = (p: Vec2, k: number, v: number): Corner => {
       const t = (2 * Math.PI * (k % sides)) / sides;
-      const point: Vec3 = [p[0] * Math.cos(t), p[1], p[0] * Math.sin(t)];
+      const r = k % 2 ? p[0] * (1 - flutes) : p[0];
+      const point: Vec3 = [r * Math.cos(t), p[1], r * Math.sin(t)];
       return { p: point, uv: level ? [point[0], -point[2]] : [((2 * Math.PI * k) / sides) * widest, -v] };
     };
     for (let k = 0; k < sides; k++) {
@@ -432,7 +433,7 @@ function shapeTriangles(part: ShapePart, detail: Detail, picture?: number, hidde
   switch (part.shape) {
     case 'box': return part.bevel && isFine(detail) ? bevelledBox(part.size, part.bevel) : boxTriangles(part.size);
     case 'mesh': return boxTriangles(part.size); // without its piece at hand
-    case 'cylinder': return latheTriangles(cylinderProfile(part.radius, part.topRadius ?? part.radius, part.height, part.hole), detail, part.sides);
+    case 'cylinder': return latheTriangles(cylinderProfile(part.radius, part.topRadius ?? part.radius, part.height, part.hole), detail, part.sides, false, detail === 'high' || detail === 'ultra' ? part.flutes : undefined);
     case 'sphere': return ballTriangles(part, detail);
     case 'lathe': return latheTriangles(part.profile, detail, part.sides);
     case 'tube': return tubeTriangles(part, detail, picture, hidden);

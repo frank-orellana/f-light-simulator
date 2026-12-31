@@ -95,7 +95,7 @@ export const model = {
     },
     fields: {
       id: 'Nombre', x: 'Derecha (m)', y: 'Arriba (m)', z: 'Frente (m)', heading: 'Rumbo (°)', pitch: 'Cabeceo (°)', roll: 'Alabeo (°)',
-      width: 'Ancho (m)', height: 'Alto (m)', length: 'Largo (m)', radius: 'Radio (m)', topRadius: 'Radio de arriba (m)', hole: 'Radio del hueco (m)', stretch: 'Estirar', dome: 'Solo la mitad de arriba (una cúpula)', bevel: 'Bordes redondeados (m)', sides: 'Lados', auto: 'según su tamaño', thickness: 'Grosor (m)',
+      width: 'Ancho (m)', height: 'Alto (m)', length: 'Largo (m)', radius: 'Radio (m)', topRadius: 'Radio de arriba (m)', hole: 'Radio del hueco (m)', stretch: 'Estirar', dome: 'Solo la mitad de arriba (una cúpula)', bevel: 'Bordes redondeados (m)', flutes: 'Estrías (parte del radio)', sides: 'Lados', auto: 'según su tamaño', thickness: 'Grosor (m)',
       path: 'Recorrido: derecha, arriba, frente (m)', taper: 'Con radio en cada punto', taperPath: 'Recorrido: derecha, arriba, frente, radio (m)', outline: 'Contorno: derecha, arriba (m)', profile: 'Perfil: radio, arriba (m)',
       material: 'Material', faces: 'Otros materiales en algunas caras', sameFace: 'Como el resto', count: 'Copias', step: 'Cada copia se mueve', mirror: 'Reflejada', detail: 'Se ve en detalle', solid: 'Sólida: las aeronaves chocan', solidShape: 'Se choca como',
       span: 'Envergadura, un lado (m)', chord: 'Cuerda (m)', tipChord: 'Cuerda en la punta (m)', sweep: 'Flecha (m)', inside: 'Dentro del cuerpo (m)', thicknessRatio: 'Grosor ÷ cuerda', airfoil: 'Perfil del ala',
@@ -249,7 +249,7 @@ export const model = {
       material: 'Con varios, cada copia toma el siguiente por turno (un bordillo rojo y blanco)',
       addTurn: 'Otro material, para la siguiente copia',
       removeTurn: 'Quitar este',
-      sides: 'Qué tan redondo es: 6 es un hexágono, 32 se ve liso. La mitad en detalle bajo y medio. Vacío: más cuanto más grande',
+      flutes: 'Estrías alrededor, como en una columna antigua de piedra: qué tan adentro queda una esquina de cada dos, como parte del radio (0.1). Solo en detalle alto y ultra; pide un número par de lados', sides: 'Qué tan redondo es: 6 es un hexágono, 32 se ve liso. La mitad en detalle bajo y medio. Vacío: más cuanto más grande',
       bevel: 'Cuánto se redondean sus bordes, en detalle alto y ultra; 0 es vivo. Usa 44 triángulos en vez de 12',
       topRadius: 'Vacío: igual que el radio. 0: un cono',
       egg: 'Hace un huevo de la bola: su radio por este valor, en cada dirección. 1: una bola',

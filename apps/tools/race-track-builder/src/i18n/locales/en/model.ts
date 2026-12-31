@@ -95,7 +95,7 @@ export const model = {
     },
     fields: {
       id: 'Name', x: 'Right (m)', y: 'Up (m)', z: 'Front (m)', heading: 'Heading (°)', pitch: 'Pitch (°)', roll: 'Roll (°)',
-      width: 'Width (m)', height: 'Height (m)', length: 'Length (m)', radius: 'Radius (m)', topRadius: 'Top radius (m)', hole: 'Hole radius (m)', stretch: 'Stretch', dome: 'Upper half only (a dome)', bevel: 'Rounded edges (m)', sides: 'Sides', auto: 'by its size', thickness: 'Thickness (m)',
+      width: 'Width (m)', height: 'Height (m)', length: 'Length (m)', radius: 'Radius (m)', topRadius: 'Top radius (m)', hole: 'Hole radius (m)', stretch: 'Stretch', dome: 'Upper half only (a dome)', bevel: 'Rounded edges (m)', flutes: 'Grooves (share of the radius)', sides: 'Sides', auto: 'by its size', thickness: 'Thickness (m)',
       path: 'Path: right, up, front (m)', taper: 'Tapered: a radius at each point', taperPath: 'Path: right, up, front, radius (m)', outline: 'Outline: right, up (m)', profile: 'Profile: radius, up (m)',
       material: 'Material', faces: 'Other materials on some sides', sameFace: 'As the rest', count: 'Copies', step: 'Each copy moved by', mirror: 'Mirrored', detail: 'Shown in detail', solid: 'Solid: aircraft hit it', solidShape: 'Aircraft hit it as',
       span: 'Span, one side (m)', chord: 'Chord (m)', tipChord: 'Tip chord (m)', sweep: 'Sweep (m)', inside: 'Inside the body (m)', thicknessRatio: 'Thickness ÷ chord', airfoil: 'Airfoil',
@@ -249,7 +249,7 @@ export const model = {
       material: 'With several, each copy takes the next one in turn (a red and white kerb)',
       addTurn: 'Another material, for the next copy',
       removeTurn: 'Take this one out',
-      sides: 'How round it is: 6 is a hexagon, 32 looks smooth. Half as many in low and medium detail. Empty: more when it is bigger',
+      flutes: 'Grooves all round, as in an old stone column: how deep every other corner lies, as a share of the radius (0.1). Only in high and ultra detail; needs an even number of sides', sides: 'How round it is: 6 is a hexagon, 32 looks smooth. Half as many in low and medium detail. Empty: more when it is bigger',
       bevel: 'How far its edges are rounded off, in high and ultra detail; 0 is sharp. Takes 44 triangles in place of 12',
       topRadius: 'Empty: the same as the radius. 0: a cone',
       egg: 'Makes an egg of the ball: its radius times this, each way. 1: a ball',

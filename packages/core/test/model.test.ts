@@ -113,6 +113,14 @@ test('triangulate: a hollow outline with points along its sides keeps its area',
   assert.ok(near(area, 7));
 });
 
+test('mesh: a fluted column has every other corner in, closed all round, and none far away', () => {
+  const column = { id: 'c', shape: 'cylinder', radius: 1, height: 2, sides: 20, flutes: 0.1, material: 'red' };
+  const volume = (detail: 'high' | 'low') => trianglesOf(meshesOf([column], detail)).reduce((sum, { p: [a, b, c] }) => sum + dot(a, [b[1] * c[2] - b[2] * c[1], b[2] * c[0] - b[0] * c[2], b[0] * c[1] - b[1] * c[0]]) / 6, 0);
+  assert.ok(near(volume('high'), 2 * 10 * 0.9 * Math.sin(Math.PI / 10), 0.001));
+  assert.ok(near(volume('low'), 2 * 5 * Math.sin(Math.PI / 5), 0.001));
+  for (const wrong of [{ sides: 9 }, { sides: undefined }, { hole: 0.5 }]) assert.match(problemsOf(model([{ ...column, ...wrong }])).join(), /flutes/);
+});
+
 test('mesh: a pipe is open all through and closed all round, straight or bent', () => {
   for (const part of [{ shape: 'cylinder', height: 2 }, { shape: 'tube', path: [[0, -1, 0], [0, 0, 0], [1, 0, 0]] }]) {
     const all = trianglesOf(meshesOf([{ id: 'p', ...part, radius: 0.5, hole: 0.4, material: 'red' }]));

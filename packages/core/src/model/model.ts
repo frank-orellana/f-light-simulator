@@ -94,8 +94,8 @@ interface Painted {
 /** A box round its origin: width (x), height (y), length (z). faces: other materials on some sides. */
 /** bevel: how far its edges are rounded off, m, in high detail; at most half its thinnest side counts. */
 export interface BoxPart extends PartBase, Painted { shape: 'box'; size: Vec3; bevel?: number; faces?: Partial<Record<BoxFace, string>> }
-/** Upright, round its origin. topRadius: a cone (0) or a taper. hole: the radius of one all through it (a tyre, a pipe). sides: how many it has, half in low detail; missing: by its size. */
-export interface CylinderPart extends PartBase, Painted { shape: 'cylinder'; radius: number; topRadius?: number; hole?: number; height: number; sides?: number }
+/** Upright, round its origin. topRadius: a cone (0) or a taper. hole: the radius of one all through it (a tyre, a pipe). sides: how many it has, half in low detail; missing: by its size. flutes: an old column's grooves: how deep every other corner lies, as a share of the radius, in high detail; its sides are an even number. */
+export interface CylinderPart extends PartBase, Painted { shape: 'cylinder'; radius: number; topRadius?: number; hole?: number; height: number; sides?: number; flutes?: number }
 /** A ball round its origin. stretch: an egg, its radius times this along x, y and z. dome: its upper half alone, flat below. sides: as a cylinder's. */
 export interface SpherePart extends PartBase, Painted { shape: 'sphere'; radius: number; stretch?: Vec3; dome?: boolean; sides?: number }
 /**
@@ -320,7 +320,7 @@ const SHAPES: Record<ModelPart['shape'], Fields> = {
     ...PAINTED, size: need((v) => isVec3(v) && v.every(isPositive)), bevel: may(isPositive),
     faces: may((v) => isObject(v) && Object.keys(v).every(oneOf(...BOX_FACES)) && Object.values(v).every(isText)),
   },
-  cylinder: { ...PAINTED, radius: need(isPositive), topRadius: may((v) => isNumber(v) && v >= 0), hole: may(isPositive), height: need(isPositive), sides: may(isSides) },
+  cylinder: { ...PAINTED, radius: need(isPositive), topRadius: may((v) => isNumber(v) && v >= 0), hole: may(isPositive), height: need(isPositive), sides: may(isSides), flutes: may((v) => isPositive(v) && (v as number) <= 0.5) },
   sphere: { ...PAINTED, radius: need(isPositive), stretch: may((v) => isVec3(v) && v.every(isPositive)), dome: may(isBool), sides: may(isSides) },
   tube: { ...PAINTED, path: need(listOf(isVec3, 2)), radius: need((v) => isPositive(v) || listOf(isPositive, 2)(v)), hole: may(isPositive), sides: may(isSides) },
   plate: { ...PAINTED, outline: need(listOf(isVec2, 3)), thickness: need(isPositive) },
@@ -425,6 +425,7 @@ function shapeProblems(part: ShapePart, materials: Record<string, unknown>): str
   if (part.shape === 'tube' && radiiAlong(part).length !== part.path.length) problems.push(`radius: ${radiiAlong(part).length} for ${part.path.length} points`);
   if ((part.shape === 'tube' || part.shape === 'cylinder') && part.hole && part.hole >= Math.min(...(part.shape === 'tube' ? radiiAlong(part) : [part.radius, part.topRadius || part.radius]))) problems.push('hole: as wide as it is round it');
   if (part.shape === 'cylinder' && part.hole && part.topRadius === 0) problems.push('hole: a cone has none');
+  if (part.shape === 'cylinder' && part.flutes && (part.hole || !part.sides || part.sides % 2)) problems.push('flutes: need an even number of sides, and no hole');
   if (part.shape === 'tube') {
     const problem = pathProblem(part.path);
     if (problem) problems.push(`path: ${problem}`);
