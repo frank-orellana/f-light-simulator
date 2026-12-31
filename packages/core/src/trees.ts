@@ -28,8 +28,14 @@ const MODELS: Record<string, TreeSolid> = data.kinds;
 /** The models' kinds, in their order in the pictures. */
 export const TREE_KINDS: readonly string[] = Object.keys(MODELS);
 
-/** Columns and rows of kinds in the impostor pictures, as square as they go so wide sets stay under 4096 px. */
+/**
+ * Columns and rows of kinds in the impostor pictures: compact enough to stay under 4096 px (768 px a kind),
+ * while avoiding 3-row grids (2304 px high) that fail packPhoto.ts's 16 px mip alignment.
+ */
 export function impostorGrid(kinds: number): [cols: number, rows: number] {
+  if (kinds <= 2) return [Math.max(1, kinds), 1];
+  if (kinds <= 10) return [Math.ceil(kinds / 2), 2];
+  if (kinds <= 16) return [4, 4];
   const cols = Math.ceil(Math.sqrt(kinds));
   return [cols, Math.ceil(kinds / cols)];
 }

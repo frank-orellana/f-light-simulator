@@ -624,11 +624,19 @@ for k in range(0, len(billboards), 2):   # the leaves' cover where the tree is, 
 save(dilate(np.concatenate(billboards, axis=0), 6), 'billboards.png')
 save(dilate(np.concatenate(crowns, axis=0), 6), 'crowns.png')
 def pack_impostor(sheets):
-    cols = math.ceil(math.sqrt(len(sheets)))
-    rows = math.ceil(len(sheets) / cols)
+    n = len(sheets)
+    if n <= 2:
+        cols, rows = max(1, n), 1
+    elif n <= 10:
+        cols, rows = math.ceil(n / 2), 2
+    elif n <= 16:
+        cols, rows = 4, 4
+    else:
+        cols = math.ceil(math.sqrt(n))
+        rows = math.ceil(n / cols)
     blank = np.zeros_like(sheets[0])
     return np.concatenate([
-        np.concatenate([sheets[r * cols + c] if r * cols + c < len(sheets) else blank for c in range(cols)], axis=1)
+        np.concatenate([sheets[r * cols + c] if r * cols + c < n else blank for c in range(cols)], axis=1)
         for r in range(rows)
     ], axis=0)
 

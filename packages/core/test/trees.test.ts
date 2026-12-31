@@ -125,12 +125,13 @@ test("the streamed forests' trees, numbered in the millions, keep the looks that
   assert.ok(worst < 1e-10, `${worst}`);
 });
 
-test('impostorGrid lays out any number of kinds in a compact 2D grid', () => {
-  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(impostorGrid), [
-    [1, 1], [2, 1], [2, 2], [2, 2], [3, 2], [3, 2], [3, 3], [3, 3], [3, 3],
+test('impostorGrid lays out any number of kinds in a compact GPU-packable 2D grid', () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16].map(impostorGrid), [
+    [1, 1], [2, 1], [2, 2], [2, 2], [3, 2], [3, 2], [4, 2], [4, 2], [5, 2], [5, 2], [4, 4], [4, 4],
   ]);
   for (let kinds = 1; kinds <= 25; kinds++) {
     const [cols, rows] = impostorGrid(kinds);
     assert.ok(cols >= rows && cols * rows >= kinds, `${kinds}: ${cols}x${rows}`);
+    if (kinds <= 16) assert.ok(cols * 768 <= 4096 && rows * 768 <= 4096, `${kinds}: ${cols * 768}x${rows * 768}`);
   }
 });

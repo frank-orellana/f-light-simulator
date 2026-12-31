@@ -273,8 +273,9 @@ sets keeps to all of it: `library-models` at most 1,508 triangles, 10.2 layers a
 
 **Each kind more** grows `impostor.png` in a 2D `cols × rows` grid of 768 × 768 tiles (`impostorGrid`, `packages/core/src/trees.ts`), makes
 `billboards.png` 512 px taller, and is up to two draws more for the near models (cheap ones, while its pictures are those other kinds use: the
-material is bound once). Six kinds are 3 × 2, 2,304 × 1,536 px (same pixels as 4,608 × 768, under the 4,096 px limit of phones such as the
-Blackview, and packing cleanly at 6 mip levels in `packPhoto.ts`); up to nine kinds fit under 4,096 px in 3 × 3 (2,304 × 2,304 px, though `packedLevels` currently stops above 64 px).
+material is bound once). Six kinds are 3 × 2 (2,304 × 1,536 px, 6 mip levels), 7–8 kinds are 4 × 2 (3,072 × 1,536 px, 7 levels), 9–10 kinds are
+5 × 2 (3,840 × 1,536 px, 6 levels), and 11–16 kinds are 4 × 4 (3,072 × 3,072 px, 8 levels) — all under the 4,096 px limit of phones such as the
+Blackview and all packing cleanly in `packPhoto.ts`. Billboards stay at or under 4,096 px up to 8 kinds (1,792 × 4,096 px).
 
 **Known problems**, of the method: the old trees still draw trunks darker in their pictures than near, as they are lit as the crown is, and have the pale edges and
 the lines down the crowns that `TREE_SET` mends (their pictures would have to be baked by `pnpm tree-set`). Where two trees stand
