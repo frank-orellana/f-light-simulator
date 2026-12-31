@@ -311,6 +311,8 @@ but not the shadow on the slopes below, and where all is dark for 200 m the wall
 - **Sharper than the basemap:** `us-naip` has no more than 1.9 m a pixel (its last own zoom is 16, drawn in 512 px tiles from z15 on); the flights themselves have 0.6 m.
   For a place that one flies close to, find the basemap's own flight here, so that no edge shows where it changes (San Francisco: 2020), and use it past z15 only
   (`onDemandTiles.ts`, `SF_BBOX`). In a city, such a place is a `spot` of it in core `cityModels.ts`: where, how far round, and the finest zoom.
+  Keep it small: each sharp tile in view is a draw of its own. A ring of 2.5 km at z15 round the whole Golden Gate took the kPad on High from 48.8 to 44.2 fps and 100 MB more;
+  0.9 km round the toll plaza alone costs nothing looking north and 1.7 fps and 20 MB looking down at it (2026-12-31). Measure with a scene that looks at the spot (`tollPlaza`).
 - **Slow:** 2 to 8 s a tile, one at a time, so a first build takes a quarter of an hour or more; tiles are kept in the shared cache, and later builds take them from there.
 - **A search may expire:** then register it again; the id is part of the source's address.
 - **Terms: fit for trying, not settled for publishing.** NAIP itself is public domain. The service's [terms](https://planetarycomputer.microsoft.com/terms) (of
