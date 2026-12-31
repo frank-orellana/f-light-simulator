@@ -9,6 +9,7 @@
 | `apps/web/src/i18n` | locales, via simple-i18n-ts | |
 | `apps/web/src/ui` + `App.vue` | Vue components and wiring; shows state, sends input, no game rules | all of the above |
 | `apps/web/android` | Capacitor Android host, hardware Back via `platform/backButton.ts` | Android-mode web build, Capacitor App plugin |
+| `apps/landing` | the test site's page at `/`, static files; the game is at `/play/` (apps/server/README.md, The test site) | nothing |
 | `apps/desktop` | Electron main process, Windows packaging and flight test | built web game, local Worker in development, shared Playwright flight |
 | `apps/server` | API (Hono on Cloudflare Workers, D1) | core |
 | `apps/tools/race-track-builder` | track builder and model editor, a dev tool (RACING.md, MODELS.md): panels, gizmos, picking; [drafts and releases](CONTENT_RELEASES.md) through its Vite dev server | core, `apps/web/src` by path (renderer, places); local translations |
