@@ -62,7 +62,7 @@ async function load() {
 
 function draw(now) {
   running = requestAnimationFrame(draw);
-  time += Math.min(now - last, 100) / 1000;
+  time += Math.max(0, Math.min(now - last, 100)) / 1000; // the first frame's time can be from before `last`
   last = now;
   const { fps, regions, frames, patches, shown, on } = motion;
   frames[Math.floor(time * fps) % frames.length].forEach((patch, i) => {
