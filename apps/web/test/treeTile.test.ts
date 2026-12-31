@@ -106,7 +106,7 @@ test('a tile keeps its trees when the next is planted with the same lists, and t
   assert.deepEqual([heights(first), heights(second), heights(again.done())], [new Set([5]), new Set([7]), new Set([11])]);
   assert.deepEqual([first.count, second.count], [2000, 20]);
   same(first.matrices, (was[0] as typeof first).matrices, 'the first tile');
-  models.forEach((list, k) => { same(list, (was[1] as typeof models)[k], `its model ${k}`); });
+  models.forEach(({ matrices }, k) => { same(matrices, (was[1] as typeof models)[k].matrices, `its model ${k}`); });
   // @ts-expect-error The type check fails if these can be written to.
   const write = () => { first.matrices[0] = 0; };
   assert.equal(typeof write, 'function'); // never called: only its types matter
