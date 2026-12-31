@@ -39,6 +39,22 @@ Follow them past the one model: a city's data serves the whole city, and a count
 the pipeline can fetch for any area (geodata, `CITIES` in core and `place/cities.ts`) to work by hand for one building. Used already:
 Boston's 3D model of June 2026, Washington's of 2013, America's laser scans and aerial photos.
 
+### What would beat what we have
+
+Read at the publishers on 2026-12-31, the best first. New York also lists its trees (`hn5i-inap`, no licence named) and Austin (`wrik-xasw`, public domain, 2020).
+
+| Data | What it would give | Licence | Size, work |
+| --- | --- | --- | --- |
+| Washington: roofs of 2023 with heights from the scan of March 2024 (`BldgPly_3D_2024`, ArcGIS item `e402982650f04bc0aee600f2ab058427`) | What was built or taken down since our model of 2013. Of 497 buildings over 20 m (and 300 m²) recorded since 2017, 62 are missing in it and 126 stand much too low: Navy Yard, the Wharf, NoMa. In the centre 53 of 3,039 are gone. Flat roofs, so only for what changed | CC BY 4.0 | Asked for by tile; small: `multipatch.ts` and the city reader are there |
+| New York: 3-D Building Model (2014), and `BUILDING` (outlines with `height_roof` and `construction_year`, daily) for what is newer | Manhattan and both airports' surroundings | None named; the city's law (AIRPORTS.md, 7). Ask before a release | CityGML, 0.9 GB zipped; medium: `cityGml.ts` reads Zurich's; speed is the open question |
+| Toronto: 3D Massing 2026 | A whole city with its island airport, blocks in steps, not real roofs | Open Government Licence - Toronto: commercial use, with credit | 254 MB; medium: multipatch inside a shapefile. Not opened yet |
+| Google Open Buildings 2.5D Temporal (2016 to 2023) | Heights for the open map's buildings that have none, in Latin America, Africa, South and South-East Asia. 4 m sharp: no shapes | CC BY 4.0 or ODbL, as we choose | GeoTIFF tiles; medium |
+| Bridge decks: New York's scan of 2017 (NOAA 9306) | Its bridges, with New York only. Boston's and San Francisco's come from scans already | Not read | With New York |
+| Street lights: Washington (77,936, with pole heights), Boston (74,000, of 2016 or before) | Lamps at night; the game has no night. San Francisco publishes none | CC BY 4.0; PDDL | Small |
+| Massachusetts: building structures | Outlines without heights, where the open map has them already. Leave out those marked as traced from Google | Its page refuses programs: not read | Little to gain |
+
+Nothing better was found for San Francisco: its outlines (2010) and the scan of 2023, which marks no buildings, are what we use.
+
 ## Licences and the record
 
 - Tiltshift's own work is MIT: its notice (`LICENSE`, `NOTICE.md`) goes with what we ship of it.

@@ -437,7 +437,8 @@ French gorges) need no new building reader: they are the cheapest strong places 
 | HEL3D | Helsinki, boxes (LoD1) | CC BY 4.0 | Read |
 | Scan (marked) | US scans that mark buildings | Public domain | AIRPORTS |
 | CZ roofs | Czech buildings with roofs | Open, terms not read | AIRPORTS |
-| TOR3D, GRB3D, DK-bldg, Catastro | Toronto, Flanders, Denmark, Spain | Not read; Toronto's page names no licence | Not read |
+| TOR3D | Toronto's 3D Massing (2026) | Open Government Licence - Toronto, credit | Read |
+| GRB3D, DK-bldg, Catastro | Flanders, Denmark, Spain | Not read | Not read |
 | OSM | OpenStreetMap, via OpenFreeMap | ODbL 1.0: credit; share-alike on a shipped database | Read, Repo |
 | Overture | Overture buildings | ODbL (OSM, Microsoft, Google Open Buildings and others) | Read |
 
@@ -458,7 +459,7 @@ French gorges) need no new building reader: they are the cheapest strong places 
 
 ## Open
 
-- Not read: German states' 1 m heights and Bavaria's LoD2 terms; other Austrian states; Toronto's and Flanders' 3D
+- Not read: German states' 1 m heights and Bavaria's LoD2 terms; other Austrian states; Flanders' 3D
   buildings (the Flemish page would not open); Lombardy's photos (CC BY or CC BY-NC-ND by dataset), Liguria, Campania,
   Sicily; South Tyrol's photos; Iceland's datasets (its licence allows commercial use with "Based on data from National
   Land Survey of Iceland", but which sets it covers was not checked); Queensland; Rio de Janeiro's scan (no terms).
