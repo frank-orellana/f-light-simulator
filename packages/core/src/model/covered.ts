@@ -28,6 +28,10 @@ export const gapFor = (size: number) => Math.min(LARGEST, Math.max(SAME, 0.0013 
 const PARALLEL = 0.996;
 
 const area = (polygon: readonly Vec2[]) => polygon.reduce((sum, [x, y], i) => { const [x2, y2] = polygon[(i + 1) % polygon.length]; return sum + (x * y2 - x2 * y) / 2; }, 0);
+/** Its longest side. */
+const longest = (polygon: readonly Vec2[]) => Math.max(...polygon.map(([x, y], i) => { const [x2, y2] = polygon[(i + 1) % polygon.length]; return Math.hypot(x2 - x, y2 - y); }));
+/** Half the height of the thinnest triangle that a cut leaves, m. */
+const THIN = 5e-6;
 
 /** What of a convex polygon lies left of the line from a to b, or right of it. */
 function half(polygon: readonly Vec2[], a: Vec2, b: Vec2, left: boolean): Vec2[] {
@@ -239,8 +243,8 @@ export function withoutCovered(meshes: readonly PartMesh[], materials: Model['ma
       };
       for (const piece of left) {
         const v = piece.map(vertex);
-        // None without an area: corners a cut left in one place.
-        for (let k = 2; k < v.length; k++) if (area([piece[0], piece[k - 1], piece[k]]) > 1e-6 * whole) out.indices.push(v[0], v[k - 1], v[k]);
+        // None without an area: corners a cut left in one place, or so near that they are one as the numbers of a mesh (32 bits).
+        for (let k = 2; k < v.length; k++) if (area([piece[0], piece[k - 1], piece[k]]) > Math.max(1e-6 * whole, THIN * longest([piece[0], piece[k - 1], piece[k]]))) out.indices.push(v[0], v[k - 1], v[k]);
       }
     }
     return out;
