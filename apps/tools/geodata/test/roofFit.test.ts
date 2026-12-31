@@ -90,3 +90,14 @@ test('too few points, a tree top or a half-seen roof say nothing', () => {
   assert.deepEqual(fitRoofs(hangar, scan(hangar, () => 3 + 12 * rand()), GROUND), []);
   assert.deepEqual(fitRoofs(hangar, [], GROUND), []);
 });
+
+test('a corner of many small roofs does not lose a building its main ones; a building of nothing else is not believed', () => {
+  const bumps: Roof = (across, along) => 3 + 2.5 * Math.abs(Math.sin(1.7 * across) * Math.sin(1.9 * along));
+  const house: Box = { ...hangar, width: 14, length: 24 };
+  const wings: Roof = (across, along) => (along < 1 ? gable(7, 4.5, 5)(across, 0) : along > 6 && across > -1 ? bumps(across, along)
+    : across <= -1 ? 4 + 0.3 * (across + 7) : 3.5 + 0.8 * (along - 1));
+  const corner = fitRoofs(house, scan(house, wings), GROUND);
+  assert.equal(corner.length, 4);
+  near(corner[0].eave + corner[0].rise, 9.5, 0.3, 'ridge');
+  assert.deepEqual(fitRoofs(house, scan(house, bumps), GROUND), []);
+});

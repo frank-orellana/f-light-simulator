@@ -37,6 +37,8 @@ const MOST_OFF = 2;
 const CLOSE = 0.08, CUT_BETTER = 0.35, LEAST_CUT = 2.2, CUTS = 3;
 /** The least of the building's ground that its cut boxes must still stand on. */
 const KEPT = 0.85;
+/** The most of a building's ground that a corner of many small roofs may take, which is given the nearest one roof: the rest must not be lost for it. */
+const ROUGH = 0.15;
 /** The narrowest arch, m: over less, a dormer or a bent roof passes for one. */
 const NARROWEST_ARCH = 5;
 /** Points enough to try a cut with. */
@@ -158,12 +160,12 @@ function tried(box: Box, points: Points, ground: number, isWhole: boolean): Trie
   return own.up.length < 10 ? undefined : { box, own, laid: layRoof(box.width, box.length, own, isWhole) };
 }
 
-/** A tried roof as it goes in the file; undefined: its points say too little, or lie too far off it. */
-function believed({ box, laid, own }: Tried): RoofFit | undefined {
+/** A tried roof as it goes in the file; undefined: its points say too little, or (unless it may be rough) lie too far off it. */
+function believed({ box, laid, own }: Tried, rough = false): RoofFit | undefined {
   const n = own.up.length, ground = (box.width - 2 * EDGE) * (box.length - 2 * EDGE);
   if (n < LEAST.points || n < LEAST.density * ground || coverOf(box, own, EDGE).share < LEAST.cover) return undefined;
   const off = own.up.map((v, i) => Math.abs(v - laid.at(i))), on = off.filter((d) => d < ON).length / n;
-  if (on < LEAST.on || laid.eave < (laid.shape === 'round' ? -LEAST_RISE : LOWEST) || laid.eave + laid.rise > HIGHEST) return undefined;
+  if (!rough && on < LEAST.on || laid.eave < (laid.shape === 'round' ? -LEAST_RISE : LOWEST) || laid.eave + laid.rise > HIGHEST) return undefined;
   const sideways = laid.turns % 2 === 1, { x, z } = boxIn(box, sideways ? 0 : laid.moved, sideways ? laid.moved : 0, 1, 1);
   return {
     box: { x, z, width: sideways ? box.length : box.width, length: sideways ? box.width : box.length, heading: (box.heading + laid.turns * Math.PI / 2) % (2 * Math.PI) },
@@ -210,12 +212,15 @@ export function fitRoofs(box: Box, points: Points, ground: number, cuts = CUTS):
   const whole = tried(box, points, ground, cuts === CUTS);
   if (!whole) return [];
   const one = believed(whole);
-  if (one && whole.laid.cost <= CLOSE || !cuts) return one ? [one] : [];
+  // Of a piece, its nearest roof at least: whether the building can do with that is seen at the end.
+  const alone = one ?? (cuts < CUTS ? believed(whole, true) : undefined), asOne = alone ? [alone] : [];
+  if (one && whole.laid.cost <= CLOSE || !cuts) return asOne;
   const cut = bestCut(box, points, ground);
   if (cut && cut.cost < (one ? 1 - CUT_BETTER : 1) * whole.laid.cost) {
     const parts = cut.parts.map((part) => fitRoofs(part, points, ground, cuts - 1));
-    const stands = parts.flat().reduce((sum, { box: b }) => sum + b.width * b.length, 0), full = box.width * box.length * coverOf(box, pointsOn(box, points, ground, 0), 0).share;
-    if (parts.every((p) => p.length) && stands >= KEPT * full) return parts.flat().sort((a, b) => b.box.width * b.box.length - a.box.width * a.box.length);
+    const size = (list: RoofFit[]) => list.reduce((sum, { box: b }) => sum + b.width * b.length, 0), all = parts.flat();
+    const stands = size(all), rough = size(all.filter((p) => p.on < LEAST.on)), most = one ? 0 : cuts < CUTS ? 1 : ROUGH, full = box.width * box.length * coverOf(box, pointsOn(box, points, ground, 0), 0).share;
+    if (parts.every((p) => p.length) && stands >= KEPT * full && rough <= most * stands) return all.sort((a, b) => b.box.width * b.box.length - a.box.width * a.box.length);
   }
-  return one ? [one] : [];
+  return asOne;
 }
