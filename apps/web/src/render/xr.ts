@@ -67,6 +67,12 @@ export async function enterVr(
   if (session.supportedFrameRates?.includes(VR_FRAME_RATE)) session.updateTargetFrameRate?.(VR_FRAME_RATE).catch(() => {});
   xr.baseExperience.sessionManager.fixedFoveation = VR_FOVEATION;
   const board = remotes && createXrBoard(scene, camera, () => remotes(session), onFrame);
-  session.addEventListener('end', () => { board?.dispose(); xr.dispose(); onEnd(); }, { once: true });
+  session.addEventListener('end', () => {
+    board?.dispose();
+    // Babylon hands each eye's camera the scene's render targets (the kept shadows, the radio's screen) and disposes of them with it: they are still the scene's.
+    for (const eye of camera.rigCameras) eye.customRenderTargets.length = 0;
+    xr.dispose();
+    onEnd();
+  }, { once: true });
   return { session, camera, sessionManager: xr.baseExperience.sessionManager, input: xr.input, exit: () => xr.baseExperience.exitXRAsync() };
 }

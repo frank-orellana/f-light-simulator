@@ -4,13 +4,11 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { transformSync } from 'esbuild';
 
-test('failed VR entry releases the experience and preserves the rejection', async () => {
-  const rejection = new Error('Headset declined the session');
-  let disposed = 0;
-  const xr = { dispose() { disposed++; }, baseExperience: { async enterXRAsync() { throw rejection; } } };
+/** enterVr of xr.ts, with this in place of Babylon's experience. */
+function enterWith(xr: object) {
   const source = readFileSync(new URL('../src/render/xr.ts', import.meta.url), 'utf8');
   const js = transformSync(source, { loader: 'ts', format: 'cjs', target: 'es2022' }).code;
-  const module: { exports: { enterVr?: (scene: object, remotes: null, onEnd: () => void) => Promise<unknown> } } = { exports: {} };
+  const module: { exports: { enterVr?: (scene: object, remotes: null, onEnd: () => void) => Promise<{ session: EventTarget }> } } = { exports: {} };
   runInNewContext(js, {
     module,
     require: (id: string) => {
@@ -21,6 +19,24 @@ test('failed VR entry releases the experience and preserves the rejection', asyn
       throw new Error('Unexpected import ' + id);
     },
   });
-  await assert.rejects(module.exports.enterVr!({ activeCamera: null, getEngine: () => ({}) }, null, () => assert.fail('No session ended')), error => error === rejection);
+  return (onEnd: () => void) => module.exports.enterVr!({ activeCamera: null, getEngine: () => ({}) }, null, onEnd);
+}
+
+test('failed VR entry releases the experience and preserves the rejection', async () => {
+  const rejection = new Error('Headset declined the session');
+  let disposed = 0;
+  const enter = enterWith({ dispose() { disposed++; }, baseExperience: { async enterXRAsync() { throw rejection; } } });
+  await assert.rejects(enter(() => assert.fail('No session ended')), error => error === rejection);
   assert.equal(disposed, 1);
+});
+
+test("leaving VR keeps the scene's render targets, which each eye's camera would dispose of", async () => {
+  const kept = { disposed: false }, eyes = [0, 1].map(() => ({ customRenderTargets: [kept] }));
+  let ended = 0;
+  const enter = enterWith({
+    dispose() { for (const eye of eyes) for (const target of eye.customRenderTargets) target.disposed = true; },
+    baseExperience: { async enterXRAsync() {}, camera: { rigCameras: eyes }, sessionManager: { session: new EventTarget() } },
+  });
+  (await enter(() => ended++)).session.dispatchEvent(new Event('end'));
+  assert.deepEqual([kept.disposed, ended], [false, 1]);
 });
