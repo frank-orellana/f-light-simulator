@@ -72,6 +72,14 @@ test('lean-to and round roofs close, and doors stand on their walls, all facing 
   }
 });
 
+test('a lean-to reaches past its low wall, not into what stands at its high one', () => {
+  const scene = new Scene(new NullEngine()), tile = new Houses(0, 0);
+  tile.add({ x: 0, z: 0, heading: 0, width: 10, length: 20, foot: 0, ground: 0, top: 4, ridge: 6, shape: 'lean', eave: 0.5, facade: 'plain', wall: [1, 1, 1], roof: [0.2, 0.2, 0.2] });
+  const mesh = tile.mesh('one', scene, new StandardMaterial('houses', scene)), at = mesh.getVerticesData('position')!, colours = mesh.getVerticesData('color')!;
+  const roof = Array.from({ length: at.length / 3 }, (_, i) => i).filter((i) => colours[4 * i + 3] === 0).map((i) => [at[3 * i], at[3 * i + 1], Math.abs(at[3 * i + 2])].map((v) => Math.round(v * 1000) / 1000));
+  assert.deepEqual(new Set(roof.map(String)), new Set(['-5.5,3.9,10.5', '5,6,10.5']));
+});
+
 test('a finished tile stays as it is while others are gathered in its lists', () => {
   const scene = new Scene(new NullEngine()), material = new StandardMaterial('houses', scene), KINDS = ['position', 'normal', 'color', 'wallAt'];
   const gather = (seed: number, count: number) => {

@@ -34,12 +34,16 @@ const GABLES: Shape = [
 ];
 const FLAT: Shape = [[[-0.5, 0, -0.5], [0.5, 0, -0.5], [0.5, 0, 0.5], [-0.5, 0, 0.5]]];
 
-/** The same of a lean-to or an arch: what is above it, and the walls up to it. */
-function shapeOf(roof: RoofShape, width: number, rise: number): { slopes: Shape; ends: Shape } {
+/**
+ * The same of a lean-to or an arch: what is above it, and the walls up to it. A lean-to reaches `eave` (m) past its low
+ * wall only: at its high one another often begins. An arch comes down to its walls.
+ */
+function shapeOf(roof: RoofShape, width: number, rise: number, eave: number): { slopes: Shape; ends: Shape } {
   const line = roofLine(roof, width, rise).map(([across, up]) => [across / width, up / rise] as const), last = line[line.length - 1];
   const over = line.slice(1, last[1] ? undefined : -1); // the corners above the eaves
+  const past = roof === 'lean' ? eave / width : 0, edge = [[line[0][0] - past, line[0][1] - past] as const, ...line.slice(1)];
   return {
-    slopes: line.slice(1).map(([u, v], i) => [[line[i][0], line[i][1], -0.5], [u, v, -0.5], [u, v, 0.5], [line[i][0], line[i][1], 0.5]]),
+    slopes: edge.slice(1).map(([u, v], i) => [[edge[i][0], edge[i][1], -0.5], [u, v, -0.5], [u, v, 0.5], [edge[i][0], edge[i][1], 0.5]]),
     ends: [
       [[-0.5, 0, -0.5], [0.5, 0, -0.5], ...[...over].reverse().map(([u, v]) => [u, v, -0.5] as const)],
       [[0.5, 0, 0.5], [-0.5, 0, 0.5], ...over.map(([u, v]) => [u, v, 0.5] as const)],
@@ -157,9 +161,8 @@ export class Houses {
     const tall = h.top - h.foot, rise = h.ridge === undefined ? 0 : h.ridge - h.top;
     this.part(SIDES, h, h.foot + tall / 2, h.width, tall, h.length, h.wall, false);
     if (rise > 0 && h.shape) {
-      const { slopes, ends } = shapeOf(h.shape, h.width, rise), lean = h.shape === 'lean';
-      const wide = lean ? h.eave : 0, drop = wide * rise / h.width; // an arch comes down to its walls
-      this.part(slopes, h, h.top - drop, h.width + 2 * wide, rise + 2 * drop, h.length + 2 * h.eave, h.roof, true);
+      const { slopes, ends } = shapeOf(h.shape, h.width, rise, h.eave);
+      this.part(slopes, h, h.top, h.width, rise, h.length + 2 * h.eave, h.roof, true);
       this.part(ends, h, h.top, h.width, rise, h.length, h.wall, false);
     } else if (rise > 0) {
       const drop = h.eave * rise / Math.max(1, h.width / 2); // the slope carried on past the walls
