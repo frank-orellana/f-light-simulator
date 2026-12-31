@@ -177,13 +177,13 @@
       "examples": ["", "--no-build", "build", "build --test", "build --dev"]
     },
     "assets": {
-      "summary": "Redraws the pictures that models and ground use: the ground's detail, leaves, needles, the willow's strips; and the old trees.",
-      "details": "`ground`: public/ground/detail.png. `old-trees`: the trees from before the set, only to compare, to ../data/trees/old-trees; needs Blender. The atlases print the `crops` to put into the trees (docs/MODELS.md, Polishing a forest tree).",
+      "summary": "Redraws the pictures that models and ground use: the ground's detail, leaves, needles, the willow's strips.",
+      "details": "`ground`: public/ground/detail.png. The atlases print the `crops` to put into the trees (docs/MODELS.md, Polishing a forest tree).",
       "category": "assets",
       "runnable": true,
       "supportsArgs": true,
       "params": [
-        { "name": "<ground | old-trees | leaf-atlas OUT IN... | broadleaf-atlas | needle-atlas | willow-atlas>", "description": "What to draw. Blank lists them.", "examples": ["ground", "old-trees", "needle-atlas"] }
+        { "name": "<ground | leaf-atlas OUT IN... | broadleaf-atlas | needle-atlas | willow-atlas>", "description": "What to draw. Blank lists them.", "examples": ["ground", "needle-atlas"] }
       ],
       "examples": ["ground", "needle-atlas"]
     },

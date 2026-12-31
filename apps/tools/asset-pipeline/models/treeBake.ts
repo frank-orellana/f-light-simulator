@@ -22,7 +22,7 @@ export interface Picture { width: number; height: number; data: string }
 type Crop = [number, number, number, number];
 export interface Baked {
   images: Record<'billboards' | 'impostor' | 'impostor-normal', Picture>;
-  crops: { billboards: Crop[][]; impostor: Crop[]; sprigs: [] };
+  crops: { billboards: Crop[][]; impostor: Crop[] };
   tops: ({ crop: Crop } & Roof)[];
   /** Per kind: how bright its leaves are in the billboards, 0 to 1, and how much of a billboard view it covers. */
   leaves: number[]; covered: number[];
@@ -162,7 +162,7 @@ export async function bake({ kinds, pictures, view: VIEW, cell: CELL, sides: SID
   }
 
   const billboards: [number, number, Float32Array][] = [], impostor: typeof billboards = [], normal: typeof billboards = [];
-  const crops: Baked['crops'] = { billboards: [], impostor: [], sprigs: [] }, tops: Baked['tops'] = [], leaves: number[] = [], covered: number[] = [];
+  const crops: Baked['crops'] = { billboards: [], impostor: [] }, tops: Baked['tops'] = [], leaves: number[] = [], covered: number[] = [];
   kinds.forEach(({ roof }, k) => {
     const dirs = [...Array.from({ length: SIDES }, (_, i) => [Math.sin((i * Math.PI) / SIDES), 0, Math.cos((i * Math.PI) / SIDES)]), [0, 1, 0]]; // the last from above
     const views = dirs.map((dir) => view(k, dir, FRAME, VIEW, false)), covers = dirs.map((dir) => view(k, dir, FRAME, VIEW, true));
