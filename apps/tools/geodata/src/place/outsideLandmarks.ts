@@ -16,28 +16,49 @@ export interface OutsideLandmark extends Pick<Placing, 'sea' | 'turn'> {
   id: string;
   /** How far to move it from the place its file names, m east and north. */
   shift?: readonly [east: number, north: number];
+  /** Our ground is level at its own: the data still have the pit it was built in. */
+  level?: true;
 }
 
-const LANDMARKS: Partial<Record<CityId, readonly OutsideLandmark[]>> = {
+export const LANDMARKS: Partial<Record<CityId, readonly OutsideLandmark[]>> = {
   washington: [
-    { id: 'washington-dc/natural-history', sea: 5.3 },
-    { id: 'washington-dc/smithsonian-castle', sea: 9.6 },
+    { id: 'washington-dc/natural-history', sea: 5.2 }, // its dome is 15 m too far north and too wide
+    { id: 'washington-dc/smithsonian-castle', sea: 9.5 }, // its towers differ, its highest is 4 m too low
     { id: 'washington-dc/national-gallery-west', sea: 3.6 },
-    { id: 'washington-dc/union-station', sea: 18.6 },
+    { id: 'washington-dc/african-american-history', sea: 4, level: true }, // 28,000 triangles, but newer than the city's model, which has nothing there
+    { id: 'washington-dc/air-and-space', sea: 6.8 },
+    { id: 'washington-dc/american-history', sea: 9.8 },
+    { id: 'washington-dc/american-indian', sea: 3.2 },
+    { id: 'washington-dc/arts-and-industries', sea: 7.1 },
+    { id: 'washington-dc/commerce-building', sea: 2 },
+    { id: 'washington-dc/freer-gallery', sea: 10.6 },
+    { id: 'washington-dc/hirshhorn', sea: 8.3 },
+    { id: 'washington-dc/holocaust-museum', sea: 12.1, shift: [-2, -1] },
+    { id: 'washington-dc/library-of-congress', sea: 28.9 },
+    { id: 'washington-dc/old-post-office', sea: 4.2 },
+    { id: 'washington-dc/reagan-building', sea: 4.8 },
+    { id: 'washington-dc/supreme-court', sea: 28 },
+    { id: 'washington-dc/treasury', sea: 11.1 },
   ],
   boston: [
     { id: 'boston/custom-house', sea: 2.8 },
     { id: 'boston/state-house', sea: 27.2 },
-    { id: 'boston/fenway-park', sea: 1.6 },
+    { id: 'boston/fenway-park', sea: 1.6, shift: [0, -2] }, // 46,000 triangles and roofs 4 m off, but the city's is a block with windows
+    { id: 'boston/boston-city-hall', sea: 5 },
+    { id: 'boston/bunker-hill', sea: 25, shift: [-1, -1] },
+    { id: 'boston/faneuil-hall', sea: 2.9 },
+    { id: 'boston/harvard-stadium', sea: 2.4 },
+    { id: 'boston/old-state-house', sea: 8.6 },
+    { id: 'boston/quincy-market', sea: 1.4 },
+    { id: 'boston/trinity-church', sea: 1.7 },
   ],
 };
 
-const FILES = new URL('../../../asset-pipeline/models/imported/tiltshift/', import.meta.url);
-/** A file of the library, packed: as it came, but for that. */
-export const fileOf = (id: string) => brotliDecompressSync(readFileSync(new URL(`${id}.glb.br`, FILES)));
+/** Where a file of the library is, packed: as it came, but for that. */
+export const packedOf = (id: string) => new URL(`../../../asset-pipeline/models/imported/tiltshift/${id}.glb.br`, import.meta.url);
+export const fileOf = (id: string) => brotliDecompressSync(readFileSync(packedOf(id)));
 
 /** Its own ground's side of a cell, m, and how much of a building has to stand in it to be the same one. */
-
 const CELL = 1;
 export const MOST = 0.5;
 /** What is lower than this is a terrace or stairs, m: no building of the city's goes for it. */
@@ -50,7 +71,7 @@ export async function standing(l: OutsideLandmark, read = fileOf): Promise<Stand
   if (!near.location) throw new Error(`${l.id}: its file names no place`);
   const { lat, lon } = near.location, [east, north] = l.shift ?? [0, 0];
   const at = { lat: lat + north / 110990, lon: lon + east / (111320 * Math.cos(lat * Math.PI / 180)), elevation: 0 };
-  const [ground] = await Promise.all([groundRound(at, near.faces), MeshoptSimplifier.ready]);
+  const [ground] = await Promise.all([l.level ? () => l.sea : groundRound(at, near.faces), MeshoptSimplifier.ready]);
   const { parts, down } = outsideParts(near.faces, far.faces, { ...l, at, ground, lot: numberOf(l.id) }), centre = parts[0].centre;
   const grid = roofs(parts, centre);
   const top = (p: GeoPoint) => { const [x, z] = geoToLocal(centre, p.lat, p.lon); return grid.at(x, z); };

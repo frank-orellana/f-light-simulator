@@ -3,10 +3,12 @@
 // the library's places and heights can be metres off. It prints the line for the list, or why there is none.
 //   pnpm --filter geodata measure-landmark washington-dc/hirshhorn washington-dc/treasury ...
 //   ... --library D:/dev/flight-simulator/data/tiltshift/glb    from the library, for those whose files are not copied yet
+//   ... --take    copies the files of those taken, packed, to where the list reads them
 //   ... --pictures C:/tmp/heights    of each: the scan, the model, the city's own; then model less own, scan less model
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { brotliCompressSync, constants } from 'node:zlib';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 import { PLACES_DIR } from './paths.ts';
@@ -14,7 +16,7 @@ import { CITY_SOURCES } from './place/cities.ts';
 import { localPlace, type CityPart } from './place/cityTiles.ts';
 import { landOf } from './place/deckCheck.ts';
 import { readScan } from './place/lidar.ts';
-import { fileOf, landmarkLine, LOW, MOST, standing } from './place/outsideLandmarks.ts';
+import { fileOf, landmarkLine, packedOf, LOW, MOST, standing } from './place/outsideLandmarks.ts';
 import { readOutside } from './place/outsideMesh.ts';
 import { cityOf, geoToLocal, tileName, tileOf, WORLD_BUILDING_ZOOM, type CityId, type GeoPoint } from './place/simCore.ts';
 import { facesOf, heights } from './place/solid.ts';
@@ -29,8 +31,8 @@ const SCANS: Partial<Record<CityId, { scan: string; unmarked?: true; origin: Geo
 /** Looked at this far round it, so far off its place, and the scan's roofs this far from it are its own, m. */
 const ROUND = 30, OFF = 6, NEAR = 6;
 
-const { values: args, positionals: ids } = parseArgs({ allowPositionals: true, options: { library: { type: 'string' }, pictures: { type: 'string' } } });
-if (!ids.length) throw new Error('usage: measure-landmark <city>/<name> ... [--library DIR] [--pictures DIR]');
+const { values: args, positionals: ids } = parseArgs({ allowPositionals: true, options: { library: { type: 'string' }, pictures: { type: 'string' }, take: { type: 'boolean' } } });
+if (!ids.length) throw new Error('usage: measure-landmark <city>/<name> ... [--library DIR] [--take] [--pictures DIR]');
 const read = args.library ? (name: string) => readFileSync(join(args.library!, `${name}.glb`)) : fileOf;
 const middle = (v: number[], share = 0.5) => v.sort((a, b) => a - b)[Math.floor(v.length * share)] ?? NaN;
 const m = (v: number) => v.toFixed(1), kb = (v: number) => `${(v / 1024).toFixed(0)} kB`;
@@ -38,7 +40,7 @@ type Top = Float32Array;
 
 await MeshoptSimplifier.ready;
 const lines: string[] = [];
-for (const id of ids) try { await measure(id); } catch (err) { console.log(`${id}: NOT TAKEN, ${err instanceof Error ? err.message : err}`); }
+for (const id of ids) try { await measure(id); } catch (err) { console.log(`${id}: NOT TAKEN, ${err instanceof Error ? err.message : String(err)}`); }
 console.log(`\nFor the list (${lines.length} of ${ids.length}):\n${lines.join('\n')}`);
 
 async function measure(id: string) {
@@ -80,7 +82,11 @@ async function measure(id: string) {
   // Its highest, against the scan's in its own outline; one in a hundred of the cells may be higher, a mast or a crane.
   const highest = middle([...model].filter((y) => y === y), 0.99) + best.high - middle([...roof].filter((y, o) => y === y && model[o] === model[o]), 0.99);
 
-  const line = { ...landmarkLine(id), id, sea: +best.high.toFixed(1), ...((best.dx || best.dz) && { shift: [best.dx, best.dz] as const }) };
+  // Built after the scan: nothing there to stand against, so on our ground.
+  const land = landOf(middleOf, (kind, key) => { const file = join(PLACES_DIR, 'tiles', kind, `${tileName(key)}.bin`); return existsSync(file) ? readFileSync(file) : undefined; });
+  const fresh = best.outline < 0.02, sea = fresh ? middle([...model].flatMap((y, o) => (y === y ? [land(o % wide - side, Math.floor(o / wide) - side)] : []))) : best.high;
+
+  const line = { ...landmarkLine(id), id, sea: +sea.toFixed(1), ...((best.dx || best.dz) && { shift: [best.dx, best.dz] as const }) };
   const own = await standing(line, read), cost = costOf(own.parts), gone: CityPart[] = [], stays: string[] = [];
   for await (const part of CITY_SOURCES[city].own(tile)) {
     if (part.bridge) continue;
@@ -91,18 +97,26 @@ async function measure(id: string) {
   }
   const tops = topOf(gone.flatMap(({ solid, centre }) => { const [x0, z0] = geoToLocal(middleOf, centre.lat, centre.lon); return solid.triangles.map((t) => t.map((i) => { const [x, y, z] = solid.points[i]; return [x + x0, y, z + z0] as const; })); }));
   const was = against(tops), before = costOf(gone);
-  const land = landOf(middleOf, (kind, key) => { const file = join(PLACES_DIR, 'tiles', kind, `${tileName(key)}.bin`); return existsSync(file) ? readFileSync(file) : undefined; });
   const [fx, fz] = geoToLocal(middleOf, own.centre.lat, own.centre.lon), lifted = land(fx, fz) + own.down - line.sea;
 
-  const bad = [
-    best.outline < ACCEPT.outline && `outline ${Math.round(100 * best.outline)} %`, best.off > ACCEPT.roofs && `roofs ${m(best.off)} m off`,
+  // The scan sees no roof under a tree or of glass, so the city's own outline does as well.
+  let both = 0, either = 0;
+  tops.forEach((y, o) => { const is = y === y, there = model[o] === model[o]; if (is && there) both++; if (is || there) either++; });
+  const same = both / either || 0, outline = Math.max(best.outline, same);
+  const bad = fresh && !gone.length ? [cost.near > ACCEPT.triangles && `${cost.near} triangles`, stays.length && 'a building in its way'].filter(Boolean) : [
+    outline < ACCEPT.outline && `outline ${Math.round(100 * outline)} %`, best.off > ACCEPT.roofs && `roofs ${m(best.off)} m off`,
     Math.abs(highest) > ACCEPT.top && `its top ${m(Math.abs(highest))} m too ${highest > 0 ? 'high' : 'low'}`, cost.near > ACCEPT.triangles && `${cost.near} triangles`, !gone.length && 'stands for no building of the city\'s',
   ].filter(Boolean);
   const say = (a: ReturnType<typeof against>) => `outline ${Math.round(100 * a.outline)} %, roofs ${m(a.off)} m off (nine in ten within ${m(a.most)} m)`;
-  console.log(`${id}: ${bad.length ? `NOT TAKEN, ${bad.join(', ')}` : 'taken'}`);
-  console.log(`  model:  ${say(best)}, top ${m(highest)} m, moved ${best.dx}, ${best.dz} m; ${cost.near} triangles near, ${cost.far} far, ${kb(cost.bytes)}, ${own.parts.length} parts; the game's ground lifts it ${m(lifted)} m`);
-  console.log(`  city's: ${gone.length ? say(was) : 'none'}; ${before.near} near, ${before.far} far, ${kb(before.bytes)}, ${gone.length} buildings${stays.length ? `; stay: ${stays.join(', ')}` : ''}`);
+  console.log(`${id}: ${bad.length ? `NOT TAKEN, ${bad.join(', ')}` : fresh ? 'taken, with nothing in the scan to stand against: look at it' : 'taken'}`);
+  console.log(`  model:  ${say(best)}, top ${m(highest)} m, moved ${best.dx}, ${best.dz} m, its ground ${m(sea)} m over the sea; ${cost.near} triangles near, ${cost.far} far, ${kb(cost.bytes)}, ${own.parts.length} parts; the game's ground lifts it ${m(lifted)} m`);
+  console.log(`  city's: ${gone.length ? `${say(was)}, the model's outline ${Math.round(100 * same)} % of its` : 'none'}; ${before.near} near, ${before.far} far, ${kb(before.bytes)}, ${gone.length} buildings${stays.length ? `; stay: ${stays.join(', ')}` : ''}`);
   if (!bad.length) lines.push(`    { id: '${id}', sea: ${line.sea}${line.shift ? `, shift: [${line.shift.join(', ')}]` : ''} },`);
+  if (!bad.length && args.take && args.library) for (const name of [id, `${id}-small`]) {
+    const to = packedOf(name);
+    mkdirSync(new URL('.', to), { recursive: true });
+    writeFileSync(to, brotliCompressSync(readFileSync(join(args.library, `${name}.glb`)), { params: { [constants.BROTLI_PARAM_LGWIN]: 24 } }));
+  }
   if (args.pictures) await picture(join(args.pictures, `${id.replace('/', '-')}.png`), wide, roof, model.map((y) => y + best.high), tops.map((y) => y + was.high));
 }
 
