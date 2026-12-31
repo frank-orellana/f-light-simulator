@@ -59,6 +59,10 @@ const LISTED: Record<string, readonly Listed[]> = {
     local('overLakeMead', 1810, 1725, 226, 'air'), local('lakeMead', 740, 680, 42, 'water'), local('damCarPark', 380, -50, 299), local('powerhouseRoof', 18, 17, 46, 'hover'),
   ],
 };
+/** Where a kind usually starts on a map, one of its named places, when that is not the spot the map itself has for it (place.json). */
+const USUAL: Record<string, Partial<Record<StartKind, string>>> = {
+  ksfo: { drone: 'crissyField', rcAirplane: 'doloresPark', rcHelicopter: 'doloresPark' }, // in the city: the airport is 20 km from it
+};
 /** The ids of every listed place, for the game's texts. */
 export const LISTED_STARTS = [...new Set(Object.values(LISTED).flatMap((l) => l.map((s) => s.id)))];
 
@@ -114,6 +118,8 @@ export function chosenStart(map: FieldMap, kind: StartKind, choice: StartChoice 
 
 /** The usual place of this kind of aircraft on this map; undefined: the map's start. With no water to float on, or no runway, it starts flying. */
 export function usualStart(map: FieldMap, kind: StartKind): MapAnchor | undefined {
+  const named = USUAL[map.id]?.[kind];
+  if (named) return chosenStart(map, kind, { map: map.id, id: named });
   const own = map.spots?.[kind as SpotKind];
   if (kind !== 'seaplane' && (kind !== 'airplane' || map.structures.some((s) => s.kind === 'runway'))) return own;
   const first = startPoints(map, kind)[0];
