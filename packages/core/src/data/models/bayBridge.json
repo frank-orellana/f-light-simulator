@@ -296,7 +296,7 @@
         { "id": "ledge", "shape": "box", "at": [0, 6.6, 0], "size": [34, 1.4, 66], "material": "concrete", "solid": true },
         { "id": "housing", "shape": "box", "at": [10.05, 82.2, 0], "size": [3, 2.6, 26], "material": "concrete", "mirror": "x", "solid": true }
       ] },
-      { "id": "endPier", "shape": "box", "at": [0, 19.75, 1434], "size": [23, 47.5, 6], "material": "concrete", "mirror": "z", "solid": true },
+      { "id": "endPier", "shape": "box", "at": [0, 19.75, 1434], "size": [24.6, 47.5, 6.6], "material": "concrete", "mirror": "z", "solid": true },
       { "id": "endWall", "shape": "box", "at": [11.2, 47, 1434], "size": [2, 15.5, 6.4], "material": "concrete", "mirror": "xz", "solid": true }
     ] },
     { "id": "far", "shape": "group", "detail": "low", "parts": [
