@@ -72,6 +72,12 @@ test('a shaft open under what stands on it is solid, and a bow over a dome gets 
   }
 });
 
+test('lines on a wall or a roof are left out, a pole on the ground is not', () => {
+  const house = box([-10, 0, -10], [10, 12, 10], STONE, ROOF), count = (faces: OutsideFace[]) => partsOf(faces).reduce((n, p) => n + p.solid.triangles.length, 0);
+  assert.equal(count([...house, ...box([-9, 11.98, 0], [9, 12.03, 0.1], GRASS, GRASS)]), count(house));
+  assert.ok(count([...house, ...box([20, 0, 0], [20.1, 15, 0.1], GRASS, GRASS)]) > count(house));
+});
+
 test('its shape for far away is small', () => {
   const many = Array.from({ length: 200 }, (_, i) => box([-10 + (i % 20), 1 + Math.floor(i / 20), 10], [-9.5 + (i % 20), 1.6 + Math.floor(i / 20), 10.1], GRASS, GRASS, true)).flat();
   assert.ok(partsOf([...box([-10, 0, -10], [10, 12, 10], STONE, ROOF), ...many]).reduce((n, p) => n + (p.far?.triangles.length ?? 0), 0) <= 400);

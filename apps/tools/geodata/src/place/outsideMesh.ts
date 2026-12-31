@@ -28,6 +28,8 @@ export interface Placing {
 
 /** What of a model is ground, which our photo shows better: level, all together this large, m², and in the middle no higher than this over ours, or over its own where that is flat on a slope of ours, m. */
 const GROUND = { level: 0.9, area: 40, high: 2, own: 1 };
+/** What lies on a face and is narrower than this is left out, m: seams between a roof's tiles, ribs, a window's bars. From 140 m, one pixel. Near: how near its middle has to be to the face. */
+const LINE = { wide: 0.15, near: 0.3 };
 /** No more triangles than this for far away, as a city's own large buildings have. */
 const FAR = 400;
 /** Tops are looked under in pieces no longer than this, m. */
@@ -89,7 +91,7 @@ export function outsideParts(near: readonly OutsideFace[], far: readonly Outside
   const sin = Math.sin(turn), cos = Math.cos(turn);
   const turned = (faces: readonly OutsideFace[]) => faces.map((f): OutsideFace => ({ ...f, p: f.p.map(([x, y, z]) => [x * cos + z * sin, y, z * cos - x * sin]) as unknown as OutsideFace['p'] }));
   const over = (p: Point) => p[1] + sea - ground(p[0], p[2]);
-  const own = withoutGround(turned(near), over), sight = new Sight(own.map((f) => f.p)), shown = seen(own, sight);
+  const own = withoutLines(withoutGround(turned(near), over)), sight = new Sight(own.map((f) => f.p)), shown = seen(own, sight);
   // The game counts heights from its ground at one spot, and takes what is under that for foundation: the lowest there is.
   let foot: Point = [0, Infinity, 0];
   for (const { p } of shown) for (const [x, , z] of p) { const y = ground(x, z); if (y < foot[1]) foot = [x, y, z]; }
@@ -134,6 +136,35 @@ function withoutGround(faces: readonly OutsideFace[], over: (p: Point) => number
     if (tops.get(id)! < top + STANDS) sunk.set(id, top);
   }
   return faces.filter((f, i) => !out.has(f) && !sunk.has(whole[i]));
+}
+
+/** Leaves out the lines on its faces: near by they cost as much as the walls, and from farther they flicker. Poles and railings, free in the air, stay. */
+function withoutLines(faces: readonly OutsideFace[]): OutsideFace[] {
+  const out = new Set<OutsideFace>(), thin: { faces: OutsideFace[]; middle: Point }[] = [], large: OutsideFace[] = [];
+  for (const piece of groups(faces, joined(faces)).values()) {
+    const points = piece.flatMap((f) => f.p), far = (from: Point) => points.reduce((m, q) => (distance(q, from) > distance(m, from) ? q : m), from), a = far(points[0]), b = far(a), long = distance(a, b) || 1;
+    const across = (q: Point) => { const t = [0, 1, 2].reduce((sum, k) => sum + (q[k] - a[k]) * (b[k] - a[k]), 0) / long ** 2; return distance(q, [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])]); };
+    if (points.every((q) => across(q) < LINE.wide)) thin.push({ faces: piece, middle: [0, 1, 2].map((k) => points.reduce((sum, q) => sum + q[k], 0) / points.length) as unknown as Point });
+    else large.push(...piece);
+  }
+  const near = byCell(large, LINE.near);
+  for (const { faces: piece, middle } of thin) if (near(middle).some((f) => isOn(f.p, middle, LINE.near))) for (const f of piece) out.add(f);
+  return faces.filter((f) => !out.has(f));
+}
+const distance = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+/** Whether a place is over a face, no farther from it than this. */
+function isOn(p: OutsideFace['p'], q: Point, far: number): boolean {
+  const n = way(p), off = [0, 1, 2].reduce((sum, k) => sum + (q[k] - p[0][k]) * n[k], 0);
+  return Math.abs(off) <= far && p.every((a, i) => { const b = p[(i + 1) % 3], c = way([a, b, q]); return c[0] * n[0] + c[1] * n[1] + c[2] * n[2] > -1e-6 || distance(a, b) < WELD; });
+}
+/** The faces whose box comes this near to a place. */
+function byCell(faces: readonly OutsideFace[], far: number): (q: Point) => OutsideFace[] {
+  const SIZE = 4, cells = new Map<string, OutsideFace[]>();
+  for (const f of faces) {
+    const [xs, ys, zs] = [0, 1, 2].map((k) => { const v = f.p.map((q) => q[k]); return [Math.floor((Math.min(...v) - far) / SIZE), Math.floor((Math.max(...v) + far) / SIZE)]; });
+    for (let x = xs[0]; x <= xs[1]; x++) for (let y = ys[0]; y <= ys[1]; y++) for (let z = zs[0]; z <= zs[1]; z++) { const key = `${x},${y},${z}`, c = cells.get(key); if (c) c.push(f); else cells.set(key, [f]); }
+  }
+  return (q) => cells.get(q.map((v) => Math.floor(v / SIZE)).join()) ?? [];
 }
 
 /** What a model's colours by themselves are for far away: only what is large, with fewer corners the more there is of it. */
