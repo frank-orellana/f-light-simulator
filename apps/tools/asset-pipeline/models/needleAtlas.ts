@@ -26,10 +26,10 @@ const BRANCHES: Branch[] = [
 ];
 const CANVAS = 1400, FOOT = 1150;
 /** Between the bunches of needles along a twig, the needles in each, how long they are and how thick. */
-const STEP = 20, NEEDLES = 8, REACH = 132, WIDTH = 4.8;
-const NEEDLE = [212, 220, 196], WOOD = 'rgb(112,100,84)';
+const STEP = 20, NEEDLES = 9, REACH = 138, WIDTH = 5.4;
+const NEEDLE = [214, 222, 208], WOOD = 'rgb(98,84,68)';
 /** How light the needles are at the foot of a branch, and how much lighter at its tips. */
-const DARK = 0.5, LIGHTER = 0.62;
+const DARK = 0.44, LIGHTER = 0.6;
 
 /** Numbers from 0 to 1, the same each time for a seed. */
 function numbers(seed: number): () => number {
@@ -44,7 +44,7 @@ function drawn({ seed, length, bend, twigs }: Branch): string {
   const bunch = (x: number, y: number, way: number, reach: number, light: number) => {
     for (let i = 0; i < NEEDLES; i++) {
       const side = (2 * (i + next())) / NEEDLES - 1, angle = way + side * 0.8, long = reach * (1 - 0.35 * Math.abs(side)) * (0.7 + 0.45 * next()), curl = angle - side * 0.3;
-      const shade = light * (0.82 + 0.36 * next()), mx = x + (Math.sin(angle) * long) / 2, my = y - (Math.cos(angle) * long) / 2;
+      const shade = light * (0.7 + 0.54 * next()), mx = x + (Math.sin(angle) * long) / 2, my = y - (Math.cos(angle) * long) / 2;
       const colour = NEEDLE.map((v) => Math.round(Math.min(255, v * shade)));
       const to = point(mx + (Math.sin(curl) * long) / 2, my - (Math.cos(curl) * long) / 2);
       (i % 3 ? over : under).push(`<path d="M${point(x, y)}Q${point(mx, my)} ${to}" stroke="rgb(${colour.join()})" stroke-width="${WIDTH}"/>`);
@@ -61,14 +61,14 @@ function drawn({ seed, length, bend, twigs }: Branch): string {
     }
     return (share: number) => places[Math.round(share * steps)];
   };
-  const at = twig(CANVAS / 2, FOOT, (-bend * Math.PI) / 360, length, (bend * Math.PI) / 180, 13, 0.03, 0);
+  const at = twig(CANVAS / 2, FOOT, (-bend * Math.PI) / 360, length, (bend * Math.PI) / 180, 14, 0.03, 0);
   for (const [along, angle, long] of twigs) {
     const [x, y, way] = at(along), side = Math.sign(angle), out = way + (angle * Math.PI) / 180, from = 0.5 * along;
-    const place = twig(x, y, out, long, -side * 0.35, 8, 0.12, from);
+    const place = twig(x, y, out, long, -side * 0.35, 8.5, 0.12, from);
     // They fork, the longer ones to both sides.
     for (const [share, turn, part] of long > 280 ? [[0.38, side, 0.42], [0.55, -side, 0.36]] : [[0.4, side, 0.42]]) {
       const [fx, fy, fway] = place(share);
-      twig(fx, fy, fway + turn * (0.62 + 0.2 * next()), long * part, -turn * 0.2, 5, 0.3, from + 0.25);
+      twig(fx, fy, fway + turn * (0.62 + 0.2 * next()), long * part, -turn * 0.2, 5.2, 0.3, from + 0.25);
     }
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${CANVAS}" height="${CANVAS}"><g fill="none" stroke-linecap="round">${[...under, ...wood, ...over].join('')}</g></svg>`;

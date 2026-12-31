@@ -11,6 +11,7 @@
     "trees": "node models/trees.ts",
     "ground": "node models/ground.ts",
     "forest-trees": "node models/forestTrees.ts",
+    "broadleaf-atlas": "node models/broadleafAtlas.ts",
     "leaf-atlas": "node models/leafAtlas.ts",
     "needle-atlas": "node models/needleAtlas.ts",
     "willow-atlas": "node models/willowAtlas.ts",

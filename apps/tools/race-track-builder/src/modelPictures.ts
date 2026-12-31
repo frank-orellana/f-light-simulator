@@ -43,7 +43,10 @@ function studio() {
     for (const part of withoutCovered(modelMeshes(model, 'high', pieces), model.materials)) {
       if (part.seen === 'never' || part.seen === 'pilot' || leafLook(model, part.material, season) === 'bare') continue;
       const mesh = new Mesh(part.part, scene);
-      Object.assign(new VertexData(), { positions: part.positions, normals: part.normals, uvs: part.uvs, indices: part.indices }).applyToMesh(mesh);
+      Object.assign(new VertexData(), {
+        positions: part.positions, normals: part.normals, uvs: part.uvs, indices: part.indices,
+        ...(part.colors ? { colors: part.colors.flatMap((v, i) => (i % 3 === 2 ? [v, 1] : [v])) } : {}),
+      }).applyToMesh(mesh);
       mesh.material = materials.get(part.material)!;
     }
     const { min, max } = modelBounds(model), from = new Vector3(...min), to = new Vector3(...max);

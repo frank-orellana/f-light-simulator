@@ -205,7 +205,8 @@ export function withoutCovered(meshes: readonly PartMesh[], materials: Model['ma
   return meshes.map((m, mesh): PartMesh => {
     const mine = cutIn.get(mesh);
     if (!mine) return m;
-    const gone = new Set(mine.map(([face]) => face.index)), out: PartMesh = { ...m, positions: [...m.positions], normals: [...m.normals], uvs: [...m.uvs], indices: [] };
+    const gone = new Set(mine.map(([face]) => face.index));
+    const out: PartMesh = { ...m, positions: [...m.positions], normals: [...m.normals], uvs: [...m.uvs], ...(m.colors ? { colors: [...m.colors] } : {}), indices: [] };
     m.indices.forEach((v, i) => { if (!gone.has(i - (i % 3))) out.indices.push(v); });
     for (const [face, cutters] of mine) {
       const onto = axesAcross(face.n, face.p[0]), corners = face.p.map(onto), whole = area(corners);
@@ -233,6 +234,7 @@ export function withoutCovered(meshes: readonly PartMesh[], materials: Model['ma
         out.positions.push(...mix(m.positions, 3));
         out.normals.push(...normalize(mix(m.normals, 3) as Vec3));
         out.uvs.push(...mix(m.uvs, 2));
+        if (m.colors) out.colors!.push(...mix(m.colors, 3));
         return out.positions.length / 3 - 1;
       };
       for (const piece of left) {

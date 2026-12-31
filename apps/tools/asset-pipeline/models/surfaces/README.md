@@ -12,8 +12,8 @@ Pictures named `<model>-1.png` came inside an outside model (docs/MODELS.md, "Im
 source and licence are in that model's file.
 
 ## The pictures
-- `oakBark.jpg`: CC0, <https://ambientcg.com/view?id=Bark012>
-- `oakSpray.png`: CC0, <https://ambientcg.com/view?id=LeafSet016>
+- `oakBark.jpg`: CC0, <https://ambientcg.com/view?id=Bark012>, built neutral and `256 × 256` by `models/broadleafAtlas.ts`
+- `oakSpray.png`: CC0, <https://ambientcg.com/view?id=LeafSet016>, built by `models/broadleafAtlas.ts`
 - `coniferNeedles.png`: our own, drawn by `models/needleAtlas.ts`; four branches of needles (2 × 2), for every conifer
 - `willowCurtains.png`: our own, drawn by `models/willowAtlas.ts`; four vertical hanging curtain strips (4 × 1), for `weepingWillow`
-- `leafClumps.png`: CC0, <https://ambientcg.com/view?id=LeafSet016>
+- `leafClumps.png`: CC0, <https://ambientcg.com/view?id=LeafSet016>, built by `models/broadleafAtlas.ts`

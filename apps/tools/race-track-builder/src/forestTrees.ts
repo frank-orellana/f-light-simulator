@@ -18,11 +18,11 @@ type Turns = Record<Exclude<Season, 'summer'>, LeafLook>;
 // Models have their summer colours, some in the picture and some in the material's colour, so a season multiplies
 // what is there. Autumn is about the game's own (oaks russet, maples orange, birches yellow: apps/web, render/vegetation.ts).
 const BROADLEAF = {
-  oak: { spring: [2.1, 1.6, 1.2], autumn: [2.2, 0.55, 0.7], winter: 'bare' },
-  maple: { spring: [2.1, 1.6, 1.1], autumn: [4, 0.75, 0.5], winter: 'bare' },
-  birch: { spring: [1.8, 1.55, 1.1], autumn: [2.7, 1.4, 0.8], winter: 'bare' },
+  oak: { spring: [2.1, 1.6, 1.2], autumn: [3.2, 0.72, 0.24], winter: 'bare' },
+  maple: { spring: [2.1, 1.6, 1.1], autumn: [3.8, 0.58, 0.16], winter: 'bare' },
+  birch: { spring: [1.8, 1.55, 1.1], autumn: [2.2, 1.2, 0.18], winter: 'bare' },
 } satisfies Record<string, Turns>;
-const EVERGREEN: Turns = { spring: [1.35, 1.3, 1], autumn: [1, 0.96, 0.92], winter: [0.95, 0.85, 0.9] };
+const EVERGREEN: Turns = { spring: [1.35, 1.3, 1], autumn: [0.98, 0.96, 0.92], winter: [0.95, 0.85, 0.9] };
 /** Trees with leaves that are not an oak's; needles by their materials' names need no line here. */
 const TURNS: Readonly<Record<string, Turns>> = {
   mapleTree: BROADLEAF.maple, tallMaple: BROADLEAF.maple,
