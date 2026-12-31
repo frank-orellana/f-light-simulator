@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import type { AirportList } from '@f-light/core/placeSearch';
 import { createApp } from '../src/app.ts';
 import { r2Files } from '../src/d1/r2Files.ts';
-import { memoryStores } from '../src/stores/index.ts';
 import { filePlaceStore, memoryPlaceFiles, type PlaceStore } from '../src/stores/places.ts';
+import { testStores } from './stores.ts';
 
 const field = (codes: string[], name: string, city = '') => ({ codes, airport: { code: codes[0], slug: codes[0].toLowerCase(), name, city, lat: 1, lon: 2, elevation_m: 3, runways: [] } });
 /** The most important first, as Geodata makes it. */
@@ -16,7 +16,7 @@ const list: AirportList = {
   ],
 };
 
-const appOf = (places: PlaceStore, allowSearch?: () => Promise<boolean>) => createApp({ stores: { ...memoryStores(), places }, allowedOrigins: [], allowSearch });
+const appOf = (places: PlaceStore, allowSearch?: () => Promise<boolean>) => createApp({ stores: { ...testStores(), places }, allowedOrigins: [], allowSearch });
 const codes = async (places: PlaceStore, q: string) => {
   const res = await appOf(places).request(`/v1/places?q=${encodeURIComponent(q)}`);
   return res.status === 200 ? (await res.json() as { places: { code: string }[] }).places.map((a) => a.code) : res.status;

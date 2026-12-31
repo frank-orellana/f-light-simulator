@@ -5,9 +5,7 @@ import { cloudProfile, defaultProfile, type Profile } from '@f-light/core/profil
 import { mergeProfile } from '@f-light/core/profileMerge';
 import { recordTutorialCompletion } from '@f-light/core/progress';
 import { createApp } from '../src/app.ts';
-import { d1Stores } from '../src/d1/index.ts';
-import { memoryStores } from '../src/stores/index.ts';
-import { sqliteD1 } from './sqliteD1.ts';
+import { testStores } from './stores.ts';
 
 const ORIGIN = 'https://fly.example';
 const BASE_URL = 'https://api.fly.example';
@@ -27,228 +25,214 @@ async function signUp(app: ReturnType<typeof createApp>, email = 'pilot@example.
   return { cookie: cookieHeader(res), userId: body.user.id };
 }
 
-const storeCases = [
-  ['memory', () => ({ stores: memoryStores(), db: undefined as ReturnType<typeof sqliteD1> | undefined })],
-  ['D1', () => {
-    const db = sqliteD1();
-    return { stores: d1Stores(db), db };
-  }],
-] as const;
-
-for (const [name, make] of storeCases) {
-  test(`${name}: profile GET/PUT, conflict detection, export, and delete cleanup`, async () => {
-    let clock = 1_700_000_000_000;
-    const { stores, db } = make();
-    const app = createApp({
-      stores,
-      allowedOrigins: [ORIGIN],
-      now: () => clock,
-      auth: { secret: TEST_SECRET, baseURL: BASE_URL, emailPassword: true, sendEmail },
-    });
-
-    // Unauthenticated requests are rejected
-    assert.equal((await app.request(`${BASE_URL}/v1/profile`)).status, 401);
-    assert.equal((await app.request(`${BASE_URL}/v1/profile`, { method: 'PUT', body: '{}' })).status, 401);
-    assert.equal((await app.request(`${BASE_URL}/v1/account/export`)).status, 401);
-
-    const { cookie, userId } = await signUp(app);
-
-    for (const method of ['GET', 'PUT']) {
-      const stale = await app.request(BASE_URL + '/v1/profile?owner=other', { method, headers: { cookie } });
-      assert.equal(stale.status, 403);
-    }
-    // No profile yet
-    const emptyRes = await app.request(`${BASE_URL}/v1/profile`, { headers: { cookie } });
-    assert.equal(emptyRes.status, 200);
-    assert.deepEqual(await emptyRes.json(), { profile: null });
-
-    // Reject bad payloads
-    assert.equal((await app.request(`${BASE_URL}/v1/profile`, {
-      method: 'PUT',
-      headers: { 'content-type': 'application/json', cookie },
-      body: '{bad',
-    })).status, 400);
-    assert.equal((await app.request(`${BASE_URL}/v1/profile`, {
-      method: 'PUT',
-      headers: { 'content-type': 'application/json', cookie },
-      body: JSON.stringify({ profile: { version: 99 } }),
-    })).status, 400);
-    assert.equal((await app.request(`${BASE_URL}/v1/profile`, {
-      method: 'PUT',
-      headers: { 'content-type': 'application/json', cookie },
-      body: JSON.stringify({ profile: defaultProfile(), expectedUpdatedAt: Number.MAX_SAFE_INTEGER }),
-    })).status, 400);
-
-    // First save with expectedUpdatedAt: 0 succeeds
-    const profile1: Profile = { ...defaultProfile(), language: 'es', soundVolume: 0.4 };
-    const lesson = 'rc-plane-controls';
-    profile1.progress = recordTutorialCompletion(profile1.progress, lesson,
-      { score: 92, elapsed: 60, now: clock }).progress;
-    const save1 = await app.request(`${BASE_URL}/v1/profile`, {
-      method: 'PUT',
-      headers: { 'content-type': 'application/json', cookie },
-      body: JSON.stringify({ profile: profile1, expectedUpdatedAt: 0 }),
-    });
-    assert.equal(save1.status, 200);
-    const saved1 = await save1.json() as { version: number; updatedAt: number; profile: Profile };
-    assert.equal(saved1.version, 2);
-    assert.equal(saved1.updatedAt, clock);
-    assert.equal(saved1.profile.language, 'es');
-    assert.equal(saved1.profile.soundVolume, 0.4);
-    assert.ok(!('graphics' in saved1.profile) && !('flight' in saved1.profile));
-
-    // GET returns the saved profile
-    const fetched = await (await app.request(`${BASE_URL}/v1/profile`, { headers: { cookie } })).json() as typeof saved1;
-    assert.equal(fetched.updatedAt, saved1.updatedAt);
-    assert.equal(fetched.profile.language, 'es');
-    assert.deepEqual(fetched.profile.progress, profile1.progress);
-
-    // Stale expectedUpdatedAt (another device saving against old state) returns 409 + current
-    clock += 5000;
-    const offline = defaultProfile();
-    offline.language = 'en';
-    offline.progress = recordTutorialCompletion(offline.progress, lesson,
-      { score: 80, elapsed: 45, now: clock }).progress;
-    const conflict = await app.request(`${BASE_URL}/v1/profile`, {
-      method: 'PUT',
-      headers: { 'content-type': 'application/json', cookie },
-      body: JSON.stringify({ profile: offline, expectedUpdatedAt: 0 }),
-    });
-    assert.equal(conflict.status, 409);
-    const conflictBody = await conflict.json() as { error: string; current: typeof saved1 };
-    assert.equal(conflictBody.error, 'conflict');
-    assert.equal(conflictBody.current.updatedAt, saved1.updatedAt);
-    assert.equal(conflictBody.current.profile.language, 'es');
-
-    // Retrying with current.updatedAt succeeds
-    const save2 = await app.request(`${BASE_URL}/v1/profile`, {
-      method: 'PUT',
-      headers: { 'content-type': 'application/json', cookie },
-      body: JSON.stringify({
-        profile: mergeProfile({ ...offline, updatedAt: clock }, conflictBody.current.profile),
-        expectedUpdatedAt: conflictBody.current.updatedAt,
-      }),
-    });
-    assert.equal(save2.status, 200);
-    const saved2 = await save2.json() as typeof saved1;
-    assert.equal(saved2.profile.language, 'en');
-    assert.equal(saved2.updatedAt, clock);
-    const restored = await (await app.request(`${BASE_URL}/v1/profile`, { headers: { cookie } })).json() as typeof saved1;
-    assert.deepEqual(restored.profile.progress.tutorials[lesson], {
-      completedAt: saved1.updatedAt, bestScore: 92, bestTime: 45,
-    });
-    assert.deepEqual(restored.profile.progress.achievements, profile1.progress.achievements);
-
-    // Unknown fields are stripped, null controllers skipped, and far-future updatedAt clamped.
-    const skewed = {
-      ...defaultProfile(),
-      language: 'en',
-      updatedAt: clock + 365 * 86400_000,
-      extraSecret: 'strip-me',
-      controllers: { bad: null },
-    };
-    const saveSkewed = await app.request(`${BASE_URL}/v1/profile`, {
-      method: 'PUT',
-      headers: { 'content-type': 'application/json', cookie },
-      body: JSON.stringify({ profile: skewed, expectedUpdatedAt: saved2.updatedAt }),
-    });
-    assert.equal(saveSkewed.status, 200);
-    const savedSkewed = await saveSkewed.json() as typeof saved1;
-    assert.equal('extraSecret' in savedSkewed.profile, false);
-    assert.deepEqual(savedSkewed.profile.controllers, {});
-    assert.equal(savedSkewed.updatedAt, clock + 5 * 60 * 1000);
-    clock = savedSkewed.updatedAt;
-
-    if (db) {
-      await assert.rejects(() => stores.profiles.save('nonexistent-user', cloudProfile(defaultProfile()), 0));
-    }
-
-    // Account data export includes user, linked accounts (no secrets) and profile: nothing about usage reports, which no account owns
-    const exportRes = await app.request(`${BASE_URL}/v1/account/export`, { headers: { cookie } });
-    assert.equal(exportRes.status, 200);
-    const exported = await exportRes.json() as {
-      exportedAt: string;
-      user: { id: string; email: string; name: string };
-      linkedAccounts: Array<{ providerId: string; password?: unknown }>;
-      profile: Profile;
-    };
-    assert.equal(exported.user.id, userId);
-    assert.equal(exported.user.email, 'pilot@example.com');
-    assert.equal(exported.linkedAccounts.length, 1);
-    assert.equal(exported.linkedAccounts[0].providerId, 'credential');
-    assert.equal(exported.linkedAccounts[0].password, undefined);
-    assert.equal(exported.profile.language, 'en');
-    assert.ok(!('graphics' in exported.profile || 'flight' in exported.profile));
-    assert.deepEqual(Object.keys(exported.linkedAccounts[0]).sort(), ['accountId', 'createdAt', 'providerId']);
-    assert.deepEqual(Object.keys(exported).sort(), ['deleteAt', 'exportedAt', 'linkedAccounts', 'profile', 'user']);
-
-    const change = (action: string, origin = ORIGIN, id = userId) => app.request(BASE_URL + '/v1/account/deletion', {
-      method: 'POST', headers: { 'content-type': 'application/json', origin, cookie },
-      body: JSON.stringify({ userId: id, action }),
-    });
-    const deadline = async () => {
-      const res = await app.request(BASE_URL + '/v1/account/deletion', { headers: { cookie } });
-      return (await res.json() as { deleteAt: number | null }).deleteAt;
-    };
-    assert.equal((await change('schedule', 'https://untrusted.example')).status, 403);
-    assert.equal((await change('schedule', ORIGIN, 'another')).status, 409);
-    const badDelJson = await app.request(BASE_URL + '/v1/account/deletion', {
-      method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN, cookie },
-      body: '{bad',
-    });
-    assert.equal(badDelJson.status, 400);
-    assert.deepEqual(await badDelJson.json(), { error: 'bad_json' });
-    const bigDel = await app.request(BASE_URL + '/v1/account/deletion', {
-      method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN, cookie },
-      body: JSON.stringify({ userId, action: 'schedule', pad: 'x'.repeat(600) }),
-    });
-    assert.equal(bigDel.status, 413);
-    assert.deepEqual(await bigDel.json(), { error: 'too_large' });
-    for (const [method, path, body] of [
-      ['PATCH', '/v1/account/identity', { displayName: 'New Name' }],
-      ['POST', '/v1/account/password', { newPassword: 'another-valid-password' }],
-    ] as const) {
-      const evilOrigin = await app.request(BASE_URL + path, {
-        method, headers: { 'content-type': 'application/json', origin: 'https://evil.example', cookie },
-        body: JSON.stringify(body),
-      });
-      assert.equal(evilOrigin.status, 403, `${method} ${path} should block untrusted Origin`);
-    }
-    assert.equal(await deadline(), null);
-    const week = 7 * 86400000;
-    const savedClock = clock;
-    clock = Date.now() + 2 * 86400000;
-    assert.equal((await change('schedule')).status, 403);
-    clock = savedClock;
-    assert.equal((await change('schedule')).status, 200);
-    const first = clock + week;
-    clock++;
-    assert.equal((await change('schedule')).status, 200);
-    assert.equal(await deadline(), first);
-    clock = first - 1;
-    assert.equal((await change('cancel')).status, 200);
-    await stores.auth.purgeDue(first);
-    assert.ok(await stores.profiles.get(userId));
-    assert.equal(await deadline(), null);
-    assert.equal((await change('schedule')).status, 200);
-    clock += week;
-    const pending = await app.request(BASE_URL + '/v1/account/export', { headers: { cookie } });
-    assert.equal(pending.headers.get('cache-control'), 'no-store');
-    assert.equal((await pending.json() as { deleteAt: number }).deleteAt, clock);
-    await stores.auth.purgeDue(clock - 1);
-    assert.equal((await change('cancel')).status, 409);
-    await stores.auth.purgeDue(clock);
-    assert.equal((await app.request(BASE_URL + '/v1/account/export', { headers: { cookie } })).status, 401);
-    assert.equal(await stores.profiles.get(userId), null);
-    if (db) {
-      assert.equal((db.raw.prepare('SELECT COUNT(*) AS n FROM user_profiles').get() as { n: number }).n, 0);
-    }
+test('profile GET/PUT, conflict detection, export, and delete cleanup', async () => {
+  let clock = 1_700_000_000_000;
+  const stores = testStores();
+  const app = createApp({
+    stores,
+    allowedOrigins: [ORIGIN],
+    now: () => clock,
+    auth: { secret: TEST_SECRET, baseURL: BASE_URL, emailPassword: true, sendEmail },
   });
-}
+
+  // Unauthenticated requests are rejected
+  assert.equal((await app.request(`${BASE_URL}/v1/profile`)).status, 401);
+  assert.equal((await app.request(`${BASE_URL}/v1/profile`, { method: 'PUT', body: '{}' })).status, 401);
+  assert.equal((await app.request(`${BASE_URL}/v1/account/export`)).status, 401);
+
+  const { cookie, userId } = await signUp(app);
+
+  for (const method of ['GET', 'PUT']) {
+    const stale = await app.request(BASE_URL + '/v1/profile?owner=other', { method, headers: { cookie } });
+    assert.equal(stale.status, 403);
+  }
+  // No profile yet
+  const emptyRes = await app.request(`${BASE_URL}/v1/profile`, { headers: { cookie } });
+  assert.equal(emptyRes.status, 200);
+  assert.deepEqual(await emptyRes.json(), { profile: null });
+
+  // Reject bad payloads
+  assert.equal((await app.request(`${BASE_URL}/v1/profile`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', cookie },
+    body: '{bad',
+  })).status, 400);
+  assert.equal((await app.request(`${BASE_URL}/v1/profile`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({ profile: { version: 99 } }),
+  })).status, 400);
+  assert.equal((await app.request(`${BASE_URL}/v1/profile`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({ profile: defaultProfile(), expectedUpdatedAt: Number.MAX_SAFE_INTEGER }),
+  })).status, 400);
+
+  // First save with expectedUpdatedAt: 0 succeeds
+  const profile1: Profile = { ...defaultProfile(), language: 'es', soundVolume: 0.4 };
+  const lesson = 'rc-plane-controls';
+  profile1.progress = recordTutorialCompletion(profile1.progress, lesson,
+    { score: 92, elapsed: 60, now: clock }).progress;
+  const save1 = await app.request(`${BASE_URL}/v1/profile`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({ profile: profile1, expectedUpdatedAt: 0 }),
+  });
+  assert.equal(save1.status, 200);
+  const saved1 = await save1.json() as { version: number; updatedAt: number; profile: Profile };
+  assert.equal(saved1.version, 2);
+  assert.equal(saved1.updatedAt, clock);
+  assert.equal(saved1.profile.language, 'es');
+  assert.equal(saved1.profile.soundVolume, 0.4);
+  assert.ok(!('graphics' in saved1.profile) && !('flight' in saved1.profile));
+
+  // GET returns the saved profile
+  const fetched = await (await app.request(`${BASE_URL}/v1/profile`, { headers: { cookie } })).json() as typeof saved1;
+  assert.equal(fetched.updatedAt, saved1.updatedAt);
+  assert.equal(fetched.profile.language, 'es');
+  assert.deepEqual(fetched.profile.progress, profile1.progress);
+
+  // Stale expectedUpdatedAt (another device saving against old state) returns 409 + current
+  clock += 5000;
+  const offline = defaultProfile();
+  offline.language = 'en';
+  offline.progress = recordTutorialCompletion(offline.progress, lesson,
+    { score: 80, elapsed: 45, now: clock }).progress;
+  const conflict = await app.request(`${BASE_URL}/v1/profile`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({ profile: offline, expectedUpdatedAt: 0 }),
+  });
+  assert.equal(conflict.status, 409);
+  const conflictBody = await conflict.json() as { error: string; current: typeof saved1 };
+  assert.equal(conflictBody.error, 'conflict');
+  assert.equal(conflictBody.current.updatedAt, saved1.updatedAt);
+  assert.equal(conflictBody.current.profile.language, 'es');
+
+  // Retrying with current.updatedAt succeeds
+  const save2 = await app.request(`${BASE_URL}/v1/profile`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({
+      profile: mergeProfile({ ...offline, updatedAt: clock }, conflictBody.current.profile),
+      expectedUpdatedAt: conflictBody.current.updatedAt,
+    }),
+  });
+  assert.equal(save2.status, 200);
+  const saved2 = await save2.json() as typeof saved1;
+  assert.equal(saved2.profile.language, 'en');
+  assert.equal(saved2.updatedAt, clock);
+  const restored = await (await app.request(`${BASE_URL}/v1/profile`, { headers: { cookie } })).json() as typeof saved1;
+  assert.deepEqual(restored.profile.progress.tutorials[lesson], {
+    completedAt: saved1.updatedAt, bestScore: 92, bestTime: 45,
+  });
+  assert.deepEqual(restored.profile.progress.achievements, profile1.progress.achievements);
+
+  // Unknown fields are stripped, null controllers skipped, and far-future updatedAt clamped.
+  const skewed = {
+    ...defaultProfile(),
+    language: 'en',
+    updatedAt: clock + 365 * 86400_000,
+    extraSecret: 'strip-me',
+    controllers: { bad: null },
+  };
+  const saveSkewed = await app.request(`${BASE_URL}/v1/profile`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({ profile: skewed, expectedUpdatedAt: saved2.updatedAt }),
+  });
+  assert.equal(saveSkewed.status, 200);
+  const savedSkewed = await saveSkewed.json() as typeof saved1;
+  assert.equal('extraSecret' in savedSkewed.profile, false);
+  assert.deepEqual(savedSkewed.profile.controllers, {});
+  assert.equal(savedSkewed.updatedAt, clock + 5 * 60 * 1000);
+  clock = savedSkewed.updatedAt;
+
+  await assert.rejects(() => stores.profiles.save('nonexistent-user', cloudProfile(defaultProfile()), 0));
+
+  // Account data export includes user, linked accounts (no secrets) and profile: nothing about usage reports, which no account owns
+  const exportRes = await app.request(`${BASE_URL}/v1/account/export`, { headers: { cookie } });
+  assert.equal(exportRes.status, 200);
+  const exported = await exportRes.json() as {
+    exportedAt: string;
+    user: { id: string; email: string; name: string };
+    linkedAccounts: Array<{ providerId: string; password?: unknown }>;
+    profile: Profile;
+  };
+  assert.equal(exported.user.id, userId);
+  assert.equal(exported.user.email, 'pilot@example.com');
+  assert.equal(exported.linkedAccounts.length, 1);
+  assert.equal(exported.linkedAccounts[0].providerId, 'credential');
+  assert.equal(exported.linkedAccounts[0].password, undefined);
+  assert.equal(exported.profile.language, 'en');
+  assert.ok(!('graphics' in exported.profile || 'flight' in exported.profile));
+  assert.deepEqual(Object.keys(exported.linkedAccounts[0]).sort(), ['accountId', 'createdAt', 'providerId']);
+  assert.deepEqual(Object.keys(exported).sort(), ['deleteAt', 'exportedAt', 'linkedAccounts', 'profile', 'user']);
+
+  const change = (action: string, origin = ORIGIN, id = userId) => app.request(BASE_URL + '/v1/account/deletion', {
+    method: 'POST', headers: { 'content-type': 'application/json', origin, cookie },
+    body: JSON.stringify({ userId: id, action }),
+  });
+  const deadline = async () => {
+    const res = await app.request(BASE_URL + '/v1/account/deletion', { headers: { cookie } });
+    return (await res.json() as { deleteAt: number | null }).deleteAt;
+  };
+  assert.equal((await change('schedule', 'https://untrusted.example')).status, 403);
+  assert.equal((await change('schedule', ORIGIN, 'another')).status, 409);
+  const badDelJson = await app.request(BASE_URL + '/v1/account/deletion', {
+    method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN, cookie },
+    body: '{bad',
+  });
+  assert.equal(badDelJson.status, 400);
+  assert.deepEqual(await badDelJson.json(), { error: 'bad_json' });
+  const bigDel = await app.request(BASE_URL + '/v1/account/deletion', {
+    method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN, cookie },
+    body: JSON.stringify({ userId, action: 'schedule', pad: 'x'.repeat(600) }),
+  });
+  assert.equal(bigDel.status, 413);
+  assert.deepEqual(await bigDel.json(), { error: 'too_large' });
+  for (const [method, path, body] of [
+    ['PATCH', '/v1/account/identity', { displayName: 'New Name' }],
+    ['POST', '/v1/account/password', { newPassword: 'another-valid-password' }],
+  ] as const) {
+    const evilOrigin = await app.request(BASE_URL + path, {
+      method, headers: { 'content-type': 'application/json', origin: 'https://evil.example', cookie },
+      body: JSON.stringify(body),
+    });
+    assert.equal(evilOrigin.status, 403, `${method} ${path} should block untrusted Origin`);
+  }
+  assert.equal(await deadline(), null);
+  const week = 7 * 86400000;
+  const savedClock = clock;
+  clock = Date.now() + 2 * 86400000;
+  assert.equal((await change('schedule')).status, 403);
+  clock = savedClock;
+  assert.equal((await change('schedule')).status, 200);
+  const first = clock + week;
+  clock++;
+  assert.equal((await change('schedule')).status, 200);
+  assert.equal(await deadline(), first);
+  clock = first - 1;
+  assert.equal((await change('cancel')).status, 200);
+  await stores.auth.purgeDue(first);
+  assert.ok(await stores.profiles.get(userId));
+  assert.equal(await deadline(), null);
+  assert.equal((await change('schedule')).status, 200);
+  clock += week;
+  const pending = await app.request(BASE_URL + '/v1/account/export', { headers: { cookie } });
+  assert.equal(pending.headers.get('cache-control'), 'no-store');
+  assert.equal((await pending.json() as { deleteAt: number }).deleteAt, clock);
+  await stores.auth.purgeDue(clock - 1);
+  assert.equal((await change('cancel')).status, 409);
+  await stores.auth.purgeDue(clock);
+  assert.equal((await app.request(BASE_URL + '/v1/account/export', { headers: { cookie } })).status, 401);
+  assert.equal(await stores.profiles.get(userId), null);
+  assert.equal(stores.count('user_profiles'), 0);
+});
 
 test('a browser on another site cannot write the profile; export and deletion reads are rate limited', async () => {
   const app = createApp({
-    stores: memoryStores(),
+    stores: testStores(),
     allowedOrigins: [ORIGIN],
     auth: { secret: TEST_SECRET, baseURL: BASE_URL, emailPassword: true, sendEmail },
   });
@@ -272,7 +256,7 @@ test('a browser on another site cannot write the profile; export and deletion re
   }
 
   const limited = createApp({
-    stores: memoryStores(),
+    stores: testStores(),
     allowedOrigins: [ORIGIN],
     // Refuses only the account reads, so signing up and its first password still work.
     allowRequest: async (req) => req.method !== 'GET' || !new URL(req.url).pathname.startsWith('/v1/account/'),

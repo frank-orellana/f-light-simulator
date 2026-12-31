@@ -3,9 +3,7 @@ import { mailbox, register } from './register.ts';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/app.ts';
 import { createAuth, type AuthConfig } from '../src/auth.ts';
-import { d1Stores } from '../src/d1/index.ts';
-import { memoryStores } from '../src/stores/index.ts';
-import { sqliteD1 } from './sqliteD1.ts';
+import { testStores } from './stores.ts';
 
 const ORIGIN = 'https://fly.example';
 const BASE_URL = 'https://api.fly.example';
@@ -32,102 +30,86 @@ const jsonReq = (path: string, body: unknown, headers: Record<string, string> = 
   });
 
 test('auth returns 503 auth_not_configured when omitted, without breaking health', async () => {
-  const app = createApp({ stores: memoryStores(), allowedOrigins: [ORIGIN] });
+  const app = createApp({ stores: testStores(), allowedOrigins: [ORIGIN] });
   const res = await app.request('/v1/auth/get-session');
   assert.equal(res.status, 503);
   assert.deepEqual(await res.json(), { error: 'auth_not_configured' });
   assert.equal((await app.request('/v1/health')).status, 200);
 });
 
-const storeCases = [
-  ['memory', () => {
-    const stores = memoryStores();
-    return { stores, readRawSessions: () => stores.auth.tables.session };
-  }],
-  ['D1', () => {
-    const db = sqliteD1();
-    const stores = d1Stores(db);
-    return {
-      stores,
-      readRawSessions: () => db.raw.prepare('SELECT ipAddress, userAgent FROM "session"').all() as Record<string, unknown>[],
-    };
-  }],
-] as const;
+test('sign-up, get-session, IP/UA privacy, sign-out, sign-in, and delete-user', async () => {
+  const stores = testStores();
+  const readRawSessions = () => stores.db.raw.prepare('SELECT ipAddress, userAgent FROM "session"').all();
+  const { sent, sendEmail } = mailbox();
+  const app = createApp({ stores, allowedOrigins: [ORIGIN], auth: authConfig({ sendEmail }) });
 
-for (const [name, make] of storeCases) {
-  test(`${name}: sign-up, get-session, IP/UA privacy, sign-out, sign-in, and delete-user`, async () => {
-    const { stores, readRawSessions } = make();
-    const { sent, sendEmail } = mailbox();
-    const app = createApp({ stores, allowedOrigins: [ORIGIN], auth: authConfig({ sendEmail }) });
+  const ok = await app.request(`${BASE_URL}/v1/auth/ok`);
+  assert.equal(ok.status, 200);
 
-    const ok = await app.request(`${BASE_URL}/v1/auth/ok`);
-    assert.equal(ok.status, 200);
-
-    // Sign up with IP and User-Agent headers present
-    const signUp = await register(app, sent, {
-      name: 'Ace Pilot',
-      email: 'ace@example.com',
-      password: 'correct-horse-battery-staple',
-      headers: {
-        'cf-connecting-ip': '203.0.113.55',
-        'x-forwarded-for': '203.0.113.55',
-        'user-agent': 'Mozilla/5.0 PrivateBrowser/146',
-      },
-    });
-    assert.equal(signUp.status, 200);
-    const cookie = cookieHeader(signUp);
-    assert.ok(cookie.length > 0);
-
-    // Verify zero IP addresses and zero user agents stored
-    const sessions = readRawSessions();
-    assert.equal(sessions.length, 1);
-    assert.equal(sessions[0].ipAddress, null);
-    assert.equal(sessions[0].userAgent, null);
-
-    // Authenticated get-session returns user and session
-    const sessionRes = await app.request(`${BASE_URL}/v1/auth/get-session`, {
-      headers: { cookie, origin: ORIGIN },
-    });
-    assert.equal(sessionRes.status, 200);
-    const sessionBody = await sessionRes.json() as { user: { email: string; name: string }; session: { ipAddress: unknown } };
-    assert.equal(sessionBody.user.email, 'ace@example.com');
-    assert.equal(sessionBody.user.name, 'Ace Pilot');
-    assert.equal(sessionBody.session.ipAddress, null);
-    assert.equal(sessionRes.headers.get('access-control-allow-origin'), ORIGIN);
-    assert.equal(sessionRes.headers.get('access-control-allow-credentials'), 'true');
-
-    // Sign out clears session
-    const signOut = await app.request(jsonReq('/v1/auth/sign-out', {}, { cookie }));
-    assert.equal(signOut.status, 200);
-    const afterSignOut = await app.request(`${BASE_URL}/v1/auth/get-session`, { headers: { cookie } });
-    assert.equal(await afterSignOut.json(), null);
-
-    // Sign back in
-    const signIn = await app.request(jsonReq('/v1/auth/sign-in/email', {
-      email: 'ace@example.com',
-      password: 'correct-horse-battery-staple',
-    }, { 'cf-connecting-ip': '198.51.100.7', 'user-agent': 'AnotherUA/2' }));
-    assert.equal(signIn.status, 200);
-    const cookie2 = cookieHeader(signIn);
-    assert.ok(cookie2.length > 0);
-
-    const sessions2 = readRawSessions();
-    assert.equal(sessions2.length, 1);
-    assert.equal(sessions2[0].ipAddress, null);
-    assert.equal(sessions2[0].userAgent, null);
-
-    // The built-in immediate deletion route cannot bypass the grace period.
-    const del = await app.request(jsonReq('/v1/auth/delete-user', {}, { cookie: cookie2 }));
-    assert.equal(del.status, 404);
-    const afterDel = await app.request(`${BASE_URL}/v1/auth/get-session`, { headers: { cookie: cookie2 } });
-    assert.ok(await afterDel.json());
-    assert.equal(readRawSessions().length, 1);
+  // Sign up with IP and User-Agent headers present
+  const signUp = await register(app, sent, {
+    name: 'Ace Pilot',
+    email: 'ace@example.com',
+    password: 'correct-horse-battery-staple',
+    headers: {
+      'cf-connecting-ip': '203.0.113.55',
+      'x-forwarded-for': '203.0.113.55',
+      'user-agent': 'Mozilla/5.0 PrivateBrowser/146',
+    },
   });
-}
+  assert.equal(signUp.status, 200);
+  const cookie = cookieHeader(signUp);
+  assert.ok(cookie.length > 0);
+
+  // Verify zero IP addresses and zero user agents stored
+  const sessions = readRawSessions();
+  assert.equal(sessions.length, 1);
+  assert.equal(sessions[0].ipAddress, null);
+  assert.equal(sessions[0].userAgent, null);
+
+  // Authenticated get-session returns user and session
+  const sessionRes = await app.request(`${BASE_URL}/v1/auth/get-session`, {
+    headers: { cookie, origin: ORIGIN },
+  });
+  assert.equal(sessionRes.status, 200);
+  const sessionBody = await sessionRes.json() as { user: { email: string; name: string }; session: { ipAddress: unknown } };
+  assert.equal(sessionBody.user.email, 'ace@example.com');
+  assert.equal(sessionBody.user.name, 'Ace Pilot');
+  assert.equal(sessionBody.session.ipAddress, null);
+  assert.equal(sessionRes.headers.get('access-control-allow-origin'), ORIGIN);
+  assert.equal(sessionRes.headers.get('access-control-allow-credentials'), 'true');
+
+  // Sign out clears session
+  const signOut = await app.request(jsonReq('/v1/auth/sign-out', {}, { cookie }));
+  assert.equal(signOut.status, 200);
+  const afterSignOut = await app.request(`${BASE_URL}/v1/auth/get-session`, { headers: { cookie } });
+  assert.equal(await afterSignOut.json(), null);
+
+  // Sign back in
+  const signIn = await app.request(jsonReq('/v1/auth/sign-in/email', {
+    email: 'ace@example.com',
+    password: 'correct-horse-battery-staple',
+  }, { 'cf-connecting-ip': '198.51.100.7', 'user-agent': 'AnotherUA/2' }));
+  assert.equal(signIn.status, 200);
+  const cookie2 = cookieHeader(signIn);
+  assert.ok(cookie2.length > 0);
+
+  const sessions2 = readRawSessions();
+  assert.equal(sessions2.length, 1);
+  assert.equal(sessions2[0].ipAddress, null);
+  assert.equal(sessions2[0].userAgent, null);
+
+  // The built-in immediate deletion route cannot bypass the grace period.
+  const del = await app.request(jsonReq('/v1/auth/delete-user', {}, { cookie: cookie2 }));
+  assert.equal(del.status, 404);
+  const afterDel = await app.request(`${BASE_URL}/v1/auth/get-session`, { headers: { cookie: cookie2 } });
+  assert.ok(await afterDel.json());
+  assert.equal(readRawSessions().length, 1);
+});
 
 test('Google OAuth social sign-in returns Google authorization URL with /v1/auth callback', async () => {
   const app = createApp({
-    stores: memoryStores(),
+    stores: testStores(),
     allowedOrigins: [ORIGIN],
     auth: authConfig({
       emailPassword: false,
@@ -151,7 +133,7 @@ test('Google OAuth social sign-in returns Google authorization URL with /v1/auth
 test('auth rate limit blocks POST /v1/auth/* while allowing GET get-session and health', async () => {
   const checked: string[] = [];
   const app = createApp({
-    stores: memoryStores(),
+    stores: testStores(),
     allowedOrigins: [ORIGIN],
     auth: authConfig(),
     allowAuthRequest: async (req) => {
@@ -173,7 +155,7 @@ test('auth rate limit blocks POST /v1/auth/* while allowing GET get-session and 
 });
 
 test('Google matching a verified email requires explicit linking and preserves identity', async () => {
-  const stores = memoryStores();
+  const stores = testStores();
   const { sent, sendEmail } = mailbox();
   const auth = createAuth(stores.auth, authConfig({
     trustedOrigins: [ORIGIN],
@@ -206,8 +188,8 @@ test('Google matching a verified email requires explicit linking and preserves i
   }
   const rejected = await callback(await start(false));
   assert.equal(rejected.headers.get('location'), ORIGIN + '/retry?error=account_not_linked');
-  assert.equal(stores.auth.tables.account.length, 0);
-  assert.equal(stores.auth.tables.session.length, 1);
+  assert.equal(stores.count('account'), 0);
+  assert.equal(stores.count('session'), 1);
   assert.equal((await start(true)).status, 401);
 
   const linked = await callback(await start(true, cookie), cookie);
@@ -226,19 +208,19 @@ test('Google matching a verified email requires explicit linking and preserves i
     user: { email: 'new@example.com', emailVerified: true, name: 'New Pilot' }, data: { sub: 'new-google' },
   });
   assert.equal((await callback(await start(false))).headers.get('location'), ORIGIN);
-  assert.equal(stores.auth.tables.user.length, 2);
+  assert.equal(stores.count('user'), 2);
 });
 
 test('a reserved name at registration falls back to a neutral public name', async () => {
   const { sent, sendEmail } = mailbox();
-  const app = createApp({ stores: memoryStores(), allowedOrigins: [ORIGIN], auth: authConfig({ sendEmail }) });
+  const app = createApp({ stores: testStores(), allowedOrigins: [ORIGIN], auth: authConfig({ sendEmail }) });
   const res = await register(app, sent, { name: 'Ｆ-light Staff', email: 'newpilot@example.com' });
   assert.equal(res.status, 200);
   assert.equal((await res.json() as { user: { name: string } }).user.name, 'Pilot');
 });
 
 test('a new address registers with its code, a wrong or expired one makes no account', async (t) => {
-  const stores = memoryStores();
+  const stores = testStores();
   const { sent, sendEmail } = mailbox();
   const app = createApp({ stores, allowedOrigins: [ORIGIN], auth: authConfig({ sendEmail }) });
   const email = 'new@example.com';
@@ -248,14 +230,14 @@ test('a new address registers with its code, a wrong or expired one makes no acc
   assert.equal((await signIn(sent[0].otp === '000000' ? '111111' : '000000')).status, 400);
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 11 * 60_000 });
   assert.equal((await signIn(sent[0].otp)).status, 400);
-  assert.equal(stores.auth.tables.user.length, 0);
+  assert.equal(stores.count('user'), 0);
   assert.equal((await ask()).status, 200);
   assert.equal((await signIn(sent[1].otp)).status, 200);
-  assert.equal(stores.auth.tables.user.length, 1);
+  assert.equal(stores.count('user'), 1);
 });
 
 test('nobody registers with a password alone, and asking tells nothing about an address', async () => {
-  const stores = memoryStores();
+  const stores = testStores();
   const { sent, sendEmail } = mailbox();
   const app = createApp({ stores, allowedOrigins: [ORIGIN], auth: authConfig({ sendEmail }) });
   await register(app, sent, { email: 'known@example.com' });
@@ -265,5 +247,5 @@ test('nobody registers with a password alone, and asking tells nothing about an 
     }));
     assert.equal(res.status, 404);
   }
-  assert.equal(stores.auth.tables.user.length, 1);
+  assert.equal(stores.count('user'), 1);
 });

@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import { createApp } from '../src/app.ts';
 import { cleanUp } from '../src/cleanUp.ts';
 import { d1Stores } from '../src/d1/index.ts';
-import { memoryStores, type Stores } from '../src/stores/index.ts';
+import type { Stores } from '../src/stores/index.ts';
 import { mailbox, register } from './register.ts';
 import { sqliteD1 } from './sqliteD1.ts';
+import { testStores } from './stores.ts';
 
 const ORIGIN = 'https://fly.example', API = 'https://api.fly.example';
 const HOUR = 60 * 60 * 1000;
@@ -33,49 +34,47 @@ function server(stores: Stores) {
   return { app, clock, post, code, statuses, sent: mail.sent };
 }
 
-for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Stores(sqliteD1())]] as const) {
-  test(`${name}: over the limit every address gets the same answer, and the last code still works`, async () => {
-    const { app, clock, post, code, statuses, sent } = server(make());
-    await register(app, sent, { email: KNOWN });
-    clock.now += HOUR;
-    sent.length = 0;
-    for (const email of [KNOWN, UNKNOWN]) assert.deepEqual(await statuses(5, () => code(email)), [200, 200, 200, 200, 200]);
-    const refused = await code(KNOWN);
-    assert.equal(refused.status, 429);
-    assert.equal(refused.body.code, 'TOO_MANY_CODES');
-    for (const email of [KNOWN, UNKNOWN, 'Known@Example.com']) {
-      assert.deepEqual(await code(email), refused);
-      assert.deepEqual(await post('email-otp/request-password-reset', { email }), refused);
-      assert.deepEqual(await post('forget-password/email-otp', { email }), refused);
-    }
-    assert.equal(sent.length, 10);
-    assert.equal((await code('another@example.com')).status, 200);
-    for (const email of [KNOWN, UNKNOWN]) {
-      const otp = sent.filter((m) => m.to === email).at(-1)!.otp;
-      assert.equal((await post('sign-in/email-otp', { email, otp })).status, 200);
-    }
-  });
+test('over the limit every address gets the same answer, and the last code still works', async () => {
+  const { app, clock, post, code, statuses, sent } = server(testStores());
+  await register(app, sent, { email: KNOWN });
+  clock.now += HOUR;
+  sent.length = 0;
+  for (const email of [KNOWN, UNKNOWN]) assert.deepEqual(await statuses(5, () => code(email)), [200, 200, 200, 200, 200]);
+  const refused = await code(KNOWN);
+  assert.equal(refused.status, 429);
+  assert.equal(refused.body.code, 'TOO_MANY_CODES');
+  for (const email of [KNOWN, UNKNOWN, 'Known@Example.com']) {
+    assert.deepEqual(await code(email), refused);
+    assert.deepEqual(await post('email-otp/request-password-reset', { email }), refused);
+    assert.deepEqual(await post('forget-password/email-otp', { email }), refused);
+  }
+  assert.equal(sent.length, 10);
+  assert.equal((await code('another@example.com')).status, 200);
+  for (const email of [KNOWN, UNKNOWN]) {
+    const otp = sent.filter((m) => m.to === email).at(-1)!.otp;
+    assert.equal((await post('sign-in/email-otp', { email, otp })).status, 200);
+  }
+});
 
-  test(`${name}: resets count too, for an address with no account, and the hour and the day pass`, async () => {
-    const { clock, post, code, statuses } = server(make());
-    const reset = () => post('email-otp/request-password-reset', { email: UNKNOWN });
-    assert.deepEqual(await statuses(3, reset), [200, 200, 200]);
-    assert.deepEqual(await statuses(3, () => code(UNKNOWN)), [200, 200, 429]);
-    clock.now += HOUR;
-    assert.deepEqual(await statuses(6, reset), [200, 200, 200, 200, 200, 429]);
-    clock.now += HOUR;
-    assert.equal((await code(UNKNOWN)).status, 429, 'ten in the day');
-    clock.now += 22 * HOUR;
-    assert.equal((await code(UNKNOWN)).status, 200);
-  });
+test('resets count too, for an address with no account, and the hour and the day pass', async () => {
+  const { clock, post, code, statuses } = server(testStores());
+  const reset = () => post('email-otp/request-password-reset', { email: UNKNOWN });
+  assert.deepEqual(await statuses(3, reset), [200, 200, 200]);
+  assert.deepEqual(await statuses(3, () => code(UNKNOWN)), [200, 200, 429]);
+  clock.now += HOUR;
+  assert.deepEqual(await statuses(6, reset), [200, 200, 200, 200, 200, 429]);
+  clock.now += HOUR;
+  assert.equal((await code(UNKNOWN)).status, 429, 'ten in the day');
+  clock.now += 22 * HOUR;
+  assert.equal((await code(UNKNOWN)).status, 200);
+});
 
-  test(`${name}: requests at the same time do not pass the limit`, async () => {
-    const { code, sent } = server(make());
-    const got = await Promise.all(Array.from({ length: 12 }, () => code(UNKNOWN)));
-    assert.equal(got.filter((r) => r.status === 200).length, 5);
-    assert.equal(sent.length, 5);
-  });
-}
+test('requests at the same time do not pass the limit', async () => {
+  const { code, sent } = server(testStores());
+  const got = await Promise.all(Array.from({ length: 12 }, () => code(UNKNOWN)));
+  assert.equal(got.filter((r) => r.status === 200).length, 5);
+  assert.equal(sent.length, 5);
+});
 
 test('D1 keeps the address only as a hash, until the daily clean-up a day later', async () => {
   const db = sqliteD1(), stores = d1Stores(db), { clock, code } = server(stores);

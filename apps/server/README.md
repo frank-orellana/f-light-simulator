@@ -16,7 +16,7 @@ whole batch: the rest are stored, and the skipped ones counted per type in `skip
 - `src/routes/`: one router per area of the API, e.g. `events.ts` (telemetry). Each takes
   `AppDeps` (stores, clock, rate limiter) and nothing platform-specific.
 - `src/http.ts`: shared by routes: `apiError`, `rateLimit`, `readJson`.
-- `src/stores/`: storage interfaces, gathered in `Stores`, plus in-memory versions for tests.
+- `src/stores/`: storage interfaces, gathered in `Stores`.
 - `src/d1/`: the D1 versions of the stores. With `src/index.ts`, the only code that knows
   Cloudflare. On Node, `node/sqliteD1.ts` puts Node's SQLite behind the same stores.
 - `src/index.ts`: the Workers entry point (bindings, daily cleanup cron).
@@ -24,13 +24,13 @@ whole batch: the rest are stored, and the skipped ones counted per type in `skip
 - `migrations/`: plain SQL, applied with wrangler.
 
 ### Adding an endpoint
-1. If it keeps data: an interface in `src/stores/` (added to `Stores` and `memoryStores`),
+1. If it keeps data: an interface in `src/stores/` (added to `Stores`),
    a D1 version in `src/d1/` (added to `d1Stores`), and a migration.
 2. A router in `src/routes/`, mounted in `createApp`. Validate input with shared code in
    `packages/core` when the client builds the same data.
 3. Errors: `apiError(c, status, 'code')` gives `{ "error": "code" }`. Clients branch on the
    code. Add `rateLimit(allowRequest)` to routes that write.
-4. Tests in `test/server.test.ts` (memory stores, and the D1 SQL against SQLite).
+4. Tests in `test/server.test.ts` (`testStores`: the D1 SQL against SQLite in memory).
 
 The wire format and its validation live in `packages/core/src/telemetry.ts`, shared with
 the web app.
@@ -224,7 +224,7 @@ production, `/v1/auth/*` returns `503 { "error": "auth_not_configured" }` while 
 and controller routes continue normally.
 
 For automated testing, `pnpm --filter @f-light/server test` runs all auth, Steam, and profile
-sync flows against both in-memory stores and real SQLite (`node:sqlite`) with migrations applied
+sync flows against real SQLite (`node:sqlite`) with migrations applied
 (`test/authStore.test.ts`, `test/auth.test.ts`, `test/steam.test.ts`, `test/profile.test.ts`).
 
 ## Develop
