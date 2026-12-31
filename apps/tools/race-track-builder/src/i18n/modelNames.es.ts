@@ -43,6 +43,7 @@ export const es: Readonly<Record<string, string>> = {
   coveredBridge: 'Puente cubierto', footbridge: 'Pasarela', pier: 'Muelle', ropeBridge: 'Puente de cuerda', stoneBridge: 'Puente de piedra',
   suspensionBridge: 'Puente colgante', trussBridge: 'Puente de celosía', woodenBridge: 'Puente de madera',
   goldenGateBridge: 'Puente Golden Gate',
+  bayBridge: 'Puente de la Bahía de San Francisco',
   // Fences
   brickWall: 'Muro de ladrillo', chainLinkFence: 'Valla metálica', farmGate: 'Portón de granja', gardenArch: 'Arco de jardín', hedge: 'Seto',
   ironFence: 'Verja de hierro', palisade: 'Empalizada', picketFence: 'Valla de jardín', ranchFence: 'Valla de rancho', stoneWall: 'Muro de piedra',
