@@ -42,7 +42,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] The paths.
       - [ ] A sharper photo at the Lincoln Memorial, the Jefferson Memorial and west of the Capitol. Estimated from tile counts, not built: 0.12 m a pixel is about 2.5, 1.6-2.2
             and 1.4 MB, together 16.5 MB with the rest, over the 15; Lincoln at 0.12 and the other two at 0.23 about 14.3.
-      - [ ] Hoover Dam as a model of the library (docs/MODELS.md, "A model as a building of a map").
       - [ ] Later: a better statue of Lincoln. The one of shapes stays for now (Frank, 2026-12-30): fine from the air, coarse from near. Face, hands and folds need a mesh of a
             few thousand triangles, our own or a scan (only one from outside needs a licence that allows it), and geodata handing the mesh's pieces to
             `modelMeshes` (without them a mesh part comes out as its box).
@@ -127,6 +126,17 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Take the 2019 photos from the USGS (free) or AWS (an account, likely cents) instead of Planetary Computer, whose terms leave publishing open: Frank decides (SIGHTS.md, "Choosing a photo's year").
 - [ ] Monument Valley (SIGHTS.md, "Monument Valley"), before it is published:
       - [ ] Its photos (Utah 2011, Arizona 2017) from the USGS or AWS, as for the Grand Canyon.
+- [ ] Hoover Dam (SIGHTS.md, "Hoover Dam"), its model and settings are done:
+      - [ ] Build it and look: the rock beside the dam's ends, the starts, the lake's water; previews; `pnpm bench --map hoover-dam`; compare heights as for Monument Valley.
+      - [ ] The bypass bridge (Mike O'Callaghan-Pat Tillman), once bridges can be models of the library. The spillways as shapes.
+      - [ ] Its photos from the USGS or AWS, as for the Grand Canyon.
+- [ ] Landmarks as models of the library, so that they are edited in the model editor (Frank, 2026-12-30). What is designed by hand becomes a model; what is computed from a city's data or scans
+      (ordinary buildings, bridges and terminals) stays computed; race gates, training markers and cockpit gauges stay in code. Compare pictures and triangles before each one is replaced. In this order:
+      - [ ] Geodata takes models as bridges: a long one cut over the tiles, heights from the sea, its deck meeting the road of the scan. First the Golden Gate; Frank sees its pictures before the others start.
+      - [ ] The Bay Bridge.
+      - [ ] Boston: the Tobin, the Zakim and the Longfellow.
+      - [ ] Washington: the Arlington Memorial Bridge and the Key Bridge.
+      - [ ] Logan's control tower, hangars, windsocks and PAPI; what moves or lights up stays in code.
 - [ ] Streets have no surface (OpenStreetMap's `surface`): dirt roads, such as Monument Valley's drive, are drawn as asphalt on Medium and up.
 - [ ] Dashes one pixel high on taxiways and aprons seen at a grazing angle, along the edges of the ground's blocks (Boston Logan, south
       apron; some 0.3 % of the paving's pixels, and they move with the camera). It is the ground's skirts (core `terrainMesh.ts`): without
