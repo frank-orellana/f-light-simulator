@@ -1,7 +1,7 @@
 # What needs no GPU, side by side: every project's lint, types and tests (`pnpm check`); the web
 # game's production build, its smoke test (a flight in headless Chromium, WebGL in software), the
-# screens and the tools (`pnpm check --browser`); the smoke test in Firefox and WebKit, with the
-# screens in Firefox too; and the Windows app.
+# screens and the tools (`pnpm check --browser`); every mission, race and lesson; the smoke test in
+# Firefox and WebKit, with the screens in Firefox too; and the Windows app.
 # On pull requests, on every push to main (agents push straight to it), and by hand
 # (Actions > Check > Run workflow). The repository is public, so these runs cost no minutes.
 # A newer push to a pull request cancels its run still going. On main every push is checked to
@@ -59,6 +59,30 @@ jobs:
       # Without --with-deps: GitHub's machines have all it needs but fonts for other scripts, which now and then took minutes to arrive.
       - run: pnpm --filter @f-light/web exec playwright install chromium
       - run: pnpm check --browser --part ${{ matrix.part }}
+
+  # Every mission, race and lesson, started, flown for a moment (a lesson skipped to its end), paused and gone back
+  # to, in Chromium. Not each aircraft in free flight: `pnpm playthrough free`, by hand.
+  flights:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { play: flights, part: 1/2 }
+          - { play: flights, part: 2/2 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The pnpm version comes from packageManager in package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @f-light/web exec playwright install chromium
+      # With the space after each: "race" alone also names the racer's free flight.
+      - run: node apps/web/e2e/playthrough.ts "mission " "race " "lesson " --part ${{ matrix.part }}
 
   # The same smoke test in the other two browser engines (Firefox; WebKit stands in for
   # Safari), each on its own so one failing doesn't hide the other. Firefox's screens are shared by two.
