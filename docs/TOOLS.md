@@ -339,6 +339,12 @@ The PC ran out of memory about 20 times from 2026-12-19 to 26, with several heav
     `;` between commands, no `&&`. Away from home the host is `pavilion`. Files: `\\192.168.1.249\dev\flight-simulator\cadet-env-offload`.
   - **Gemini goes first**, for trees and models (`pnpm tree-set`, `pnpm models`, `pnpm check --full`, `pnpm shot`). The orchestrator's workers
     take it when it is free, for short jobs.
+  - It has no built maps. For a picture of a real one, lend it this PC's places server for the length of the command:
+    `ssh -R 8790:127.0.0.1:8790 pavilion-lan "cd C:\dev\flight-simulator\cadet-env-offload; pnpm shot woods --out C:/dev/flight-simulator/woods.png"`
+    (Geodata must run here), then fetch it with `scp pavilion-lan:C:/dev/flight-simulator/woods.png .`. `--map town` needs no server.
+  - One heavy job at a time there: with a picture and a tree set beside it, `pnpm check --full` (7 min) failed a screen on a 15 s wait that takes
+    10 s alone. A tree set takes under 2 min.
+  - To try a tree set without touching the shared trees there, set `$env:F_LIGHT_DATA` to a folder of your own first.
   - Leave it clean, on `main`, when you unlock it. No `pnpm bench --on pavilion` while someone holds it: look with `pnpm copies` first.
 - **A script of your own that opens the game** starts its browser with `launch()` from `apps/web/e2e/game.ts`, never with
   Playwright's own `chromium.launch()`: without its options Chromium draws the game with the processor (9 of 16 cores). One page at a
