@@ -38,6 +38,7 @@ export const es: Readonly<Record<string, string>> = {
   hangar: 'Hangar',
   windsock: 'Manga de viento',
   papiUnit: 'Unidad de luces PAPI',
+  hooverDam: 'Presa Hoover',
   // Bridges
   coveredBridge: 'Puente cubierto', footbridge: 'Pasarela', pier: 'Muelle', ropeBridge: 'Puente de cuerda', stoneBridge: 'Puente de piedra',
   suspensionBridge: 'Puente colgante', trussBridge: 'Puente de celosía', woodenBridge: 'Puente de madera',
