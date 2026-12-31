@@ -95,7 +95,7 @@ export class Sight {
 const key = (x: number, y: number, z: number) => ((x + 512) * 1024 + y + 512) * 1024 + z + 512;
 
 /** Places all over a triangle, up to its corners. */
-function spotsOf([a, b, c]: readonly [Point, Point, Point]): Point[] {
+export function spotsOf([a, b, c]: readonly [Point, Point, Point]): Point[] {
   const long = Math.max(...[[a, b], [b, c], [c, a]].map(([p, q]) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]))), n = Math.min(MOST, Math.max(2, Math.ceil(long / APART))), edge = Math.min(0.03, EDGE / long), out: Point[] = [];
   for (let i = 0; i <= n; i++) for (let j = 0; i + j <= n; j++) {
     const s = edge + (1 - 3 * edge) * i / n, t = edge + (1 - 3 * edge) * j / n, on = (k: 0 | 1 | 2) => a[k] + s * (b[k] - a[k]) + t * (c[k] - a[k]);
