@@ -28,6 +28,15 @@ const along = (from: number, to: number, x = 0): Point[] => [[x, from], [x, to]]
 
 const LIBRARY_BRIDGES: readonly LibraryBridge[] = [
   { model: 'goldenGateBridge', city: 'sanfrancisco', lat: 37.819766, lon: -122.478551, heading: -5.3027, instead: [{ line: along(-1103, 993), half: 24 }] },
+  // The two viaducts that join it to US 101, their heights and lines in its own axes. The southern one's model has the plaza's overpass too, which no scan has.
+  {
+    model: 'goldenGateSouthApproach', city: 'sanfrancisco', lat: 37.819766, lon: -122.478551, heading: -5.3027,
+    instead: [{ half: 22, line: [[0, -1103], [0, -1105.4], [0.6, -1139.5], [3.7, -1170.7], [9.5, -1199.9], [18.9, -1229.7], [31.7, -1258.9], [48.5, -1290.2], [62.9, -1316], [71, -1330]] }],
+  },
+  {
+    model: 'goldenGateNorthApproach', city: 'sanfrancisco', lat: 37.819766, lon: -122.478551, heading: -5.3027,
+    instead: [{ half: 24, line: [[0, 993], [0, 1160], [-1.3, 1213.3], [-4.4, 1253.4], [-8.7, 1280], [-15.3, 1305.3], [-24.2, 1330.8], [-35.5, 1357], [-46.9, 1379.4], [-59, 1400], [-80, 1424], [-93, 1437], [-107, 1451.5], [-121, 1466], [-128, 1473]] }],
+  },
   { model: 'bayBridge', city: 'sanfrancisco', lat: 37.798176, lon: -122.377851, heading: 40.38, instead: [{ line: along(-1436.5, 1436.5), half: 14 }] },
   {
     // Its two roads end 30 m from each other, askew. The scan's go on from under them, a metre in.
