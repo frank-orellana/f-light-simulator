@@ -90,6 +90,8 @@ from before (by date). Its own geodata server makes the missing ones (`PORT=8799
 If one tile server gives each side its own tiles (`--against`), it must not tell the sides by port: the bench
 takes other ports when 4318 or 4319 is busy. Compare the page the port serves with `.perf/builds/*/index.html`
 (`here-*` is after), and trust the run only if `k tris` differs where the tiles do.
+Two reasons why it may not: a geodata server whose port is taken goes on at another (its first line says which), and a
+device keeps the tiles it fetched for 10 minutes (`max-age=600`), so wait that long between before and after.
 
 To compare two builds of a place, serve each from a folder of its own (`F_LIGHT_PLACES`) with the same world tiles in it and
 `GEODATA_ON_DEMAND_TILES=0`. Else the server makes missing photos meanwhile, and where their source does not answer each waits 25 s
