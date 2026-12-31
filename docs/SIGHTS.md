@@ -284,6 +284,7 @@ The bridge (`goldenGateBridge`) ends at its pylons; what joins it to US 101 are 
   and `goldenGateNorthApproach` (506 m: the anchorage, the viaduct and a last 80 m on a bank between walls, as the game's ground lies up to 5 m under the road there). They take the place of all the scan had of both.
 - **The plaza** (`goldenGateTollPlaza`: canopy, booths, offices, Round House and the road itself) and **the visitors' buildings** on the lower plaza (`goldenGateWelcomeCenter`) stand on the ground: geodata
   `place/tollPlaza.ts`, which also takes out the scan's and the open map's buildings there. The road is a slab 15 to 70 cm over the ground, near by only: from further off the photo has it. No barrier stands in the middle of the bridge or its viaducts, as one does in truth: aircraft start there.
+- **To do:** on the last 60 m of the north end the game's ground stands up to 0.9 m over the road's east edge, and shows in patches on the walkway: that ground wants levelling, as at the Hoover Dam's bypass.
 - **Measured** from the USGS's scan of 2023 (`CA_SanFrancisco_1_B23`): lines, heights, outlines, roofs. **By eye,** from photos not in the repo: colours, windows, booths, signs, lamps, the viaducts' legs and bracing.
 - **Triangles,** near by and far away: south 5,080 and 276, north 8,920 and 444, plaza 5,832 and 280, visitors' buildings 516 and 120.
 
