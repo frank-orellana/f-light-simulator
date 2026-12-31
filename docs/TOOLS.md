@@ -364,7 +364,7 @@ towards it and show; `--sun behind` hides most of them behind what casts them.
 
 `--map` (also of `pnpm bench` and `pnpm prof`) takes its places from the geodata server on 8790, and stops when that has no such
 map. For a place built only in another copy, start that copy's server (`PORT=8791 node src/server.ts` in its `apps/tools/geodata`)
-and run the tool with `GEODATA_PORT=8791`.
+and run the tool with `GEODATA_PORT=8791`. `--map town`, the made-up airfield with the kart circuit, is whole inside the game and needs no server.
 
 ## Storyboards
 `pnpm storyboard` plays "How to fly" on a screen and in VR (the emulated Quest), every other training lesson on a screen, the VR menus and the radio in VR,

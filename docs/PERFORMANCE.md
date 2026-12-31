@@ -81,6 +81,7 @@ measured before. So before a big change to the code or the scenery there (Frank,
    `--note "before ..."`.
 2. Keep a copy of the scenery's tiles (`apps/tools/geodata/data/places/tiles`): they are not in Git,
    and a new format makes them again over the old ones.
+   For the model library's objects: `pnpm bench --map town`, the kart circuit, where most of them stand (no places server needed).
 3. Afterwards run the same scenes, presets, browser and screen, and write both down here.
 
 Forgotten: build the old commit in a worktree, with a data folder of its own that has only the tiles
