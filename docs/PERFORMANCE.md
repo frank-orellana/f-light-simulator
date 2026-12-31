@@ -1083,6 +1083,10 @@ draws and shadows were the same. On 31 December 2026, by what each gave:
 "Now" is on a later main, whose trees cost less; "without them" was 57 and 59 there. Simplified pieces keep their open edges (`LockBorder`):
 without it a roof draws back from its walls by up to 20 cm all round, 50 m² of gaps at the Supreme Court, for 0.1 fps.
 
+**Far away** (`farShape.ts`) a model had one limit of error for all its pieces, raised until it had 400 triangles: domes became tents, walls leant. Now a
+triangle goes where it makes most pixels right in pictures from eight sides (17 here is about where domes' drums still come, 30 loses them). For
+9.8 % more triangles (9,190 in all) the outline is wrong by 0.9 % of the picture instead of 4.1 %, the colours by 2.8 % instead of 4.3 %. It takes 0.1 to 12 s a model.
+
 ### What windows cost over Boston
 
 The windows still cost the kPad some 5 fps on Medium. Less work in each pixel by more at each corner

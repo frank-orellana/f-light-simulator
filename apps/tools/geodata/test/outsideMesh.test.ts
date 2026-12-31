@@ -11,7 +11,7 @@ import { facesOf } from '../src/place/solid.ts';
 
 type V = [number, number, number];
 type Colour = OutsideFace['colour'];
-const STONE: Colour = [200, 190, 170], ROOF: Colour = [90, 90, 90], GRASS: Colour = [100, 200, 90];
+const STONE: Colour = [200, 190, 170], ROOF: Colour = [90, 90, 90], GRASS: Colour = [100, 200, 90], GOLD: Colour = [230, 190, 90];
 /** Four corners in the order the library has them. */
 const quad = (a: V, b: V, c: V, d: V, colour: Colour): OutsideFace[] => [{ p: [a, c, b], colour }, { p: [a, d, c], colour }];
 /** A box, with its underside only if asked for: the library leaves out what stands on something. */
@@ -126,6 +126,21 @@ test('no tree under it or in what it encloses, but on its lawns', () => {
   const rows = closedRows([...ring, ...quad([-60, 0.2, -60], [-60, 0.2, 60], [60, 0.2, 60], [60, 0.2, -60], GRASS)]), closed = (x: number, z: number) => rows.some(([x0, x1, z0]) => x >= x0 && x < x1 && z >= z0 && z < z0 + 4);
   assert.ok(closed(0, 0) && closed(35, 0));
   assert.ok(!closed(50, 0) && !closed(0, -55));
+});
+
+test('far away a dome stays round, a wall straight, and windows go', () => {
+  const at = (ring: number, i: number): OutsideFace['p'][number] => { const up = ring * Math.PI / 12, round = i * Math.PI / 8; return [12 * Math.cos(up) * Math.sin(round), 12 + 12 * Math.sin(up), 12 * Math.cos(up) * Math.cos(round)]; };
+  const dome = Array.from({ length: 6 * 16 }, (_, n) => { const r = Math.floor(n / 16), i = n % 16; return quad(at(r, i), at(r + 1, i), at(r + 1, i + 1), at(r, i + 1), GOLD); }).flat();
+  const panes = Array.from({ length: 300 }, (_, i) => box([-58 + (i % 60) * 2, 1 + 2 * Math.floor(i / 60), 20], [-57 + (i % 60) * 2, 2 + 2 * Math.floor(i / 60), 20.1], GRASS, GRASS, true)).flat();
+  const parts = partsOf([...box([-60, 0, -20], [60, 12, 20], STONE, ROOF), ...dome, ...panes]), far = parts.map((p) => p.far!), count = far.reduce((n, p) => n + p.triangles.length, 0);
+  assert.ok(count > 60 && count < 300, `${count} triangles`);
+  // At its middle height, a dome is as wide as it was.
+  const points = far.flatMap(({ points: all, triangles }) => triangles.flatMap((t) => [[0, 1], [1, 2], [2, 0]].map(([i, j]) => [all[t[i]], all[t[j]]])));
+  const low = Math.min(...far.flatMap((p) => p.points.map((q) => q[1]))), top = Math.max(...far.flatMap((p) => p.points.map((q) => q[1])));
+  assert.ok(top - low > 23.4);
+  const level = top - 6, cut = points.filter(([a, b]) => (a[1] - level) * (b[1] - level) < 0).map(([a, b]) => { const t = (level - a[1]) / (b[1] - a[1]); return a[0] + t * (b[0] - a[0]); });
+  const wide = Math.max(...cut) - Math.min(...cut);
+  assert.ok(wide > 19 && wide < 21.5, `${wide} m`);
 });
 
 test('its shape for far away is small', () => {

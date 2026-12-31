@@ -4,6 +4,7 @@
 // here and nothing for one: a model that needs more is made in the model editor instead.
 import { MeshoptSimplifier } from 'meshoptimizer';
 import type { CityPart } from './cityTiles.ts';
+import { farShape } from './farShape.ts';
 import { Sight, spotsOf } from './sight.ts';
 import type { GeoPoint } from './simCore.ts';
 import type { Solid } from './solid.ts';
@@ -30,8 +31,6 @@ export interface Placing {
 const GROUND = { level: 0.9, area: 40, high: 2, own: 1 };
 /** What lies on a face and is narrower than this is left out, m: seams between a roof's tiles, ribs, a window's bars. From 140 m, one pixel. Near: how near its middle has to be to the face. */
 const LINE = { wide: 0.15, near: 0.3 };
-/** No more triangles than this for far away, as a city's own large buildings have. */
-const FAR = 400;
 /** Tops are looked under in pieces no longer than this, m. */
 const PIECE = 8;
 /** The library's colours are stronger and darker than our light and photos show them: so much of their colour stays, and they are lightened by this power. */
@@ -218,22 +217,14 @@ function onGround(faces: readonly OutsideFace[], lawns: readonly OutsideFace[], 
   return out;
 }
 
-/** What a model's colours by themselves are for far away: only what is large, with fewer corners the more there is of it. */
+/** What a model's colours by themselves are for far away. */
 function farBlocks(faces: readonly OutsideFace[], paint: (c: Colour) => Colour): { look: Look; faces: OutsideFace[] }[] {
   const looks = new Map<string, { look: Look; faces: OutsideFace[] }>();
   for (const { look, faces: some } of blocksOf(faces, paint)) {
     const key = `${look.wall.join()};${look.roof.join()}`, one = looks.get(key);
     if (one) one.faces.push(...some); else looks.set(key, { look, faces: [...some] });
   }
-  let out = [...looks.values()];
-  for (let off = 0.5; off < 9; off *= 1.5) {
-    out = [...looks.values()].map(({ look, faces }) => {
-      const { points, triangles } = solidOf(faces), [few] = MeshoptSimplifier.simplify(new Uint32Array(triangles.flat()), new Float32Array(points.flat()), 3, 0, off, ['ErrorAbsolute', 'Prune']);
-      return { look, faces: Array.from({ length: few.length / 3 }, (_, t): OutsideFace => ({ colour: look.wall, p: [points[few[3 * t]], points[few[3 * t + 1]], points[few[3 * t + 2]]] })) };
-    }).filter((b) => b.faces.length);
-    if (out.reduce((n, b) => n + b.faces.length, 0) <= FAR) break;
-  }
-  return out;
+  return farShape([...looks.values()].map(({ look, faces: some }) => ({ look, faces: some.map((f) => f.p) }))).map(({ look, faces: some }) => ({ look, faces: some.map((p) => ({ colour: look.wall, p })) }));
 }
 
 /** A piece in as few faces as its shape needs. Its open edges stay where they are: another piece, a wall under a roof, goes on from there. */
