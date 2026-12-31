@@ -2,7 +2,7 @@
 // its runways and buildings in plain colours where it has none. A flat canvas: the scene behind the menu is of another
 // map, and would cost a phone far more.
 import { localToGeo, waterAt, type FieldMap, type GroundImage, type Structure } from '@f-light/core/map';
-import { tileName, tileOf, tileRect, WorldGround } from '@f-light/core/worldTiles';
+import { tileName, tileOf, tileRect, WorldGround, type TileKey } from '@f-light/core/worldTiles';
 import { decodeWorldWater, WORLD_WATER_VERSION, WORLD_WATER_ZOOM } from '@f-light/core/worldWater';
 import { reportAsyncError } from '../platform/errors';
 import { placeFetch } from '../platform/placeFiles';
@@ -26,7 +26,9 @@ const LAND = '#5f7f4a', COLOURS: Record<Structure['kind'], string> = {
 
 /** tiles: this map's scenery, as the one flown behind the menu may be another. */
 export function createStartMap(canvas: HTMLCanvasElement, map: FieldMap, tiles: TileSource) {
-  const g = canvas.getContext('2d')!;
+  // Firefox on a phone drew photos in other tiles' places when its GPU draws the canvas (AXEXK, an Adreno 650; not seen on a PC):
+  // there the processor does.
+  const g = canvas.getContext('2d', { willReadFrequently: navigator.userAgent.includes('Firefox') })!;
   /** null: on its way, or there is none. */
   const photos = new Map<string, ImageBitmap | null>();
   let view: MapView = { x: 0, z: 0, scale: 10 }, asked = 0, gone = false;
@@ -78,22 +80,34 @@ export function createStartMap(canvas: HTMLCanvasElement, map: FieldMap, tiles: 
       g.drawImage(image, (r.x0 - x0) / scale - 0.25, (z1 - r.z1) / scale - 0.25, (r.x1 - r.x0) / scale + 0.5, (r.z1 - r.z0) / scale + 0.5);
 
     let level = COARSEST, side = Infinity;
-    /** The tiles of a zoom in sight, over what is drawn; false: these are fine enough. */
+    const tiles: { key: TileKey; image: ImageBitmap; r: ReturnType<typeof tileRect> }[] = [], sought = new Map<number, { a: TileKey; b: TileKey }>();
+    /** Whether finer tiles hide all that is seen of this one: drawn over each other, they would be most of the work. */
+    const hidden = ({ z, x, y }: TileKey) => {
+      const finer = sought.get(z + 1);
+      return !!finer && [0, 1, 2, 3].every((i) => {
+        const tx = 2 * x + i % 2, ty = 2 * y + (i >> 1);
+        return tx < finer.a.x || tx > finer.b.x || ty < finer.a.y || ty > finer.b.y || !!photos.get(tileName({ z: z + 1, x: tx, y: ty }));
+      });
+    };
+    const putTiles = (from: number, to: number) => { for (const { key, image, r } of tiles) if (key.z >= from && key.z <= to && !hidden(key)) put(image, r); };
+    /** Asks for the tiles of a zoom in sight, to go over what is drawn; false: these are fine enough. */
     const layer = (zoom: number) => {
       const origin = map.origin!, a = tileOf(...localToGeo(origin, x0, z1), zoom), b = tileOf(...localToGeo(origin, x1, z0), zoom);
+      sought.set(zoom, { a, b });
       for (let ty = a.y; ty <= b.y; ty++) {
         for (let tx = a.x; tx <= b.x; tx++) {
           // Only where the coarser one is there: beyond the photos nothing is asked for in vain.
           if (zoom > COARSEST && !photos.get(tileName({ z: zoom - 1, x: tx >> 1, y: ty >> 1 }))) continue;
           const key = { z: zoom, x: tx, y: ty }, r = tileRect(origin, key), image = tile(tileName(key));
           side = r.x1 - r.x0;
-          if (image) put(image, r);
+          if (image) tiles.push({ key, image, r });
         }
       }
       return side / TILE_PX > scale * ratio ** -1 * BLUR;
     };
     let more = !!map.origin;
-    while (more && level <= WORLD) more = layer(level++);
+    while (more && level <= FINEST) more = layer(level++);
+    putTiles(COARSEST, WORLD);
     let sharpest = Infinity;
     for (const r of map.imagery ?? []) {
       const [cx, cz] = r.centre ?? [0, 0], box = { x0: cx - r.half, z0: cz - r.half, x1: cx + r.half, z1: cz + r.half };
@@ -104,7 +118,7 @@ export function createStartMap(canvas: HTMLCanvasElement, map: FieldMap, tiles: 
       }
       sharpest = 2 * r.half / Math.min(RING_PX, r.pixels);
     }
-    while (more && level <= FINEST) more = layer(level++);
+    putTiles(WORLD + 1, FINEST);
     if (!map.imagery?.length) for (const s of map.structures) structure(s, x0, z1, scale);
     for (const name of photos.keys()) {
       if (photos.size <= KEPT) break;
