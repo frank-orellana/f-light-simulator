@@ -21,6 +21,8 @@
 //   pnpm bench --on SERIAL        the same on a phone, a tablet or a Quest on USB (adb devices), Quest worn or not:
 //                                 it locks it, opens and closes its own tab; --app: in the dev app, at the
 //                                 screen's full speed (the S21 Ultra)
+//   pnpm bench --on SERIAL --vr   in immersive VR on a Quest, worn or not (e2e/vr.ts): the headset's own frame rate, late
+//                                 frames and GPU time, and a picture of both eyes at each scene; with --against and --runs in turns
 //   pnpm bench --results          shows what devices measured last, by any copy of the repo on this
 //                                 computer, and their stutters; --device s21: of one;
 //                                 --details: also loading, and the long frames
@@ -58,6 +60,7 @@ import { announce, removeOldBuilds, saveResult, thisCopy } from './perfStore.ts'
 import { createStation, runOnStation, STATION_PORT, waitingPages } from './station.ts';
 import { line, median } from './table.ts';
 import { runOnUsb, usbDevices, withDevice } from './usb.ts';
+import { runInVr } from './vr.ts';
 
 help(import.meta.url);
 
@@ -65,7 +68,7 @@ const { values: args } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== '--'), // pnpm passes its own -- on
   options: {
     save: { type: 'boolean' }, menu: { type: 'boolean' }, serve: { type: 'boolean' }, results: { type: 'boolean' },
-    history: { type: 'boolean' }, servers: { type: 'boolean' }, station: { type: 'boolean' }, on: { type: 'string' }, layers: { type: 'boolean' }, commit: { type: 'string' }, note: { type: 'string' }, against: { type: 'string' },
+    history: { type: 'boolean' }, servers: { type: 'boolean' }, station: { type: 'boolean' }, on: { type: 'string' }, vr: { type: 'boolean' }, layers: { type: 'boolean' }, commit: { type: 'string' }, note: { type: 'string' }, against: { type: 'string' },
     preset: { type: 'string' }, aircraft: { type: 'string', default: 'tourer' }, only: { type: 'string' }, season: { type: 'string', default: 'summer' },
     size: { type: 'string', default: '1600x900' }, software: { type: 'boolean' }, device: { type: 'string' }, map: { type: 'string' }, details: { type: 'boolean' },
     app: { type: 'boolean' }, 'tree-set': { type: 'string' }, 'tree-near': { type: 'string' }, 'no-streamed': { type: 'boolean' },
@@ -184,13 +187,16 @@ async function onDevices(devices: string[], targets: { url: string; note?: strin
   const failed = (await Promise.all(devices.map(async (device) => {
     const wrong: string[] = [], onUsb = usb.includes(device);
     const measureAll = async () => {
-      for (const { url, note } of targets) {
+      // In VR as often as asked, as nobody waits beside it: in turns, so its heat falls on both builds.
+      const order = Array.from({ length: args.vr ? Number(args.runs ?? 1) : 1 }, (_, i) => inTurn(targets, i)).flat();
+      for (const { url, note } of order) {
         for (const [second, asked] of queries.entries()) {
           const id = randomUUID().slice(0, 8), from = thisCopy();
           const say = (text: string) => console.log(`${device}, ${note ? `${note}, ` : ''}${second ? 'scenery streamed, ' : ''}${text}`);
           jobs.push(id);
           from.note = [note, from.note].filter(Boolean).join(', ') || undefined;
-          const bad = onUsb ? await runOnUsb({ id, serial: device, url: new URL(url).origin, presets, query: asked, from, app: !!args.app }, say)
+          const bad = args.vr ? await runInVr({ id, serial: device, url: new URL(url).origin, presets, query: asked, from, app: false }, say)
+            : onUsb ? await runOnUsb({ id, serial: device, url: new URL(url).origin, presets, query: asked, from, app: !!args.app }, say)
             : await runOnStation({ id, device, port: Number(new URL(url).port), presets, query: asked, from }, say);
           if (second) bad.forEach((one) => say(`failed: ${one}`)); // shown, but it fails nothing
           else wrong.push(...bad);
@@ -380,6 +386,10 @@ if (args.history || args.results) {
   process.exit();
 }
 
+if (args.vr && (!args.on || args.layers || args.app)) {
+  console.error('--vr goes with --on SERIAL, and not with --layers or --app');
+  process.exit(1);
+}
 const presets = args.preset?.split(',') ?? (args.against ? ['high'] : ['low', 'medium', 'high']);
 const servers: { close(): Promise<void> }[] = [];
 let browser: Browser | undefined;
@@ -390,6 +400,7 @@ try {
   const devices = args.on?.split(',');
   if (devices) {
     const usb = usbDevices(), atStation = devices.some((device) => !usb.includes(device));
+    if (args.vr && atStation) throw new Error('--vr: only on a headset adb sees (adb devices), by its serial');
     const pages = atStation ? await waitingPages() : [];
     if (!pages) throw new Error(`Not on USB: ${devices.filter((device) => !usb.includes(device)).join(', ')}; and no station runs on this computer: pnpm bench --station`);
     const missing = args.map ? await noScenery(args.map) : undefined;
