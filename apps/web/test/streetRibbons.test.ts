@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Street } from '@f-light/core/streetFile';
-import { groundUnder, layRibbons, streetTiles, type Stretch } from '../src/render/streetRibbons.ts';
+import type { Stretch } from '../src/render/ribbon.ts';
+import { groundUnder, layRibbons, streetTiles } from '../src/render/streetRibbons.ts';
 import type { GroundPart, OnGround } from '../src/render/onGround.ts';
+import { alongLine, uncovered, type Triangle } from './covered.ts';
 
 const street = (points: [number, number][], more: Partial<Street> = {}): Street => ({ kind: 'minor', width_m: 8, points, ...more });
 const nowhere = () => false;
@@ -65,6 +67,20 @@ test('stretches meet at bends and tile edges; bridges and paving are left out', 
   assert.ok(tiles.size > 1);
   for (let i = 1; i < all.length; i++) assert.deepEqual(all[i].from, all[i - 1].to);
   assert.equal(streetTiles([street([[100, 10], [160, 10]])], 125, (x) => x > 120).size, 0);
+});
+
+test('a street keeps its width up to a sharp bend, whatever square each piece is in', () => {
+  const hills = ground((x, z) => 2 * Math.sin(x / 17) + Math.cos(z / 11), 10);
+  const lines: [number, number][][] = [
+    [[20, 20], [100, 30], [180, 60]], [[20, 20], [20, 150], [160, 150]], [[20, 20], [180, 40], [30, 70]], [[30, 70], [180, 40], [20, 20]],
+    [[20, 100], [180, 100], [60, 100]], [[20, 20], [100, 20], [103, 23], [104, 27], [102, 31], [98, 33], [20, 40]],
+  ];
+  for (const points of lines) for (const width_m of [6, 24]) {
+    const triangles = lay(streetTiles([street(points, { width_m })], 125, nowhere), hills).flatMap(({ positions: p, indices }) =>
+      Array.from({ length: indices.length / 3 }, (_, t) => [0, 1, 2].flatMap((k) => [p[3 * indices[3 * t + k]], p[3 * indices[3 * t + k] + 2]]) as unknown as Triangle));
+    const { missing, where } = uncovered(alongLine(points, width_m / 2), triangles);
+    assert.equal(missing, 0, `${JSON.stringify(points)}, ${width_m} m: ${where.slice(0, 3).join(' ')}`);
+  }
 });
 
 test('a line that turns straight back or repeats a point is drawn without gaps in its numbers', () => {

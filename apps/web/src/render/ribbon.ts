@@ -1,4 +1,4 @@
-// A line as a flat ribbon, for taxiways and their lines. No Babylon here: tested by itself (test/ribbon.test.ts).
+// A line as a flat ribbon, for streets and taxiways. No Babylon here: tested by itself (test/ribbon.test.ts).
 
 /** x and z. */
 export type Place = readonly [number, number];

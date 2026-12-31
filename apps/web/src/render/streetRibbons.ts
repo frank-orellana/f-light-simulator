@@ -2,36 +2,18 @@
 // itself (test/streetRibbons.test.ts). Drawn by streets.ts.
 import type { Street } from '@f-light/core/streetFile';
 import { GroundTriangles, Laid, type GroundPart, type OnGround } from './onGround.ts';
-
-/** A stretch between two cuts across a street: its left and right edge at each (x, z). */
-export interface Stretch { from: Cut; to: Cut }
-interface Cut { left: readonly [number, number]; right: readonly [number, number] }
+import { ribbonOf, type Cut, type Place, type Stretch } from './ribbon.ts';
 
 /** No longer stretch, m: each is in one tile. */
 const LONGEST = 60;
-/** At a sharp bend the edges reach out no farther than this many half widths. */
-const MITRE = 2;
-
-/** The cuts of a line, each square to the way it goes there, or halfway between the two at a bend. */
-function cuts(points: Street['points'], half: number): Cut[] {
-  const line = points.filter((p, i) => !i || Math.hypot(p[0] - points[i - 1][0], p[1] - points[i - 1][1]) > 0.05);
-  const across = line.slice(1).map((p, i) => {
-    const dx = p[0] - line[i][0], dz = p[1] - line[i][1], l = Math.hypot(dx, dz);
-    return [dz / l, -dx / l] as const; // to the right
-  });
-  if (!across.length) return [];
-  return line.map(([x, z], i) => {
-    const a = across[Math.max(0, i - 1)], b = across[Math.min(across.length - 1, i)];
-    let nx = a[0] + b[0], nz = a[1] + b[1];
-    const l = Math.hypot(nx, nz);
-    if (l < 1e-3) [nx, nz] = a; // straight back
-    else { nx /= l; nz /= l; }
-    const reach = half * Math.min(MITRE, 1 / Math.max(1e-3, nx * a[0] + nz * a[1]));
-    return { left: [x - nx * reach, z - nz * reach], right: [x + nx * reach, z + nz * reach] };
-  });
+/** Each point more than 5 cm from the one kept before. */
+function withoutShort(points: Street['points']): Place[] {
+  const kept: Place[] = [];
+  for (const p of points) if (!kept.length || Math.hypot(p[0] - kept[kept.length - 1][0], p[1] - kept[kept.length - 1][1]) > 0.05) kept.push(p);
+  return kept;
 }
 
-const between = (a: readonly [number, number], b: readonly [number, number], t: number): [number, number] => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+const between = (a: Place, b: Place, t: number): [number, number] => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 const cutAt = (from: Cut, to: Cut, t: number): Cut => ({ left: between(from.left, to.left, t), right: between(from.right, to.right, t) });
 export const middle = ({ left, right }: Cut): [number, number] => between(left, right, 0.5);
 
@@ -40,11 +22,10 @@ export function streetTiles(streets: readonly Street[], side: number, skip: (x: 
   const tiles = new Map<string, Stretch[]>();
   for (const { points, width_m, bridge } of streets) {
     if (bridge) continue;
-    const half = width_m / 2, line = cuts(points, half);
-    for (let i = 1; i < line.length; i++) {
-      const [ax, az] = middle(line[i - 1]), [bx, bz] = middle(line[i]), n = Math.ceil(Math.hypot(bx - ax, bz - az) / LONGEST);
+    for (const piece of ribbonOf(withoutShort(points), width_m / 2)) {
+      const [ax, az] = middle(piece.from), [bx, bz] = middle(piece.to), n = Math.ceil(Math.hypot(bx - ax, bz - az) / LONGEST);
       for (let k = 0; k < n; k++) {
-        const from = cutAt(line[i - 1], line[i], k / n), to = cutAt(line[i - 1], line[i], (k + 1) / n), [x, z] = middle(cutAt(from, to, 0.5));
+        const from = cutAt(piece.from, piece.to, k / n), to = cutAt(piece.from, piece.to, (k + 1) / n), [x, z] = middle(cutAt(from, to, 0.5));
         if (skip(x, z) || skip(...middle(from)) || skip(...middle(to))) continue;
         const key = `${Math.floor(x / side)},${Math.floor(z / side)}`;
         const tile = tiles.get(key);

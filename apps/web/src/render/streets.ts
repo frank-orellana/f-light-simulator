@@ -24,7 +24,8 @@ import { reportAsyncError } from '../platform/errors';
 import { detailGround } from './groundDetail';
 import { noShine } from './noShine';
 import { receiveShade } from './sceneryShade';
-import { groundUnder, layRibbons, OUT, streetTiles, type Stretch } from './streetRibbons';
+import type { Stretch } from './ribbon';
+import { groundUnder, layRibbons, OUT, streetTiles } from './streetRibbons';
 import type { TerrainPart } from './terrain';
 import { fetchTileFile, onPaving, pavingOf } from './worldFiles';
 
