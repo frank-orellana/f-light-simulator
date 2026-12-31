@@ -197,29 +197,36 @@ function drawTwig(
 function makeClump(leaves: readonly Picture[], seed: number): Picture {
   const r = rng(seed), dst = Buffer.alloc(SIZE * SIZE * 4), cx = SIZE * 0.5, cy = SIZE * 0.5;
   const pick = () => leaves[LEAF_POOL[Math.floor(r() * LEAF_POOL.length)]];
-  const clusters: Anchor[] = [], armCount = 4 + (seed % 2), baseA = r() * Math.PI * 2;
+  const clusters: Anchor[] = [], armCount = 5, baseA = r() * Math.PI * 2;
+  const angles: number[] = [];
 
   for (let i = 0; i < armCount; i++) {
-    const a = baseA + (i / armCount) * Math.PI * 2 + (r() - 0.5) * 0.5;
-    const len = 108 + r() * 48, bend = (r() - 0.5) * 28;
+    const a = baseA + (i / armCount) * Math.PI * 2 + (r() - 0.5) * 0.32;
+    angles.push(a);
+    const len = 88 + r() * 26, bend = (r() - 0.5) * 20;
     const mx = cx + Math.cos(a) * len * 0.55, my = cy + Math.sin(a) * len * 0.55;
     const tx = cx + Math.cos(a) * len, ty = cy + Math.sin(a) * len;
     drawTwig(dst, SIZE, SIZE, cx, cy, tx, ty, 4.4, 1.5, [86, 76, 62], bend);
     clusters.push({ x: mx, y: my, a }, { x: tx, y: ty, a });
   }
+  for (let i = 0; i < armCount; i++) {
+    const a0 = angles[i], a1 = angles[(i + 1) % armCount] + (i === armCount - 1 ? Math.PI * 2 : 0);
+    const mid = (a0 + a1) * 0.5, d = 66 + r() * 20;
+    clusters.push({ x: cx + Math.cos(mid) * d, y: cy + Math.sin(mid) * d, a: mid });
+  }
   clusters.push({ x: cx, y: cy, a: r() * Math.PI * 2 });
 
   const layers: [number, number, number, number, (a: number) => number, (s: number) => [number, number, number]][] = [
-    [24, 0.41, 0.11, 0.72, () => r() * Math.PI * 2, (s) => [s * 0.95, s * 0.99, s * 1.04]],
-    [18, 0.36, 0.10, 0.86, (a) => a + (r() - 0.5) * 1.7, (s) => [s * 0.99, s, s * 0.97]],
-    [16, 0.31, 0.09, 0.98, (a) => a + (r() - 0.5) * 1.0, (s) => [s * 1.03, s * 1.01, s * 0.95]],
+    [34, 0.45, 0.11, 0.72, () => r() * Math.PI * 2, (s) => [s * 0.95, s * 0.99, s * 1.04]],
+    [24, 0.39, 0.10, 0.86, (a) => a + (r() - 0.5) * 1.7, (s) => [s * 0.99, s, s * 0.97]],
+    [18, 0.33, 0.09, 0.98, (a) => a + (r() - 0.5) * 1.0, (s) => [s * 1.03, s * 1.01, s * 0.95]],
   ];
   layers.forEach(([count, baseScale, scaleSpan, baseShade, angleOf, tintOf], li) => {
     for (let i = 0; i < count; i++) {
       const an = clusters[(li === 0 ? i : li === 1 ? i + 2 : i * 2) % clusters.length], lf = pick();
       const sc = (baseScale + r() * scaleSpan) * (240 / Math.max(lf.width, lf.height));
       const ja = angleOf(an.a);
-      const rad = li === 0 ? (i < 10 ? r() * 44 : 10 + r() * 34) : li === 1 ? 8 + r() * 34 : 12 + r() * 30;
+      const rad = li === 0 ? (i < 12 ? r() * 38 : 8 + r() * 28) : li === 1 ? 6 + r() * 28 : 10 + r() * 26;
       const shade = baseShade + r() * (li === 2 ? 0.12 : 0.10);
       stampLeaf(dst, SIZE, SIZE, lf, an.x + Math.cos(ja) * rad, an.y + Math.sin(ja) * rad, sc, ja + Math.PI / 2 + (r() - 0.5) * (li === 0 ? 1.1 : li === 1 ? 0.6 : 0.5), tintOf(shade), 0.12);
     }
