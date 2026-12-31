@@ -4,6 +4,8 @@
 // themselves: town.ts, marshfield.ts; the list of them: maps.ts.
 import type { Street } from './streetFile.ts';
 import type { SpotKind } from './aircraft.ts';
+import type { Door, RoofPaint, WallPaint } from './hangars.ts';
+import type { RoofShape } from './roofs.ts';
 import type { MapObjects } from './props.ts';
 import type { SpawnOptions } from './flightModel.ts';
 import type { Vec3 } from './math.ts';
@@ -123,8 +125,10 @@ export interface Structure {
   length: number;
   /** Height of its top: for a pitched roof, of its eaves. */
   top: number;
-  /** A pitched roof: the height of its ridge, which runs along the length. */
+  /** A roof that is not flat: the height of its ridge, which runs along the length. */
   ridge?: number;
+  /** The shape of a roof with a ridge (roofs.ts); absent: two slopes, down to the eaves on both sides. */
+  roof?: RoofShape;
   /** Height of its underside; default -1, buried in the ground. Above the ground: a bridge. */
   bottom?: number;
   /** Height of the ground it stands on, default 0: set by withTerrain, for the renderer. */
@@ -143,8 +147,11 @@ export interface Structure {
   shape?: SolidShape;
   /** What its top is made of. */
   surface: SurfaceKind;
-  /** Hangars: the side with the door, along local x (-1 or 1). */
-  door?: number;
+  /** Hangars: their doors (hangars.ts). Only drawn. */
+  doors?: readonly Door[];
+  /** The paints of its walls and roof, where they are known (hangars.ts). Only drawn. */
+  walls?: WallPaint;
+  cover?: RoofPaint;
   /** Another part of the building before it in the list: its colours, and taken away with it. */
   joined?: boolean;
   /** Runways: designations and displaced thresholds for procedural markings. */

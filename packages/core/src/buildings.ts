@@ -1,7 +1,9 @@
 // Buildings made from public footprint data (geodata's build-place writes them as rows,
 // in the map's buildings.json): turned into the map's solid structures.
+import { doorsOn, facing, type RoofPaint, type WallPaint } from './hangars.ts';
 import type { FieldMap, Structure } from './map.ts';
 import type { RemovedBuilding } from './props.ts';
+import type { RoofShape } from './roofs.ts';
 
 export const BUILDING_KINDS = ['house', 'hangar', 'building'] as const;
 export type BuildingKind = (typeof BUILDING_KINDS)[number];
@@ -10,25 +12,29 @@ export const isBuildingKind = (kind: unknown): kind is BuildingKind => BUILDING_
 /**
  * One building: centre x, z (m east and north of the map's origin), width and length (m;
  * the ridge runs along the length), heading (rad), eave height, ridge height (0: flat), kind;
- * then 1 for another part of the building before it (an L's second wing).
+ * then 1 for another part of the building before it (an L's second wing), else 0 or nothing; then
+ * what is known of its looks, for the few that were measured (geodata, airportRoofs.ts).
  */
-export type BuildingRow = [number, number, number, number, number, number, number, BuildingKind, 1?];
+export type BuildingRow = [number, number, number, number, number, number, number, BuildingKind, (0 | 1)?, BuildingLook?];
+/** roof: its shape, where that is not flat or two slopes; the paints of its walls and roof. */
+export interface BuildingLook { roof?: RoofShape; walls?: WallPaint; cover?: RoofPaint }
 
 export const fromRows = (rows: readonly BuildingRow[]): Structure[] =>
-  rows.map(([x, z, width, length, heading, top, ridge, kind, joined]) => ({
+  rows.map(([x, z, width, length, heading, top, ridge, kind, joined, look]) => ({
     kind, x, z, width, length, heading, top, surface: 'concrete',
     ...(ridge > top ? { ridge } : {}),
     ...(joined ? { joined: true } : {}),
+    ...look,
   }));
 
 /**
- * The map with these buildings added (its buildingsFile, once loaded). A hangar's door goes on
- * the long side that faces the nearest runway, taxiway or apron.
+ * The map with these buildings added (its buildingsFile, once loaded). A hangar opens
+ * on the side that faces the nearest runway, taxiway or apron.
  */
 export function withBuildings(map: FieldMap, rows: readonly BuildingRow[]): FieldMap {
   if (!rows.length) return map;
   const paved = map.structures.filter((s) => s.kind === 'runway' || s.kind === 'taxiway' || s.kind === 'apron');
-  const added = fromRows(rows).map((b) => (b.kind === 'hangar' && paved.length ? { ...b, door: doorSide(b, paved) } : b));
+  const added = fromRows(rows).map((b) => (b.kind === 'hangar' && paved.length ? { ...b, doors: doorsOn(b, facing(b, paved)) } : b));
   return { ...map, structures: [...map.structures, ...added] };
 }
 
@@ -66,23 +72,6 @@ export function takeAway(structures: Structure[], removed: readonly RemovedBuild
     taken.set(structures, known);
   }
   return known.structures;
-}
-
-/** Which long side of a hangar (local x, -1 or 1) faces the nearest of these paved areas. */
-export function doorSide(hangar: Structure, paved: readonly Structure[]): number {
-  let best = Infinity, toX = 0, toZ = 0;
-  for (const p of paved) {
-    // The nearest point of p's footprint: in p's own axes, clamped to its sides.
-    const h = p.heading ?? 0, sin = Math.sin(h), cos = Math.cos(h);
-    const dx = hangar.x - p.x, dz = hangar.z - p.z;
-    const along = Math.max(-p.length / 2, Math.min(p.length / 2, dx * sin + dz * cos));
-    const across = Math.max(-p.width / 2, Math.min(p.width / 2, dx * cos - dz * sin));
-    const nx = p.x + along * sin + across * cos, nz = p.z + along * cos - across * sin;
-    const d = Math.hypot(nx - hangar.x, nz - hangar.z);
-    if (d < best) { best = d; toX = nx - hangar.x; toZ = nz - hangar.z; }
-  }
-  const h = hangar.heading ?? 0;
-  return toX * Math.cos(h) - toZ * Math.sin(h) < 0 ? -1 : 1;
 }
 
 /**

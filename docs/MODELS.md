@@ -474,7 +474,7 @@ A change in the editor is on the map once its tiles are made anew.
 The hangars, windsocks and PAPI units of the airfields are `hangar`, `windsock` and `papiUnit`. The game reads their files (core
 `model/airfield.ts`, apart from the catalogue, which it does not carry) and stands copies as thin instances: one draw call for all hangars, one for all units.
 
-- **`hangar`** is stretched to the walls of each flat-roofed building with a door on the map (22 x 8 x 26 m as drawn: change `HANGAR` with it), so keep its ornaments few and square.
+- **`hangar`** is stretched to the walls of each flat-roofed hangar with one door on the map; those with a pitched, lean-to or round roof, or whose paints are known, are drawn with the houses (core `hangars.ts`, `render/houses.ts`) (22 x 8 x 26 m as drawn: change `HANGAR` with it), so keep its ornaments few and square.
 - **`windsock`:** what is in the group `sock` turns and lifts with the wind, on the group's own pivot. The rest stands still.
 - **`papiUnit`:** the box only. Its red and white light is the game's (`airfieldAids.ts`), and so is the circle round a windsock.
 

@@ -14,7 +14,8 @@ import { tilesKept } from '@f-light/core/device';
 import { CitySolids, standsAt } from '@f-light/core/citySolids';
 import { cityOf, CITY_MODELS_VERSION, decodingCityTile, fitBridges, isCityTile, type CityTile } from '@f-light/core/cityModels';
 import { cityMeshes, type CityMeshes } from './cityModels';
-import { facadeOf, wallColour, wallLot } from './facades';
+import { paintOf } from './buildingPaint';
+import { wallLot } from './facades';
 import { Houses, houseMaterial } from './houses';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -80,16 +81,15 @@ interface Cell {
   towers: number; large: number; all: number;
 }
 
-const pick = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
-const ROOFS = [
-  [0.25, 0.25, 0.27], [0.36, 0.3, 0.26], [0.18, 0.18, 0.2], [0.42, 0.42, 0.42],
-];
 // Uniform membrane/gravel shade for flat roofs so overlapping same-height wings (e.g. airport
 // terminals and commercial blocks in OSM) share identical shading and never z-fight at distance.
-const FLAT_ROOF_COL = [0.35, 0.36, 0.38];
+const FLAT_ROOF_COL = [0.35, 0.36, 0.38] as const;
+
+/** The place's own have the looks its file gives them. */
+type Built = WorldBuilding & Pick<Structure, 'roof' | 'doors' | 'walls' | 'cover'>;
 
 /** A part to be built: where it stands, and its building's number, ground covered and height (buildTileMeshes). */
-interface Planned { b: WorldBuilding; isOwn: boolean; x: number; z: number; n: number; area: number; tall: number }
+interface Planned { b: Built; isOwn: boolean; x: number; z: number; n: number; area: number; tall: number }
 
 /** The name of what is solid of a tile's nth cell: what is drawn is what one can fly into. */
 const solids = (tile: TileKey, n: number) => `buildings ${tileName(tile)}/${n}`;
@@ -183,7 +183,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     const inCity = (b: WorldBuilding) => !!entry.city && standsAt(entry.city.cover, b.u, b.v, b.width, b.length, b.heading, width, depth);
     /** Whether the building that starts at `i` goes whole: the model may lack a strip of it, which would stand there by itself. */
     let gone = false;
-    const own = ownIn(entry.tile), all = [...own, ...entry.buildings];
+    const own = ownIn(entry.tile), all: Built[] = [...own, ...entry.buildings];
     for (let i = 0; i < all.length; i++) {
       const b = all[i], isOwn = i < own.length;
       if (!b.joined) {
@@ -217,17 +217,13 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     const build = ({ b, isOwn, x, z, n, area, tall }: Planned, houses: Houses, boxes: Structure[]) => {
       if (!map || inCity(b)) return;
       const ground = footing.heightAt(x, z);
-      const roofCol = ROOFS[Math.floor(pick(seedBase + n + 0.5) * ROOFS.length)];
-
       const pitched = b.ridge > b.eave + 0.2;
       // The map's own are solid by themselves.
       if (!isOwn) boxes.push({ kind: b.kind, x, z, heading: b.heading, width: b.width, length: b.length, bottom: ground - FOUNDATION, top: ground + b.eave, ridge: pitched ? ground + b.ridge : undefined, surface: 'concrete' });
-      const lot = wallLot(seedBase + n, tall);
-      const facade = facadeOf({ kind: b.kind, tall, area, flat: !pitched }, pick(lot + 0.25));
       houses.add({
         x, z, heading: b.heading, width: b.width, length: b.length, foot: ground - FOUNDATION, ground, top: ground + b.eave,
-        ridge: pitched ? ground + b.ridge : undefined, eave: 0.35, facade, wall: wallColour(facade, pick(lot)),
-        roof: pitched ? roofCol : FLAT_ROOF_COL,
+        ridge: pitched ? ground + b.ridge : undefined, eave: 0.35, shape: b.roof, doors: b.doors,
+        ...paintOf({ kind: b.kind, tall, area, flat: !pitched, walls: b.walls, cover: b.cover }, seedBase + n, wallLot(seedBase + n, tall), FLAT_ROOF_COL),
       });
     };
 
@@ -287,9 +283,9 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
   }
 
   /** The place's own buildings on a tile, as the world's are. */
-  function ownIn(tile: TileKey): WorldBuilding[] {
+  function ownIn(tile: TileKey): Built[] {
     if (!map?.origin || !cityOf(tile)) return [];
-    const r = tileRect(map.origin, tile), found: WorldBuilding[] = [];
+    const r = tileRect(map.origin, tile), found: Built[] = [];
     let first = false;
     for (const s of map.structures) {
       if (!isBuildingKind(s.kind)) continue;
@@ -299,6 +295,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       found.push({
         u: (s.x - r.x0) / (r.x1 - r.x0), v: (s.z - r.z0) / (r.z1 - r.z0), width: s.width, length: s.length, heading: s.heading ?? 0,
         eave: s.top - ground, ridge: (s.ridge ?? s.top) - ground, kind: s.kind, joined: !!s.joined,
+        roof: s.roof, doors: s.doors, walls: s.walls, cover: s.cover,
       });
     }
     return found;

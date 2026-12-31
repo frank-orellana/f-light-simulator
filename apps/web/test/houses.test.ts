@@ -8,6 +8,7 @@ import { Scene } from '@babylonjs/core/scene.js';
 import { FACADES } from '@f-light/core/cityModels';
 
 registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/(facades|haze)$/.test(id) ? `${id}.ts` : id, context) });
+const { roofLine } = await import('@f-light/core/roofs');
 const { Houses } = await import('../src/render/houses.ts');
 const { facadeOf, wallLot, wallCorner, wallPictures, WALL_UNITS } = await import('../src/render/facades.ts');
 
@@ -37,6 +38,38 @@ test('a tile of houses is one mesh, its faces out, its roofs marked', () => {
   const roofs = Array.from({ length: at.length / 3 }, (_, i) => i).filter((i) => colours[4 * i + 3] === 0);
   assert.equal(roofs.length, 8);
   assert.ok(roofs.every((i) => Math.abs(colours[4 * i] - 0.2) < 0.003));
+});
+
+test('lean-to and round roofs close, and doors stand on their walls, all facing out', () => {
+  const scene = new Scene(new NullEngine()), material = new StandardMaterial('houses', scene);
+  for (const shape of ['lean', 'round'] as const) {
+    const tile = new Houses(0, 0);
+    tile.add({
+      x: 0, z: 0, heading: 0, width: 12, length: 20, foot: 0, ground: 1, top: 5, ridge: 8, shape, eave: 0, facade: 'hall', wall: [1, 1, 1], roof: [0.2, 0.2, 0.2], door: [0.5, 0.5, 0.5],
+      doors: ([0, 1, 2, 3] as const).map((side) => ({ side, along: 2, width: 9, height: 3 })),
+    });
+    const mesh = tile.mesh('one', scene, material), at = mesh.getVerticesData('position')!, normals = mesh.getVerticesData('normal')!, colours = mesh.getVerticesData('color')!, indices = mesh.getIndices()!;
+    const corner = (i: number) => [at[3 * i], at[3 * i + 1], at[3 * i + 2]];
+    let inside = 0; // six times what the walls, the roof and an open floor hold
+    for (let t = 0; t < indices.length; t += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => corner(indices[t + k])), n = [0, 1, 2].map((k) => normals[3 * indices[t] + k]);
+      const u = b.map((v, i) => v - a[i]), v = c.map((w, i) => w - a[i]);
+      const face = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      assert.ok(n.reduce((s, w, i) => s + w * (a[i] + b[i] + c[i] - [0, 9, 0][i]), 0) > 0, `${shape}: face ${t / 3} points out`);
+      assert.ok(n.reduce((s, w, i) => s + w * face[i], 0) < 0, `${shape}: face ${t / 3} is drawn from outside`);
+      if (Math.abs(colours[4 * indices[t]] - 1) < 0.01 || Math.abs(colours[4 * indices[t]] - 0.2) < 0.01) inside -= a.reduce((s, w, i) => s + w * face[i], 0);
+    }
+    // The floor is at 0, so it adds nothing. An arch's area: between the chord and its corners.
+    const line = roofLine(shape, 12, 3), over = line.slice(1).reduce((s, [x, y], i) => s + (x - line[i][0]) * (y + line[i][1]) / 2, 0);
+    assert.ok(Math.abs(inside / 6 - (12 * 5 + over) * 20) < 0.1, `${shape} is closed: ${inside / 6}`);
+    const doors = Array.from({ length: at.length / 3 }, (_, i) => i).filter((i) => Math.abs(colours[4 * i] - 0.5) < 0.06);
+    assert.equal(doors.length, 4 * 2 * 4); // two leaves each
+    for (const i of doors) {
+      const [x, y, z] = corner(i);
+      assert.ok(Math.abs(Math.abs(x) - 6.05) < 1e-4 || Math.abs(Math.abs(z) - 10.05) < 1e-4);
+      assert.ok([1, 4].some((h) => Math.abs(y - h) < 1e-5));
+    }
+  }
 });
 
 test('a finished tile stays as it is while others are gathered in its lists', () => {

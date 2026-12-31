@@ -7,7 +7,8 @@ import { treeShown, type Structure } from '../src/map.ts';
 import { TOWN_AIRFIELD as TEST_FIELD } from '../src/town.ts';
 import type { Vec3 } from '../src/math.ts';
 import { FlightSession } from '../src/session.ts';
-import { fieldWorld, insideStructure, touch, type World } from '../src/world.ts';
+import { roofLine } from '../src/roofs.ts';
+import { fieldWorld, insideStructure, topAt, touch, type World } from '../src/world.ts';
 
 const CADET = cadetSpec();
 
@@ -185,6 +186,31 @@ test('a gentle hangar roof can be landed on, along its ridge', () => {
   assert.ok(m.state.onGround && !m.state.crashed);
   assert.ok(Math.abs(m.state.position[1] - (8.2 + REST)) < 0.05, `height ${m.state.position[1]}`);
   // Main wheels either side of the ridge: it drifts down one slope as it rolls, as it would.
+});
+
+test('a lean-to and an arch are solid as they are drawn: every face at its height, pushing out along its normal', () => {
+  const t = touch(), heading = 0.6, cos = Math.cos(heading), sin = Math.sin(heading);
+  for (const roof of [undefined, 'lean', 'round'] as const) {
+    for (const [width, top, ridge] of [[12, 3, 4], [12, 1, 6.9]]) {
+      const s = box({ width, length: 20, top, ridge, roof, heading, x: 5, z: -3 }), line = roofLine(roof, width, ridge - top);
+      assert.deepEqual([line[0][0], line.at(-1)![0]], [-width / 2, width / 2]);
+      assert.ok(Math.abs(Math.max(...line.map((p) => p[1])) - (ridge - top)) < 1e-9);
+      for (let i = 1; i < line.length; i++) {
+        const [a, b] = [line[i - 1], line[i]], long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const across = (a[0] + b[0]) / 2, y = top + (a[1] + b[1]) / 2, x = s.x + across * cos, z = s.z - across * sin;
+        assert.ok(Math.abs(topAt(s, x, z) - y) < 1e-9, `${roof}: ${topAt(s, x, z)}, not ${y}`);
+        assert.ok(insideStructure(s, [x, y - 0.03, z], t, [x, y + 1, z]));
+        const [nx, ny] = [-(b[1] - a[1]) / long, (b[0] - a[0]) / long]; // the face's own, up
+        assert.ok(Math.hypot(t.normal[0] - nx * cos, t.normal[1] - ny, t.normal[2] + nx * sin) < 1e-9);
+        assert.ok(Math.abs(t.depth - 0.03 * ny) < 1e-9);
+      }
+    }
+  }
+  // The high wall of a lean-to is one, and there is nothing over the low one.
+  const lean = box({ width: 8, top: 3, ridge: 5, roof: 'lean' });
+  assert.ok(insideStructure(lean, [3.9, 4.8, 0], t, [4.5, 4.8, 0]));
+  assert.ok(t.normal[0] > 0.99);
+  assert.ok(!insideStructure(lean, [-3.9, 3.2, 0], t));
 });
 
 test('flying into a tree is a crash; over it is not', () => {
