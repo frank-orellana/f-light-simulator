@@ -557,7 +557,7 @@ const fragmentDefinitions = /* glsl */ `
 #ifdef TREE_LOOK
 #ifdef TREE_SOFT
 #define TREE_CUT(a, cut) float edge = clamp((a - cut) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0); if (edge <= 0.0) discard;
-#define TREE_EMPTY 0.3
+#define TREE_EMPTY 0.01
 #else
 #define TREE_CUT(a, cut) if (a < cut) discard;
 #define TREE_EMPTY 0.49
@@ -607,7 +607,8 @@ const fragmentLeaves = /* glsl */ `
     // Each view weighed by its cover too, so the empty edge of one does not darken the others.
     // The shares are the same all over a tree, so reading within an if is safe: a pixel's neighbours read too.
     vec4 seen0 = texture2D(impostorAlbedo, vImpostorUV), seen1 = vec4(0.0), seen2 = vec4(0.0);
-    // Empty whatever the others show: most of a tree's empty pixels end here, after one read (TREE_EMPTY: the cut, less what a soft edge reaches past it).
+    // Empty whatever the others show: most of a tree's empty pixels end here, after one read. A soft edge
+    // a pixel wide, as a far tree's is, begins where there is next to no cover: TREE_EMPTY is lower there.
     if (seen0.a * vImpostorWeights.x + 1.0 - vImpostorWeights.x < TREE_EMPTY) discard;
     if (vImpostorWeights.y > 0.0) seen1 = texture2D(impostorAlbedo, vImpostorUV1);
     if (vImpostorWeights.z > 0.0) seen2 = texture2D(impostorAlbedo, vImpostorUV2);

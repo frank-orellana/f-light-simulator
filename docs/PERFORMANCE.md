@@ -677,6 +677,9 @@ alone. One run a row, and rows of the same code differed by up to 5 ms over the 
   the others can't fill the pixel, nothing more is read; a view under 25 % isn't read, nor does it widen the quad. S21 High, million GPU cycles a frame, three runs each, in turn:
   Georgetown with its listed trees 12.8 to 12.15, Mission 8.1 to 7.9, Back Bay 9.95 to 9.5, Marshfield's woods 11.7 to 11.3, inside them no change. The picture is the same to
   the eye; none jumps: a turn of 30 steps of 1 degree round a tree 45 m off, and 60 m over the woods in steps of 2 m, change each picture as much as before.
+  With soft edges (a headset) only a pixel with no cover at all stops there (0.01): at 0.3, 2 % of the far trees' pixels over the woods lost part of their fringe, 0.3 % clearly;
+  at 0.01, 0.01 % change (Quest 3's GPU, 4 samples, exact pixels). It wins nothing there; the 25 % share does: about 6.5 to 6.2 million cycles a frame over the woods in VR, a run or two each.
+  The far trees then change 1.6 to 1.9 % more from one step of 0.02 degrees to the next.
   Tried on it, little or nothing: trees sorted by distance, fewer varyings, flat ones, a coarser mip level, and a 30 % limit.
 - **With the slimmed oaks and pines** (684ed65e and the sets built on 2026-12-30), mean of four runs each, in turn, whole frame and trees alone:
 
