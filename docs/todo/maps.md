@@ -67,6 +67,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             house does: a mark in the tile would keep them in the skyline, as bridges are (`isLandmark` in `cityModels.ts`).
       - [ ] Asking what is solid costs more where bridges are dense since bars and cracks count right. City tile 4957/6059 (the Zakim), on the PC: in and round
             its bridges 10 -> 13 µs a question on average, the dearest 0.5 -> 1.0 ms. Not measured on a phone.
+- [ ] Cities, faster on tablets with the same picture: a building's faces share their corners. About 1.5 fps of 28 downtown San Francisco (kPad, High), a small rewrite of the
+      walls' shader ([PERFORMANCE.md](../PERFORMANCE.md), "What downtown San Francisco costs the kPad on High"). Low priority.
 - [ ] GPS support: start at the closest airport (2026-12-18, Frank).
 - [ ] A Japanese garden and a minigolf course (Frank's idea, 2026-12-22). Their models are ready, as sets of the
       model catalogue (MODELS.md, "The catalogue" and "Minigolf pieces"); none is on a map yet.

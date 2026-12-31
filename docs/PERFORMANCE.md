@@ -1196,6 +1196,30 @@ only where a new one came, and not those that finer ones cover. The same picture
   (`deepDecks` in `cityModels.ts`): the 1.6 m of a scanned deck are under a pixel at 3.4 km, 1080 lines high, and drew a row of dashes. It is done while
   a tile's far mesh is built, up to 5 ms for a tile full of bridges on the PC, in steps under one (12 ms once in a run over all tiles); no more triangles, no tile made again.
 
+### What downtown San Francisco costs the kPad on High: the buildings' triangles (31 December 2026)
+
+kPad, High, 2000x864 (the browser kept its bars), `--map ksfo --only sanFranciscoDowntown`, on f8169baf: 27 fps (seven runs, 26.3 to 27.6), 28 to 30 ms
+of `work` a frame, 7 of them script, 84 draws. With a layer hidden it is shorter by: buildings 14 to 17 ms, ground 3 to 5, trees 3 to 4.
+
+- **Photo tiles are not worth a texture array.** They share one material and go as one batch already (`worldTerrain.ts`, `worldImg`): a texture, two small
+  values and a draw each.
+- **More than half of the buildings' part is geometry.** Clipped to 16x16 pixels, their corners still worked out, they save 5 to 6 ms; cut to one triangle a
+  draw, 11 to 12. `fewPixels` came out slower than the whole picture in every run here: don't conclude from it on this tablet. Nor from
+  `RASTERIZER_DISCARD`, which saves about as much as hiding them.
+- Of 166 k triangles sent (counted from the tiles; the tablet's own count is 169 k) 127 k face the eye inside the picture, 26 k are beside it, 13 k face away.
+
+| Tried | fps, before -> after | |
+|---|---|---|
+| A corner hands nothing on to the pixels (no colour, normal, window data) | geometry no cheaper | packing them is not worth it |
+| Faces of a building share corners | 28.5 -> 30.0 | real, small; not built |
+| Far shapes from 600 m, not 1,400 m: 51 k triangles fewer, looks worse | 27.2 -> 30.4 | the most a middle shape could give; it would take new tiles for every city |
+| Near or far by the middle of a tile's part, not its edge: 12 k fewer | 27.4 -> 27.6 | one run each |
+| Parts a quarter of the size | not run | 17 k fewer by count, for some 350 more parts to draw |
+
+The shared corners were measured against a build with the same wrong colours and no corners shared, two runs each: the wrong colours alone gave 1.2 fps. To build it for real,
+what belongs to a face (normal, colour, where its windows start) has to come from one corner of each triangle (`flat`), and where on the wall a pixel is from
+its position (`facades.ts`, `cityModels.ts` `meshData`). Not known: whether `flat` costs anything on these phones, and what the other devices gain.
+
 ### What held the kPad back at San Francisco's airport: the ground's triangles (26 December 2026)
 
 - Medium, the game's own loop: 51 fps, one frame in six late. Half and an eighth of the pixels: 51 too. Every draw cut to one triangle: 60. So neither
