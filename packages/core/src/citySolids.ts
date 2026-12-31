@@ -213,12 +213,39 @@ function joinBridges(near: Near[]): Near[] {
 /**
  * The faces that make a point solid, if any: the building's own, or for a deck those of all the
  * bridges there. Under another part's underside it is still solid with walls round it: in a pier
- * that ends in the deck on it.
+ * that ends in the deck on it. What a bridge has no underside for and no walls round is air: a bar's
+ * side that leans out by a hair is over it, or a gap between undersides.
  */
-function solidBy({ faces, bridge }: Near, x: number, y: number, z: number): Float64Array | undefined {
+function solidBy({ at, faces, bridge }: Near, x: number, y: number, z: number): Float64Array | undefined {
   if (!inside(faces, x, y, z)) return undefined;
-  if (!bridge || inside(bridge, x, y, z)) return bridge ?? faces;
-  return walledIn(faces, x, y, z) ? faces : undefined;
+  if (!at.b.sea) return faces;
+  const all = bridge ?? faces;
+  if (!inside(all, x, y, z)) return walledIn(faces, x, y, z) ? faces : undefined;
+  if (closed(all, x, y, z) || walledIn(all, x, y, z)) return all;
+  return inside(all, x, y, z, LEANS) && !inGap(all, x, y, z) ? all : undefined;
+}
+
+/** A bridge's underside may be this near to upright: the side of a bar that leans out by a hair. */
+const LEANS = 1e-3;
+/** The undersides of a bridge do not quite meet: a gap of up to about this, m, is no solid, but near the roof over it. */
+const GAP = 0.05, NEAR_ROOF = 0.5;
+
+/** Whether a point has more roofs than undersides over it and more undersides than roofs under it: in a solid, whatever else is stuck through that. */
+function closed(t: Float64Array, x: number, y: number, z: number): boolean {
+  let over = 0, below = 0;
+  for (let f = 0; f < t.length; f += SIZE) {
+    const above = heightOn(t, f, x, z) - y, up = Math.sign(t[f + 10]);
+    if (above > 0) over += up;
+    else if (above <= 0) below -= up; // not else: beside a face it is NaN
+  }
+  return over > 0 && below > 0;
+}
+
+/** Whether a point under a bridge's roof is so only in a gap between undersides: air close by on two sides (perhaps past a bit of the next gap). */
+function inGap(t: Float64Array, x: number, y: number, z: number): boolean {
+  if (!inside(t, x, y + NEAR_ROOF, z, LEANS)) return false;
+  const air = (dx: number, dz: number) => !inside(t, x + dx, y, z + dz, LEANS) || !inside(t, x + dx / 2, y, z + dz / 2, LEANS);
+  return (air(-GAP, 0) && air(GAP, 0)) || (air(0, -GAP) && air(0, GAP));
 }
 
 type Ground = (x: number, z: number) => number;
@@ -268,12 +295,12 @@ function heightOn(t: Float64Array, f: number, x: number, z: number): number {
 /** Two level faces nearer than this in height are one sheet, seen from both its sides, m. */
 const SHEET = 0.002;
 
-/** Whether the first face above the point is a roof. Of a sheet's two sides it is the underside, but for one that ends a pier. */
-function inside(t: Float64Array, x: number, y: number, z: number): boolean {
+/** Whether the first face above the point is a roof; an underside looks down by at least `down`. Of a sheet's two sides it is the underside, but for one that ends a pier. */
+function inside(t: Float64Array, x: number, y: number, z: number, down = LEVEL): boolean {
   let least = Infinity, roof = false, under = Infinity;
   for (let f = 0; f < t.length; f += SIZE) {
     const up = t[f + 10];
-    if (Math.abs(up) <= LEVEL) continue;
+    if (up <= LEVEL && up >= -down) continue;
     const above = heightOn(t, f, x, z) - y;
     if (above > 0 && above < least) { least = above; roof = up > 0; }
     if (above > 0 && above < under && up < 0) under = above;

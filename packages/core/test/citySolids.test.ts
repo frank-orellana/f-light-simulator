@@ -81,6 +81,35 @@ test('a deck that is one sheet with two sides is flown under, whichever side com
   }
 });
 
+test('a bridge\'s bar whose side leans out by a hair is flown under, not into a wall below it', () => {
+  const bar = block(0.5, 0.5, [400, 20, 22, 10], true), points = Array.from(bar.points);
+  for (const i of [6, 7]) points[3 * i + 2] += 0.01; // the top is 1 cm wider than the underside
+  const { is } = world({ buildings: [{ ...bar, points }] }); // the sea is at -5
+  assert.ok(at(is, [500, 10, 505.005]).depth < 0);
+  assert.ok(at(is, [500, 16, 505.001]).depth >= 0); // in the bar
+});
+
+test('a deck stays solid under a post that stands in it and leans out by a hair', () => {
+  const deck = block(0.5, 0.5, [400, 20, 22, 10], true), post = block(0.5, 0.5, [2, 20.8, 23, 2], true), points = Array.from(post.points);
+  for (const i of [6, 7]) points[3 * i + 2] += 0.08;
+  const { is } = world({ buildings: [deck, { ...post, points }] }); // the sea is at -5
+  assert.equal(at(is, [500, 15.05, 501.03]).surface, 'concrete');
+  assert.ok(at(is, [500, 14, 501.03]).depth < 0);
+});
+
+test('a gap of 2 cm between the undersides of a deck is no wall below it; a thin plate is solid', () => {
+  const whole = block(0.5, 0.5, [400, 20, 22, 10], true), points = Array.from(whole.points), n = points.length / 3;
+  points.push(-0.01, 20, -5, -0.01, 20, 5, 0.01, 20, -5, 0.01, 20, 5);
+  const under = (a: number, b: number, c: number, d: number) => ({ corners: [a, c, b, a, d, c], start: 0, length: 0 });
+  // As block() has its underside (0, 1, 2, 3), but in two halves that do not meet.
+  const faces = [...whole.faces.slice(0, 5), under(0, n, n + 1, 3), under(n + 2, 1, 2, n + 3)];
+  const { is } = world({ buildings: [{ ...whole, points, faces, large: faces.length, own: faces.length }] });
+  for (const x of [499.995, 500, 500.005]) assert.ok(at(is, [x, 10, 500]).depth < 0, `${x}`);
+  assert.equal(at(is, [500, 16, 500]).surface, 'concrete'); // in the deck
+  const { is: plate } = world({ buildings: [block(0.5, 0.5, [0.06, 0, 22, 10], true)] });
+  assert.equal(at(plate, [500, 5, 500]).surface, 'concrete');
+});
+
 test('a pier that ends in another part\'s deck stays solid; beside it, under the deck, is open', () => {
   const deck = block(0.5, 0.5, [400, 20, 22, 10], true), pier = block(0.5, 0.5, [4, 0, 21, 4], true); // its top is over the deck's underside
   const { is } = world({ buildings: [deck, pier] }); // the sea is at -5
