@@ -54,6 +54,8 @@ const RISE = 0.1;
 const STOOD = 0.2;
 /** Pieces no longer than this are small parts, which show from near only, m: windows' frames, brackets, a baluster. From 400 m on a phone, 8 pixels; columns are longer. */
 const SLIGHT = 4;
+/** How far the faces of a longer piece may be from the model's own: this much of its length, so a dome stays round, and no more than so many m, half a pixel from 400 m on a phone. Small pieces, seen from near only, stay as they came. */
+const FINER = 0.01, FINE = 0.2;
 /** Its walls go on down by this into a slope, m. */
 const FOOT = 6;
 
@@ -115,7 +117,7 @@ export function outsideParts(near: readonly OutsideFace[], far: readonly Outside
     if (!one) parts.set(key, one = { look, blocks: [], far: [] });
     return one;
   };
-  for (const { look, faces } of blocksOf(rooted(shown, down), paint)) part(look).blocks.push(blockOf(lidded(faces, sight)));
+  for (const { look, faces } of blocksOf(rooted(shown, down), paint)) part(look).blocks.push(blockOf(lidded(fewer(faces), sight)));
   for (const { look, faces } of farBlocks(few, paint)) part(look).far.push(...faces);
   let n = 0;
   return { down, parts: [...parts.values()].flatMap(({ look: { wall, roof }, blocks, far }) => {
@@ -232,6 +234,14 @@ function farBlocks(faces: readonly OutsideFace[], paint: (c: Colour) => Colour):
     if (out.reduce((n, b) => n + b.faces.length, 0) <= FAR) break;
   }
   return out;
+}
+
+/** A piece in as few faces as its shape needs. Its open edges stay where they are: another piece, a wall under a roof, goes on from there. */
+function fewer(faces: OutsideFace[]): OutsideFace[] {
+  const { low, high } = blockOf(faces), long = Math.max(high[0] - low[0], high[1] - low[1], high[2] - low[2]);
+  if (long <= SLIGHT) return faces;
+  const { points, triangles } = solidOf(faces), [few] = MeshoptSimplifier.simplify(new Uint32Array(triangles.flat()), new Float32Array(points.flat()), 3, 0, Math.min(FINE, FINER * long), ['LockBorder', 'ErrorAbsolute']);
+  return Array.from({ length: few.length / 3 }, (_, t): OutsideFace => ({ colour: faces[0].colour, p: [points[few[3 * t]], points[few[3 * t + 1]], points[few[3 * t + 2]]] }));
 }
 
 /** The undersides that a part lacks: the game takes all that is under a top for solid, down to the next underside of the same part, so where air lies there the top gets one above that air. */
