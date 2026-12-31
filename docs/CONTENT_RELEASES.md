@@ -463,6 +463,9 @@ parent, places too.
 - One part of a built place can be made anew alone: `pnpm places build <ID> --only=mountains` or `--only=skyline`, with
   `--out=<repo>/apps/web/public/places` for the bundled copy. It counts the place's version up and brings place.json and index.json up to
   date. Do the same in the places folder that is published, or the next sync brings the place back without it.
+  The game takes the copy with the higher version: a map rebuilt in one folder alone may not show at all (2026-12-31: Marshfield 21 beside
+  the bundled 22). Build the bundled copy, copy its files over the shared folder's, and look at a picture of the game.
+  The build leaves `tiles/` in the bundled folder: delete it.
 - Models are assets (2026-12-23). Each model file that a released map layer or a race's scenery
   places is a payload, asset:<model id>, required by it. So the planner counts it once, a
   build carries the models of its own maps and races, and a download brings the ones it lacks.
