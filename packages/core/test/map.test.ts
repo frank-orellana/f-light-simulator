@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flyingArea, geoToLocal, heightAt, insideField, waterAt } from '../src/map.ts';
-import { findMap, MAPS } from '../src/maps.ts';
+import { findMap, isSelfContained, MAPS } from '../src/maps.ts';
 import { withBuildings } from '../src/buildings.ts';
 import { MARSHFIELD_BUILDINGS } from './marshfieldBuildings.ts';
 import { MARSHFIELD, RUNWAY_HEADING, RUNWAY_LENGTH } from '../src/marshfield.ts';
@@ -103,4 +103,10 @@ test("the town airfield's windsock stands on open ground inside the field", asyn
     const inside = Math.abs(sock.x - s.x) < (s.width ?? 0) / 2 + 8 && Math.abs(sock.z - s.z) < (s.length ?? 0) / 2 + 8;
     assert.ok(!inside, `windsock on ${s.kind} at ${s.x}, ${s.z}`);
   }
+});
+
+test('only a made-up map is whole without the places server', () => {
+  assert.equal(isSelfContained('town'), true);
+  assert.equal(isSelfContained('marshfield'), false, 'a real place has scenery around it to stream');
+  assert.equal(isSelfContained('kbos'), false, 'not in the game itself');
 });

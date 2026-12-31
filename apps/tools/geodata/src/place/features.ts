@@ -10,7 +10,8 @@
 // Moved here from the simulator's old tools/maps (see git history).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { boxes, joinRoofs, rectangle, rise, separate, type Footprint, type Point } from './footprints.ts';
+import { seeAirport, type AirportBuilding, type AirportScan } from './airportRoofs.ts';
+import { boxes, joinRoofs, rectangle, rise, separate, type Point } from './footprints.ts';
 import { fixSampler, type SceneryFix } from './sceneryFixes.ts';
 import sharp from 'sharp';
 import { joinTrees, listedBlocker, listedTrees } from './cityTrees.ts';
@@ -18,7 +19,7 @@ import { EsaWorldCoverSampler } from './esaWorldCover.ts';
 import { ForestTypes } from './forestTypes.ts';
 import { fetchNhdWater, USGS_NHD_SOURCE_ID, type NhdPageFetcher } from './usgsNhd.ts';
 import {
-  buildingCover, clearingCover, encodeStreets, encodeTreeFile, geoToLocal, localToGeo, random, TREE_SPECIES, type BuildingKind, type BuildingRow, type GeoPoint, type TreeRecord,
+  buildingCover, clearingCover, encodeStreets, encodeTreeFile, geoToLocal, localToGeo, random, TREE_SPECIES, type BuildingRow, type GeoPoint, type TreeRecord,
   outlineSpans, waterAt, type WaterGrid,
 } from './simCore.ts';
 import { treesOffWalls } from './steep.ts';
@@ -53,6 +54,8 @@ export interface FeatureRecipe {
   waterReach: number;
   /** Which buildings are the airport's: inside this test, in metres east and north. */
   airport: (x: number, z: number) => boolean;
+  /** The laser scan and the photo that say what those look like; absent: guessed from their size. */
+  airportScan?: AirportScan;
   /** Where no trees grow, whatever the land cover says (it can be older than the photos). */
   treeless: (x: number, z: number) => boolean;
 }
@@ -96,7 +99,7 @@ async function buildings(ctx: FeatureContext, s: FeatureRecipe) {
   const { origin } = ctx;
   const hidden = fixSampler(ctx.fixes ?? [], 'noBuildings', 'hideOne'), hiddenOne = fixSampler(ctx.fixes ?? [], 'hideOne');
   const seen = new Set<number>();
-  const found: (Footprint & { kind: BuildingKind })[] = [];
+  const found: (AirportBuilding & { airport: boolean })[] = [];
   const CELL = 500;
   for (let cz = -s.buildingReach; cz < s.buildingReach; cz += CELL) {
     for (let cx = -s.buildingReach; cx < s.buildingReach; cx += CELL) {
@@ -118,20 +121,22 @@ async function buildings(ctx: FeatureContext, s: FeatureRecipe) {
           if (r.width < 2 || r.length < 2) continue;
           if (Math.max(Math.abs(r.x), Math.abs(r.z)) > s.buildingReach) continue;
           if (hidden(round(r.x), round(r.z))) continue;
-          const { kind, ...height } = shape(r.width * r.length, s.airport(r.x, r.z), random(id));
-          found.push({ kind, measured: false, parts: boxes(points).map((box) => ({ ...box, ...height })) });
+          const airport = s.airport(r.x, r.z), { kind, ...height } = shape(r.width * r.length, airport, random(id));
+          found.push({ id, airport, kind, measured: false, parts: boxes(points).map((box) => ({ ...box, ...height })) });
         }
         if (!json.properties?.exceededTransferLimit && (json.features?.length ?? 0) < 2000) break;
       }
     }
   }
   separate(found);
+  if (s.airportScan) await seeAirport(origin, s.airportScan, found.filter((b) => b.airport && b.parts.length));
   const rows = found.flatMap((b) => {
     joinRoofs(b);
     const own = b.parts.map((p, i): BuildingRow => {
       const row = [round(p.x), round(p.z), round(p.width), round(p.length), round(p.heading, 3),
         round(p.eave), p.roof ? round(p.eave + rise(p)) : 0, b.kind] as const;
-      return i ? [...row, 1] : [...row];
+      const look = b.look && { ...(p.roof?.shape && { roof: p.roof.shape }), ...b.look };
+      return look ? [...row, i ? 1 : 0, look] : i ? [...row, 1] : [...row];
     });
     return own.some(([x, z]) => hiddenOne(x, z)) ? [] : own; // one part picked is the whole building
   });

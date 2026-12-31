@@ -35,7 +35,8 @@ import { prepareTerrain, terrainMeshes } from './terrain';
 import { DEFAULT_LAYERS } from './cameras';
 import type { Hidden } from './cockpitCover';
 import type { Curve } from './treeFocus';
-import { facadeOf, wallColour, wallLot } from './facades';
+import { paintOf, wholeAt } from './buildingPaint';
+import { wallLot } from './facades';
 import { Houses, houseMaterial, type House } from './houses';
 import { freezeStill, instances, levelDistance, TILE, type CloseUp } from './tiles';
 import { disposeTrees, loadTreeFile, loadTrees, plantTrees, type Planted } from './vegetation';
@@ -90,109 +91,37 @@ const MOVED = 10;
 /** ms a frame making near trees before they show; those that show already are made at once. */
 const CLOSE_UP_MS = 1.5;
 
-/** Four vertical sides of a unit box (no top or bottom face, so roofs never z-fight walls). */
-function wallBox(name: string, scene: Scene) {
-  const positions = [
-    -0.5, -0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, -0.5,
-    0.5, -0.5, 0.5, -0.5, -0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, 0.5,
-    -0.5, -0.5, 0.5, -0.5, -0.5, -0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5,
-    0.5, -0.5, -0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, -0.5,
-  ];
-  const indices = [
-    0, 1, 2, 0, 2, 3,
-    4, 5, 6, 4, 6, 7,
-    8, 9, 10, 8, 10, 11,
-    12, 13, 14, 12, 14, 15,
-  ];
-  const data = new VertexData();
-  data.positions = positions;
-  data.indices = indices;
-  data.normals = [];
-  VertexData.ComputeNormals(positions, indices, data.normals);
-  const mesh = new Mesh(name, scene);
-  data.applyToMesh(mesh);
-  return mesh;
-}
-
-/** Unit horizontal quad (+Y normal) capping a flat-roofed house at y = 0. */
-function flatRoof(name: string, scene: Scene) {
-  const positions = [-0.5, 0, -0.5, 0.5, 0, -0.5, 0.5, 0, 0.5, -0.5, 0, 0.5];
-  const indices = [0, 1, 2, 0, 2, 3];
-  const data = new VertexData();
-  data.positions = positions;
-  data.indices = indices;
-  data.normals = [];
-  VertexData.ComputeNormals(positions, indices, data.normals);
-  const mesh = new Mesh(name, scene);
-  data.applyToMesh(mesh);
-  return mesh;
-}
-
-/** A unit prism for pitched roofs: x and z -0.5..0.5, y 0..1, ridge along z. slopes or gable ends. */
-function prism(name: string, scene: Scene, part: 'slopes' | 'ends') {
-  const positions = part === 'slopes'
-    ? [-0.5, 0, -0.5, 0, 1, -0.5, 0, 1, 0.5, -0.5, 0, 0.5, 0.5, 0, 0.5, 0, 1, 0.5, 0, 1, -0.5, 0.5, 0, -0.5]
-    : [-0.5, 0, -0.5, 0.5, 0, -0.5, 0, 1, -0.5, 0.5, 0, 0.5, -0.5, 0, 0.5, 0, 1, 0.5];
-  // Wound like the box's faces, so the outsides are the ones drawn (the insides are culled).
-  const indices = part === 'slopes' ? [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7] : [0, 1, 2, 3, 4, 5];
-  const data = new VertexData();
-  data.positions = positions;
-  data.indices = indices;
-  data.normals = [];
-  VertexData.ComputeNormals(positions, indices, data.normals);
-  const mesh = new Mesh(name, scene);
-  data.applyToMesh(mesh);
-  return mesh;
-}
-
-/** Repeatable 0..1 from a number, for colours that stay put. */
-const pick = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
-const ROOFS = [[0.25, 0.25, 0.27], [0.36, 0.3, 0.26], [0.18, 0.18, 0.2], [0.42, 0.42, 0.42]];
-const FLAT_ROOF = [0.38, 0.37, 0.36];
+const FLAT_ROOF = [0.38, 0.37, 0.36] as const;
 
 /**
  * The map's structures, one draw call per part: runways with centre-line dashes (or the
- * photo's markings), taxiways, aprons, hangars, buildings and houses with flat or pitched
- * roofs. Each stands from just below the ground to its top, where the physics puts its
- * surface; a pitched roof rises from its top (eaves) to its ridge, as in the physics.
+ * photo's markings), taxiways, aprons; and hangars, buildings and houses with the roofs they
+ * have in the physics, all of one material. Each stands from just below the ground to its top,
+ * where the physics puts its surface; a pitched roof rises from its top (eaves) to its ridge.
  * photo: the ground's material when it shows aerial photos, which then show on paving too.
- * Houses are in tiles that show within reach.
+ * Houses are in tiles that show within reach; hangars and large flat buildings show from anywhere.
  */
 function buildStructures(scene: Scene, structures: readonly Structure[], paint: Paint, reach: number, scenery: SceneryDetail, photo?: Material) {
   const tinted = houseMaterial(paint('tinted', 1, 1, 1)); // coloured per house
-  const parts: Record<string, { material: Material; shape: 'box' | 'wallBox' | 'flatRoof' | 'slopes' | 'ends' }> = {
-    paving: { material: photo ?? paint('paving', 0.3, 0.3, 0.32), shape: 'box' },
-    asphalt: { material: paint('asphalt', 0.3, 0.3, 0.32), shape: 'box' },
-    concrete: { material: paint('concrete', 0.62, 0.62, 0.6), shape: 'box' },
-    marking: { material: paint('marking', 0.95, 0.95, 0.95), shape: 'box' },
-    taxiLine: { material: paint('taxiLine', 0.92, 0.74, 0.14), shape: 'box' },
-    hangar: { material: paint('hangarWall', 0.68, 0.72, 0.76), shape: 'wallBox' },
-    hangarEnds: { material: paint('hangarEnds', 0.68, 0.72, 0.76), shape: 'ends' },
-    hangarRoof: { material: paint('hangarRoof', 0.5, 0.52, 0.55), shape: 'slopes' },
-    door: { material: paint('hangarDoor', 0.32, 0.36, 0.42), shape: 'box' },
-    roof: { material: paint('roof', 0.4, 0.38, 0.36), shape: 'flatRoof' },
+  // Boxes.
+  const parts: Record<string, Material> = {
+    paving: photo ?? paint('paving', 0.3, 0.3, 0.32),
+    asphalt: paint('asphalt', 0.3, 0.3, 0.32),
+    concrete: paint('concrete', 0.62, 0.62, 0.6),
+    marking: paint('marking', 0.95, 0.95, 0.95),
+    taxiLine: paint('taxiLine', 0.92, 0.74, 0.14),
   };
-  // Roofs win over wall/gable edges at long distances.
-  inFront(parts.roof.material);
-  inFront(parts.hangarRoof.material);
-  inFront(parts.marking.material); // 3 mm above the runway
-  inFront(parts.taxiLine.material); // 3 mm above taxiways
+  inFront(parts.marking); // 3 mm above the runway
+  inFront(parts.taxiLine); // 3 mm above taxiways
   const placed: Record<string, Matrix[]> = Object.fromEntries(Object.keys(parts).map((p) => [p, []]));
   const tiles = new Map<string, Houses>();
-  let large: Houses | undefined; // terminals, towers and offices: seen from any distance
+  let large: Houses | undefined; // hangars, terminals, towers and offices: seen from any distance
   const overlays: Mesh[] = [], hangars: Matrix[] = [], slabs: ReturnType<typeof slabTop>[] = [];
   const BELOW = 0.02; // flat paving sits flush on the ground
   const FOUNDATION = 1.5; // buildings extend below ground so sloped hills never expose gaps
-  let n = 0, area = 0, tall = 0; // the building's number, which its colours go by, the ground all its parts cover and the highest's height
+  let whole = wholeAt(structures, 0); // the building that the parts are of
   for (const [i, s] of structures.entries()) {
-    if (!s.joined) {
-      n = i;
-      area = tall = 0;
-      for (let j = i; j === i || structures[j]?.joined; j++) {
-        area += structures[j].width * structures[j].length;
-        tall = Math.max(tall, structures[j].top - (structures[j].ground ?? 0));
-      }
-    }
+    if (!s.joined) whole = wholeAt(structures, i);
     if (s.removed) continue;
     const turn = Quaternion.RotationAxis(Vector3.Up(), s.heading ?? 0);
     // A part in the structure's own axes: centre (x, y, z) from its footprint's centre.
@@ -203,12 +132,6 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
     const paving = s.kind === 'runway' || s.kind === 'taxiway' || s.kind === 'apron';
     const ground = s.ground ?? 0, h = s.top - ground + (paving ? BELOW : FOUNDATION);
     const body = (part: string) => add(part, 0, s.top - h / 2, 0, s.width, h, s.length);
-    /** A pitched roof from the top to the ridge, overhanging by eave metres; its gable ends. */
-    const pitched = (slopes: string, ends: string, eave: number) => {
-      const rise = s.ridge! - s.top, drop = eave * rise / (s.width / 2); // the slope carried on past the walls
-      add(slopes, 0, s.top - drop, 0, s.width + 2 * eave, rise + drop, s.length + 2 * eave);
-      add(ends, 0, s.top, 0, s.width, rise, s.length);
-    };
     if (s.kind === 'runway' && s.runway) {
       // Procedural runway overlays render the full pavement and markings (or grass corner
       // markers) directly; skip the duplicate coplanar slab underneath to prevent z-fighting.
@@ -231,27 +154,18 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
         add('taxiLine', 0, s.top - 0.002, 0, Math.max(0.14, s.width / 45), 0.01, s.length - 0.4);
       }
     } else if (s.kind === 'apron') body('concrete');
-    else if (s.kind === 'hangar') {
-      if (s.ridge === undefined && s.door !== undefined) {
-        // The library's, its front to the door's side, sized to this one's walls.
-        const { width, height, depth } = HANGAR, front = Quaternion.RotationAxis(Vector3.Up(), (s.heading ?? 0) + s.door * Math.PI / 2);
-        hangars.push(Matrix.Compose(new Vector3(s.length / width, (s.top - ground) / height, s.width / depth), front, new Vector3(s.x, ground, s.z)));
-        continue;
-      }
-      body('hangar');
-      if (s.ridge !== undefined) pitched('hangarRoof', 'hangarEnds', 0.3);
-      else add('roof', 0, s.top, 0, s.width, 1, s.length);
-      if (s.door !== undefined) {
-        const doorHeight = (s.top - ground) * 0.75;
-        add('door', s.door * (s.width / 2 + 0.03), ground + doorHeight / 2, 0, 0.06, doorHeight, s.length * 0.8);
-      }
+    else if (s.kind === 'hangar' && s.ridge === undefined && !s.walls && !s.cover && s.doors?.length === 1) {
+      // The library's, its front to the door's side, sized to this one's walls. One whose roof or paints are known is drawn as it is.
+      const { side } = s.doors[0], [wide, deep] = side % 2 ? [s.length, s.width] : [s.width, s.length], { width, height, depth } = HANGAR;
+      const front = Quaternion.RotationAxis(Vector3.Up(), (s.heading ?? 0) + side * Math.PI / 2);
+      hangars.push(Matrix.Compose(new Vector3(wide / width, (s.top - ground) / height, deep / depth), front, new Vector3(s.x, ground, s.z)));
     } else {
-      const flat = s.ridge === undefined, lot = wallLot(n, tall), facade = facadeOf({ kind: s.kind, tall, area, flat }, pick(lot + 0.25));
+      const flat = s.ridge === undefined;
       const house: House = {
-        x: s.x, z: s.z, heading: s.heading ?? 0, width: s.width, length: s.length, foot: s.top - h, ground, top: s.top,
-        ridge: s.ridge, eave: 0.4, facade, wall: wallColour(facade, pick(lot)), roof: flat ? FLAT_ROOF : ROOFS[Math.floor(pick(n + 0.5) * ROOFS.length)],
+        x: s.x, z: s.z, heading: s.heading ?? 0, width: s.width, length: s.length, foot: s.top - h, ground, top: s.top, ridge: s.ridge, shape: s.roof,
+        eave: s.kind === 'hangar' ? 0.3 : 0.4, doors: s.doors, ...paintOf({ kind: s.kind, ...whole, flat, walls: s.walls, cover: s.cover, doors: s.doors }, whole.n, wallLot(whole.n, whole.tall), FLAT_ROOF),
       };
-      if (s.kind !== 'house' && flat) {
+      if (s.kind === 'hangar' || (s.kind !== 'house' && flat)) {
         (large ??= new Houses(0, 0)).add(house);
         continue;
       }
@@ -261,23 +175,18 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       tile.add(house);
     }
   }
-  const BUILDING_PARTS = new Set(['hangar', 'hangarEnds', 'hangarRoof', 'door', 'roof']);
   const meshes: Mesh[] = [...overlays];
   const buildings: Mesh[] = [];
   const houses: Mesh[] = []; // the tiles among them
   const used = new Set<Material>();
-  for (const [name, part] of Object.entries(parts)) {
+  for (const [name, material] of Object.entries(parts)) {
     const matrices = placed[name];
     if (!matrices.length) continue;
-    const mesh = part.shape === 'box' ? MeshBuilder.CreateBox(name, { size: 1 }, scene)
-      : part.shape === 'wallBox' ? wallBox(name, scene)
-      : part.shape === 'flatRoof' ? flatRoof(name, scene)
-      : prism(name, scene, part.shape);
-    mesh.material = part.material;
-    used.add(part.material);
+    const mesh = MeshBuilder.CreateBox(name, { size: 1 }, scene);
+    mesh.material = material;
+    used.add(material);
     instances(mesh, matrices);
     meshes.push(mesh);
-    if (BUILDING_PARTS.has(name)) buildings.push(mesh);
   }
   if (hangars.length) {
     const model = airfieldModel('hangar'), mesh = paintedMesh(scene, 'hangars', model, modelMeshes(model, scenery), paint('hangars', 1, 1, 1));
@@ -295,7 +204,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
   buildings.push(...houses);
   if (!houses.length && !large) tinted.dispose();
   // Materials not on this map.
-  for (const material of new Set(Object.values(parts).map((p) => p.material))) {
+  for (const material of Object.values(parts)) {
     if (!used.has(material) && material !== photo) material.dispose();
   }
   return { all: meshes, buildings, houses, runways: overlays, slabs };

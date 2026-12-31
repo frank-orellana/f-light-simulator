@@ -10,6 +10,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { levelFor } from '@f-light/core/levels';
 import { cross, normalize, sub, type Vec3 } from '@f-light/core/math';
 import { bendMesh } from '@f-light/core/model/bend';
+import { welded, withoutBuried } from '@f-light/core/model/buried';
 import { withoutCovered } from '@f-light/core/model/covered';
 import { modelMeshes, type PartMesh } from '@f-light/core/model/mesh';
 import { filesOf, levelsOf, type Model } from '@f-light/core/model/model';
@@ -164,9 +165,13 @@ function joined(shapes: readonly { shape: Shape; colour: Color3 }[]): VertexData
   return Object.assign(new VertexData(), { positions, normals, indices, colors });
 }
 
+/** What is drawn of a model's parts: what nobody sees is left out. */
+const drawnOf = (parts: readonly PartMesh[], materials: Model['materials']) =>
+  withoutBuried(withoutCovered(parts, materials), parts, materials).map((part) => ({ ...welded(part), material: part.material }));
+
 /** Parts of a model as one mesh, their colours in its vertices, for a white material. */
 export const paintedMesh = (scene: Scene, name: string, { materials }: Model, parts: readonly PartMesh[], material: StandardMaterial): Mesh =>
-  newMesh(scene, name, joined(withoutCovered(parts, materials).map((shape) => ({ shape, colour: Color3.FromHexString(materials[shape.material].colour) }))), material);
+  newMesh(scene, name, joined(drawnOf(parts, materials).map((shape) => ({ shape, colour: Color3.FromHexString(materials[shape.material].colour) }))), material);
 
 /** The objects and roads drawn on a map. */
 export interface DrawnObjects {
@@ -200,7 +205,7 @@ export function createMapObjects(scene: Scene, scenery: SceneryDetail, makePaint
     const length = bent.length ? findProp(model.id)?.footprint?.length : undefined;
     const batches = new Map<string, Shape>();
     const seen = modelMeshes(model, scenery).filter((part) => part.seen !== 'never' && part.seen !== 'pilot');
-    for (const part of withoutCovered(seen, model.materials)) {
+    for (const part of drawnOf(seen, model.materials)) {
       let batch = batches.get(part.material);
       if (!batch) {
         batch = { positions: [], normals: [], indices: [] };

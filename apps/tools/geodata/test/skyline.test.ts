@@ -40,3 +40,8 @@ test('of a tile only what is tall and near; it covers only its own ground', () =
   assert.ok(tileRect(origin, away).x1 < x0);
   assert.equal(skylineTile(origin, away, { cover: all(), buildings: [building] }), undefined);
 });
+
+test('a part made by hand with nothing for far away is no part of the skyline', () => {
+  const nothing: CityBuilding = { ...building, faces: [...building.faces.slice(0, 2), face([0, 0, 0])], large: 2, own: 2 };
+  assert.equal(skylineTile(origin, tileAt(-3500), { cover: all(), buildings: [nothing] }), undefined);
+});

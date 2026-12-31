@@ -39,7 +39,7 @@ export function farOnly(b: CityBuilding): CityBuilding {
 /** What of a city's tile belongs to the skyline of a place: its tall ones, and of the ground that the city covers only theirs. */
 export function skylineTile(origin: GeoPoint, tile: TileKey, city: CityTile): CityTile | undefined {
   const { x0, z0, x1, z1 } = tileRect(origin, tile), width = x1 - x0, depth = z1 - z0;
-  const buildings = city.buildings.filter((b) => b.tall > LANDMARK && Math.hypot(x0 + b.u * width, z0 + b.v * depth) < REACH).map(farOnly).filter((b) => b.faces.length);
+  const buildings = city.buildings.filter((b) => b.tall > LANDMARK && Math.hypot(x0 + b.u * width, z0 + b.v * depth) < REACH).map(farOnly).filter((b) => b.points.length >= 9); // a part made by hand may have nothing for far away: a triangle of no size
   if (!buildings.length) return undefined;
   const under = emptyCover(), cover = emptyCover();
   for (const { u, v, points, faces } of buildings) for (const { corners } of faces) for (let i = 0; i < corners.length; i += 3) {

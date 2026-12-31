@@ -9,7 +9,7 @@ import { keptMaps } from './keptMaps';
 import { askPlace, fetchWith, NoAnswer, storedToList, usePlace } from './placeFiles';
 import { placesBase } from './placesBase';
 import { reportError } from './telemetry';
-import type { BuildingRow } from '@f-light/core/buildings';
+import { withDoors, type BuildingRow } from '@f-light/core/buildings';
 import { decodeStreets } from '@f-light/core/streetFile';
 import type { FieldMap, WaterGrid } from '@f-light/core/map';
 import {  MAPS } from '@f-light/core/maps';
@@ -318,14 +318,14 @@ export function loadPlaceMap(entry: ResolvedPlaceEntry, fallback?: FieldMap): Pr
       ]);
       const plain = fieldMapFromManifest(manifest, entry.basePath, { buildings, water, streets });
       const built = stored ? await localPhotos(plain) : plain;
-      if (!fallback || fallback.id !== built.id) return built;
+      if (!fallback || fallback.id !== built.id) return withDoors(built);
       // Preserve hand-crafted fields not yet in place.json (taxiways, aprons, anchors).
       const extraPaving = fallback.structures.filter((s) => s.kind === 'taxiway' || s.kind === 'apron');
-      return {
+      return withDoors({
         ...built,
         ...(fallback.anchors ? { anchors: fallback.anchors } : {}),
         structures: extraPaving.length ? [...built.structures, ...extraPaving] : built.structures,
-      };
+      }); // now, with all the paving there is
     })().catch((err: unknown) => {
       loadedCache.delete(key);
       throw err;

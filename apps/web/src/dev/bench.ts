@@ -114,8 +114,17 @@ const ZURICH: Record<string, Scene> = {
   zurichHigh: { eye: [2816, 1000, 168], look: [2470, 900, -4000] },
   zurichFlight: { from: [2800, 1500], to: [2550, -1500], up: 150, frames: 900 },
 };
+/** With ?map=town: the kart circuit, where most of the model library's objects stand. It needs no places server. */
+const TOWN: Record<string, Scene> = {
+  kartPits: { eye: [-112, 5, 104], look: [-112, 1.5, 82] },
+  kartTrack: { eye: [-99, 2.2, 105], look: [-95, 0.5, 112] },
+  /** All of it at once, from the air. */
+  kartCircuit: { eye: [-170, 60, 40], look: [-95, 0, 120] },
+  /** Low over it, from the pits' side to the far corner. */
+  kartFlight: { from: [-150, 60], to: [-40, 170], up: 15, frames: 700 },
+};
 const params = new URLSearchParams(location.search);
-const SCENES = { kbos: BOSTON, ksfo: SAN_FRANCISCO, 'national-mall': NATIONAL_MALL, 'grand-canyon': GRAND_CANYON, 'monument-valley': MONUMENT_VALLEY, 'hoover-dam': HOOVER_DAM, lszh: ZURICH }[params.get('map') ?? ''] ?? MARSHFIELD;
+const SCENES = { town: TOWN,  kbos: BOSTON, ksfo: SAN_FRANCISCO, 'national-mall': NATIONAL_MALL, 'grand-canyon': GRAND_CANYON, 'monument-valley': MONUMENT_VALLEY, 'hoover-dam': HOOVER_DAM, lszh: ZURICH }[params.get('map') ?? ''] ?? MARSHFIELD;
 const FRAMES = 240, VR_FRAMES = 720; // in VR 10 s, as the headset says how it went once a second
 const MAX_SECONDS = 15; // a scene on a slow device ends here
 /** A frame this long is the device asleep or away, not the game: the scene is done again. */

@@ -7,6 +7,7 @@ import { Cells } from './cells.ts';
 import { heightAt, waterDepth, type FieldMap, type Structure, type SurfaceKind, type Tree } from './map.ts';
 import { magnitude, setVec, vec3, type Vec3 } from './math.ts';
 import { boxStructure, objectBoxes, type MapObjects } from './props.ts';
+import { over, roofOver } from './roofs.ts';
 import { lineThrough, range, SEAM, shapeWayOut, way, type SolidShape } from './solidShape.ts';
 import { treeGrid } from './trees.ts';
 import { terrainReach } from './terrain.ts';
@@ -110,7 +111,7 @@ function turnedBox(s: Structure): Turned {
   if (!t) {
     const { heading = 0, pitch = 0, roll = 0, bottom = -1 } = s;
     const half = (s.top - bottom) / 2;
-    const { ridge: _ridge, ...rest } = s;
+    const { ridge: _ridge, roof: _roof, ...rest } = s;
     t = {
       c: [s.x, (s.top + bottom) / 2, s.z],
       ex: turnVec([1, 0, 0], heading, pitch, roll),
@@ -170,9 +171,9 @@ export function topAt(s: Structure, x: number, z: number, below = Infinity): num
   lx = dx * cos - dz * sin;
   lz = dx * sin + dz * cos;
   if (Math.abs(lx) >= s.width / 2 || Math.abs(lz) >= s.length / 2) return NaN;
-  // A pitched roof: highest along the middle (the ridge runs along the length), down to the
-  // top (the eaves) at the sides.
-  return s.ridge === undefined ? s.top : s.ridge - (s.ridge - s.top) * Math.abs(lx) / (s.width / 2);
+  if (s.ridge === undefined) return s.top;
+  roofOver(s.roof, s.width, s.ridge - s.top, lx);
+  return s.top + over.up;
 }
 
 /** The height of the structure's underside above x, z; NaN outside. */
@@ -247,8 +248,8 @@ export function insideStructure(s: Structure, p: Vec3, out: Touch, from?: Vec3, 
   const hx = s.width / 2, hz = s.length / 2;
   const cos = Math.cos(heading), sin = Math.sin(heading);
   out.surface = s.surface;
-  // How deep under the roof, along its normal: the slope k tilts it away from the ridge.
-  const k = s.ridge === undefined ? 0 : (s.ridge - s.top) / (s.width / 2);
+  // How deep under the roof, along its normal: the slope k (topAt's) tilts it away from the ridge.
+  const k = s.ridge === undefined ? 0 : over.slope;
   const tilt = Math.sqrt(1 + k * k);
   const top = (roof - y) / tilt;
   const under = y - bottom;
@@ -267,7 +268,7 @@ export function insideStructure(s: Structure, p: Vec3, out: Touch, from?: Vec3, 
   out.depth = faceDepth(face, top, under, hx, hz);
   // Local x in world axes is (cos, 0, -sin), local z (sin, 0, cos).
   if (face === TOP) {
-    const across = (Math.sign(lx) || 1) * k / tilt;
+    const across = -k / tilt;
     if (k === 0) setVec(out.normal, 0, 1, 0);
     else setVec(out.normal, across * cos, 1 / tilt, -across * sin);
   } else if (face === BOTTOM) setVec(out.normal, 0, -1, 0);

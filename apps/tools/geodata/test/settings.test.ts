@@ -28,6 +28,11 @@ test('saveSettings: null resets a field to Default; bad values are refused', () 
   assert.match(checkSettings({ spots: { rcAirplane: { same: 'rcHelicopter' } } }).join(), /circle/, 'rcHelicopter is on Default: the same as rcAirplane');
 });
 
+test('airportScan: a scan project of its name only', () => {
+  assert.deepEqual(checkSettings({ airportScan: 'MA_CentralEastern_1_2021' }), []);
+  assert.ok(checkSettings({ airportScan: '../elsewhere' }).length);
+});
+
 test('findSettings: by slug or airport code, with or without the K', () => {
   assert.equal(findSettings('kpym')?.slug, 'kpym');
   assert.equal(findSettings('KPYM')?.slug, 'kpym');

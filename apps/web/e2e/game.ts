@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright';
 import { createServer } from 'vite';
+import { isSelfContained } from '@f-light/core/maps';
 import { SEASONS } from '@f-light/core/settings';
 
 export const root = fileURLToPath(new URL('..', import.meta.url));
@@ -85,7 +86,7 @@ export async function openGame(browser: Browser, url: string, { size = { width: 
   await page.goto(`${url}?${query}`);
   await Promise.race([page.waitForFunction('globalThis.__bench'), broken]);
   // The game opens its usual map in place of one it can't find, with the asked map's scenes: wrong, and no error.
-  if (world && options.map) {
+  if (world && options.map && !isSelfContained(options.map)) {
     const maps = await page.evaluate<string[]>("Promise.all(['index', 'drafts'].map((list) => fetch(`places-dev/${list}.json`).then((res) => (res.ok ? res.json() : { places: [] })))).then((lists) => lists.flatMap(({ places }) => places.map((place) => place.slug)))");
     if (!maps.includes(options.map)) throw new Error(`The places server has no map ${options.map}; it has ${maps.join(', ') || 'none, or does not answer'}`);
   }

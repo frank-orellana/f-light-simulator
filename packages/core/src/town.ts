@@ -17,7 +17,7 @@ const AIRFIELD: Structure[] = [
   ...[-330, -180, 180, 330].map((z): Structure =>
     ({ kind: 'taxiway', x: 88, z, width: 12, length: 18, heading: Math.PI / 2, top: 0.05, surface: 'asphalt' })),
   ...[-65, -40, -15].map((z): Structure =>
-    ({ kind: 'hangar', x: 134, z, width: 26, length: 22, top: 8, surface: 'concrete', door: -1 })),
+    ({ kind: 'hangar', x: 134, z, width: 26, length: 22, top: 8, surface: 'concrete', doors: [{ side: 3, along: 0, width: 17, height: 6 }] })),
 
   // Cross-field connector between the RC strip (x 5) and main runway (x 61).
   { kind: 'taxiway', x: 33, z: 12, width: 6, length: 56, heading: Math.PI / 2, top: 0.03, surface: 'asphalt' },
@@ -30,7 +30,7 @@ const AIRFIELD: Structure[] = [
   { kind: 'apron', x: -27, z: -20, width: 14, length: 34, top: 0.03, surface: 'concrete' },
   { kind: 'apron', x: -22.5, z: 45, width: 5, length: 38, top: 0.03, surface: 'concrete' },
   ...[35, 55].map((z): Structure =>
-    ({ kind: 'hangar', x: -30, z, width: 10, length: 14, top: 4.5, surface: 'concrete', door: 1 })),
+    ({ kind: 'hangar', x: -30, z, width: 10, length: 14, top: 4.5, surface: 'concrete', doors: [{ side: 1, along: 0, width: 11, height: 3.4 }] })),
   { kind: 'building', x: -42, z: -20, width: 16, length: 34, top: 6, surface: 'concrete' },
 ];
 

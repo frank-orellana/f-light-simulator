@@ -7,6 +7,7 @@
 // &presets=low,high and &runs=window do fewer (the start page says which).
 import { reportAsyncError } from '../platform/errors';
 import NoSleep from 'nosleep.js';
+import { isSelfContained } from '@f-light/core/maps';
 import { GRAPHICS_PRESETS } from '@f-light/core/settings';
 import { setLanguage, t } from '../i18n';
 import type { BenchMessage, BenchReport } from './bench';
@@ -105,6 +106,7 @@ export async function deviceName() {
 
 /** Why this map can't be measured: without its scenery, or on the usual map in its place, it is fast, and wrong. */
 async function missing(map: string): Promise<string | undefined> {
+  if (isSelfContained(map)) return undefined;
   const lists = await Promise.all(['index', 'drafts'].map(async (list) => {
     const res = await fetch(`places-dev/${list}.json`, { cache: 'no-store' });
     return res.ok ? (await res.json() as { places: { slug: string }[] }).places : undefined;
