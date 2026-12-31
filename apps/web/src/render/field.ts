@@ -38,7 +38,7 @@ import type { Curve } from './treeFocus';
 import { paintOf, wholeAt } from './buildingPaint';
 import { wallLot } from './facades';
 import { Houses, houseMaterial, type House } from './houses';
-import { freezeStill, instances, levelDistance, TILE, type CloseUp } from './tiles';
+import { freezeStill, instances, levelDistance, TILE } from './tiles';
 import { disposeTrees, loadTreeFile, loadTrees, plantTrees, type Planted } from './vegetation';
 import type { TreeBox } from './worldTrees';
 import { createMapObjects, paintedMesh } from './mapObjects';
@@ -88,8 +88,6 @@ const SCENERY: Record<SceneryDetail, { trees: number; dense: number; reach: numb
 };
 /** The tree tiles are shown or hidden again once the camera or the aircraft has moved this far, m. */
 const MOVED = 10;
-/** ms a frame making near trees before they show; those that show already are made at once. */
-const CLOSE_UP_MS = 1.5;
 
 const FLAT_ROOF = [0.38, 0.37, 0.36] as const;
 
@@ -245,7 +243,7 @@ export function loadTerrain(map: FieldMap): Promise<FieldMap> {
 export interface Field {
   /** What casts shadows: the buildings and trees shown, and how far they are drawn. */
   casters(): Casters;
-  /** The trees' meshes (a part and tile each); grows as trees load, and changes as the near ones come and go. */
+  /** The trees' meshes (a part and tile each); grows as trees load. */
   readonly trees: readonly Mesh[];
   /** Another number whenever the casters change, no two fields' the same. */
   readonly version: number;
@@ -423,7 +421,7 @@ export function buildField(
   const isTree = new Set<AbstractMesh>(), isHouse = new Set<AbstractMesh>(builtStructures.houses);
   meshes.push(...builtStructures.all);
   const forests: { show(season: Season): void }[] = [];
-  let close: CloseUp | undefined, nearest: Planted['nearest'], toCast: Planted['casters'] | undefined, castersAsked = false;
+  let nearest: Planted['nearest'], toCast: Planted['casters'] | undefined, castersAsked = false;
   /** The first time the scenery's shadows are drawn (sun.ts); they show a moment after the trees. */
   function askCasters() {
     if (castersAsked || !toCast) return;
@@ -436,39 +434,6 @@ export function buildField(
       stale = true;
       version = ++versions;
     }).catch((e: unknown) => { if (!scene.isDisposed) reportMissing('tree shadows', e); });
-  }
-  function closeUpMade(made: readonly Mesh[]) {
-    for (const mesh of made) {
-      freezeStill(mesh);
-      trees.push(mesh);
-      isTree.add(mesh);
-      treeBatches.add(mesh, shapeOf(mesh));
-      reaches.set(mesh, close!.reach);
-    }
-  }
-  /** Makes and drops near trees; whether any came or went. */
-  function updateCloseUp(moved: boolean, eye: Vector3, aircraft: Vector3) {
-    if (!close) return false;
-    const before = trees.length;
-    let changed = false;
-    if (moved) {
-      const { made, gone } = close.move([eye, aircraft]);
-      changed = made.length + gone.length > 0;
-      if (gone.length) {
-        const out = new Set<Mesh>(gone);
-        for (const mesh of gone) { isTree.delete(mesh); reaches.delete(mesh); boxes.delete(mesh); }
-        trees.splice(0, before, ...trees.filter((m) => !out.has(m)));
-      }
-      closeUpMade(made);
-    }
-    const until = performance.now() + CLOSE_UP_MS;
-    do {
-      const made = close.makeNext();
-      if (!made.length) break;
-      closeUpMade(made);
-      changed = true;
-    } while (performance.now() < until);
-    return changed;
   }
   const finished = new Set<unknown>();
   /** Ground and scenery that stands still, ready to be drawn; its materials once each. */
@@ -537,7 +502,6 @@ export function buildField(
     trees.push(...planted.meshes);
     for (const mesh of planted.meshes) { isTree.add(mesh); treeBatches.add(mesh, shapeOf(mesh)); }
     for (const mesh of planted.near) nearOnes.add(mesh);
-    close = planted.closeUp;
     nearest = planted.nearest;
     nearest?.showAll(treesShown);
     for (const [mesh, far] of planted.reach) reaches.set(mesh, far);
@@ -561,11 +525,9 @@ export function buildField(
       const moved = Vector3.DistanceSquared(eye, lastEye) >= MOVED ** 2 || Vector3.DistanceSquared(aircraft, lastAircraft) >= MOVED ** 2;
       if (moved) streets?.look(eye, MOVED);
       streets?.build();
-      if (!updateCloseUp(moved, eye, aircraft) && !moved) return;
-      if (moved) {
-        lastEye.copyFrom(eye);
-        lastAircraft.copyFrom(aircraft);
-      }
+      if (!moved) return;
+      lastEye.copyFrom(eye);
+      lastAircraft.copyFrom(aircraft);
       if (boxes.size !== reaches.size) {
         for (const [mesh, far] of reaches) {
           if (boxes.has(mesh)) continue;
@@ -621,11 +583,10 @@ export function buildField(
       removedMesh.remove();
       scene.setDefaultCandidateProviders();
       const materials = new Set([...meshes.map((m) => m.material), ...authored.materials]);
-      for (const m of [...close?.materials ?? [], ...nearest?.materials ?? []]) materials.add(m);
+      for (const m of nearest?.materials ?? []) materials.add(m);
       ground.dispose();
       treeBatches.dispose();
       for (const mesh of [...meshes, ...authored.meshes]) mesh.dispose();
-      close?.dispose();
       nearest?.dispose();
       streets?.dispose();
       toCast?.dispose();

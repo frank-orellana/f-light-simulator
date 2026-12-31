@@ -7,8 +7,6 @@ import type { Focus } from '../render/treeFocus';
 const asked = (name: string) => (import.meta.env.DEV || import.meta.env.MODE === 'bench' ? new URLSearchParams(location.search).get(name) : null);
 
 export const GAME_TREES = 'game';
-/** The trees the game had before its set, drawn as they were (vegetation.ts, LEVELS): only to compare, from ../data/trees/old-trees. */
-export const OLD_TREES = 'old-trees';
 export function treeSet(): string {
   const set = asked('tree_set');
   return set && /^[\w-]+$/.test(set) ? set : GAME_TREES;

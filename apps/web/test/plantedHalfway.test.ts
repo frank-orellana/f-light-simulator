@@ -14,7 +14,7 @@ import { forestOf } from '@f-light/core/trees';
 
 const stub = (code: string) => ({ url: `data:text/javascript,${encodeURIComponent(code)}`, shortCircuit: true });
 registerHooks({ resolve: (id, context, next) => {
-  if (id === '../dev/treeSet') return stub(`export const GAME_TREES = 'game', OLD_TREES = 'old-trees', treeSet = () => 'game', treeFolder = () => 'trees';
+  if (id === '../dev/treeSet') return stub(`export const treeFolder = () => 'trees';
     export const treeDissolve = () => undefined, treeMargin = () => undefined, treeReach = () => undefined, treeSharp = () => globalThis.asked, treesNear = () => undefined, focusAsked = () => ({});`);
   if (id.startsWith('../platform/')) return stub('export const placeFetch = undefined, reportMissing = undefined, keptMaps = { store: () => new Map() };');
   return next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/\w+$/.test(id) ? `${id}.ts` : id, context);
@@ -24,9 +24,9 @@ const { plantTrees } = await import('../src/render/vegetation.ts');
 const scene = new Scene(new NullEngine()), asked = globalThis as { asked?: number };
 const info = JSON.parse(readFileSync(new URL('../public/trees/trees.json', import.meta.url), 'utf8')) as Parameters<typeof plantTrees>[6]['info'];
 const picture = () => new Texture(null, scene), box = () => CreateBoxVertexData({ size: 1 });
-/** As loadTrees gives them for the game's set: the nearest trees as models, no trunks and clusters. */
+/** As loadTrees gives them for the game's set: the nearest trees as models. */
 const models = () => ({
-  info, forest: forestOf(info.kinds, info.heights, info.species), trunks: [], clusters: [], corners: [],
+  info, forest: forestOf(info.kinds, info.heights, info.species),
   models: info.kinds.map(() => [{ data: box(), texture: picture(), leaves: false }, { data: box(), texture: picture(), leaves: true }]),
   billboards: picture(), impostor: picture(), impostorNormal: picture(),
 });

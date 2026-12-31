@@ -11,7 +11,7 @@ import { Scene } from '@babylonjs/core/scene.js';
 
 // The game's own imports leave Babylon's .js out, which Vite adds and Node does not.
 registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/\w+$/.test(id) ? `${id}.ts` : id, context) });
-const { closeUp, Copies, tiled } = await import('../src/render/tiles.ts');
+const { Copies, tiled } = await import('../src/render/tiles.ts');
 
 const SIDE = 250, LOOKS = 3;
 const scene = new Scene(new NullEngine());
@@ -56,23 +56,4 @@ test('two sizes of tiles share the copies, and each shows its own in every look'
       assert.deepEqual(meshes.map((m) => [m.name, drawn(m)]), expected(name, look, side, trees));
     }
   }
-});
-
-test('close-up tiles made after the season changed, or left and come back to, hold the same copies', () => {
-  const tiles = closeUp([[model('a')], [model('b'), model('leaves')], [model('c')]], 5000, SIDE, copies, 'tint');
-  trees.forEach((t, i) => { tiles.add(t.x, t.z, t.kind, i); });
-  const check = (made: Mesh[], look: number) => {
-    const want = new Map([['a', 0], ['b', 1], ['leaves', 1], ['c', 2]].flatMap(([name, kind]) => expected(name as string, look, SIDE, trees.filter((t) => t.kind === kind))));
-    assert.equal(made.length, want.size);
-    for (const mesh of made) assert.deepEqual(drawn(mesh), want.get(mesh.name));
-  };
-  tiles.show(2);
-  const { made } = tiles.move([{ x: 0, z: 0 }]);
-  check(made, 2);
-  tiles.show(1);
-  check(made, 1);
-  assert.equal(tiles.move([{ x: 90000, z: 0 }]).gone.length, made.length);
-  tiles.show(0);
-  check(tiles.move([{ x: 0, z: 0 }]).made, 0);
-  tiles.dispose();
 });
