@@ -327,6 +327,15 @@ The PC ran out of memory about 20 times from 2026-12-19 to 26, with several heav
   pushed. A copy that nobody holds but that has work in it is refused too, as the lock may just have run out: ask whose it is, and
   use `--force` only if it is yours. The lock is an agreement, not a barrier: nothing stops an edit in a copy you don't hold. A copy whose `pnpm` does not
   know the command is behind: run it from another copy, or pull. Ports, devices and heavy runs are shared by all copies.
+- **The copy on the Pavilion**, for heavy work away from this PC (Frank, 2026-12-31): `pavilion` in `pnpm copies` is
+  `C:\dev\flight-simulator\cadet-env-offload` on that laptop (8 cores, 31 GB; Node, pnpm and Playwright's Chromium are there).
+  - Take and give it back **from this PC**, with the same lock file as the others: `pnpm copies lock pavilion --by "..." --why "..." --for 30m`,
+    `pnpm copies unlock pavilion --by "..."` as soon as the job ends.
+  - Run in it: `ssh pavilion-lan "cd C:\dev\flight-simulator\cadet-env-offload; git pull --rebase; pnpm tree-set"`. Its shell is PowerShell 5.1:
+    `;` between commands, no `&&`. Away from home the host is `pavilion`. Files: `\\192.168.1.249\dev\flight-simulator\cadet-env-offload`.
+  - **Gemini goes first**, for trees and models (`pnpm tree-set`, `pnpm models`, `pnpm check --full`, `pnpm shot`). The orchestrator's workers
+    take it when it is free, for short jobs.
+  - Leave it clean, on `main`, when you unlock it. No `pnpm bench --on pavilion` while someone holds it: look with `pnpm copies` first.
 - **A script of your own that opens the game** starts its browser with `launch()` from `apps/web/e2e/game.ts`, never with
   Playwright's own `chromium.launch()`: without its options Chromium draws the game with the processor (9 of 16 cores). One page at a
   time, none during a `pnpm check --full`; close it, and delete the script when done.

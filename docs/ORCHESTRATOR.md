@@ -21,6 +21,8 @@ comes back, and the worker ends with its topic.
     Frank runs sessions of his own in free copies: look with `pnpm copies`, hold a worker's copy before you start it
     (`pnpm copies lock 1 --by "Orchestrator" --why "the task"`), and give it back once its work is pushed and no next task is ready. Two in one copy overwrite each other. `cadet-env-gemini` is Frank's and
     Gemini's. A new copy: [TOOLS.md](TOOLS.md), "Several agents on one computer".
+  - Heavy work may go to the Pavilion's copy when it is free (`pnpm copies lock pavilion ... --for 30m`, unlock at once): Gemini has
+    priority there, for trees and models. How: [TOOLS.md](TOOLS.md), "The copy on the Pavilion".
   - Beside them one or two Haikus for clerical work: sorting reports, looking things up, texts, docs, trying things on phones. They need
     no copy to read or to drive a device, and may edit docs in copy 0. One agent to a device (`pnpm devices lock`).
   - Full checks run on GitHub (`pnpm check:github`), as many at once as you like; here one benchmark or `pnpm check --full` at a time, whoever runs it. No more code than the orchestrator can read before it is pushed.
@@ -50,7 +52,7 @@ comes back, and the worker ends with its topic.
 Read the diff, not only the answer. Look at the pictures of anything drawn. What changes loading or drawing is measured on the
 devices **before** the push, against the build before it: the Quest, and the S21 Ultra at 120 fps (`pnpm devices fast`,
 [PERFORMANCE.md](PERFORMANCE.md)), and the laptop that stands idle: `pnpm bench --on satellite --against origin/main`,
-which needs nobody there and no lock (Frank, 2026-12-28). The Pavilion is a workstation with a session of its own since 2026-12-30: ask before measuring there. Name them in the worker's task. Then update `~/.f-light/orchestrator.md`, and
+which needs nobody there and no lock (Frank, 2026-12-28). The Pavilion also works for others: measure there (`--on pavilion`) only while nobody holds its copy (`pnpm copies`). Name them in the worker's task. Then update `~/.f-light/orchestrator.md`, and
 [todo/FRANK.md](todo/FRANK.md) when Frank should try it.
 
 Each new Chrome Beta, and before each release: [TOOLS.md](TOOLS.md#check-the-next-chrome-beta), "Check the next Chrome (Beta)".
