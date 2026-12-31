@@ -1,0 +1,55 @@
+{
+ "name": "Tobin Bridge, Chelsea",
+ "scan": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/MA_CentralEastern_1_2021/",
+ "credit": "USGS 3D Elevation Program, 2021 (public domain)",
+ "origin": {
+  "lat": 42.38658,
+  "lon": -71.04612
+ },
+ "area": {
+  "west": -12,
+  "south": -4,
+  "east": 1000,
+  "north": 1480
+ },
+ "depth": 10,
+ "rest": {
+  "name": "Bridge",
+  "facade": "plain",
+  "wall": [92, 140, 126],
+  "roof": [146, 144, 140]
+ },
+ "zones": [],
+ "bridges": {
+  "skip": [
+   {
+    "name": "McArdle Bridge, which the city's own model has",
+    "outline": [[500, -10], [640, -10], [640, 110], [500, 110]]
+   },
+   {
+    "name": "The road's next bridge, which goes on past the area",
+    "outline": [[600, 1390], [680, 1390], [680, 1490], [600, 1490]]
+   }
+  ],
+  "lower": [
+   {
+    "name": "Northbound, from the city line to the ground",
+    "width": 12,
+    "line": [
+     [3.5, -2.9, 35.7],
+     [23.1, 19.8, 35.6],
+     [43.1, 42.2, 34.5],
+     [62.5, 65.0, 33],
+     [81.8, 88.0, 31.3],
+     [101.0, 111.0, 29.2],
+     [120.1, 134.2, 27.4],
+     [139.0, 157.5, 25],
+     [158.4, 180.4, 23.3],
+     [177.9, 203.2, 22.2],
+     [199.1, 224.6, 20.5],
+     [215.9, 243.1, 18.5]
+    ]
+   }
+  ]
+ }
+}
