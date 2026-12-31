@@ -64,6 +64,11 @@ ground/) and city/, hold no OpenStreetMap data. These are not under this licence
             coloured from its photo). San Francisco and its airport: measured from the laser scans of the USGS
             3D Elevation Program, 2023 (public domain), the houses of a row told apart by the city's outlines
             (DataSF), PDDL 1.0; colours from USDA NAIP.
+            Some landmarks of Washington and Boston are models of Tiltshift
+            (https://github.com/tiltshift-maps/tiltshift), under the MIT License below (coloured for our light,
+            what nobody sees left out). Those of Washington are adapted from Open Data DC, Office of the Chief
+            Technology Officer and Office of Planning, CC BY 4.0, supplied without warranty; those of
+            Boston from the city's 3D model, PDDL 1.0, and scans of the USGS 3D Elevation Program.
 
 The land cover under trees/: © ESA WorldCover project 2021 (contains modified Copernicus Sentinel data
 2021), CC BY 4.0. https://creativecommons.org/licenses/by/4.0/
@@ -72,4 +77,28 @@ et al., https://doi.org/10.5281/zenodo.3939050), CC BY 4.0.
 Cities' own trees under trees/: Washington, District Department of Transportation, Urban Forestry Division
 (DC GIS), CC BY 4.0 (thinned, some moved off streets and walls); Boston, Parks and Recreation Department
 (https://data.boston.gov), and San Francisco, Public Works (DataSF), PDDL 1.0.
+
+The landmarks of Tiltshift in city/:
+
+MIT License
+
+Copyright (c) 2026 Tiltshift contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 `;
