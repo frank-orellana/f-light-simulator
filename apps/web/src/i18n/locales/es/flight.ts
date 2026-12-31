@@ -254,6 +254,7 @@ export const flight: typeof enFlight = {
       treasureIsland: 'Treasure Island',
       overRim: 'En el aire, sobre el borde sur', hopiPoint: 'Hopi Point', boatBeach: 'Boat Beach, junto al río Colorado', plateauPoint: 'Plateau Point',
       overValley: 'En el aire, sobre Monument Valley', visitorCentre: 'Centro de visitantes, frente a los Mittens', johnFordPoint: "John Ford's Point",
+      overLakeMead: 'En el aire, sobre el lago Mead', lakeMead: 'En el lago Mead', damCarPark: 'Aparcamiento sobre la presa, lado de Arizona', powerhouseRoof: 'Techo de la central, al pie de la presa',
       overPotomac: 'En el aire, sobre el Potomac',
       potomac: 'En el Potomac',
       monumentLawn: 'Césped del Monumento a Washington',
