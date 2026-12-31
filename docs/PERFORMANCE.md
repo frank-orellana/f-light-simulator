@@ -910,7 +910,7 @@ leaves cut out at half their alpha. Depth precision hardly matters.
 
 **What is done** (`render/softEdges.ts`): both go into the picture's antialiasing (alpha to coverage). About 25-40 %
 fewer pixels jump between frames (measured with every tree soft). The player's choice, "Steady distant trees" (`steadyTrees`): in VR only unless
-changed; `?bench=manual&steady=always` (or `off`, `vr`) measures it, and `&antialias=msaa`, `fxaa` or `off` antialiasing alone. On the Quest in VR 0-8 fps on High ("VR: both eyes in one pass"); kPad Medium 1-2 fps,
+changed; `?bench=manual&steady=always` (or `off`, `vr`) measures it, and `&antialias=msaa`, `fxaa` or `off` antialiasing alone. On the Quest in VR some 1 ms of the GPU's time at most, now that near trees go without ("VR: both eyes in one pass"); kPad Medium 1-2 fps,
 S21 High woods about 2.
 
 **In a headset only trees beyond 400 m have them** (Frank, 2026-12-31; `SOFT_FROM`): the near ones cost the most and gain the least ("VR: both eyes
@@ -1343,7 +1343,16 @@ the browser offers `OCULUS_multiview`; elsewhere each eye is drawn as before.
   (`drawRuns` in `render/pool.ts`; a flat page had them). And a clear in the middle of the picture costs the GPU, even with nothing to be seen
   missing: woods 45 -> 59 fps (19.8 -> 14.9 ms), inside them 49 -> 64, flight 67 -> 70. Call `engine._lazyClearBeforeDraw()` first, as there.
 - **Antialiasing costs 1-3 ms**; the soft edges of the leaves 1-2 ms, nearly all of it on the near trees' models: since 2026-12-31 only trees beyond
-  400 m have them ("Distant trees that flicker"), the table's fourth row.
+  400 m have them ("Distant trees that flicker"), the table's fourth row. Before (f1411ae2, soft on all) and after on the Quest 3, `--map marshfield`,
+  two runs each in the order before, after, after, before. By now the game is near the headset's 72 fps, so it is the GPU that gains, not the frame rate:
+
+  | | High, before | High, after | Medium, before | Medium, after |
+  |---|---|---|---|---|
+  | Woods from the air | 68, 67 fps; 11.4, 11.2 ms at 640 MHz | 69, 68 fps; 10.2, 10.7 ms at 599 | 72, 71 fps; 10.1, 9.6 ms | 72, 71 fps; 9.1, 9.1 ms |
+  | Inside the woods | 69, 69 fps; 12.0, 12.2 ms at 640 MHz | 69, 70 fps; 11.4, 11.4 ms at 640 | 71, 72 fps; 9.7, 9.8 ms | 73, 73 fps; 9.1, 9.2 ms |
+  | Flight | 70, 70 fps; 9.6, 9.5 ms | 70, 71 fps; 9.3, 9.6 ms | 72, 72 fps; 7.1, 7.5 ms | 72, 72 fps; 6.7, 6.8 ms |
+
+  In the stills only the outlines of trees nearer than that are a little harder; no line shows where soft begins. In motion nobody has looked yet.
 - **Two passes only look faster**: the headset's own buffer (`XRWebGLLayer`) says `antialias: true`, but its edges are stairs
   and its `SAMPLES` is 0. Compare edges in the pictures before comparing times.
 - **Foveation does nothing in one pass**: the GPU's counters are the same at 0 and 1. Chromium keeps the value of a projection
@@ -1352,6 +1361,17 @@ the browser offers `OCULUS_multiview`; elsewhere each eye is drawn as before.
 - Tried without gain: telling the GPU to drop depth and colour (`invalidateFramebuffer`) before or after the picture.
 - The GPU's counters, with nothing to install or restart: `adb shell ovrgpuprofiler -m` lists them, `-r"33,14"` prints fragments
   and texture bytes a second.
+
+**The other maps in VR on High** (Quest 3, main at 3a760eab, before the change to soft edges above, one run, 2026-12-31): 65 to 73 fps everywhere,
+the GPU at 8.2 to 11.9 ms. Slowest are the views that move or have the most script and draws.
+
+| Map | fps, scene by scene | Slowest |
+|---|---|---|
+| `hoover-dam` | from the air 73, face 72, car park 73, flight 68 | flight: 9.1 ms, 8 late frames a second |
+| `kbos` | harbour 73, downtown 72, street 72, Back Bay 71, avenue 67, terminals 69, Tobin 69, Zakim 67, Longfellow 67, flight 68 | avenue, Zakim, Longfellow: 8.3-8.4 ms of script |
+| `national-mall` | from the air 71, Lincoln 72, Monument 68, Capitol 71, pool 72, Georgetown 72, Arlington 73, Key Bridge 72, flight 65 | flight: 10.1 ms, 12 late frames a second. Georgetown is the GPU's heaviest: 11.9 ms, 92 % busy |
+
+The geodata server was away for a moment at the Mall's Monument or Capitol, so measure those two again before comparing with them.
 
 ### Tried and left out
 
