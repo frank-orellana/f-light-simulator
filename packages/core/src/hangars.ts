@@ -32,7 +32,8 @@ const WITH: Record<RoofPaint, readonly WallPaint[]> = {
   blue: ['white', 'grey', 'blue'], red: ['white', 'cream', 'grey', 'red'], rust: ['cream', 'grey', 'white', 'red'],
   charcoal: ['white', 'grey', 'cream', 'red', 'blue'], brown: ['cream', 'tan', 'white', 'red'],
 };
-const METAL: readonly RoofPaint[] = ['white', 'silver', 'silver', 'grey', 'green', 'blue', 'tan', 'red'];
+/** A roof nobody has seen: bare metal and white mostly, one in four or so painted. */
+const METAL: readonly RoofPaint[] = ['white', 'white', 'silver', 'silver', 'silver', 'silver', 'grey', 'grey', 'grey', 'tan', 'green', 'blue', 'red'];
 
 /** A building's paints by lot (0..1): those of its walls go with its roof, where that is known. */
 export function paintsFor(lot: number, cover: RoofPaint = METAL[Math.floor(lot * METAL.length)]): { walls: WallPaint; cover: RoofPaint } {
