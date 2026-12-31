@@ -1057,7 +1057,6 @@ export const lostContext = Object.assign(async (page: Page, note: Note) => {
   await drawn('paused, then resumed');
   await goesOn('paused');
   const after = await wholeGraphics(page);
-  console.log(`TRIAL ${JSON.stringify({ before, after, set: await page.evaluate(() => (JSON.parse(localStorage.getItem('f-light.profile')!) as { graphics: object }).graphics) })}`);
   if (after.buffers > before.buffers * 1.1 || after.textures > before.textures * 1.1) note(`lost context: what was drawn is kept: ${JSON.stringify({ before, after })}`);
   if (after.buffers < before.buffers * 0.8 || after.textures < before.textures * 0.8) note(`lost context: not all is drawn again: ${JSON.stringify({ before, after })}`);
 }, { before: async (page: Page) => { for (const script of [countGraphics, hearSound, keepPreset]) await page.addInitScript(script); } });

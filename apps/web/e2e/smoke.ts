@@ -1,6 +1,6 @@
 // Smoke test: serves the production build, opens it in a headless browser, starts a free
-// flight from the menus and lets it fly for a few seconds. Fails on any page error or
-// console error, or if the 3D view can't be drawn.
+// flight from the menus and takes off. Fails on any page error or console error, if the 3D
+// view is blank, or if the aircraft doesn't move.
 //   pnpm --filter @f-light/web smoke     (builds first; needs a Playwright Chromium:
 //                                         pnpm --filter @f-light/web exec playwright install chromium)
 //   pnpm preview:smoke [port]           (against a running pnpm preview and its local API)
@@ -13,7 +13,7 @@
 import { fileURLToPath } from 'node:url';
 import { chromium, firefox, webkit, type Browser } from 'playwright';
 import { preview } from 'vite';
-import { flyFromWelcome } from './freeFlight.ts';
+import { checkFlight, checkPicture, flyFromWelcome } from './freeFlight.ts';
 import { drawWith } from './game.ts';
 
 const TIMEOUT_MS = 60_000; // per step: loading the map and models can be slow without a GPU
@@ -66,6 +66,8 @@ try {
   });
   await page.goto(url);
   await flyFromWelcome(page);
+  await checkPicture(page);
+  await checkFlight(page);
   if (previewPort && !localApi) errors.push('no successful game request to the local API');
 } catch (err) {
   errors.push(`step failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -78,4 +80,4 @@ if (errors.length) {
   console.error(`Smoke test failed in ${engine}:\n${errors.map((e) => `  - ${e}`).join('\n')}`);
   process.exit(1);
 }
-console.log(`Smoke test passed in ${engine}: free flight started with no errors.`);
+console.log(`Smoke test passed in ${engine}: the picture is drawn and the aircraft flies, with no errors.`);

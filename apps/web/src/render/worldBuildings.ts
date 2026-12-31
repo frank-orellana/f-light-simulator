@@ -8,6 +8,9 @@
 //
 // Where a city's own model is open (core cityModels.ts, tiles/city), its buildings (cityModels.ts)
 // stand in place of the map's, a place's own buildings included: field.ts leaves those to this layer.
+// Its tall ones may come with the place (FieldMap.skyline): they stand there until the tile has streamed in, or for good
+// without a connection.
+import { tilesKept } from '@f-light/core/device';
 import { CitySolids, standsAt } from '@f-light/core/citySolids';
 import { cityOf, CITY_MODELS_VERSION, decodingCityTile, isCityTile, type CityTile } from '@f-light/core/cityModels';
 import { cityMeshes, type CityMeshes } from './cityModels';
@@ -21,6 +24,7 @@ import { isBuildingKind } from '@f-light/core/buildings';
 import { heightAt, type FieldMap, type Structure } from '@f-light/core/map';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { terrainReach } from '@f-light/core/terrain';
+import { tileIn } from '@f-light/core/tilePacks';
 import { inMouth } from '@f-light/core/tunnels';
 import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
 import {
@@ -29,14 +33,16 @@ import {
 import { seenRun } from './awayWalls';
 import { createBatch } from './batch';
 import { createPool } from './pool';
+import { memoryRoom } from '../platform/device';
 import { Footing, type BuildQueue } from './buildQueue';
 import { receiveShade } from './sceneryShade';
-import { fetchTileFile, groundUnder, onPaving, pavingOf, type Clearance } from './worldFiles';
+import { fetchSkyline, fetchTileFile, groundUnder, onPaving, pavingOf, type Clearance } from './worldFiles';
 
 /** Seconds between checking wanted building tiles around the camera. */
 const EVERY = 0.5;
-/** Maximum cached z14 building tiles before least-recently-used tiles are evicted. */
+/** Maximum cached z14 building tiles, fewer with little memory (core tilesKept), before least-recently-used tiles are evicted. */
 const KEEP = 40;
+const ROOM = memoryRoom();
 /** No buildings this near paving: past a runway's ends, beside it, round the rest (m). */
 const CLEAR: Clearance = { ends: 50, sides: 20, other: 10 };
 /** Foundation depth below ground (m) so buildings on sloped terrain never float. */
@@ -114,6 +120,8 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
 
   const loaded = new Map<string, TileEntry>();
   let map: FieldMap | undefined;
+  /** The place's own tall buildings of the city, by tile. */
+  let skyline: ReturnType<typeof fetchSkyline> | undefined;
   let paving: Structure[] = [];
   let terrainSkip = 0;
   let buildingSkip = 0;
@@ -273,8 +281,8 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     batch.add(mesh, { pick: ({ globalPosition: eye }, out) => seenRun(mesh, eye.x, eye.z, out) });
   }
 
-  function ready(mesh: Mesh) {
-    still(mesh);
+  function ready(mesh?: Mesh) {
+    if (mesh) still(mesh);
     version++;
   }
 
@@ -296,14 +304,15 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     return found;
   }
 
-  function buildCity(entry: TileEntry, ready: (mesh: Mesh) => void) {
+  function buildCity(entry: TileEntry, ready: (mesh?: Mesh) => void) {
     if (!map?.origin) return;
     const r = tileRect(map.origin, entry.tile), name = tileName(entry.tile);
     if (entry.city) {
       const forMap = map, ground = (x: number, z: number) => heightAt(forMap, x, z);
       // Kept where the ground is as it was: built anew, it would be gone for some frames.
-      if (entry.cityMeshes && !entry.cityMeshes.standsOn(ground)) clearCity(entry);
-      entry.cityMeshes ??= cityMeshes(entry.city, r, name, scene, material, FOUNDATION, ground, -(map.origin.elevation ?? 0), builds, ready, pool);
+      const old = entry.cityMeshes;
+      if (old?.city === entry.city && !old.standsOn(ground)) clearCity(entry);
+      if (entry.cityMeshes?.city !== entry.city) entry.cityMeshes = cityMeshes(entry.city, r, name, scene, material, FOUNDATION, ground, -(map.origin.elevation ?? 0), builds, ready, pool, entry.cityMeshes);
     }
   }
 
@@ -319,25 +328,33 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     const name = tileName(tile), forMap = map!;
     const entry: TileEntry = { tile, status: 'loading', cells: [], used: clock };
     loaded.set(name, entry);
-    const city = cityOf(tile) ? fetchTileFile('city', name, CITY_MODELS_VERSION).catch(() => undefined) : undefined;
-    void Promise.all([fetchTileFile('buildings', name, WORLD_BUILDINGS_VERSION), city])
-      .then(([buf, cityBuf]) => builds.add({}, function* () {
-        const isGone = () => map !== forMap || loaded.get(name) !== entry;
+    const isGone = () => map !== forMap || loaded.get(name) !== entry;
+    /** The city's buildings on it, in place of those of before. */
+    const stand = function* (file: ArrayBuffer | Uint8Array) {
+      const city = yield* decodingCityTile(file);
+      if (isGone()) return;
+      if (forMap.world) yield* (forMap.world.city ??= new CitySolids()).adding(name, city, tileRect(forMap.origin!, tile));
+      if (!isGone()) entry.city = city;
+    };
+    let streamed: ArrayBuffer | undefined;
+    // One of another version (a places server not started again since) leaves the map's own.
+    const city = cityOf(tile) && fetchTileFile('city', name, CITY_MODELS_VERSION).then((buf) => { if (buf && isCityTile(new Uint8Array(buf))) streamed = buf; }, () => {});
+    // Its job is before the streamed one's, which waits for the same file.
+    const own = cityOf(tile) && skyline?.then((pack) => {
+      const file = pack && tileIn(pack, `city/${name}.bin`);
+      if (file && isCityTile(file)) builds.add({}, function* () { if (!isGone() && !streamed) yield* stand(file); });
+    });
+    void Promise.all([fetchTileFile('buildings', name, WORLD_BUILDINGS_VERSION), city, own])
+      .then(([buf]) => builds.add({}, function* () {
         if (isGone()) return;
-        if (!buf && !cityBuf && !ownIn(tile).length) {
+        if (!buf && !streamed && !entry.city && !ownIn(tile).length) {
           entry.status = 'missing';
           return;
         }
         try {
           entry.buildings = buf ? decodeWorldBuildings(buf) : [];
-          // One of another version (a places server not started again since) leaves the map's own.
-          if (cityBuf && isCityTile(new Uint8Array(cityBuf))) {
-            const city = yield* decodingCityTile(cityBuf);
-            if (isGone()) return;
-            if (forMap.world) yield* (forMap.world.city ??= new CitySolids()).adding(name, city, tileRect(forMap.origin!, tile));
-            if (isGone()) return;
-            entry.city = city;
-          }
+          if (streamed) yield* stand(streamed);
+          if (isGone()) return;
           entry.status = 'ready';
           if (nearBy.has(name)) queueBuild(entry);
         } catch {
@@ -371,6 +388,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       }
       for (const name of [...loaded.keys()]) drop(name);
       map = next?.origin ? next : undefined;
+      skyline = map?.skyline ? fetchSkyline(map.skyline) : undefined;
       paving = pavingOf(map);
       terrainSkip = map?.terrain ? terrainReach(map.terrain) : 0;
       let maxBldg = 0;
@@ -420,8 +438,9 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
           if (groundUnder(map, terrainSkip, tile)) load(tile);
         } else {
           entry.used = clock;
-          if (nearBy.has(name)) queueBuild(entry);
-          else if (entry.city && !entry.cityMeshes) builds.add(entry, () => { if (map === forMap && loaded.get(name) === entry && !entry.cityMeshes) { buildCity(entry, ready); show(entry, enabled); } });
+          const isCityNew = () => !!entry.city && entry.cityMeshes?.city !== entry.city;
+          if (nearBy.has(name) && entry.status === 'ready') queueBuild(entry);
+          else if (isCityNew()) builds.add(entry, () => { if (map === forMap && loaded.get(name) === entry && isCityNew()) { buildCity(entry, ready); show(entry, enabled); } });
           show(entry, enabled);
         }
       }
@@ -430,9 +449,10 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
           show(entry, false);
         }
       }
-      if (loaded.size > KEEP) {
+      const most = tilesKept(KEEP, ROOM, active.size);
+      if (loaded.size > most) {
         const old = [...loaded.entries()].filter(([name]) => !active.has(name)).sort((a, b) => a[1].used - b[1].used);
-        for (const [name] of old.slice(0, loaded.size - KEEP)) drop(name);
+        for (const [name] of old.slice(0, loaded.size - most)) drop(name);
       }
     },
     dispose() {

@@ -260,6 +260,8 @@ for the LLC's account and domain: the address is built into each version of the 
 - Online stores can be changed only from the computer Geodata runs on: it answers the whole local network.
 - `place/playerRelease.ts`: its header lists the store's files. Every file is read back and checked;
   `index.json` is written last, only over the one that was read. A release that stops can be run again.
+- Geodata makes the changes to a store in a process of its own, one after another (`src/lanes.ts`, `src/laneWork.ts`), so it
+  answers everyone during an upload; the request itself answers when all is up. If Geodata stops, so does the upload: run it again.
 - A version's folder never changes. A number already used goes up, so a release can have a higher
   number than its build. **Undo** releases the earlier files under a new number, because the game only
   takes higher ones. **Take down** removes the map from the list; its files stay.
@@ -455,6 +457,9 @@ parent, places too.
   versions. Full SHA-256 digests pin payloads. File sizes cover serialized data, not already
   shared model code. All plans include the base map and any permanent layer required by a
   selected course. Run pnpm places:bundle --target android to inspect them.
+- One part of a built place can be made anew alone: `pnpm build-place <ID> --only=mountains` or `--only=skyline`, with
+  `--out=<repo>/apps/web/public/places` for the bundled copy. It counts the place's version up and brings place.json and index.json up to
+  date. Do the same in the places folder that is published, or the next sync brings the place back without it.
 - Models are assets (2026-12-23). Each model file that a released map layer or a race's scenery
   places is a payload, asset:<model id>, required by it. So the planner counts it once, a
   build carries the models of its own maps and races, and a download brings the ones it lacks.

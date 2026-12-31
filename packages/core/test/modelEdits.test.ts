@@ -24,6 +24,13 @@ test('modelToJson: every built-in file is as the editor writes it, and reads bac
   }
 });
 
+test('modelToJson: leaves keep the way they hang, and the weeping willow is of hanging ones', () => {
+  const leaves = partAt(model('weepingWillow').parts, 'leaves');
+  assert.ok(leaves?.shape === 'foliage' && leaves.drape);
+  const m = updatePart(model('weepingWillow'), 'leaves', { upright: true });
+  assert.deepEqual(parseModel(JSON.parse(modelToJson(m))), m);
+});
+
 test('parts: found, changed, copied and removed by path, the model given untouched', () => {
   const bridge = model('footbridge'), before = modelToJson(bridge);
   assert.deepEqual(partPaths(bridge.parts), ['deck', 'railing', 'railing/post', 'railing/handrail', 'railing/lowRail']);

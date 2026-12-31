@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
-import { TREE_KINDS, treeRandom } from '@f-light/core/trees';
+import { forestOf, treeRandom, type SpeciesKinds } from '@f-light/core/trees';
 import type { WorldTree } from '@f-light/core/worldTrees';
 registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : id, context) });
 const { Matrix, Quaternion, Vector3 } = await import('@babylonjs/core/Maths/math.vector');
@@ -28,14 +28,14 @@ const packed = (matrices: readonly InstanceType<typeof Matrix>[]) => {
   return all;
 };
 function plantedBefore(trees: readonly WorldTree[], seedBase: number, spots: readonly Spot[]) {
-  const turn = new Quaternion(), matrices: InstanceType<typeof Matrix>[] = [], byKind: InstanceType<typeof Matrix>[][] = TREE_KINDS.map(() => []), summer: number[] = [], autumn: number[] = [];
+  const turn = new Quaternion(), matrices: InstanceType<typeof Matrix>[] = [], byKind: InstanceType<typeof Matrix>[][] = KINDS.map(() => []), summer: number[] = [], autumn: number[] = [];
   trees.forEach((t, i) => {
     const rn = (k: number) => treeRandom(seedBase + i, k);
     const conifer = t.kind % 2 === 1, where = Math.min(2, Math.floor(t.kind / 2)), yaw = rn(1) * Math.PI * 2, lean = rn(2) * 0.08, leanTo = rn(3) * Math.PI * 2;
     const leaves = conifer ? (where === 1 ? CEDAR : PINE) : BROADLEAF[where][Math.floor(rn(4) * BROADLEAF[where].length)];
     const shade = 0.82 + rn(5) * 0.36, late = rn(6) < 0.25 ? 0.5 : 1, turned = leaves.autumn[Math.floor(rn(7) * leaves.autumn.length)];
     const sum = leaves.summer.map((c) => c * shade), aut = turned.map((c, k) => (leaves.summer[k] + (c - leaves.summer[k]) * late) * shade);
-    const k = TREE_KINDS.indexOf(conifer ? (where === 1 || rn(8) < 0.5 ? 'spruce' : 'tall') : where === 2 ? 'bush' : leaves === BIRCH ? 'tall' : rn(8) < 0.3 ? 'spread' : 'round');
+    const k = KINDS.indexOf(conifer ? (where === 1 || rn(8) < 0.5 ? 'spruce' : 'tall') : where === 2 ? 'bush' : leaves === BIRCH ? 'tall' : rn(8) < 0.3 ? 'spread' : 'round');
     const h = t.height, wide = h * (0.85 + rn(9) * 0.3);
     Quaternion.RotationYawPitchRollToRef(yaw, lean * Math.cos(leanTo), lean * Math.sin(leanTo), turn);
     const matrix = Matrix.Compose(new Vector3(wide, h, wide * (0.85 + rn(11) * 0.3)), turn, new Vector3(...spots[i]));
@@ -46,6 +46,11 @@ function plantedBefore(trees: readonly WorldTree[], seedBase: number, spots: rea
   });
   return { matrices: packed(matrices), summer: Float32Array.from(summer), autumn: Float32Array.from(autumn), byKind: byKind.map(packed) };
 }
+
+/** The five kinds the old planting knew, whatever the game's trees are now. */
+const KINDS = ['round', 'tall', 'spread', 'spruce', 'bush'], BROAD = { spread: 3, round: 7 };
+const SPECIES: SpeciesKinds = { oak: BROAD, maple: BROAD, redMaple: BROAD, birch: { tall: 1 }, pine: { spruce: 1, tall: 1 }, cedar: { spruce: 1 }, scrub: { bush: 1 } };
+const FOREST = forestOf(KINDS, KINDS.map(() => 1), SPECIES);
 
 /** What differs first, in words: a failed deepEqual of so many numbers takes gigabytes to report. */
 function same(now: ArrayLike<number>, then: ArrayLike<number>, what: string) {
@@ -58,13 +63,13 @@ test('a forest stands as before, more trees than a tile has room for at first an
   for (const [count, seedBase] of [[1, 0], [1024, 31 * 4957 + 97 * 6059], [1025, 7], [5000, 31 * 2621 + 97 * 6332]]) {
     const trees = Array.from({ length: count }, (_, i): WorldTree => ({ u: 0, v: 0, height: 3 + (i * 7 % 220) / 10, kind: i % 6 })), spots = spotsOf(count);
     const tile = TreeTile.take(LOOKS.length), tree = standingTree(LOOKS.length);
-    trees.forEach((t, i) => { lookOf(t, seedBase + i, tree); tile.add(tree, ...spots[i]); });
-    const now = tile.done(), then = plantedBefore(trees, seedBase, spots), models = byModel(now, TREE_KINDS.length);
+    trees.forEach((t, i) => { lookOf(t, seedBase + i, FOREST, tree); tile.add(tree, ...spots[i]); });
+    const now = tile.done(), then = plantedBefore(trees, seedBase, spots), models = byModel(now, KINDS.length);
     same(now.matrices, then.matrices, `${count} trees, places`);
     same(now.tints[LOOKS.indexOf('summer')], then.summer, `${count} trees, summer`);
     same(now.tints[LOOKS.indexOf('autumn')], then.autumn, `${count} trees, autumn`);
     assert.equal(models.length, then.byKind.length);
-    then.byKind.forEach((list, k) => { same(models[k], list, `${count} trees, ${TREE_KINDS[k]}`); });
+    then.byKind.forEach((list, k) => { same(models[k], list, `${count} trees, ${KINDS[k]}`); });
   }
 });
 

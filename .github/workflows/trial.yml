@@ -13,9 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: lost context auto a, gfx: '' }
-          - { name: lost context auto b, gfx: '' }
-          - { name: lost context auto c, gfx: '' }
+          - { name: broken with the check }
+          - { name: broken without the check, old: true }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -24,8 +23,12 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @f-light/web exec playwright install --with-deps firefox
-      - run: sudo apt-get install -y -q pulseaudio && pulseaudio --start --exit-idle-time=-1 && pactl load-module module-null-sink
-      - run: xvfb-run -a node apps/web/e2e/playthrough.ts "lost context" --browser firefox --part 1/1
-        env:
-          GFX: ${{ matrix.gfx }}
+      - run: pnpm --filter @f-light/web exec playwright install chromium
+      - run: |
+          sed -i 's/^  function startMission(choice: FlightChoice): boolean {$/&\n    if (choice) { stopMission(); return false; } \/\/ broken on purpose/' apps/web/src/app/useMission.ts
+          sed -i 's/^  function startRace(choice: FlightChoice): boolean {$/&\n    if (choice) { stopRace(); return false; } \/\/ broken on purpose/' apps/web/src/app/useRace.ts
+          sed -i 's/^  function startTraining(choice: FlightChoice): boolean {$/&\n    if (choice) { stopTraining(); return false; } \/\/ broken on purpose/' apps/web/src/app/useTraining.ts
+          grep -c 'broken on purpose' apps/web/src/app/useMission.ts apps/web/src/app/useRace.ts apps/web/src/app/useTraining.ts
+      - if: matrix.old
+        run: sed -i 's/^    if (own) await/    if (own \&\& !own) await/' apps/web/e2e/playthrough.ts && git diff --stat
+      - run: node apps/web/e2e/playthrough.ts town-delivery town-rescue "race " rc-plane-turns fpv-drone-hover || true

@@ -13,6 +13,7 @@ places/                      data/places, or F_LIGHT_PLACES; or --out=dir
     far.jpg near.jpg …       imagery rings
     terrain.bin              FLTR terrain (the simulator's core terrain.ts)
     mountains.bin mountains.jpg   FLMT (core farMountains.ts): the mountains in sight beyond the drawn ground, and their photo; only where there are any
+    skyline.bin              gzip over a pack of FLCM tiles (core cityModels.ts, tilePacks.ts): the tall buildings of a city near by; only where there are any
     trees.bin                FLTE trees (the simulator's core treeFile.ts): species, 125 m tiles
     buildings.json           BuildingRow[]: a row a box, a few for a building that is not a rectangle
     water.json               WaterGrid
@@ -23,11 +24,11 @@ places/                      data/places, or F_LIGHT_PLACES; or --out=dir
   tiles/trees/14/x/y.bin     shared z14 world tree tiles (FLWT v1; --world, or pnpm world-trees)
 ```
 
-Build: `pnpm build-place <ICAO> [--offline] [--only=ground,terrain,features,mountains] [--world[=km]]
+Build: `pnpm build-place <ICAO> [--offline] [--only=ground,terrain,features,mountains,skyline] [--world[=km]]
 [--flying-area=x,z,half|auto] [--out=dir]`.
 The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its recipe in
 `src/place/recipes.ts`. Downloads are cached in `data/cache/build`; `--offline` uses only that.
-`--only=mountains` alone changes a built place in place (mountains, sources, files, version) and needs no airport data.
+`--only=mountains` or `--only=skyline` alone changes a built place in place (that part, sources, files, version) and needs no airport data.
 
 ## Conventions
 
@@ -62,6 +63,7 @@ The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its
 | `imagery` | `{rings: [{name, file, half_m, pixels, centre?: [x, z], sourceId}], tileJob}`: north-up JPEG squares, widest first; `tileJob` is the geodata tile job used, or null when the builder fetched the tiles itself. |
 | `terrain` | `{file, format: 'FLTR', sourceId}` |
 | `mountains` | optional `{file, format: 'FLMT', sourceId, photo, photoSourceId}`: absent where the skyline 12 to 120 km out is flat (docs/TERRAIN.md, "Distant mountains") |
+| `skyline` | optional `{file, format: 'FLWP', sourceId}`: absent where no city model with tall buildings is within 7 km (docs/TERRAIN.md, "Skylines") |
 | `features` | `{trees?, buildings?, water?, streets?}`, each `{file, sourceId}`; `streets` also has `format: 'FLST'` (core `streetFile.ts`: a class, a width and a line in dm per street, no tunnels); `trees` also has `format: 'FLTE'` (core `treeFile.ts`: species and a seed per tree, sorted by 125 m tiles with an index) |
 | `landmarks[]` | `{id, name, kind, lat, lon, x, z, size_m, sourceId}` from the `landmarks` table within `bounds`; rows of one kind under nearly the same name within 500 m are one (Wikidata's kept: `src/landmarks/merge.ts`) |
 | `worldReach_m` | how far around the origin world terrain tiles should be baked, and an aircraft may fly; the game adds the map's own city (core `cityModels.ts`) |

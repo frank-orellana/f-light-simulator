@@ -8,7 +8,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js'
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { Scene } from '@babylonjs/core/scene.js';
-import { TREE_KINDS } from '@f-light/core/trees';
+import { FOREST, TREE_KINDS } from '@f-light/core/trees';
 import { encodeWorldTrees, type WorldTree } from '@f-light/core/worldTrees';
 
 const stub = (exports: Record<string, unknown>) => {
@@ -22,7 +22,7 @@ const file = encodeWorldTrees(trees);
 let forest = '';
 const kinds = TREE_KINDS.map((kind) => { const m = MeshBuilder.CreatePlane(`worldTreeCaster_${kind}`, {}, scene); m.material = new StandardMaterial('caster', scene); return m; });
 const vegetation = stub({
-  loadTreeImpostors: async () => ({ impostor: { dispose() {} }, impostorNormal: { dispose() {} } }),
+  loadTreeImpostors: async () => ({ forest: FOREST, impostor: { dispose() {} }, impostorNormal: { dispose() {} } }),
   createWorldImpostorTemplate: () => { const quad = MeshBuilder.CreatePlane('worldTreeImpostor', {}, scene), material = new StandardMaterial('impostor', scene); quad.material = material; quad.setEnabled(false); return { quad, material }; },
   createWorldTreeCasters: () => ({ meshes: kinds, dispose() {} }),
 });
@@ -30,7 +30,7 @@ const files = stub({
   fetchTileFile: async (_: string, name: string) => { forest ||= name; return name === forest ? file.slice().buffer : undefined; },
   groundUnder: () => true, pavingOf: () => [], onPaving: () => false,
 });
-const errors = stub({ reportMissing: (what: string, e: unknown) => { throw new Error(what, { cause: e }); } });
+const errors = stub({ reportMissing: (what: string, e: unknown) => { throw new Error(what, { cause: e }); }, memoryRoom: () => 'plenty' });
 registerHooks({ resolve: (id, context, next) => {
   if (id === './vegetation') return vegetation;
   if (id === './worldFiles') return files;

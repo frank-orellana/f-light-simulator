@@ -40,8 +40,9 @@ export const wallsOf = (height = (px: number, py: number) => elevation(HOME, px,
   const m = TILE / STRIDE + 1, few = await Promise.all(Array.from({ length: m * m }, (_, i) => height(home.x * TILE + i % m * STRIDE, home.y * TILE + Math.floor(i / m) * STRIDE)));
   const most = ROUGH * STRIDE * cellOf(home), rough = few.some((h, i) => (i % m < m - 1 && Math.abs(few[i + 1] - h) > most) || (i + m < few.length && Math.abs(few[i + m] - h) > most));
   if (!rough) return undefined;
-  const n = SIDE + 2, at = (i: number) => i - EDGE - 1 + 0.5, h = await Promise.all(Array.from({ length: n * n }, (_, i) =>
-    height(home.x * TILE + at(i % n), home.y * TILE + at(Math.floor(i / n)))));
+  // One after another: 66,000 promises at once keep the garbage collector busier than the heights do the processor.
+  const n = SIDE + 2, at = (i: number) => i - EDGE - 1 + 0.5, h = new Float64Array(n * n);
+  for (let i = 0; i < h.length; i++) h[i] = await height(home.x * TILE + at(i % n), home.y * TILE + at(Math.floor(i / n)));
   const out = new Float32Array(SIDE * SIDE), run = 2 * cellOf(home);
   let all = 0;
   for (let y = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++) {

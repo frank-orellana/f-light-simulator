@@ -19,6 +19,7 @@ import {
 import { isBuildingKind, withBuildings, type BuildingRow } from '@f-light/core/buildings';
 import { decodeTerrain } from '@f-light/core/terrain';
 import { reportMissing } from '../platform/errors';
+import { keptMaps } from '../platform/keptMaps';
 import { placeFetch } from '../platform/placeFiles';
 import { WORLD_BUILDING_ZOOM } from '@f-light/core/worldBuildings';
 import { tileOf } from '@f-light/core/worldTiles';
@@ -282,7 +283,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
   return { all: meshes, buildings, houses, runways: overlays };
 }
 
-const onTerrain = new Map<string, Promise<FieldMap>>();
+const onTerrain = keptMaps.store<Promise<FieldMap>>();
 /** A map's buildings file (FieldMap.buildingsFile); none if it fails to load. */
 const loadBuildings = (file: string): Promise<BuildingRow[]> => fetch(file).then((r) => r.json()).catch((e: unknown) => {
   reportMissing(`buildings ${file}`, e);
@@ -290,7 +291,7 @@ const loadBuildings = (file: string): Promise<BuildingRow[]> => fetch(file).then
 });
 /**
  * The map on its terrain file (FieldMap.terrainFile) with its buildings (buildingsFile),
- * fetched once: the same object every time. The map as it is without a terrain file, or when
+ * fetched once while it is kept (keptMaps.ts): the same object every time. The map as it is without a terrain file, or when
  * it fails to load (flat, with hills).
  */
 export function loadTerrain(map: FieldMap): Promise<FieldMap> {
@@ -306,7 +307,7 @@ export function loadTerrain(map: FieldMap): Promise<FieldMap> {
       return withTerrain(withBuildings(map, buildings), terrain);
     });
     loaded.catch(() => onTerrain.delete(map.id)); // try again next time
-    onTerrain.set(map.id, loaded);
+    onTerrain.set(map.id, map.id, loaded);
   }
   return loaded.catch((e: unknown) => {
     reportMissing(`terrain ${map.terrainFile}`, e);
@@ -323,6 +324,8 @@ export interface Field {
   readonly version: number;
   /** Whether mesh is a tile of trees, houses or streets with no part within reach (level metres) of (x, z). */
   tileBeyond(mesh: AbstractMesh, x: number, z: number, reach: number): boolean;
+  /** Whether a mesh is the nearest trees' models, which a camera of pictures only leaves out (nearestTrees.ts). */
+  isTreeModel(mesh: AbstractMesh): boolean;
   /**
    * Each frame, with the main camera and the aircraft here: shows every tree near either,
    * past them only the share of the scenery detail. Tiles of trees and houses past their
@@ -591,7 +594,7 @@ export function buildField(
   // Trees, the map's and those from a file (FieldMap.treeFile): planted when the file and
   // the models have loaded (none if they fail: the photo still shows the woods).
   let removed = false;
-  void Promise.all([map.treeFile ? loadTreeFile(map.treeFile) : [], loadTrees(scene, scenery)]).then(async ([fromFile, models]) => {
+  void Promise.all([loadTreeFile(map), loadTrees(scene, scenery)]).then(async ([fromFile, models]) => {
     if (removed) { disposeTrees(models); return; }
     if (onTreeBox) {
       const box = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
@@ -627,6 +630,7 @@ export function buildField(
     trees,
     get version() { return version; },
     tileBeyond: (mesh, x, z, reach) => (isTree.has(mesh) || isHouse.has(mesh) || !!streets?.meshes.has(mesh as Mesh)) && levelDistance(mesh, x, z) > reach,
+    isTreeModel: (mesh) => !!nearest?.meshes.has(mesh),
     get modelTrees() { return !!nearest; },
     update(eye, aircraft, camera, curve, hidden) {
       nearest?.update(eye, aircraft, camera, curve, hidden);

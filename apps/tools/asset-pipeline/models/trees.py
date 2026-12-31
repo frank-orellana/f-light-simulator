@@ -1,4 +1,4 @@
-# The game's trees (docs/TREES.md), five kinds, each a tree 1 m tall with its foot at the
+# The trees the game had before its set (docs/TREES.md), five kinds, each a tree 1 m tall with its foot at the
 # origin (the game scales it per tree). Run through trees.ts (pnpm trees):
 #
 #   blender --background --factory-startup --python trees.py -- <out_dir>
@@ -18,8 +18,8 @@
 #   sprigs.png           4 sprigs, the leaf clusters' pictures (untinted)
 #   bark.jpg, bark-normal.jpg   the trunks' bark (apps/tools/asset-pipeline/models/textures)
 #   trees.json           what the game needs to draw them
-#   solids.json          what of each kind is solid, for the physics (trees.ts puts it in
-#                        packages/core/src/data): the trunk and thick limbs, and a ball per
+#   solids.json          what of each kind is solid, as packages/core/src/data/trees.json
+#                        has it for the physics: the trunk and thick limbs, and a ball per
 #                        leaf cluster, as big as its picture looks full
 #
 # Leaves and bark are photos (CC0, apps/tools/asset-pipeline/models/textures). The game's axes (x right, y up,
@@ -651,16 +651,21 @@ def game(p):
     return [round(-p.x, 3), round(p.z, 3), round(-p.y, 3)]
 
 
+# Which kinds each species is drawn as, and how often, one to another (core trees.ts).
+SPECIES = {
+    'oak': {'spread': 3, 'round': 7}, 'maple': {'spread': 3, 'round': 7}, 'redMaple': {'spread': 3, 'round': 7},
+    'birch': {'tall': 1}, 'pine': {'spruce': 1, 'tall': 1}, 'cedar': {'spruce': 1}, 'scrub': {'bush': 1},
+}
 THICK = 0.01   # limbs thinner than this at their start are twigs: not solid
 # Keep eight texels beyond every nonzero alpha for filtering. Convert Blender's
 # bottom-up rows and scanlines to the top-down order of the PNG and glTF UVs.
 crops['sprigs'] = [bounds([s[::-1]], 8, 0) for s in sprigs[2:] + sprigs[:2]]
 cover = [full(s) for s in sprigs]
-json.dump({kind: {
+json.dump({'species': SPECIES, 'kinds': {kind: {
     'height': round(height, 4),
     'wood': [[*game(p), round(r, 4), *game(q), round(s, 4)] for path in tubes for (p, r), (q, s) in zip(path, path[1:]) if r >= THICK],
     'leaves': [[*game(c), round(half * cover[cell], 4)] for c, half, cell in balls],
-} for kind, (tubes, balls, height) in solid.items()}, open(os.path.join(OUT, 'solids.json'), 'w'), separators=(',', ':'))
+} for kind, (tubes, balls, height) in solid.items()}}, open(os.path.join(OUT, 'solids.json'), 'w'), separators=(',', ':'))
 save(np.concatenate([np.concatenate(sprigs[0:2], axis=1), np.concatenate(sprigs[2:4], axis=1)], axis=0), 'sprigs.png')
 for name, out in (('Bark012_Color.jpg', 'bark.jpg'), ('Bark012_NormalGL.jpg', 'bark-normal.jpg')):
     image = bpy.data.images.load(os.path.join(TEXTURES, name))   # 1024 px is plenty for a trunk
@@ -673,6 +678,8 @@ for name, out in (('Bark012_Color.jpg', 'bark.jpg'), ('Bark012_NormalGL.jpg', 'b
 # The impostors' frame in the game's axes, for a tree 1 m tall.
 json.dump({
     'kinds': [v['id'] for v in KINDS],
+    'heights': [round(solid[v['id']][2], 4) for v in KINDS],
+    'species': SPECIES,
     'sides': SIDES,
     'grid': GRID,
     'centre': [-centre.x, centre.z, -centre.y],

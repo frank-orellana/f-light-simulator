@@ -24,7 +24,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Get the dev and test apps on a phone or another computer | App updates in the dashboard, or `pnpm --filter app-updates dev`; then `http://<this computer>:4320` there, or on the phone the dev app's Settings, General ([how](#updating-from-the-phone)) |
 | Check the combined size of places, race courses and scenery | `pnpm places:bundle --target android` (`web`, `android`, `ios`, `desktop`, `steam`, `quest`), from place settings and `content/targets.json` (Geodata Releases), dependencies included. `pnpm android` and the desktop builds run it with `--dist`, which verifies content files and removes the other places from the build |
 | Test maps without a connection, in the Windows test or dev app | `pnpm desktop:smoke apps/desktop/out/test/win-unpacked/f-light-test.exe --test --offline=kdca,lszh` (`--shots=<folder>`; CONTENT_RELEASES.md, Downloads and offline maps) |
-| Test the desktop bundle | `pnpm desktop:smoke` with the local API running: a temporary profile, checks the API and sandbox, flies and closes |
+| Test the desktop bundle | `pnpm desktop:smoke` with the local API running: a temporary profile, checks the API and sandbox, that the 3D view shows a picture and the aircraft moves, and closes |
 | Know which files, exports and dependencies nothing uses | `pnpm knip` (knip.json lists the entries it can't find itself: Electron's preload, the Node API server, dev pages, Blender's scripts). Part of `pnpm check` |
 | Tidy what you changed before a commit | `pnpm tidy`: takes `export` off what nothing else uses, drops unused imports, fixes what ESLint can in the files that differ from origin/main, and lists what is left |
 | Find code by its structure (every call of a function, every `new Vector3`) without reading whole files | `pnpm exec ast-grep run -l ts -p 'new Vector3($$$)' apps/web/src`: `$X` matches one node, `$$$` any number; `--json` for scripts. TypeScript only, not `.vue` files |
@@ -33,7 +33,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Move a finished item from `docs/todo/*.md` to the current week's done file (or append one) | `pnpm done move <todo-file> "<substring>"` or `pnpm done add --section "<Heading>" "<text>"` |
 | Check promise handling and Vue correctness in application sources | `pnpm lint`; also runs in `pnpm check` and CI |
 | Type-check every package and build the game, or run every package's tests | `pnpm build`, `pnpm test` (`pnpm check` runs the types and tests, with lint) |
-| Know if everything still holds (lint, types and tests) | `pnpm check`: what differs from origin/main and all that uses it ([more](#what-pnpm-check-runs)); `--full` runs everything and adds the build, a smoke test, `pnpm playthrough screen tool` and `pnpm renders` (not on GitHub, which draws too slowly for it); `--browser` runs only what `--full` adds. GitHub runs all of it on pull requests and every push to main, side by side, the screens shared among machines (`--part 2/3`: `apps/web/e2e/parts.ts`, which has how long each takes) |
+| Know if everything still holds (lint, types and tests) | `pnpm check`: what differs from origin/main and all that uses it ([more](#what-pnpm-check-runs)); `--full` runs everything and adds the build, a smoke test, `pnpm playthrough screen tool` and `pnpm renders` (not on GitHub, which draws too slowly for it); `--browser` runs only what `--full` adds. GitHub runs all of it on pull requests and every push to main, side by side, with every mission, race and lesson (`pnpm playthrough "mission " "race " "lesson "`), the screens shared among machines (`--part 2/3`: `apps/web/e2e/parts.ts`, which has how long each takes) |
 | Push what I committed | `pnpm ship`: pulls, checks the two together, pushes |
 | See how something looks | `pnpm shot cockpit`, `pnpm shot --at 950,700`: a picture from anywhere, without the menus |
 | Take the pictures of the maps in the menu anew, or one map's | `pnpm map-previews`, `pnpm map-previews kbos`: no place is built or released for it ([more](CONTENT_RELEASES.md#pictures-of-the-maps)) |
@@ -41,7 +41,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Know if the game works in the next Chrome, before players get it | `pnpm chrome-next`; on a phone or tablet: `--on SERIAL` ("Check the next Chrome (Beta)", below) |
 | See a lesson or VR step by step without playing it | `pnpm storyboard --open`: a picture of each moment, in a page ([more](#storyboards)) |
 | Read a lesson's steps in plain words, without playing it | `pnpm lessons rc-plane-controller`: its steps in order (`pnpm lessons` lists the lessons; `--open` a page with the pictures) ([more](#lessons)) |
-| Know if everything still plays, start to pause, before testing by hand | `pnpm playthrough` (every aircraft, mission, race and lesson, every setting, the controller setup, the track builder, model editor and Geodata tool; `pnpm playthrough lesson` for some; `pnpm playthrough screen --browser firefox` for the screens in Firefox; on CI a run whose page lost a file is played once more, and right the second time it passes with a warning) |
+| Know if everything still plays, start to pause, before testing by hand | `pnpm playthrough` (every aircraft, mission, race and lesson, every setting, the controller setup, the track builder, model editor and Geodata tool; `pnpm playthrough lesson` for some; `pnpm playthrough screen --browser firefox` for the screens in Firefox, all but VR; on CI a run whose page lost a file is played once more, and right the second time it passes with a warning) |
 | Know if a screen renders every frame when it should rest (flickering dropdowns, a busy computer) | `pnpm renders`; dev builds also say so in the console ([more](#render-guard)) |
 | Know if a change made drawing slower | `pnpm bench` |
 | Compare speed and pictures with another commit | `pnpm bench --against main~3` |
@@ -64,7 +64,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Test controllers with one the computer really sees, unplugged too | `pnpm virtual-controller`, with the Pico plugged in (Virtual controller, below) |
 | See what the owner still has to check on real controllers | `pnpm controllers:checks` (`--system firefox-windows`, `--json`; CONTROLLER_DB.md, To check) |
 | Ship the controller database | `pnpm controllers:export` (CONTROLLER_DB.md) |
-| Rebuild the aircraft with their menu pictures, or the tree models | `pnpm models`, `pnpm trees` (need Blender) |
+| Rebuild the aircraft with their menu pictures, or the trees from before the game's set | `pnpm models`, `pnpm trees` (need Blender) |
 | Try other trees in the whole game, from library models or `.glb` files | `pnpm tree-set <set>`, then `?tree_set=<set>` (TREES.md, "Tree sets") |
 | Name controllers from SDL's database | `pnpm controllers:sdl-names` (CONTROLLER_DB.md, Names from SDL) |
 | Redraw the ground's close-up detail (grass, dirt, paving) | `pnpm ground` |
@@ -73,6 +73,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Put our trees in the model library as outside pieces, over the ones there (don't: TREES.md) | `pnpm --filter asset-pipeline forest-trees [id ...]` (TREES.md, "In the model library") |
 | Clean a leaf picture (specks, border, colour under the clear pixels), or pack four into one, and print the `crops` | `pnpm --filter asset-pipeline leaf-atlas OUT.png IN.png` or `OUT.png A.png B.png C.png D.png` (MODELS.md, "Polishing a forest tree") |
 | Redraw the conifers' needle branches (`coniferNeedles.png`), and print the `crops` | `pnpm --filter asset-pipeline needle-atlas [OUT.png]`; then the `crops` into each conifer and rebuild it (MODELS.md, "Polishing a forest tree") |
+| Redraw the weeping willow's hanging curtain strips (`willowCurtains.png`), and print the `crops` | `pnpm --filter asset-pipeline willow-atlas [OUT.png]`; then the `crops` into `weepingWillow.json` and rebuild it (MODELS.md, "Polishing a forest tree") |
 | Build a real place, terrain or world tiles | `pnpm --filter geodata build-place <ICAO>` and others (TERRAIN.md) |
 | Count the trees on streets and buildings, and what the places weigh | `pnpm --filter geodata measure-trees` (or `pnpm measure-trees`), `[slug ...] [--reach=km]` |
 | Try the online store for maps (key, bucket, address) | `pnpm --filter geodata check-store` (CONTENT_RELEASES.md, Maps for players) |
@@ -102,7 +103,7 @@ ready earlier). `pnpm preview` is a production build with release content; `/api
 local Worker as dev (`API_PORT` overrides 8787), remote places and world layers (taxiways,
 buildings) to the local geodata server (`GEODATA_PORT`, 8790). Output: `apps/web/.perf/preview`,
 apart from the distributable `apps/web/dist`. For repeatable measurements use `pnpm bench` or
-`pnpm bench --serve`. The smoke test uses software rendering.
+`pnpm bench --serve`. The smoke test uses software rendering; it fails on a blank 3D view and on an aircraft that does not move.
 
 With no options it is the game as players get it. `pnpm preview --dev` builds a developer snapshot: the
 latest, with the developer features, and no reload as code changes; Settings, General shows its build number and whether main

@@ -1,5 +1,5 @@
 // The browser's side of core device.ts: reads what the browser tells and asks core.
-import { formFactorFor, isHeadsetUserAgent, isIosUserAgent, presetFor } from '@f-light/core/device';
+import { formFactorFor, isHeadsetUserAgent, isIosUserAgent, memoryRoomFor, presetFor } from '@f-light/core/device';
 import type { GraphicsPreset } from '@f-light/core/settings';
 
 /** True when the main pointer is a finger. Feature detection, not user-agent sniffing. */
@@ -23,6 +23,9 @@ export const isIosBrowser = () => {
 
 /** Memory in GB, rounded down by the browser (Chromium only); undefined elsewhere. */
 export const deviceMemory = () => (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+
+/** How much memory there is to keep things in (core memoryRoomFor). */
+export const memoryRoom = () => memoryRoomFor({ headset: isHeadset(), touch: prefersTouch(), memory: deviceMemory() });
 
 /**
  * The graphics chip's name as WebGL gives it ("Mali-G52 MC2"), from a throwaway context;

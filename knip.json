@@ -19,6 +19,9 @@
     },
     "apps/tools/asset-pipeline": {
       "entry": ["brand/windowsIcon.ts"]
+    },
+    "apps/tools/geodata": {
+      "entry": ["src/laneWork.ts"]
     }
   },
   "ignoreBinaries": ["adb"],

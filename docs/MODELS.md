@@ -485,6 +485,9 @@ and the two pines, 2026-12-29), polish and optimize it without changing the file
   - `pnpm --filter asset-pipeline needle-atlas` redraws it (`models/needleAtlas.ts` has the branches' shapes). Its fill is
     about 40%, not 60%: without clear gaps between the twigs, right into the middle, a card reads as one round leaf.
     Check that as much of it stays leaf at 64 and 32 px as at 512.
+  - `pnpm --filter asset-pipeline willow-atlas` draws `willowCurtains.png` (four tall hanging curtain strips in a
+    `4 × 1` atlas, `models/willowAtlas.ts`). Use `"drape": true` on the `foliage` part so cards hang vertically
+    round the upright axis and stay stationary across `medium`, `high`, and `ultra`.
 - **Textures for forests (GPU memory & draw calls):**
   - Size bark textures to **`256 × 256`** (`4×` less GPU VRAM and cache bandwidth than 512 × 512: `0.33 MB` vs.
     `1.33 MB` RGBA8 with mipmaps, ~17 KB JPEG).
@@ -512,7 +515,9 @@ and the two pines, 2026-12-29), polish and optimize it without changing the file
   side and above: small enough to leave little air in it, large enough to miss under about 10%. `hitTrunk` follows the drawn
   radius above the foot's flare and goes up into the crown. A trunk that forks low gets a solid, unseen `tube` for each leader.
 - **Budgets and check:** target **`low <= 220` tris** (core test allows `500`) and **`ultra <= 1,200–1,500`**
-  (`spreadingOak`: **`207` low / `470` medium / `758` high / `1,094` ultra**). `foliage.ts` handles
+  (`spreadingOak`: **`207` low / `470` medium / `758` high / `1,094` ultra**). Single-placement fantasy and
+  landmark trees (not for tree sets) have higher limits — see `docs/TREES.md`, "In the model library"
+  (`low <= 500`, `medium 1.5k–3k`, `high 3k–6k`, `ultra 5k–10k`). `foliage.ts` handles
   non-orthogonal card jitter, balanced center offsets, cycled `crops`, in-plane roll, and folded ultra cards
   automatically across all four levels. Check all four LODs (`low`, `medium`, `high`, `ultra`) from `corner`,
   `front`, `top`, and `bottom` in the editor, then run `pnpm check`.

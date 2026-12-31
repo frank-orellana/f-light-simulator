@@ -4,7 +4,10 @@ import { findAircraft } from '@f-light/core/aircraft';
 import { controlsByChannel, defaultMenuChannel, STANDARD_START, type Controls } from '@f-light/core/input';
 import type { ControllerProfile } from '@f-light/core/profile';
 import type { ConnectedPad } from '../input/gamepad';
+import { selectedKnown } from '../input/knownControllers';
+import { SwitchPress } from '../input/switchPress';
 import type StartMenu from '../ui/StartMenu.vue';
+import { raw } from '../ui/live';
 import type VrChoice from '../ui/VrChoice.vue';
 import { emaxE8PartsOf, hotasPartsOf, joyconPartsOf, pocketPartsOf, switchProPartsOf, xboxPartsOf } from '../ui/xboxParts';
 
@@ -42,6 +45,12 @@ export function usePadMenuNav(deps: PadMenuNavDeps) {
   let lastPadConfirm = false;
   let padNavDir = '';
   let padNavNext = 0;
+  const radioSelect = new SwitchPress();
+  /** A radio has no A button: its SD switch selects, on the channel where the controller database knows it to be. */
+  const selectChannel = computed(() => {
+    for (const [channel, name] of selectedKnown.value?.names ?? []) if (/^SD\b/i.test(name)) return channel;
+    return undefined;
+  });
 
   /** Selection screens are active and no modal covers them: controller sticks and A/B navigate them. */
   const menuNavActive = () => deps.startMenuUp.value && !deps.welcomeUp.value && !deps.starting.value
@@ -74,8 +83,9 @@ export function usePadMenuNav(deps: PadMenuNavDeps) {
     }
     lastPadBack = backDown;
 
-    const confirmDown = !!gp?.buttons[0]?.pressed;
-    if (confirmDown && !lastPadConfirm) {
+    const confirmDown = !!gp?.buttons[0]?.pressed, channel = selectChannel.value;
+    const switched = radioSelect.read(channel === undefined ? undefined : raw.value[channel], performance.now());
+    if ((confirmDown && !lastPadConfirm) || switched) {
       if (menu) menu.confirm();
       else if (!deps.inVr.value && deps.flying.value && (deps.raceDone.value || deps.trainingComplete.value || deps.missionDone.value) && !deps.settingsOpen.value && !deps.calibrating.value) {
         (document.activeElement as HTMLElement | null)?.click();

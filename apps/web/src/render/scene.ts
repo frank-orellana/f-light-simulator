@@ -707,7 +707,7 @@ export function startRenderer(
   canvas.addEventListener('contextmenu', onContextMenu);
   // The radio's small video shows near trees and houses only.
   const radio = createRadioScreen(
-    scene, plane, () => current, main, (mesh, eye) => !!field?.tileBeyond(mesh, eye.x, eye.z, RADIO_TILES),
+    scene, plane, () => current, main, (mesh, eye) => !!field && (field.isTreeModel(mesh) || field.tileBeyond(mesh, eye.x, eye.z, RADIO_TILES)),
     (x, z) => raceGround(x, z), (x, y, z) => solidAt(x, y, z),
   );
   let trainingQuality: SceneryDetail = getGraphics().scenery;

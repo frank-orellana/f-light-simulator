@@ -5,7 +5,7 @@
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
-import type { CityBuilding, CityTile } from '@f-light/core/cityModels';
+import { LANDMARK, type CityBuilding, type CityTile } from '@f-light/core/cityModels';
 import { arrange, leaveOutAway, wayOf } from './awayWalls';
 import type { BuildQueue } from './buildQueue';
 import { wallCorner } from './facades';
@@ -24,7 +24,7 @@ type Range = (b: CityBuilding) => readonly [number, number];
 const KINDS = {
   near: { name: 'worldCity', faces: (b) => [0, b.large] },
   small: { name: 'worldCityDetail', faces: (b) => [b.large, b.own] },
-  far: { name: 'worldCityFar', faces: (b) => [b.own, b.faces.length] },
+  far: { name: 'worldCityFar', faces: (b) => [b.large < b.faces.length ? b.own : 0, b.faces.length] }, // all of one that has no other shape
 } satisfies Record<string, { name: string; faces: Range }>;
 type Kind = keyof typeof KINDS;
 interface Part {
@@ -35,12 +35,28 @@ interface Part {
   keys: Record<Kind, object>;
 }
 
-export type CityMeshes = ReturnType<typeof cityMeshes>;
-/** sea: its height in the map's frame; changed: called with each new mesh, before it shows. */
+interface Within { reach: number; itself: number; detail: number; long: number }
+export interface CityMeshes {
+  /** What they are made of. */
+  readonly city: CityTile;
+  /** The buildings themselves within `itself` (m) of the eye and what stands for them beyond; the small parts only within `detail`; past `reach` the skyline, of what is tall or `long` (m). */
+  show(x: number, z: number, within: Within): void;
+  hide(): void;
+  /** Whether the ground is where it was built on, near enough: finer tiles are cut from coarser ones, with rounding. */
+  standsOn(ground: (x: number, z: number) => number): boolean;
+  /** What casts shadows: each part once. */
+  casters(): readonly Mesh[];
+  dispose(): void;
+}
+/**
+ * sea: its height in the map's frame; changed: called with each new mesh, before it shows, and when what stood
+ * here before is gone. before: that, of the same tile (a place's own skyline): it is drawn until all that is wanted of
+ * these is built, so that there is no gap and nothing twice, and then disposed.
+ */
 export function cityMeshes(
   city: CityTile, rect: { x0: number; z0: number; x1: number; z1: number }, name: string, scene: Scene, material: Material, foundation: number,
-  heightAt: (x: number, z: number) => number, sea: number, builds: BuildQueue, changed: (mesh: Mesh) => void, pool?: Pool,
-) {
+  heightAt: (x: number, z: number) => number, sea: number, builds: BuildQueue, changed: (mesh?: Mesh) => void, pool?: Pool, before?: CityMeshes,
+): CityMeshes {
   const width = rect.x1 - rect.x0, depth = rect.z1 - rect.z0, half = Math.max(width, depth) / PARTS / 2;
   const parts = Array.from({ length: PARTS * PARTS }, (_, i): Part => ({
     x: rect.x0 + (i % PARTS + 0.5) * width / PARTS, z: rect.z0 + (Math.floor(i / PARTS) + 0.5) * depth / PARTS,
@@ -65,6 +81,7 @@ export function cityMeshes(
   }
   let gone = false, wanted: () => void = () => {};
   const on = (part: Part, kind: Kind, shown: boolean) => { for (const m of part.meshes[kind] ?? []) m.setEnabled(shown); };
+  const hideAll = () => { for (const m of sky.meshes ?? []) m.setEnabled(false); for (const part of parts) for (const kind of ['near', 'small', 'far'] as const) on(part, kind, false); };
   function* build(part: Part, kind: Kind) {
     if (gone || part.meshes[kind]) return;
     const data = yield* meshData(part.buildings, part.x, part.z, KINDS[kind].faces, foundation);
@@ -74,39 +91,55 @@ export function cityMeshes(
     wanted();
   }
   return {
-    /** The buildings themselves within `itself` (m) of the eye and what stands for them beyond; the small parts only within `detail`; past `reach` the skyline, of what is tall or `long` (m). */
-    show(x: number, z: number, { reach, itself, detail, long }: { reach: number; itself: number; detail: number; long: number }) {
-      wanted = () => {
+    city,
+    show(x, z, within) {
+      const { reach, itself, detail, long } = within;
+      /** Shows what there is of them; whether that is all that is wanted. */
+      const showOwn = () => {
+        let whole = true;
         const away = Math.hypot(Math.max(0, rect.x0 - x, x - rect.x1), Math.max(0, rect.z0 - z, z - rect.z1)), far = away > reach;
-        if (far && sky.long !== long) builds.add(sky.key, () => buildSky(long));
+        if (far && sky.long !== long) { builds.add(sky.key, () => buildSky(long)); whole = false; }
         for (const m of sky.meshes ?? []) m.setEnabled(far);
         if (far) {
           if (sky.meshes) for (const part of parts) for (const kind of ['near', 'small', 'far'] as const) on(part, kind, false);
-          return;
+          return whole;
         }
         for (const part of parts) {
           if (!part.buildings.length) continue;
           const away = Math.hypot(Math.max(0, Math.abs(x - part.x) - half), Math.max(0, Math.abs(z - part.z) - half));
           const kind: Kind = away < itself ? 'near' : 'far', other = kind === 'near' ? 'far' : 'near';
           const need: Kind[] = away < detail ? [kind, 'small'] : [kind];
-          for (const k of need) if (!part.meshes[k]) builds.add(part.keys[k], () => build(part, k));
+          for (const k of need) if (!part.meshes[k]) { builds.add(part.keys[k], () => build(part, k)); whole = false; }
           on(part, kind, true);
           on(part, other, !part.meshes[kind]); // until the right one is built
           on(part, 'small', away < detail);
+        }
+        return whole;
+      };
+      wanted = () => {
+        const whole = showOwn();
+        if (!before) return;
+        if (whole) {
+          before.dispose();
+          before = undefined;
+          changed();
+        } else {
+          hideAll();
+          before.show(x, z, within);
         }
       };
       wanted();
     },
     hide() {
-      wanted = () => { for (const m of sky.meshes ?? []) m.setEnabled(false); for (const part of parts) for (const kind of ['near', 'small', 'far'] as const) on(part, kind, false); };
-      wanted();
+      wanted = hideAll;
+      hideAll();
+      before?.hide();
     },
-    /** Whether the ground is where it was built on, near enough: finer tiles are cut from coarser ones, with rounding. */
-    standsOn: (ground: (x: number, z: number) => number) => parts.every((p) => p.buildings.every(({ b, ground: is, x, z }) => b.sea || Math.abs(is - ground(x, z)) < 0.05)),
-    /** What casts shadows: each part once. */
-    casters: (): readonly Mesh[] => parts.flatMap((p) => p.meshes.near ?? p.meshes.far ?? []),
+    standsOn: (ground) => parts.every((p) => p.buildings.every(({ b, ground: is, x, z }) => b.sea || Math.abs(is - ground(x, z)) < 0.05)),
+    casters: () => before?.casters() ?? parts.flatMap((p) => p.meshes.near ?? p.meshes.far ?? []),
     dispose() {
       gone = true;
+      before?.dispose();
       for (const m of sky.meshes ?? []) m.dispose(false, false);
       for (const part of parts) for (const list of Object.values(part.meshes)) for (const m of list) m.dispose(false, false); // the material is shared
     },
@@ -115,7 +148,7 @@ export function cityMeshes(
 
 /** Whether a building shows from kilometres away: tall, or this long (m), as a terminal or a part of a long bridge is. */
 function isLandmark(b: CityBuilding, long: number) {
-  if (b.tall > 60) return true;
+  if (b.tall > LANDMARK) return true;
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (let i = 0; i < b.points.length; i += 3) { x0 = Math.min(x0, b.points[i]); x1 = Math.max(x1, b.points[i]); z0 = Math.min(z0, b.points[i + 2]); z1 = Math.max(z1, b.points[i + 2]); }
   return Math.max(x1 - x0, z1 - z0) > long && b.tall > 8;

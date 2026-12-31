@@ -124,6 +124,18 @@ manifest. The editable outlines stay in Git and survive clean builds.
 - Jobs auto-abort if errors exceed successes (`failed >= 30 && failed > ok`). Resume skips tiles already on disk and known 404s in `missing.jsonl`.
 - Licence, `commercial_redistribution`, and attribution text are copied into every `manifest.json` and `ATTRIBUTION.txt`.
 
+## What the server may do itself
+
+`server.ts` has one thread: while it computes, the game, the benches and the panel all wait. So it only reads and answers, and
+gives anything longer than about 50 ms to another process:
+
+- Builds are programs of their own (`buildPlace.ts`, `rebuildPlaces.ts`).
+- Tiles made when asked for, and releases, drafts, undo and take down, go to a lane (`lanes.ts` starts them, `laneWork.ts` is what runs in
+  one): two processes for tiles, one for cities' tiles, one for stores. A tile asked for twice is made once. Lanes start when needed,
+  end after 5 minutes without work and with the server; if one stops, its requests get a 500 and the next starts another.
+- For new long work, add it to `Work` in `lanes.ts` and to `run` in `laneWork.ts`: its answer goes over IPC (plain data and Buffers), and
+  its errors keep their HTTP status (`statusOf.ts`).
+
 ## Directory layout
 
 ```text
@@ -142,6 +154,7 @@ src/
   dev.ts                        pnpm dev: runs server.ts --dev, restarts it when a server file really changes (not src/ui)
   server.ts                     Local HTTP server, API routes, SSE live reload, dynamic port fallback;
                                 serves the UI (Vite middleware with --dev, else dist/)
+  lanes.ts, laneWork.ts         The server's long work in processes of their own ("What the server may do itself")
   placesApi.ts                  Places list rows, place detail, build flags from settings, storage report
   place/settings.ts             Per-place settings (place-settings/<slug>.json)
   i18n/                         UI words (locales/en.ts, es.ts)

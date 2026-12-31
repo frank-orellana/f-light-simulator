@@ -47,11 +47,12 @@ const where = computed(() => {
 
 <style scoped>
 /* Columns of a fixed width, so the box keeps its size as the numbers change. */
-dl { display: grid; grid-template-columns: minmax(8ch, auto) 5ch 4ch; gap: 0 4px; align-items: baseline; margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+dl { display: grid; grid-template-columns: minmax(8ch, auto) 5ch 4ch; gap: 0 4px; align-items: baseline; margin: 0; font-size: 0.75em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 dt { color: #bcd; }
 dd { margin: 0; text-align: right; font-weight: 600; }
+.fps, .fps + dd, .fps + dd + dd { font-size: calc(1em / 0.75); }
 .fps { color: inherit; font-weight: 600; }
 /* A tap selects the whole position, to copy it. */
-.where { grid-column: 1 / -1; text-align: left; font-size: 0.75em; white-space: pre; pointer-events: auto; user-select: all; }
+.where { grid-column: 1 / -1; text-align: left; white-space: pre; pointer-events: auto; user-select: all; }
 small, .unit { color: #bcd; font-weight: 400; font-size: smaller; text-align: left; }
 </style>

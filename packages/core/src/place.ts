@@ -83,6 +83,8 @@ export interface PlaceManifest {
   terrain?: { file: string; format: 'FLTR'; sourceId: string };
   /** The mountains in sight beyond the drawn ground (farMountains.ts) and their one photo; absent: none. */
   mountains?: { file: string; format: typeof MOUNTAIN_FORMAT; sourceId: string; photo: string; photoSourceId: string };
+  /** The tall buildings of a city in sight, a pack (tilePacks.ts) of city tiles, gzipped, for before its streamed tiles are there, or without a connection; absent: none. */
+  skyline?: { file: string; format: 'FLWP'; sourceId: string };
   features?: {
     trees?: PlaceFeatureFile & { format: typeof TREE_FILE_FORMAT };
     buildings?: PlaceFeatureFile;
@@ -399,6 +401,7 @@ export function fieldMapFromManifest(place: PlaceManifest, basePath: string, dat
     pois: place.flatten,
     ...(place.terrain ? { terrainFile: at(place.terrain.file), terrainCredit: credits(place, [place.terrain.sourceId]) } : {}),
     ...(place.mountains ? { mountains: { file: at(place.mountains.file), photo: at(place.mountains.photo) } } : {}),
+    ...(place.skyline ? { skyline: at(place.skyline.file) } : {}),
     ...(airportMeta ? { airportMeta } : {}),
   };
 }

@@ -63,3 +63,9 @@ U.S. Geological Survey National Hydrography Dataset
   (https://openmaptiles.org/). Source tiles: OpenFreeMap (https://openfreemap.org/).
   Its aerial photos (.jpg) had bridges, boats and shadows painted out with the help of OpenStreetMap's
   water and bridges. They and the place's other files keep their own licences.
+
+Boston Planning Department
+  Source: us-ma-boston-3d-models
+  Licence: PDDL 1.0 (public domain dedication)
+  Commercial redistribution: yes
+  Terms: https://opendatacommons.org/licenses/pddl/1-0/

@@ -148,11 +148,10 @@ export function listSettings(): PlaceSettings[] {
     });
 }
 
-/** The place whose slug or airport code this is ('KGHG', 'GHG', 'marshfield'). */
-export function findSettings(code: string): PlaceSettings | null {
+/** The place whose slug or airport code this is ('KGHG', 'GHG', 'marshfield'); all: listSettings(), for many at once. */
+export function findSettings(code: string, all = listSettings()): PlaceSettings | null {
   const c = code.trim().toUpperCase();
   const slug = code.trim().toLowerCase();
-  const all = listSettings();
   return all.find((s) => s.slug === slug)
     ?? all.find((s) => s.code && (s.code === c || s.code === `K${c}` || `K${s.code}` === c))
     ?? null;
@@ -278,8 +277,8 @@ export function deleteSettings(slug: string): void {
 }
 
 /** Where a place is, for the world-tile tools: its code, slug, frame origin and world reach, m. */
-export function placeLocation(code: string) {
-  const s = findSettings(code);
+export function placeLocation(code: string, all?: PlaceSettings[]) {
+  const s = findSettings(code, all);
   return s && {
     icao: s.code ?? code,
     slug: s.slug,

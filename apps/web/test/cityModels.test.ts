@@ -22,7 +22,7 @@ const building: CityBuilding = {
 };
 const scene = new Scene(new NullEngine()), rect = { x0: 1000, z0: 2000, x1: 2800, z1: 3800 };
 const builds = createBuildQueue(), built: Mesh[] = [];
-const make = () => cityMeshes({ cover: emptyCover(), buildings: [building] }, rect, 't', scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => built.push(m));
+const make = () => cityMeshes({ cover: emptyCover(), buildings: [building] }, rect, 't', scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => { if (m) built.push(m); });
 const city = make(), reach = { reach: 5000, itself: 1000, detail: 300, long: 110 };
 /** A run stops after its share of a frame: as many as there can be jobs. */
 const runAll = () => { for (let i = 0; i < 9; i++) builds.run(); };
@@ -72,7 +72,7 @@ test('what it has stays until the right one is built', () => {
 
 test('beyond its reach only what is large, all of a tile in one', () => {
   const tall = { ...building, tall: 61 }, from = built.length;
-  const other = cityMeshes({ cover: emptyCover(), buildings: [building, tall] }, rect, 'sky', scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => built.push(m));
+  const other = cityMeshes({ cover: emptyCover(), buildings: [building, tall] }, rect, 'sky', scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => { if (m) built.push(m); });
   other.show(9000, 2200, reach);
   runAll();
   assert.deepEqual(built.slice(from).map((m) => [m.name, m.subMeshes[0].indexCount]), [['worldCitySky@sky', 6]]);
@@ -87,10 +87,52 @@ test('beyond its reach only what is large, all of a tile in one', () => {
 });
 
 test('a bridge stands above the sea, whatever the ground; nothing of it is a foundation', () => {
-  const from = built.length, bridge = cityMeshes({ cover: emptyCover(), buildings: [{ ...building, sea: true }] }, rect, 'b', scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => built.push(m));
+  const from = built.length, bridge = cityMeshes({ cover: emptyCover(), buildings: [{ ...building, sea: true }] }, rect, 'b', scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => { if (m) built.push(m); });
   bridge.show(2000, 2200, reach);
   runAll();
   const ys = built[from].getVerticesData('position')!.filter((_, i) => i % 3 === 1);
   assert.deepEqual([Math.min(...ys), Math.max(...ys)], [-7, 6]);
   bridge.dispose();
+});
+
+test("a place's own skyline stands until all of the streamed tile is built, then only that", (t) => {
+  const tall = { ...building, tall: 61 }, alone = { ...tall, faces: [wall], large: 1, own: 1 }; // as in a skyline: the one shape for any distance
+  const of = (name: string, buildings: CityBuilding[], before?: ReturnType<typeof make>) => {
+    const mine: Mesh[] = [], changes: (Mesh | undefined)[] = [];
+    const meshes = cityMeshes({ cover: emptyCover(), buildings }, rect, name, scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => { changes.push(m); if (m) mine.push(m); }, undefined, before);
+    return { meshes, changes, shown: () => mine.filter((m) => !m.isDisposed() && m.isEnabled()).map((m) => m.name) };
+  };
+  const own = of('own', [alone]);
+  own.meshes.show(4000, 2200, reach);
+  runAll();
+  assert.deepEqual(own.shown(), ['worldCityFar@own/0']);
+  own.meshes.show(2000, 2200, reach);
+  runAll();
+  assert.deepEqual(own.shown(), ['worldCity@own/0']);
+
+  const streamed = of('streamed', [tall, { ...building, u: 0.9, v: 0.9 }], own.meshes);
+  streamed.meshes.show(2000, 2200, reach);
+  // A step of the work in each frame: until the last, only the skyline's.
+  let now = 0, frames = 0;
+  t.mock.method(performance, 'now', () => now += 100);
+  for (; own.shown().length && frames < 50; frames++) {
+    assert.deepEqual([streamed.shown(), own.shown()], [[], ['worldCity@own/0']]);
+    assert.deepEqual(streamed.meshes.casters(), own.meshes.casters());
+    builds.run();
+  }
+  t.mock.restoreAll();
+  assert.ok(frames > 2);
+  assert.deepEqual(own.shown(), []);
+  assert.deepEqual(streamed.shown().sort(), ['worldCity@streamed/0', 'worldCityFar@streamed/63']);
+  assert.equal(streamed.changes.at(-1), undefined); // told that what stood there is gone
+  streamed.meshes.dispose();
+
+  // A tile left before it is built takes both away.
+  const other = of('other', [alone]), late = of('late', [tall], other.meshes);
+  other.meshes.show(2000, 2200, reach);
+  runAll();
+  late.meshes.show(2000, 2200, reach);
+  late.meshes.dispose();
+  runAll();
+  assert.deepEqual([other.shown(), late.shown()], [[], []]);
 });

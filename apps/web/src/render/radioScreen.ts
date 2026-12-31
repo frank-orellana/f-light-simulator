@@ -11,6 +11,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { FovView, VideoQuality } from '@f-light/core/settings';
 import { createCameraRig, type CameraRig, type SolidAt } from './cameras';
+import { picturesOnly } from './nearestTrees';
 import { createRadioModel, radioScreenPlace } from './radioModel';
 import { RADIO_EYE, RADIO_LEAN, RADIO_SHAPE, type RadioAt } from './radioView';
 import { skipTiles } from './treeBatch';
@@ -62,7 +63,7 @@ export interface RadioScreen {
 }
 
 /**
- * skip: meshes its camera, at eye, leaves out though it could see them (far trees and houses).
+ * skip: meshes its camera, at eye, leaves out though it could see them (far trees and houses, and the near trees' models).
  */
 export function createRadioScreen(
   scene: Scene, plane: TransformNode, look: () => AirplaneLook | undefined, main: CameraRig,
@@ -74,6 +75,7 @@ export function createRadioScreen(
   const video = new RenderTargetTexture('radioVideo', videoSize(0, 'low'), scene);
   video.activeCamera = rig.camera;
   skipTiles(rig.camera, skip); // the trees', drawn in batches
+  picturesOnly(rig.camera); // a small picture, where models would cost as many triangles as on the whole screen
   // The meshes its camera's layer mask allows, in its sight, but those skipped. A list of our
   // own, not renderListPredicate or renderList: Babylon watches that one, and filling it again
   // each frame marks every mesh of the scene to have its materials' lights worked out again

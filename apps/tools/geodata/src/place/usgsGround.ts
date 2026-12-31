@@ -117,7 +117,10 @@ export async function usgsGround(lat: number, lon: number): Promise<number | und
     if (i < 0 || j < 0 || i >= s.width || j >= s.width) return NaN;
     return (await piece(s, Math.floor(j / s.side) * s.across + Math.floor(i / s.side)))[(j % s.side) * s.side + i % s.side];
   };
-  const [a, b, c, d] = await Promise.all([at(x0, y0), at(x0 + 1, y0), at(x0, y0 + 1), at(x0 + 1, y0 + 1)]);
+  // Nearly always all four are in one piece: asked for once, as a map's ground is millions of heights.
+  const u = x0 % s.side, v = y0 % s.side, k = v * s.side + u, one = u >= 0 && v >= 0 && u + 1 < s.side && v + 1 < s.side && x0 + 1 < s.width && y0 + 1 < s.width
+    ? await piece(s, Math.floor(y0 / s.side) * s.across + Math.floor(x0 / s.side)) : undefined;
+  const [a, b, c, d] = one ? [one[k], one[k + 1], one[k + s.side], one[k + s.side + 1]] : await Promise.all([at(x0, y0), at(x0 + 1, y0), at(x0, y0 + 1), at(x0 + 1, y0 + 1)]);
   if (!(Math.min(a, b, c, d) > NOTHING)) return undefined;
   return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
 }

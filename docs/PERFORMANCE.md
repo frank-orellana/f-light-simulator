@@ -100,7 +100,7 @@ Babylon's version. It needs a computer with a GPU and Playwright's Chromium
 | Command | What it does |
 |---|---|
 | `pnpm bench` | Builds the game, runs the scenes on Low, Medium and High, checks them against the baseline and fails if one got worse; then some with the scenery streamed, not checked (below) |
-| `pnpm bench --save` | Keeps these numbers as the baseline (`apps/web/e2e/bench-baseline.json`, in git). Say why in the commit |
+| `pnpm bench --save` | Keeps these numbers as the baseline (`apps/web/e2e/bench-baseline.json`, in git). Say why in the commit. The one in git is still of the old trees: until it is saved again, `pnpm bench` says how the new ones differ from them |
 | `pnpm bench --against main~3` | Builds that commit too, runs both in turns (4 runs of each, each build first every second time) and compares times and pictures (High unless `--preset`) |
 | `pnpm bench --on SERIAL` | Measures on a phone, a tablet or a Quest on USB, untouched (On a phone or a headset); a laptop's name: at the station (below) |
 | `pnpm bench --serve` | Serves the build on the LAN, for a device that is not on USB, to measure, or to play with streamed scenery and bug reports (below) |
@@ -643,10 +643,10 @@ alone. One run a row, and rows of the same code differed by up to 5 ms over the 
   |---|---:|---:|
   | `game-models` | 60 fps, 18.9 ms, trees 8.0 | 60 fps, 15.6 ms, trees 6.4 |
   | `library-models` | 60 fps, 19.9 ms, trees 8.7 | 60 fps, 12.5 ms, trees 3.8 |
-  | The default game | 40.5 fps, 31.4 ms, trees 19.0 | 55.1 fps, 24.7 ms, trees 13.9 |
+  | The old trees, then the game's | 40.5 fps, 31.4 ms, trees 19.0 | 55.1 fps, 24.7 ms, trees 13.9 |
 
   Not run in turn with the fuller models, so what the slimming alone gives isn't proven.
-- **The default game is no slower for this work**: 0789e6cd (main) and 556b0faa (the trees' branch), two runs each: 34.8 and 36.9 against
+- **The game with its old trees was no slower for this work**: 0789e6cd (main) and 556b0faa (the trees' branch), two runs each: 34.8 and 36.9 against
   38.9 and 36.2 fps over the woods, 60 and 60 against 59.7 and 60 in the overview, 54.4 and 55.8 against 55.8 and 54.3 in flight.
 - Near wood was 3.7 to 4.2 ms over the woods and is 0.4 at most: it was drawn first, then covered by leaves.
 - Tried and dropped, no gain that could be measured: lighter models for trees small on the screen (under 150 or 250 px), a
@@ -660,6 +660,30 @@ alone. One run a row, and rows of the same code differed by up to 5 ms over the 
   | kPad, Medium, 32 → 64 | 42.9 → 42.8 ms, 45.2 → 45.1 fps | 41.5 → 43.7 ms, 51.6 → 48.4 fps |
   | Satellite, Low, 16 → 32 | 14.1 → 14.9 ms, 60 fps both | |
   | Satellite, Medium, 32 → 64 | 40.0 → 40.9 ms, 26.6 → 25.9 fps | |
+- **Only the models in view are drawn, and none in the radio's video** (2026-12-30; TREES.md). All chosen models were drawn, also those beside and
+  behind the camera, and the ground view's video drew them once more. Triangles of the whole picture, Marshfield, 1600 x 900, desktop
+  Chromium; as many models are in view as before, and the ground view looks the same:
+
+  | | Old trees | Set, all models | Set, in view, video of pictures |
+  |---|---:|---:|---:|
+  | Ultra: chase / ground | 329k / 461k | 505k / 790k | 375k / 462k |
+  | Ultra: cockpit / woods | 439k / 837k | 559k / 648k | 496k / 617k |
+  | High: chase / ground | 157k / 223k | 319k / 336k | 158k / 249k |
+  | High: cockpit / woods | 194k / 560k | 352k / 391k | 221k / 370k |
+- **Choosing the near trees** (2026-12-30): once a frame instead of twice, and only the kinds that changed are sent. The script alone (Node, no
+  graphics card, 256 models, 60 frames a second): chase 0.34 to 0.18 ms a frame and 240 to 29 KB sent, ground 0.12 to 0.11 ms, with the cull included.
+  In `pnpm bench` (High, processor 4x slower) `scenery` is 1.1 ms in chase, 1.3 in the cockpit and 0.7 on the ground; chase was 1.4 to 1.8 before.
+- **On maps with a streamed world** (2026-12-30, desktop, processor at full speed): only the map's own trees become models, never those of
+  `worldTrees.ts`, so the count holds however many forests are loaded. Models drawn, `scenery` ms, and streamed trees loaded:
+
+  | | Low | High | Ultra |
+  |---|---|---|---|
+  | Marshfield, chase | 0, 0.1 ms, 502 | 26, 0.3 ms, 23,945 | 134, 0.3 ms, 88,457 |
+  | Marshfield, ground | 0, 0.1 ms, 502 | 84, 0.1 ms, 23,945 | 204, 0.3 ms, 88,457 |
+  | Marshfield, `woods` | 30, 0.1 ms, 502 | 166, 0.1 ms, 23,946 | 166, 0.1 ms, 88,457 |
+  | MSLP, ground | 0, 0.1 ms, 8,059 | 214, 0.3 ms, 35,409 | |
+  | KBOS, terminals | | 1, 0 ms, 12,964 | 12, 0 ms, 43,498 |
+  | KBOS, `bostonFlight` | | 0, 0.2 ms, 19,073 | 0, 0.2 ms, 60,999 |
 - Tried and dropped (Frank, 2026-12-30): simpler models for the trees deep in a forest, told by the forest's edge. The most it could give is every
   model at a lower level: on High, Medium's models save 0.9 ms of 18.8 over the woods and 0.8 of 15.4 inside, Low's 2.2 and 1.5 (four runs
   each, `game-models`). Only the trees inside would change, so the real gain is a part of that. Ultra not measured.

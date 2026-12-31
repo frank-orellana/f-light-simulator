@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 
-// Without Vite: import.meta.env is given here, and of the platform only where a tile is.
-const PLATFORM = 'data:text/javascript,export const placeFetch = fetch, remoteTileAt = async (file) => ({ url: "https://places.test/" + file, packed: false });';
+// Without Vite: import.meta.env is given here, and of the platform only where a tile is and a report that goes nowhere.
+const PLATFORM = 'data:text/javascript,export const placeFetch = fetch, remoteTileAt = async (file) => ({ url: "https://places.test/" + file, packed: false }), reportMissing = () => {};';
 registerHooks({
-  resolve: (id, context, next) => (/platform\/(placeFiles|places)$/.test(id) ? { url: PLATFORM, shortCircuit: true } : next(id === './isTile' ? './isTile.ts' : id, context)),
+  resolve: (id, context, next) => (/platform\/(placeFiles|places|errors)$/.test(id) ? { url: PLATFORM, shortCircuit: true } : next(id === './isTile' ? './isTile.ts' : id, context)),
   load: (url, context, next) => {
     const file = next(url, context);
     return url.endsWith('/worldFiles.ts') ? { ...file, source: `import.meta.env = {};${file.source}` } : file;

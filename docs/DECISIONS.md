@@ -302,14 +302,15 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   triggers in separate versioned files. Resolve each against the stable map id (place id
   for a built POI), never a build timestamp. Reject missing references in the editor so
   rebuilding imagery cannot silently move a start or drop a trigger.
+- **A city's skyline comes with the place** (Frank's idea, 2026-12-30: Logan offline should see downtown): only what is over 60 m within
+  7 km, by one rule at the build, in the streamed tiles' own format and shapes, 372 kB for Logan (TERRAIN.md, Skylines).
 - **Engine-neutral content.** glTF models, JSON maps, places and tracks; no Babylon-only formats.
 - **Models are files of named parts** (2026-12-22; [MODELS.md](MODELS.md)). Our own small JSON
   format is the source; glTF is built from it and never edited. One mesh builder in core serves
   the editor and the build. The editor is a mode of the track builder, and agents connect to it
   (MCP in its dev server, for programs on this PC only, though the editor they work in may be
   open on a paired phone; their edits land on the user's undo list).
-  The forests' trees still come from their Blender script; those in the library are made of our own shapes, and replace
-  them if they work out in the game (todo/trees.md). The Cadet proved the model first, its flight spec measured from
+  The forests' trees are the library's too, made of our own shapes ("The game draws the tree set", below), no longer from a Blender script. The Cadet proved the model first, its flight spec measured from
   it, with typed values where a shape cannot tell; Frank flew both and it replaced the old Cadet.
   A model put in another is a copy, taken again only when asked, never a reference.
 
@@ -334,7 +335,7 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   shadows (`useContactHardeningShadow`) don't work here. Safari draws with Metal, where ANGLE doesn't check this;
   not tried on an iPhone.
 - **Tree work has to serve any tree we may come up with; all other tree work is stopped** (Frank, 2026-12-26, stricter
-  2026-12-29). Any tree may change or be gone tomorrow: the game's five kinds, Blender's, and those in the model library.
+  2026-12-29). Any tree may change or be gone tomorrow: the game's own kinds, Blender's, and those in the model library.
   The test: would it still be of use, unchanged, if every tree were swapped for another tomorrow?
   - Goes on: what takes any model from the library and works the rest out from it (its levels, far pictures, what is
     solid), and how trees are placed, batched, faded, shaded and measured, whichever they are.
@@ -342,6 +343,20 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
     `?tree_set=blender` trial, or a number in the code that fits one tree.
   - A tree is used to try such work, never as its goal: try it on two that differ much, such as a maple and a pine.
   - How the trees in the model library look is Frank's own work in the model editor.
+- **The game draws the tree set `game-models`** (Frank, 2026-12-30: "start using the new trees"). Decided with it:
+  - Its files are `apps/web/public/trees`, and what is solid of them core's `data/trees.json`, both in git;
+    `../data/trees/game-models` is where they are made.
+  - The old trees are out of the app. `?tree_set=old-trees` draws them as they were, by their own rules, to compare;
+    before the switch that name drew their pictures with only the nearest few near, a mix nobody played with.
+  - Their drawing code stays until Frank, with the measurements, says it can go.
+  - `pnpm trees` writes only to `../data/trees/old-trees`: it can no longer replace the game's trees or what is solid.
+  - The physics knows only the game's own trees: with `?tree_set=old-trees` an aircraft hits the new shapes. Good
+    enough to compare looks and speed.
+- **Near trees are drawn only where the camera looks, and the radio's video shows trees as pictures only** (agent, 2026-12-30;
+  TREES.md, PERFORMANCE.md, "What the near trees cost"). The video is at most 512 px wide, and models cost it as many triangles as the
+  whole screen. No coarser models for the far ones of the nearest trees yet: docs/todo/trees.md has the numbers.
+- **Small faults of the new trees left as they are** (agent, 2026-12-30): leaf cards seen edge-on from close above (TREES.md, "Known problems"), and
+  far pictures made smaller on a device that takes at most 4,096 px, where the change does not show (TREES.md, "Tree sets").
 - **Target device: the kPad** (Frank, 2026-12-26): 60 fps on Low, 40 to 60 on Medium. The Blackview BV4900 Pro
   is no longer the Low target. Both stay for stress tests and debugging, on High or Ultra too where it helps.
   Follow ARCHITECTURE.md "Performance"; anything that trades looks for speed joins the graphics presets.

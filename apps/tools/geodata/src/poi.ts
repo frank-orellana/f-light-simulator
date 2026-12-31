@@ -11,10 +11,9 @@ import type { AirportItem } from './ourairports.ts';
 import { BUILD_CACHE, PLACES_DIR, WEB_PLACES_DIR } from './paths.ts';
 import { BUILDER_VERSION, parseBuilderVersion, type PlaceDetailZone, type PlaceFlyingArea } from './place/manifest.ts';
 import { defaultDetailZone, regionalDefaultsFor, resolveImageryRings } from './place/recipes.ts';
-import { listSettings, placeLocation } from './place/settings.ts';
+import { listSettings, placeLocation, type PlaceSettings } from './place/settings.ts';
 
 type PlaceRecipe = NonNullable<ReturnType<typeof placeLocation>>;
-const findRecipe = (code: string) => placeLocation(code) ?? undefined;
 import { defaultFlyingArea, flattenFor, FLYING_AREA_HALF, runwayAxes, resolveSpots } from './place/plan.ts';
 import { pointInBBoxes } from './sources.ts';
 import type { TileSource } from './sources.ts';
@@ -243,9 +242,9 @@ function findMatchingPlace(places: BuiltPlaceInfo[], codes: Set<string>, recipe:
   return null;
 }
 
-function findMatchingRecipe(codes: Set<string>): PlaceRecipe | undefined {
+function findMatchingRecipe(codes: Set<string>, all: PlaceSettings[]): PlaceRecipe | undefined {
   for (const c of codes) {
-    const r = findRecipe(c);
+    const r = placeLocation(c, all);
     if (r) return r;
   }
   return undefined;
@@ -290,10 +289,11 @@ export async function enrichAirportMapItems(
 ): Promise<AirportMapItem[]> {
   const places = await loadBuiltPlaces();
   const recSources = sources.filter((s) => s.recommended);
+  const settings = listSettings();
 
   return airports.map((a) => {
     const codes = matchCodes([a.code, a.ident, a.local, a.iata, a.faa?.icao, a.faa?.id]);
-    const recipe = findMatchingRecipe(codes);
+    const recipe = findMatchingRecipe(codes, settings);
     const place = findMatchingPlace(places, codes, recipe);
     const tileJobs = matchingJobsFor(codes, a.lat, a.lon).length;
     const inRegionRecommended = recSources.filter((s) => pointInBBoxes(s.bboxes, a.lat, a.lon)).length;
@@ -542,7 +542,7 @@ export async function getPoiDetail(params: PoiQueryParams, db: DatabaseSync | nu
   const codes = matchCodes([params.code, params.ident, airport?.code, airport?.ident, airport?.local, airport?.iata, faa?.icao, faa?.id]);
 
   const places = await loadBuiltPlaces();
-  const recipe = findMatchingRecipe(codes);
+  const recipe = findMatchingRecipe(codes, listSettings());
   const place = findMatchingPlace(places, codes, recipe);
   const tileJobs = matchingJobsFor(codes, lat, lon);
 

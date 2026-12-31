@@ -11,6 +11,7 @@ import type { PreviewStats } from '../dev/PoiPreviewHud.vue';
 import { findTrack, isTestTrack, mapScenery } from '../platform/courseContent';
 import { reportAsyncError } from '../platform/errors';
 import { finishPlace } from '../platform/placeFiles';
+import { keptMaps } from '../platform/keptMaps';
 import { catalogFor, clearPlaceCache, loadPlaceCatalog, placesAway, resolveMap, setTilesFor, type PlaceCatalog, type ResolvedPlaceEntry } from '../platform/places';
 import { setTelemetryEnabled } from '../platform/telemetry';
 import { loadTerrain } from '../render/field';
@@ -67,7 +68,8 @@ export function usePoiPreview(deps: PoiPreviewDeps) {
   }
 
   /** Puts the session and the scenery on this map (the default one if unknown), on its terrain. */
-  async function useMap(id: string | undefined, courseId?: string) {
+  const useMap = (id: string | undefined, courseId?: string) => keptMaps.whileLoading(id ?? findMap(undefined).id, loadMap(id, courseId));
+  async function loadMap(id: string | undefined, courseId?: string) {
     const t0 = performance.now();
     if (previewSlug.value) {
       previewStats.loading = true;
@@ -90,6 +92,7 @@ export function usePoiPreview(deps: PoiPreviewDeps) {
     setTilesFor(catalog.find((p) => p.slug === map.id));
     renderer?.setMap(map);
     if (deps.session.map !== map) deps.session.setMap(map);
+    keptMaps.fly(map.id);
     if (previewSlug.value) {
       const entry = catalog.find((p) => p.slug === map.id);
       previewStats.slug = map.id;

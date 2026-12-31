@@ -312,6 +312,10 @@ The usual choice per function, shown in the ? help and proposed by the guided ca
 | Reset | momentary switch or button | Back / View | base button | yoke button | wheel button |
 | Change view | momentary button | top face button | hat | hat | d-pad |
 
+In the menus the stick on roll and pitch moves the choice. A gamepad selects with A and goes back with B; a
+radio selects with its SD switch, any flip of it, on the channel the controller database names SD
+(`app/usePadMenuNav.ts`, `input/switchPress.ts`). A radio without a known SD has no select yet.
+
 #### Nintendo Switch Pro Controller and Joy-Con defaults
 The seed defaults for the Switch Pro (`nintendo-switch-pro`, `057e:2009`) and the three Joy-Con
 models (`nintendo-joy-con-pair`, `nintendo-joy-con-l`, `nintendo-joy-con-r`) combine our gamepad

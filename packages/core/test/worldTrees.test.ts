@@ -86,6 +86,23 @@ test('treesClearOf: on green ground trees stand up to the paving, elsewhere past
   assert.deepEqual(at(treesClearOf(trees, { extent: 4096, buildings: [], roads, green: [], water: [] })), [1055]);
 });
 
+test('treesClearOf: the same trees as when every ring is asked, for shapes of many rings', async () => {
+  const { treesClearOf } = await import('../src/worldTrees.ts');
+  const { inRing } = await import('../src/math.ts');
+  let seed = 7;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  // Rings of any size that lie over each other and past the tile's edge, as holes and neighbours do.
+  const ring = (): [number, number][] => {
+    const x = random() * 4400 - 150, y = random() * 4400 - 150, r = 10 + random() ** 4 * 1500, n = 3 + Math.floor(random() * 9);
+    return Array.from({ length: n }, (_, i) => [Math.round(x + r * (0.4 + random()) * Math.cos(i / n * 2 * Math.PI)), Math.round(y + r * (0.4 + random()) * Math.sin(i / n * 2 * Math.PI))]);
+  };
+  const buildings = [1, 2, 40, 200, 0].map((n) => Array.from({ length: n }, ring)), water = [[ring(), ring()]];
+  const trees = Array.from({ length: 3000 }, () => ({ u: random(), v: random(), height: 10, kind: 0 }));
+  const plain = trees.filter((t) => ![...buildings, ...water].some((rings) => rings.filter((r) => inRing(r, t.u * 4096, (1 - t.v) * 4096)).length % 2));
+  assert.ok(plain.length > 300 && plain.length < 2700, `${plain.length} of ${trees.length} are left`);
+  assert.deepEqual(treesClearOf(trees, { extent: 4096, buildings, roads: [], green: [], water }), plain);
+});
+
 test('world tree tiles say by which rules and from whose land cover they were made', async () => {
   const { isOwnWorldTrees, isWorldTrees } = await import('../src/worldTrees.ts');
   const server = encodeWorldTrees([]), place = encodeWorldTrees([], true);

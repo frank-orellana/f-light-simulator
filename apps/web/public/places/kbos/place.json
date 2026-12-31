@@ -4,8 +4,8 @@
   "slug": "kbos",
   "name": "Boston Logan International Airport",
   "kind": "airport",
-  "version": 24,
-  "built": "2026-12-26T19:52:50.684Z",
+  "version": 25,
+  "built": "2026-12-30T18:32:57.458Z",
   "builder": "geodata build-place 15",
   "origin": {
     "lat": 42.36294444,
@@ -569,6 +569,11 @@
     "format": "FLTR",
     "sourceId": "world-terrain-tiles-aws"
   },
+  "skyline": {
+    "file": "skyline.bin",
+    "format": "FLWP",
+    "sourceId": "us-ma-boston-3d-models"
+  },
   "features": {
     "trees": {
       "file": "trees.bin",
@@ -672,6 +677,15 @@
       "attributionRequired": "yes",
       "termsUrl": "https://openfreemap.org/",
       "vintage": null
+    },
+    {
+      "id": "us-ma-boston-3d-models",
+      "licence": "PDDL 1.0 (public domain dedication)",
+      "credit": "Boston Planning Department",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "no",
+      "termsUrl": "https://opendatacommons.org/licenses/pddl/1-0/",
+      "vintage": null
     }
   ],
   "release": {
@@ -689,8 +703,8 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 3883,
-      "sha256": "f137d22086f71120aeda5ce25d11b6f58ebd6bf2e4197ffa88798dc656d592d6"
+      "bytes": 4080,
+      "sha256": "c46ecf90332961185a374f625eef74ba431f4aefc5b0aa92df59ed77fbdfdf78"
     },
     {
       "path": "buildings.json",
@@ -711,6 +725,11 @@
       "path": "pilot.jpg",
       "bytes": 317885,
       "sha256": "dbde510022d57859c27343c6415ac967eed24dde396c8d36c19c9f8cbd4307dc"
+    },
+    {
+      "path": "skyline.bin",
+      "bytes": 372301,
+      "sha256": "0786405fc160ab5b8dee65f39144e1a7a46314fef5caaf88d3ffdf83bc333d3d"
     },
     {
       "path": "streets.bin",

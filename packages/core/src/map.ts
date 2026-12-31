@@ -244,6 +244,8 @@ export interface FieldMap {
   terrainCredit?: string;
   /** The mountains in sight beyond all of it (farMountains.ts) and their photo, under the web app's public folder; absent: none. */
   mountains?: { file: string; photo: string };
+  /** The tall buildings of a city in sight (place.ts), under the web app's public folder; absent: none. */
+  skyline?: string;
   /** The terrain file once loaded (withTerrain): the ground's heights, in place of hills. */
   terrain?: Terrain;
   /**

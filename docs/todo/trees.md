@@ -14,17 +14,15 @@ too, may change or be gone tomorrow. All other tree work is stopped ([DECISIONS.
       - **Photographed from high, not low:** a picture costs the same to draw either way. Low keeps the crown's outline,
         so the change from one to the other should show little.
       - **One image file a tree, several views in it,** with the crown from above and a normal map for the sun, as today's
-        have (`apps/web/public/trees`), so that most of the code that draws them can stay.
+        have, so that most of the code that draws them can stay.
 
       - **For any tree in the model library:** nothing in it knows a tree by name, and swapping or changing a tree is one
         command. The maple is only the first to try it with; a pine, which differs most, is the second.
 
       Steps:
       - [ ] A baseline of today's trees on each device (PERFORMANCE.md, "A baseline before a big change"). Done but for the Quest 3.
-      - [ ] The pictures from the model build. Today by one command for a whole set (`pnpm tree-set`, TREES.md, "Tree sets").
       - [ ] A forest of them in the game, beside today's trees: done on the kPad and the S21 Ultra; the Quest 3 is left.
       - [ ] Frank looks at it near and far.
-      - [ ] The other trees, and what is solid (`core/src/trees.ts` reads `data/trees.json`) from the model files.
 
       The open questions, as far as the trial answers them:
       - **The middle distance**: the pictures, straight after the near models. A ring of 40 to 80 low models costs the kPad 3 to 6 ms
@@ -46,7 +44,8 @@ too, may change or be gone tomorrow. All other tree work is stopped ([DECISIONS.
             larger than JPEG (PERFORMANCE.md, Ground photos). Look again if they pass some 50 MB, or for the tree sets' far pictures.
       - [ ] Share one broadleaf leaf atlas across forest species so instanced tiles batch into minimal draw calls: the two Blender oaks
             still have `oakSpray.png`, the others `leafClumps.png`. (One needle atlas and one 256×256 bark: done.)
-- [ ] **IMPORTANT: remove all code of the old trees** (Frank, 2026-12-29). If the model editor's trees work out in the
+- [ ] **IMPORTANT: remove all code of the old trees** (Frank, 2026-12-29). The game draws the new ones since 2026-12-30; the
+      old are drawn only by `?tree_set=old-trees` (TREES.md, "The old trees"). If the model editor's trees work out in the
       game, they are its only trees: `tube`s and `foliage` in `packages/core/src/data/models` (TREES.md, "In the model
       library"). Until then build nothing new on what is listed here. In this order:
       - [ ] First, the item above, whole: measured on the devices against today's trees, and Frank says yes to the change.
@@ -56,7 +55,7 @@ too, may change or be gone tomorrow. All other tree work is stopped ([DECISIONS.
       - [ ] And how they are drawn: the old kinds, near models and leaf clusters in `render/vegetation.ts`,
         which of them the streamed forests get (`render/worldTreeLook.ts`; `treeTile.ts`, which plants, knows no tree and stays), the
         `tree_set` switch (`dev/treeSet.ts`, `PoiPreviewHud.vue`, `e2e/game.ts`), `trees.html` with
-        `dev/treeViewer.ts`, `apps/web/public/trees/`, `core/src/data/trees.json`, and `GAME_KINDS` in the track
+        `dev/treeViewer.ts`, `../data/trees/old-trees`, and `GAME_KINDS` in the track
         builder's `forestTrees.ts`.
       - [ ] Keep what is not about how a tree looks: where trees stand (`trees.bin`, `core/src/worldTrees.ts`,
         geodata), and tiles, batches, fading and shadows.
@@ -72,18 +71,20 @@ Stopped on 2026-12-29 and taken off this list (in git before that day): the Blen
       still open (Frank, 2026-12-28). The first set, Blender's pictures only, was better from afar but awful up close
       (Frank, 2026-12-17). It is the way "THIS WEEK" above is built. Measured on the S21, the kPad and satellite
       (PERFORMANCE.md, "Tree sets on trial"), not on the Quest:
-      - [ ] Frank looks at it, near and far, beside today's trees: `?tree_set=library-models`.
+      - [ ] Frank looks at the game's new trees, near and far, beside the old ones: `?tree_set=old-trees`.
       - [ ] Low on the kPad is dearer than today's over the woods (58 frames, not 60): fewer near models there, or cheaper pictures.
       - [ ] Frank flies the shape that the models fill (TREES.md, "Where the models go") and settles its numbers; then perhaps "Fill from" as a function of height.
       - [ ] Measure that drawing, up to 500 m, on the devices: the numbers in PERFORMANCE.md are from before it.
       - [ ] VR and panning the camera: they still have the nearest trees in view.
       - [ ] A tree's near models by what they cost (`NEAREST`, `render/vegetation.ts`, is a fixed count by preset): few of a heavy tree, more of a light one.
-      - [ ] A set of any number of trees, not five kinds (Frank, 2026-12-30: several models of one type are "ideal"; first work out
-        the pictures' memory and the extra draws for each model added): each with the species it stands for and its share, chosen in
-        core so that physics and drawing agree (the choice is now in core `trees.ts` and again in `render/worldTrees.ts`).
+      - [ ] Several models of one type in a set (Frank, 2026-12-30: "ideal"), such as the library's tallMaple, birchClump and
+        lombardyPoplar: a set takes any number of kinds, so only the pictures' memory and the extra draws are left to measure.
       - [ ] The pictures made when the editor saves a tree: one file a tree, and a hash of the model to know which are old.
-      - [ ] If chosen: make it the game's only set, and delete what it replaces and the `tree_set` switch.
-      - [ ] Check that what is solid matches its shapes.
+- [ ] Leaf cards seen edge-on *(maybe)*: from close above some of a near model's cards show as thin straight blades. Hiding them takes each
+      card's true face direction in every leaf pixel; to measure on the Satellite and the Quest before it is built (TREES.md, "Known problems").
+- [ ] A coarser model for the far ones of the nearest trees *(maybe; only if the Quest is still slower at Ultra near a runway)*. From a runway all
+      models stand beyond 200 m, 34 to 75 px tall, with about 1,070 triangles each at Ultra. Medium's (2.4 times fewer) would save 57k to 110k
+      of 375k to 496k triangles, for 130 to 370 KB more to load, up to 10 more draws, and a change of shape that could show.
 - [ ] Measure 32 near trees on Low and 64 on Medium with a tree set on the Blackview (kPad and Satellite done: PERFORMANCE.md, "What the near trees cost").
 - [ ] Distant trees still sparkle a little in VR with "Steady distant trees" on, though much better than before
       (Frank, Quest 3, 2026-12-25). For when the trees are improved; causes and what was done: PERFORMANCE.md,

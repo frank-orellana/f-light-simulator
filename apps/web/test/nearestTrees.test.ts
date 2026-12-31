@@ -14,7 +14,7 @@ import { Scene } from '@babylonjs/core/scene.js';
 
 // The game's own imports leave Babylon's .js out, which Vite adds and Node does not.
 registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/\w+$/.test(id) ? `${id}.ts` : id, context) });
-const { NearestPlaces, nearestTrees, newSight, sightOf } = await import('../src/render/nearestTrees.ts');
+const { NearestPlaces, nearestTrees, newSight, picturesOnly, sightOf } = await import('../src/render/nearestTrees.ts');
 
 /** Places all over a square, the same every time. */
 function wood(count: number, size: number) {
@@ -36,6 +36,17 @@ test('the nearest places are those that measuring every one gives, near to far',
     assert.ok(Math.abs(search.radius - (all[12] ?? 80)) < 1e-6, 'and how far the first one left out is');
   }
   assert.equal(new NearestPlaces(new Float32Array(0), 12).search(0, 0, 0, 12, 80), 0);
+});
+
+test('hundreds of them come near to far too, some hidden, and the first left out is known', () => {
+  const places = wood(9000, 700), search = new NearestPlaces(places, 256), hidden = (id: number) => id % 3 === 0;
+  for (const [x, y, z] of [[0, 2, 0], [-300, 60, 120], [349, 0, -349]]) {
+    const far = (i: number) => (places[3 * i] - x) ** 2 + (places[3 * i + 1] - y) ** 2 + (places[3 * i + 2] - z) ** 2;
+    const all = Array.from({ length: 9000 }, (_, i) => i).filter((i) => !hidden(i) && far(i) < 300 ** 2).sort((a, b) => far(a) - far(b));
+    assert.equal(search.search(x, y, z, 256, 300, undefined, undefined, hidden), 256);
+    assert.deepEqual([...search.found.subarray(0, 256)], all.slice(0, 256));
+    assert.ok(Math.abs(search.radius - Math.sqrt(far(all[256]))) < 1e-6);
+  }
 });
 
 test('the hand-over lies between two trees, past the first that are always models', () => {
@@ -186,7 +197,7 @@ test('the nearest trees are drawn by count, sent to the graphics card only when 
     mesh.material = new StandardMaterial(`leaves${k}`, scene);
     return [mesh];
   });
-  const camera = new FreeCamera('camera', Vector3.Zero(), scene);
+  const camera = new FreeCamera('camera', new Vector3(50, 0, -300), scene); // all of them in its view
   let asked = 0;
   const treeAt = (i: number) => {
     asked++;
@@ -213,8 +224,8 @@ test('the nearest trees are drawn by count, sent to the graphics card only when 
   trees.update(new Vector3(21.01, 2, 21), new Vector3(21, 2, 21), camera);
   assert.equal(sent, 0, 'the same trees: nothing to send');
   trees.show(1);
-  trees.update(new Vector3(21, 2, 21), new Vector3(21, 2, 21), camera);
-  assert.ok(sent > 0, 'another season: other tints');
+  trees.update(new Vector3(21.01, 2, 21), new Vector3(21, 2, 21), camera);
+  assert.ok(sent > 0, 'another season: other tints, with the camera still');
   assert.equal(asked, 0, 'a tree still near is not made again');
 
   trees.update(new Vector3(5000, 2, 0), new Vector3(5000, 2, 0), camera);
@@ -227,7 +238,7 @@ test('the nearest trees are drawn by count, sent to the graphics card only when 
 });
 
 test('in flight each tree is asked for once as it comes near, and stands and looks as it should', () => {
-  const scene = new Scene(new NullEngine()), camera = new FreeCamera('camera', Vector3.Zero(), scene), places = wood(3000, 900), KINDS = 3, sent = new Map<string, Float32Array>();
+  const scene = new Scene(new NullEngine()), camera = new FreeCamera('camera', new Vector3(0, 0, -2000), scene) /* all in its view */, places = wood(3000, 900), KINDS = 3, sent = new Map<string, Float32Array>();
   const kinds = Array.from({ length: KINDS }, (_, k) => {
     const mesh = MeshBuilder.CreateBox(`tree${k}`, {}, scene);
     mesh.material = new StandardMaterial(`leaves${k}`, scene);
@@ -268,4 +279,121 @@ test('in flight each tree is asked for once as it comes near, and stands and loo
     before = drawn;
   }
   assert.ok(came > 200, `${came} came`);
+});
+
+test('in VR the view holds what each eye sees, however wide the headset and wherever its eyes look', () => {
+  const scene = new Scene(new NullEngine()), head = new FreeCamera('head', Vector3.Zero(), scene), turn = Quaternion.RotationYawPitchRoll(0.7, 0.2, 0);
+  head.rotationQuaternion = turn.clone();
+  head.computeWorldMatrix();
+  for (const [outer, inner, high, cant] of [[0.96, 0.75, 0.9, 0], [1.1, 0.7, 1.15, 0.1]]) {
+    head.rigCameras.length = 0;
+    for (const side of [-1, 1]) {
+      const eye = new FreeCamera('eye', Vector3.Zero(), scene, false), left = Math.tan(side < 0 ? outer : inner), right = Math.tan(side < 0 ? inner : outer), up = Math.tan(high), down = Math.tan(0.6);
+      eye.rotationQuaternion = turn.multiply(Quaternion.RotationYawPitchRoll(side * cant, 0, 0));
+      eye.computeWorldMatrix();
+      eye.freezeProjectionMatrix(Matrix.FromValues(2 / (left + right), 0, 0, 0, 0, 2 / (up + down), 0, 0, (left - right) / (left + right), (down - up) / (up + down), 1, 1, 0, 0, -0.1, 0));
+      head.rigCameras.push(eye);
+    }
+    const sight = sightOf(head, newSight(), 0.05), across = Math.acos(sight[6]), up = Math.acos(sight[8]);
+    assert.ok(across >= outer + cant && across < 1.4, `${across} rad to the side`);
+    assert.ok(up >= high && up < 1.4, `${up} rad up`);
+  }
+});
+
+test('all along a flight the models are, of the trees that measuring every one gives, those in view, and with nothing moving none is looked for', () => {
+  const ALL = 6000, MODELS = 48, REACH = 260, places = wood(ALL, 1200), scene = new Scene(new NullEngine());
+  const mesh = MeshBuilder.CreateBox('tree', {}, scene), camera = new FreeCamera('camera', Vector3.Zero(), scene), plane = new TransformNode('plane', scene), focus = createTreeFocus();
+  mesh.material = new StandardMaterial('leaves', scene);
+  let tints!: Float32Array, searches = 0;
+  const set = mesh.thinInstanceSetBuffer.bind(mesh), search = NearestPlaces.prototype.search;
+  mesh.thinInstanceSetBuffer = (name, data, ...rest) => { if (name === 'tint') tints = data as Float32Array; set(name, data, ...rest); };
+  NearestPlaces.prototype.search = function (...asked) { searches++; return search.apply(this, asked); };
+  const treeAt = (i: number) => ({ kind: 0, matrix: Matrix.Translation(places[3 * i], places[3 * i + 1], places[3 * i + 2]), looks: [[i, 0, 0, 1]] });
+  const trees = nearestTrees([[mesh]], MODELS, new StandardMaterial('pictures', scene), ALL, treeAt, REACH);
+  for (let i = 0; i < ALL; i++) trees.add(treeAt(i).matrix, 0);
+  trees.build();
+  const sight = newSight(), hides = (x: number, _y: number, z: number) => (Math.round(x + camera.position.x) + Math.round(z + camera.position.z)) % 4 === 0;
+  /** The nearest to a point, every tree measured as the shader does. */
+  function nearest(p: Vector3, most: number, curve?: Float32Array, hidden?: typeof hides, sight?: Float32Array) {
+    const far = Array.from({ length: ALL }, (_, i) => {
+      const dx = places[3 * i] - p.x, dy = places[3 * i + 1] - p.y, dz = places[3 * i + 2] - p.z, away = Math.hypot(dx, dy, dz);
+      if (away >= REACH || hidden?.(dx, dy, dz)) return { i, d: Infinity };
+      let d = away;
+      if (curve) {
+        const along = dx * curve[0] + dz * curve[1] - curve[2], side = dx * curve[1] - dz * curve[0];
+        d = (along + Math.sqrt(along * along + curve[3] * side * side)) / 2;
+      }
+      if (sight) {
+        const [ax, ay, az, ux, uy, uz, ca, sa, ch, sh] = sight, middle = dy + 8, along = dx * ax + middle * ay + dz * az;
+        const across = Math.abs(dx * (uy * az - uz * ay) + middle * (uz * ax - ux * az) + dz * (ux * ay - uy * ax)) * ca - along * sa;
+        d += 6 * Math.max(Math.max(across, Math.abs(dx * ux + middle * uy + dz * uz) * ch - along * sh) - 8, 0);
+      }
+      return { i, d: curve || d < REACH ? d : Infinity };
+    }).filter(({ d }) => d < Infinity).sort((a, b) => a.d - b.d);
+    return far.slice(0, most).map(({ i }) => i);
+  }
+  /** Whether a camera sees some of a tree 1 m tall, by its own picture. */
+  function sees(camera: FreeCamera, i: number) {
+    const { m } = camera.getViewMatrix(true), up = Math.tan(camera.fov / 2), wide = up * camera.getEngine().getAspectRatio(camera);
+    return [0, 1].some((top) => {
+      const [x, y, z] = [places[3 * i], places[3 * i + 1] + top, places[3 * i + 2]];
+      const [a, b, c] = [0, 1, 2].map((k) => x * m[k] + y * m[4 + k] + z * m[8 + k] + m[12 + k]);
+      return c > 0 && Math.abs(a) < c * wide && Math.abs(b) < c * up;
+    });
+  }
+  let x = -300, z = -450, yaw = 0, few = 0, chosen = 0, sent = 0;
+  for (let frame = 0; frame < 600; frame++) {
+    // Chase, cockpit and from the ground in turns, out of the wood and back, and once put somewhere else.
+    const view = (['chase', 'cockpit', 'ground'] as const)[Math.floor(frame / 40) % 3], y = view === 'ground' ? 2 : 40 + 20 * Math.sin(frame / 25), rate = 0.8 * Math.sin(frame / 30);
+    yaw += rate / 20;
+    x += 1.5 * Math.sin(yaw) + (frame === 300 ? 250 : 0);
+    z += 1.5 * Math.cos(yaw);
+    if (frame === 450) x = 640;
+    plane.position.set(x + (view === 'ground' ? 70 : 0), y, z);
+    plane.rotationQuaternion = Quaternion.RotationYawPitchRoll(yaw, 0, -rate);
+    camera.position.set(x, y + 1, z);
+    camera.rotationQuaternion = Quaternion.RotationYawPitchRoll(yaw, 0.1, view === 'cockpit' ? -rate : 0);
+    camera.computeWorldMatrix();
+    const curve = focus.update(1 / 20, view, camera, plane, 0), hidden = view === 'cockpit' ? hides : undefined, forAircraft = view === 'ground' ? Math.round(MODELS / 4 * Math.min(Vector3.Distance(camera.position, plane.position) / 80, 1)) : 0;
+    const share = view === 'ground' ? forAircraft : Math.round(MODELS / 4 / 80);
+    trees.update(camera.position, plane.position, camera, curve, hidden);
+    const drawn = mesh.isVisible ? Array.from({ length: mesh.thinInstanceCount }, (_, i) => tints[4 * i]) : [];
+    const mine = new Set([...nearest(camera.position, MODELS - share, curve, hidden, sightOf(camera, sight)), ...nearest(plane.position, share)]);
+    assert.ok(drawn.every((i) => mine.has(i)) && new Set(drawn).size === drawn.length, `frame ${frame}, ${view}`);
+    const left = [...mine].filter((i) => !drawn.includes(i));
+    assert.ok(!left.some((i) => sees(camera, i)), `frame ${frame}, ${view}: one in view is not drawn`);
+    chosen += mine.size;
+    sent += drawn.length;
+    if (mine.size < MODELS / 2) few++;
+    searches = 0;
+    trees.update(camera.position, plane.position, camera, curve);
+    trees.update(camera.position, plane.position, camera, curve);
+    assert.ok(searches <= (hidden ? 2 : 0) , `${searches} searches with nothing moving`);
+  }
+  assert.ok(sent < 0.7 * chosen, `${sent} of ${chosen} drawn`);
+  assert.ok(few > 20, `${few} frames with few trees about`);
+  NearestPlaces.prototype.search = search;
+});
+
+test('a camera of pictures only is told of no models, so every tree has its picture there', () => {
+  const scene = new Scene(new NullEngine()), camera = new FreeCamera('camera', new Vector3(0, 1, -20), scene), radio = new FreeCamera('radio', Vector3.Zero(), scene);
+  const mesh = MeshBuilder.CreateBox('leaves', {}, scene), pictures = new StandardMaterial('pictures', scene);
+  mesh.material = new StandardMaterial('leaves', scene);
+  const treeAt = (i: number) => ({ kind: 0, matrix: Matrix.Translation(3 * i, 0, 0), looks: [[1, 1, 1, 1]] });
+  const trees = nearestTrees([[mesh]], 4, pictures, 9, treeAt, 100);
+  for (let i = 0; i < 9; i++) trees.add(treeAt(i).matrix, 0);
+  trees.build();
+  camera.computeWorldMatrix();
+  trees.update(camera.position, new Vector3(0, 5, 90), camera);
+  picturesOnly(radio);
+  const plugin = pictures.pluginManager!.getPlugin('NearestFade')!;
+  const reaches = [camera, radio].map((active) => {
+    const far: Record<string, number> = {};
+    scene.activeCamera = active;
+    plugin.bindForSubMesh({ updateFloat4: (name: string, _x: number, _y: number, _z: number, w: number) => { far[name] = w; }, updateFloat3() {} } as never, scene, scene.getEngine() as never, mesh.subMeshes[0]);
+    return [far.nearestEye, far.nearestAircraft];
+  });
+  assert.ok(reaches[0].every((far) => far > 0), `${reaches[0]}`);
+  assert.deepEqual(reaches[1], [0, 0]);
+  assert.ok(trees.meshes.has(mesh), 'and its models can be told from the rest');
 });

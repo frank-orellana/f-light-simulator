@@ -89,12 +89,15 @@ export interface CityBuilding {
   sea?: boolean;
   /** x, y, z of each corner, m: from (u, v), y up from the ground. */
   points: ArrayLike<number>;
-  /** Its own, the large ones first (the rest only shows from near); then the simpler shape that stands for it far away. */
+  /** Its own, the large ones first (the rest only shows from near); then the simpler shape that stands for it far away. All large: it is that shape itself, as in a place's skyline. */
   faces: CityFace[];
   large: number;
   own: number;
 }
 export interface CityTile { cover: Uint8Array; buildings: CityBuilding[] }
+
+/** Taller than this (m), a building shows from kilometres away: the skyline, streamed or in a place's own file (geodata place/skyline.ts). */
+export const LANDMARK = 60;
 
 export const emptyCover = () => new Uint8Array(COVER_BYTES);
 const cell = (u: number, v: number) => {
