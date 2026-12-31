@@ -48,6 +48,7 @@ export class CitySolids {
     this.remove(name);
     const own = new Set<number>(), tile = { ...r, cover, cells: own };
     this.tiles.set(name, tile);
+    let work = 0; // cells since the last pause: a long bridge is over thousands
     const place = (b: CityBuilding) => {
       const at: Placed = { b, x: r.x0 + b.u * (r.x1 - r.x0), z: r.z0 + b.v * (r.z1 - r.z0), tile: name };
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -66,12 +67,14 @@ export class CitySolids {
             cell.near = undefined;
           }
           own.add(k);
+          work++;
         }
       }
     };
     for (let n = 0; n < buildings.length; n++) {
       place(buildings[n]);
-      if (n % 32 < 31) continue;
+      if (n % 32 < 31 && work < 500) continue;
+      work = 0;
       yield;
       if (this.tiles.get(name) !== tile) return;
     }
