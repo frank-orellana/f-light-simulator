@@ -166,11 +166,9 @@ class WaterShade extends MaterialPluginBase {
       ...(!this.own && {
         CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `
 #ifdef WATER_SHADE
-  {
-    vec3 at = vPositionW + waterOrigin;
-    float wet = waterMask(at);
-    if (wet > 0.01) baseColor.rgb = shadeWater(baseColor.rgb, at, vEyePosition.xyz + waterOrigin, wet);
-  }
+  vec3 waterAt = vPositionW + waterOrigin;
+  float groundWet = waterMask(waterAt); // also for the ground's detail (groundDetail.ts)
+  if (groundWet > 0.01) baseColor.rgb = shadeWater(baseColor.rgb, waterAt, vEyePosition.xyz + waterOrigin, groundWet);
 #endif`,
       }),
     };

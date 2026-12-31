@@ -27,6 +27,7 @@ import type { FarVersion } from '@f-light/core/terrainMesh';
 import { cityZones, isWithin } from '@f-light/core/cityModels';
 import type { SceneryDetail, Season } from '@f-light/core/settings';
 import { GRASS, SEA, SEA_LEVEL, type WorldBaseTexture } from './groundMaterial';
+import { detailTile, detailWorld } from './groundDetail';
 import { setBack, slopeBack } from './groundOffset';
 import { noShine } from './noShine';
 import { photoTexture } from './photoTexture';
@@ -255,6 +256,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   noShine(material);
   const water = createWorldWater(scene);
   water.shade(material);
+  detailWorld(material);
   setBack(material, WORLD_SLOPE, WORLD_BACK); // farthest ground tier: behind local terrain (+36), aprons (+30), taxiways, runways, and buildings (0)
   material.freeze();
   // Those with a photo: one material too, each tile's photo set as it is drawn (PhotoAt).
@@ -265,6 +267,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   noShine(photoMaterial);
   new PhotoAt(photoMaterial);
   water.shade(photoMaterial);
+  detailWorld(photoMaterial);
   setBack(photoMaterial, WORLD_SLOPE, WORLD_BACK);
   photoMaterial.freeze();
   const plain = createBatch('worldGround', scene, { shadow: false, last: true }), photos = createBatch('worldImg', scene, { shadow: false, last: true });
@@ -332,7 +335,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     mesh.useVertexColors = !photo;
     if (!photo) {
       photos.remove(mesh);
-      plain.add(mesh, { pick, bind: () => slopeBack(mesh, WORLD_SLOPE) });
+      plain.add(mesh, { pick, bind(effect) { slopeBack(mesh, WORLD_SLOPE); detailTile(mesh, effect); } });
       return;
     }
     // Its own part of a coarser tile's photo.
@@ -340,7 +343,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     const u = (entry.tile.x - (photo.tile.x << dz)) * scale, v = 1 - (entry.tile.y - (photo.tile.y << dz) + 1) * scale;
     const texture = photo.texture!;
     plain.remove(mesh);
-    photos.add(mesh, { pick, bind(effect) { slopeBack(mesh, WORLD_SLOPE); effect.setTexture('diffuseSampler', texture); effect.setFloat3('photoAt', u, v, scale); } });
+    photos.add(mesh, { pick, bind(effect) { slopeBack(mesh, WORLD_SLOPE); detailTile(mesh, effect); effect.setTexture('diffuseSampler', texture); effect.setFloat3('photoAt', u, v, scale); } });
   }
 
   /** Binds the finest loaded imagery tile (exact or nearest ancestor with cropped UVs) onto a terrain tile mesh. */
