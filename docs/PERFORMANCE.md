@@ -678,6 +678,17 @@ alone. One run a row, and rows of the same code differed by up to 5 ms over the 
   the pictures the same. Low's old trees had no near models, so there it all came on top. Marshfield's woods, Low, PC with the processor 4x slower,
   while other work ran, 2 to 5 runs each, middle: script 7.1 ms with the old trees, 7.9 before, 7.0 after. Searching and sending is
   not the cause: 0.04 ms a frame in flight (Node, 32 models), under one kind sent a frame, and none with nothing moving.
+  On the Blackview (Low, Marshfield, 3 to 4 runs each; frames a second) it gained 0.2 to 0.6 ms of script, and what was left to gain is below:
+
+  | | Over the woods | Overview | In flight |
+  |---|---:|---:|---:|
+  | The old trees | 45.7 | 59.2 | 54.9 |
+  | A mesh a kind (6b46f140) | 39.4 | 54.3 | 48.1 |
+  | Bound once (cfc054d4) | 39.6 | 55.5 | 48.7 |
+  | Bound once, no near models (`--tree-near 0`) | 37.7 | 59.4 | 52.8 |
+
+  From the air the 32 near models cost 1.7 to 2.7 ms of script for 6 to 10 draws, and show nothing there. Over the woods they cost nothing, and
+  what is slower than the old trees is the pictures.
 - **On maps with a streamed world** (2026-12-30, desktop, processor at full speed): only the map's own trees become models, never those of
   `worldTrees.ts`, so the count holds however many forests are loaded. Models drawn, `scenery` ms, and streamed trees loaded:
 
