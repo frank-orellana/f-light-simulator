@@ -40,6 +40,8 @@ const CH_BBOX = { south: 47.25, north: 47.55, west: 8.3, east: 8.8 };
 const GRAND_CANYON_BBOX = { south: 35.93, north: 36.25, west: -112.32, east: -111.85 };
 /** Monument Valley: of the years flown, the one with the least shadow on the buttes. */
 const MONUMENT_VALLEY_BBOX = { south: 36.85, north: 37.15, west: -110.3, east: -109.9 };
+/** The Hoover Dam: the basemap changes flights along the state line, right over the dam. */
+const HOOVER_DAM_BBOX = { south: 35.93, north: 36.1, west: -114.85, east: -114.63 };
 const US_BBOXES = [
   { south: 24.3, north: 49.5, west: -125.0, east: -66.8 },   // CONUS
   { south: 51.0, north: 71.5, west: -179.2, east: -129.9 },  // Alaska
@@ -109,6 +111,8 @@ function imagerySourcesForTile(db: DatabaseSync, tile: TileKey): WorldImagerySou
       ids = ['us-az-naip-2019', 'us-naip', 'world-eox-s2cloudless'];
     } else if (tile.z >= 12 && intersects(b, MONUMENT_VALLEY_BBOX)) {
       ids = ['us-ut-naip-2011', 'us-naip', 'world-eox-s2cloudless'];
+    } else if (tile.z >= 12 && intersects(b, HOOVER_DAM_BBOX)) {
+      ids = ['us-az-naip-2023', 'us-naip', 'world-eox-s2cloudless'];
     } else if (US_BBOXES.some((u) => intersects(b, u))) {
       ids = ['us-naip', 'world-eox-s2cloudless'];
     } else {
