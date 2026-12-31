@@ -20,7 +20,10 @@ export function setSteadyTrees(scene: Scene, when: SteadyTrees) {
   else chosen.set(scene, { when, antialiased: !!engineOf(scene)._gl?.getContextAttributes()?.antialias });
 }
 
-/** Whether the picture being drawn has them: a headset's, whose layers are always antialiased, or the screen's own, not the radio's or a mirror's. */
+/**
+ * Whether the picture being drawn has them: a headset's, or the screen's own, not the radio's or a mirror's. A headset's is taken to be
+ * antialiased: both eyes in one pass are (multiview.ts). Each eye by itself is not in the Quest's browser, which says it is; it draws in one pass.
+ */
 export function softEdges(scene: Scene): boolean {
   const choice = chosen.get(scene), camera = scene.activeCamera;
   if (!choice || choice.when === 'off') return false;
