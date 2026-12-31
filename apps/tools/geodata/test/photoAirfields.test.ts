@@ -28,18 +28,25 @@ function painted(ground: readonly number[], z: number) {
     return [...rgb.subarray(at, at + 3)];
   };
 }
-/** How much greener than red the grass south of the runway is, at some hundred places. */
-async function greens(z: number) {
+/** How much greener than red the grass south of the runway is, at some hundred places: there, or over a square of so many metres. */
+async function greens(z: number, across = 0) {
   const at = painted(STRAW, z), out: number[] = [];
-  for (let i = 0; i < 20; i++) for (let j = 0; j < 5; j++) { const [r, g] = await at(0.35 + i * 0.015, 0.535 + j * 0.008); out.push(g - r); }
+  for (let i = 0; i < 20; i++) for (let j = 0; j < 5; j++) {
+    let sum = 0;
+    const steps = across ? [-2, -1, 0, 1, 2] : [0];
+    for (const a of steps) for (const b of steps) { const [r, g] = await at(0.35 + i * 0.015 + a * across / 5 / metres, 0.535 + j * 0.008 + b * across / 5 / metres); sum += g - r; }
+    out.push(sum / steps.length ** 2);
+  }
   return out;
 }
 
-test('pale grass between runways is green in patches, the same at every zoom', async () => {
+test('pale grass between runways is green in patches, in the same places at every zoom', async () => {
   const fine = await greens(16), sorted = fine.toSorted((a, b) => a - b), [dry, half, green] = [10, 50, 90].map((k) => sorted[k]);
   assert.ok(dry < -3 && half > dry + 3 && green > half + 3 && green > 6, `${dry} ${half} ${green}`);
-  const coarse = await greens(14), off = fine.reduce((sum, d, i) => sum + Math.abs(d - coarse[i]), 0) / fine.length;
-  assert.ok(off < 4, `${off}`); // a pixel is 7 m there
+  // A pixel is 7 m there: as green as the fine photo is over 15 m, whose smallest spots it leaves out.
+  const near = await greens(16, 15), coarse = await greens(14, 15), mean = (of: number[]) => of.reduce((a, b) => a + b) / of.length, [f, c] = [mean(near), mean(coarse)];
+  const both = mean(near.map((d, i) => (d - f) * (coarse[i] - c))), alike = both / Math.sqrt(mean(near.map((d) => (d - f) ** 2)) * mean(coarse.map((d) => (d - c) ** 2)));
+  assert.ok(Math.abs(f - c) < 1.5 && alike > 0.7, `${f} ${c}, alike ${alike}`);
 });
 
 test('paving keeps its photo, as wide as the photo shows it, and the grass beside it is worn', async () => {

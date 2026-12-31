@@ -27,13 +27,13 @@ const RUNWAY = 9, TAXIWAY = 4;
 /** The ground is read from the photo one zoom finer than the home tile, so many cells a side, and so many past its edge. */
 const CELLS = TILE * 2, PAST = 48;
 /** The pattern is as large as this, in parts of a z14 tile, 0.6 to 1.2 m each: its sizes, how each is turned, and how much it counts. */
-const UNITS = 2048, SIZES = [[61, 0.52, 0.38], [19, 1.31, 0.3], [5.3, 2.24, 0.2], [2.1, 0.93, 0.16]] as const;
+const UNITS = 2048, SIZES = [[61, 0.52, 0.32], [19, 1.31, 0.3], [5.3, 2.24, 0.5], [2.1, 0.93, 0.45]] as const;
 /** So much darker than the ground round it (a share), or greener (green less red), is as wet as can be. */
 const DARKER = 0.1, GREENER_BY = 7;
 /** How much the photo and the pattern count, and from where to where it turns green. */
 const PHOTO = 0.5, PATTERN = 1.5, TURN = [-0.42, 0.5] as const;
 /** How green the driest and the greenest are. */
-const LEAST = 0.3, MOST = 0.9;
+const LEAST = 0.22, MOST = 0.95;
 /** Grass is mown so far from what the map says is paved, m, from and to: past that an airfield is woods, marsh or fields. */
 const MOWN = [100, 160] as const;
 /** Paving's edge is worn from and to so far, m; and the edge of other things and of the airfield is soft over this. */
@@ -92,12 +92,12 @@ function patch(x: number, y: number, size: number, turn: number) {
   const i = Math.floor(u), j = Math.floor(v), a = smooth(0, 1, u - i), b = smooth(0, 1, v - j);
   return ((noise(i, j) * (1 - a) + noise(i + 1, j) * a) * (1 - b) + (noise(i, j + 1) * (1 - a) + noise(i + 1, j + 1) * a) * b) * 2 - 1;
 }
-/** How green it is where the photo says nothing, -1..1, at a place in the world (in UNITS). */
-function pattern(x: number, y: number) {
+/** How green it is where the photo says nothing, -1..1, at a place in the world (in UNITS), in a photo whose pixels are so large: a spot smaller than a pixel would be speckle. */
+function pattern(x: number, y: number, pixel: number) {
   // Bent, or the largest size would show its squares.
   const bx = x + patch(x, y, 37, 0.9) * 9, by = y + patch(x + 911, y - 377, 37, 0.2) * 9;
   let sum = 0;
-  for (const [size, turn, part] of SIZES) sum += patch(bx, by, size, turn) * part;
+  for (const [size, turn, part] of SIZES) if (size > pixel / 2) sum += patch(bx, by, size, turn) * part * smooth(0.5, 1.5, size / pixel);
   return sum;
 }
 
@@ -200,11 +200,11 @@ export function airfieldPainter(photo: RawPhoto, maps: AirfieldMaps = world) {
       const kind = smooth(...STRAW, hue) * (1 - smooth(...GREEN, (o[1] - o[0]) / Math.max(1, light))) * (1 - smooth(...EARTH, o[0] - o[1])) * (1 - smooth(...PALE, light));
       if (kind <= 0) continue;
       const [r, g, b] = [rgb[to], rgb[to + 1], rgb[to + 2]], here = Math.max(1, (r + g + b) / 3), times = here / light;
-      const X = (home.x + u) * UNITS, Y = (home.y + v) * UNITS, uneven = pattern(X, Y), ragged = patch(X, Y, 4.1, 0.6);
+      const X = (home.x + u) * UNITS, Y = (home.y + v) * UNITS, uneven = pattern(X, Y, UNITS / cells), edges = uneven * 0.66, ragged = patch(X, Y, 4.1, 0.6);
       const { paving, known, wet } = at14(u, v);
-      const worn = smooth(...WORN, paving + ragged * 1.5 + uneven * 2);
-      const share = kind * (1 - smooth(...MOWN, known + uneven * 25)) * smooth(...GREY, strawOf(r, g, b) / hue) * smooth(...DARK, times) * (1 - smooth(...BRIGHT, times)) * (1 - smooth(...GREEN, (g - r) / here)) * (1 - smooth(8, 18, r - g - Math.max(4, o[0] - o[1])))
-        * smooth(0, SOFT, (beside[at] - 0.5) * cell + ragged) * smooth(1, BORDER, (inside[at] - 0.5) * cell + ragged * 2 + uneven * 4);
+      const worn = smooth(...WORN, paving + ragged * 1.5 + edges * 2);
+      const share = kind * (1 - smooth(...MOWN, known + edges * 25)) * smooth(...GREY, strawOf(r, g, b) / hue) * smooth(...DARK, times) * (1 - smooth(...BRIGHT, times)) * (1 - smooth(...GREEN, (g - r) / here)) * (1 - smooth(8, 18, r - g - Math.max(4, o[0] - o[1])))
+        * smooth(0, SOFT, (beside[at] - 0.5) * cell + ragged) * smooth(1, BORDER, (inside[at] - 0.5) * cell + ragged * 2 + edges * 4);
       if (share <= 0) continue;
       const lush = smooth(...TURN, wet * PHOTO + uneven * PATTERN) * worn, much = share * (LEAST + (MOST - LEAST) * lush);
       const lit = Math.min(LIGHTEST, Math.max(DARKEST, light * LIT)) * (1.18 - 0.18 * lush) * times ** LIGHT;
