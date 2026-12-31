@@ -162,6 +162,7 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm build-place n
   in its stead: `lincolnMemorial.ts`, `jeffersonMemorial.ts`, `washingtonMonument.ts`, `capitol.ts`, `whiteHouse.ts`, and `wwiiMemorial.ts`, which that model leaves out;
   out of rings (`rings.ts`), walls (`walls.ts`) and blocks and stairs (`handmade.ts`), measured from the laser scan of 2014. Such a part may name its own
   shape for far away (`far`; what it is made of needs a top, or it is not solid), show whole on every graphics level (`whole`), and clear the open map's buildings beside it (`clears`).
+  The model library has a copy of all six, to edit, which no map uses yet (docs/MODELS.md, "Turning a building made in code into our own shapes").
 - **The Lincoln Memorial** has its stairs in two flights with a landing 5 m deep between them, step by step, the urns, the plaza's low steps and hedges, fluted columns,
   wreaths, garlands and a crest: 9,100 triangles near by, 150 far away. Inside are three chambers under a ceiling at 18.3 m,
   parted by two rows of four fluted Ionic columns, 15.24 m high (the National Park Service's published count and sizes). No sun reaches

@@ -237,7 +237,8 @@ export function withoutCovered(meshes: readonly PartMesh[], materials: Model['ma
       };
       for (const piece of left) {
         const v = piece.map(vertex);
-        for (let k = 2; k < v.length; k++) out.indices.push(v[0], v[k - 1], v[k]);
+        // None without an area: corners a cut left in one place.
+        for (let k = 2; k < v.length; k++) if (area([piece[0], piece[k - 1], piece[k]]) > 1e-6 * whole) out.indices.push(v[0], v[k - 1], v[k]);
       }
     }
     return out;
