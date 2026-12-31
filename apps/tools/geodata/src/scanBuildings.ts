@@ -22,7 +22,7 @@ if (plan.bridges) {
   if (!unmarked && scan.inside) leaveOut(roof, W, H, scan.inside); // another plan's
   const not = mark([...skip.map(({ outline }) => outline), ...bridgeOutlines(plan.origin)].map((outline) => outline.map(([x, z]) => [(x - area.west) / scan.cell, (z - area.south) / scan.cell] as const)), W, H);
   for (let o = 0; o < roof.length; o++) if (not[o]) roof[o] = NaN;
-  clearDecks(roof, W, H, unmarked ? scan.inside! : Uint8Array.from(roof, (v) => (v === v ? 1 : 0)), unmarked);
+  clearDecks(roof, W, H, unmarked ? scan.inside!.map((is, o) => (not[o] ? 0 : is)) : Uint8Array.from(roof, (v) => (v === v ? 1 : 0)), unmarked); // no deck beside them grows into them
   const decks = deckParts(scan, plan.bridges, area, triangulate).map(({ x, z, solid }): ScannedBuilding => ({
     name: plan.rest.name, bridge: true, facade: 'plain', wall: plan.rest.wall, ...(plan.rest.roof && { roof: plan.rest.roof }), lat: +latAt(area.south + z).toFixed(7), lon: +lonAt(area.west + x).toFixed(7), ...packed(compact(solid)),
   }));
