@@ -678,19 +678,24 @@ alone. One run a row, and rows of the same code differed by up to 5 ms over the 
   the pictures the same. Low's old trees had no near models, so there it all came on top. Marshfield's woods, Low, PC with the processor 4x slower,
   while other work ran, 2 to 5 runs each, middle: script 7.1 ms with the old trees, 7.9 before, 7.0 after. Searching and sending is
   not the cause: 0.04 ms a frame in flight (Node, 32 models), under one kind sent a frame, and none with nothing moving.
-  On the Blackview (Low, Marshfield, 3 to 4 runs each; frames a second) it gained 0.2 to 0.6 ms of script, and what was left to gain is below:
+  On the Blackview (Low, Marshfield, 3 to 4 runs each; frames a second) binding once gained 0.2 to 0.6 ms of script; the rest came from
+  the rule for near models below and from cheaper pictures ("What the trees' pictures cost on Low"). The hashes are those in `pnpm bench --history`:
 
   | | Over the woods | Overview | In flight |
   |---|---:|---:|---:|
   | The old trees | 45.7 | 59.2 | 54.9 |
   | A mesh a kind (6b46f140) | 39.4 | 54.3 | 48.1 |
-  | Bound once (cfc054d4) | 39.6 | 55.5 | 48.7 |
+  | Bound once (cfc054d4), two sessions | 39.6, 40.3 | 55.5, 58.6 | 48.7, 50.3 |
+  | And the rule and cheaper pictures (9fe17a4e: now), two sets | 44.5, 45.1 | 60.6 | 49.5, 52.3 |
   | No near models (`--tree-near 0`) | 37.7 | 59.4 | 52.8 |
+
+  So over the woods and in the overview Low is as fast as with the old trees; in flight it is still 3 to 5 frames slower. Inside a wood nothing changed
+  (51.3 to 50.0 and 51.2 to 50.6 frames, the work a frame 59.4 to 55.9 and 59.3 to 58.0 ms); over the woods the work went from 66.8 to 59.9 ms.
 
   From the air the 32 near models cost 1.7 to 2.7 ms of script for 6 to 10 draws, and show nothing there: since then a tree is a model on Low only where
   its picture has too few pixels (TREES.md, "In the game"), so none are drawn. Choosing alone, 40 m up over a dense wood (Node, PC): 0.029 to
-  0.007 ms a frame on Low, and with `?tree_sharp=1` on High at 1,080 lines 0.145 to 0.128, 0.027 there from 150 m up. Not measured on a device yet. Over the woods they pay for themselves:
-  1.4 ms a frame less with them (25.2 against 26.6), as each hides the pictures behind it. What is slower than the old trees there is the pictures.
+  0.007 ms a frame on Low, and with `?tree_sharp=1` on High at 1,080 lines 0.145 to 0.128, 0.027 there from 150 m up. Over the woods they pay for themselves:
+  1.4 ms a frame less with them (25.2 against 26.6), as each hides the pictures behind it.
 - **On maps with a streamed world** (2026-12-30, desktop, processor at full speed): only the map's own trees become models, never those of
   `worldTrees.ts`, so the count holds however many forests are loaded. Models drawn, `scenery` ms, and streamed trees loaded:
 
@@ -908,8 +913,8 @@ graphics card. Counted by drawing Marshfield's woods in software, four direction
 | Of these, then thrown away as empty | not counted | about 1.4 |
 
 The quads (3) and the texture reads a pixel (2) are the same, no views are blended on Low, and trees go nearest first, so hidden pixels are
-turned away early. The 8 % more is the crown from above. The rest should be a dearer pixel, the wood's own light above all (read from the shaders, not measured). Changed for it, the look kept,
-**none of it measured yet**:
+turned away early. The 8 % more is the crown from above. The rest should be a dearer pixel, the wood's own light above all (read from the shaders, not measured). Changed for it, the look kept;
+together they gave the Blackview 39.5 to 45.1 frames over the woods, the trees' part of the frame 33 to 25 ms, and no change inside a wood (not measured one by one):
 
 - The wood's light and the fade between levels are worked out at the corners. Risk: maths moved to the corners once made the Blackview slower (What Boston drew for nothing).
 - A tree out of a level's range leaves the vertex shader first: 20 to 30 % of the billboards' corners and 30 to 50 % of the impostors' in the woods.
@@ -917,7 +922,7 @@ turned away early. The 8 % more is the crown from above. The rest should be a de
 - Streamed far trees are drawn after the near ones that hide them, as the map's own.
 
 In the same count, models only where the picture has too few pixels are 7 to 12 of the 32 over these woods, which hide little (2.80 worked out; 2.48
-with all 32), and 31 of them down in the woods (1.81; 3.86 with none). So over the woods Low may lose most of the 1.4 ms that 32 models gave.
+with all 32), and 31 of them down in the woods (1.81; 3.86 with none). So over the woods Low may have lost some of the 1.4 ms that 32 models gave; the frames measured there before and after that rule were as many (40.3 and 39.5, in two sessions).
 
 No gain in the same count: the quad that faces the camera first, or the crown first or last. Not done, as they change the look (pixels worked out; woods, in the
 woods, in flight): two quads a tree for three, -17, -32 and -14 %; the crown from above only at steeper angles, -5 % in the woods and in flight.

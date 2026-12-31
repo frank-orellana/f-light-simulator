@@ -76,7 +76,9 @@ Stopped on 2026-12-29 and taken off this list (in git before that day): the Blen
       - [ ] Frank looks at Medium, High and Ultra with models only where the pictures run out of pixels, as on Low (`?tree_sharp=1`), beside them as they are (to 500 m).
       - [ ] Pictures cut closer, the look kept: each corner by its own slope takes 8 % off a billboard's area, 6 % off an impostor's (worked out, not
             built; it changes `trees.json`, so every set is made again with `pnpm tree-set`).
-      - [ ] Frank to choose, only if Low is still slower than with the old trees: two quads a tree for three, or the crown from above only at steeper
+      - [ ] Low in flight on the Blackview is still 3 to 5 frames slower than with the old trees (PERFORMANCE.md, "What the near trees cost"): `scenery` takes
+            0.9 ms a frame there, not 0.2, and two frames of 70 to 120 ms come as a mesh and a shader are first drawn, some 90 frames in.
+      - [ ] Frank to choose, only if Low needs more over the woods than it has now: two quads a tree for three, or the crown from above only at steeper
             angles (PERFORMANCE.md, "What the trees' pictures cost on Low").
       - [ ] Frank flies the shape that the models fill (TREES.md, "Where the models go") and settles its numbers; then perhaps "Fill from" as a function of height.
       - [ ] Measure that drawing, up to 500 m, on the devices: the numbers in PERFORMANCE.md are from before it.
@@ -90,7 +92,7 @@ Stopped on 2026-12-29 and taken off this list (in git before that day): the Blen
 - [ ] A coarser model for the far ones of the nearest trees *(maybe; only if the Quest is still slower at Ultra near a runway)*. From a runway all
       models stand beyond 200 m, 34 to 75 px tall, with about 1,070 triangles each at Ultra. Medium's (2.4 times fewer) would save 57k to 110k
       of 375k to 496k triangles, for 130 to 370 KB more to load, up to 10 more draws, and a change of shape that could show.
-- [ ] Measure 32 near trees on Low and 64 on Medium with a tree set on the Blackview (kPad and Satellite done: PERFORMANCE.md, "What the near trees cost").
+- [ ] Measure 64 near trees on Medium with a tree set on the Blackview (its Low, the kPad and Satellite done: PERFORMANCE.md, "What the near trees cost").
 - [ ] Distant trees still sparkle a little in VR with "Steady distant trees" on, though much better than before
       (Frank, Quest 3, 2026-12-25). For when the trees are improved; causes and what was done: PERFORMANCE.md,
       "Distant trees that flicker".
