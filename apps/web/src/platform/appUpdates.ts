@@ -29,8 +29,17 @@ export async function builtApps(): Promise<AppUpdates> {
   if (!res.ok) throw new Error(`App updates answered ${res.status}`);
   return res.json();
 }
-/** Main's build number, for a web preview: its server passes this on (vite.config.ts). Rejects when it is not known. */
+/** Whether this is the hosted test site (pnpm web-test:deploy): its newest build is the one published there. */
+export const HOSTED_TEST = import.meta.env.MODE === 'test';
+/** The newest build's number: on the hosted test site, of version.json beside the page; for a web preview, main's, which its server passes on (vite.config.ts). Rejects when it is not known. */
 export async function newestBuild(): Promise<number> {
+  if (HOSTED_TEST) {
+    const res = await fetch('version.json', { cache: 'no-cache', signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) throw new Error(`version.json answered ${res.status}`);
+    const { build } = await res.json() as { build?: number };
+    if (!build) throw new Error('version.json has no build number');
+    return build;
+  }
   const res = await fetch('app-updates/apps.json', { signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new Error(`App updates answered ${res.status}`);
   const { main } = await res.json() as AppUpdates;

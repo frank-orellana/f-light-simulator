@@ -129,7 +129,7 @@ keyboard flies, and Esc opens the pause menu. A computer with a headset of its o
 **Page titles** say which version a tab or bookmark is. The game's title is set in the HTML at
 build time by `appTitle` (`apps/web/appTitle.ts`, from the build's mode and channel): `f-light dev`
 (`pnpm dev`), `f-light preview` (`pnpm preview` and the bench build), `f-light dev` and `f-light test`
-(the apps of those names), `f-light simulator` (the hosted site and the players' apps). Each tool's
+(the apps of those names; the hosted test site is `f-light test` too), `f-light simulator` (the hosted site and the players' apps). Each tool's
 title is in its `index.html`: `f-light controllers`, `f-light tracks` (the model editor adds its
 own name after a colon), `f-light geodata`, `f-light apps`. The dashboard matches the game's dev and
 preview pages by these titles (`titleHint` in `dev-dashboard.json`).

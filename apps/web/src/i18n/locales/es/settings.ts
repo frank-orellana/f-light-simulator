@@ -34,6 +34,8 @@ export const settings: typeof enSettings = {
   webBuild: {
     title: 'Esta versión', newer: (build: number) => `La versión ${build} es más nueva. Reinicia la vista previa web para tenerla.`,
     unreachable: 'La computadora no dice cuál es la versión más nueva. Debe tener App updates en marcha.',
+    newerSite: (build: number) => `La versión ${build} es más nueva. Recarga la página para tenerla.`,
+    checkingSite: 'Comprobando…', unreachableSite: 'El sitio no dice cuál es la versión más nueva.',
   },
   done: 'Listo',
   soundVolume: 'Volumen',

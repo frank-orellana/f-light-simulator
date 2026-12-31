@@ -13,6 +13,7 @@ export interface BuildOf {
 export function appTitle({ serve, mode, channel }: BuildOf): string {
   if (serve && mode === 'development') return 'f-light dev';
   if (mode === 'preview' || mode === 'bench') return 'f-light preview';
+  if (mode === 'test') return 'f-light test';
   if ((mode === 'android' || mode === 'offline') && (channel === 'dev' || channel === 'test')) return `f-light ${channel}`;
   return 'f-light simulator';
 }

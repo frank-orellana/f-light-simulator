@@ -1,10 +1,10 @@
 <script setup lang="ts">
-// Settings, General, in a web preview with developer features only (pnpm preview --dev): its build number, and whether
-// main has a newer one, asked of the computer (platform/appUpdates.ts).
+// Settings, General, in a web preview with developer features (pnpm preview --dev) and on the hosted test site only: its build
+// number, and whether there is a newer one: main's, asked of the computer, or the one published (platform/appUpdates.ts).
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { readVersion } from '@f-light/core/version';
 import { t } from '../i18n';
-import { newestBuild } from '../platform/appUpdates';
+import { HOSTED_TEST, newestBuild } from '../platform/appUpdates';
 import { reportAsyncError } from '../platform/errors';
 
 const { build = 0, dirty } = readVersion(__APP_VERSION__);
@@ -16,7 +16,7 @@ async function check() {
   try {
     newest.value = await newestBuild();
   } catch {
-    newest.value = undefined; // the computer does not answer: the card says so
+    newest.value = undefined; // no answer: the card says so
   } finally {
     asking.value = false;
   }
@@ -32,8 +32,8 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', seen));
     <div class="line">
       <div>
         <b>{{ t.appUpdates.here(build) }}{{ dirty ? '*' : '' }}</b>
-        <span class="detail" role="status">{{ newest ? newest > build ? t.webBuild.newer(newest) : t.appUpdates.newest
-          : asking ? t.appUpdates.checking : t.webBuild.unreachable }}</span>
+        <span class="detail" role="status">{{ newest ? newest > build ? (HOSTED_TEST ? t.webBuild.newerSite : t.webBuild.newer)(newest) : t.appUpdates.newest
+          : HOSTED_TEST ? asking ? t.webBuild.checkingSite : t.webBuild.unreachableSite : asking ? t.appUpdates.checking : t.webBuild.unreachable }}</span>
       </div>
       <button :disabled="asking" @click="check">{{ t.appUpdates.check }}</button>
     </div>
