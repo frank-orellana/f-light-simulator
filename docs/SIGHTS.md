@@ -138,8 +138,7 @@ these places:
 
 1. **Grand Canyon** (built 2026-12-29, below). The cheapest: heights and photos only. The photo's year had to be chosen first.
 2. **Monument Valley** (built 2026-12-29, below). Cheaper still: mostly flat desert.
-3. **Hoover Dam.** Small, so good for drones and RC (flown from the ground they stay within 1.5 km). The dam by hand (the
-   photo has it lying flat).
+3. **Hoover Dam** (its model and settings done 2026-12-30, not built yet, below). Small, so good for drones and RC (flown from the ground they stay within 1.5 km).
 4. **Mont Blanc and Chamonix, before the Matterhorn:** its photos stream today and our heights are nearly right (below).
 5. **Golden Gate**, with San Francisco's airport and its scan step (AIRPORTS.md); the bridge by hand.
 6. **Yosemite**: steep rock is drawn better now (below). Then the Matterhorn (the Swiss 2 m heights are read now).
@@ -264,6 +263,18 @@ Built 2026-12-29, not published: `pnpm build-place monument-valley`, settings in
   a quarter of the canyon's. The kPad does 57-60 fps on Medium, the S21 Ultra 116-120 on High.
 - **Not included:** Goulding's airstrip, [UT25](https://airnav.com/airport/UT25) (4,000 ft of asphalt), 2.3 km outside the square to the west. To have it, move the square 3 km west, which loses
   Spearhead and the eastern edge, and build its runway.
+
+## Hoover Dam
+
+Not built yet: `pnpm build-place hoover-dam`, settings in `place-settings/hoover-dam.json`; scenes `damFromAir`, `damFace`, `damCarPark` and `damFlight` of `pnpm bench`, with `--map hoover-dam`.
+
+- **The dam** is `hooverDam` of the model library, with its powerhouse, intake towers and visitor centre: measured from the USGS's 1 m heights and the photo, its height, crest and base as
+  [Reclamation](https://www.usbr.gov/projects/index.php?id=122) gives them. About 7,100 triangles near by, 600 far away. The two spillways are only in the photo. The bypass bridge, over the river below, is still missing.
+- **Where it stands,** and the ground under it: geodata `place/hooverDam.ts`. The 10 m heights smear the dam over the canyon, up to 25 m in front of its face, so discs of ground set the river
+  (197 m over the sea), the lake (330 m, as measured) and the rock behind the face. Its model's height 0 is the river.
+- **Starts:** the car park over the dam on Arizona's side; the powerhouse's roof at the dam's foot; on Lake Mead for seaplanes; in the air over the lake for full-size airplanes (no runway).
+- **Photo:** NAIP of 2023, Arizona (30 cm), the least shadow in the canyon of the years flown. The basemap changes flights along the state line, right over the dam. 1.5 km west of it
+  Nevada's of 2022 goes on, bluer.
 
 ## Choosing a photo's year
 
