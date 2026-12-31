@@ -179,7 +179,6 @@ before building further.
               setting (Settings > General, Flying).
         - [P] The readouts board lower and to the right, and movable by the grip; kept per headset
               ("Put boards back" undoes it).
-        - [ ] The readouts board is cut off at the right eye's edge (seen on the Quest, 2026-12-30).
         - [ ] VR left and entered again within seconds: the Quest's home screen can end the new session, and the game
               then stays black until reloaded (seen once, from a script).
         - [P] The lesson board follows the view lazily, low beside the aircraft.

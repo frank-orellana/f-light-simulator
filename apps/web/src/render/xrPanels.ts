@@ -133,9 +133,9 @@ const RESULT_IN = 350;
 export const VR_NEAR = 0.15;
 /** The fade's sphere, m: far outside the near plane, which cut a small one to a disc with the scene bright round it. */
 const FADE_DIAMETER = VR_NEAR * 40;
-/** Where the readouts sit from the seat, m at full size: low and ahead, tilted to the eyes. */
-const READOUTS_AT = new Vector3(0.4, -0.3, 0.45);
-const READOUTS_TURN = Math.atan2(0.4, 0.45), READOUTS_TILT = 0.5;
+/** Where the readouts sit from the seat, m at full size: low and ahead, tilted to the eyes; farther right the right eye's edge cuts them. */
+const READOUTS_AT = new Vector3(0.34, -0.3, 0.5);
+const READOUTS_TURN = Math.atan2(READOUTS_AT.x, READOUTS_AT.z), READOUTS_TILT = 0.5;
 /**
  * The radio: as in the hands, low and ahead of the player, tilted up to the eyes; its screen redrawn at most this often, ms. It holds
  * still while the head turns or leans a little (rad, m), then comes in front again; carried elsewhere, it keeps that place
