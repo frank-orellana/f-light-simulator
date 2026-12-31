@@ -93,7 +93,7 @@ coarse mesh with one small photo, drawn on High and Ultra. A flat place gets no 
   origin lies deep, as in a canyon, set it to the height people fly from, or a bit above: else a rim's foot is faded and its top floats.
   The haze round RC flying (`render/boundary.ts`) does not depend on it: it reaches down under the lowest ground along the area's edge, wherever that is, and up to 800 m over
   the highest there, at most over the origin's (`render/wallExtent.ts`). Its far haze ends
-  softly from 20 to 270 m under the origin's height, so a canyon keeps its colours; deeper down it shows only within 250 m of the aircraft, with the grid.
+  softly from 20 to 270 m under the origin's height, so a canyon keeps its colours; deeper down it shows only within 250 m of the aircraft, with the grid. From 100 m outside the area it is not seen.
 - **Heights** come from zoom 11 and count only where zoom 10 agrees within 250 m: each has false peaks, of
   kilometres, where the other has none.
 - **Files** of the place, named in place.json (`mountains`), so they come and stay offline with it: `mountains.bin` (FLMT) and
