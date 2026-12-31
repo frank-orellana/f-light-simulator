@@ -382,12 +382,12 @@ void treeHold(vec2 cell, float grid, float kind, inout vec4 box, inout vec4 slan
   slants = vec4(min(slants.x, s.x), max(slants.yz, s.yz), min(slants.w, s.w));
 }
 // Where a corner of the quad is in the pictures, in the view at cell of a kind's grid.
-vec2 treeImpostorUV(vec2 cell, vec2 corner, float grid, float kind, vec2 layout) {
+vec2 treeImpostorUV(vec2 cell, vec2 corner, float grid, float kind, vec2 tiles) {
   float k = floor(kind + 0.5);
-  float row = floor((k + 0.5) / layout.x);
-  float col = k - row * layout.x;
+  float row = floor((k + 0.5) / tiles.x);
+  float col = k - row * tiles.x;
   vec2 uv = (min(cell, vec2(grid - 1.0)) + corner + 0.5) / grid;
-  return (uv + vec2(col, row)) / layout;
+  return (uv + vec2(col, row)) / tiles;
 }
 #endif
 #endif
