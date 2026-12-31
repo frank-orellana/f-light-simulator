@@ -38,11 +38,11 @@ export const FORMAT = `Metres and radians; x right, y up, z forward (the front);
 Part: needed are shape, the fields below without ?, and, except in a group, material (a name in materials; a list gives each repeated copy its own). Optional: id (letters, digits, - and _), at [x,y,z] (default 0,0,0), heading (about y, + turns the front to the right), pitch (about x, + front up), roll (about z, + leans to the right), repeat {count, step [x,y,z]}, mirror 'x'|'z'|'xz' (adds the mirrored copies), solid true (can be hit), detail 'low'|'medium'|'high'|'ultra' or a list of two or more (only in those levels of detail; every model has low and high, and medium or ultra once a part names it; with foliage all four; without its own, medium shows low and ultra shows high), mass (kg), role, moves, seen 'pilot'|'outside'|'never'.
 In an aircraft: role 'wing'|'stabiliser'|'fin'|'fuselage'|'propeller'|'rotor'|'tailRotor'|'wheel'|'noseWheel'|'cockpit'|'camera'; moves 'aileron'|'flap'|'elevator'|'rudder' (it turns with a wing's control of that kind). Read an aircraft before making one.
 box: size [w,h,l], bevel?, faces? {left,right,bottom,top,back,front: material}. Origin in its middle.
-cylinder: radius, height, topRadius? (0: a cone), hole? (radius), sides?. Upright, origin in its middle.
+cylinder: radius, height, topRadius? (0: a cone), hole? (radius), flutes? (grooves up it: how deep every other corner lies, a share of the radius), sides?. Upright, origin in its middle.
 sphere: radius, stretch? [x,y,z], dome? true (the upper half), sides?.
 tube: path [[x,y,z],...], radius (a number, or a list with one for each point: a taper, a limb), hole?, sides?. Bends mitred.
 plate: outline [[x,y],...] (a simple polygon), thickness (along z).
-lathe: profile [[radius,y],...] (3 points or more, the outline of what is turned about y; radius 0 only at both its ends), sides?.
+lathe: profile [[radius,y],...] (3 points or more, the outline of what is turned about y; radius 0 only at both its ends), arc? ([from, to] headings: only that part of the turn, as a curved wall), sides?.
 wing: span, chord, airfoil (${Object.keys(AIRFOILS).join(', ')}), tipChord?, sweep?, thicknessRatio?, controls? [{kind (as moves), from, to (shares of the span), chord (share), throw}]. Grows to +x from its root; mirror 'x' gives both.
 loft: sections [{z,width,height,y?,round?},...] in order along z.
 foliage: clumps [[x,y,z,reach],...] (bunches of leaves; the flat cards of each are made for each level of detail), crops? [[left,top,right,bottom],...] (the bunches in its material's picture, as shares of it from its top left, taken in turn). Its material: a cutout texture and bothSides.
