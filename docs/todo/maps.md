@@ -42,10 +42,11 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] The paths.
       - [ ] A sharper photo at the Lincoln Memorial, the Jefferson Memorial and west of the Capitol. Estimated from tile counts, not built: 0.12 m a pixel is about 2.5, 1.6-2.2
             and 1.4 MB, together 16.5 MB with the rest, over the 15; Lincoln at 0.12 and the other two at 0.23 about 14.3.
-      - [ ] The six landmarks from the library: Frank looks at them, then make the Mall's tiles anew; `pnpm bench --preset high --map national-mall` before and after.
+      - [ ] The six landmarks from the library (Frank has seen the pictures): make the Mall's tiles anew; `pnpm bench --preset high --map national-mall` before and after.
       - [ ] Hoover Dam as a model of the library (docs/MODELS.md, "A model as a building of a map").
-      - [ ] Lincoln's statue as a mesh: shapes give no face, hands or folds. It needs a source whose licence allows it, a few thousand triangles, and geodata
-            handing the mesh's pieces to `modelMeshes` (without them a mesh part comes out as its box).
+      - [ ] Later: a better statue of Lincoln. The one of shapes stays for now (Frank, 2026-12-30): fine from the air, coarse from near. Face, hands and folds need a mesh of a
+            few thousand triangles, our own or a scan (only one from outside needs a licence that allows it), and geodata handing the mesh's pieces to
+            `modelMeshes` (without them a mesh part comes out as its box).
       - [ ] The Castle and the museums look like offices: shapes of their own, and walls that differ (big buildings with no record of their colour all get
             nearly the same pale grey, `cityWalls.ts`). The most work of these.
       - [ ] Hide the drawn streets where the photo is sharp: they lie over it as patches, their dashes beside the photo's. Where the photo is poor it would be a blur.
