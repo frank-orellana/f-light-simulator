@@ -38,6 +38,7 @@ registerHooks({ resolve: (id, context, next) => {
   return next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/\w+$/.test(id) ? `${id}.ts` : id, context);
 } });
 const { createWorldTrees } = await import('../src/render/worldTrees.ts');
+const { isBatched } = await import('../src/render/batch.ts');
 
 type Job = () => void | Generator<void, void>;
 /** The game's queue, a step at a time. */
@@ -83,6 +84,7 @@ test('nothing of a tile shows before all of it is there, and then all of its tre
   assert.ok(trees0.isEnabled(false) && trees0.thinInstanceCount === trees.length, `${trees0.thinInstanceCount} trees`);
   assert.equal(casters.reduce((sum, m) => sum + m.thinInstanceCount, 0), trees.length);
   assert.ok(casters.length > 1 && casters.every((m) => !m.isEnabled(false)));
+  assert.ok(casters.every(isBatched), 'no camera looks through what only casts shadows');
   assert.ok(making >= casters.length, `made over ${making} steps`);
   world.dispose();
   assert.equal(made().length, 0);
