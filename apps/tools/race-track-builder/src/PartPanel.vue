@@ -155,6 +155,7 @@ function setCount(e: Event) {
     <PointsField v-if="part.shape === 'lathe'" :label="tm.fields.profile" :tip="tm.tips.profile" :points="part.profile" :least="3" @change="emit('patch', { profile: $event as Vec2[] })" />
 
     <label v-if="part.shape === 'cylinder' || part.shape === 'lathe' || part.shape === 'sphere' || part.shape === 'tube'" :title="tm.tips.sides">{{ tm.fields.sides }}<input type="number" min="3" max="64" step="1" :value="part.sides" :placeholder="tm.fields.auto" @change="emit('patch', { sides: numberOf($event) })"></label>
+    <label v-if="part.shape === 'cylinder' && part.sides && part.sides % 2 === 0 && !part.hole" :title="tm.tips.flutes">{{ tm.fields.flutes }}<input type="number" min="0" max="0.5" step="0.05" :value="part.flutes ?? 0" @change="emit('patch', { flutes: numberOf($event) || undefined })"></label>
 
     <template v-if="part.shape === 'wing'">
       <div class="pairs">
