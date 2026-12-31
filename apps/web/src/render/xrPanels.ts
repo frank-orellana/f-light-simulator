@@ -222,6 +222,7 @@ function board(scene: Scene, name: string, width: number, height: number, px: nu
   const texture = new DynamicTexture(name, { width: px * dense, height: Math.round(px * dense * height / width) }, scene, true);
   texture.anisotropicFilteringLevel = 8; // the boards are seen tilted
   texture.hasAlpha = true;
+  texture.update(); // blank: never sent, it counts as loading, and a board not shown yet keeps the whole scene from being ready
   const material = new StandardMaterial(name, scene);
   material.diffuseTexture = texture;
   material.useAlphaFromDiffuseTexture = true;
