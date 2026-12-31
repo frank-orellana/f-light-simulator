@@ -2,7 +2,8 @@
 // coarse for a street; farther off they show it better, so it fades out into them. The map's own
 // (FieldMap.streets) are there from the start; those round it come in tiles (core worldStreets.ts,
 // tiles/streets/14/x/y.bin) as far as the map's own terrain goes. Each square is a mesh of its own,
-// made as it comes near.
+// made a little a frame before it comes near; the nearest one at once, wherever it is, so that the
+// shader and the code are ready before the flight needs them.
 import { Material } from '@babylonjs/core/Materials/material';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -37,15 +38,17 @@ const DETAIL: Record<SceneryDetail, { reach: number; main: boolean }> = {
   ultra: { reach: 700, main: false },
 };
 const FADE = 0.5;
-/** Tiles are fetched this much before they are near; squares this far past the reach lose their mesh, m. */
-const AHEAD = 800, FORGET = 1500;
+/** Tiles are fetched this much before they are near, squares made; squares this far past the reach lose their mesh, m. */
+const AHEAD = 800, EARLY = 250, FORGET = 1500;
 /** The photo below shows through by the rest: its worn lanes and stains, and the light it was taken in. */
 const COVER = 0.8;
 const MAIN: ReadonlySet<StreetKind> = new Set<StreetKind>(['motorway', 'trunk', 'primary', 'secondary', 'tertiary']);
 /** Above the ground, m. */
 const LIFT = 0.02;
-/** ms a frame: no further square is made after it, nor so many more lines of a tile cut up. */
+/** ms a frame: no further step of a square is made after it, nor so many more lines of a tile cut up. */
 const BUDGET = 1, LINES = 20;
+/** The same where one is missing already, as at the start. */
+const MISSING = 8;
 /** The bit of the stencil that says a street is painted here. */
 const STENCIL = 1;
 const NO_CLEARANCE = { ends: 0, sides: 0, other: 0 };
@@ -100,9 +103,12 @@ export function createStreets(scene: Scene, map: FieldMap, parts: readonly Terra
   receiveShade(material, false);
   detailGround(material, scenery, 'paving');
 
+  let lastSpare = 0;
   const squares = new Map<string, Square>(), meshes = new Set<Mesh>(), wanted: Square[] = [];
   /** The world's tiles asked for, and the streets that have come and wait to be cut up. */
   const asked = new Set<string>(), arrived: Street[] = [];
+  /** The one being made. */
+  let begun: { square: Square; steps: Generator<undefined, void> } | undefined;
   let shown = true, gone = false, eyeX = 0, eyeY = 0, eyeZ = 0;
 
   function add(streets: readonly Street[]) {
@@ -132,6 +138,7 @@ export function createStreets(scene: Scene, map: FieldMap, parts: readonly Terra
   }
 
   function forget(square: Square) {
+    if (begun?.square === square) begun = undefined;
     if (square.mesh) {
       meshes.delete(square.mesh);
       square.mesh.dispose();
@@ -139,8 +146,9 @@ export function createStreets(scene: Scene, map: FieldMap, parts: readonly Terra
     square.mesh = undefined;
   }
 
-  function make(square: Square) {
-    const { positions, normals, indices } = layRibbons(square.stretches, square.x, square.z, groundUnder(parts, square.i, square.j, SIDE), LIFT);
+  function* make(square: Square): Generator<undefined, void> {
+    const ground = yield* groundUnder(parts, square.i, square.j, SIDE);
+    const { positions, normals, indices } = yield* layRibbons(square.stretches, square.x, square.z, ground, LIFT);
     square.mesh = null;
     if (!indices.length) return;
     const mesh = square.mesh = new Mesh(`streets@${square.x},${square.z}`, scene);
@@ -151,27 +159,34 @@ export function createStreets(scene: Scene, map: FieldMap, parts: readonly Terra
     mesh.isPickable = false;
     mesh.alphaIndex = 0; // before anything else seen through
     mesh.freezeWorldMatrix();
+    mesh.setEnabled(shows(square, lastSpare));
+    if (!meshes.size) mesh.isReady(true); // asks for the shader, also of one that does not show
     meshes.add(mesh);
+    if (mesh.isEnabled(false)) changed();
   }
 
   /** From the eye to the streets of a square, m: also down, as they fade, or a high flight draws many that are all gone. */
   const away = ({ x, z, top }: Square) =>
     Math.hypot(Math.max(0, Math.abs(eyeX - x) - SIDE / 2 - OUT), Math.max(0, eyeY - top), Math.max(0, Math.abs(eyeZ - z) - SIDE / 2 - OUT));
 
+  const shows = (square: Square, spare: number) => shown && away(square) <= reach + spare;
+
   /** Which squares show, and which are still to be made; spare: how far the eye may go before the next time, m. */
   function look(spare: number) {
     wanted.length = 0;
-    let any = false;
+    let any = false, nearest: Square | undefined, least = Infinity;
     for (const square of squares.values()) {
       const far = away(square), on = shown && far <= reach + spare;
-      if (on && square.mesh === undefined) wanted.push(square);
+      if (shown && far <= reach + spare + EARLY && square.mesh === undefined && square !== begun?.square) wanted.push(square);
+      if (far < least && square.mesh !== null) { nearest = square; least = far; }
       if (square.mesh && square.mesh.isEnabled(false) !== on) { square.mesh.setEnabled(on); any = true; }
-      if (square.mesh && far > reach + FORGET) { forget(square); any = true; }
+      if (square.mesh && far > reach + FORGET && meshes.size > 1) { forget(square); any = true; } // the last keeps the shader
     }
+    if (!meshes.size && !begun && !wanted.length && nearest) wanted.push(nearest);
+    // The nearest is made first: taken from the end.
+    if (wanted.length > 1) wanted.sort((a, b) => away(b) - away(a));
     if (any) changed();
   }
-  let lastSpare = 0;
-
   return {
     /** Its squares made so far: disabled past their reach. */
     meshes: meshes as ReadonlySet<Mesh>,
@@ -191,15 +206,20 @@ export function createStreets(scene: Scene, map: FieldMap, parts: readonly Terra
     },
     /** Each frame: cuts up some of the lines that have come, or else makes some of the squares that are near. */
     build() {
-      const until = performance.now() + BUDGET;
+      const next = begun?.square ?? wanted.at(-1), missing = next && (!meshes.size || shows(next, lastSpare));
+      const until = performance.now() + (missing ? MISSING : BUDGET);
       if (arrived.length) {
         do add(arrived.splice(-LINES)); while (arrived.length && performance.now() < until);
         if (!arrived.length) look(lastSpare);
         return;
       }
-      if (!wanted.length) return;
-      while (wanted.length && performance.now() < until) make(wanted.pop()!);
-      changed();
+      while ((begun || wanted.length) && performance.now() < until) {
+        if (!begun) {
+          const square = wanted.pop()!;
+          begun = { square, steps: make(square) };
+        }
+        if (begun.steps.next().done) begun = undefined;
+      }
     },
     show(on: boolean) { shown = on; },
     dispose() {

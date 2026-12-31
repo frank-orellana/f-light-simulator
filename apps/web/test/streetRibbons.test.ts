@@ -18,8 +18,12 @@ function ground(height: (x: number, z: number) => number, cell: number): GroundP
   }
   return { x: 0, z: 0, positions, normals, indices, x0: -200, z0: -200, x1: 200, z1: 200 };
 }
+/** All the steps, without a pause. */
+function whole<T>(steps: Generator<undefined, T>): T {
+  for (;;) { const step = steps.next(); if (step.done) return step.value; }
+}
 const lay = (tiles: Map<string, Stretch[]>, part: GroundPart, lift = 0) =>
-  [...tiles].map(([key, list]) => layRibbons(list, 0, 0, groundUnder([part], ...key.split(',').map(Number) as [number, number], 125), lift));
+  [...tiles].map(([key, list]) => whole(layRibbons(list, 0, 0, whole(groundUnder([part], ...key.split(',').map(Number) as [number, number], 125)), lift)));
 /** The area of its triangles from above, m2: negative for one that faces down. */
 function areas({ positions: p, indices }: OnGround) {
   return Array.from({ length: indices.length / 3 }, (_, t) => {
@@ -69,6 +73,12 @@ test('a line that turns straight back or repeats a point is drawn without gaps i
     for (const n of ribbons.positions) assert.ok(Number.isFinite(n));
     assert.ok(areas(ribbons).every((area) => area >= 0));
   }
+});
+
+test('a square is laid in steps, a few of its streets in each', () => {
+  const many = Array.from({ length: 50 }, (_, k) => street([[2 * k, 5], [2 * k, 50]])), [[, list]] = streetTiles(many, 125, nowhere), fine = ground(() => 0, 2);
+  assert.equal([...groundUnder([fine, fine], 0, 0, 125)].length, 3);
+  assert.equal([...layRibbons(list, 0, 0, whole(groundUnder([fine], 0, 0, 125)), 0)].length, 3);
 });
 
 test('each square\'s ribbons are its own, however large the one laid before or after', () => {

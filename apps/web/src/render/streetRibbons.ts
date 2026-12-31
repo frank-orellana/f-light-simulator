@@ -59,23 +59,28 @@ export function streetTiles(streets: readonly Street[], side: number, skip: (x: 
 /** A tile's streets reach out of it by half a stretch, and half their width, m. */
 export const OUT = LONGEST / 2 + 15;
 
-/** Written over by each square, whose ribbons are laid at once: thousands are in a long flight. */
+/** So many stretches are laid at a time, for a slow phone to keep to its frame. */
+const STEP = 16;
+
+/** Written over by each square, one at a time: thousands are in a long flight. */
 const found = new GroundTriangles(), laid = new Laid(true);
 
-/** The ground's triangles under the streets of tile i, j, good until the next call. */
-export function groundUnder(parts: readonly GroundPart[], i: number, j: number, side: number): GroundTriangles {
+/** The ground's triangles under the streets of tile i, j, good until the next call; a part of the ground at each step. */
+export function* groundUnder(parts: readonly GroundPart[], i: number, j: number, side: number): Generator<undefined, GroundTriangles> {
   found.begin(i * side - OUT, j * side - OUT, (i + 1) * side + OUT, (j + 1) * side + OUT);
-  for (const part of parts) found.add(part);
+  for (const part of parts) if (found.add(part)) yield;
   found.sort();
+  yield;
   return found;
 }
 
-/** Lays stretches on the ground's triangles, cut along their edges, lifted lift metres; positions from (x0, z0). */
-export function layRibbons(stretches: readonly Stretch[], x0: number, z0: number, ground: GroundTriangles, lift: number): OnGround {
+/** Lays stretches on the ground's triangles, cut along their edges, lifted lift metres; positions from (x0, z0). In steps of STEP stretches. */
+export function* layRibbons(stretches: readonly Stretch[], x0: number, z0: number, ground: GroundTriangles, lift: number): Generator<undefined, OnGround> {
   laid.begin(x0, z0, lift);
-  for (const { from: { left: fl, right: fr }, to: { left: tl, right: tr } } of stretches) {
+  for (const [i, { from: { left: fl, right: fr }, to: { left: tl, right: tr } }] of stretches.entries()) {
     laid.triangle(ground, fl[0], fl[1], fr[0], fr[1], tl[0], tl[1]);
     laid.triangle(ground, fr[0], fr[1], tr[0], tr[1], tl[0], tl[1]);
+    if (i % STEP === STEP - 1) yield;
   }
   return laid.take();
 }
