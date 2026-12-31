@@ -11,8 +11,8 @@ const SCAN = 'https://s3-us-west-2.amazonaws.com/usgs-lidar-public/MA_CentralEas
 const SQUARE = 30, LEAST = 60, SPREAD = 1.6;
 /** Two of one deck this near, m, that differ by more than APART, m, are of roads over each other that the model has at one height: neither counts. */
 const NEAR = 45, APART = 3;
-/** A bridge with less of itself measured than this is left as it is: built since, or drawn elsewhere. */
-const ENOUGH = 0.25;
+/** A bridge with less of itself measured than this, and in fewer squares than MANY, is left as it is: built since, or drawn elsewhere. */
+const ENOUGH = 0.25, MANY = 50;
 /** Under the scan's 1 m cells at a big bridge, fewer points a cell are enough. */
 const BIG = 400_000;
 
@@ -48,7 +48,7 @@ for await (const { id, name, surveyed, lat, lon, points, triangles } of bostonBr
     all.push([(i + 0.5) * SQUARE, (j + 0.5) * SQUARE, +at(off, 0.5).toFixed(2), +at(deck, 0.5).toFixed(2)]);
   }
   const measured = all.filter(([x, z, off, deck]) => !all.some((o) => Math.hypot(o[0] - x, o[1] - z) < NEAR && Math.abs(o[3] - deck) < 2 && Math.abs(o[2] - off) > APART));
-  const offs = measured.map((m) => m[2]), used = cells > 0 && good / cells >= ENOUGH;
+  const offs = measured.map((m) => m[2]), used = cells > 0 && (good / cells >= ENOUGH || measured.length >= MANY);
   console.log(`${name}: ${measured.length} of ${all.length} measured, ${Math.round(100 * good / (cells || 1))}% of ${cells} m², ${Math.min(...offs)} to ${Math.max(...offs)} m${used ? '' : ': left as it is'}`);
   if (used) out[id] = { name, lat, lon, at: measured satisfies Measured };
 }
