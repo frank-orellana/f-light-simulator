@@ -12,7 +12,7 @@ import { atTrueHeight, bridgeHeights } from './bridgeHeights.ts';
 import { geoToLocal, tileBounds, type Facade, type TileKey } from './simCore.ts';
 import { numberOf, type CityPart } from './cityTiles.ts';
 import { BRICK, CONCRETE, GLASS, HOUSES, METAL, PALE, WOOD, type Colours } from './cityWalls.ts';
-import { closeDecks } from './decks.ts';
+import { closeDecks, otherSides } from './decks.ts';
 import { grounded } from './grounded.ts';
 import { turnShells } from './shells.ts';
 import type { Solid } from './solid.ts';
@@ -204,7 +204,7 @@ export async function* bostonParts(tile: TileKey, bridges = false): AsyncGenerat
       };
       if (meta.StructType === 'Bridge') {
         const parts = new Map<string, typeof model.triangles>();
-        for (const t of model.triangles) {
+        for (const t of [...model.triangles, ...otherSides(placed(model.triangles, 0).solid)]) {
           const key = [0, 1].map((k) => Math.floor((model.points[t[0]][k] + model.points[t[1]][k] + model.points[t[2]][k]) / 3 * FOOT / SPAN)).join(), part = parts.get(key);
           if (part) part.push(t); else parts.set(key, [t]);
         }

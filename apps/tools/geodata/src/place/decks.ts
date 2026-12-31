@@ -2,6 +2,8 @@
 // Seen from below, such a deck is see-through; flown under, it is solid down to the ground, as a
 // building is, whose model has no floor either.
 import earcut from 'earcut';
+import { Faces, spread } from './faces.ts';
+import type { Solid } from './solid.ts';
 
 type Point = readonly [number, number, number];
 type Triangle = [number, number, number];
@@ -107,6 +109,26 @@ export function closeDecks(model: Model, metre: number): Model {
     if (low < z) points[i] = [x, y, low];
   }
   return { points, triangles: [...triangles, ...under, ...caps] };
+}
+
+/** Rooms lower than this need no closing, m; and places on a face that are looked under are this far apart. */
+const ROOM = 0.5, STEP = 0.5;
+/**
+ * The other sides that a bridge's faces lack: under each top that has open air below it and no underside, and over
+ * each underside with nothing above. Models leave out what nobody sees from where they were drawn, such as the lower side of a leaning
+ * strut; the game takes such a top for a roof, solid down to the water (core citySolids.ts), and it is see-through from below.
+ * Give it the whole bridge: what closes a part may be in the next one.
+ */
+export function otherSides({ points, triangles }: Solid): Solid['triangles'] {
+  const flat = points.flat(), faces = new Faces();
+  faces.add(flat, triangles.flat());
+  return triangles.filter((t) => {
+    for (const [x, z, , y, up] of spread(flat, t, STEP)) {
+      const bare = faces.bare(x, y, z, up);
+      if (bare && (up < 0 || (bare.to - bare.from > ROOM && faces.open(x, (bare.from + bare.to) / 2, z)))) return true;
+    }
+    return false;
+  }).map(([a, b, c]) => [a, c, b]);
 }
 
 /** The runs of a piece's outer edges that are so, two edges or more, corner by corner. */

@@ -102,6 +102,12 @@ What stands in the way, by piece of work:
   a steel arch on two ribs with its columns and pylons (`steel`, by its joints' heights: the one over Fort Point);
   `scans/bay-bridge-east.json`: one tower, cables that spread from its top, two girders with beams between, and `piers` by place), whose
   tower-to-tower distances came out as published. A scan stops at its state's border: Virginia's has half of each Potomac bridge.
+- **Under bridges** the game takes a top without an underside for a roof, solid down to the water: an open model that leaves out what is
+  not seen from above (the lower sides of a truss's struts) makes walls of air to crash in. So every bridge of a source gets what it lacks when a
+  tile is made (`otherSides`, `place/decks.ts`), and `check-bridges` asks the game's own code (core `CitySolids`) under each m² of deck:
+  "solid air", or "no top" for a deck that one falls through, with its place and heights. Room under 2 m, piers, abutments and what stands
+  between walls are no faults. `build-place` and `city-tiles` end with it. It only warns: a fault is the source's, a map with one is better
+  than none, and some may be false alarms.
 - **`scanBuildings.ts` reads American scans (EPT)** and takes only points marked 6 (building) and 2 (ground) for buildings. Other countries give
   LAZ files by sheet: the points are read alike, the list of files is not.
 - **Out of an unmarked scan** (2026-12-26, `place/unmarkedRoofs.ts`): roofs are found from the points alone, without outlines. A roof stops

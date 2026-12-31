@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkDecks, type DeckFault } from '../src/place/deckCheck.ts';
+import { otherSides } from '../src/place/decks.ts';
 import { emptyCover, encodeCityTile, tileBounds, type CityBuilding } from '../src/place/simCore.ts';
 import type { Solid } from '../src/place/solid.ts';
 
@@ -24,6 +25,7 @@ function check(...all: (Solid & { sea?: boolean })[]) {
   return checkDecks(TILE, (kind, t) => (kind === 'city' && t.x === TILE.x && t.y === TILE.y ? bytes : undefined));
 }
 const kinds = (faults: DeckFault[]) => faults.map((f) => f.kind);
+const closed = (s: Solid): Solid => ({ points: s.points, triangles: [...s.triangles, ...otherSides(s)] });
 
 const deck = box([0, 60], [10, 11.6], [0, 10]);
 
@@ -34,23 +36,28 @@ test('a whole deck, its piers, its abutment and the wall of its ramp are no faul
   assert.ok(Math.abs(area - 60 * 10 - 4 * 4 - 10 * 10) < 1, `${area} m²`);
 });
 
-test('a deck without its underside is solid air, with its place and heights', () => {
+test('a deck without its underside is solid air, with its place and heights; and no more once it has one', () => {
   const bare = box([0, 30], [10, 11.6], [0, 10], 'under'), { faults: [fault, ...more] } = check(whole(bare, box([30, 60], [10, 11.6], [0, 10], 'west')));
   assert.deepEqual([fault.kind, more.length], ['solid', 0]);
   assert.ok(Math.abs(fault.area - 300) < 1 && fault.from === 0 && Math.abs(fault.to - 11.6) < 0.05, JSON.stringify(fault));
   assert.ok(Math.abs(fault.lat - (middle.south + middle.north) / 2) < 1e-3 && Math.abs(fault.lon - (middle.west + middle.east) / 2) < 1e-3);
+  assert.deepEqual(check(closed(bare)).faults, []);
 });
 
-test('a strut of which only the upper side is drawn is solid down to the water', () => {
+test('a strut of which only the upper side is drawn is solid down to the water, until it gets a lower one', () => {
   // Leaning, 60 cm wide, as the trusses of Boston's bridges have them.
   const strut: Solid = { points: [[10, 2, -5], [25, 9, -5], [25, 9, -4.4], [10, 2, -4.4]], triangles: [[0, 1, 2], [0, 2, 3]] };
   assert.deepEqual(kinds(check(whole(deck, strut)).faults), ['solid']);
+  const added = otherSides(whole(deck, strut));
+  assert.equal(added.length, 2, 'the deck needs none');
+  assert.deepEqual(check(closed(whole(deck, strut))).faults, []);
 });
 
-test('a deck that is seen from below only has no top', () => {
+test('a deck that is seen from below only has no top, until it gets one', () => {
   const under: Solid = { points: deck.points, triangles: box([0, 60], [10, 11.6], [0, 10], 'top', 'west', 'east', 'south', 'north').triangles };
   const [fault] = check(under).faults;
   assert.deepEqual([fault.kind, Math.round(fault.area)], ['no top', 600]);
+  assert.deepEqual(check(closed(under)).faults, []);
 });
 
 test('a building is not looked under, a footbridge between two is', () => {
