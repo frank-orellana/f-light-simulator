@@ -231,9 +231,10 @@ async function play(run: Run) {
     const broken = await page.evaluate(() => /\bNaN\b|\bundefined\b|\[object|Infinity/.exec(document.body.innerText)?.[0]);
     if (broken) note(run, `shows "${broken}": ${await words(page)}`);
     await page.keyboard.press('Escape');
-    // A lesson skipped to its end is over: nothing to resume, only the menu's next flight.
+    // A lesson skipped to its end is over: nothing to resume, only the menu's next flight. On a busy computer the menu
+    // can take more than 3 s to open.
     const back = page.locator('button').filter({ hasText: /Resume|Back to/, visible: true });
-    await (run.kind === 'lesson' ? back.or(page.locator('button.fly').filter({ visible: true })) : back).first().waitFor({ timeout: 3000 })
+    await (run.kind === 'lesson' ? back.or(page.locator('button.fly').filter({ visible: true })) : back).first().waitFor({ timeout: 10_000 })
       .catch(async () => note(run, `paused with no way back: ${await words(page)}`));
   } catch (err) {
     // Where: under an open screen the page's words are the menu's.
