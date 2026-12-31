@@ -51,6 +51,13 @@ test('the sharp ground of a city lies where the city is, on maps near enough', (
   assert.deepEqual([zone.maxZoom, cityZones(logan, 20_000, 4000)[0].maxZoom], [16, 15]);
 });
 
+test('a spot outside a city\'s middle has its own photo, past the map\'s own ground too', () => {
+  const ksfo = { lat: 37.6188, lon: -122.3754, elevation: 4 }, [middle, ...spots] = cityZones(ksfo, 30_000, 7168);
+  assert.equal(middle.maxZoom, 15);
+  assert.deepEqual(spots.map((s) => s.maxZoom), [15, 17, 16, 17]);
+  assert.ok(spots.every((s) => s.z > 20_000 && s.radius <= 2500));
+});
+
 test('two lengths of a bridge that meet still do on a map whose origin is far away', () => {
   const tile = tileOf(37.815, -122.3585, 14), b = tileBounds(tile), airport = { lat: 37.6189, lon: -122.375, elevation: 0 };
   const near = tileRect({ lat: (b.south + b.north) / 2, lon: b.west, elevation: 0 }, tile), wide = near.x1 - near.x0;

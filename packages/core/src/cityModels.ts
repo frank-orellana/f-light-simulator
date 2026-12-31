@@ -28,25 +28,35 @@ export const CITIES: readonly {
   id: CityId; south: number; north: number; west: number; east: number;
   /** Its middle, where the ground's photo is sharp too (z16, 0.9 m a pixel); radius in m. */
   centre: { lat: number; lon: number; radius: number };
+  /** Places outside its middle that one flies close to, and the finest photo there: z15 is 1.9 m a pixel, z16 0.9 m, z17 0.5 m. */
+  spots?: readonly { lat: number; lon: number; radius: number; zoom: number }[];
 }[] = [
   { id: 'boston', south: 42.228, north: 42.4, west: -71.192, east: -70.985, centre: { lat: 42.356, lon: -71.062, radius: 2500 } },
   { id: 'washington', south: 38.79, north: 38.996, west: -77.12, east: -76.909, centre: { lat: 38.8893, lon: -77.03, radius: 2500 } },
   { id: 'zurich', south: 47.33, north: 47.5, west: 8.45, east: 8.62, centre: { lat: 47.373, lon: 8.542, radius: 2500 } },
   // Its airport too, what lies between, and the Bay Bridge to Oakland's shore.
-  { id: 'sanfrancisco', south: 37.596, north: 37.834, west: -122.516, east: -122.327, centre: { lat: 37.791, lon: -122.406, radius: 2500 } },
+  { id: 'sanfrancisco', south: 37.596, north: 37.834, west: -122.516, east: -122.327, centre: { lat: 37.791, lon: -122.406, radius: 2500 }, spots: [
+    { lat: 37.8195, lon: -122.4783, radius: 2500, zoom: 15 }, // the Golden Gate and both its shores
+    { lat: 37.8076, lon: -122.4757, radius: 350, zoom: 17 }, // its toll plaza
+    { lat: 37.8325, lon: -122.4803, radius: 500, zoom: 16 }, // its north end
+    { lat: 37.8267, lon: -122.423, radius: 350, zoom: 17 }, // Alcatraz
+  ] },
   // No city: the dam, made by hand, in one tile.
   { id: 'hooverdam', south: 36.01, north: 36.022, west: -114.746, east: -114.731, centre: { lat: 36.0153, lon: -114.7384, radius: 2500 } },
 ];
 /**
- * The middles of the cities within reach (m) of a map's origin, in its frame. A city further out than the
- * map's own ground (own, half its side) is on the world's tiles, whose photo is as fine as their ground can be.
+ * The middles of the cities within reach (m) of a map's origin, and their spots, in its frame. A middle further
+ * out than the map's own ground (own, half its side) is on the world's tiles, whose photo is as fine as their
+ * ground can be; a spot, small, has its photo as fine as it says.
  */
 export function cityZones(origin: GeoPoint, reach: number, own = reach): DetailZone[] {
-  return CITIES.flatMap(({ id, centre }) => {
-    const [x, z] = geoToLocal(origin, centre.lat, centre.lon);
-    return Math.hypot(x, z) < reach ? [{ name: id, x, z, radius: centre.radius, maxZoom: Math.max(Math.abs(x), Math.abs(z)) < own ? 16 : MAX_TERRAIN_ZOOM }] : [];
-  });
+  return CITIES.flatMap(({ id, centre, spots = [] }) => [{ ...centre, zoom: 0 }, ...spots].flatMap(({ lat, lon, radius, zoom }) => {
+    const [x, z] = geoToLocal(origin, lat, lon);
+    return Math.hypot(x, z) < reach ? [{ name: id, x, z, radius, maxZoom: zoom || (isWithin(x, z, own) ? 16 : MAX_TERRAIN_ZOOM) }] : [];
+  }));
 }
+/** Whether a place is on a map's own ground (own: half its side, m). */
+export const isWithin = (x: number, z: number, own: number) => Math.max(Math.abs(x), Math.abs(z)) < own;
 /** How far past its city's edge one flies, m. */
 const PAST_CITY = 2000;
 /** The ground of the city that a map belongs to, in the map's frame: the one its origin is in. */

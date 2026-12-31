@@ -24,7 +24,7 @@ import {
 } from '@f-light/core/worldTiles';
 import { TileTree, type TileNode } from '@f-light/core/tileTree';
 import type { FarVersion } from '@f-light/core/terrainMesh';
-import { cityZones } from '@f-light/core/cityModels';
+import { cityZones, isWithin } from '@f-light/core/cityModels';
 import type { SceneryDetail, Season } from '@f-light/core/settings';
 import { GRASS, SEA, SEA_LEVEL, type WorldBaseTexture } from './groundMaterial';
 import { setBack, slopeBack } from './groundOffset';
@@ -702,7 +702,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
         }
         // The windows are only for the map's own ground: beyond it each tile has its photo on its own mesh.
         if (map.imagery?.length) cities = cityZones(map.origin, CITY_REACH, skip);
-        sharpZones = cities.filter((c) => c.maxZoom > MAX_TERRAIN_ZOOM);
+        sharpZones = cities.filter((c) => c.maxZoom > MAX_TERRAIN_ZOOM && isWithin(c.x, c.z, skip));
         if (sharpZones.length) {
           for (const { half, zoom, px } of SHARP) {
             sharp.push({ ...paintedGround('cityGround', px[scenery === 'low' || scenery === 'medium' ? 0 : 1], half), zoom, painted: 0 });
