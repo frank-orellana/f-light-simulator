@@ -7,7 +7,7 @@
 //   pnpm storyboard --open                 opens the page after; alone with --view: only opens it
 //   pnpm storyboard --keep 5               deletes all but the 5 newest runs, and takes no pictures
 //   pnpm storyboard --clear                deletes every run
-// Options: --aircraft kestrel (lessons), --size 1280x720, --dir folder (else STORYBOARD_DIR, else
+// Options: --aircraft kestrel (lessons), --size 1280x720, --plain (the scene alone, without texts and instruments), --dir folder (else STORYBOARD_DIR, else
 // D:\dev\flight-simulator\storyboards where that drive has the folder, else apps/web/.perf/storyboards).
 import { execFileSync, spawn } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -26,9 +26,12 @@ const { values: args, positionals } = parseArgs({
   options: {
     list: { type: 'boolean' }, open: { type: 'boolean' }, view: { type: 'boolean' }, clear: { type: 'boolean' },
     keep: { type: 'string' }, note: { type: 'string', default: '' }, aircraft: { type: 'string', default: 'cadet' },
-    size: { type: 'string', default: '1280x720' }, dir: { type: 'string' },
+    size: { type: 'string', default: '1280x720' }, plain: { type: 'boolean' }, dir: { type: 'string' },
   },
 });
+
+/** Playwright adds it while it takes a picture. */
+const PLAIN = '#app > :not(canvas), body > :not(#app) { visibility: hidden !important }';
 
 interface Run {
   id: string; at: string; commit: string; changed: boolean; note: string; aircraft: string;
@@ -91,7 +94,7 @@ async function take() {
           page: await context.newPage(), url: server.url, aircraft: args.aircraft,
           async keep(tab, step, caption) {
             const file = `${name}-${String(frames.length + 1).padStart(2, '0')}-${step}.jpg`;
-            await tab.screenshot({ path: join(to, file), type: 'jpeg', quality: 88 });
+            await tab.screenshot({ path: join(to, file), type: 'jpeg', quality: 88, style: args.plain ? PLAIN : undefined });
             frames.push({ file, step, caption });
           },
         });

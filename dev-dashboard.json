@@ -553,6 +553,7 @@
         { "name": "--note <text>", "description": "A few words shown with the run.", "example": "--note \"bigger text\"" },
         { "name": "--aircraft <id>", "description": "Aircraft for the lessons (cadet, kestrel).", "default": "cadet" },
         { "name": "--size <WxH>", "description": "Picture size in pixels.", "default": "1280x720" },
+        { "name": "--plain", "description": "The scene alone, without the game's texts and instruments." },
         { "name": "--dir <folder>", "description": "Where the runs are kept." },
         { "name": "--open", "description": "Opens the page when done." },
         { "name": "--view", "description": "Only opens the page; takes no pictures." },

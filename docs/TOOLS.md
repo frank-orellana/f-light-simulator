@@ -363,7 +363,7 @@ and run the tool with `GEODATA_PORT=8791`.
 `pnpm storyboard` plays "How to fly" on a screen and in VR (the emulated Quest), every other training lesson on a screen, the VR menus and the radio in VR,
 and keeps a picture of each step. Name boards to play only those (`pnpm storyboard drone-hover`; `--list`: all). The page it prints (`index.html`, no server
 needed) steps through them: arrows, Space to play, C to compare with the run before. `--note "..."`
-names a run, `--view` opens the page only, `--aircraft kestrel` flies the Kestrel.
+names a run, `--view` opens the page only, `--aircraft kestrel` flies the Kestrel. `--plain`: the scene without texts and instruments.
 Runs go to `STORYBOARD_DIR`, else `D:\dev\flight-simulator\storyboards` on a computer with that
 folder (shared by the repo's copies), else `apps/web/.perf/storyboards`; about 6 MB each. `--keep 5`
 deletes all but the newest five, `--clear` all. After changing a lesson or VR, run it with a note so Frank
