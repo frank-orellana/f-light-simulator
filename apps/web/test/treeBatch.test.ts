@@ -111,7 +111,7 @@ test('The tiles a camera sees are those that Babylon finds in its view by their 
   for (let turn = 0; turn < 60; turn++) {
     camera.position.set(400 * (random() - 0.5), 5 + 100 * random(), 400 * (random() - 0.5));
     camera.rotation.set(1.2 * (random() - 0.3), 6.3 * random(), random() - 0.5);
-    camera.computeWorldMatrix(true);
+    camera.computeWorldMatrix();
     scene.updateTransformMatrix(true);
     found = [];
     host.isInFrustum(scene.frustumPlanes);
