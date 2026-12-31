@@ -78,7 +78,7 @@ const raised = ({ points, faces, own }: CityBuilding) => {
 };
 
 /** The ground's height, by the finest that is there, as the game shows it from near; read where it is asked for, as decks reach over a tile's edge. */
-function landOf(origin: GeoPoint, read: Parameters<typeof checkDecks>[1]): (x: number, z: number) => number {
+export function landOf(origin: GeoPoint, read: Parameters<typeof checkDecks>[1]): (x: number, z: number) => number {
   const ground = new WorldGround(origin), asked = new Set<string>();
   return (x, z) => {
     const fine = tileOf(...localToGeo(origin, x, z), MAX_TERRAIN_ZOOM), name = `${fine.x}/${fine.y}`;
