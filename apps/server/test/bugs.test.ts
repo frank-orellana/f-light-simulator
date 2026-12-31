@@ -9,9 +9,9 @@ import { createApp } from '../src/app.ts';
 import { cleanUp } from '../src/cleanUp.ts';
 import { d1Stores, r2PrivateFiles } from '../src/d1/index.ts';
 import { BUGS_A_DAY } from '../src/routes/bugs.ts';
-import { memoryFiles } from '../src/stores/bugs.ts';
-import { memoryStores } from '../src/stores/index.ts';
 import { sqliteD1 } from './sqliteD1.ts';
+import type { Stores } from '../src/stores/index.ts';
+import { memoryFiles, testStores } from './stores.ts';
 
 const report = {
   v: 1, id: '1226-K7FQ2', kind: 'bug', at: 5, description: 'The wing is gone', appVersion: '0.2.0', stage: 'dev', runtime: 'web', browser: 'Firefox 146 Windows', info: { map: 'kbos' },
@@ -24,7 +24,7 @@ const form = (json: unknown, files: Record<string, Blob> = {}) => {
   return data;
 };
 const TOKEN = 'the-owner', owner = { authorization: `Bearer ${TOKEN}` };
-const appOf = (stores: ReturnType<typeof memoryStores> | ReturnType<typeof d1Stores>, now = () => 1000, more = {}) =>
+const appOf = (stores: Stores, now = () => 1000, more = {}) =>
   createApp({ stores, allowedOrigins: [], now, ownerAccess: { adminToken: TOKEN }, ...more });
 const send = (app: ReturnType<typeof appOf>, body: FormData | string) => app.request('/v1/bugs', { method: 'POST', body });
 
@@ -38,7 +38,7 @@ const r2 = r2PrivateFiles({
 });
 
 for (const [name, stores] of [
-  ['memory', memoryStores()], ['D1 and a bucket', d1Stores(sqliteD1(), undefined, r2)], ['SQLite and a folder', d1Stores(sqliteD1(), undefined, folderPrivateFiles(folder))],
+  ['D1 and a bucket', d1Stores(sqliteD1(), undefined, r2)], ['SQLite and a folder', d1Stores(sqliteD1(), undefined, folderPrivateFiles(folder))],
 ] as const) {
   test(`${name}: a report is taken once, read by the owner only, marked done and cleaned up`, async () => {
     const app = appOf(stores), get = (path: string) => app.request(`/v1/bugs${path}`, { headers: owner });
@@ -81,7 +81,7 @@ test('a folder of a deleted report goes too', async () => {
 });
 
 test('what is no report is refused, and floods are held back', async () => {
-  const stores = memoryStores(), app = appOf(stores);
+  const stores = testStores(), app = appOf(stores);
   assert.equal((await send(app, 'x')).status, 400);
   assert.equal((await send(app, form({ ...report, id: '../../etc' }))).status, 400);
   assert.equal((await send(app, form(report, { screenshot: new Blob(['<svg/>'], { type: 'image/svg+xml' }) }))).status, 400);

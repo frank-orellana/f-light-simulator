@@ -5,9 +5,10 @@ import { cloudProfile, defaultProfile } from '@f-light/core/profile';
 import { createApp } from '../src/app.ts';
 import { d1Stores } from '../src/d1/index.ts';
 import type { FoundAccount } from '../src/stores/auth.ts';
-import { memoryStores, type Stores } from '../src/stores/index.ts';
+import type { Stores } from '../src/stores/index.ts';
 import { mailbox, register } from './register.ts';
 import { sqliteD1 } from './sqliteD1.ts';
+import { testStores } from './stores.ts';
 
 const ORIGIN = 'https://fly.example', API = 'https://api.fly.example', TOKEN = 'the-owner';
 
@@ -34,41 +35,39 @@ async function server(stores: Stores) {
   return { ask, owner, player };
 }
 
-for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Stores(sqliteD1())]] as const) {
-  test(`${name}: the owner finds an account by email or handle, and deletes only that one`, async () => {
-    const stores = make(), { owner, player } = await server(stores);
-    const ana = await player('ana@example.com', 'ana_flies'), bob = await player('bob@example.com', 'bob_flies');
-    const found = await owner('find', ' Ana@Example.com ');
-    assert.equal(found.status, 200);
-    assert.equal(found.cache, 'private, no-store');
-    const account = found.body.account!;
-    assert.deepEqual([account.email, account.handle, account.name], ['ana@example.com', 'ana_flies', 'Pilot']);
-    assert.ok(Date.parse(account.createdAt) > Date.now() - 60_000);
-    for (const text of ['ana_flies', '@Ana_Flies']) assert.deepEqual((await owner('find', text)).body, { account });
-    assert.ok(await ana.signedIn(), 'finding deletes nothing');
+test('the owner finds an account by email or handle, and deletes only that one', async () => {
+  const stores = testStores(), { owner, player } = await server(stores);
+  const ana = await player('ana@example.com', 'ana_flies'), bob = await player('bob@example.com', 'bob_flies');
+  const found = await owner('find', ' Ana@Example.com ');
+  assert.equal(found.status, 200);
+  assert.equal(found.cache, 'private, no-store');
+  const account = found.body.account!;
+  assert.deepEqual([account.email, account.handle, account.name], ['ana@example.com', 'ana_flies', 'Pilot']);
+  assert.ok(Date.parse(account.createdAt) > Date.now() - 60_000);
+  for (const text of ['ana_flies', '@Ana_Flies']) assert.deepEqual((await owner('find', text)).body, { account });
+  assert.ok(await ana.signedIn(), 'finding deletes nothing');
 
-    assert.deepEqual((await owner('delete', '@ana_flies')).body, { account });
-    assert.equal(await ana.signedIn(), false);
-    assert.equal(await stores.profiles.get(account.id), null);
-    for (const text of ['ana@example.com', 'ana_flies']) {
-      for (const action of ['find', 'delete']) assert.deepEqual(await owner(action, text), { status: 404, body: { error: 'no_account' }, cache: 'private, no-store' });
-    }
-    assert.ok(await bob.signedIn());
-    assert.equal((await owner('find', 'bob@example.com')).status, 200);
-  });
+  assert.deepEqual((await owner('delete', '@ana_flies')).body, { account });
+  assert.equal(await ana.signedIn(), false);
+  assert.equal(await stores.profiles.get(account.id), null);
+  for (const text of ['ana@example.com', 'ana_flies']) {
+    for (const action of ['find', 'delete']) assert.deepEqual(await owner(action, text), { status: 404, body: { error: 'no_account' }, cache: 'private, no-store' });
+  }
+  assert.ok(await bob.signedIn());
+  assert.equal((await owner('find', 'bob@example.com')).status, 200);
+});
 
-  test(`${name}: nobody else may ask, and a body that names no account is refused`, async () => {
-    const { ask, owner, player } = await server(make());
-    const ana = await player('ana@example.com', 'ana_flies');
-    const body = JSON.stringify({ account: 'ana@example.com' });
-    for (const action of ['find', 'delete']) {
-      for (const token of [undefined, 'another']) assert.equal((await ask(action, body, token)).status, 403);
-      for (const bad of ['', '{', 'null', '[]', '{"account":5}', '{"account":" "}']) assert.equal((await ask(action, bad, TOKEN)).status, 400, bad);
-      assert.equal((await owner(action, 'x'.repeat(3000))).status, 413);
-    }
-    assert.ok(await ana.signedIn());
-  });
-}
+test('nobody else may ask, and a body that names no account is refused', async () => {
+  const { ask, owner, player } = await server(testStores());
+  const ana = await player('ana@example.com', 'ana_flies');
+  const body = JSON.stringify({ account: 'ana@example.com' });
+  for (const action of ['find', 'delete']) {
+    for (const token of [undefined, 'another']) assert.equal((await ask(action, body, token)).status, 403);
+    for (const bad of ['', '{', 'null', '[]', '{"account":5}', '{"account":" "}']) assert.equal((await ask(action, bad, TOKEN)).status, 400, bad);
+    assert.equal((await owner(action, 'x'.repeat(3000))).status, 413);
+  }
+  assert.ok(await ana.signedIn());
+});
 
 test('D1 keeps no row of a deleted account', async () => {
   const db = sqliteD1(), { owner, player } = await server(d1Stores(db));

@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { createApp } from '../src/app.ts';
 import { d1Stores } from '../src/d1/index.ts';
 import { STEAM_API_URL, STEAM_OPENID_URL } from '../src/steamPlugin.ts';
-import { memoryStores } from '../src/stores/index.ts';
 import { sqliteD1 } from './sqliteD1.ts';
+import { testStores } from './stores.ts';
 
 const ORIGIN = 'https://fly.example';
 const BASE_URL = 'https://api.fly.example';
@@ -80,67 +80,60 @@ function openIdCallbackUrl(returnTo: string, steamId = STEAM_ID): string {
   return url.toString();
 }
 
-const storeCases = [
-  ['memory', () => memoryStores()],
-  ['D1', () => d1Stores(sqliteD1())],
-] as const;
-
-for (const [name, make] of storeCases) {
-  test(`${name}: Steam OpenID 2.0 signs in, fetches persona, reuses user, and rejects replay`, async () => {
-    const app = createApp({
-      stores: make(),
-      allowedOrigins: [ORIGIN],
-      auth: {
-        secret: TEST_SECRET,
-        baseURL: BASE_URL,
-        steam: { webApiKey: 'test-steam-key', fetch: mockSteamFetch() },
-      },
-    });
-
-    // 1. Start redirects to Steam OpenID with return_to and sets state cookie
-    const start = await app.request(`${BASE_URL}/v1/auth/steam/start?callbackURL=${encodeURIComponent(`${ORIGIN}/account`)}`);
-    assert.equal(start.status, 302);
-    const steamRedirect = new URL(start.headers.get('location')!);
-    assert.equal(`${steamRedirect.origin}${steamRedirect.pathname}`, STEAM_OPENID_URL);
-    assert.equal(steamRedirect.searchParams.get('openid.mode'), 'checkid_setup');
-    const returnTo = steamRedirect.searchParams.get('openid.return_to')!;
-    const stateCookie = cookieHeader(start);
-    assert.ok(stateCookie.includes('f_light_steam_state='));
-
-    // 2. Callback verifies with Steam, creates user + session cookie, redirects to callbackURL
-    const callbackUrl = openIdCallbackUrl(returnTo);
-    const cb = await app.request(callbackUrl, {
-      headers: { cookie: stateCookie, 'cf-connecting-ip': '203.0.113.9', 'user-agent': 'SecretUA' },
-    });
-    assert.equal(cb.status, 302);
-    assert.equal(cb.headers.get('location'), `${ORIGIN}/account`);
-    const sessionCookie = cookieHeader(cb);
-    assert.ok(sessionCookie.length > 0);
-
-    const sessionRes = await app.request(`${BASE_URL}/v1/auth/get-session`, { headers: { cookie: sessionCookie } });
-    const sessionBody = await sessionRes.json() as { user: { id: string; name: string; image: string; email: string } };
-    assert.equal(sessionBody.user.name, 'MaverickRC');
-    assert.equal(sessionBody.user.image, 'https://avatars.steamstatic.com/maverick_full.jpg');
-    assert.equal(sessionBody.user.email, `steam-${STEAM_ID}@steam.invalid`);
-
-    // 3. Replaying the exact callback URL fails because state was consumed
-    const replay = await app.request(callbackUrl, { headers: { cookie: stateCookie } });
-    assert.equal(replay.status, 400);
-
-    // 4. Signing in again reuses the exact same user
-    const start2 = await app.request(`${BASE_URL}/v1/auth/steam/start`);
-    const returnTo2 = new URL(start2.headers.get('location')!).searchParams.get('openid.return_to')!;
-    const cb2 = await app.request(openIdCallbackUrl(returnTo2), { headers: { cookie: cookieHeader(start2) } });
-    assert.equal(cb2.status, 302);
-    const sessionRes2 = await app.request(`${BASE_URL}/v1/auth/get-session`, { headers: { cookie: cookieHeader(cb2) } });
-    const sessionBody2 = await sessionRes2.json() as { user: { id: string } };
-    assert.equal(sessionBody2.user.id, sessionBody.user.id);
+test('Steam OpenID 2.0 signs in, fetches persona, reuses user, and rejects replay', async () => {
+  const app = createApp({
+    stores: testStores(),
+    allowedOrigins: [ORIGIN],
+    auth: {
+      secret: TEST_SECRET,
+      baseURL: BASE_URL,
+      steam: { webApiKey: 'test-steam-key', fetch: mockSteamFetch() },
+    },
   });
-}
+
+  // 1. Start redirects to Steam OpenID with return_to and sets state cookie
+  const start = await app.request(`${BASE_URL}/v1/auth/steam/start?callbackURL=${encodeURIComponent(`${ORIGIN}/account`)}`);
+  assert.equal(start.status, 302);
+  const steamRedirect = new URL(start.headers.get('location')!);
+  assert.equal(`${steamRedirect.origin}${steamRedirect.pathname}`, STEAM_OPENID_URL);
+  assert.equal(steamRedirect.searchParams.get('openid.mode'), 'checkid_setup');
+  const returnTo = steamRedirect.searchParams.get('openid.return_to')!;
+  const stateCookie = cookieHeader(start);
+  assert.ok(stateCookie.includes('f_light_steam_state='));
+
+  // 2. Callback verifies with Steam, creates user + session cookie, redirects to callbackURL
+  const callbackUrl = openIdCallbackUrl(returnTo);
+  const cb = await app.request(callbackUrl, {
+    headers: { cookie: stateCookie, 'cf-connecting-ip': '203.0.113.9', 'user-agent': 'SecretUA' },
+  });
+  assert.equal(cb.status, 302);
+  assert.equal(cb.headers.get('location'), `${ORIGIN}/account`);
+  const sessionCookie = cookieHeader(cb);
+  assert.ok(sessionCookie.length > 0);
+
+  const sessionRes = await app.request(`${BASE_URL}/v1/auth/get-session`, { headers: { cookie: sessionCookie } });
+  const sessionBody = await sessionRes.json() as { user: { id: string; name: string; image: string; email: string } };
+  assert.equal(sessionBody.user.name, 'MaverickRC');
+  assert.equal(sessionBody.user.image, 'https://avatars.steamstatic.com/maverick_full.jpg');
+  assert.equal(sessionBody.user.email, `steam-${STEAM_ID}@steam.invalid`);
+
+  // 3. Replaying the exact callback URL fails because state was consumed
+  const replay = await app.request(callbackUrl, { headers: { cookie: stateCookie } });
+  assert.equal(replay.status, 400);
+
+  // 4. Signing in again reuses the exact same user
+  const start2 = await app.request(`${BASE_URL}/v1/auth/steam/start`);
+  const returnTo2 = new URL(start2.headers.get('location')!).searchParams.get('openid.return_to')!;
+  const cb2 = await app.request(openIdCallbackUrl(returnTo2), { headers: { cookie: cookieHeader(start2) } });
+  assert.equal(cb2.status, 302);
+  const sessionRes2 = await app.request(`${BASE_URL}/v1/auth/get-session`, { headers: { cookie: cookieHeader(cb2) } });
+  const sessionBody2 = await sessionRes2.json() as { user: { id: string } };
+  assert.equal(sessionBody2.user.id, sessionBody.user.id);
+});
 
 test('Steam OpenID rejects untrusted callbackURL, bad state, and invalid Steam signature', async () => {
   const app = createApp({
-    stores: memoryStores(),
+    stores: testStores(),
     allowedOrigins: [ORIGIN],
     auth: {
       secret: TEST_SECRET,
@@ -233,7 +226,7 @@ test('Steam OpenID explicit linking attaches Steam to a signed-in account and pr
 
 test('Steamworks desktop ticket signs in, sets session cookie, and rejects invalid/banned tickets', async () => {
   const unconfigured = createApp({
-    stores: memoryStores(),
+    stores: testStores(),
     allowedOrigins: [ORIGIN],
     auth: { secret: TEST_SECRET, baseURL: BASE_URL, steam: {} },
   });
@@ -287,7 +280,7 @@ test('Steamworks desktop ticket signs in, sets session cookie, and rejects inval
   assert.equal(session.user.name, 'MaverickRC');
 
   const bannedApp = createApp({
-    stores: memoryStores(),
+    stores: testStores(),
     allowedOrigins: [ORIGIN],
     auth: {
       secret: TEST_SECRET,
@@ -305,7 +298,7 @@ test('Steamworks desktop ticket signs in, sets session cookie, and rejects inval
 
 test('Steam OpenID blocks backslash callbackURL, binds return_to to state, and returns 503 on upstream failure', async () => {
   const app = createApp({
-    stores: memoryStores(),
+    stores: testStores(),
     allowedOrigins: [ORIGIN],
     auth: {
       secret: TEST_SECRET,
@@ -338,7 +331,7 @@ test('Steam OpenID blocks backslash callbackURL, binds return_to to state, and r
   }
 
   const failingApp = createApp({
-    stores: memoryStores(),
+    stores: testStores(),
     allowedOrigins: [ORIGIN],
     auth: {
       secret: TEST_SECRET,
@@ -366,7 +359,7 @@ test('Steam OpenID blocks backslash callbackURL, binds return_to to state, and r
   assert.equal(failTicket.status, 503);
 
   const badJsonApp = createApp({
-    stores: memoryStores(),
+    stores: testStores(),
     allowedOrigins: [ORIGIN],
     auth: {
       secret: TEST_SECRET,
@@ -389,7 +382,7 @@ test('Steam OpenID blocks backslash callbackURL, binds return_to to state, and r
 
 test('Steam OpenID refuses answers whose signature leaves out claimed_id, or that repeat a field', async () => {
   const app = createApp({
-    stores: memoryStores(),
+    stores: testStores(),
     allowedOrigins: [ORIGIN],
     // Steam would say is_valid:true: it checks only the fields openid.signed lists.
     auth: { secret: TEST_SECRET, baseURL: BASE_URL, steam: { fetch: mockSteamFetch() } },

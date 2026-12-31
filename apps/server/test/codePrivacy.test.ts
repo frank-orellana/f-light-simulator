@@ -4,11 +4,10 @@ import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/app.ts';
 import type { AuthConfig } from '../src/auth.ts';
-import { d1Stores } from '../src/d1/index.ts';
 import type { EmailMessage } from '../src/email.ts';
 import worker from '../src/index.ts';
-import { memoryStores, type Stores } from '../src/stores/index.ts';
 import { sqliteD1 } from './sqliteD1.ts';
+import { testStores } from './stores.ts';
 
 const ORIGIN = 'https://fly.example';
 const BASE_URL = 'https://api.fly.example';
@@ -16,10 +15,10 @@ const SECRET = 'test-auth-secret-with-at-least-32-characters-0123456789';
 const KNOWN = 'known@example.com';
 const UNKNOWN = 'unknown@example.com';
 
-function server(make: () => Stores, auth: Partial<AuthConfig> = {}) {
+function server(auth: Partial<AuthConfig> = {}) {
   const sent: EmailMessage[] = [];
   const app = createApp({
-    stores: make(), allowedOrigins: [ORIGIN],
+    stores: testStores(), allowedOrigins: [ORIGIN],
     auth: { secret: SECRET, baseURL: BASE_URL, sendEmail: async (msg) => { sent.push(msg); }, ...auth },
   });
   const post = (path: string, body: object) => app.request(`${BASE_URL}/v1/auth/${path}`, {
@@ -44,83 +43,76 @@ function server(make: () => Stores, auth: Partial<AuthConfig> = {}) {
 /** A six-digit code that no mail carried. */
 const wrongCode = (sent: EmailMessage[]) => ['000000', '111111', '222222'].find((code) => sent.every((m) => m.otp !== code))!;
 
-const storeCases = [
-  ['memory', () => memoryStores()],
-  ['D1', () => d1Stores(sqliteD1())],
-] as const;
+test('a sign-in code request answers alike with and without an account, and mails both', async () => {
+  const { sent, answer, register } = server();
+  await register(KNOWN);
+  const ask = (email: string) => answer('email-otp/send-verification-otp', { email, type: 'sign-in' });
+  const known = await ask(KNOWN);
+  assert.equal(known.status, 200);
+  assert.deepEqual(await ask(UNKNOWN), known);
+  assert.deepEqual(sent.map((m) => m.to), [KNOWN, UNKNOWN]);
 
-for (const [name, make] of storeCases) {
-  test(`${name}: a sign-in code request answers alike with and without an account, and mails both`, async () => {
-    const { sent, answer, register } = server(make);
-    await register(KNOWN);
-    const ask = (email: string) => answer('email-otp/send-verification-otp', { email, type: 'sign-in' });
-    const known = await ask(KNOWN);
-    assert.equal(known.status, 200);
-    assert.deepEqual(await ask(UNKNOWN), known);
-    assert.deepEqual(sent.map((m) => m.to), [KNOWN, UNKNOWN]);
-
-    // Five wrong tries, then too many, for both.
-    const otp = wrongCode(sent);
-    for (let i = 0; i < 7; i++) {
-      const wrong = await answer('sign-in/email-otp', { email: KNOWN, otp });
-      assert.deepEqual(await answer('sign-in/email-otp', { email: UNKNOWN, otp }), wrong);
-    }
-    // The tries made no account; the next code does.
-    await register(UNKNOWN);
-  });
-
-  for (const [request, type] of [
-    ['email-otp/request-password-reset', undefined],
-    ['forget-password/email-otp', undefined],
-    ['email-otp/send-verification-otp', 'forget-password'],
-  ] as const) {
-    test(`${name}: ${request} and wrong reset codes answer alike with and without an account`, async () => {
-      const { sent, answer, register } = server(make);
-      await register(KNOWN);
-      // Twice: the second request starts both counts again.
-      for (let round = 0; round < 2; round++) {
-        const known = await answer(request, { email: KNOWN, type });
-        assert.equal(known.status, 200);
-        assert.deepEqual(await answer(request, { email: UNKNOWN, type }), known);
-        const otp = wrongCode(sent);
-        for (let i = 0; i < 7; i++) {
-          const body = { otp, password: 'another-password' };
-          assert.deepEqual(
-            await answer('email-otp/reset-password', { email: UNKNOWN, ...body }),
-            await answer('email-otp/reset-password', { email: KNOWN, ...body }),
-            `try ${i + 1}`,
-          );
-        }
-      }
-      assert.deepEqual(sent.map((m) => m.to), [KNOWN, KNOWN]);
-    });
+  // Five wrong tries, then too many, for both.
+  const otp = wrongCode(sent);
+  for (let i = 0; i < 7; i++) {
+    const wrong = await answer('sign-in/email-otp', { email: KNOWN, otp });
+    assert.deepEqual(await answer('sign-in/email-otp', { email: UNKNOWN, otp }), wrong);
   }
+  // The tries made no account; the next code does.
+  await register(UNKNOWN);
+});
 
-  test(`${name}: a request with no address is refused`, async () => {
-    const { post } = server(make);
-    for (const body of [{}, { email: 5 }, { email: null, type: 'forget-password' }]) {
-      for (const path of ['email-otp/send-verification-otp', 'email-otp/request-password-reset']) assert.equal((await post(path, body)).status, 400);
-    }
-  });
-
-  test(`${name}: a reset gives an account made with an email code its first password`, async () => {
-    const { sent, post, register } = server(make);
+for (const [request, type] of [
+  ['email-otp/request-password-reset', undefined],
+  ['forget-password/email-otp', undefined],
+  ['email-otp/send-verification-otp', 'forget-password'],
+] as const) {
+  test(`${request} and wrong reset codes answer alike with and without an account`, async () => {
+    const { sent, answer, register } = server();
     await register(KNOWN);
-    const signIn = () => post('sign-in/email', { email: KNOWN, password: 'first-password' });
-    assert.notEqual((await signIn()).status, 200);
-    assert.equal((await post('email-otp/request-password-reset', { email: KNOWN })).status, 200);
-    const reset = await post('email-otp/reset-password', { email: KNOWN, otp: sent[0].otp, password: 'first-password' });
-    assert.equal(reset.status, 200);
-    assert.equal((await signIn()).status, 200);
+    // Twice: the second request starts both counts again.
+    for (let round = 0; round < 2; round++) {
+      const known = await answer(request, { email: KNOWN, type });
+      assert.equal(known.status, 200);
+      assert.deepEqual(await answer(request, { email: UNKNOWN, type }), known);
+      const otp = wrongCode(sent);
+      for (let i = 0; i < 7; i++) {
+        const body = { otp, password: 'another-password' };
+        assert.deepEqual(
+          await answer('email-otp/reset-password', { email: UNKNOWN, ...body }),
+          await answer('email-otp/reset-password', { email: KNOWN, ...body }),
+          `try ${i + 1}`,
+        );
+      }
+    }
+    assert.deepEqual(sent.map((m) => m.to), [KNOWN, KNOWN]);
   });
 }
+
+test('a request with no address is refused', async () => {
+  const { post } = server();
+  for (const body of [{}, { email: 5 }, { email: null, type: 'forget-password' }]) {
+    for (const path of ['email-otp/send-verification-otp', 'email-otp/request-password-reset']) assert.equal((await post(path, body)).status, 400);
+  }
+});
+
+test('a reset gives an account made with an email code its first password', async () => {
+  const { sent, post, register } = server();
+  await register(KNOWN);
+  const signIn = () => post('sign-in/email', { email: KNOWN, password: 'first-password' });
+  assert.notEqual((await signIn()).status, 200);
+  assert.equal((await post('email-otp/request-password-reset', { email: KNOWN })).status, 200);
+  const reset = await post('email-otp/reset-password', { email: KNOWN, otp: sent[0].otp, password: 'first-password' });
+  assert.equal(reset.status, 200);
+  assert.equal((await signIn()).status, 200);
+});
 
 test('the answer does not wait for the mail, and a mail that fails is logged', async () => {
   let fail!: (err: Error) => void;
   const tasks: Promise<unknown>[] = [];
-  const { post, register } = server(memoryStores, { background: (task) => { tasks.push(task); } });
+  const { post, register } = server({ background: (task) => { tasks.push(task); } });
   await register(KNOWN);
-  const slow = server(memoryStores, {
+  const slow = server({
     sendEmail: () => new Promise<void>((_, reject) => { fail = reject; }), background: (task) => { tasks.push(task); },
   });
   const before = tasks.length;

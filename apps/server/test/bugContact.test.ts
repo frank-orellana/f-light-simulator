@@ -4,10 +4,8 @@ import { createHmac } from 'node:crypto';
 import { test } from 'node:test';
 import type { KeptBug } from '@f-light/core/bugReport';
 import { createApp } from '../src/app.ts';
-import { d1Stores } from '../src/d1/index.ts';
-import { memoryFiles } from '../src/stores/bugs.ts';
-import { memoryStores } from '../src/stores/index.ts';
-import { sqliteD1 } from './sqliteD1.ts';
+import type { Stores } from '../src/stores/index.ts';
+import { testStores } from './stores.ts';
 
 const WEB = 'https://fly.example', APP = 'flight://game', API = 'https://api.fly.example';
 const SECRET = 'test-auth-secret-with-at-least-32-characters-0123456789', OWNER = 'the-owner';
@@ -18,7 +16,7 @@ const report = {
 };
 
 /** A server, where players are signed in by the rows Better Auth itself keeps. */
-function server(stores: ReturnType<typeof memoryStores> | ReturnType<typeof d1Stores>) {
+function server(stores: Stores) {
   let asked = 0;
   const make = stores.auth.adapter;
   const auth = { ...stores.auth, adapter: ((options) => {
@@ -57,51 +55,49 @@ function server(stores: ReturnType<typeof memoryStores> | ReturnType<typeof d1St
   };
 }
 
-for (const [name, make] of [['memory', memoryStores], ['D1', () => d1Stores(sqliteD1(), undefined, memoryFiles())]] as const) {
-  test(`${name}: a ticked report is kept with the account of the session, website and app alike`, async () => {
-    const s = server(make()), amelia = await s.signIn('amelia', 'amelia@example.com');
-    await s.send({ contact: true }, amelia.cookie);
-    assert.deepEqual((await s.read()).contact, { email: 'amelia@example.com' });
-    const res = await s.send({ id: '1226-AAAAA', contact: true }, amelia.app);
-    assert.equal(res.headers.get('access-control-allow-origin'), APP);
-    assert.deepEqual((await s.read('1226-AAAAA')).contact, { email: 'amelia@example.com' });
-    assert.ok(!JSON.stringify((await s.read()).report).includes('contact'));
+test('a ticked report is kept with the account of the session, website and app alike', async () => {
+  const s = server(testStores()), amelia = await s.signIn('amelia', 'amelia@example.com');
+  await s.send({ contact: true }, amelia.cookie);
+  assert.deepEqual((await s.read()).contact, { email: 'amelia@example.com' });
+  const res = await s.send({ id: '1226-AAAAA', contact: true }, amelia.app);
+  assert.equal(res.headers.get('access-control-allow-origin'), APP);
+  assert.deepEqual((await s.read('1226-AAAAA')).contact, { email: 'amelia@example.com' });
+  assert.ok(!JSON.stringify((await s.read()).report).includes('contact'));
 
-    // The address is looked up when the report is read.
-    await s.rows.update({ model: 'user', where: [{ field: 'id', value: 'amelia' }], update: { email: 'new@example.com' } });
-    assert.deepEqual((await s.read()).contact, { email: 'new@example.com' });
+  // The address is looked up when the report is read.
+  await s.rows.update({ model: 'user', where: [{ field: 'id', value: 'amelia' }], update: { email: 'new@example.com' } });
+  assert.deepEqual((await s.read()).contact, { email: 'new@example.com' });
 
-    await s.stores.auth.deleteUser('amelia');
-    assert.equal((await s.read()).contact, undefined);
-    assert.equal((await s.read()).report.description, report.description);
-  });
+  await s.stores.auth.deleteUser('amelia');
+  assert.equal((await s.read()).contact, undefined);
+  assert.equal((await s.read()).report.description, report.description);
+});
 
-  test(`${name}: an unticked report has nothing of the account, and the session is not looked up`, async () => {
-    const s = server(make()), amelia = await s.signIn('amelia', 'amelia@example.com'), before = s.asked();
-    await s.send({}, amelia.cookie);
-    await s.send({ id: '1226-AAAAA', contact: false }, amelia.app);
-    assert.equal(s.asked(), before);
-    await s.send({ id: '1226-BBBBB', contact: true }, amelia.cookie);
-    assert.ok(s.asked() > before); // it does count them
-    for (const id of [report.id, '1226-AAAAA']) assert.ok(!/contact|amelia/.test(JSON.stringify(await s.read(id))));
-  });
+test('an unticked report has nothing of the account, and the session is not looked up', async () => {
+  const s = server(testStores()), amelia = await s.signIn('amelia', 'amelia@example.com'), before = s.asked();
+  await s.send({}, amelia.cookie);
+  await s.send({ id: '1226-AAAAA', contact: false }, amelia.app);
+  assert.equal(s.asked(), before);
+  await s.send({ id: '1226-BBBBB', contact: true }, amelia.cookie);
+  assert.ok(s.asked() > before); // it does count them
+  for (const id of [report.id, '1226-AAAAA']) assert.ok(!/contact|amelia/.test(JSON.stringify(await s.read(id))));
+});
 
-  test(`${name}: a ticked report without a session is kept without an account, whoever it names`, async () => {
-    const s = server(make()), amelia = await s.signIn('amelia', 'amelia@example.com');
-    const named = { contact: true, userId: 'amelia', user_id: 'amelia', contactFor: 'amelia', email: 'amelia@example.com' };
-    await s.send(named);
-    await s.send({ ...named, id: '1226-AAAAA' }, { origin: WEB, cookie: '__Secure-better-auth.session_token=wrong.wrong' });
-    await s.send({ ...named, id: '1226-BBBBB' }, { ...amelia.cookie, origin: 'https://elsewhere.example' }); // another site's page
-    await s.send({ ...named, id: '1226-CCCCC' }, { ...amelia.cookie, origin: APP }); // an app counts by its token only
-    for (const id of [report.id, '1226-AAAAA', '1226-BBBBB', '1226-CCCCC']) assert.ok(!/contact|amelia/.test(JSON.stringify(await s.read(id))), id);
-    const bessie = await s.signIn('bessie', 'bessie@example.com');
-    await s.send({ ...named, id: '1226-DDDDD' }, bessie.cookie);
-    assert.deepEqual((await s.read('1226-DDDDD')).contact, { email: 'bessie@example.com' });
-  });
+test('a ticked report without a session is kept without an account, whoever it names', async () => {
+  const s = server(testStores()), amelia = await s.signIn('amelia', 'amelia@example.com');
+  const named = { contact: true, userId: 'amelia', user_id: 'amelia', contactFor: 'amelia', email: 'amelia@example.com' };
+  await s.send(named);
+  await s.send({ ...named, id: '1226-AAAAA' }, { origin: WEB, cookie: '__Secure-better-auth.session_token=wrong.wrong' });
+  await s.send({ ...named, id: '1226-BBBBB' }, { ...amelia.cookie, origin: 'https://elsewhere.example' }); // another site's page
+  await s.send({ ...named, id: '1226-CCCCC' }, { ...amelia.cookie, origin: APP }); // an app counts by its token only
+  for (const id of [report.id, '1226-AAAAA', '1226-BBBBB', '1226-CCCCC']) assert.ok(!/contact|amelia/.test(JSON.stringify(await s.read(id))), id);
+  const bessie = await s.signIn('bessie', 'bessie@example.com');
+  await s.send({ ...named, id: '1226-DDDDD' }, bessie.cookie);
+  assert.deepEqual((await s.read('1226-DDDDD')).contact, { email: 'bessie@example.com' });
+});
 
-  test(`${name}: a player from Steam without an address may be written to, but nowhere`, async () => {
-    const s = server(make()), steam = await s.signIn('steam', 'steam-76561198000000001@steam.invalid');
-    await s.send({ contact: true }, steam.cookie);
-    assert.deepEqual((await s.read()).contact, { email: null });
-  });
-}
+test('a player from Steam without an address may be written to, but nowhere', async () => {
+  const s = server(testStores()), steam = await s.signIn('steam', 'steam-76561198000000001@steam.invalid');
+  await s.send({ contact: true }, steam.cookie);
+  assert.deepEqual((await s.read()).contact, { email: null });
+});

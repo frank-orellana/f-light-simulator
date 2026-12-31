@@ -40,22 +40,3 @@ export function checksFromRows(rows: { kind: string; body: string }[]): OwnerChe
   }
   return out;
 }
-
-export function memoryControllerStore(): ControllerStore {
-  const rows = new Map<string, { kind: string; body: string }>();
-  const images = new Map<string, ControllerImage>();
-  return {
-    async all() { return dbFromRows([...rows.values()]); },
-    async checks() { return checksFromRows([...rows.values()]); },
-    async put(entries) { for (const e of entries) rows.set(`${e.kind} ${e.value.id}`, { kind: e.kind, body: JSON.stringify(e.value) }); },
-    async remove(entries) { for (const e of entries) rows.delete(`${e.kind} ${e.id}`); },
-    async apply({ put = [], remove = [], removeImage }) {
-      for (const e of remove) rows.delete(`${e.kind} ${e.id}`);
-      for (const e of put) rows.set(`${e.kind} ${e.value.id}`, { kind: e.kind, body: JSON.stringify(e.value) });
-      if (removeImage !== undefined) images.delete(removeImage);
-    },
-    async image(id) { return images.get(id) ?? null; },
-    async putImage(id, image) { images.set(id, image); },
-    async removeImage(id) { images.delete(id); },
-  };
-}
