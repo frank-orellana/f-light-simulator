@@ -352,7 +352,7 @@ varying float vTreeShown;
 vec3 treeCrownAt, treeCrownHalf;
 #endif
 #if defined(TREE_COVER) && defined(TREE_SET)
-varying vec4 vTreeWood; // the light on wood; how far up out of the crown's foot, 0 to 1 over the height where limbs come to have the leaves'
+varying vec4 vTreeWood; // the light on wood, and how far up out of the crown's foot, 0 to 1 over the height where limbs come to have the leaves'
 #endif
 #ifdef TREE_MERGED
 attribute vec4 treeBillboard;

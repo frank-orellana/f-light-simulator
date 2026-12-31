@@ -221,6 +221,9 @@ Babylon draws solid materials before cut-out ones, so near wood is put among the
 shader stays solid, and the order is by the place given to each host's bounding sphere (`send`). This holds for any set.
 What it won: PERFORMANCE.md, "What the near trees cost".
 
+**No `;` in a comment behind shader code.** Babylon breaks the line there, and the rest of the comment becomes code: "The 3D graphics
+failed to load". `apps/web/test/shaderComments.test.ts` looks for it; that a shader compiles only a picture shows (`pnpm shot`).
+
 ### Where the models go
 
 Models near the camera are wasted in flight: the eyes are farther ahead, and in a turn on its inner side. So the models fill a
