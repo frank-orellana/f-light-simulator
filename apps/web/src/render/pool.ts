@@ -74,6 +74,8 @@ export function drawRuns(engine: ThinEngine, geometry: Geometry, starts: Int32Ar
   }
   const { is32Bits } = geometry.getIndexBuffer()!;
   for (let i = 0; i < length; i++) starts[i] *= is32Bits ? 4 : 2;
+  // As Babylon's own draws do: it holds back the clear of a headset's picture until the first of them, which would wipe this one.
+  if (engine._lazyClearPending) engine._lazyClearBeforeDraw();
   engine.applyStates();
   engine._reportDrawCall();
   multi.multiDrawElementsWEBGL(gl.TRIANGLES, counts, 0, is32Bits ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, starts, 0, length);
