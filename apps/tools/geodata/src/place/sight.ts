@@ -16,6 +16,8 @@ const ORDER = WAYS.map((_, i) => WAYS[i * 27 % 64]);
 const OFF = 0.012, ALONG = 0.08;
 /** Places on a face that are looked from, no farther apart than this, m, and at most so many along its side. */
 const APART = 2, MOST = 12;
+/** The outermost of them are this near to its edges, m: of a step that is a tall box, only that much shows. */
+const EDGE = 0.1;
 /** A face shows from behind if this share of the ways there is open, against those in front: less is a crack. */
 const CRACK = 0.25, BEHIND = 0.04;
 
@@ -94,9 +96,9 @@ const key = (x: number, y: number, z: number) => ((x + 512) * 1024 + y + 512) * 
 
 /** Places all over a triangle, up to its corners. */
 function spotsOf([a, b, c]: readonly [Point, Point, Point]): Point[] {
-  const long = Math.max(...[[a, b], [b, c], [c, a]].map(([p, q]) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]))), n = Math.min(MOST, Math.max(2, Math.ceil(long / APART))), out: Point[] = [];
+  const long = Math.max(...[[a, b], [b, c], [c, a]].map(([p, q]) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]))), n = Math.min(MOST, Math.max(2, Math.ceil(long / APART))), edge = Math.min(0.03, EDGE / long), out: Point[] = [];
   for (let i = 0; i <= n; i++) for (let j = 0; i + j <= n; j++) {
-    const s = 0.03 + 0.91 * i / n, t = 0.03 + 0.91 * j / n, on = (k: 0 | 1 | 2) => a[k] + s * (b[k] - a[k]) + t * (c[k] - a[k]);
+    const s = edge + (1 - 3 * edge) * i / n, t = edge + (1 - 3 * edge) * j / n, on = (k: 0 | 1 | 2) => a[k] + s * (b[k] - a[k]) + t * (c[k] - a[k]);
     out.push([on(0), on(1), on(2)]);
   }
   return out;
