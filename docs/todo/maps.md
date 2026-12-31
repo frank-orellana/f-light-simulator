@@ -128,6 +128,10 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Monument Valley (SIGHTS.md, "Monument Valley"), before it is published:
       - [ ] Its photos (Utah 2011, Arizona 2017) from the USGS or AWS, as for the Grand Canyon.
 - [ ] Streets have no surface (OpenStreetMap's `surface`): dirt roads, such as Monument Valley's drive, are drawn as asphalt on Medium and up.
+- [ ] Dashes one pixel high on taxiways and aprons seen at a grazing angle, along the edges of the ground's blocks (Boston Logan, south
+      apron; some 0.3 % of the paving's pixels, and they move with the camera). Likely cause, not yet proven: a skirt (core `terrainMesh.ts`)
+      hangs upright, so the slope part of the ground's depth offset (`GroundOffset`) hardly moves it, while the paving's moves the paving far
+      back. Possible fix: mark the skirts' corners and set them back in the vertex shader. Not less slope for the paving: it would cover the runways.
 - [ ] Steep walls, what is left: the photo's black shadow on the slope at a wall's foot stays (West Mitten), as the tiles' builder paints steep ground only (geodata `photoWalls.ts`); and rock has no layers or cracks of its own.
 - [ ] Distant mountains seen from close by, far from the field, hang in the air with a sharp end: Lake Tahoe, 31 km north of ktvl's runway, looking north-east (`render/farMountains.ts`: a sector's edge, and its foot faded).
 - [ ] Free the photo tiles' textures once the windows round the camera are painted (`letGo` in `render/worldTerrain.ts` keeps those): some 40 MB (29 tiles of 1.4 MB, computed, not measured). Painting a window again then decodes its tiles again.
