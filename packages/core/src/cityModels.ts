@@ -205,3 +205,13 @@ export function* decodingCityTile(buffer: ArrayBuffer | Uint8Array): Generator<v
   }
   return { cover, buildings };
 }
+
+/**
+ * Makes a tile's bridges as long as the map has the ground: its metres are those of its origin's latitude (geoToLocal), 2.4 m in a
+ * kilometre off 20 km from there, and the lengths of a bridge, each placed by itself, would stand that much apart or in one another.
+ */
+export function fitBridges({ buildings }: CityTile, tile: TileKey, origin: GeoPoint) {
+  const { south, north } = tileBounds(tile), own = { ...origin, lat: (south + north) / 2 }, metres = (o: GeoPoint) => geoToLocal(o, o.lat + 1, o.lon + 1);
+  const [e, n] = metres(origin), [ownE, ownN] = metres(own), by = [e / ownE, 1, n / ownN];
+  for (const b of buildings) if (b.sea) b.points = Float32Array.from(b.points, (v, i) => v * by[i % 3]);
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cityOf, cityZones, COVER, covered, decodeCityTile, emptyCover, encodeCityTile, isCityTile, setCover, type CityBuilding } from '../src/cityModels.ts';
-import { tileOf } from '../src/worldTiles.ts';
+import { cityOf, cityZones, COVER, covered, decodeCityTile, emptyCover, encodeCityTile, fitBridges, isCityTile, setCover, type CityBuilding } from '../src/cityModels.ts';
+import { tileBounds, tileOf, tileRect } from '../src/worldTiles.ts';
 
 const building: CityBuilding = {
   u: 0.25, v: 0.75, tall: 41.3, facade: 'glass', wall: [140, 150, 160], roof: [90, 91, 92],
@@ -49,4 +49,17 @@ test('the sharp ground of a city lies where the city is, on maps near enough', (
   assert.deepEqual(cityZones(logan, 4000), []);
   // Beyond the map's own ground: as fine as the world's tiles have ground for.
   assert.deepEqual([zone.maxZoom, cityZones(logan, 20_000, 4000)[0].maxZoom], [16, 15]);
+});
+
+test('two lengths of a bridge that meet still do on a map whose origin is far away', () => {
+  const tile = tileOf(37.815, -122.3585, 14), b = tileBounds(tile), airport = { lat: 37.6189, lon: -122.375, elevation: 0 };
+  const near = tileRect({ lat: (b.south + b.north) / 2, lon: b.west, elevation: 0 }, tile), wide = near.x1 - near.x0;
+  const length = (u: number, from: number, to: number): CityBuilding => ({ ...building, sea: true, u, points: [from, 50, 0, to, 50, 0, to, 50, 10], faces: [], large: 0, own: 0 });
+  const city = { cover: emptyCover(), buildings: [length(0.25, 0, wide / 8), length(0.5, -wide / 8, 0), { ...building }] };
+  fitBridges(city, tile, airport);
+  const r = tileRect(airport, tile), at = (n: number, corner: number) => r.x0 + city.buildings[n].u * (r.x1 - r.x0) + city.buildings[n].points[corner * 3];
+  assert.ok(Math.abs(at(0, 1) - at(1, 0)) < 0.005, `${at(0, 1) - at(1, 0)} m apart`);
+  assert.ok(Math.abs(r.x1 - r.x0 - wide) > 4); // they would be 1.2 m apart
+  assert.equal(city.buildings[0].points[1], 50);
+  assert.equal(city.buildings[2].points, building.points); // a house is as it was
 });

@@ -12,7 +12,7 @@
 // without a connection.
 import { tilesKept } from '@f-light/core/device';
 import { CitySolids, standsAt } from '@f-light/core/citySolids';
-import { cityOf, CITY_MODELS_VERSION, decodingCityTile, isCityTile, type CityTile } from '@f-light/core/cityModels';
+import { cityOf, CITY_MODELS_VERSION, decodingCityTile, fitBridges, isCityTile, type CityTile } from '@f-light/core/cityModels';
 import { cityMeshes, type CityMeshes } from './cityModels';
 import { facadeOf, wallColour, wallLot } from './facades';
 import { Houses, houseMaterial } from './houses';
@@ -333,6 +333,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     const stand = function* (file: ArrayBuffer | Uint8Array) {
       const city = yield* decodingCityTile(file);
       if (isGone()) return;
+      fitBridges(city, tile, forMap.origin!);
       if (forMap.world) yield* (forMap.world.city ??= new CitySolids()).adding(name, city, tileRect(forMap.origin!, tile));
       if (!isGone()) entry.city = city;
     };
