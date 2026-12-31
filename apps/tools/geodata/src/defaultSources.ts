@@ -826,7 +826,7 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "coverage": "Most 3DEP lidar projects",
     "licence": "US Government Public Domain",
     "endpoint": "s3://usgs-lidar-public/ (us-west-2, EPT, no sign)",
-    "notes": "For building heights (surface minus ground), per your Marshfield TODO. Large: use PDAL with bounding-box reads.",
+    "notes": "Airport buildings' roofs (airportScan in a place's settings). Read piece by piece (place/scanPieces.ts), no PDAL.",
     "provider": "USGS via Hobu Inc.",
     "region": "US",
     "commercial_redistribution": "yes",

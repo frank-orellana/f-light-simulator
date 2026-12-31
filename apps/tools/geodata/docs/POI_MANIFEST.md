@@ -15,7 +15,7 @@ places/                      data/places, or F_LIGHT_PLACES; or --out=dir
     mountains.bin mountains.jpg   FLMT (core farMountains.ts): the mountains in sight beyond the drawn ground, and their photo; only where there are any
     skyline.bin              gzip over a pack of FLCM tiles (core cityModels.ts, tilePacks.ts): the tall buildings of a city near by; only where there are any
     trees.bin                FLTE trees (the simulator's core treeFile.ts): species, 125 m tiles
-    buildings.json           BuildingRow[]: a row a box, a few for a building that is not a rectangle
+    buildings.json           BuildingRow[] (core buildings.ts): a row a box, a few for a building that is not a rectangle; its paints and roof's kind where known (airportScan)
     water.json               WaterGrid
     streets.bin              FLST streets (core streetFile.ts), from OpenStreetMap: ODbL, as trees.bin is now
     ATTRIBUTION.txt          credits that must ship with the files

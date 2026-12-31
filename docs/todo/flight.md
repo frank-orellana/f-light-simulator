@@ -20,5 +20,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] The phone page: touch sticks and the main switches, controller-first menus aside.
       - [ ] Controls from the phone into the game as one more controller.
 - [ ] Marshfield:
-      - [ ] Building heights from lidar (3DEP surface minus ground) instead of guesses.
+      - [ ] The town's heights from lidar too, not only the airport's own (`airportScan`: geodata README, "An airport's own
+        buildings from a laser scan"). Shapes only; mind the size of `buildings.json`.
+      - [ ] `airportScan` for Norwood (KOWD) and Boston's low airport buildings: a setting and a rebuild each, then look.
       - Trees beyond the 2 km square: see Trees and vegetation.

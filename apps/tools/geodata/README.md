@@ -119,6 +119,23 @@ regional upland mix and stay off buildings and drawn water. Edits affect the loc
 The game consumes the results in `water.json`, `buildings.json` and `trees.bin` via the existing
 manifest. The editable outlines stay in Git and survive clean builds.
 
+### An airport's own buildings from a laser scan
+
+`airportScan` in a place's settings names a USGS 3DEP scan (public domain; the names are the folders of
+`s3://usgs-lidar-public`, such as `MA_CentralEastern_1_2021`). With it, the build looks at each building of the airport
+(footprints marked as its own; not the town's) and gives it the shape and paint it has, instead of a guess from its size:
+
+- `place/roofFit.ts` finds the walls' height, the ridge and the roof's kind (gable, flat, lean-to, arch) from the scan's
+  points in the outline, less the ground round it, and splits a building of several roofs into a few boxes. Trees
+  over it and masts are left out. A roof the points do not agree on is not believed: that building keeps the guess.
+- `place/airportRoofs.ts` reads the roof's paint from the place's photo (the lit half's median, away from the edges, to
+  the nearest of core's `ROOF_PAINTS`), and picks walls and doors that go with it, by the building's number: always
+  the same. Which side the doors are on is worked out in core (`hangars.ts`): the one that faces paving.
+
+Only the scan's pieces over those buildings are fetched, and kept in the build cache (`lidar/<scan>/`). The result is in
+`buildings.json`, so the picture and the collisions share it. It works for any airport with a scan; without the setting a
+build is as before.
+
 ### Safety rails
 - Sources whose `automated_download` is `no` or `tool_only` are blocked (explicit override checkbox if you have written permission).
 - Per-source concurrency, delay, and tile caps follow the policy (`yes`: 6 parallel up to 250k; fair-use/unknown: 1–2 parallel with delay and 5k–20k caps).

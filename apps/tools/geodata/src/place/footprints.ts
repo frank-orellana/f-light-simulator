@@ -3,13 +3,15 @@
 // over its own part: the smallest rectangle around an L covers its yard and the neighbours in it. Then
 // buildings that lie on one another, as public data has them, are told apart (separate).
 
+import type { RoofShape } from './simCore.ts';
+
 export type Point = [number, number];
 
 /** x, z: its centre (m); the length, its longer side, runs along the heading (from +z towards +x). */
 export interface Box { x: number; z: number; width: number; length: number; heading: number }
 
-/** A box of a building: the walls' height, and a pitched roof's rise per metre from wall to ridge. */
-export interface Part extends Box { eave: number; roof?: { slope: number; highest: number } }
+/** A box of a building: the walls' height, and a pitched roof's rise per metre of half its width; its shape, where it is not two slopes. */
+export interface Part extends Box { eave: number; roof?: { slope: number; highest: number; shape?: RoofShape } }
 
 /** One building's parts, the largest first; measured: its height is from the data, not a guess. */
 export interface Footprint { parts: Part[]; measured: boolean }
@@ -291,10 +293,10 @@ export function separate(buildings: readonly Footprint[]): void {
  * meets that roof's slope: it would end in a gable standing on the other's eaves.
  */
 export function joinRoofs({ parts: [main, ...wings] }: Footprint): void {
-  if (!main?.roof) return;
+  if (!main?.roof || main.roof.shape) return;
   const slope = rise(main) / (main.width / 2);
   for (const wing of wings) {
-    if (!wing.roof || slope <= 0 || Math.abs(Math.cos(wing.heading - main.heading)) > 0.1) continue;
+    if (!wing.roof || wing.roof.shape || slope <= 0 || Math.abs(Math.cos(wing.heading - main.heading)) > 0.1) continue;
     // From the wing's middle, how far the main part's near wall is, along the wing.
     const sin = Math.sin(wing.heading), cos = Math.cos(wing.heading);
     const to = (main.x - wing.x) * sin + (main.z - wing.z) * cos;
