@@ -68,3 +68,14 @@ test('only what stands on the ground goes down into it: a pool just over it stay
   assert.ok(Math.min(...heights(0.19, 0.06)) > 0.18, 'the pool');
   assert.ok(Math.min(...heights(0, 3)) < -1, 'what stands on the ground');
 });
+
+test('a bridge is cut in lengths, none of its pieces in two, with its heights from the sea', async () => {
+  const deck: Box[] = [-800, -500, -200, 100, 400].map((z) => [-5, 5, 60, 62, z, z + 300]);
+  const parts = modelParts(model([...deck, [-6, -5, 0, 90, -10, 10]], [[-5, 5, 60, 62, -800, 700]]), { place, bridge: true, heading: Math.PI / 2, lot: 3 });
+  assert.ok(parts.every((p) => p.bridge && p.solid.points.every(([x, , z]) => Math.max(Math.abs(x), Math.abs(z)) < 320)));
+  const reach = parts.filter((p) => p.solid.points.length).map((p) => { const { lon } = p.centre, east = (lon - place.lon) * 111_320 * Math.cos(Math.PI / 4), xs = p.solid.points.map(([x]) => x + east); return [Math.min(...xs), Math.max(...xs)]; });
+  assert.ok(Math.abs(Math.min(...reach.map((r) => r[0])) + 800) < 3 && Math.abs(Math.max(...reach.map((r) => r[1])) - 700) < 3, 'all of it, along the heading');
+  assert.equal(count(parts), 6 * 12 - 2 * 2 * 4, 'all but the ends that touch');
+  const tile = decodeCityTile(await bakeCityTile({ z: 14, ...tileOf(place.lat, place.lon, 14) }, async function* () { yield* parts; } as never));
+  assert.ok(tile.buildings.length && tile.buildings.every((b) => b.sea));
+});
