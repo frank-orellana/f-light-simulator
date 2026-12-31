@@ -6,6 +6,8 @@ const { NullEngine } = await import('@babylonjs/core/Engines/nullEngine');
 const { Scene } = await import('@babylonjs/core/scene');
 const { FreeCamera } = await import('@babylonjs/core/Cameras/freeCamera');
 const { Vector3 } = await import('@babylonjs/core/Maths/math.vector');
+const { DirectionalLight } = await import('@babylonjs/core/Lights/directionalLight');
+const { Effect } = await import('@babylonjs/core/Materials/effect');
 const { HemisphericLight } = await import('@babylonjs/core/Lights/hemisphericLight');
 const { MaterialPluginBase } = await import('@babylonjs/core/Materials/materialPluginBase');
 const { StandardMaterial } = await import('@babylonjs/core/Materials/standardMaterial');
@@ -64,5 +66,31 @@ test('a frozen tree is looked at again only when its edges or the lights change'
   new HemisphericLight('sky', Vector3.Up(), scene);
   assert.ok(await looked(), 'a light more');
   await looked();
+  material.markDirty(true); // as sun.ts does
+  assert.ok(await looked(), 'shadows come or go');
+  await looked();
   assert.equal(await looked(), 0);
+});
+
+test('a frozen tree follows the sun when the season moves it', async () => {
+  const scene = new Scene(new NullEngine()), sun = new DirectionalLight('sun', new Vector3(0, -1, 0), scene);
+  new FreeCamera('eye', new Vector3(0, 0, -5), scene);
+  const material = new StandardMaterial('tree', scene);
+  freezeSoft(material);
+  CreateBox('box', {}, scene).material = material;
+  scene.render();
+  await scene.whenReadyAsync();
+  scene.render();
+  const set = Effect.prototype.setFloat4, light: number[][] = [];
+  Effect.prototype.setFloat4 = function (name, ...value) {
+    if (name === 'vLightData0') light.push(value);
+    return set.call(this, name, ...value);
+  };
+  try {
+    sun.direction.set(0.6, -0.8, 0); // in place, as sun.ts does
+    scene.render();
+  } finally {
+    Effect.prototype.setFloat4 = set;
+  }
+  assert.deepEqual(light, [[0.6, -0.8, 0, 1]]);
 });
