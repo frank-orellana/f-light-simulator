@@ -988,7 +988,7 @@ been worth 234 k -> 156 k triangles and 48-50 -> 56-57 fps on the kPad. Around M
   Low draws the larger roads only, to 250 m; Medium, High and Ultra all, to 350, 500 and 700 m. They cost the phones about 2 ms
   where a view holds the most street.
 - Ribbons are cut along the drawn ground's triangles (`render/onGround.ts`): laid on core `heightAt` the ground showed through.
-  Taxiways, aprons and their lines (`render/worldAeroways.ts`) are laid by the same code, a tile a build job of 1 ms steps. They are
+  Taxiways, aprons and their lines (`render/worldAeroways.ts`) are laid by the same code, a tile a build job of steps of about 1 ms (a large apron's outline 3). They are
   laid once, on the exact ground, and again only where its height has moved over 1 cm: not for its coarser far versions.
 - Where streets cross, the stencil lets one of them paint each pixel. Downtown's tile is cut up over frames, 1 ms in each.
 - **Shine**: ground, paving and walls have a black specular colour, but every pixel worked it out; `render/noShine.ts`

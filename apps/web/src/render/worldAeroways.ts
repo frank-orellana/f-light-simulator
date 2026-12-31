@@ -375,8 +375,8 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
     return mesh;
   }
 
-  /** A tile's shapes: aprons and helipads, taxiways, and what is painted on them. */
-  function shapesOf({ aprons, taxiways, helipads }: WorldAeroways, bars: readonly HoldBar[], r: TileRect) {
+  /** A tile's shapes: aprons and helipads, taxiways, and what is painted on them. In steps, as an apron's outline may take ms to cut up. */
+  function* shapesOf({ aprons, taxiways, helipads }: WorldAeroways, bars: readonly HoldBar[], r: TileRect) {
     const width = r.x1 - r.x0, depth = r.z1 - r.z0, at = ([u, v]: readonly [number, number]): Pt2 => [r.x0 + u * width, r.z0 + v * depth];
     const apron = createShapes(), pave = createShapes(), line = createShapes();
     for (const { ring } of aprons) {
@@ -385,6 +385,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
       const base = apron.corners.length / 2;
       for (const [x, z] of pts) addCorner(apron, x, z);
       for (const idx of tris) apron.indices.push(base + idx);
+      yield;
     }
     for (const tw of taxiways) {
       const points = withoutShort(tw.points.map(at));
@@ -415,7 +416,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
     const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
     const width = r.x1 - r.x0, depth = r.z1 - r.z0;
     const ground = (x: number, z: number) => heightAt(activeMap, x, z);
-    const marks = entry.marks!, shapes = shapesOf(entry.data, marks.bars, r);
+    const marks = entry.marks!, shapes = yield* shapesOf(entry.data, marks.bars, r);
     yield;
 
     const layers: [string, Shapes, StandardMaterial, number][] = [
