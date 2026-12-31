@@ -1,14 +1,6 @@
 // What the tools know of the models in the category "Forest trees" (docs/TREES.md, "In the model library").
 import type { Model } from '@f-light/core/model/model';
 
-/** The kind of the game's forests each tree model is, as the set of trees `game-models` names it. */
-const GAME_KINDS: Readonly<Record<string, string>> = {
-  mapleTree: 'round', birchTree: 'tall', spreadingOak: 'spread', cedarTree: 'spruce', forestBush: 'bush', tallWhitePine: 'pine',
-};
-
-/** A model's name, with the kind it is in the game's forests: 'Maple tree (round)'. */
-export const withGameKind = (id: string, name: string): string => (Object.hasOwn(GAME_KINDS, id) ? `${name} (${GAME_KINDS[id]})` : name);
-
 export const SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const;
 export type Season = typeof SEASONS[number];
 /** What a season does to leaves: what their colour is multiplied by (linear red, green, blue), or bare: none. */

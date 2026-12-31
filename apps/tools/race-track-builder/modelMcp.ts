@@ -16,7 +16,6 @@ import { applyEdits, Edit, FORMAT } from './modelEdits.ts';
 import { deleteModel, isTaken, listModels, ModelInUse, saveModel, type ModelDirs } from './modelFiles.ts';
 import { spanishNames } from './modelNamesFile.ts';
 import { revisionOf, SIDES, type EditorState, type Refusal } from './src/agentProtocol.ts';
-import { withGameKind } from './src/forestTrees.ts';
 import { fromThisPc } from './thisPc.ts';
 
 export interface ModelMcpOptions {
@@ -112,7 +111,7 @@ export function modelTools({ dirs, windows, places, url }: ModelMcpOptions): Mcp
     const copies = new Map<string, string[]>();
     for (const m of models) for (const from of new Set(copiesIn(m.parts))) copies.set(from, [...(copies.get(from) ?? []), m.id]);
     // Both names find it.
-    const entries = models.map((m) => ({ id: m.id, name: withGameKind(m.id, `${wordsOfId(m.id)} / ${spanish[m.id] ?? '-'}`), category: m.category, categoryName: m.category, model: m }));
+    const entries = models.map((m) => ({ id: m.id, name: `${wordsOfId(m.id)} / ${spanish[m.id] ?? '-'}`, category: m.category, categoryName: m.category, model: m }));
     const found = searchCatalogue(entries, query, only);
     return text({
       found: found.length,
