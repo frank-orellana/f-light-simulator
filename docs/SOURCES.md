@@ -28,6 +28,10 @@ are open ([tiltshift-maps/tiltshift](https://github.com/tiltshift-maps/tiltshift
   keeps its mesh and is used directly. One that must be changed, or that we make ourselves, is made in the model editor's format
   ([MODELS.md](MODELS.md)) from the beginning: don't edit an outside mesh. What the pipeline does by itself for every model (axes, place,
   colours to our light, hidden faces) is not a change. Our standard does not go down to fit a model.
+- **Made or begun already:** ours stays if it looks and runs about as well, or better; being in the model editor is worth something in itself.
+  Else take theirs: don't remake what is there and good.
+- **Measure theirs before you trust it:** against the laser scan its Zakim is 3 to 13 m too low and the Key Bridge's piers are up to 20 m off
+  (2026-12-31), so our four bridges stayed.
 
 ## The sources behind it
 
