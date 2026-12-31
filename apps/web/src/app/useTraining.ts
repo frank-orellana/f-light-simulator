@@ -8,7 +8,6 @@ import type { Profile } from '@f-light/core/profile';
 import { recordTutorialCompletion, recordTutorialScore, recordTutorialStep } from '@f-light/core/progress';
 import type { FlightSession } from '@f-light/core/session';
 import { TrainingRunner, type ResolvedSpawn, type TrainingSnapshot } from '@f-light/core/training';
-import { findTutorial } from '@f-light/core/tutorials';
 import type { Buzz } from '../input/haptics';
 import { localGameAccount } from '../platform/gameAccount';
 import { reportAsyncError } from '../platform/errors';
@@ -255,13 +254,7 @@ export function useTraining(deps: TrainingDeps) {
   }
 
   function startNextLesson(tutorialId: string) {
-    const spec = findTutorial(tutorialId);
-    deps.fly({
-      ...deps.profile.value.flight,
-      mode: 'training',
-      tutorial: tutorialId,
-      assist: spec?.assist ?? deps.profile.value.flight.assist,
-    }).catch(reportAsyncError);
+    deps.fly({ ...deps.profile.value.flight, mode: 'training', tutorial: tutorialId }).catch(reportAsyncError);
   }
 
   return {

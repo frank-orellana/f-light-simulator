@@ -560,7 +560,7 @@ async function flyNow(page: Page) {
   await page.locator('button.fly').first().waitFor({ state: 'detached', timeout: SLOW });
   await page.locator('.race-loading').waitFor({ state: 'detached', timeout: SLOW });
 }
-/** The next flight takes the last one's view, unless the game had set it (bug report 1231-STTWZ). */
+/** The next flight takes the last one's view and flight mode, unless a lesson had set them (bug report 1231-STTWZ). */
 export async function remembered(page: Page, note: Note) {
   const view = page.locator('button[aria-label^="Change view"]').first();
   const views = async () => (JSON.parse(await stored(page)) as Profile).views;
@@ -580,6 +580,26 @@ export async function remembered(page: Page, note: Note) {
   await sees('Chase', 'after three views on');
   await again();
   await sees('Chase', 'the flight after one flown in chase');
+
+  // A lesson flies its own view and mode, and leaves the pilot's: Sport, as no lesson of an airplane's first track has.
+  const mode = async () => (JSON.parse(await stored(page)) as Profile).flight.assist;
+  await page.keyboard.press('KeyM');
+  if (await mode() !== 'sport') note(`remembered: the flight mode key picks ${await mode()}, not sport`);
+  const toMode = async (words: RegExp) => {
+    await page.keyboard.press('Escape');
+    await page.locator('button.fly').first().waitFor({ timeout: SLOW });
+    await page.locator('button[aria-label="Back"]').click({ timeout: SLOW });
+    await press(page, words);
+  };
+  await toMode(/Guided lessons/);
+  await flyNow(page);
+  await page.locator('.training-hud').waitFor({ timeout: SLOW });
+  if (await mode() !== 'sport') note(`remembered: a lesson leaves the pilot's flight mode at ${await mode()}, not sport`);
+  if ((await views()).cadet !== 'chase') note('remembered: a view of a lesson is kept');
+  await toMode(/Free flight/);
+  await flyNow(page);
+  await page.locator('button[aria-label="Change flight mode, now Sport"]').waitFor({ timeout: SLOW }).catch(() => note('remembered: the flight after a lesson is not in the mode chosen before it'));
+  await sees('Chase', 'the flight after a lesson');
 }
 
 /** Where to start: RC aircraft by a tap on the map, not on water; a full-size airplane only at the named places. */

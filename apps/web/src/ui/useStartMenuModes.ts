@@ -1,7 +1,6 @@
 // Training, race, and mission selection state, course downloads, and labels (extracted from StartMenu.vue).
-import { computed, ref, watch, type Ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { findAircraft, type AircraftSpec } from '@f-light/core/aircraft';
-import type { AssistLevel } from '@f-light/core/assist';
 import { findLesson } from '@f-light/core/lessons';
 import { findMap, type MapId } from '@f-light/core/maps';
 import type { Mission } from '@f-light/core/mission/mission';
@@ -20,7 +19,6 @@ import { t } from '../i18n';
 
 export interface StartMenuModesDeps {
   initial: FlightChoice;
-  assist: Ref<AssistLevel>;
   getProgress: () => Progress | undefined;
   getCurrentMapId: () => string;
 }
@@ -158,7 +156,6 @@ export function useStartMenuModes(deps: StartMenuModesDeps) {
     if (!next.maps.includes(trainingMap.value)) {
       trainingMap.value = defaultTutorialMap(next) ?? trainingMap.value;
     }
-    deps.assist.value = next.assist;
   }
 
   function pickTrack(track: TutorialTrackId) {

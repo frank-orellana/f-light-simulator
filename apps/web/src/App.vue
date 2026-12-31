@@ -807,11 +807,11 @@ async function enterVrAsked() {
 async function startFlight(choice: FlightChoice, latest: () => boolean) {
   reportFrames(); // the last flight's, before its aircraft is changed
   const lessonAssist = choice.mode === 'training' ? findTutorial(choice.tutorial)?.assist : undefined;
-  const effectiveAssist = lessonAssist ?? (isAssistLevel(choice.assist) ? choice.assist : DEFAULT_ASSIST);
+  const ownAssist = isAssistLevel(choice.assist) ? choice.assist : DEFAULT_ASSIST;
   const { realism, ...flight } = choice;
   if (realism) selectRealism(profile.value, realism);
-  profile.value.flight = { ...flight, assist: effectiveAssist };
-  session.assist = effectiveAssist;
+  profile.value.flight = { ...flight, assist: ownAssist }; // the pilot's own, also in a lesson, which flies its own
+  session.assist = lessonAssist ?? ownAssist;
   session.wind = windIn(profile.value.wind, choice.mode);
   save();
   await graphicsBack;

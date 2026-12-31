@@ -111,7 +111,6 @@ const assist = ref<AssistLevel>(openedAssist);
 
 const modesState = useStartMenuModes({
   initial: props.initial,
-  assist,
   getProgress: () => props.progress,
   getCurrentMapId: () => map.value,
 });
