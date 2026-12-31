@@ -75,6 +75,8 @@ function buildApp(env: Env, dev: boolean): App {
     appOrigins: listOf(env.APP_ORIGINS),
     ownerAccess: { adminToken: env.ADMIN_TOKEN || undefined },
     auth: auth && { ...auth, background: (task) => answering.getStore()?.waitUntil(task) },
+    // No Cloudflare before a dev server to say the country: as outside the EU, so its reports arrive.
+    localCountry: dev ? 'US' : undefined,
     // Per-IP limit (see "ratelimits" in wrangler.jsonc). The IP is only the limiter's
     // in-memory key: it is never stored or logged.
     allowRequest: ipLimiter(env.RATE_LIMITER),
