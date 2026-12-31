@@ -88,6 +88,49 @@ const withoutModels = new WeakSet<Camera>();
 /** This camera draws no models, whose meshes it must leave out itself (NearestTrees.meshes), but the pictures in their place. */
 export const picturesOnly = (camera: Camera) => { withoutModels.add(camera); };
 
+/** Places by the square cell of ground they are in: each cell's one after another in order, from its start. */
+interface Squares { x0: number; z0: number; cell: number; across: number; down: number; starts: Int32Array; order: Int32Array }
+/** So many places, or a few times as many cells, are gone through at a time: a map has 200,000 trees. */
+const STEP = 4096;
+
+/** Sorts places (x, y, z of each) into squares, a little at each step. */
+export function* squaresOf(places: Float32Array): Generator<undefined, Squares> {
+  const count = places.length / 3;
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (let i = 0; i < count; i++) {
+    x0 = Math.min(x0, places[3 * i]); x1 = Math.max(x1, places[3 * i]);
+    z0 = Math.min(z0, places[3 * i + 2]); z1 = Math.max(z1, places[3 * i + 2]);
+    if (i % STEP === STEP - 1) yield;
+  }
+  if (!count) x0 = z0 = 0;
+  const cell = Math.max(CELL, count ? Math.max(x1 - x0, z1 - z0) / 512 : 0);
+  const across = count ? Math.floor((x1 - x0) / cell) + 1 : 0, down = count ? Math.floor((z1 - z0) / cell) + 1 : 0;
+  const starts = new Int32Array(across * down + 1), order = new Int32Array(count);
+  const cellOf = (i: number) => Math.floor((places[3 * i + 2] - z0) / cell) * across + Math.floor((places[3 * i] - x0) / cell);
+  for (let i = 0; i < count; i++) {
+    starts[cellOf(i) + 1]++;
+    if (i % STEP === STEP - 1) yield;
+  }
+  for (let c = 0; c < across * down; c++) {
+    starts[c + 1] += starts[c];
+    if (c % (8 * STEP) === 8 * STEP - 1) yield;
+  }
+  const next = starts.slice();
+  for (let i = 0; i < count; i++) {
+    order[next[cellOf(i)]++] = i;
+    if (i % STEP === STEP - 1) yield;
+  }
+  return { x0, z0, cell, across, down, starts, order };
+}
+
+/** All the steps of such work, without a pause. */
+function atOnce<T>(steps: Generator<undefined, T>): T {
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
 /** Finds the few places nearest a point, with no memory of its own made at each search. */
 export class NearestPlaces {
   /** The last search's: their numbers, near to far, and how far the first one left out is (at most the reach). */
@@ -106,31 +149,12 @@ export class NearestPlaces {
   private readonly across: number;
   private readonly down: number;
 
-  /** places: x, y, z of each; most: that any search asks for. */
-  constructor(places: Float32Array, most: number) {
+  /** places: x, y, z of each; most: that any search asks for; squares: the places' own, from squaresOf. */
+  constructor(places: Float32Array, most: number, squares = atOnce(squaresOf(places))) {
     this.places = places;
     this.found = new Int32Array(most + 1);
     this.far = new Float64Array(most + 1);
-    const count = places.length / 3;
-    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-    for (let i = 0; i < count; i++) {
-      x0 = Math.min(x0, places[3 * i]); x1 = Math.max(x1, places[3 * i]);
-      z0 = Math.min(z0, places[3 * i + 2]); z1 = Math.max(z1, places[3 * i + 2]);
-    }
-    const size = count ? Math.max(x1 - x0, z1 - z0) : 0;
-    this.cell = Math.max(CELL, size / 512);
-    this.x0 = count ? x0 : 0;
-    this.z0 = count ? z0 : 0;
-    this.across = count ? Math.floor((x1 - x0) / this.cell) + 1 : 0;
-    this.down = count ? Math.floor((z1 - z0) / this.cell) + 1 : 0;
-    // Each cell's places one after another in `order`, from its start.
-    this.starts = new Int32Array(this.across * this.down + 1);
-    this.order = new Int32Array(count);
-    const cellOf = (i: number) => Math.floor((places[3 * i + 2] - this.z0) / this.cell) * this.across + Math.floor((places[3 * i] - this.x0) / this.cell);
-    for (let i = 0; i < count; i++) this.starts[cellOf(i) + 1]++;
-    for (let c = 0; c < this.across * this.down; c++) this.starts[c + 1] += this.starts[c];
-    const next = this.starts.slice();
-    for (let i = 0; i < count; i++) this.order[next[cellOf(i)]++] = i;
+    ({ x0: this.x0, z0: this.z0, cell: this.cell, across: this.across, down: this.down, starts: this.starts, order: this.order } = squares);
   }
 
   /**
@@ -361,7 +385,8 @@ export interface NearestTrees {
   materials: Material[];
   /** Where the next tree stands and of which kind it is, before build. */
   add(matrix: Matrix, kind: number): void;
-  build(): void;
+  /** Once all are added, in small steps: until it is done, none is a model. */
+  build(): Generator<undefined, void>;
   /** Every frame: the models to where the camera and the aircraft are now. curve: the shape they fill, or the nearest in view; hidden: trees to leave out. */
   update(eye: Vector3, aircraft: Vector3, camera: Camera, curve?: Curve, hidden?: Hidden): void;
   /** Shows look i of the tints. */
@@ -522,7 +547,7 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
       rooms[tree + 1] = wide * Math.max(Math.hypot(m[0], m[2]), Math.hypot(m[8], m[10])) + 2 * half * Math.hypot(m[4], m[6]);
       for (let k = 12; k < 15; k++) feet[added++] = m[k];
     },
-    build() { places = new NearestPlaces(feet, count); },
+    *build() { places = new NearestPlaces(feet, count, yield* squaresOf(feet)); },
     update(eye, aircraft, camera, curve, hidden) {
       if (!places || !shown) return;
       const follow = 1 - Math.exp(-pictures.getScene().getEngine().getDeltaTime() / 1000 / FOLLOW);
