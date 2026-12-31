@@ -94,3 +94,11 @@ test('only the installed direct download checks for updates, never a Steam launc
   assert.equal(policy.checksForUpdates({ packaged: true, steam: false, feed: false }), false);
   assert.equal(policy.checksForUpdates({ packaged: false, steam: false, feed: true }), false);
 });
+
+test('a test\'s window goes to the screen named for it, or to one that is not the main one', () => {
+  const o34 = { id: 1, label: 'Sceptre O34' }, z27 = { id: 2, label: 'Sceptre Z27' };
+  assert.equal(policy.testScreen([z27, o34], 1, 'o34\n'), o34);
+  assert.equal(policy.testScreen([z27, o34], 1, ''), z27);
+  assert.equal(policy.testScreen([z27, o34], 1, 'gone'), z27);
+  assert.equal(policy.testScreen([o34], 1, ''), undefined);
+});

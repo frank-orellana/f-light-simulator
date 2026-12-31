@@ -326,8 +326,9 @@ The PC ran out of memory about 20 times from 2026-12-19 to 26, with several heav
   Playwright's own `chromium.launch()`: without its options Chromium draws the game with the processor (9 of 16 cores). One page at a
   time, none during a `pnpm check --full`; close it, and delete the script when done.
 - **A trial of other versions or a second install** (a compiler, a bundler) goes by itself, with nothing heavy beside it: one took 19 GB.
-- **Windows opened by tests** go to the second screen and do not take the keyboard: the desktop app does so with `--aside`
-  (`pnpm desktop:smoke` passes it; builds made before 2026-12-28 do not know it).
+- **Windows opened by tests** do not take the keyboard and go to the screen named in `~/.f-light/test-screen` (part of its
+  name: `O34` on Frank's PC), or without that file to one that is not the main display. The desktop app does so with `--aside`
+  (`pnpm desktop:smoke` passes it; an app built before 2026-12-31 does not read the file).
 - **A new copy** beside the others: `git clone git@github.com:frank-orellana/f-light-simulator.git cadet-env-3`, then `pnpm bootstrap` in it.
   Not in Git: for work on scenery, copy `apps/tools/geodata/data` from another copy too (1 to 5 GB; copy 0
   has the newest), or the new copy builds what is missing. The servers on 5173, 8787, 8790 and 5190 belong to one copy: use them, or other ports.
