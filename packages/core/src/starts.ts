@@ -42,6 +42,7 @@ const LISTED: Record<string, readonly Listed[]> = {
   ksfo: [
     geo('crissyField', 37.8040, -122.4650, 280), geo('twinPeaks', 37.7544, -122.4477, 45, 'rc'), geo('doloresPark', 37.7597, -122.4269, 30),
     geo('treasureIsland', 37.82774, -122.37169, 220),
+    geo('goldenGateBridge', 37.819766, -122.478551, 355), geo('alcatraz', 37.82584, -122.42135, 261), geo('overGoldenGate', 37.8125, -122.5130, 75, 'air'),
   ],
   'national-mall': [
     geo('overPotomac', 38.8893, -77.0625, 90, 'air'), geo('potomac', 38.8853, -77.0533, 134, 'water'),

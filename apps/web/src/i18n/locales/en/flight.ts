@@ -266,6 +266,7 @@ export const flight = {
       twinPeaks: 'Twin Peaks',
       doloresPark: 'Dolores Park',
       treasureIsland: 'Treasure Island',
+      goldenGateBridge: 'Golden Gate Bridge, middle of the road', alcatraz: 'Alcatraz, parade ground', overGoldenGate: 'In the air, facing the Golden Gate',
       overRim: 'In the air, over the South Rim', hopiPoint: 'Hopi Point', boatBeach: 'Boat Beach, by the Colorado River', plateauPoint: 'Plateau Point',
       overValley: 'In the air, over Monument Valley', visitorCentre: 'Visitor centre, facing the Mittens', johnFordPoint: "John Ford's Point",
       overLakeMead: 'In the air, over Lake Mead', lakeMead: 'On Lake Mead', damCarPark: 'Car park above the dam, Arizona side', powerhouseRoof: 'Powerhouse roof, at the foot of the dam',

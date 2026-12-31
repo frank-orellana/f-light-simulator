@@ -638,17 +638,19 @@ function watchStart(elapsed: number) {
   startWatch.waited += elapsed;
   const { map } = session, [x, , z] = at.position, away = Math.max(Math.abs(x), Math.abs(z));
   const loaded = !map.world || (map.terrain && away < terrainReach(map.terrain)) || map.world.heightAt(x, z) !== undefined;
-  if (!loaded && startWatch.waited < START_WAIT) return;
+  const early = startWatch.waited < START_WAIT;
+  if (!loaded && early) return;
   const ground = groundAt(x, z), { position, crashed, onGround } = session.aircraft.state;
   if (!groundLoading.value && (startWatch.waited > START_WATCHED || !(crashed || onGround) || Math.hypot(position[0] - x, position[2] - z) > UNTOUCHED)) {
     startWatch = undefined;
     return;
   }
   if (Math.abs(ground - startWatch.ground) < 0.02) return;
+  const kind = startKindOf(findAircraft(flown.value!)!), wet = kind !== 'seaplane' && !at.spawn && session.startWet(), choice = profile.value.flight.start;
+  if (wet && early && choice && 'id' in choice) return; // a listed place is dry: the bridge it is on is still to come
   startWatch.ground = ground;
   groundLoading.value = false;
-  const kind = startKindOf(findAircraft(flown.value!)!);
-  if (kind !== 'seaplane' && session.startWet()) {
+  if (wet) {
     session.startAt = usualStart(session.map, kind);
     settleStart(undefined);
     showHint(t.starts.wasWater, FAILED_MS);
