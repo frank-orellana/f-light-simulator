@@ -153,7 +153,7 @@ export interface Work {
 }
 
 /** A frame that took much longer than the usual one of its scene, and what was made in it. */
-interface LongFrame { frame: number; ms: number; cpu: number; shaders: number; meshes: number; textures: number; heapMB?: number }
+interface LongFrame { frame: number; ms: number; cpu: number; shaders: number; meshes: number; textures: number; heapMB?: number; names?: string[] }
 
 export interface BenchResult {
   frames: number;
@@ -469,6 +469,15 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     const evaluated = scene.onAfterActiveMeshesEvaluationObservable.add(() => { evaluationMs += performance.now() - evaluationStart; });
     const long: LongFrame[] = [];
     const made = () => ({ shaders, meshes: scene.meshes.length, textures: engine.getLoadedTexturesCache().length });
+    // By name: the meshes added, and those drawn with a shader for the first time.
+    const added: string[] = [], known = new WeakSet();
+    const adding = scene.onNewMeshAddedObservable.add((mesh) => { added.push(mesh.name); });
+    const newlyShaded = () => scene.meshes.flatMap(({ name, subMeshes }) => (subMeshes ?? []).flatMap(({ effect }) => {
+      if (!effect || known.has(effect)) return [];
+      known.add(effect);
+      return [`shader of ${name}`];
+    }));
+    if (options.details) newlyShaded();
     let before = made();
     const from = performance.now(), clock = Date.now();
     let last = from;
@@ -489,10 +498,13 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
         const uses = heap();
         if (uses !== undefined && used !== undefined) garbage += Math.max(0, uses - used);
         const now2 = made(), ms = intervals.at(-1)!;
+        const names = options.details && now2.shaders > before.shaders ? [...added, ...newlyShaded()] : [...added];
+        added.length = 0;
         if (options.details && ms > 25) {
           long.push({
             frame: cpu.length, ms: round(ms), cpu: round(cost.cpu), shaders: now2.shaders - before.shaders,
             meshes: now2.meshes - before.meshes, textures: now2.textures - before.textures,
+            ...(names.length && { names: names.slice(0, 6) }),
             ...(uses === undefined || used === undefined ? {} : { heapMB: round((uses - used) / 2 ** 20, 2) }),
           });
         }
@@ -505,6 +517,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
         done();
       });
     });
+    scene.onNewMeshAddedObservable.remove(adding);
     scene.onBeforeActiveMeshesEvaluationObservable.remove(evaluating);
     scene.onAfterActiveMeshesEvaluationObservable.remove(evaluated);
     scene.onBeforeRenderTargetsRenderObservable.remove(begin);

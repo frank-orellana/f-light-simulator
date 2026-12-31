@@ -147,7 +147,7 @@ function showDetails({ scenes, loading, started, loaded }: Sent) {
   for (const [name, { long }] of Object.entries(scenes)) {
     for (const f of long?.slice(0, 4) ?? []) {
       const made = [f.shaders && `${f.shaders} shaders`, f.meshes > 0 && `${f.meshes} meshes`, f.textures > 0 && `${f.textures} textures`,
-        (f.heapMB ?? 0) < -1 && `${-f.heapMB!} MB of garbage cleared`].filter(Boolean).join(', ');
+        (f.heapMB ?? 0) < -1 && `${-f.heapMB!} MB of garbage cleared`, f.names?.length && `(${f.names.join(', ')})`].filter(Boolean).join(', ');
       console.log(`    ${name.padEnd(14)} frame ${String(f.frame).padStart(3)}: ${f.ms} ms, script ${f.cpu}${made ? `; ${made}` : ''}`);
     }
   }
