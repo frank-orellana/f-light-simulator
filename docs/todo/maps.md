@@ -157,7 +157,7 @@ Grass, dirt and paving show close up (`render/groundDetail.ts`: one picture, a p
 channel, over the ground's colour). Cost by device: PERFORMANCE.md, "Ground detail". Next, in order:
 - [ ] Paint surfaces in the track builder (dirt, gravel, worn grass, mud) as polygons saved with the map,
       and let the wheels feel them: the ground is one kind of surface everywhere but on structures.
-- [ ] The streamed world tiles (`worldTerrain.ts`) and the painted runways (`runwayOverlay.ts`) have no detail yet.
+- [ ] The painted runways (`runwayOverlay.ts`) have no detail yet.
       (Lawns get the grass pattern by the map: their photo is made green, `photoLawns.ts`.)
 - [ ] Ponds that are drained in winter (Boston's Public Garden) are dry ground: the map calls them `intermittent`,
       which `isWater` (geodata `treeClearings.ts`) leaves out for deserts' sake. In a park they should have water.
