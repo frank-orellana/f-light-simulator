@@ -20,6 +20,8 @@ defineExpose({ root });
 </template>
 
 <style scoped>
+/* Not see-through: it lies over the menu's own words. */
+.usage-bar { background: #0b1219; box-shadow: 0 0 0 1px #2a3a4a; }
 /* Both answers the same size and look: neither is the easier one. */
 .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .usage-bar button { min-height: 44px; white-space: nowrap; }
