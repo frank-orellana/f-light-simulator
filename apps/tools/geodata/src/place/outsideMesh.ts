@@ -26,8 +26,8 @@ export interface Placing {
   lot: number;
 }
 
-/** What of a model is ground, which our photo shows better: level, all together this large, m², and in the middle no higher than this over ours, m. */
-const GROUND = { level: 0.9, area: 40, high: 2 };
+/** What of a model is ground, which our photo shows better: level, all together this large, m², and in the middle no higher than this over ours, or over its own where that is flat on a slope of ours, m. */
+const GROUND = { level: 0.9, area: 40, high: 2, own: 1 };
 /** No more triangles than this for far away, as a city's own large buildings have. */
 const FAR = 400;
 /** Tops are looked under in pieces no longer than this, m. */
@@ -122,9 +122,12 @@ function withoutGround(faces: readonly OutsideFace[], over: (p: Point) => number
   faces.forEach(({ p }, i) => tops.set(whole[i], Math.max(tops.get(whole[i]) ?? -Infinity, p[0][1], p[1][1], p[2][1])));
   for (const patch of patches.values()) {
     if (patch.reduce((sum, f) => sum + areaOf(f.p), 0) < GROUND.area) continue;
-    const by = patch.map((f) => ({ h: (over(f.p[0]) + over(f.p[1]) + over(f.p[2])) / 3, area: areaOf(f.p) })).sort((a, b) => a.h - b.h), all = by.reduce((sum, b) => sum + b.area, 0);
-    let sum = 0;
-    if (by.find((b) => (sum += b.area) >= all / 2)!.h > GROUND.high) continue;
+    const middle = (h: (p: Point) => number) => {
+      const by = patch.map((f) => ({ h: (h(f.p[0]) + h(f.p[1]) + h(f.p[2])) / 3, area: areaOf(f.p) })).sort((a, b) => a.h - b.h), half = by.reduce((sum, b) => sum + b.area, 0) / 2;
+      let sum = 0;
+      return by.find((b) => (sum += b.area) >= half)!.h;
+    };
+    if (middle((p) => p[1]) > GROUND.own && middle(over) > GROUND.high) continue;
     for (const f of patch) out.add(f);
     // A slab goes with its sides.
     const id = of.get(patch[0])!, top = patch.reduce((m, f) => Math.max(m, f.p[0][1], f.p[1][1], f.p[2][1]), -Infinity);
@@ -192,7 +195,7 @@ function lidded(faces: OutsideFace[], sight: Sight): OutsideFace[] {
   const hull = [...half(spots), ...half([...spots].reverse())];
   if (hull.length < 3 || spots.some((q) => hull.every((a, i) => { const b = hull[(i + 1) % hull.length]; return turn(a, b, q) / Math.hypot(b[0] - a[0], b[2] - a[2]) > 0.5; }))) return faces;
   const top = hull.map(([x, , z]): Point => [x, high[1], z]), mid = [0, 1, 2].map((k) => top.reduce((sum, q) => sum + q[k], 0) / top.length);
-  if (faces.some((f) => way(f.p)[1] > LEVEL && heightOn(f.p, mid[0], mid[2])! > high[1] - 1) || sight.airy([mid[0], mid[1] + 0.1, mid[2]])) return faces;
+  if (faces.some((f) => way(f.p)[1] > LEVEL && heightOn(f.p, mid[0], mid[2])! > high[1] - 1) || [mid, ...top].some((q) => sight.airy([0.1 * mid[0] + 0.9 * q[0], high[1] + 0.1, 0.1 * mid[2] + 0.9 * q[2]]))) return faces;
   return [...faces, ...top.slice(2).map((q, i): OutsideFace => { const p: OutsideFace['p'] = [top[0], top[i + 1], q]; return { ...faces[0], p: way(p)[1] > 0 ? p : [p[0], p[2], p[1]] }; })];
 }
 function heightOn([a, b, c]: readonly Point[], x: number, z: number): number | undefined {
