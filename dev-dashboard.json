@@ -431,8 +431,8 @@
         },
         {
           "name": "--tree-set <set>",
-          "description": "Another set of trees than the game's (made by tree-set; old-trees: those before it), also with --on. Not checked against the baseline.",
-          "example": "--tree-set old-trees"
+          "description": "Another set of trees than the game's (made by tree-set), also with --on. Not checked against the baseline.",
+          "example": "--tree-set library-models"
         },
         {
           "name": "--tree-near <count>",
