@@ -455,7 +455,7 @@ place them, and save. Other formats (OBJ, FBX, `.gltf` with files beside it) go 
 ### A model as a building of a map
 
 Geodata takes a model of the library as a building when it makes a map's tiles (`apps/tools/geodata/src/place/libraryModel.ts`): the model says what it looks like,
-the place where it stands (`Standing`: the ground it is counted from, metres east and north of there, heading, which of the open map's buildings it clears). `washingtonLandmarks.ts` has six to copy from, `hooverDam.ts` one that stands where no city's data is (its box goes in core's `CITIES`).
+the place where it stands (`Standing`: the ground it is counted from, metres east and north of there, heading, which of the open map's buildings it clears). `washingtonLandmarks.ts` has six to copy from, `hooverDam.ts` one that stands where no city's data is (its box goes in core's `CITIES`). `alcatraz.ts` puts four in place of a scan's own block.
 A change in the editor is on the map once its tiles are made anew.
 
 - **Colours only:** a city's tiles have no pictures, and a `mesh` part would come out as the box round it.

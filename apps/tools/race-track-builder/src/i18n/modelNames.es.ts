@@ -39,6 +39,10 @@ export const es: Readonly<Record<string, string>> = {
   windsock: 'Manga de viento',
   papiUnit: 'Unidad de luces PAPI',
   hooverDam: 'Presa Hoover',
+  alcatrazCellhouse: 'Prisión de Alcatraz',
+  alcatrazWaterTower: 'Depósito de agua de Alcatraz',
+  alcatrazGuardTower: 'Torre de vigilancia de Alcatraz',
+  alcatrazChimney: 'Chimenea de Alcatraz',
   tillmanBridge: 'Puente O\'Callaghan-Tillman',
   // Bridges
   coveredBridge: 'Puente cubierto', footbridge: 'Pasarela', pier: 'Muelle', ropeBridge: 'Puente de cuerda', stoneBridge: 'Puente de piedra',
