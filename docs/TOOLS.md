@@ -453,6 +453,8 @@ a scene with half of it missing can be the faster one. `--map marshfield` stream
    (`adb reverse tcp:5173 tcp:PORT`): its browser asks the wearer once for each address before it allows VR, and has for this one. Any other needs Frank.
 3. **Into VR:** a click on "Enter immersive mode" that counts as a person's: Playwright's `page.click`, or devtools' `Runtime.evaluate` with
    `userGesture: true`. With `?bench=manual`: `await __bench.enterVr()`, then `run(NAME)` or `show(NAME)`, and `await __bench.leaveVr()`.
+   Entered again soon after leaving, it starts only 5.5 s after the leaving. No frames and `session.visibilityState` `hidden`: the headset's home is in
+   front (`input keyevent KEYCODE_HOME` does it); end the session and enter again.
 4. **The head** is where the headset lies. To look straight ahead set the VR camera's `position` to 0 and its `rotationQuaternion` to none
    (0, 0, 0, 1), once: nothing moves it while the headset lies still. `__bench` does it at each scene.
 5. **Both eyes:** `adb -s SERIAL exec-out screencap -p`. Each half is turned by 21°, the left one to the left and the right one to the right, as the

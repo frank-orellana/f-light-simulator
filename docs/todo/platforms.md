@@ -163,7 +163,7 @@ before building further.
       - [P] Frame rate (72–90 fps): VR asks for 72 Hz with fixed foveation; an automatic preset
         steps down under 65 fps in VR, never below Medium. Both eyes in one pass since 2026-12-23
         (`render/multiview.ts`; PERFORMANCE.md, "VR: both eyes in one pass"): lessons at 72, Medium
-        70–72. High with the new trees is under it on the ground (51-56 in and over the woods): the GPU, mostly
+        70–72. High with the new trees is under it on the ground (56-62 in and over the woods): the GPU, mostly
         antialiasing (the table there). `pnpm stats` lists VR reports apart ("high VR"). Left: Frank wearing it;
         woods and races. Quad layers for sharper panels can be tried (the layers feature is on).
       - [P] In-world UI (`render/xrPanels.ts`; the DOM is not visible in immersive VR): readouts and
@@ -179,8 +179,11 @@ before building further.
               setting (Settings > General, Flying).
         - [P] The readouts board lower and to the right, and movable by the grip; kept per headset
               ("Put boards back" undoes it).
-        - [ ] VR left and entered again within seconds: the Quest's home screen can end the new session, and the game
-              then stays black until reloaded (seen once, from a script).
+        - [P] VR left and entered again within seconds, and the game stood still (seen once, from a script). Not seen again in 6
+              tries, 0.3 to 3.5 s after leaving, nor with the new session ended at once: the game goes on in the window. Likely cause:
+              the headset's home came up as VR began. The session is then hidden, not ended, and draws no frame until the
+              browser's "Resume" or "Quit" above the page. Ended from there (tried from a script), the game goes on. Left: Frank
+              presses the home button in VR, then Resume.
         - [P] The lesson board follows the view lazily, low beside the aircraft.
         - [P] The stick arrows on the lesson board, as a drawing of the remotes (TRAINING.md, "Your controller").
         - [P] The radio in VR's Ground view: Frank's model (`render/radioModel.ts`), 1.25 times its real size, its sticks
@@ -192,7 +195,7 @@ before building further.
         - [P] The comfort chase nearer: 1.3 spans behind (`vrChase.test.ts`). Frank, 2026-12-27: the distance is fine,
               but too far to see the parts move (aircraft.md, Training mode).
         - [P] Sharper text: 1.2 times the pixels per side (`VR_PIXELS`, xr.ts), no foveation while a
-              guide or menu is read. Frank, 2026-12-28: the text looks good now. On High over the woods 56 fps with it, 67-69 at 1.0.
+              guide or menu is read. Frank, 2026-12-28: the text looks good now. On High over the woods 59 fps with it, 68-69 at 1.0 (PERFORMANCE.md, "VR: both eyes in one pass").
         - [P] Flying VR with a gamepad or a radio: the lesson draws its two sticks; Start pauses, A
               chooses, B goes back. Tried in the emulator only. Left: a radio has no button to pause
               unless set up with one; setting a controller up without leaving VR.

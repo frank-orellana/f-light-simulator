@@ -471,23 +471,27 @@ Ultra and the Pavilion in Firefox: 5dd22866; the Pavilion in Edge and the Satell
   and 46 on High, `overview` 46 on High (one run each).
 - Quest 3 browser window 1280×670 (cap 90), not VR, 2026-12-23 (099f4932): woods 89 / 90 / 76 / 52 on
   Low / Medium / High / Ultra, the RC view (`ground`) 90 / 90 / 90 / 38, the rest 90 (Ultra 41-90).
-- **Quest 3 in VR**, 72 Hz, both eyes in one pass, 2016 × 2112 an eye, summer, benchmark build (3d59dd40, 2026-12-30), 2 runs each, fps and the
+- **Quest 3 in VR**, 72 Hz, both eyes in one pass, 2016 × 2112 an eye, summer, benchmark build (main at 09b09808 with the clear of "VR: both eyes in one pass" fixed, 2026-12-31), 2 runs each, fps and the
   GPU's ms a frame (at 640 MHz, its most, where it is not at 72 fps). Marshfield streamed, as a player has it (`--map marshfield`); the old trees are `--tree-set old-trees`:
 
   | | Woods from the air | Inside the woods | Flight |
   |---|---|---|---|
-  | Medium | 70-71 fps, 9.4 ms | 72 fps, 9.5 ms | 72-73 fps, 8.3 ms |
-  | Medium, old trees | 65 fps, 13.7 ms | 71-72 fps, 11.2 ms | 72-73 fps, 9.6 ms |
-  | High | 59-60 fps, 14.9 ms | 64 fps, 13.9 ms | 69-70 fps, 10.4-10.9 ms |
-  | High, old trees | 44-45 fps, 20.0 ms | 50 fps, 18.0 ms | 66-68 fps, 11.5-11.9 ms |
-  | Ultra | 34 fps, 26.8 ms | 36 fps, 25.6 ms | 60-62 fps, 13.9 ms |
-  | Ultra, old trees | 28 fps, 32.4 ms | 30 fps, 30.1 ms | 52-53 fps, 16.6-18.4 ms |
+  | Medium | 70-71 fps, 10.2 ms | 71-72 fps, 9.3-9.9 ms | 71-72 fps, 8.3-8.8 ms |
+  | Medium, old trees * | 65 fps, 13.7 ms | 71-72 fps, 11.2 ms | 72-73 fps, 9.6 ms |
+  | High | 56-57 fps, 15.7-15.8 ms | 62 fps, 14.4-14.5 ms | 68-69 fps, 10.3-10.7 ms |
+  | High before PRs 146-172 * | 59-60 fps, 14.9 ms | 64 fps, 13.8-13.9 ms | 69-70 fps, 10.4-10.5 ms |
+  | High, old trees * | 44-45 fps, 20.0 ms | 50 fps, 18.0 ms | 66-68 fps, 11.5-11.9 ms |
+  | Ultra * | 34 fps, 26.8 ms | 36 fps, 25.6 ms | 60-62 fps, 13.9 ms |
+  | Ultra, old trees * | 28 fps, 32.4 ms | 30 fps, 30.1 ms | 52-53 fps, 16.6-18.4 ms |
+
+  \* On main at 8cd29b2a, before PRs 146 and 168-172, with the same fix. Those cost High 2-3 fps and 0.6-0.9 ms in and over the woods, nothing in
+  flight (both builds in turns, 2 runs each). Not measured apart: 146 and 169 (leaves and crowns), 170-172 (ground detail, less garbage, sorting of the nearest trees).
 
   | Boston | Harbour | Downtown | Street | Back Bay | Terminals | Flight |
   |---|---|---|---|---|---|---|
-  | Medium | 72-73 fps, 7.3 ms | 72-73, 7.8 | 72-73, 5.7 | 72, 7.9 | 73, 5.5 | 70-71, 7.2 |
-  | High | 72-73 fps, 9.3-9.9 ms | 72-73, 9.9 | 70-72, 8.6 | 72-73, 10.4 | 69-70, 8.7 | 68-70, 9.4 |
-  | Ultra | 71-72 fps, 11.5 ms | 69, 12.7 | 69-71, 9.8 | 61-62, 14.6 | 67, 10.1 | 63, 12.9 |
+  | Medium | 72-73 fps, 7.4-7.5 ms | 72-73, 7.8-7.9 | 72-73, 5.7 | 72-73, 7.9-8.1 | 72-73, 5.5-5.6 | 70, 7.2 |
+  | High | 72-73 fps, 10.0 ms | 72-73, 9.9-10.0 | 71, 8.8 | 72, 10.4 | 67-68, 8.8-8.9 | 68-69, 9.7 |
+  | Ultra * | 71-72 fps, 11.5 ms | 69, 12.7 | 69-71, 9.8 | 61-62, 14.6 | 67, 10.1 | 63, 12.9 |
 
   At the runway on High 72 fps; the RC view on Medium and High 70, cockpit 72; lessons 72 (measured before that build).
 
@@ -1220,11 +1224,11 @@ eyes after updating Babylon. A shader of our own needs `viewProjectionR` for the
 the browser offers `OCULUS_multiview`; elsewhere each eye is drawn as before.
 
 **On High the GPU limits it in the woods (97 % busy).** What its time goes to on a Quest 3, High, Marshfield, summer, 2016 × 2112 an eye
-(benchmark build of 3d59dd40 with switches, 2026-12-30; GPU at 640 MHz unless given; 2 runs each):
+(benchmark build of main at 8cd29b2a with the clear fixed and switches, 2026-12-30, before PRs 146-172, which cost 2-3 fps in the woods; GPU at 640 MHz unless given; 2 runs each):
 
 | | Woods from the air | Inside the woods | Flight |
 |---|---|---|---|
-| **One pass, 4 samples (now)** | 59 fps, 13.9-14.9 ms | 64 fps, 13.9 ms | 69-70 fps, 10.4-10.6 ms |
+| **One pass, 4 samples (as the game does)** | 59 fps, 13.9-14.9 ms | 64 fps, 13.9 ms | 69-70 fps, 10.4-10.6 ms |
 | the same, no leaves with soft edges (`steady=off`) | 67 fps, 13.1 ms | 68 fps, 13.0 ms | 70 fps, 9.7 ms |
 | soft edges only within 400 m (models and nearer pictures) | 61 fps, 14.6 ms | 64 fps, 13.8-14.8 ms | 69-70 fps, 10.1 ms |
 | soft edges only beyond 400 m (the farthest pictures) | 65-66 fps, 13.5 ms | 67 fps, 13.1 ms | 69-70 fps, 9.8-10.1 ms |
