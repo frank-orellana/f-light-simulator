@@ -53,6 +53,7 @@ import { currentVersion } from '../version.ts';
 import { help } from '../../../scripts/help.ts';
 import { measureMenu, type MenuTimes } from './benchMenu.ts';
 import { showHistory, showResults, showServers } from './benchResults.ts';
+import { isSelfContained } from '@f-light/core/maps';
 import { knownSeason, launch, openGame, perf, root } from './game.ts';
 import { openPlaces } from '../placesProxy.ts';
 import { devFeaturesOf } from '../devFeatures.ts';
@@ -260,7 +261,7 @@ async function difference(page: Page, a: string, b: string) {
 }
 
 function showTimes(report: BenchReport) {
-  const map = report.map ? `, ${report.map} with the scenery around it streamed (not in the baseline)` : '';
+  const map = report.map ? `, ${report.map}${isSelfContained(report.map) ? '' : ' with the scenery around it streamed'} (not in the baseline)` : '';
   console.log(`\n${report.preset}${map}, ${report.aircraft}, CPU ${args.throttle}× slower, ${report.width}×${report.height}, ${report.gpu}`);
   console.log(`loaded in ${(report.loaded / 1000).toFixed(1)} s`);
   console.log(line(['ms', 'cpu', 'cpu p95', 'cpu max', 'sim', 'scenery', 'culling', 'work', 'draws', 'k tris', 'tex MB', 'KB/frame', 'trees', 'buildings', 'ground']));
