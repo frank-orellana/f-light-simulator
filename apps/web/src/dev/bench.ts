@@ -52,6 +52,8 @@ const BOSTON: Record<string, Scene> = {
   bostonDowntown: { eye: [-3600, 200, -150], look: [-4050, 0, -250] },
   bostonStreet: { eye: [-3700, 40, -700], look: [-3860, 5, -420] },
   bostonBackBay: { eye: [-4900, 170, -900], look: [-5150, 0, -1150] },
+  /** Low over Commonwealth Avenue, between its rows of trees: a street where a city's own list has them. */
+  bostonAvenue: { eye: [-5982, 22, -1271], look: [-5240, 8, -982] },
   bostonTerminals: { eye: [-560, 30, 640], look: [-760, 5, 480] },
   bostonFlight: { from: [-3000, -300], to: [-5600, -1200], up: 220, frames: 900 },
 };
@@ -60,6 +62,8 @@ const SAN_FRANCISCO: Record<string, Scene> = {
   sanFranciscoTerminals: { eye: [-700, 45, -900], look: [-1050, 10, -350] },
   sanFranciscoAirport: { eye: [-300, 260, -1200], look: [-1050, 0, -350] },
   sanFranciscoDowntown: { eye: [-1500, 350, 18300], look: [-2150, 60, 19600] },
+  /** Over the Mission's streets, with their listed trees. */
+  sanFranciscoMission: { eye: [-4545, 95, 15500], look: [-4200, 15, 16000] },
   goldenGate: { eye: [-9040, 95, 21950], look: [-9085, 120, 22950] },
   bayBridge: { eye: [200, 180, 19500], look: [-460, 70, 19640] },
 };
@@ -71,6 +75,8 @@ const NATIONAL_MALL: Record<string, Scene> = {
   mallCapitol: { eye: [900, 90, 0], look: [1980, 30, 20] },
   /** Low over the Reflecting Pool, towards Lincoln: the dearest view of the Mall, most trees and triangles. */
   mallPool: { eye: [-560, 25, -22], look: [-1200, -5, -22] },
+  /** Over Georgetown's streets, the most trees a street has in any city. */
+  georgetown: { eye: [-2700, 90, 1600], look: [-2600, 20, 2300] },
   /** Along the Mall from Lincoln, past the Monument: what a moving camera costs, such as shadows drawn anew. */
   mallFlight: { from: [-1300, -70], to: [1400, -70], up: 60, frames: 900 },
 };
