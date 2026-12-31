@@ -3,7 +3,7 @@
   "ignoreExportsUsedInFile": true,
   "workspaces": {
     ".": {
-      "entry": ["scripts/*.{ts,mjs}"]
+      "entry": ["scripts/*.{ts,mjs}", "apps/landing/page.js", "apps/landing/pictures.ts"]
     },
     "packages/core": {
       "includeEntryExports": true
