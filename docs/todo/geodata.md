@@ -144,8 +144,7 @@ is not built yet is greyed out with "Later" in the UI:
       USGS laser scan (`src/scanBuildings.ts`, `place/scannedRoofs.ts`). The plan's `added` holds what was built after the scan. Another airport under a scan needs only its own file
       there: `scans/national.json` is Reagan National's. Chicago could be tried the same way.
 - Boston's bridges that nobody surveyed are put at the height of the USGS laser scan's decks
-      (`pnpm --filter geodata scan-bridge-heights`, `place/bridgeHeights.ts`). Left as the model has them: the Zakim with its
-      stacked approaches, the Western Avenue and Anderson bridges (within 2 m), and the Charlestown Bridge.
+      (`pnpm --filter geodata scan-bridge-heights`, `place/bridgeHeights.ts`). Left as the model has them: the Western Avenue and Anderson bridges (within 2 m), and the Charlestown Bridge.
 - [ ] Boston: the Charlestown Bridge is the old one; the new one (North Washington Street) is in no model or scan yet.
 - [ ] Boston: garden walls (left out, with its docks: 40% of the triangles; docks come from the map since).
 - [ ] Boston: compare walls with photos (Frank offered his own) and correct the best-known buildings by hand

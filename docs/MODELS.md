@@ -463,7 +463,8 @@ A change in the editor is on the map once its tiles are made anew.
   over open air keeps its underside, seen or not.
 - **A bridge** is a row of the table in `libraryBridges.ts`: its model, city, middle and heading, and `instead`, the strips that the laser scan and the city's own model leave out (`of`: its name in
   that model). Its height 0 is the sea, not the ground; its underside is kept, and it is cut in lengths of up to 300 m, each in the tile it stands in, so build the deck of repeated pieces no longer
-  than that. Piers and pylons go down to about -3 m, or they end in the air over the water. Let its road end at the height where the scan's or the city's begins. In a scanned city remake the scan
+  than that. Piers and pylons go down to about -3 m, or they end in the air over the water. Let its road end at the height where the scan's or the city's begins. Where the city's model has a road
+  that no scan has, at another height, `meets` says how far to move it (the Zakim's). In a scanned city remake the scan
   (`node src/scanBuildings.ts <name>`), then the tiles, then `pnpm check-bridges <lat,lon> 2` (all in `apps/tools/geodata`).
 - **Cheap ornaments:** a cone (`topRadius` 0) flat on a wall takes 8 triangles, a disc 24; a `tube` of 3 `sides` makes a garland; `flutes` groove a column.
 

@@ -58,11 +58,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             Memorial are made by hand now (the report's four photos show people: for reference only, never into the repo).
             Fly it again: those three, the water's new colours, the bridge's road, the columns inside the memorial.
 - [ ] Bridges (what `check-bridges` and the pictures show; [AIRPORTS.md](../AIRPORTS.md), "Under bridges"):
-      - [ ] Eight bridges drawn as models of the library (pull request 173, on top of `models/bridges`: Golden Gate, both halves of the Bay Bridge, Tobin, Zakim, Longfellow,
-            Arlington Memorial, Key): stand each in its city tiles in place of what is there, compare pictures and triangles, then `check-bridges`.
-            Look above all at the Tobin's north end and at the Key Bridge's piers on land, which are estimates.
-      - [ ] The Bay Bridge's middle anchorage goes straight down into the water, 56 by 25 m: a wider base at the waterline, as the plan's towers have (`base`).
-      - [ ] Seven legs of the Tobin's piers end 5.6 m over the ground or the water in Boston's own model: down to the ground.
+      - [ ] One leg of a pier of the Tobin's city ramps ends 2.7 to 5.6 m over the ground (42.38194, -71.05049): down to the ground.
       - [ ] Asking what is solid costs more where bridges are dense since bars and cracks count right. City tile 4957/6059 (the Zakim), on the PC: in and round
             its bridges 10 -> 13 µs a question on average, the dearest 0.5 -> 1.0 ms. Not measured on a phone.
 - [ ] GPS support: start at the closest airport (2026-12-18, Frank).
@@ -132,11 +128,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Its photos from the USGS or AWS, as for the Grand Canyon.
 - [ ] Landmarks as models of the library, so that they are edited in the model editor (Frank, 2026-12-30). What is designed by hand becomes a model; what is computed from a city's data or scans
       (ordinary buildings, bridges and terminals) stays computed; race gates, training markers and cockpit gauges stay in code. Compare pictures and triangles before each one is replaced. In this order:
-      - [ ] Geodata takes models as bridges: a long one cut over the tiles, heights from the sea, its deck meeting the road of the scan. First the Golden Gate; Frank sees its pictures before the others start.
-      - [ ] The Bay Bridge.
-      - [ ] Boston: the Tobin, the Zakim and the Longfellow.
-      - [ ] Washington: the Arlington Memorial Bridge and the Key Bridge.
-      - [ ] Logan's control tower, hangars, windsocks and PAPI; what moves or lights up stays in code.
 - [ ] Streets have no surface (OpenStreetMap's `surface`): dirt roads, such as Monument Valley's drive, are drawn as asphalt on Medium and up.
 - [ ] Dashes one pixel high on taxiways and aprons seen at a grazing angle, along the edges of the ground's blocks (Boston Logan, south
       apron; some 0.3 % of the paving's pixels, and they move with the camera). It is the ground's skirts (core `terrainMesh.ts`): without
