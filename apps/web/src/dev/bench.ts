@@ -304,7 +304,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
   }
 
   /** The head level, at the camera's place and looking ahead, however the headset lies. */
-  function level() {
+  function holdLevel() {
     const camera = vr.get()?.camera;
     camera?.position.setAll(0);
     camera?.rotationQuaternion.set(0, 0, 0, 1);
@@ -315,7 +315,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     await vr.start();
     if (!vr.get()) throw new Error('The headset did not start VR: is it asking something? See its screen (docs/TOOLS.md, "Devices")');
     await sleep(2000); // it settles where the head is
-    level();
+    holdLevel();
   }
 
   /** The pixels drawn; in VR one eye's, where the canvas says nothing. */
@@ -336,7 +336,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
       engine = scene.getEngine() as Engine;
       countShaders();
     }
-    level();
+    holdLevel();
     if ('view' in what) {
       renderer.setFreeCamera(false);
       setView(what.view);
