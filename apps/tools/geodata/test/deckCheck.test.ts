@@ -15,10 +15,10 @@ function box([x0, x1]: [number, number], [y0, y1]: [number, number], [z0, z1]: [
 const whole = (...all: Solid[]): Solid => all.reduce((s, o) => ({ points: [...s.points, ...o.points], triangles: [...s.triangles, ...o.triangles.map(([a, b, c]) => [a + s.points.length, b + s.points.length, c + s.points.length] as [number, number, number])] }));
 
 const TILE = { z: 14, x: 4958, y: 6058 }, middle = tileBounds(TILE);
-/** What the check says of things in the middle of a tile without ground, so all of it is over water. */
-function check(...all: (Solid & { sea?: boolean })[]) {
-  const buildings = all.map(({ points, triangles, sea = true }): CityBuilding => ({
-    u: 0.5, v: 0.5, tall: 20, facade: 'plain', wall: [1, 1, 1], roof: [1, 1, 1], ...(sea ? { sea } : {}), points: points.flat(),
+/** What the check says of things in the middle of a tile without ground, so all of it is over water. apart: a building of its own, a few cm from the others' place. */
+function check(...all: (Solid & { sea?: boolean; apart?: boolean })[]) {
+  const buildings = all.map(({ points, triangles, sea = true, apart }): CityBuilding => ({
+    u: apart ? 0.50002 : 0.5, v: 0.5, tall: 20, facade: 'plain', wall: [1, 1, 1], roof: [1, 1, 1], ...(sea ? { sea } : {}), points: points.flat(),
     faces: [{ corners: triangles.flat(), start: 0, length: 0 }], large: 1, own: 1,
   }));
   const bytes = encodeCityTile({ cover: emptyCover(), buildings });
@@ -69,10 +69,18 @@ test('a pier that ends in the air is a leg without a foot; one down into the wat
 });
 
 test('a building is not looked under, a footbridge between two is', () => {
-  const house = { ...box([0, 20], [-1, 8], [0, 10], 'under'), sea: false }, arm = { ...box([20, 40], [5, 8], [3, 6]), sea: false };
+  const house = { ...box([0, 20], [-1, 8], [0, 10], 'under'), sea: false, apart: true }, arm = { ...box([20, 40], [5, 8], [3, 6]), sea: false };
   assert.deepEqual(check(house), { area: 0, faults: [] });
   assert.deepEqual(check(house, arm).faults, []);
   // The floor in the middle of the arm is missing.
   const broken = { ...whole(box([20, 28], [5, 8], [3, 6], 'east'), box([28, 32], [5, 8], [3, 6], 'under', 'west', 'east'), box([32, 40], [5, 8], [3, 6], 'west')), sea: false };
   assert.deepEqual(kinds(check(house, broken).faults), ['solid']);
+});
+
+test('a landmark in parts, its roof apart from its walls: the house under the roof is no fault, air under a porch that is solid is one', () => {
+  const walls = { ...box([0, 20], [0, 8], [0, 10], 'top', 'under'), sea: false }, roof = box([0, 20], [0, 8], [0, 10], 'under', 'west', 'east', 'south', 'north');
+  const porch = (...without: Side[]) => ({ ...whole(roof, box([20, 44], [7, 8], [0, 10], ...without)), sea: false });
+  assert.deepEqual(check(walls, porch()).faults, []);
+  const { faults: [fault, ...more] } = check(walls, porch('under'));
+  assert.deepEqual([fault.kind, Math.round(fault.area), more.length], ['solid', 240, 0]);
 });
