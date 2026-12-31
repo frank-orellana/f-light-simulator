@@ -74,6 +74,7 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
   small as a whoop's duct.
 - **`bevel`** on a box: how far its edges are rounded off, m, in high detail. Its sides stay flat, and the strips
   between them are shaded round: 44 triangles in place of 12.
+- **`flutes`** on a cylinder: the grooves of an old stone column, how deep as a share of its radius (0.1), in high and ultra detail. Every other of its `sides` corners lies in, so 20 make ten.
 - **`mirror` and `repeat`** keep pairs and rows as one part: changing one rung changes them all.
 - **Ids are stable.** The editor, undo and agents name a part by its id, `railing/post` in a group.
 - **Solid parts make what can be hit.** Each is a box in the physics, with the shape in it that is solid when
@@ -444,11 +445,24 @@ place them, and save. Other formats (OBJ, FBX, `.gltf` with files beside it) go 
 - **In the game**, objects on maps that have such parts load their `.glb`, and are not seen until then;
   our own shapes in plain colours are drawn from the model file.
 
+### A model as a building of a map
+
+Geodata takes a model of the library as a building when it makes a map's tiles (`apps/tools/geodata/src/place/libraryModel.ts`): the model says what it looks like,
+the place where it stands (`Standing`: the ground it is counted from, metres east and north of there, heading, which of the open map's buildings it clears). `washingtonLandmarks.ts` has six to copy from.
+A change in the editor is on the map once its tiles are made anew.
+
+- **Colours only:** a city's tiles have no pictures, and a `mesh` part would come out as the box round it.
+- **The ground is at height 0:** what starts within 5 cm of it goes down into a slope; what is higher, as a pool, stays where it is.
+- **Hidden faces are dropped** as the tile is made (`hidden.ts`), so build of whole blocks and let them touch or go into each other; a gap of 1 cm between two shows both their ends.
+- **Make full what nobody gets into:** a hidden block in each closed room, a wedge under stairs (group `inside` in the Capitol, the White House and the Lincoln Memorial). Else one flies about in there, and its inner faces are drawn.
+- **The game asks each part alone** whether a place is solid: the first face over it has to be a top. So blocks that stand on or in each other go in parts of their own (`layers`), and a block
+  over open air keeps its underside, seen or not.
+- **Cheap ornaments:** a cone (`topRadius` 0) flat on a wall takes 8 triangles, a disc 24; a `tube` of 3 `sides` makes a garland; `flutes` groove a column.
+
 ### Turning a building made in code into our own shapes
 
 The six landmarks of Washington (`capitol`, `whiteHouse`, `lincolnMemorial`, `jeffersonMemorial`, `washingtonMonument`,
-`wwiiMemorial`) came from geodata's code on 2026-12-30, by a script that is not kept: it knew how those were made. **The
-game still draws the code's**, until geodata takes library models (docs/todo/maps.md): a change in the editor is not yet seen on a map. What worked:
+`wwiiMemorial`) came from geodata's code on 2026-12-30, by a script that is not kept: it knew how those were made. The code is gone. What worked:
 
 - **Axes:** geodata's x east, y up, z north are a model's x, y and z as they are. Move the middle to the origin, and turn a
   building that stands askew until its own walls run along the axes, or nothing in it can be mirrored.
@@ -458,8 +472,8 @@ game still draws the code's**, until geodata takes library models (docs/todo/map
   possible to edit: the Capitol is 267 parts, not 2,000.
 - **Levels:** all near parts in groups with `detail: 'high'`, the code's `far` shape in one with `detail: 'low'`; medium takes the nearest.
 - **Check** by measuring from each corner of the old shape to the new surface (all within 0.12 m, but for the flags), then by pictures from each side.
-- **Triangles rise** by a fifth to 2.4 times (the Capitol 10,115 to 19,008): a flat sheet of 2 becomes a box of 12, with hidden faces.
-- **Left out or simpler:** the Lincoln Memorial's flutes and some ornaments; the World War II Memorial's ramps are straight pieces; flags blow due west.
+- **Triangles rise** by a fifth to 2.4 times in the model (the Capitol 10,115 to 19,008): a flat sheet of 2 becomes a box of 12. On a map, without the hidden faces, it is 10,500.
+- **Left out or simpler:** some of the Lincoln Memorial's ornaments; the World War II Memorial's ramps are straight pieces; flags blow due west.
 
 ### Turning an outside tree into our own shapes
 

@@ -158,29 +158,27 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm build-place n
   one round the whole Mall was mostly ground beside it, and 66,000 of 246,000 triangles.
 - **From another map:** Washington National names the same strip as an area of sharp ground (`detailPolygons` in `place-settings/kdca.json`), streamed:
   the same photo and buildings wherever the flight starts; only the finer terrain and the sun at ten are the Mall's own map's.
-- **Buildings:** the city's model of 2013, as at Washington National (AIRPORTS.md). A landmark that it has as a box is made by hand
-  in its stead: `lincolnMemorial.ts`, `jeffersonMemorial.ts`, `washingtonMonument.ts`, `capitol.ts`, `whiteHouse.ts`, and `wwiiMemorial.ts`, which that model leaves out;
-  out of rings (`rings.ts`), walls (`walls.ts`) and blocks and stairs (`handmade.ts`), measured from the laser scan of 2014. Such a part may name its own
+- **Buildings:** the city's model of 2013, as at Washington National (AIRPORTS.md). A landmark that it has as a box, and the World War II Memorial, which it leaves out, are models of the library in its stead,
+  measured from the laser scan of 2014: change them in the model editor. `washingtonLandmarks.ts` says where each stands (docs/MODELS.md, "A model as a building of a map"). Such a part may name its own
   shape for far away (`far`; what it is made of needs a top, or it is not solid), show whole on every graphics level (`whole`), and clear the open map's buildings beside it (`clears`).
-  The model library has a copy of all six, to edit, which no map uses yet (docs/MODELS.md, "Turning a building made in code into our own shapes").
 - **The Lincoln Memorial** has its stairs in two flights with a landing 5 m deep between them, step by step, the urns, the plaza's low steps and hedges, fluted columns,
-  wreaths, garlands and a crest: 9,100 triangles near by, 150 far away. Inside are three chambers under a ceiling at 18.3 m,
+  wreaths, garlands and a crest: 10,400 triangles near by, 240 far away. Inside are three chambers under a ceiling at 18.3 m,
   parted by two rows of four fluted Ionic columns, 15.24 m high (the National Park Service's published count and sizes). No sun reaches
   them, and upright faces in the shade all look alike, so the flutes' and scrolls' dark sides are parts of the darker stone. Its plan and heights are the scan's, to 0.3 m; a photo of Frank's was for reference only, not in the repo.
-- **The Jefferson Memorial** (6,000 and 160): the round steps, 54 columns, the portico, the dome, the room open on four sides with the statue in it, the front steps and the
-  wall round the lawn, from the same scan. **The Washington Monument** (1,300 and 88): its two stones (the step in colour 45.7 m up is real), eight windows, fifty flags, of the published sizes,
+- **The Jefferson Memorial** (6,200 and 180): the round steps, 54 columns, the portico, the dome, the room open on four sides with the statue in it, the front steps and the
+  wall round the lawn, from the same scan. **The Washington Monument** (1,000 and 90): its two stones (the step in colour 45.7 m up is real), eight windows, fifty flags, of the published sizes,
   and the lodge on 15th Street, the small house on the lawn east of it.
-- **The Capitol** (10,000 and 380): the dome with its ring of columns, drum and lantern, the two small domes, the wings with their porticoes, the stairs on the east, and the west
-  terrace with the great stairs down to the Mall. **The White House** (7,500 and 160): both porticoes, the bow with its curved stairs, the colonnades and the two wings. The East Wing
+- **The Capitol** (10,500 and 380): the dome with its ring of columns, drum and lantern, the two small domes, the wings with their porticoes, the stairs on the east, and the west
+  terrace with the great stairs down to the Mall. **The White House** (7,500 and 130): both porticoes, the bow with its curved stairs, the colonnades and the two wings. The East Wing
   stands though it was taken down in October 2025: the photo of the ground is older. The South Lawn is open where the photo shows
   grass, fence to house (`featureAreas.treeless`); trees still hide the Oval Office from the garden.
-- **The World War II Memorial** (9,900 and 220): 56 pillars with wreaths, the ramps, two pavilions with eagles, the Freedom Wall between its waterfalls, the entrance from 17th Street.
+- **The World War II Memorial** (12,800 and 180): 56 pillars with wreaths, the ramps, two pavilions with eagles, the Freedom Wall between its waterfalls, the entrance from 17th Street.
   The height of its flagpoles, 24 m, is a guess. The settings keep trees off it (`featureAreas.treeless`).
 - **Water:** OpenStreetMap's outlines (`waterSource` in the settings), which lie within a metre of the photo's pools; the game draws the shore
   where they are. The hydrography of the USGS, in cells of 5 m, left a soft edge and a strip of the photo's green water. Ponds and fountains narrower than 8 m stay the photo's.
 - **Parts made by hand:** a part's corners must not lie just below its own ground point: the game takes those down to its foundation (1.2 m), so it is counted from its lowest
   ground. One part on another ends a hair below it, or it is hollow to fly into. A part made whole may be lower than 2 m, and as large as another.
-- **Level ground under one:** the elevation grid smears a terrace out over what is beside it. A landmark names its level ground (`LINCOLN_GROUND`, `JEFFERSON_GROUND`, `CAPITOL_GROUND`, `WWII_GROUND`; `Levelled` in `terrain.ts`),
+- **Level ground under one:** the elevation grid smears a terrace out over what is beside it. The landmarks name their level ground (`LANDMARK_GROUND` in `washingtonLandmarks.ts`; `Levelled` in `terrain.ts`),
   and every place's terrain file is built with it.
 - **Starts:** no runway, so full-size airplanes start flying over the Potomac; the Tourer on floats on the river; the others on lawns
   and at the foot of the Lincoln Memorial (core `starts.ts`).

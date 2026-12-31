@@ -37,10 +37,7 @@ import {
 import {
   defaultDetailZone, imageryForSource, regionalDefaultsFor, resolveImageryRings, type RingOverrides,
 } from './place/recipes.ts';
-import { CAPITOL_GROUND } from './place/capitol.ts';
-import { JEFFERSON_GROUND } from './place/jeffersonMemorial.ts';
-import { LINCOLN_GROUND } from './place/lincolnMemorial.ts';
-import { WWII_GROUND } from './place/wwiiMemorial.ts';
+import { LANDMARK_GROUND } from './place/washingtonLandmarks.ts';
 import { checkFlyingArea, closeGround, flattenFor, resolveSpots, roundAll, runwayAxes } from './place/plan.ts';
 import {
   DEFAULT_WORLD_KM, findSettings, saveSettings, settingsFromManifest, slugFor, type AreaBox, type PlaceSettings,
@@ -472,7 +469,7 @@ if (doStep('terrain')) {
   markStep('Terrain');
   const file = join(outDir, FEATURE_FILES.water), water: WaterGrid | undefined = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined;
   // OpenStreetMap's (it has outlines) stays out of the ground (docs/DECISIONS.md).
-  await buildTerrain(origin, flatten, axes, water?.outlines ? undefined : water, outDir, 'terrain.bin', [LINCOLN_GROUND, ...JEFFERSON_GROUND, ...CAPITOL_GROUND, ...WWII_GROUND]);
+  await buildTerrain(origin, flatten, axes, water?.outlines ? undefined : water, outDir, 'terrain.bin', LANDMARK_GROUND);
 }
 if (doStep('mountains')) {
   markStep('Mountains');

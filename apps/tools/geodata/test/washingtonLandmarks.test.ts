@@ -3,14 +3,10 @@ import { test } from 'node:test';
 import { CitySolids } from '@f-light/core/citySolids';
 import { emptyCover } from '@f-light/core/cityModels';
 import { MeshoptSimplifier } from 'meshoptimizer';
-import { capitol } from '../src/place/capitol.ts';
 import type { CityPart } from '../src/place/cityTiles.ts';
-import { jeffersonMemorial } from '../src/place/jeffersonMemorial.ts';
-import { lincolnMemorial } from '../src/place/lincolnMemorial.ts';
+import { landmark } from '../src/place/washingtonLandmarks.ts';
 import { box, stack } from '../src/place/rings.ts';
 import { facesOf, type Solid } from '../src/place/solid.ts';
-import { whiteHouse } from '../src/place/whiteHouse.ts';
-import { wwiiMemorial } from '../src/place/wwiiMemorial.ts';
 
 /** More than nothing where the faces look out. */
 const volume = ({ points, triangles }: Solid) => triangles.reduce((sum, [a, b, c]) => {
@@ -36,23 +32,19 @@ test('a block of rings is closed and turned out', () => {
 
 test('the Lincoln Memorial: a drone fits between its columns, which show on every graphics level, and it is simple far away', async () => {
   await MeshoptSimplifier.ready;
-  const parts = lincolnMemorial(), all = parts.flatMap((p) => p.solid.points);
+  const parts = landmark('lincolnMemorial'), all = parts.flatMap((p) => p.solid.points);
   assert.equal(Math.max(...all.map((p) => p[1])).toFixed(1), '34.1');
   // Its east front, at the tops of the shafts: twelve of them, with a gap of more than 2 m between each two.
-  const { solid } = parts[1], z = solid.points.map((p) => p[2]), middle = (Math.min(...z) + Math.max(...z)) / 2;
-  const front = solid.points.filter(([x, y]) => x > -78.6 && x < -74.6 && y > 22.8 && y < 23.055).map((p) => p[2] - middle).sort((a, b) => a - b);
+  const front = all.filter(([x, y]) => x > -78.6 && x < -74.6 && y > 22.8 && y < 23.065).map((p) => p[2]).sort((a, b) => a - b);
   assert.equal(front.filter((v, i) => i > 0 && v - front[i - 1] > 2).length, 11);
-  for (const p of parts) {
-    const { faces, large, own } = facesOf(p.solid, p), count = (from: number, to: number) => faces.slice(from, to).reduce((n, f) => n + f.corners.length / 3, 0);
-    assert.equal(large, own);
-    assert.ok(count(own, faces.length) < 60);
-  }
+  for (const p of parts) { const { large, own } = facesOf(p.solid, p); assert.equal(large, own); }
+  const [near, far] = triangles(parts);
+  assert.ok(near < 11_000 && far < 300, `${near} near by, ${far} far away`);
 });
 
 test('the Lincoln Memorial is solid where it looks it: its columns, its walls and the statue, but not between them', async () => {
-  const at = await solids(lincolnMemorial());
-  const z = lincolnMemorial()[1].solid.points.map((p) => p[2]), middle = (Math.min(...z) + Math.max(...z)) / 2;
-  const solid = (east: number, up: number, north: number) => at(east - 93.6, up + 2.9, middle + north);
+  const at = await solids(landmark('lincolnMemorial'));
+  const solid = (east: number, up: number, north: number) => at(east - 93.6, up + 2.9, north);
   for (const up of [8.4, 13, 19]) for (let i = 0; i < 12; i++) {
     const north = 5 * i - 27.5;
     assert.ok(solid(16.9, up, north), `column ${i} at ${up} m`);
@@ -79,14 +71,14 @@ test('the Lincoln Memorial is solid where it looks it: its columns, its walls an
 });
 
 test('the Jefferson Memorial: in by the portico, round the statue and out by the side, its columns and walls solid', async () => {
-  const at = await solids(jeffersonMemorial()), solid = (east: number, up: number, north: number) => at(east, up - 1.2, north - 57);
+  const at = await solids(landmark('jeffersonMemorial')), solid = (east: number, up: number, north: number) => at(east, up - 1.2, north - 57);
   for (let north = 60; north > 3; north -= 0.25) assert.ok(!solid(0, 12, north), `the way in, ${north} m north`);
   for (let east = 3; east < 40; east += 0.25) assert.ok(!solid(east, 12, 2.6), `the way out, ${east} m east`);
   for (let i = 0; i < 8; i++) assert.ok(solid(3.68 * (i - 3.5), 12, 29.2), `the portico's column ${i}`);
   assert.ok(solid(10.5, 12, 10.5) && solid(0, 10, 0) && solid(0, 30, 0), 'the wall, the statue and the dome');
   assert.ok(solid(20, 4, -15), 'the round steps');
   for (let a = 0.5; a < 1.1; a += 0.02) assert.ok(solid(14.7 * Math.cos(a), 12, 14.7 * Math.sin(a)), `the room's wall at ${a}`);
-  assert.ok(volume(jeffersonMemorial()[1].solid) > 0, 'turned out');
+  assert.ok(volume(landmark('jeffersonMemorial')[1].solid) > 0, 'turned out');
   for (let i = 0; i < 26; i++) { const a = Math.PI / 180 * (136 + 268 * i / 25); assert.ok(solid(21 * Math.cos(a), 12, 21 * Math.sin(a)), `the ring's column ${i}`); }
 });
 
@@ -95,11 +87,11 @@ const triangles = (parts: readonly CityPart[]) => parts.map((p) => facesOf(p.sol
   faces.reduce(([n, f], face, i): [number, number] => i < own ? [n + face.corners.length / 3, f] : [n, f + face.corners.length / 3], [near, far]), [0, 0] as [number, number]);
 
 test('the Capitol: as high as published, light enough, and solid where it looks it', async () => {
-  const at = await solids(capitol()), solid = (east: number, up: number, north: number) => at(east + 92, up - 13.2, north);
-  const [near, far] = triangles(capitol());
-  assert.ok(near < 10_000 && far < 400, `${near} near by, ${far} far away`);
+  const at = await solids(landmark('capitol')), solid = (east: number, up: number, north: number) => at(east + 92, up - 13.2, north);
+  const [near, far] = triangles(landmark('capitol'));
+  assert.ok(near < 11_000 && far < 400, `${near} near by, ${far} far away`);
   // Freedom's top is 288 ft over the paving in front, which is 26.9 m from the sea.
-  assert.ok(Math.abs(Math.max(...capitol().flatMap((p) => p.solid.points.map((q) => q[1]))) + 13.2 - 26.9 - 87.8) < 0.2);
+  assert.ok(Math.abs(Math.max(...landmark('capitol').flatMap((p) => p.solid.points.map((q) => q[1]))) + 13.2 - 26.9 - 87.8) < 0.2);
   assert.ok(solid(0.6, 80, 0) && solid(0.6, 112, 0) && solid(0.6, 60, 0) && solid(0.6, 49, 39) && solid(0, 48, 88), 'the dome, Freedom, the drum, a small dome, a wing\'s roof');
   assert.ok(!solid(0.6, 70, 25) && !solid(30, 60, 0), 'the air beside the dome');
   // Between the gable's columns, but not through one, and not through the wall behind them.
@@ -124,8 +116,8 @@ test('the Capitol: as high as published, light enough, and solid where it looks 
 
 test('the White House: light enough, solid where it looks it, and open under its porticoes', async () => {
   // From the middle of the house, m; up from the sea.
-  const at = await solids(whiteHouse()), solid = (east: number, up: number, north: number) => at(east, up - 16.4, north + 20);
-  const [near, far] = triangles(whiteHouse());
+  const at = await solids(landmark('whiteHouse')), solid = (east: number, up: number, north: number) => at(east, up - 16.4, north + 20);
+  const [near, far] = triangles(landmark('whiteHouse'));
   assert.ok(near < 10_000 && far < 200, `${near} near by, ${far} far away`);
   assert.ok(solid(0, 25, 5) && solid(20, 32, 0) && solid(0, 35, 5) && solid(0, 37, 5) && !solid(24, 35, 5), 'the house, its roof, the third floor and what is on it');
   for (const e of [-6.7, -2.4, 2.4, 6.7]) assert.ok(solid(e, 26, 29.45), `the north portico's column ${e}`);
@@ -158,10 +150,10 @@ test('the White House: light enough, solid where it looks it, and open under its
 
 test('the World War II Memorial: light enough, 56 pillars, and one flies in between them and through its arches', async () => {
   // Along the memorial, which is turned a little; up from the sea.
-  const at = await solids(wwiiMemorial()), turn = 0.94 * Math.PI / 180;
+  const at = await solids(landmark('wwiiMemorial')), turn = 0.94 * Math.PI / 180;
   const solid = (east: number, up: number, north: number) => at(east * Math.cos(turn) - north * Math.sin(turn), up - 0.7, east * Math.sin(turn) + north * Math.cos(turn));
-  const [near, far] = triangles(wwiiMemorial());
-  assert.ok(near < 10_000 && far < 300, `${near} near by, ${far} far away`);
+  const [near, far] = triangles(landmark('wwiiMemorial'));
+  assert.ok(near < 13_000 && far < 300, `${near} near by, ${far} far away`);
   for (const s of [-1, 1]) {
     // Along the half circle at the height of their tops, and through the opening in each of them.
     const round = (a: number): [number, number] => [33 * Math.sin(a), s * (24.2 + 33 * Math.cos(a))];
