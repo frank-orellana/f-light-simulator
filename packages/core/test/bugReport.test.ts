@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BUG_LIMITS, bugFileType, bugId, isBugId, pictureByDefault, validateBugReport } from '../src/bugReport.ts';
+import { BUG_LIMITS, BUG_PICTURES, bugFileType, bugId, isBugId, pictureByDefault, validateBugReport } from '../src/bugReport.ts';
 import { LogRing } from '../src/logRing.ts';
 
 const report = {
@@ -31,6 +31,7 @@ test('a report keeps the known fields, and says which one is wrong', () => {
   ] as const) assert.deepEqual(validateBugReport({ ...report, ...change }), { ok: false, error });
   assert.equal(bugFileType('log', 'text/plain;charset=utf-8'), 'text/plain');
   assert.equal(bugFileType('screenshot', 'image/svg+xml'), undefined);
+  assert.deepEqual(BUG_PICTURES.map((name) => bugFileType(name, 'image/webp')), Array(5).fill('image/webp'));
   assert.deepEqual([bugFileType('added4', 'application/json'), bugFileType('added1', 'text/html')], ['application/json', undefined]);
 });
 
