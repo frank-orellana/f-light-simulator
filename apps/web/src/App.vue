@@ -96,6 +96,7 @@ import TrainingSummary from './ui/TrainingSummary.vue';
 import RaceHud from './ui/RaceHud.vue';
 import BuildTag from './ui/BuildTag.vue';
 import RaceSummary from './ui/RaceSummary.vue';
+import UsageBar from './ui/UsageBar.vue';
 import VrChoice from './ui/VrChoice.vue';
 import MissionHud from './ui/MissionHud.vue';
 import MissionSummary from './ui/MissionSummary.vue';
@@ -116,6 +117,7 @@ import { useProfileSettings } from './app/useProfileSettings';
 import { RACER, useRace } from './app/useRace';
 import { useRecordings } from './app/useRecordings';
 import { useTraining } from './app/useTraining';
+import { useUsageReports } from './app/useUsageReports';
 import { useViewControls } from './app/useViewControls';
 import { useVrSession } from './app/useVrSession';
 import { covered as menuCovered } from './ui/turntable';
@@ -312,11 +314,11 @@ const benchOn = (import.meta.env.DEV || import.meta.env.MODE === 'bench') && new
 const store = benchOn ? benchStore : syncingProfileStore;
 const save = () => { store.save(profile.value).catch(reportAsyncError); };
 const accountUser = ref<AccountUser | null>(null);
+const { startUsageReports, usageAsked, usageOn } = useUsageReports(profile);
 
 function applySyncedProfile(merged: Profile) {
   profile.value = merged;
   setLanguage(merged.language);
-  setTelemetryEnabled(previewSlug.value ? false : merged.telemetry);
   session.restartInPlace = merged.restartInPlace;
   if (!merged.showWelcome) welcomeUp.value = false;
 }
@@ -1009,12 +1011,18 @@ function toggleOutside() {
 }
 /** The note about a controller, over the view or the menu. */
 const padNote = ref<HTMLElement>();
+const usageBarRef = ref<InstanceType<typeof UsageBar>>();
+const menuNote = computed(() => usageBarRef.value?.root ?? padNote.value);
 const {
   startMenuRef, menuNavActive, backToFlight, padMenu, cardPad, flownKind, startPauses, padStart,
 } = usePadMenuNav({
-  pad, padName, padConfig, mapping, startMenuUp, starting, padNote,
+  pad, padName, padConfig, mapping, startMenuUp, starting, padNote: menuNote,
   controlsOpen, flying, inVr, canReturn, flown, flownDrone, cancelStart,
 });
+/** The question about usage reports: over the menu and in flight, but not over what the player must read or answer first. */
+const usageBarShown = computed(() => usageAsked.value && (startMenuUp.value || flying.value) && buttonsShown.value && !welcomeUp.value
+  && !settingsOpen.value && !setupFor.value && !calibrating.value && !editingLayout.value && !inVr.value && !vrAsk.value && !gogglesOn.value && !replay.value
+  && !(flying.value && (raceDone.value || trainingComplete.value || missionDone.value)));
 /** The "?" button (the controls card) is over the view. */
 const helpShown = computed(() => flying.value && !previewSlug.value && !inVr.value && !settingsOpen.value && !editingLayout.value
   && !!(cardPad.value || onComputer.value) && buttonsShown.value);
@@ -1445,7 +1453,8 @@ const stopProfileSync = syncingProfileStore.onSynced(applySyncedProfile);
 onMounted(async () => {
   profile.value = await store.load();
   setLanguage(profile.value.language);
-  setTelemetryEnabled(previewSlug.value ? false : profile.value.telemetry);
+  if (previewSlug.value) setTelemetryEnabled(false);
+  else startUsageReports();
   if (!benchOn && !previewSlug.value) {
     const restored = restoreAccount().catch(reportAsyncError);
     addEventListener('online', onOnline);
@@ -1684,7 +1693,7 @@ onErrorCaptured((_err, instance) => {
     @change="changeSetup(setupAircraft.id, $event)" @close="setupFor = null"
   />
   <SettingsScreen
-    v-if="settingsOpen" v-model:tab="settingsTab" :profile="profile" :device-id="pad?.id ?? ''" :device-name="padName"
+    v-if="settingsOpen" v-model:tab="settingsTab" :profile="profile" :usage-on="usageOn" :device-id="pad?.id ?? ''" :device-name="padName"
     :device-key="pad?.calibration ?? ''" :show-keyboard="onComputer" :account-user="accountUser" :in-use="canReturn ? profile.flight : undefined"
     :devices="pads" :device-index="pad?.index" @select-controller="selectPad"
     @account-change="setSignedInAccount" @sync-account="syncingProfileStore.syncNow(profile)"
@@ -1698,7 +1707,13 @@ onErrorCaptured((_err, instance) => {
   <button v-else-if="vrReady && flying && !inVr" class="vr-enter" @click="startVr">{{ t.enterVr }}</button>
 
   <!-- Not over the settings, where it would cover the controller's own buttons. -->
-  <aside v-if="suggestCalibration && !settingsOpen" ref="padNote" class="calibrate-prompt" :class="{ 'over-menu': startMenuUp }" role="alert">
+  <!-- One at a time. A controller that must be set up comes first; the question before a mere check of its controls, as a
+       controller can answer only the question. -->
+  <UsageBar
+    v-if="usageBarShown && !(suggestCalibration && !padKnown)" ref="usageBarRef" :class="{ 'over-menu': startMenuUp, 'by-sticks': showSticks }"
+    @choose="changeTelemetry"
+  />
+  <aside v-else-if="suggestCalibration && !settingsOpen" ref="padNote" class="calibrate-prompt" :class="{ 'over-menu': startMenuUp }" role="alert">
     <span>{{ knownPrompt }}</span>
     <button @click="calibrating = true">{{ padKnown ? t.knownController.check : t.calibrate }}</button>
     <button v-if="padKnown?.flies" @click="keepKnown">{{ t.knownController.keep }}</button>

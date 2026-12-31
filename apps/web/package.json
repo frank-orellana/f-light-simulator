@@ -11,7 +11,7 @@
     "bench": "node e2e/bench.ts",
     "smoke": "vite build && pnpm run smoke:built",
     "smoke:built": "node e2e/smoke.ts",
-    "test": "node --test --test-concurrency=4 test/*.test.ts e2e/profileSync.test.ts e2e/telemetryOff.test.ts e2e/countWebgl.test.ts"
+    "test": "node --test --test-concurrency=4 test/*.test.ts e2e/profileSync.test.ts e2e/telemetryOff.test.ts e2e/usageReports.test.ts e2e/countWebgl.test.ts"
   },
   "dependencies": {
     "@babylonjs/core": "^9.40.0",
