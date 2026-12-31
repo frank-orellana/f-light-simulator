@@ -1222,12 +1222,12 @@ type Rgb = readonly [number, number, number];
 interface Leaves { summer: Rgb; autumn: readonly Rgb[] }
 // New England's: oaks turn russet and brown, maples orange and scarlet, birches yellow,
 // red maples (in swamps) scarlet; pines and cedars stay green.
-const OAK: Leaves = { summer: [0.24, 0.36, 0.13], autumn: [[0.46, 0.27, 0.1], [0.52, 0.2, 0.08], [0.38, 0.3, 0.13]] };
-const MAPLE: Leaves = { summer: [0.27, 0.41, 0.15], autumn: [[0.9, 0.42, 0.08], [0.78, 0.14, 0.07], [0.9, 0.62, 0.12]] };
-const BIRCH: Leaves = { summer: [0.34, 0.47, 0.17], autumn: [[0.88, 0.72, 0.16], [0.8, 0.62, 0.12]] };
-const RED_MAPLE: Leaves = { summer: [0.22, 0.33, 0.13], autumn: [[0.76, 0.1, 0.07], [0.86, 0.26, 0.06], [0.62, 0.09, 0.1]] };
-const PINE: Leaves = { summer: [0.12, 0.25, 0.12], autumn: [[0.12, 0.24, 0.11]] };
-const CEDAR: Leaves = { summer: [0.1, 0.21, 0.13], autumn: [[0.11, 0.2, 0.12]] };
+const OAK: Leaves = { summer: [0.22, 0.35, 0.12], autumn: [[0.48, 0.25, 0.08], [0.56, 0.19, 0.06], [0.40, 0.28, 0.10]] };
+const MAPLE: Leaves = { summer: [0.27, 0.42, 0.13], autumn: [[0.92, 0.40, 0.06], [0.80, 0.13, 0.06], [0.92, 0.62, 0.10]] };
+const BIRCH: Leaves = { summer: [0.36, 0.50, 0.16], autumn: [[0.90, 0.74, 0.13], [0.82, 0.64, 0.10]] };
+const RED_MAPLE: Leaves = { summer: [0.24, 0.33, 0.12], autumn: [[0.78, 0.09, 0.06], [0.88, 0.24, 0.05], [0.64, 0.08, 0.09]] };
+const PINE: Leaves = { summer: [0.11, 0.25, 0.13], autumn: [[0.11, 0.24, 0.12]] };
+const CEDAR: Leaves = { summer: [0.09, 0.21, 0.14], autumn: [[0.10, 0.20, 0.13]] };
 const LEAVES: Record<TreeSpecies, Leaves> = { oak: OAK, maple: MAPLE, birch: BIRCH, redMaple: RED_MAPLE, pine: PINE, cedar: CEDAR };
 
 const treeFiles = keptMaps.store<Promise<FileTree[]>>();
@@ -1257,13 +1257,15 @@ export async function plantTrees(
   function treeAt(i: number, into: PlantedTree = { kind: 0, matrix: new Matrix(), looks: [[], []], nearOnly: false }) {
     const t = trees[i], look = treeLook(i, t), r = (k: number) => treeRandom(look, k), ground = heightAt(map, t.x, t.z);
     const { species, kind: k, yaw, pitch, roll, size: [wide, tall, deep] } = treeShape(i, t, models.forest), leaves = LEAVES[species];
-    // Leaves a little lighter or darker; in autumn some trees turn late, half green still.
+    // Leaves a little lighter or darker, with a subtle per-tree warmth shift; in autumn some trees turn late, half green still.
     const shade = 0.82 + r(5) * 0.36, late = r(6) < 0.25 ? 0.5 : 1;
+    const warm = (r(10) - 0.5) * 0.18;
     const turned = leaves.autumn[Math.floor(r(7) * leaves.autumn.length)];
     const [summer, autumn] = into.looks;
     for (let c = 0; c < 3; c++) {
-      summer[c] = leaves.summer[c] * shade;
-      autumn[c] = (leaves.summer[c] + (turned[c] - leaves.summer[c]) * late) * shade;
+      const m = (c === 0 ? 1 + warm : c === 1 ? 1 + warm * 0.2 : 1 - warm * 0.7) * shade;
+      summer[c] = leaves.summer[c] * m;
+      autumn[c] = (leaves.summer[c] + (turned[c] - leaves.summer[c]) * late) * m;
     }
     summer[3] = autumn[3] = k; // the kind of tree
     Quaternion.RotationYawPitchRollToRef(yaw, pitch, roll, turn);
