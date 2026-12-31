@@ -14,7 +14,7 @@ export const benchStore: ProfileStore = {
   async load() {
     const profile = defaultProfile(), season = params.get('season') as Season, steadyTrees = params.get('steady') as SteadyTrees, antialias = params.get('antialias') as Antialias;
     return {
-      ...profile, updatedAt: 1, telemetry: false, showWelcome: false, soundVolume: 0,
+      ...profile, updatedAt: 1, telemetry: false, showWelcome: false, vrGuideSeen: true, soundVolume: 0,
       graphics: { ...withPreset(profile.graphics, benchPreset, false, prefersTouch()), ...(SEASONS.includes(season) && { season }), ...(STEADY_TREES.includes(steadyTrees) && { steadyTrees }), ...(ANTIALIASES.includes(antialias) && { antialias }) },
       flight: { ...profile.flight, aircraft: benchAircraft, map: params.get('map') ?? 'marshfield' },
     };

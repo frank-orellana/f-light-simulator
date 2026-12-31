@@ -820,6 +820,11 @@ export function startRenderer(
 
     shadowCasters ??= plane.getChildMeshes().filter(castsShadow);
     if (freeCamActive && freeCam) {
+      if (vr) { // the headset's seat where that camera is, turned as it is
+        freeCam.getViewMatrix(true);
+        freeCam.getWorldMatrix().decompose(undefined, vrSeat.rotationQuaternion!, vrSeat.position);
+        vrSeat.computeWorldMatrix(true);
+      }
       const eye = freeCam.globalPosition;
       world.update(dt, eye.x, eye.z, eye.y);
       farMountains.update(eye);
@@ -830,8 +835,8 @@ export function startRenderer(
       worldAeroways.update(dt, eye.x, eye.z);
       airfieldAids?.update(eye, dt, sockWind());
       previewMarkers?.update(eye);
-      rings?.update(eye, freeCam);
-      field?.update(eye, freeCam.target, freeCam);
+      rings?.update(eye, vr ?? freeCam);
+      field?.update(eye, freeCam.target, vr ?? freeCam);
     } else {
       const shown = getView();
       // In VR the App lets the chase through only for a lesson that holds it (the comfort chase).
@@ -1047,9 +1052,9 @@ export function startRenderer(
       dragMode = null;
       if (on) {
         const cam = ensureFreeCam(resetTarget);
-        scene.activeCamera = cam;
+        scene.activeCamera = vr ?? cam;
       } else {
-        scene.activeCamera = main.camera;
+        scene.activeCamera = vr ?? main.camera;
       }
     },
     resetFreeCamera(target, radius = 520) {

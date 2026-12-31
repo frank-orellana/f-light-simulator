@@ -17,6 +17,7 @@ import { countBuffers, type Renderer, type View } from '../render/scene';
 import { buildsWaiting } from '../render/buildQueue';
 import { slicesUnderWay } from '../render/slices';
 import { tilesOnTheWay } from '../render/worldFiles';
+import type { enterVr as enterHeadset } from '../render/xr';
 import { benchAircraft, benchPreset } from './benchProfile';
 
 /** Looking at a spot on the map from away metres off and up above it; sun: where the sun is. */
@@ -95,7 +96,7 @@ const ZURICH: Record<string, Scene> = {
 };
 const params = new URLSearchParams(location.search);
 const SCENES = { kbos: BOSTON, ksfo: SAN_FRANCISCO, 'national-mall': NATIONAL_MALL, 'grand-canyon': GRAND_CANYON, 'monument-valley': MONUMENT_VALLEY, lszh: ZURICH }[params.get('map') ?? ''] ?? MARSHFIELD;
-const FRAMES = 240;
+const FRAMES = 240, VR_FRAMES = 720; // in VR 10 s, as the headset says how it went once a second
 const MAX_SECONDS = 15; // a scene on a slow device ends here
 /** A frame this long is the device asleep or away, not the game: the scene is done again. */
 const ASLEEP_MS = 5000;
@@ -109,6 +110,23 @@ const LAYERS: Record<string, RegExp> = {
   airliners: /^parkedAirliners/,
 };
 
+/** The game's VR (app/useVrSession.ts). */
+interface BenchVr {
+  start(): Promise<void>;
+  drop(): Promise<void>;
+  get(): Awaited<ReturnType<typeof enterHeadset>> | null;
+}
+
+/** What the headset's own log says of a scene (e2e/vr.ts): the median of its seconds. */
+export interface Headset {
+  /** Frames shown a second, of so many, and those a second that came too late, so the one before was shown again. */
+  fps: number; target: number; stale: number;
+  /** The GPU's time for a frame, ms, at the clock it chose, MHz: compare both. */
+  app: number; gpuMHz: number;
+  /** How busy both are, %, and the headset's temperature, °C. */
+  gpu: number; cpu: number; hot: number;
+}
+
 /** What to measure besides the frame rate. */
 export interface RunOptions {
   /** What a frame costs without waiting for the screen (work). */
@@ -117,7 +135,7 @@ export interface RunOptions {
   layers?: boolean;
   /** Keeps every frame's times, and what was made during the long ones. */
   details?: boolean;
-  /** Desktop comparisons must reach the same point on the flight path. */
+  /** Desktop comparisons must reach the same point on the flight path. VR always does. */
   completePath?: boolean;
 }
 
@@ -155,7 +173,9 @@ export interface BenchResult {
   buffers: number;
   /** New objects for the garbage collector, KB a frame (Chromium only). */
   garbage?: number;
-  /** Pixels drawn: a browser's bars come and go. */
+  /** In VR: when it was measured, from and to, ms by the device's clock; and what the headset says of it. */
+  measured?: [number, number]; headset?: Headset;
+  /** Pixels drawn: a browser's bars come and go. In VR, one eye's. */
   width: number; height: number;
   /** Seconds since the page was opened, and whether loading had ended before it was measured. */
   at: number; settled: boolean;
@@ -235,7 +255,7 @@ function loadingDetails() {
   };
 }
 
-export function createBench(getRenderer: () => Renderer, setView: (view: View) => void) {
+export function createBench(getRenderer: () => Renderer, setView: (view: View) => void, vr: BenchVr) {
   let { scene } = getRenderer(), engine = scene.getEngine() as Engine;
   const started = Math.round(performance.now());
   let loaded = 0, loading: ReturnType<typeof loadingDetails> | undefined, shaders = 0;
@@ -283,6 +303,31 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     camera.setPosition(eye);
   }
 
+  /** The head level, at the camera's place and looking ahead, however the headset lies. */
+  function level() {
+    const camera = vr.get()?.camera;
+    camera?.position.setAll(0);
+    camera?.rotationQuaternion.set(0, 0, 0, 1);
+  }
+
+  /** Into immersive VR, as with the game's button: the browser asks that the call counts as a press (e2e/vr.ts). */
+  async function enterVr() {
+    await vr.start();
+    if (!vr.get()) throw new Error('The headset did not start VR: is it asking something? See its screen (docs/TOOLS.md, "Devices")');
+    await sleep(2000); // it settles where the head is
+    level();
+  }
+
+  /** The pixels drawn; in VR one eye's, where the canvas says nothing. */
+  function pixels() {
+    const state = vr.get()?.session.renderState as { layers?: { textureWidth: number; textureHeight: number }[]; baseLayer?: XRWebGLLayer } | undefined;
+    const layer = state?.layers?.[0], both = state?.baseLayer;
+    if (layer) return { width: layer.textureWidth, height: layer.textureHeight };
+    if (both) return { width: both.framebufferWidth / 2, height: both.framebufferHeight };
+    const { width, height } = getRenderer().info();
+    return { width, height };
+  }
+
   /** Puts the camera where the scene starts; returns what moves it, if it moves. */
   async function place(what: Scene) {
     const renderer = getRenderer();
@@ -291,13 +336,14 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
       engine = scene.getEngine() as Engine;
       countShaders();
     }
+    level();
     if ('view' in what) {
       renderer.setFreeCamera(false);
       setView(what.view);
       return undefined;
     }
     // No radio screen: as it goes, it puts the game's camera back, so it goes first.
-    setView('chase');
+    setView(vr.get() ? 'ground' : 'chase'); // VR has no chase view, nor the radio's screen
     await frames(3);
     if ('behind' in what) {
       renderer.setFreeCamera(false); // the chase view's camera is behind the aircraft
@@ -424,7 +470,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     const long: LongFrame[] = [];
     const made = () => ({ shaders, meshes: scene.meshes.length, textures: engine.getLoadedTexturesCache().length });
     let before = made();
-    const from = performance.now();
+    const from = performance.now(), clock = Date.now();
     let last = from;
     await new Promise<void>((done) => {
       const seen = engine.onEndFrameObservable.add(() => {
@@ -453,8 +499,8 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
         before = now2;
         used = uses;
         path?.move(++frame);
-        const timedOut = !(path && options.completePath) && now - from >= MAX_SECONDS * 1000;
-        if (cpu.length < (path?.frames ?? FRAMES) && !timedOut) return;
+        const timedOut = !(path && (options.completePath || vr.get())) && now - from >= MAX_SECONDS * 1000;
+        if (cpu.length < (path?.frames ?? (vr.get() ? VR_FRAMES : FRAMES)) && !timedOut) return;
         engine.onEndFrameObservable.remove(seen);
         done();
       });
@@ -465,7 +511,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     scene.onAfterRenderTargetsRenderObservable.remove(end);
     for (const { map, seen } of maps) map.onAfterRenderObservable.remove(seen);
     const seconds = (last - from) / 1000, count = cpu.length;
-    const calls = spread(draws), { width, height } = getRenderer().info();
+    const calls = spread(draws), { width, height } = pixels();
     const usual = at([...intervals].sort((a, b) => a - b), 0.5);
     const times = { interval: intervals.map((v) => round(v)), cpu: cpu.map((v) => round(v)) }; // before spread sorts them
     return {
@@ -476,6 +522,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
       textures: round(engine.getLoadedTexturesCache().reduce((sum, tex) => sum + textureBytes(tex), 0) / 2 ** 20),
       buffers: countBuffers(scene),
       ...(used === undefined ? {} : { garbage: round(garbage / count / 1024) }),
+      ...(vr.get() && { measured: [clock, Date.now()] as [number, number] }),
       width, height, at: since, settled, interrupted: 0,
       ...(work && { work }), ...(layers && { layers }),
       ...(options.details && { times, long: long.filter((f) => f.ms > usual * 1.8).sort((a, b) => b.ms - a.ms).slice(0, 15) }),
@@ -501,7 +548,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
 
   const report = (scenes: Record<string, BenchResult>, again?: Work): BenchReport => ({
     kind: 'bench', version: __APP_VERSION__, preset: benchPreset, aircraft: benchAircraft,
-    browser: browserSummary(), ...getRenderer().info(), started, loaded, scenes,
+    browser: browserSummary(), ...getRenderer().info(), ...pixels(), started, loaded, scenes,
     device: deviceDetails(engine), loading: loading ?? loadingDetails(), ...(again && { again }), errors,
     ...(params.has('map') && { map: params.get('map')! }),
   });
@@ -528,13 +575,13 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
 
   return {
     names: Object.keys(SCENES), run, runWhole, profileFrames: (name: string) => runWhole(name, true),
-    show, follow, report, runAll, scene: () => getRenderer().scene,
+    show, follow, report, runAll, enterVr, leaveVr: () => vr.drop(), scene: () => getRenderer().scene,
   };
 }
 
 /** Starts it once the flight has loaded: by itself, or (bench=manual) left to e2e/bench.ts. */
-export function startBench(getRenderer: () => Renderer, setView: (view: View) => void) {
-  const bench = createBench(getRenderer, setView);
+export function startBench(getRenderer: () => Renderer, setView: (view: View) => void, vr: BenchVr) {
+  const bench = createBench(getRenderer, setView, vr);
   (globalThis as { __bench?: typeof bench }).__bench = bench;
   if (params.get('bench') !== 'manual') bench.runAll().catch(reportAsyncError);
 }

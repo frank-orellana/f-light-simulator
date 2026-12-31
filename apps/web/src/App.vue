@@ -1421,7 +1421,7 @@ onMounted(async () => {
     mapReady!.then(async () => {
       flying.value = true;
       const { startBench } = await import('./dev/bench');
-      startBench(() => renderer!, (v) => { view.value = v; });
+      startBench(() => renderer!, (v) => { view.value = v; }, { start: startVr, drop: dropVr, get: getVr });
     }).catch(reportAsyncError);
   }
   syncAchievements(profile.value.progress, localGameAccount).then(({ progress, pushed, pulled }) => {
