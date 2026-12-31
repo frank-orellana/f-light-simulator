@@ -33,6 +33,32 @@ are open ([tiltshift-maps/tiltshift](https://github.com/tiltshift-maps/tiltshift
 - **Measure theirs before you trust it:** against the laser scan its Zakim is 3 to 13 m too low and the Key Bridge's piers are up to 20 m off
   (2026-12-31), so our four bridges stayed.
 
+## A landmark into a city
+
+A city's tiles can take a model of the library as it is, for one line of data and no work by hand (`place/outsideLandmarks.ts`; how
+it is read: `place/outsideMesh.ts`):
+
+1. `pnpm --filter geodata measure-landmark washington-dc/hirshhorn --library D:/dev/flight-simulator/data/tiltshift/glb --take` (any number of
+   ids, about 10 s each). It puts the model against the laser scan and against the city's own, says what it costs, and why not if not.
+   The city's tiles have to be built there. `--pictures DIR`: its heights beside the scan's.
+2. Put the line it prints into `LANDMARKS`. Build the tile again (`city-tiles`), and look at it from 150 m, before and after.
+3. Add it to the city's record in `provenance.json`. Its `sources.json` may name a dataset that the others don't have: read its terms.
+
+**It is taken when** its outline has 75 % in common with the scan's or the city's own, the roofs' middle difference is at most 2.5 m, its
+highest is within 5 m, it has at most 25,000 triangles near by, and it stands in the stead of a building of the city's. Then a look: an
+error in its shape stays, noted in its line; a model of our own that is as good stays too. An exception says why in its line. Seen from far
+it has at most 400 triangles (Fenway Park 655). Together no more than 100,000 near by in one tile (2 km): the city's own have 60,000 to 230,000
+there. The first 27 have 12,700 near by, 310 far away and 210 kB each on average; the fullest tile got 74,000 for its seven.
+
+What is done to every model, never to one: its own ground is left out (lawns, paths, paving: our photo shows them), as is what nobody sees; its colours
+are made paler and lighter for our light; undersides are added where air is below, so that one can fly under it; its walls go on down
+into a slope. If a model needs more than its line, build it in the model editor instead.
+
+Measured and left out, with the reason: Union Station (roofs 3.3 m off, windows of its wings over each other in the library too), National
+Archives (roofs 6.5 m), National Gallery East (3.8 m), Eisenhower Office Building (top 7.4 m too low), Museum of the Bible (5.6 m too high), Botanic Garden
+(8.9 m too high), Kennedy Center (outline 71 %), National Cathedral (40 %), Renwick Gallery (the city has it in one with its neighbours), Pentagon (outline 67 %;
+ours is from the scan); in Boston Prudential Tower (top 18 m too low), 200 Clarendon (13 m), TD Garden (7 m), Old North Church (outline 45 %), Stata Center (69 %).
+
 ## The sources behind it
 
 Follow them past the one model: a city's data serves the whole city, and a country's service every place in it. Prefer data that
