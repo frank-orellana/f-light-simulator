@@ -23,7 +23,12 @@ export function roomFor(draft: Draft, kept: readonly Draft[]): NoRoom | undefine
 }
 
 export async function readDrafts(): Promise<Draft[]> {
-  return bugDrafts.value = (await all('drafts').catch(() => [])).sort((a, b) => b.moment.report.at - a.moment.report.at);
+  try {
+    bugDrafts.value = (await all('drafts')).sort((a, b) => b.moment.report.at - a.moment.report.at);
+  } catch (err) {
+    logLine('warn', 'bug report: the drafts could not be read', err); // those known stay in the list
+  }
+  return bugDrafts.value;
 }
 
 /** Nothing is thrown out to make room: undefined once it is kept. */
