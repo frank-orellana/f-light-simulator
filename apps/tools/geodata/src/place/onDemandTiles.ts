@@ -148,7 +148,7 @@ export function isValidDynamicTile(kind: DynamicTileKind, tile: TileKey): boolea
 /**
  * The tile in the cache; none for one of before (in another format, trees placed or a photo cleaned by other rules),
  * which is baked again (from OpenFreeMap's own cached tile). Trees from a place's own land cover are its builder's to make.
- * should: tells of a photo that says nothing of walls, or of lawns, whether it should have them.
+ * should: tells of a photo that says nothing of walls, lawns or an airfield whether it should have them.
  */
 export async function keptWorldTile(kind: DynamicTileKind, file: string, should?: PhotoLookup): Promise<Buffer | undefined> {
   if (!existsSync(file)) return undefined;

@@ -13,6 +13,7 @@ import { keepFile } from '../keepFile.ts';
 import { BUILD_CACHE } from '../paths.ts';
 import { sniffImageType } from '../tiles.ts';
 import { CLEAN_FROM, isClean, markClean, type PhotoCleaner, type PhotoHas } from './cleanPhoto.ts';
+import { hasAirfields } from './photoAirfields.ts';
 import { hasLawns } from './photoLawns.ts';
 import { hasWalls } from './photoWalls.ts';
 import { tileName, type GeoPoint, type TileKey } from './simCore.ts';
@@ -239,16 +240,21 @@ export async function compositeSubTile(
 
 /** Whether a photo tile should have what only some have. */
 export type PhotoLookup = (what: keyof PhotoHas, tile: TileKey) => Promise<boolean>;
-const lookUp: PhotoLookup = (what, tile) => (what === 'walls' ? hasWalls : hasLawns)(tile);
-const photoHas = async (tile: TileKey): Promise<PhotoHas> => ({ walls: await hasWalls(tile), lawns: await hasLawns(tile) });
+const RULES: Record<keyof PhotoHas, (tile: TileKey) => Promise<boolean>> = { walls: hasWalls, lawns: hasLawns, airfields: hasAirfields };
+const KINDS = Object.keys(RULES) as (keyof PhotoHas)[];
+const lookUp: PhotoLookup = (what, tile) => RULES[what](tile);
+const photoHas = async (tile: TileKey): Promise<PhotoHas> => Object.fromEntries(await Promise.all(KINDS.map(async (what) => [what, await RULES[what](tile)] as const)));
 /**
- * Whether a world photo tile is as it is made today (cleanPhoto.ts). One that says nothing of walls or of lawns is
+ * Whether a world photo tile is as it is made today (cleanPhoto.ts). One that says nothing of walls, lawns or an airfield is
  * looked up in the heights and on the map, once a run; without them (no connection) it stays.
  */
 export async function isPhotoToday(jpeg: Uint8Array, tile: TileKey, should = lookUp): Promise<boolean> {
   if (tile.z < CLEAN_FROM) return true;
-  const says = [true, false].flatMap((walls) => [true, false].map((lawns) => ({ walls, lawns }))).find((has) => isClean(jpeg, tile, has));
-  return !!says && (says.walls || !await should('walls', tile).catch(() => false)) && (says.lawns || !await should('lawns', tile).catch(() => false));
+  // All that a tile can say of them.
+  const says = Array.from({ length: 2 ** KINDS.length }, (_, k): PhotoHas => Object.fromEntries(KINDS.map((what, i) => [what, !!(k & 1 << i)]))).find((has) => isClean(jpeg, tile, has));
+  if (!says) return false;
+  for (const what of KINDS) if (!says[what] && await should(what, tile).catch(() => false)) return false;
+  return true;
 }
 
 /** Downsamples 4 already-baked child JPEGs (2 x 2) into one parent 512 x 512 JPEG with zero network I/O. */

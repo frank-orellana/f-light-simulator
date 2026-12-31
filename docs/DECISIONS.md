@@ -259,9 +259,13 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   round pools seen close by; they come in its own `water.json`, not in the terrain. Changing the rules: raise `WORLD_PHOTO_VERSION` (core `worldTiles.ts`), and old tiles are made again. One large thing's shadow (the Washington Monument's) is lifted by `photoShadows.ts`, which has a `VERSION` of its own: only the tiles it lies on are made again.
   **Lawns that are pale in their photo are green** (2026-12-30, `photoLawns.ts`, with its own `VERSION`): cities photograph in early spring, before
   the leaves, and our trees are in leaf. By the map's parks, gardens, mown grass and churchyards, less what lies on them (paths, courts, beds, water,
-  buildings); the photo's light and dark, worn earth and brick stay (a dry, tan playing field turns too: red is measured from the lawn's own colour close by). Not on golf courses, meadows, marshes, farmland and airfields, nor where the
+  buildings); the photo's light and dark, worn earth and brick stay (a dry, tan playing field turns too: red is measured from the lawn's own colour close by). Not on golf courses, meadows, marshes and farmland, nor where the
   photo's lawn is green already or bare pale ground. The same all year: a lawn is green in autumn too. In the tiles and not in the shader: it costs
   the game nothing, reads the photo at its full sharpness, and the close-up pattern (`groundDetail.ts`), which goes by colour, then picks grass by itself.
+  **The grass of airfields is green in patches** (Frank, 2026-12-30: "way more patchier to mimic real grass"; `photoAirfields.ts`, with its own `VERSION`): green spots
+  of 2 to 60 m in straw, for every place with an airfield on the map, as far as 100-160 m from what is paved. The photo steers: darker or greener than the ground round it turns first, paler stays dry;
+  an uneven pattern that never repeats does the rest. Worn and dry beside paving. The map does not say how wide a runway is, so grey against the straw is paving and keeps its photo, as do markings,
+  ditches, woods and grass that is green already. Also in the tiles, so it costs the game nothing.
   **Photo under buildings is not made coarser** (2026-12-30, measured in downtown Boston and Back Bay): roofs hide 25-29 % of the photo at zoom 15 and 40 % at zoom 16,
   but the rest is the streets one looks at. Flattening only what is hidden saves 0.2-0.4 MB of the 1.6 MB a view loads, and no graphics memory: the windows that go with the camera have a fixed size.
   **Steep ground takes the colour of the rock round it** (2026-12-29, `photoWalls.ts`, with its own `VERSION` too): from above a cliff is a few pixels, often in shadow, and the game
