@@ -48,13 +48,15 @@ it is read: `place/outsideMesh.ts`):
 highest is within 5 m, it has at most 25,000 triangles near by, and it stands in the stead of a building of the city's. Then a look: an
 error in its shape stays, noted in its line; a model of our own that is as good stays too. An exception says why in its line. Seen from far
 it has at most 400 triangles (Fenway Park 655). Over 25,000 near by are only the African American History museum (29,000: its lattice is what one
-sees of it) and Fenway Park (40,300). Together no more than 100,000 near by in one tile (2 km): the city's own have 60,000 to 230,000
-there. The first 27 have 11,500 near by, 310 far away and 190 kB each on average; the fullest tile has 65,000 more than before.
+sees of it), Fenway Park (39,700) and Harvard Stadium (25,700). Together no more than 100,000 near by in one tile (2 km): the city's own have 60,000 to 230,000
+there. The first 27 have 11,400 near by (5,300 of them farther than 400 m on Medium), 310 far away and 180 kB each on average; the fullest tile has 65,000 more than before.
 
 What is done to every model, never to one: its own ground is left out (lawns, paths, paving: our photo shows them), and what stood on it, a statue,
 goes down to ours; what nobody sees is left out, and so are lines on its faces narrower than 15 cm, straight or bent over a ridge (a roof's seams, a
 window's bars), which flicker from afar; steps that our ground covers are lifted out of it, and those it brings to about one height become one; its colours are made paler and lighter for our light;
-undersides are added where air is below, so that one can fly under it (`check-bridges` looks under all its parts); its walls go on down into a slope; no
+its pieces up to 4 m long (windows' frames, brackets, balusters: over half of its
+triangles) are small parts, which show from near only (400 m on Medium, never on Low), and a longer piece, a column too, shows from as far as the walls, in as few faces as come within
+20 cm of the model's own and 1 % of its length, so a dome stays round, and with its open edges where they were, or the roof would show gaps along the walls; undersides are added where air is below, so that one can fly under it (`check-bridges` looks under all its parts); its walls go on down into a slope; no
 tree stands under it or in what it encloses, a yard or a stadium's field (`treeClearings.ts`: build the area's trees again too). If a model needs more
 than its line, build it in the model editor instead.
 
