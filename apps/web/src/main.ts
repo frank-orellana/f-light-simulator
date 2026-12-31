@@ -6,6 +6,7 @@ import { FRAME_RATE, SHOW_DRAFTS } from './platform/devFeatures';
 import { countDownloads } from './platform/downloads';
 import { API } from './platform/api';
 import { runtime } from './platform/runtime';
+import { secureAddress } from './platform/secureAddress';
 import { PLACES_BASE_URL } from './platform/places';
 import { createApp } from 'vue';
 import { showUnreleased } from '@f-light/core/release';
@@ -18,6 +19,8 @@ import { installRenderGuard } from './dev/renderGuard';
 import { installLinksOut } from './platform/linksOut';
 import { followComputer } from './platform/devServer';
 
+const secure = secureAddress(location.href, API);
+if (secure) location.replace(secure);
 if (BUG_REPORTS) keepConsole();
 countDownloads({ api: API, app: ['electron', 'steam', 'android-app', 'ios-app'].includes(runtime()), places: PLACES_BASE_URL });
 if (import.meta.env.APP_ADDRESSES) followComputer({ addresses: import.meta.env.APP_ADDRESSES.split(','), api: import.meta.env.VITE_API_URL!, updates: import.meta.env.APP_UPDATES! });
