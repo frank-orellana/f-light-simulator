@@ -55,7 +55,8 @@ const PAUSE_MS = 2000;
 export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: boolean) => void): Preview {
   // Its context is given back as the menu closes: a page may keep only so many, and past that the browser takes
   // the oldest, the game's own.
-  const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false, loseContextOnDispose: true }, true);
+  // The page's first engine sets how precise Babylon's shared matrices are, the game's too: in 32 bits the cockpit shook far from a map's origin.
+  const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false, loseContextOnDispose: true, useHighPrecisionMatrix: true }, true);
   compileBeside(engine);
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0, 0, 0, 0); // the stage's gradient shows through
