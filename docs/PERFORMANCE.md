@@ -481,7 +481,7 @@ Ultra and the Pavilion in Firefox: 5dd22866; the Pavilion in Edge and the Satell
 - Quest 3 browser window 1280×670 (cap 90), not VR, 2026-12-23 (099f4932): woods 89 / 90 / 76 / 52 on
   Low / Medium / High / Ultra, the RC view (`ground`) 90 / 90 / 90 / 38, the rest 90 (Ultra 41-90).
 - **Quest 3 in VR**, 72 Hz, both eyes in one pass, 2016 × 2112 an eye, summer, benchmark build (main at 09b09808 with the clear of "VR: both eyes in one pass" fixed, 2026-12-31), 2 runs each, fps and the
-  GPU's ms a frame (at 640 MHz, its most, where it is not at 72 fps). Marshfield streamed, as a player has it (`--map marshfield`); the old trees are `--tree-set old-trees`:
+  GPU's ms a frame (at 640 MHz, its most, where it is not at 72 fps). Marshfield streamed, as a player has it (`--map marshfield`); the old trees are those before the set (gone since 2026-12-31):
 
   | | Woods from the air | Inside the woods | Flight |
   |---|---|---|---|
@@ -802,7 +802,7 @@ alone. One run a row, and rows of the same code differed by up to 5 ms over the 
 ### Impostors sooner on Medium
 
 2026-12-30, `game-models`, two runs each, in ms a frame for the trees alone (frames a second in brackets). The crossed billboards end, and
-the impostors start, at the distance on the left. **Medium has 300 m** in a tree set since then (`NEAREST_BILLBOARDS`), Frank's choice by eye;
+the impostors start, at the distance on the left. **Medium has 300 m** in a tree set since then (`LEVELS`), Frank's choice by eye;
 200 m wins little more. Low keeps 200 m. No tree is a model past where the billboards start to fade, so Medium's models end at 255 m (425 before).
 
 | Medium | kPad, woods | in the woods | chase, 40 m up | from high | Satellite, woods | in the woods | chase | from high |
@@ -849,7 +849,7 @@ billboards to 400 m, with either antialiasing. Frames a second; for the Pavilion
 | | new trees, MSAA (**now**) | 65 | 84 | 69 | 50 | 112 |
 | | new trees, FXAA | 59 | 71 | 66 | 50 | 95 |
 
-- **High has the new trees since then** (`NEAREST`, `NEAREST_BILLBOARDS`), Frank's choice by eye on the S25 Ultra: they cost the S21 at most 7 frames
+- **High has the new trees since then** (`NEAREST`, `LEVELS`), Frank's choice by eye on the S25 Ultra: they cost the S21 at most 7 frames
   a second. **FXAA on computers only**: phones and tablets keep MSAA (`onPhone` in `packages/core/src/settings.ts`), as FXAA costs the S21 up to
   16 more. Ultra has 256 near trees as well, not measured.
 - The S21 warmed from 27 to 40 °C: its third runs were up to 40 frames a second slower than its first, the variants being taken in turn.
@@ -969,7 +969,7 @@ Two in three pixels of a tree's flat pictures were empty, and an empty pixel is 
 are now cut to eight sides round what each picture shows, worked out from the pictures, so it goes with any trees:
 Blackview Low woods 3 to 4.6 of 53-55 ms less (4.2 with the Blender set), Quest 0.3 to 0.8 of 23, S21 2 %.
 **Leaf cards stay whole**: small on the screen, three times their triangles costs more than their empty pixels
-(Quest 0.2 to 0.3 ms more; again in VR on High, 6 or 8 sides, 2026-12-31). How near sprigs are cropped: TREES.md.
+(Quest 0.2 to 0.3 ms more; again in VR on High, 6 or 8 sides, 2026-12-31).
 
 ### Far trees of a city
 

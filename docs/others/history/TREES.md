@@ -214,3 +214,55 @@ the upland broadleaf trees) with it; all other trees keep the old shapes.
   preset only. A single scene uniform: no per-tree CPU work.
 - Shadows: the shadow map draws LOD1 or a solid crown hull, not leaf cards, so alpha
   testing never runs in the shadow pass.
+
+## The old trees: clusters near, billboards, impostors far (removed 2026-12-31)
+
+The trees the game had until 2026-12-30, made by a script in Blender. Until 2026-12-31 `?tree_set=old-trees` still drew them,
+to compare; then all of their code was deleted (Frank: "let's start removing it all"): `trees.py`, `trees.ts`,
+`tree_views.py`, `forestTrees.ts` (which made the library's first trees of them) and `tree-review/` (the Blender oaks and pines) in
+`apps/tools/asset-pipeline`, and the near trunks, leaf clusters, core and six billboards in `render/vegetation.ts`, with
+their tiles made round the camera only (`closeUp`, `tiles.ts`). The last commit that has it all is `b1166809`.
+
+Chosen in a tree lab (a developers' tool, since removed; in git history) that
+showed five kinds of tree by each technique side by side:
+
+- **Near: modelled trunk and limbs with leaf clusters** (270-440 triangles): small
+  pictures of a sprig that always face the camera (the vertex shader spreads each quad's
+  corners, gathered at its centre, on the plane facing the camera), lit through from behind
+  by the sun; on High also a **core**, the leaves alone on crossed billboards a little
+  smaller than the tree (+12), so the crown is not see-through. Bark: a photo with its
+  normal map.
+- **Forest: crossed billboards, 6 quads** (12 triangles): six side views of a leaf-card
+  tree of each kind, branches included, rendered in Blender.
+- **Far: impostors** (2 triangles), hemi-octahedral as before, one picture for all kinds.
+
+| Preset | Near | Billboards | Impostors |
+|---|---|---|---|
+| Low | none: billboards from the camera | 3 quads, to 200 m | to the trees' reach (900 m) |
+| Medium | clusters, to 100 m | to 500 m | to 1,500 m |
+| High | clusters + core, to 150 m | to 600 m | to 2,500 m |
+| Ultra | clusters + core, to 300 m | to 1,200 m | to 5,000 m |
+
+Each level hands over to the next with the complementary dither fade. The plan was the
+near technique only where a map marks it (the first tree lines round an airfield, later
+other places of interest); for now the ring round the camera stands in for it.
+
+**Files.** `pnpm assets old-trees` runs `apps/tools/asset-pipeline/models/trees.py` in Blender (about 30 s) and writes
+`../data/trees/old-trees`: `trees.glb` (per kind `trunk_<kind>` and `clusters_<kind>`,
+occlusion in vertex colours, UV2 the cluster corners), `billboards.png` (per kind a row of
+6 views at 256 px and above it a row of leaf cover, so bark stays untinted),
+`crowns.png` (the leaves alone, for the core), `impostor.png` and `impostor-normal.png`
+(8 × 8 views of 64 px per kind, side by side), `sprigs.png`, `bark.jpg`,
+`bark-normal.jpg` (1K) and `trees.json`. Leaves and bark are photo-scanned CC0 textures
+(ambientCG LeafSet016, Bark012; `apps/tools/asset-pipeline/models/textures/`), the leaves' colour neutralised
+so the game's tint colours them.
+
+**Leaf cards.** For nearby leaf clusters, `trees.py` measures the transparent border common to the four
+sprigs and leaves eight texels for filtering. At load time `toCentres` scales the rotated
+corner offsets and UVs about each card's centre by `crops.sprigScale`. This keeps the leaf
+size, positions, lighting and collision shapes unchanged. Older metadata keeps the full card.
+
+What was wrong with them: each near cluster faced the camera with the world's up as its own up, which has no direction seen from
+straight above, so the leaves swung round as one flew over a tree. What was solid was the near clusters: the billboards had
+leaf cards elsewhere in the same crown. Trunks were darker in the pictures than near, limbs had pale edges, and lines ran down the
+crowns where two pictures cross. Loaded: 5.4 MB on Low, 8.7 on High. Solid: 0.85 µs a point.

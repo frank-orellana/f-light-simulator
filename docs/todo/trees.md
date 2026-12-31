@@ -44,34 +44,18 @@ too, may change or be gone tomorrow. All other tree work is stopped ([DECISIONS.
             larger than JPEG (PERFORMANCE.md, Ground photos). Look again if they pass some 50 MB, or for the tree sets' far pictures.
       - [ ] Share one broadleaf leaf atlas across forest species so instanced tiles batch into minimal draw calls: the two Blender oaks
             still have `oakSpray.png`, the others `leafClumps.png`. (One needle atlas and one 256×256 bark: done.)
-- [ ] **IMPORTANT: remove all code of the old trees** (Frank, 2026-12-29). The game draws the new ones since 2026-12-30; the
-      old are drawn only by `?tree_set=old-trees` (TREES.md, "The old trees"). If the model editor's trees work out in the
-      game, they are its only trees: `tube`s and `foliage` in `packages/core/src/data/models` (TREES.md, "In the model
-      library"). Until then build nothing new on what is listed here. In this order:
-      - [ ] First, the item above, whole: measured on the devices against today's trees, and Frank says yes to the change.
-      - [ ] Then delete how the old ones are made: in `apps/tools/asset-pipeline`, `models/trees.py`, `trees.ts`,
-        `tree_views.py`, `forestTrees.ts` (it would write over the new trees) and all of `tree-review/`, with their
-        scripts in `package.json`. `treeOutlines.ts` only if the new far pictures don't use it.
-      - [ ] And how they are drawn: the old kinds, near models and leaf clusters in `render/vegetation.ts`,
-        which of them the streamed forests get (`render/worldTreeLook.ts`; `treeTile.ts`, which plants, knows no tree and stays), the
-        `tree_set` switch (`dev/treeSet.ts`, `PoiPreviewHud.vue`, `e2e/game.ts`), `trees.html` with
-        `dev/treeViewer.ts`, `../data/trees/old-trees`, and `GAME_KINDS` in the track
-        builder's `forestTrees.ts`.
-      - [ ] Keep what is not about how a tree looks: where trees stand (`trees.bin`, `core/src/worldTrees.ts`,
-        geodata), and tiles, batches, fading and shadows.
-      - [ ] Clean TREES.md, TOOLS.md, PERFORMANCE.md and DECISIONS.md of the old trees.
 
 The plan is TREES.md; steps in its order.
 
-Stopped on 2026-12-29 and taken off this list (in git before that day): the Blender tree set and its mixes, the species family of
-`trees.py`, and trees modelled by hand in Blender. Their code goes with the old trees, above.
+Stopped on 2026-12-29 and taken off this list (in git before that day): the Blender tree set and its mixes, a species family
+made by a script, and trees modelled by hand in Blender. Their code is gone too (2026-12-31).
 
 - [ ] Tree sets (TREES.md, "Tree sets"): the nearest few trees are models, the rest pictures of the same models, so
       the shape does not change where one takes over. Made from any models by `pnpm tree-set`: which trees they are is
       still open (Frank, 2026-12-28). The first set, Blender's pictures only, was better from afar but awful up close
       (Frank, 2026-12-17). It is the way "THIS WEEK" above is built. Measured on the S21, the kPad and satellite
       (PERFORMANCE.md, "Tree sets on trial"), not on the Quest:
-      - [ ] Frank looks at the game's new trees, near and far, beside the old ones: `?tree_set=old-trees`.
+      - [ ] Frank looks at the game's new trees, near and far.
       - [ ] Low on the kPad is dearer than today's over the woods (58 frames, not 60): fewer near models there, or cheaper pictures.
       - [ ] Frank looks at Medium, High and Ultra with models only where the pictures run out of pixels, as on Low (`?tree_sharp=1`), beside them as they are (to 500 m).
       - [ ] Low in flight on the Blackview is still some 3 frames slower than with the old trees (51.4 against 54.7; PERFORMANCE.md, "What the near trees

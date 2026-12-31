@@ -70,13 +70,12 @@ into the root `package.json`. `pnpm check` fails on a root command that the dash
 | Test controllers with one the computer really sees, unplugged too | `pnpm controllers virtual`, with the Pico plugged in (Virtual controller, below) |
 | See what the owner still has to check on real controllers | `pnpm controllers checks` (`--system firefox-windows`, `--json`; CONTROLLER_DB.md, To check) |
 | Ship the controller database | `pnpm controllers export` (CONTROLLER_DB.md) |
-| Rebuild the aircraft with their menu pictures, or the trees from before the game's set | `pnpm models`, `pnpm assets old-trees` (need Blender) |
+| Rebuild the aircraft with their menu pictures | `pnpm models` (needs Blender) |
 | Try other trees in the whole game, from library models or `.glb` files | `pnpm tree-set <set>`, then `?tree_set=<set>` (TREES.md, "Tree sets") |
 | Name controllers from SDL's database | `pnpm controllers sdl-names` (CONTROLLER_DB.md, Names from SDL) |
 | Redraw the ground's close-up detail (grass, dirt, paving) | `pnpm assets ground` |
 | Make, change, look at or delete a 3D model as an agent | The `f-light-models` MCP tools, while the track builder runs (MODELS.md, "Working with an agent"); after changing them, `pnpm --filter race-track-builder agent-trial` |
 | Rebuild the props' models from their model files | `pnpm models --files` (no Blender; the model editor does it when it saves) |
-| Put our trees in the model library as outside pieces, over the ones there (don't: TREES.md) | `pnpm --filter asset-pipeline forest-trees [id ...]` (TREES.md, "In the model library") |
 | Clean a leaf picture (specks, border, colour under the clear pixels), or pack four into one, and print the `crops` | `pnpm --filter asset-pipeline leaf-atlas OUT.png IN.png` or `OUT.png A.png B.png C.png D.png` (MODELS.md, "Polishing a forest tree") |
 | Rebuild the broadleaf leaf pictures (`leafClumps.png`, `oakSpray.png`) and neutral `256 × 256` `oakBark.jpg`, and print the `crops` | `pnpm --filter asset-pipeline broadleaf-atlas [OUT_DIR]`; then the `crops` into each tree and rebuild it (MODELS.md, "Polishing a forest tree") |
 | Redraw the conifers' needle branches (`coniferNeedles.png`), and print the `crops` | `pnpm --filter asset-pipeline needle-atlas [OUT.png]`; then the `crops` into each conifer and rebuild it (MODELS.md, "Polishing a forest tree") |

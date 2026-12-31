@@ -6,8 +6,8 @@
 > `pnpm bench` (PERFORMANCE.md).
 
 > **Only work that serves any tree** (Frank, 2026-12-29; DECISIONS.md, Rendering and performance): today's kinds may be
-> gone tomorrow. What this file says of the old trees (`trees.py`, "The old trees", the Blender steps of "The plan") is
-> only for `?tree_set=old-trees`, and is not work to go on with.
+> gone tomorrow. The trees before today's, from a Blender script, are gone with all
+> their code (2026-12-31): [history](others/history/TREES.md), "The old trees".
 
 Goal: vegetation that looks good and stays fast on every device (the 2019 budget phone, Quest 3,
 desktops). Ideas from [3D tree models for games](https://vi3w.in/guides/3d-tree-models-for-games):
@@ -23,7 +23,7 @@ varied by scale, turn and colour, and wind in the vertex shader.
 | Load | `render/vegetation.ts` `loadTreeFile`, core `treeFile.ts` `decodeTrees` | Fetched once on the main thread, decoded into one JS object per tree. Fetched twice in effect: for the renderer and for the physics (`App.vue` `solidTrees`), sharing the promise. |
 | Thin out | core `treeShown(index, share)` | Far from both the camera and the aircraft only: low 30 %, medium 55 %, high 100 % of trees, by index. Near (300 m low, 500 m medium) every tree is drawn. |
 | Place | `render/vegetation.ts` `plantTrees` | Per tree one of the set's kinds (`species` in `trees.json`; which one by its seed), a `Matrix.Compose` on `heightAt` with random turn, lean and width; leaf colour by species and place, summer and autumn kept per instance. |
-| Draw | `render/vegetation.ts` `planter` | The nearest few as models, then crossed billboards, then impostors ("The trees now"). The pictures are thin instances in tiles of 125, 250 and 500 m, the tiles of a material and shape drawn as one batch, less those wholly nearer or farther than the material draws, and of the streamed world's tiles only the cells in sight (`treeBatch.ts`, `treeCells.ts`; what new trees need to stay in it: PERFORMANCE.md, Trees: batched). |
+| Draw | `render/vegetation.ts` `planter` | The nearest few as models, then crossed billboards, then impostors ("The trees now"). The pictures are thin instances in tiles of 250 and 500 m, the tiles of a material and shape drawn as one batch, less those wholly nearer or farther than the material draws, and of the streamed world's tiles only the cells in sight (`treeBatch.ts`, `treeCells.ts`; what new trees need to stay in it: PERFORMANCE.md, Trees: batched). |
 | Near trees | `render/nearestTrees.ts` | One set of copies for the map's own trees, chosen again each frame ("Tree sets", In the game). The streamed world's trees (`worldTrees.ts`) are impostors only, so they add no models. |
 | Cull | `field.ts` `update` | Tiles past their level's reach from both the camera and the aircraft are disabled; levels hand over with a dither fade. |
 | Season | `Field.setSeason` | Swaps the instance colour buffer (summer, autumn: there are no other seasons, and no night). |
@@ -47,8 +47,8 @@ few are models, then come crossed billboards (3 quads and a roof), then impostor
 `impostor-normal.png`, `near-<level>.glb` and `trees.json`. To change the game's trees, make the set again and copy its
 files there, and its `solids.json` to `packages/core/src/data/trees.json` ("What is solid"). Which kinds there are, in what order, how tall,
 and which species is drawn as which, comes from `trees.json` alone. It is read once, by whichever part draws trees first
-(`treesInfos`, `vegetation.ts`). A player loads only the near models of their own preset: 6.7 MB on Low to 7.1 on Ultra, where the old
-trees were 5.4 MB on Low and 8.7 on High. An app holds them all, 8.7 MB, as before.
+(`treesInfos`, `vegetation.ts`). A player loads only the near models of their own preset: 6.7 MB on Low to 7.1 on Ultra, and an app
+holds them all, 8.7 MB.
 
 **Kinds.** Which models there are, and which of them each species is drawn as and how often, is data (`species` in core
 `data/trees.json` and in a set's `trees.json`; `forestOf`, core `trees.ts`): any number of kinds, by any names. A set that
@@ -73,49 +73,6 @@ with each material bound once for all its kinds (`ModelHost`, `nearestTrees.ts`)
 tiles out of their level's reach from both the camera and the aircraft, again each time either has moved 10 m, and gives the
 scene a candidate list without them.
 
-### The old trees: clusters near, billboards, impostors far
-
-The trees the game had until 2026-12-30, kept to compare: `?tree_set=old-trees` draws them as they were, from
-`../data/trees/old-trees` (not in git; `pnpm assets old-trees` makes it), in dev and benchmark builds only. Their drawing code stays
-until Frank says it can go (todo/trees.md). Chosen in a tree lab (a developers' tool, since removed; in git history) that
-showed five kinds of tree by each technique side by side:
-
-- **Near: modelled trunk and limbs with leaf clusters** (270-440 triangles): small
-  pictures of a sprig that always face the camera (the vertex shader spreads each quad's
-  corners, gathered at its centre, on the plane facing the camera), lit through from behind
-  by the sun; on High also a **core**, the leaves alone on crossed billboards a little
-  smaller than the tree (+12), so the crown is not see-through. Bark: a photo with its
-  normal map.
-- **Forest: crossed billboards, 6 quads** (12 triangles): six side views of a leaf-card
-  tree of each kind, branches included, rendered in Blender.
-- **Far: impostors** (2 triangles), hemi-octahedral as before, one picture for all kinds.
-
-| Preset | Near | Billboards | Impostors |
-|---|---|---|---|
-| Low | none: billboards from the camera | 3 quads, to 200 m | to the trees' reach (900 m) |
-| Medium | clusters, to 100 m | to 500 m | to 1,500 m |
-| High | clusters + core, to 150 m | to 600 m | to 2,500 m |
-| Ultra | clusters + core, to 300 m | to 1,200 m | to 5,000 m |
-
-Each level hands over to the next with the complementary dither fade. The plan was the
-near technique only where a map marks it (the first tree lines round an airfield, later
-other places of interest); for now the ring round the camera stands in for it.
-
-**Files.** `pnpm assets old-trees` runs `apps/tools/asset-pipeline/models/trees.py` in Blender (about 30 s) and writes
-`../data/trees/old-trees`: `trees.glb` (per kind `trunk_<kind>` and `clusters_<kind>`,
-occlusion in vertex colours, UV2 the cluster corners), `billboards.png` (per kind a row of
-6 views at 256 px and above it a row of leaf cover, so bark stays untinted),
-`crowns.png` (the leaves alone, for the core), `impostor.png` and `impostor-normal.png`
-(8 × 8 views of 64 px per kind, side by side), `sprigs.png`, `bark.jpg`,
-`bark-normal.jpg` (1K) and `trees.json`. Leaves and bark are photo-scanned CC0 textures
-(ambientCG LeafSet016, Bark012; `apps/tools/asset-pipeline/models/textures/`), the leaves' colour neutralised
-so the game's tint colours them.
-
-**Leaf cards.** For nearby leaf clusters, `trees.py` measures the transparent border common to the four
-sprigs and leaves eight texels for filtering. At load time `toCentres` scales the rotated
-corner offsets and UVs about each card's centre by `crops.sprigScale`. This keeps the leaf
-size, positions, lighting and collision shapes unchanged. Older metadata keeps the full card.
-
 ### What is solid
 
 Core `trees.ts` says how each tree stands (`treeShape`: kind, turn, tilt, size) to both the
@@ -123,7 +80,7 @@ renderer and the physics, so both have the same tree. `packages/core/src/data/tr
 the thick limbs (tapered), and a ball per leaf cluster, as far out as its picture is at least half leaves. `pnpm tree-set`
 writes it for a set from its library models (`solids.json`; `models/treeSolid.ts`): `tube`s thicker than 1 cm on a tree 1 m
 tall, and a ball per clump of `foliage`. A `.glb` has neither, so nothing of it is solid, and the command says so. **The
-physics reads only core's `data/trees.json`**: with `?tree_set=`, `old-trees` too, an aircraft hits the shapes of the game's
+physics reads only core's `data/trees.json`**: with `?tree_set=` an aircraft hits the shapes of the game's
 own trees, not of those drawn. That is fine to compare looks and speed, not to judge a crash. To make a set the game's own,
 copy its `solids.json` there (and its other files to `apps/web/public/trees`). Past the balls are single leaves,
 which an aircraft brushes through; between the clusters is air. Touching the rest is a crash.
@@ -131,21 +88,14 @@ which an aircraft brushes through; between the clusters is air. Touching the res
 A point looks up the trees in its 16 m cell, then, only within a tree's reach, the few parts in
 its box of the model (12 x 12 x 12). On a desktop, among Marshfield's 13,277 trees: about 0.45 µs a
 point at worst, some 0.01 ms a frame; 20 ms to build, once a map. Every tree solid on every device
-costs negligible physics (the set `game-models`, 2026-12-30: 0.76 µs a point where the old trees took 0.85); the cost is in drawing full density near the aircraft too.
+costs negligible physics (the set `game-models`, 2026-12-30: 0.76 µs a point); the cost is in drawing full density near the aircraft too.
 
 To see it: `/trees.html?solids=1` (`pnpm dev`) draws the solid parts in red over the near trees;
 with `&tree_set=<set>`, a set's.
 
 ### Known problems
 
-- **Near leaves turn** (old trees). Each cluster faces the camera with the world's up as its own up,
-  which has no direction seen from straight above: flying over a tree, the leaves swing
-  round.
-- **Solid as drawn near, not far** (old trees). The solid leaves are the near trees' clusters. The
-  billboards (all that Low draws) have leaf cards in other places in the same crown, and High's
-  core fills the gaps between the clusters: an aircraft can pass there. One model for every
-  level of detail would mend both.
-- **Leaf cards seen edge-on** (the trees now): from close above, some of a near model's leaf cards show as thin straight blades. Left so:
+- **Leaf cards seen edge-on**: from close above, some of a near model's leaf cards show as thin straight blades. Left so:
   hiding a card that is seen from its edge takes its true face direction in every leaf pixel, the dearest pixels there are, and it shows
   only from close above.
 
@@ -162,7 +112,6 @@ apps/tools/asset-pipeline/tree-sets/<set>.json   kinds: per kind model (a librar
                                                  species: which kinds each is drawn as, and how often ({"spruce": 1, "pine": 1}: half and half)
 pnpm tree-set <set>                              writes ../data/trees/<set>, and says what each tree costs and which limits it breaks
 ?tree_set=<set>                                  shows it in dev and in benchmark builds; also in Geodata's 3D preview
-?tree_set=old-trees                              the trees the game had before, drawn as they were ("The old trees", above)
 ?tree_near=0                                     how many trees are models (none: pictures only)
 ?tree_reach=150                                  how far from the camera a tree can be a model, m (500)
 ?tree_sharp=2                                    a tree is a model only where a pixel of its picture is over 2 of the screen's wide (1 on Low); 0: wherever it stands (the other presets)
@@ -182,7 +131,7 @@ black oak and two pines).
 **What the command makes.** `billboards.png`, `impostor.png`, `impostor-normal.png`, as the game's own set has them; a
 `near-<level>.glb` for each level of detail that any tree has; `trees.json`; `solids.json` ("What is solid"). Leaves turn grey, as bright on average as the
 game's tints of species and season expect; each crown is shaded as one ball, darker inside. That is the set's own shading: a model's own `colors` are not used in it, or the crown would darken twice. Beside each picture's colour is
-how much of it is the leaves' own grey (not a yes or no as in the old trees), so where a pixel mixes wood and leaves
+how much of it is the leaves' own grey, not a yes or no, so where a pixel mixes wood and leaves
 only the leaves' part takes the tint: a yes or no left pale edges round every limb. The
 crown seen from above lies at the height each tree's own crown has there, worked out from the model.
 
@@ -215,10 +164,10 @@ half and half: from the air, where all are about as far, that looked grainy. Of 
 kept for this (6.5 MB for 195,000); the rest is worked out as one comes near. Copies are sent to the graphics card only when
 what is drawn changes, kind by kind. Of the trees chosen only those in the view are drawn (`measure`): the main camera's, or either eye's in VR.
 A chosen tree has no picture, so any other camera that draws trees must be one of pictures only, or trees are missing in it: give it
-to `picturesOnly` (`nearestTrees.ts`) and leave the models out of what it draws (`Field.isTreeModel`), as the radio's video does. For a set with near models (`TREE_SET`, `vegetation.ts`), a crown's pictures are lit by where on the crown a
+to `picturesOnly` (`nearestTrees.ts`) and leave the models out of what it draws (`Field.isTreeModel`), as the radio's video does. A crown's pictures are lit by where on the crown a
 point is and where the eye is, not by which picture it is on, so no line shows down the trunk where two cross; trunks are lit
-as upright and round, and limbs above the crown's foot as the leaves round them. Seasons, wind and
-the leaves' short program are those of the old trees; pictures cast the shadows, and near models take none.
+as upright and round, and limbs above the crown's foot as the leaves round them.
+Pictures cast the shadows, and near models take none.
 
 **The order they are drawn in** decides what they cost: a pixel that something nearer already covers is not worked out again.
 First the near leaves, a material at a time, that of the nearest tree first, and in each the nearest kind first; then the near wood, which
@@ -276,23 +225,20 @@ sets keeps to all of it: `library-models` at most 1,508 triangles, 10.2 layers a
 material is bound once). Six kinds are 3 × 2, 2,304 × 1,536 px (same pixels as 4,608 × 768, under the 4,096 px limit of phones such as the
 Blackview, and packing cleanly at 6 mip levels in `packPhoto.ts`); up to nine kinds fit under 4,096 px in 3 × 3 (2,304 × 2,304 px, though `packedLevels` currently stops above 64 px).
 
-**Known problems**, of the method: the old trees still draw trunks darker in their pictures than near, as they are lit as the crown is, and have the pale edges and
-the lines down the crowns that `TREE_SET` mends (their pictures would have to be baked by `pnpm tree-set`). Where two trees stand
+**Known problems**, of the method: where two trees stand
 in one another, a strip of one's picture can show in front of the other's. From 33 to 44 degrees above, each picture changes from upright to seen from the
-top with a dither, a little grainy, in the old trees too. A near model has as many layers of leaves as the game's near trees, so the gain has to come from drawing few.
+top with a dither, a little grainy.
 
 ## In the model library
 
 Thirteen trees are also models, in the model editor's category "Forest trees" (beside the spruce, made by
 hand there), to place one by one on a map. The game's forests are drawn from six of them
-(`tree-sets/game-models.json`, "Tree sets"). They are edited in the editor or their files. **Don't run `forest-trees`**
-(`models/forestTrees.ts`) for them: it made their first version, of outside pieces, and would write that
-over them.
+(`tree-sets/game-models.json`, "Tree sets"). They are edited in the editor or their files.
 
 | Models | From |
 |---|---|
-| `blackOak`, `cambridgeOak`, `whitePine`, `tallWhitePine` | Blender's, in `../data/trees/review` (O1, O2, P1, P3), only on Frank's PC |
-| `mapleTree`, `birchTree`, `spreadingOak`, `cedarTree`, `forestBush` | The forests' own five kinds (`../data/trees/old-trees`) |
+| `blackOak`, `cambridgeOak`, `whitePine`, `tallWhitePine` | First made in Blender (Sapling), then ours |
+| `mapleTree`, `birchTree`, `spreadingOak`, `cedarTree`, `forestBush` | First made from the five kinds the forests had before, then ours |
 | `tallMaple`, `birchClump`, `lombardyPoplar` | Broadleaf variants and species made in text (`oakBark.jpg`, `leafClumps.png`) |
 | `weepingWillow` | Stylized landmark tree made in text (`oakBark.jpg`, `willowCurtains.png`, `drape: true`); **not for a tree set** |
 
@@ -336,9 +282,8 @@ over them.
   autumn, for its forests only.
 - Leaves are cards with a see-through picture (MODELS.md, "Pictures"), shared by the trees, in
   `models/surfaces`. No normal maps: models have none.
-- The old trees' leaf clumps turn to face the camera; a model's cannot. So the cedar's are set round a
-  cone, and the birch's outermost are pulled in. Each clump is three crossed cards in high in place of one, so
-  these five have about twice the triangles of the old trees near (276 to 444, High's core apart), with the same wood.
+- A model's leaf clumps do not turn to face the camera. So the cedar's are set round a cone, the birch's outermost are
+  pulled in, and each clump is three crossed cards in high.
 
 ## Principles
 
@@ -359,7 +304,7 @@ over them.
 
 ## The plan
 
-Steps 1 to 3 are largely done; what is left of Step 3 for the Blender trees is stopped (top of this file). The forests are drawn from
+Steps 1 to 3 are largely done. The forests are drawn from
 the model library's trees since 2026-12-30. Next: the worker (Steps 4 and 5), then trees beyond the square on
 world tiles (Step 5). The tasks are in [todo/trees.md](todo/trees.md).
 
@@ -394,12 +339,10 @@ tree draw calls fell from 234 to 123 a frame. What stays from it:
 
 ### Step 3: models with levels of detail
 
-Built in Blender by `apps/tools/asset-pipeline/models/trees.py`, exported as glTF. The first oak
-(2026-12-11) was replaced by five kinds ("The old trees"), and those by the model library's ("The trees now"). What still holds:
+The trees are the model library's ("The trees now"). What holds for any:
 
-- **Impostor views are made ahead** (`pnpm tree-set`; the old trees' in Blender), not baked in the player's browser, so the
-  files stay engine-neutral. The views use the game's axes as the glTF importer mirrors them (Blender
-  (-x, z, -y)); up in each view is the world's up seen along it, as the shader builds it.
+- **Impostor views are made ahead** (`pnpm tree-set`), not baked in the player's browser, so the
+  files stay engine-neutral. The views use the game's axes as the glTF importer mirrors them; up in each view is the world's up seen along it, as the shader builds it.
 - **Hemi-octahedral impostors**: a flight sim is seen from above, where plain vertical billboards
   look flat or vanish.
 - **One material plugin** (`TreeLook`) for the tint, the impostor and the distance fade; levels hand
@@ -432,8 +375,8 @@ Budget per level for a species:
 
 - **Tiles × levels** (built, `tiles.ts`). Per tile one mesh per level of detail, each with its
   own thin instance buffer; Babylon's mesh LOD (`addLODLevel`) switches the whole tile per camera,
-  so the radio screen and each view pick their own level. Near tiles are small (125 m) so
-  the LOD0 ring stays tight.
+  so the radio screen and each view pick their own level. The billboards' tiles are smaller (250 m)
+  than the impostors' (500 m).
 - **No per-frame work** (open: `plantTrees` still makes a `Matrix` per tree). Build buffers once
   (or when the camera crosses a ring, every 0.5 s like `worldTerrain.ts`) straight into
   `Float32Array`s.

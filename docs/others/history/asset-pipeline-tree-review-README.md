@@ -1,6 +1,7 @@
 # History: apps/tools/asset-pipeline/tree-review/README.md
 
-Moved out of apps/tools/asset-pipeline/tree-review/README.md on 2026-12-26. Not default reading.
+Moved out of apps/tools/asset-pipeline/tree-review/README.md on 2026-12-26. Not default reading. The folder was deleted on
+2026-12-31, with all code of the old trees; the last commit that has it is `b1166809`.
 
 ## From "What worked in background mode"
 
