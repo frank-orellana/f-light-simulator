@@ -23,13 +23,15 @@ export function bySize(tall: number, area: number, lot: number): Look {
   return lot % 2 ? { facade: 'brick', wall: pick(BRICK) } : { facade: 'office', wall: pick(PALE) };
 }
 
-/** San Francisco's: painted wood and stucco in pale colours; downtown stone, concrete and glass, and some brick south of it. */
-export function sanFranciscoWalls(tall: number, area: number, lot: number): Look {
+/** The first of San Francisco's towers of glass, and the last year that its houses were mostly of painted wood. */
+const SF_GLASS_FROM = 1955, SF_WOOD_TO = 1915;
+/** San Francisco's: painted wood and stucco in pale colours; downtown stone, concrete and glass, and some brick south of it. year: undefined where the city has none. */
+export function sanFranciscoWalls(tall: number, area: number, lot: number, year?: number): Look {
   const pick = (of: Colours) => of[lot % of.length];
   if (tall < 4) return { facade: 'plain', wall: pick(PALE) };
-  if (tall < 16 && area < 900) return lot % 3 ? { facade: 'office', wall: pick(PAINTED) } : { facade: 'boards', wall: pick(PAINTED) };
+  if (tall < 16 && area < 900) return (year ? year > SF_WOOD_TO : lot % 3) ? { facade: 'office', wall: pick(PAINTED) } : { facade: 'boards', wall: pick(PAINTED) };
   if (tall < 14 && area > 2500) return { facade: 'hall', wall: pick(CONCRETE) };
-  if (tall > 60) return lot % 5 < 2 ? { facade: 'office', wall: pick(lot % 2 ? PALE : CONCRETE) } : { facade: 'glass', wall: pick(GLASS) };
+  if (tall > 60) return lot % 5 < 2 || (year && year < SF_GLASS_FROM) ? { facade: 'office', wall: pick(lot % 2 ? PALE : CONCRETE) } : { facade: 'glass', wall: pick(GLASS) };
   return lot % 6 ? { facade: 'office', wall: pick(lot % 2 ? PALE : PAINTED) } : { facade: 'brick', wall: pick(BRICK) };
 }
 

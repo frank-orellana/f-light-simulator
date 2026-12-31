@@ -5,6 +5,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
+import { parseCsv } from '../csv.ts';
 import { keepFile } from '../keepFile.ts';
 import { BUILD_CACHE } from '../paths.ts';
 import { numberOf, type CityReader } from './cityTiles.ts';
@@ -16,6 +17,7 @@ import { scanPlans, solidOf, type ScannedBuilding, type ScanPlan } from './scann
 import { geoToLocal, tileBounds, tileOf, type TileKey } from './simCore.ts';
 import { cached } from './tiles.ts';
 import { triangulate } from './triangulate.ts';
+import { parcelFinder, type Parcel } from './wallRecords.ts';
 
 export type Ring = (readonly [number, number])[];
 export interface ScannedCity {
@@ -26,7 +28,9 @@ export interface ScannedCity {
   spacing: number;
   /** Any place in it. */
   origin: { lat: number; lon: number };
-  look: (tall: number, area: number, lot: number) => Look;
+  look: (tall: number, area: number, lot: number, year?: number) => Look;
+  /** When the building at a place on the tile was built, where the city records it. */
+  years?: (tile: TileKey) => Promise<(lat: number, lon: number) => number | undefined>;
   /** The outlines (lon, lat) of the buildings that a tile meets, of a source that may stand apart from OpenStreetMap's licence. */
   outlines?: (tile: TileKey) => Promise<Ring[]>;
 }
@@ -43,8 +47,10 @@ const VERSION = 3;
 export const scanned = (city: ScannedCity): CityReader => async function* (tile) {
   // First, as what stands under them or is joined to them is told by them.
   for (const s of await decksOf(city, tile)) yield { solid: solidOf(s), centre: { lat: s.lat, lon: s.lon, elevation: 0 }, lot: 0, look: () => CONCRETE, error: 1, bridge: true };
+  const yearAt = await city.years?.(tile);
   for (const s of await found(city, tile)) {
-    yield { solid: solidOf(s), centre: { lat: s.lat, lon: s.lon, elevation: 0 }, lot: numberOf(`${s.lat},${s.lon}`), look: city.look, error: 1, fine: FINE, foot: s.foot, loose: true };
+    const year = yearAt?.(s.lat, s.lon);
+    yield { solid: solidOf(s), centre: { lat: s.lat, lon: s.lon, elevation: 0 }, lot: numberOf(`${s.lat},${s.lon}`), look: (tall, area, lot) => city.look(tall, area, lot, year), error: 1, fine: FINE, foot: s.foot, loose: true };
   }
 };
 
@@ -139,10 +145,27 @@ export function owners(roof: Float32Array, rings: readonly Ring[], W: number, H:
   return of;
 }
 
-/** Outlines from a city's open data (Socrata), asked for by a tile's box; column: the one with the shapes. */
-export const socrataOutlines = (name: string, url: string, column: string) => async (tile: TileKey): Promise<Ring[]> => {
+interface Shape { properties: Record<string, string | null>; geometry: { coordinates: Ring[][] } | null }
+/** A city's open data (Socrata), asked for by a tile's box; column: the one with the shapes; also: more of them. */
+async function socrataShapes(name: string, file: string, url: string, column: string, tile: TileKey, also: string[] = []): Promise<Shape[]> {
   const b = tileBounds(tile), room = 0.002, box = [b.north + room, b.west - room, b.south - room, b.east + room].join();
-  const query = new URLSearchParams({ $select: column, $where: `within_box(${column},${box})`, $limit: '50000' });
-  const { features } = JSON.parse((await cached(`scanned/${name}/outlines-${tile.z}-${tile.x}-${tile.y}.json`, `${url}?${query}`)).toString()) as { features: { geometry: { coordinates: Ring[][] } | null }[] };
-  return features.flatMap((f) => f.geometry?.coordinates.map(([outer]) => outer) ?? []);
-};
+  const query = new URLSearchParams({ $select: [column, ...also].join(), $where: `within_box(${column},${box})`, $limit: '50000' });
+  return (JSON.parse((await cached(`scanned/${name}/${file}-${tile.z}-${tile.x}-${tile.y}.json`, `${url}?${query}`)).toString()) as { features: Shape[] }).features;
+}
+export const socrataOutlines = (name: string, url: string, column: string) => async (tile: TileKey): Promise<Ring[]> =>
+  (await socrataShapes(name, 'outlines', url, column, tile)).flatMap((f) => f.geometry?.coordinates.map(([outer]) => outer) ?? []);
+
+/** The year of each building by its parcel: parcel is the outlines' column with it, idOf how `years` writes it, years a file (CSV) with id and year. */
+export function socrataYears(name: string, outlines: { url: string; column: string; parcel: string; idOf: (parcel: string) => string }, years: { url: string; id: string; year: string }) {
+  let all: Promise<Map<string, number>> | undefined;
+  const read = async () => new Map(parseCsv((await cached(`scanned/${name}/years-2026.csv`, `${years.url}?${new URLSearchParams({
+    $select: `${years.id},${years.year}`, $where: `${years.year} IS NOT NULL`, $limit: '1000000',
+  })}`)).toString()).flatMap((r) => { const year = Number(r[years.year]); return year > 1700 ? [[r[years.id], year] as const] : []; }));
+  return async (tile: TileKey) => {
+    all ??= read();
+    all.catch(() => { all = undefined; }); // asked for again next time
+    const known = await all, shapes = await socrataShapes(name, 'parcels', outlines.url, outlines.column, tile, [outlines.parcel]);
+    const at = parcelFinder(shapes.flatMap(({ properties, geometry }): Parcel[] => geometry?.coordinates.map((rings) => ({ id: outlines.idOf(properties[outlines.parcel] ?? ''), rings })) ?? []));
+    return (lat: number, lon: number) => at(lat, lon).flatMap((id) => known.get(id) ?? [])[0];
+  };
+}
