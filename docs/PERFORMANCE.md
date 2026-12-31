@@ -478,14 +478,22 @@ Ultra and the Pavilion in Firefox: 5dd22866; the Pavilion in Edge and the Satell
   |---|---|---|---|
   | Medium | 70-71 fps, 10.2 ms | 71-72 fps, 9.3-9.9 ms | 71-72 fps, 8.3-8.8 ms |
   | Medium, old trees * | 65 fps, 13.7 ms | 71-72 fps, 11.2 ms | 72-73 fps, 9.6 ms |
+  | Medium, main at fe5cd040, no hidden leaf cards | 71-72 fps, 9.4-9.5 ms | 72 fps, 9.6-9.7 ms | |
   | High | 56-57 fps, 15.7-15.8 ms | 62 fps, 14.4-14.5 ms | 68-69 fps, 10.3-10.7 ms |
+  | High, main at fe5cd040 | 61 fps, 14.6-14.7 ms | 62-63 fps, 14.3 ms | |
+  | High, the same, no hidden leaf cards | 62-63 fps, 14.2 ms | 65 fps, 13.7 ms | |
   | High before PRs 146-172 * | 59-60 fps, 14.9 ms | 64 fps, 13.8-13.9 ms | 69-70 fps, 10.4-10.5 ms |
   | High, old trees * | 44-45 fps, 20.0 ms | 50 fps, 18.0 ms | 66-68 fps, 11.5-11.9 ms |
   | Ultra * | 34 fps, 26.8 ms | 36 fps, 25.6 ms | 60-62 fps, 13.9 ms |
   | Ultra, old trees * | 28 fps, 32.4 ms | 30 fps, 30.1 ms | 52-53 fps, 16.6-18.4 ms |
 
   \* On main at 8cd29b2a, before PRs 146 and 168-172, with the same fix. Those cost High 2-3 fps and 0.6-0.9 ms in and over the woods, nothing in
-  flight (both builds in turns, 2 runs each). Not measured apart: 146 and 169 (leaves and crowns), 170-172 (ground detail, less garbage, sorting of the nearest trees).
+  flight (both builds in turns, 2 runs each). All of it is the leaf cards of 146's near models; its bark and far pictures, and 169-172, cost nothing
+  that shows. Same triangles, but the cards are 8 % larger and 46 % full, not 56 %, so the graphics card works out 8 % more pixels (47.9 against 44.3 million a frame).
+  Three quarters of its time in the woods goes to pixels, most of them leaf cards one behind another: **what helps is fewer layers of them**, so
+  the set maker leaves out those that others hide (TREES.md, "What the command makes"): 0.5-0.6 ms and 2-3 fps on High, nothing on Medium.
+  No gain, measured the same way: cards cut to 6 or 8 sides (1 ms worse), leaf light and tint worked out in the corners, packed
+  normals and colours, leaf pictures in two channels, less anisotropy, cards drawn from the outside in.
 
   | Boston | Harbour | Downtown | Street | Back Bay | Terminals | Flight |
   |---|---|---|---|---|---|---|
@@ -922,7 +930,7 @@ Two in three pixels of a tree's flat pictures were empty, and an empty pixel is 
 are now cut to eight sides round what each picture shows, worked out from the pictures, so it goes with any trees:
 Blackview Low woods 3 to 4.6 of 53-55 ms less (4.2 with the Blender set), Quest 0.3 to 0.8 of 23, S21 2 %.
 **Leaf cards stay whole**: small on the screen, three times their triangles costs more than their empty pixels
-(Quest 0.2 to 0.3 ms more). How near sprigs are cropped: TREES.md.
+(Quest 0.2 to 0.3 ms more; again in VR on High, 6 or 8 sides, 2026-12-31). How near sprigs are cropped: TREES.md.
 
 ### What the trees' pictures cost on Low
 
