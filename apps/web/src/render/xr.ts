@@ -54,7 +54,7 @@ export async function enterVr(
   drawEyesTogether(scene.getEngine(), xr.baseExperience.featuresManager, VR_PIXELS);
   const from = scene.activeCamera;
   try {
-    await xr.baseExperience.enterXRAsync('immersive-vr', space);
+    await xr.baseExperience.enterXRAsync('immersive-vr', space, xr.renderTarget); // left out, Babylon makes one without VR_PIXELS
   } catch (error) {
     xr.dispose();
     throw error;
