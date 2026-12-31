@@ -28,7 +28,7 @@ import { DETAILS, type Detail } from '../../../../packages/core/src/levels.ts';
 import { cross, dot, normalize, sub, type Vec3 } from '../../../../packages/core/src/math.ts';
 import { modelMeshes, type PartMesh, type Pieces } from '../../../../packages/core/src/model/mesh.ts';
 import { levelsOf, parseModel, type Model } from '../../../../packages/core/src/model/model.ts';
-import { forestOf, type SpeciesKinds, type TreeSolids } from '../../../../packages/core/src/trees.ts';
+import { forestOf, impostorGrid, type SpeciesKinds, type TreeSolids } from '../../../../packages/core/src/trees.ts';
 import { launch } from '../../../web/e2e/game.ts';
 import { piecesOf, SURFACES_DIR } from './modelFiles.ts';
 import { glbPieces, importGlb } from './readGlb.ts';
@@ -258,9 +258,10 @@ async function makeSet(name: string, page: { evaluate(f: typeof bake, options: B
   const frame = +Math.max(FRAME, farthest(([x, y, z]) => Math.max(Math.hypot(x, z), Math.abs(y - 0.5)))).toFixed(3), radius = +(0.97 * farthest(([x, y, z]) => Math.hypot(x, y - 0.5, z))).toFixed(4);
 
   const shade = (k: number, by: number) => { for (const m of levels[k].flatMap(([, tree]) => tree.meshes)) if (m.leaf) m.colours = m.colours!.map((c) => c.map((v) => v * by) as unknown as Vec3); };
+  const [impostorCols, impostorRows] = impostorGrid(kinds.length);
   const draw = () => page.evaluate(bake, {
     kinds: trees.map(({ meshes, roof }): BakeKind => ({ meshes: forBake(meshes), roof })),
-    pictures: images.map((p) => p.bytes.toString('base64')), view: VIEW, cell: CELL, sides: SIDES, grid: GRID, frame, radius,
+    pictures: images.map((p) => p.bytes.toString('base64')), view: VIEW, cell: CELL, sides: SIDES, grid: GRID, impostorCols, impostorRows, frame, radius,
   });
   trees.forEach((_, k) => shade(k, 0.5)); // dim enough that nothing is cut off at white
   (await draw()).leaves.forEach((bright, k) => shade(k, LEAF / bright));

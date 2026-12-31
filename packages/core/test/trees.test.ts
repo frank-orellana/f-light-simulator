@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type FileTree } from '../src/map.ts';
-import { forestOf, TREE_KINDS, treeGrid, treeLook, treeRandom, treeShape, treeSolids, type SpeciesKinds } from '../src/trees.ts';
+import { forestOf, impostorGrid, TREE_KINDS, treeGrid, treeLook, treeRandom, treeShape, treeSolids, type SpeciesKinds } from '../src/trees.ts';
 import { touch } from '../src/world.ts';
 
 /** A tree of this kind, 15 m tall at the origin, after others far away that fill the list up to it. */
@@ -123,4 +123,14 @@ test("the streamed forests' trees, numbered in the millions, keep the looks that
     for (const choices of [10, 7, 4, 3, 2]) assert.equal(Math.floor(is * choices), Math.floor(was * choices), `${index}, ${k}`);
   }
   assert.ok(worst < 1e-10, `${worst}`);
+});
+
+test('impostorGrid lays out any number of kinds in a compact 2D grid', () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(impostorGrid), [
+    [1, 1], [2, 1], [2, 2], [2, 2], [3, 2], [3, 2], [3, 3], [3, 3], [3, 3],
+  ]);
+  for (let kinds = 1; kinds <= 25; kinds++) {
+    const [cols, rows] = impostorGrid(kinds);
+    assert.ok(cols >= rows && cols * rows >= kinds, `${kinds}: ${cols}x${rows}`);
+  }
 });
