@@ -157,12 +157,12 @@ export function servers(): Serving[] {
   });
 }
 
-/** Deletes a copy's benchmark builds whose process (their name ends with it) has ended. */
+/** Deletes the benchmark's builds, or the commits checked out for them, whose process (their name ends with it) has ended. */
 export function removeOldBuilds(builds: string) {
   for (const name of existsSync(builds) ? readdirSync(builds) : []) {
     const path = join(builds, name), pid = Number(/-(\d+)$/.exec(name)?.[1]);
     if (pid ? alive(pid) : Date.now() - statSync(path).mtimeMs < OLD_BUILD_MS) continue;
-    rmSync(path, { recursive: true, force: true });
+    rmSync(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 }
 

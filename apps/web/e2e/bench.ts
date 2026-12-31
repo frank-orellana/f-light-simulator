@@ -122,6 +122,8 @@ const run = (cwd: string, command: string, env: Record<string, string> = {}) => 
 const PLAYED = { VITE_API_URL: '/api', VITE_PLACES_BASE_URL: 'places-dev', F_LIGHT_DEV_FEATURES: devFeaturesOf(['--dev']).join() };
 
 const builds = join(perf, 'builds');
+/** Other commits' files while they are built, of every copy of the repo on this computer. */
+const checkouts = join(tmpdir(), 'f-light-bench');
 const made: string[] = [];
 function build(web: string, name: string, env?: Record<string, string>) {
   // Its process in the name: other runs here leave it alone, and the next one after it deletes it.
@@ -135,8 +137,8 @@ function build(web: string, name: string, env?: Record<string, string>) {
 /** Builds another commit, in a worktree of its own that is removed after. */
 function buildRef(ref: string) {
   const sha = execFileSync('git', ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`], { cwd: repo, encoding: 'utf8' }).trim();
-  const tree = join(tmpdir(), `f-light-bench-${sha.slice(0, 12)}`);
-  removeTree(tree); // left by a run that was stopped
+  removeOldBuilds(checkouts); // left by a run that was stopped
+  const tree = join(checkouts, `${sha.slice(0, 7)}-${process.pid}`); // its process in the name, as build's: another copy may build the same commit now
   execFileSync('git', ['worktree', 'add', '--detach', tree, sha], { cwd: repo, stdio: 'ignore' });
   try {
     if (!existsSync(join(tree, 'apps/web/src/dev/bench.ts'))) throw new Error(`${ref} is from before the benchmark: it can't be compared.`);
