@@ -18,7 +18,7 @@ import {
   type GraphicsSettings, type OsdItem, type OsdSettings, type PlacedOsdItem, type RenderScale,
 } from '@f-light/core/settings';
 import { languages, signedDegrees, t } from '../i18n';
-import type { AccountUser } from '../platform/account';
+import { ACCOUNTS, type AccountUser } from '../platform/account';
 import AccountPanel from './AccountPanel.vue';
 import AppUpdatesCard from './AppUpdatesCard.vue';
 import WebBuildCard from './WebBuildCard.vue';
@@ -31,7 +31,7 @@ import { savedControllerLabel } from './controllerName';
 import { downloadController } from './controllerFile';
 
 export type SettingsTab = 'general' | 'controls' | 'graphics' | 'osd' | 'account';
-const TABS: SettingsTab[] = ['general', 'controls', 'graphics', 'osd', 'account'];
+const TABS: SettingsTab[] = ['general', 'controls', 'graphics', 'osd', ...(ACCOUNTS ? ['account' as const] : [])];
 const TAB_ICONS: Record<SettingsTab, string> = {
   general: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4v6M9 14v6',
   controls: 'M7 8h10a4 4 0 0 1 4 4v1a3 3 0 0 1-5.2 2l-1.3-1.5h-5L8.2 15A3 3 0 0 1 3 13v-1a4 4 0 0 1 4-4zM8 10.5v3M6.5 12h3M16 11.5h.01M18 13.5h.01',

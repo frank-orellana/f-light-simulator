@@ -130,7 +130,7 @@ In this order. (Another name must be on the API's domain, or browsers hold the s
    A login for `pnpm db:pull` or the production Worker needs more (`d1:write`) and replaces this one.
 2. **API first (agent).** `pnpm api-test:backup`, then `pnpm api-test:deploy`: the new site needs the new API, never the other way round. It applies the migrations the
    server lacks. Check: `curl -si -H "Origin: https://f-light-test.frank-orellana.com" https://api-test.frank-orellana.com/v1/health` has `access-control-allow-origin` with that name.
-3. **Sign-in (Frank).** Not before step 2: only from migration 0014 on are Google's tokens not stored. On the server:
+3. **Sign-in (Frank).** Skipped for now: the test builds have no accounts (`TEST_ACCOUNTS` in `apps/web/testServers.ts`). Not before step 2: only from migration 0014 on are Google's tokens not stored. On the server:
 
    ```sh
    echo "AUTH_SECRET=$(openssl rand -base64 48)" | sudo tee -a /etc/f-light-api.env >/dev/null   # once: a new one signs everybody out
@@ -149,12 +149,12 @@ In this order. (Another name must be on the API's domain, or browsers hold the s
 4. **Site.** `pnpm web-test:deploy` in a terminal: wrangler asks there before it takes over a name that is in use. An agent, which has no terminal, adds `--yes`,
    once it is sure that the name is free or this site's. It ends by asking the site which build it has.
 5. **Look (agent).** `/`, and from there the game: the tag `web-test` with the build number at the top; the Test store's maps, drafts too; a flight. Settings, General says
-   that it is the newest build. Then each way of signing in, back to the same page, still signed in after a reload. On a phone or the Quest too: a tab there can be
+   that it is the newest build. Once accounts are on: each way of signing in, back to the same page, still signed in after a reload. On a phone or the Quest too: a tab there can be
    driven over `adb forward tcp:9333 localabstract:chrome_devtools_remote`.
 
-**Known and harmless in the console:** Cloudflare adds its Web Analytics script, which our content security policy refuses; and `/v1/auth/get-session` answers 503
-until sign-in is configured. **Known and not harmless:** `http://` is not sent on to `https://` until "Always Use HTTPS" is on in Cloudflare (SSL/TLS, Edge
-Certificates; for the whole domain, so Frank's to decide), and an insecure page has no gamepads and no VR.
+**Known:** in the console, one error: Cloudflare adds its Web Analytics script, which our content security policy refuses (harmless). And `http://` is not sent
+on to `https://` until "Always Use HTTPS" is on in Cloudflare (SSL/TLS, Edge Certificates; for the whole domain, so Frank's to decide): an insecure
+page has no gamepads and no VR.
 
 **Going back.** The site: `pnpm --filter @f-light/server exec wrangler rollback --name f-light-web-test`, or deploy an older commit. The API: deploy an older commit. An older program
 works with newer tables unless a migration took away what it needs (0013 did: before it, the program wrote `user_installs`); then `pnpm api-test:restore` a

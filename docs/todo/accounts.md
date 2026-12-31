@@ -71,15 +71,12 @@ email-only staging test, start with Cloudflare and **one** mail provider. Google
 
 ### Test site
 
-`https://f-light-test.frank-orellana.com`: a landing page, and the web game at `/play/` with the test server's API. Built and tried on this computer, not published.
+`https://f-light-test.frank-orellana.com`: a landing page, and the web game at `/play/` with the test server's API. Online since 2026-12-30, without accounts for now (DECISIONS.md, Accounts).
 The steps, who does each and how to check: [The test site](../../apps/server/README.md#the-test-site).
 
-- [ ] Agent: put the API there first (step 2), publish the site (step 4) and look at it (step 5): what only the real one shows is the certificate, the
-      session cookie over https, and Google, Steam and email with real accounts.
-- [ ] Frank: the sign-in settings on the test server (step 3).
-- [ ] Agent, with Frank: rehearse a restore on the test machine after the first deploy (he asked for it): `pnpm api-test:backup`, change something
-      small, `pnpm api-test:restore FILE`, and look that it is as before.
-- [ ] The landing page itself, in `apps/landing` (a placeholder now).
+- [ ] When Frank wants accounts in the test builds: `TEST_ACCOUNTS` to true (`apps/web/testServers.ts`), the landing page's list of what is not sent
+      names the account again, his sign-in settings on the test server (step 3), and a deploy. To look at then: the session cookie over https, and
+      Google, Steam and email with real accounts.
 - [ ] Backups by themselves (a timer) and a copy off that machine and this computer, once the data there matters: `pnpm api-test:backup` is by hand.
 
 ### Connect staging

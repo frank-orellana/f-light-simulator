@@ -37,7 +37,9 @@ const EMPTY_PROVIDERS: AuthProviders = {
   configured: false, emailOtp: false, emailPassword: false, google: false, steam: false,
 };
 
-export const hasAccountApi = (): boolean => !!API;
+/** False in builds without accounts (testServers.ts): they show nothing of them and ask the server nothing. */
+export const ACCOUNTS: boolean = !import.meta.env.NO_ACCOUNTS;
+export const hasAccountApi = (): boolean => ACCOUNTS && !!API;
 
 async function readErrorCode(res: Response): Promise<string> {
   try {
@@ -55,7 +57,7 @@ async function apiFetch<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<ApiResult<T>> {
-  if (!API) return { ok: false, code: 'no_api', status: 0 };
+  if (!hasAccountApi()) return { ok: false, code: 'no_api', status: 0 };
   try {
     const res = await apiSession(`${API}${path}`, {
       ...init,

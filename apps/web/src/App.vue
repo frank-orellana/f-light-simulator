@@ -43,7 +43,7 @@ import {
     presetOf, withPreset, type GraphicsSettings,
 } from '@f-light/core/settings';
 import { syncingProfileStore } from './platform/syncProfileStore';
-import { fetchSession, type AccountUser } from './platform/account';
+import { ACCOUNTS, fetchSession, type AccountUser } from './platform/account';
 import { hearSignIns } from './platform/appSignIn';
 import { localGameAccount } from './platform/gameAccount';
 import { createControlCalls, type ControlCall } from './input/controlCalls';
@@ -319,6 +319,7 @@ function applySyncedProfile(merged: Profile) {
 
 /** The browser's answer to a sign-in is told there. */
 function showAccount() {
+  if (!ACCOUNTS) return;
   welcomeUp.value = false;
   settingsTab.value = 'account';
   settingsOpen.value = true;
@@ -1385,7 +1386,7 @@ onMounted(async () => {
   if (!benchOn && !previewSlug.value) {
     const restored = restoreAccount().catch(reportAsyncError);
     addEventListener('online', onOnline);
-    hearSignIns(() => restored.then(() => accountUser.value?.id), (outcome) => {
+    if (ACCOUNTS) hearSignIns(() => restored.then(() => accountUser.value?.id), (outcome) => {
       showAccount();
       if (outcome.ok) setSignedInAccount(outcome.user).catch(reportAsyncError);
     });

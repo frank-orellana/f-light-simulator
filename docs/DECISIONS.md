@@ -67,6 +67,9 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   before iOS launch. Play Games and Game Center initially provide achievements only.
 - **Account lifecycle** (2026-12-15). Guests can play without registering. Provide JSON profile export
   and in-app deletion with a short grace period.
+- **No accounts in test builds for now** (Frank, 2026-12-31): the hosted test site and the Android and Windows test apps have no Account
+  settings and ask the server nothing about accounts (`TEST_ACCOUNTS` in `apps/web/testServers.ts`); he enables them later. The dev
+  server, previews and players' builds are as before.
 - **Usage reports stay anonymous** (Frank, 2026-12-28): nothing links an install id to an account, signed in or not. The one
   exception is a bug report on which the player ticked "Contact me": it keeps both, and the box says so. Unticked, nothing
   of the account is saved with it.

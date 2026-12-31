@@ -98,7 +98,6 @@ export const es: Texts = {
   sentNumber: 'Un número aleatorio, para poder leer juntos los informes de un mismo dispositivo',
   sentNotTitle: 'Lo que no llevan',
   sentNotName: 'Tu nombre ni tu correo',
-  sentNotAccount: 'Tu cuenta del juego, si creas una',
   sentNotIp: 'Tu dirección de internet (IP): no se guarda',
   sentOff: '<strong>Están activados desde el principio.</strong> Para desactivarlos: en el juego, abre Ajustes, General, Privacidad, y desactiva «Compartir datos de uso anónimos».',
   sentKept: 'Los informes se borran a los 180 días; una copia de seguridad puede conservarlos más tiempo. Si una página de este sitio se cierra por un fallo, Chrome y Edge pueden enviar por su cuenta un breve informe, sin el número; ese ajuste no lo impide.',

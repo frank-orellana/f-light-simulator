@@ -12,7 +12,7 @@ import { contentSecurityPolicy, headersFile, hostedHeaders, readHeadersFile } fr
 import { devStatePlugin } from './devState.ts';
 import { devFeatureDefines } from './devFeatures.ts';
 import { appTitle, type BuildOf } from './appTitle.ts';
-import { TEST_API, TEST_FEATURES, TEST_STORE } from './testServers.ts';
+import { TEST_ACCOUNTS, TEST_API, TEST_FEATURES, TEST_STORE } from './testServers.ts';
 import { readVersion } from '@f-light/core/version';
 
 
@@ -250,12 +250,14 @@ export default defineConfig(({ command, mode }) => ({
       'import.meta.env.VITE_API_URL': JSON.stringify(builtUrls(mode)[0]),
       'import.meta.env.VITE_PLACES_BASE_URL': JSON.stringify(builtUrls(mode)[1]),
       ...devFeatureDefines(TEST_FEATURES),
+      'import.meta.env.NO_ACCOUNTS': String(!TEST_ACCOUNTS),
     }),
     // pnpm bench --serve: a build opened to be played (e2e/bench.ts, PLAYED).
     ...(mode === 'bench' && devFeatureDefines(process.env.F_LIGHT_DEV_FEATURES)),
     ...((mode === 'offline' || mode === 'android') && {
       'import.meta.env.VITE_API_URL': JSON.stringify(appApi),
       'import.meta.env.APP_BUILD': JSON.stringify(appChannel),
+      'import.meta.env.NO_ACCOUNTS': String(appChannel === 'test' && !TEST_ACCOUNTS),
       'import.meta.env.APP_UPDATES': JSON.stringify(appUpdates),
       'import.meta.env.APP_ADDRESSES': JSON.stringify(appAddresses),
       'import.meta.env.VITE_PLACES_BASE_URL': JSON.stringify(appStore),

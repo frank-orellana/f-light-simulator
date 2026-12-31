@@ -97,7 +97,6 @@ export const en = {
   sentNumber: 'A random number, so reports from one device can be read together',
   sentNotTitle: 'Not in them',
   sentNotName: 'Your name or email',
-  sentNotAccount: 'Your game account, if you make one',
   sentNotIp: 'Your internet (IP) address: it isn’t stored',
   sentOff: '<strong>They are on from the start.</strong> To turn them off: in the game, open Settings, General, Privacy, and switch off “Share anonymous usage data”.',
   sentKept: 'Reports are deleted after 180 days; a backup copy can hold them for longer. If a page here crashes, Chrome and Edge may send a short crash report on their own, without the number; that switch doesn’t stop it.',

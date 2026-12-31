@@ -5,3 +5,5 @@ export const TEST_STORE = 'https://maps-test.frank-orellana.com', TEST_API = 'ht
 export const TEST_SITE = 'https://f-light-test.frank-orellana.com';
 /** Developer features (devFeatures.ts): what the Test store has is all shown, released to players or not; and flights are recorded, for bug reports. */
 export const TEST_FEATURES = 'drafts,flight-log';
+/** Accounts are off in the test builds for now (Frank, 2026-12-31): no Account settings, and nothing about them is asked of the server. */
+export const TEST_ACCOUNTS = false;
