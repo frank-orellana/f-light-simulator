@@ -329,6 +329,7 @@ export function groundMaterial(
     walls,
     worldBase,
   );
+  material.freeze(); // its own settings never change, and the plugins' are bound all the same, once a frame and camera
   material.onDisposeObservable.add(() => {
     for (const t of loaded) t.dispose();
   });

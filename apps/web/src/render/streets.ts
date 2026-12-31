@@ -104,6 +104,7 @@ export function createStreets(scene: Scene, map: FieldMap, parts: readonly Terra
   new StreetFade(material, reach);
   receiveShade(material, false);
   detailGround(material, scenery, 'paving');
+  material.freeze(); // never changed
 
   let lastSpare = 0;
   const squares = new Map<string, Square>(), meshes = new Set<Mesh>(), wanted: Square[] = [];

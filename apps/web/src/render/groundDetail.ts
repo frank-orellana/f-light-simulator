@@ -146,8 +146,7 @@ vec3 detailedPaving(vec3 colour, vec2 at) {
   }
 }
 
-/** Gives a plain material the ground's detail. strength: of paving, 1 for asphalt. */
+/** Gives a plain material the ground's detail; it may be frozen: what the floating origin moves is bound all the same, once a frame and camera. strength: of paving, 1 for asphalt. */
 export function detailGround(material: StandardMaterial, scenery: SceneryDetail, kind: Kind, strength = 1) {
-  material.unfreeze(); // the floating origin moves
   new GroundDetail(material, detailTexture(material.getScene()), kind, strength, scenery === 'low');
 }
