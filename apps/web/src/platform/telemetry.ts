@@ -7,7 +7,8 @@ import { logLine } from './bugLog';
 import { debug, debugLog, errorLog } from './debug';
 import { runtime } from './runtime';
 
-// Anonymous usage telemetry. A no-op without VITE_API_URL or when the player opts out.
+// Anonymous usage telemetry. A no-op without VITE_API_URL, when the player opts out, or while they must be asked first
+// (app/useUsageReports.ts decides). Nothing is kept on the device either until it is on.
 // Events are queued and sent every 30 s and when the page is hidden (errors at once),
 // as text/plain, so the browser sends no CORS preflight.
 
@@ -20,8 +21,8 @@ const FLIGHTS_KEY = 'f-light.telemetry-flights';
 const DAY = 24 * 60 * 60 * 1000;
 
 let enabled = false;
-// Until the profile says whether the player opted out, events wait in the queue (e.g. an
-// error while loading that profile) and are dropped if telemetry turns out to be off.
+// Until it is known whether reports may go, events wait in the queue, in memory only (e.g. an
+// error while loading the profile), and are dropped if telemetry turns out to be off.
 let decided = false;
 let queue: TelemetryEvent[] = [];
 let timer: ReturnType<typeof setInterval> | undefined;
@@ -127,18 +128,22 @@ const onVisibility = () => { if (document.hidden) flush(); };
 /** Failures go at once: what broke may take the page with it before the next send. */
 const urgent = (e: TelemetryEvent) => e.type === 'error' && e.level !== 'warning';
 
-export function setTelemetryEnabled(on: boolean) {
+/** keepHeld: off only until the next start, so what an earlier one could not send stays, unsent. */
+export function setTelemetryEnabled(on: boolean, keepHeld = false) {
   enabled = on && !!API;
+  const waited = !decided;
   decided = true;
   let state = 'on';
   if (!API) state = 'off (no VITE_API_URL)';
-  else if (!on) state = 'off (opted out)';
+  else if (!on) state = keepHeld ? 'off until the next start (country unknown)' : 'off (opted out, or not asked yet)';
   // installId may still be null: it is only created when something is sent.
   debugLog(`telemetry: ${state}`, { endpoint: API ?? null, installId });
   if (!enabled) {
     queue = [];
-    outbox.set([]);
-    flights.set({});
+    if (!keepHeld) {
+      outbox.set([]);
+      flights.set({});
+    }
     flightKept = false;
     if (timer) {
       clearInterval(timer);
@@ -149,6 +154,7 @@ export function setTelemetryEnabled(on: boolean) {
     }
     return;
   }
+  if (waited) queue = queue.filter((e) => !seenToday(e));
   if (!timer) {
     checkFlights();
     timer = setInterval(() => { checkFlights(); flush(); }, debug || import.meta.env.DEV ? 5_000 : 30_000);
@@ -157,6 +163,19 @@ export function setTelemetryEnabled(on: boolean) {
     document.addEventListener('visibilitychange', onVisibility);
   }
   if (queue.some(urgent)) flush(); // they waited for the player's choice
+}
+
+/** Once per controller per day per install is enough to count users. */
+function seenToday(e: TelemetryEvent) {
+  if (e.type !== 'controller_seen') return false;
+  const seen = storage<Record<string, number>>(SEEN_KEY, {});
+  const all = seen.get();
+  if (Date.now() - (all[e.key] ?? 0) < DAY) {
+    debugLog(`telemetry: ${e.type} (skipped: already sent today)`, e);
+    return true;
+  }
+  seen.set({ ...all, [e.key]: Date.now() });
+  return false;
 }
 
 const clip = (s: string | undefined, max: number) => s?.slice(0, max);
@@ -185,16 +204,7 @@ export function track(event: NewEvent) {
     debugLog(`telemetry: ${e.type} (not sent: telemetry off)`, e);
     return;
   }
-  if (e.type === 'controller_seen') {
-    // Once per controller per day per install is enough to count users.
-    const seen = storage<Record<string, number>>(SEEN_KEY, {});
-    const all = seen.get();
-    if (Date.now() - (all[e.key] ?? 0) < DAY) {
-      debugLog(`telemetry: ${e.type} (skipped: already sent today)`, e);
-      return;
-    }
-    seen.set({ ...all, [e.key]: Date.now() });
-  }
+  if (decided && seenToday(e)) return;
   queue.push(e);
   debugLog(`telemetry: ${e.type} (queued)`, e);
   if (urgent(e)) flush();
@@ -235,4 +245,10 @@ export function resetTelemetryInstall() {
   flightKept = false;
   installId = null;
   installStore.set(null);
+}
+
+/** Takes away what an earlier version kept for a player who was never asked: none of it is sent, whatever they answer. */
+export function forgetTelemetry() {
+  resetTelemetryInstall();
+  try { for (const key of [INSTALL_KEY, SEEN_KEY, OUTBOX_KEY, FLIGHTS_KEY]) localStorage.removeItem(key); } catch { /* storage blocked */ }
 }

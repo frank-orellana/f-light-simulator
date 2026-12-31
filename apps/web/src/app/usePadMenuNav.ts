@@ -7,6 +7,7 @@ import type { ConnectedPad } from '../input/gamepad';
 import { selectedKnown } from '../input/knownControllers';
 import { SwitchPress } from '../input/switchPress';
 import type StartMenu from '../ui/StartMenu.vue';
+import type UsageBar from '../ui/UsageBar.vue';
 import { raw } from '../ui/live';
 import type VrChoice from '../ui/VrChoice.vue';
 import { emaxE8PartsOf, hotasPartsOf, joyconPartsOf, pocketPartsOf, switchProPartsOf, xboxPartsOf } from '../ui/xboxParts';
@@ -41,6 +42,7 @@ export interface PadMenuNavDeps {
 export function usePadMenuNav(deps: PadMenuNavDeps) {
   const startMenuRef = ref<InstanceType<typeof StartMenu>>();
   const vrChoiceRef = ref<InstanceType<typeof VrChoice>>();
+  const usageBarRef = ref<InstanceType<typeof UsageBar>>();
   let lastPadBack = false;
   let lastPadConfirm = false;
   let padNavDir = '';
@@ -67,7 +69,7 @@ export function usePadMenuNav(deps: PadMenuNavDeps) {
     // In VR the page's screens are not seen: its own menu reads the controller (stepVrPanels).
     const nav = menuNavActive() && !deps.inVr.value;
     const asked = deps.flying.value && deps.vrAsk.value ? vrChoiceRef.value : undefined;
-    const menu = asked ?? (nav ? startMenuRef.value : undefined);
+    const menu = asked ?? (nav ? startMenuRef.value : undefined), bar = usageBarRef.value?.root;
     const backDown = !!gp?.buttons[1]?.pressed;
     if (backDown && !lastPadBack) {
       if (asked) deps.flying.value = false;
@@ -86,7 +88,7 @@ export function usePadMenuNav(deps: PadMenuNavDeps) {
     const confirmDown = !!gp?.buttons[0]?.pressed, channel = selectChannel.value;
     const switched = radioSelect.read(channel === undefined ? undefined : raw.value[channel], performance.now());
     if ((confirmDown && !lastPadConfirm) || switched) {
-      if (menu) menu.confirm();
+      if (menu) menu.confirm(bar);
       else if (!deps.inVr.value && deps.flying.value && (deps.raceDone.value || deps.trainingComplete.value || deps.missionDone.value) && !deps.settingsOpen.value && !deps.calibrating.value) {
         (document.activeElement as HTMLElement | null)?.click();
       }
@@ -123,10 +125,10 @@ export function usePadMenuNav(deps: PadMenuNavDeps) {
     if (key !== padNavDir) {
       padNavDir = key;
       padNavNext = now + 380;
-      menu.navigate(dx, dy);
+      menu.navigate(dx, dy, bar);
     } else if (now >= padNavNext) {
       padNavNext = now + 160;
-      menu.navigate(dx, dy);
+      menu.navigate(dx, dy, bar);
     }
   }
 
@@ -179,6 +181,7 @@ export function usePadMenuNav(deps: PadMenuNavDeps) {
   return {
     startMenuRef,
     vrChoiceRef,
+    usageBarRef,
     menuNavActive,
     backToFlight,
     padMenu,

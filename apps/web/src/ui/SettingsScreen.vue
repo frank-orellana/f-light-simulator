@@ -43,6 +43,8 @@ const TOUCH_MODES: TouchMode[] = ['on', 'off'];
 
 const props = defineProps<{
   profile: Profile;
+  /** Usage reports go: not only the profile's switch, as a player may not have been asked yet (app/useUsageReports.ts). */
+  usageOn: boolean;
   deviceId: string; // empty when no controller is connected
   deviceKey: string; // its model, as profile.controllers is keyed
   deviceName: string;
@@ -216,7 +218,7 @@ async function importFile(e: Event) {
             <h2>{{ t.settingsSections.privacy }}</h2>
             <div class="row">
               <div class="rl"><b>{{ t.shareUsage }}</b><span class="hp">{{ t.shareUsageNote }}</span></div>
-              <button class="sw" role="switch" :aria-checked="profile.telemetry" :aria-label="t.shareUsage" @click="emit('telemetry', !profile.telemetry)"><i /></button>
+              <button class="sw" role="switch" :aria-checked="usageOn" :aria-label="t.shareUsage" @click="emit('telemetry', !usageOn)"><i /></button>
             </div>
           </section>
           <DownloadsCard class="card" :in-use="inUse" />

@@ -270,6 +270,7 @@ export const settings = {
     lookSide: ['Look left', 'Look right'], lookUp: ['Look down', 'Look up'], twistGrip: ['Less throttle', 'More throttle'],
   },
   shareUsage: 'Share anonymous usage data',
+  usageAsk: { question: 'Share anonymous usage data to help us fix the game?', share: 'Share', no: 'No thanks' },
   restartInPlace: 'After a crash, restart where it happened',
   debugPanel: 'Debug (?debug=1)',
   realismNote: 'Relaxed: no wind, unlimited flight time, engines running. Realistic: gusty wind, batteries and fuel run down, and the engine starts stopped. Change one of them and it is Custom.',

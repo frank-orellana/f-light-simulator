@@ -319,13 +319,16 @@ watch(screen, async () => {
   await nextTick();
   if (root.value) ensureFocus(root.value);
 });
-function navigate(dx: number, dy: number) {
+/** bar: one over the menu that the controller reaches too (UsageBar.vue). */
+function navigate(dx: number, dy: number, bar?: HTMLElement) {
   padNav.value = true;
-  if (root.value) moveFocus(root.value, dx, dy);
+  if (root.value) moveFocus(root.value, dx, dy, bar);
 }
-function confirm() {
+function confirm(bar?: HTMLElement) {
   padNav.value = true;
   if (!root.value) return;
+  const active = document.activeElement as HTMLElement | null;
+  if (active && bar?.contains(active)) { active.click(); return; }
   const el = ensureFocus(root.value);
   if (el && el.tagName !== 'INPUT') el.click();
 }

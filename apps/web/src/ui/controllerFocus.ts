@@ -29,12 +29,20 @@ export function ensureFocus(root: HTMLElement): HTMLElement | null {
 /**
  * Moves focus from the currently focused element in root along (dx, dy), where dx is right (+1)
  * or left (-1) and dy is down (+1) or up (-1). Returns true when focus landed on an element.
+ * bar: a bar over root (UsageBar.vue), reached as if it lay between everything else and Fly.
  */
-export function moveFocus(root: HTMLElement, dx: number, dy: number): boolean {
-  const items = visibleElements(root);
-  if (!items.length) return false;
+export function moveFocus(root: HTMLElement, dx: number, dy: number, bar?: HTMLElement): boolean {
   const active = document.activeElement as HTMLElement | null;
-  if (!active || !root.contains(active) || !items.includes(active)) {
+  const inBar = !!active && !!bar?.contains(active);
+  if (inBar && dy > 0) {
+    const fly = visibleElements(root).find((el) => el.matches('.fly'));
+    fly?.focus();
+    return !!fly;
+  }
+  const items = !inBar ? visibleElements(root) : dx ? visibleElements(bar!)
+    : [active, ...visibleElements(root).filter((el) => !el.matches('.fly') && center(el).y < bar!.getBoundingClientRect().top)];
+  if (!items.length) return false;
+  if (!active || !items.includes(active)) {
     const first = ensureFocus(root);
     first?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     return !!first;
@@ -57,6 +65,7 @@ export function moveFocus(root: HTMLElement, dx: number, dy: number): boolean {
       best = el;
     }
   }
+  if (bar && !inBar && (dy > 0 ? !active.matches('.fly') && (!best || best.matches('.fly')) : dy < 0 && active.matches('.fly'))) best = visibleElements(bar)[0] ?? best;
   if (!best) return false;
   best.focus();
   best.scrollIntoView({ block: 'nearest', inline: 'nearest' });

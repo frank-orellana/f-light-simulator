@@ -269,6 +269,7 @@ export const settings: typeof enSettings = {
     lookSide: ['Mirar a la izquierda', 'Mirar a la derecha'], lookUp: ['Mirar abajo', 'Mirar arriba'], twistGrip: ['Menos gas', 'Más gas'],
   },
   shareUsage: 'Compartir datos de uso anónimos',
+  usageAsk: { question: '¿Compartes datos de uso anónimos para ayudarnos a arreglar el juego?', share: 'Compartir', no: 'No, gracias' },
   restartInPlace: 'Tras un choque, reiniciar donde ocurrió',
   debugPanel: 'Depuración (?debug=1)',
   realismNote: 'Relajado: sin viento, tiempo de vuelo ilimitado, motores en marcha. Realista: viento racheado, la batería y el combustible se gastan y el motor empieza parado. Si cambias uno de ellos, es Personalizado.',
