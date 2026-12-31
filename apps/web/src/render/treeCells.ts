@@ -123,17 +123,20 @@ function laterOf(cell: TreeCell, engine: ThinEngine): Later {
   return later;
 }
 
-/** Draws so many of a tile's copies, from the cell's first on, with their material bound: how many corners. */
-export function drawFrom(mesh: Mesh, cell: TreeCell | undefined, count: number, effect: Effect, engine: ThinEngine, fillMode: number) {
-  const part = mesh.subMeshes[0], later = cell?.start ? laterOf(cell, engine) : undefined;
+/**
+ * Draws so many of a tile's copies, from the cell's first on, with their material bound: how many corners.
+ * plain: by the plainer shape the mesh has behind its own in its list of corners, if any, for copies small on the screen.
+ */
+export function drawFrom(mesh: Mesh, cell: TreeCell | undefined, count: number, effect: Effect, engine: ThinEngine, fillMode: number, plain = false) {
+  const part = mesh.subMeshes[0], behind = plain ? mesh.getTotalIndices() - part.indexCount : 0, later = cell?.start ? laterOf(cell, engine) : undefined;
   if (fillMode === Constants.MATERIAL_TriangleFillMode) {
     mesh.geometry!._bind(effect, undefined, later?.buffers, later?.made);
-    engine.drawElementsType(fillMode, part.indexStart, part.indexCount, count);
+    engine.drawElementsType(fillMode, behind ? part.indexCount : part.indexStart, behind || part.indexCount, count);
   } else { // the lines of all of it (the debug view)
     mesh.geometry!._bind(effect, part._getLinesIndexBuffer(mesh.getIndices()!, engine), later?.buffers);
     mesh._draw(part, fillMode, count);
   }
-  return part.indexCount * count;
+  return (behind || part.indexCount) * count;
 }
 
 /** Whether any of a box, a cell's or a whole tile's, is on the seen side of all these planes. */

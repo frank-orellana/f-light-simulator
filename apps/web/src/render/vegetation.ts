@@ -473,7 +473,7 @@ const worldVertex = /* glsl */ `
 #endif
     treeHold(cell, grid, tint.w, box, slants);
     vec4 cuts = vec4(slants.x - box.x - box.y, box.z - box.y - slants.y, box.z + box.w - slants.z, slants.w - box.x + box.w);
-    cuts = clamp(cuts, 0.0, 0.5 * min(box.z - box.x, box.w - box.y));
+    cuts = position.z == 0.0 ? vec4(0.0) : clamp(cuts, 0.0, 0.5 * min(box.z - box.x, box.w - box.y));
     vec2 corner = treeEighth(box, cuts, step(0.0, position.xy), position.z > 0.0) - 0.5;
     worldPos = vec4(centre + (right * corner.x + up * corner.y) * 2.0 * size, 1.0);
 #ifdef TREE_BLEND
@@ -961,14 +961,19 @@ function mergedBillboards(scene: Scene, name: string, sides: number, quads: numb
   return mesh;
 }
 
-/** The impostor's quad, its corners cut: which one by the sign of x, y and z (EIGHT; the shader places it); its box holds a tree 1 m tall. */
+/**
+ * The impostor's quad, its corners cut: which one by the sign of x, y and z (EIGHT; the shader places it); its box holds a tree 1 m tall.
+ * Behind it, for far trees, the same quad whole (z is 0), of half the corners (treeCells.ts, drawFrom).
+ */
 function impostorQuad(scene: Scene, name: string, radius: number) {
   const data = new VertexData();
-  data.positions = EIGHT.flatMap(([x, y, along]) => [x ? radius : -radius, y ? 1 : -0.25, along ? radius : -radius]);
-  data.indices = EIGHT_TRIANGLES;
-  data.normals = EIGHT.flatMap(() => [0, 0, -1]);
+  const at = ([x, y]: readonly number[], z: number) => [x ? radius : -radius, y ? 1 : -0.25, z], whole = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  data.positions = [...EIGHT.flatMap((c) => at(c, c[2] ? radius : -radius)), ...whole.flatMap((c) => at(c, 0))];
+  data.indices = [...EIGHT_TRIANGLES, 8, 9, 10, 8, 10, 11];
+  data.normals = data.positions.map((_, i) => (i % 3 === 2 ? -1 : 0));
   const mesh = new Mesh(name, scene);
   data.applyToMesh(mesh);
+  mesh.subMeshes[0].indexCount = EIGHT_TRIANGLES.length;
   return mesh;
 }
 

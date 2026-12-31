@@ -128,6 +128,7 @@ export function shared(source: Geometry, name: string) {
 export function copyOf(source: Mesh, name: string) {
   const mesh = new Mesh(name, source.getScene());
   shared(source.geometry!, name).applyToMesh(mesh);
+  mesh.subMeshes[0].indexCount = source.subMeshes[0].indexCount; // not a plainer shape kept behind it (treeCells.ts, drawFrom)
   mesh.material = source.material;
   mesh.sideOrientation = source.sideOrientation;
   mesh.hasVertexAlpha = source.hasVertexAlpha;
