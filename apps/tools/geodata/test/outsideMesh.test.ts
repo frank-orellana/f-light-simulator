@@ -88,11 +88,11 @@ test('a step is lifted as one where the ground bulges into its middle', () => {
   assert.ok(tops.length && tops.every((y) => y > 1.4 && y < 1.6));
 });
 
-test('steps lifted out of our ground keep their order, each over the one before', () => {
-  const stair = Array.from({ length: 4 }, (_, i) => box([-10, 0, 12 - 0.5 * i], [10, 0.4 + 0.2 * i, 13 - 0.5 * i], STONE, GRASS)).flat(), house = box([-10, 0, -10], [10, 12, 10], STONE, ROOF);
-  const { parts, down } = outsideParts([...house, ...stair], house, { at: AT, sea: 10, ground: (_, z) => (z > 10.5 ? 11.2 : 9), lot: 1 });
+test('steps that our ground brings to about one height become one tread, the next keep their order', () => {
+  const stair = Array.from({ length: 6 }, (_, i) => box([-10, 0, 13.5 - 0.5 * i], [10, 0.4 + 0.2 * i, 14.5 - 0.5 * i], STONE, GRASS)).flat(), house = box([-10, 0, -10], [10, 12, 10], STONE, ROOF);
+  const { parts, down } = outsideParts([...house, ...stair], house, { at: AT, sea: 10, ground: (_, z) => (z > 12 ? 11.2 : z > 10.5 ? 11.25 : 9), lot: 1 });
   const tops = [...new Set(parts.flatMap(({ solid: { points } }) => points.map((p) => +(p[1] - down).toFixed(2))).filter((y) => y > 1 && y < 3))].sort((a, b) => a - b);
-  assert.deepEqual(tops, [1.24, 1.29, 1.34, 1.39]);
+  assert.deepEqual(tops, [1.29, 1.4]);
 });
 
 test('a stair of tall boxes that stand in each other keeps its risers', () => {
