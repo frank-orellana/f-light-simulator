@@ -51,9 +51,6 @@ class DistanceFade extends MaterialPluginBase {
       vertex: `#ifdef DISTANCE_FADE
 uniform vec4 fadeRange;
 #endif`,
-      fragment: `#ifdef DISTANCE_FADE
-uniform vec4 fadeRange;
-#endif`,
     };
   }
   override bindForSubMesh(ubo: UniformBuffer) {
@@ -63,25 +60,38 @@ uniform vec4 fadeRange;
     if (shaderType !== 'fragment') {
       return {
         CUSTOM_VERTEX_DEFINITIONS: `
+#ifdef DISTANCE_FADE
+varying vec2 vFade; // how far in, how far out
+#endif
 #ifdef FADE_BY_TREE
-varying vec2 vFade; // how far in, how far out: the same all over a tree
 float fadeOver(float seen, float from, float to, float own) {
   float over = min(${(this.dissolve ?? 1).toFixed(1)}, to - from);
   return (seen - from - own * (to - from - over)) / over;
 }
 #endif`,
         // A tree is 1 m tall in its own axes, and no part of its pictures is farther from its
-        // foot than 1.6 times its height. Every corner at one point: nothing is drawn.
+        // foot than 1.6 times its height. Every corner at one point: nothing is drawn. Asked before
+        // anything else is worked out: in the woods on Low a quarter to a half of the trees sent are out of their level's range.
+        CUSTOM_VERTEX_MAIN_BEGIN: `
+#if defined(DISTANCE_FADE) && defined(INSTANCES) && defined(THIN_INSTANCES)
+  float fadeSeen = distance((world * vec4(world3.xyz, 1.0)).xyz, vEyePosition.xyz), fadeSize = 1.6 * length(world1.xyz);
+  if (fadeSeen - fadeSize > fadeRange.w || fadeSeen + fadeSize < fadeRange.x) {
+    gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+    return;
+  }
+#endif`,
+        // Each corner's: the distance is as good as straight between a tree's corners, and a root less for each pixel.
         CUSTOM_VERTEX_MAIN_END: `
 #ifdef DISTANCE_FADE
   {
-    float seen = distance(finalWorld[3].xyz, vEyePosition.xyz), size = 1.6 * length(finalWorld[1].xyz);
-    if (seen - size > fadeRange.w || seen + size < fadeRange.x) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
 #ifdef FADE_BY_TREE
+    float seen = distance(finalWorld[3].xyz, vEyePosition.xyz);
     // Its own number comes of its height and turn: the same in every level, wherever the floating origin is.
     float own = fract(17.31 * length(finalWorld[1].xyz) + 23.17 * finalWorld[0].x + 29.53 * finalWorld[0].z);
     vFade = vec2(fadeOver(seen, fadeRange.x, fadeRange.y, own), fadeOver(seen, fadeRange.z, fadeRange.w, own));
     if (vFade.x <= 0.0 || vFade.y >= 1.125) gl_Position = vec4(0.0, 0.0, 2.0, 1.0); // soft, an eighth past its end (fadeSoft)
+#else
+    vFade = (distance(vPositionW, vEyePosition.xyz) - fadeRange.xz) / (fadeRange.yw - fadeRange.xz);
 #endif
   }
 #endif`,
@@ -93,19 +103,13 @@ float fadeOver(float seen, float from, float to, float own) {
 #ifdef FADE_SOFT
 float fadeSoft = 1.0;
 #endif
-#ifdef FADE_BY_TREE
+#ifdef DISTANCE_FADE
 varying vec2 vFade;
 #endif`,
       CUSTOM_FRAGMENT_MAIN_BEGIN: `
 #ifdef DISTANCE_FADE
   {
-#ifdef FADE_BY_TREE
     float shown = vFade.x, gone = vFade.y;
-#else
-    float seen = distance(vPositionW, vEyePosition.xyz);
-    float shown = (seen - fadeRange.x) / (fadeRange.y - fadeRange.x);
-    float gone = (seen - fadeRange.z) / (fadeRange.w - fadeRange.z);
-#endif
     if (shown < 1.0 || gone > 0.0) {
       ${BAYER}
 #ifdef FADE_SOFT
