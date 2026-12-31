@@ -7,11 +7,12 @@ const { Scene } = await import('@babylonjs/core/scene');
 const { FreeCamera } = await import('@babylonjs/core/Cameras/freeCamera');
 const { StandardMaterial } = await import('@babylonjs/core/Materials/standardMaterial');
 const { Matrix, Vector3 } = await import('@babylonjs/core/Maths/math.vector');
+const { Mesh } = await import('@babylonjs/core/Meshes/mesh');
 const { CreateBox } = await import('@babylonjs/core/Meshes/Builders/boxBuilder');
 const { createTreeBatches, skipTiles } = await import('../src/render/treeBatch.ts');
 const { fadeWithDistance } = await import('../src/render/distanceFade.ts');
 const { isBatched } = await import('../src/render/batch.ts');
-const { instances } = await import('../src/render/tiles.ts');
+const { freezeStill, instances } = await import('../src/render/tiles.ts');
 const { asBuilt, createTreeOrder } = await import('../src/render/treeOrder.ts');
 
 test('Tiles of trees are drawn by one mesh, those shown, in reach and in sight, nearest first, but what a camera skips', async () => {
@@ -75,9 +76,9 @@ test('Tiles wholly nearer or farther than their material draws are left out, by 
     instances(mesh, z.map((at) => Matrix.Translation(0, 0, at)));
     mesh.freezeWorldMatrix();
     batches.add(mesh, 'oak');
-    mesh.isInFrustum = () => { asked.push(name); return false; };
   };
   const asked: string[] = [];
+  skipTiles(camera, ({ name }) => { asked.push(name); return true; });
   tile('near', 50, 350);
   tile('into the band', 50, 450);
   tile('across it', 50, 1500);
@@ -86,6 +87,38 @@ test('Tiles wholly nearer or farther than their material draws are left out, by 
   scene.updateTransformMatrix(true);
   scene.meshes.find((m) => m.getClassName() === 'TreeHost')!.isInFrustum(scene.frustumPlanes);
   assert.deepEqual(asked, ['into the band', 'across it', 'out of the band']);
+  scene.dispose();
+});
+
+test('The tiles a camera sees are those that Babylon finds in its view by their boxes', () => {
+  const scene = new Scene(new NullEngine()), camera = new FreeCamera('eye', new Vector3(20, 30, -10), scene);
+  const batches = createTreeBatches(scene), material = new StandardMaterial('leaves', scene), tiles: InstanceType<typeof Mesh>[] = [];
+  let seed = 7;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < 400; i++) {
+    const mesh = CreateBox(`${i}`, { size: 1 }, scene), wide = 5 + 80 * random(), x = 900 * (random() - 0.5), z = 900 * (random() - 0.5);
+    mesh.material = material;
+    mesh.position.set(x, 0, z); // as the streamed ones, each placed from its middle
+    instances(mesh, Array.from({ length: 6 }, () => Matrix.Translation(wide * (random() - 0.5), 60 * random(), wide * (random() - 0.5))));
+    freezeStill(mesh);
+    mesh.cullingStrategy = Mesh.CULLINGSTRATEGY_STANDARD; // by the box too, not only the ball round it
+    batches.add(mesh, 'oak');
+    tiles.push(mesh);
+  }
+  let found: string[] = [], some = 0;
+  skipTiles(camera, ({ name }) => { found.push(name); return true; });
+  const host = scene.meshes.find((m) => m.getClassName() === 'TreeHost')!;
+  for (let turn = 0; turn < 60; turn++) {
+    camera.position.set(400 * (random() - 0.5), 5 + 100 * random(), 400 * (random() - 0.5));
+    camera.rotation.set(1.2 * (random() - 0.3), 6.3 * random(), random() - 0.5);
+    camera.computeWorldMatrix();
+    scene.updateTransformMatrix(true);
+    found = [];
+    host.isInFrustum(scene.frustumPlanes);
+    assert.deepEqual(found, tiles.filter((tile) => tile.isInFrustum(scene.frustumPlanes)).map(({ name }) => name), `turn ${turn}`);
+    some += found.length;
+  }
+  assert.ok(some > 60 * 20 && some < 60 * 380, `${some} in view in all`);
   scene.dispose();
 });
 
