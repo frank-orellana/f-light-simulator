@@ -454,12 +454,22 @@ the place where it stands (`Standing`: the ground it is counted from, metres eas
 A change in the editor is on the map once its tiles are made anew.
 
 - **Colours only:** a city's tiles have no pictures, and a `mesh` part would come out as the box round it.
+- **Windows by name:** `facades` in `Standing` gives a material a facade the game draws (`strips` of offices, `glass`), as Logan's control tower has (`loganTower.ts`). The rest stay plain walls.
 - **The ground is at height 0:** what starts within 5 cm of it goes down into a slope; what is higher, as a pool, stays where it is.
 - **Hidden faces are dropped** as the tile is made (`hidden.ts`), so build of whole blocks and let them touch or go into each other; a gap of 1 cm between two shows both their ends.
 - **Make full what nobody gets into:** a hidden block in each closed room, a wedge under stairs (group `inside` in the Capitol, the White House and the Lincoln Memorial). Else one flies about in there, and its inner faces are drawn.
 - **The game asks each part alone** whether a place is solid: the first face over it has to be a top. So blocks that stand on or in each other go in parts of their own (`layers`), and a block
   over open air keeps its underside, seen or not.
 - **Cheap ornaments:** a cone (`topRadius` 0) flat on a wall takes 8 triangles, a disc 24; a `tube` of 3 `sides` makes a garland; `flutes` groove a column.
+
+### A model the game places itself
+
+The hangars, windsocks and PAPI units of the airfields are `hangar`, `windsock` and `papiUnit`. The game reads their files (core
+`model/airfield.ts`, apart from the catalogue, which it does not carry) and stands copies as thin instances: one draw call for all hangars, one for all units.
+
+- **`hangar`** is stretched to the walls of each flat-roofed building with a door on the map (22 x 8 x 26 m as drawn: change `HANGAR` with it), so keep its ornaments few and square.
+- **`windsock`:** what is in the group `sock` turns and lifts with the wind, on the group's own pivot. The rest stands still.
+- **`papiUnit`:** the box only. Its red and white light is the game's (`airfieldAids.ts`), and so is the circle round a windsock.
 
 ### Turning a building made in code into our own shapes
 
