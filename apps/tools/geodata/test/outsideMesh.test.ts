@@ -81,6 +81,13 @@ test('steps come out of our ground where that takes them for a slope', () => {
   assert.equal(Math.max(...tops(11.5)), 1.5);
 });
 
+test('a step is lifted as one where the ground bulges into its middle', () => {
+  const steps = box([-10, 0, 10], [10, 1, 11], STONE, GRASS), house = box([-10, 0, -10], [10, 12, 9], STONE, ROOF);
+  const { parts, down } = outsideParts([...house, ...steps], house, { at: AT, sea: 10, ground: (x, z) => (z > 9.5 ? 11.5 - 0.1 * Math.abs(x) : 9), lot: 1 });
+  const tops = parts.flatMap(({ solid }) => solid.points.map((p) => p[1] - down)).filter((y) => y > 0.8 && y < 5);
+  assert.ok(tops.length && tops.every((y) => y > 1.4 && y < 1.6));
+});
+
 test('a stair of tall boxes that stand in each other keeps its risers', () => {
   const stair = Array.from({ length: 6 }, (_, i) => box([-14, 0, 10 + 0.5 * i], [14, 3 - 0.2 * i, 11 + 0.5 * i], STONE, GRASS)).flat(), risers = new Set<string>();
   for (const { solid: { points, triangles } } of partsOf(stair)) for (const t of triangles) { const zs = t.map((i) => points[i][2]); if (Math.max(...zs) - Math.min(...zs) < 0.01) risers.add(zs[0].toFixed(1)); }
