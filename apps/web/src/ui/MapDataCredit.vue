@@ -23,7 +23,8 @@ defineProps<{ full?: boolean }>();
       <br>{{ t.cityCredit }}
       <a href="https://www.bostonplans.org/3d-data-maps" target="_blank" rel="noopener">City of Boston (PDDL)</a> ·
       <a href="https://data.sf.gov/d/ynuv-fyni" target="_blank" rel="noopener">City and County of San Francisco (PDDL)</a> ·
-      <a href="https://www.usgs.gov/3d-elevation-program" target="_blank" rel="noopener">USGS 3D Elevation Program</a>
+      <a href="https://www.usgs.gov/3d-elevation-program" target="_blank" rel="noopener">USGS 3D Elevation Program</a> ·
+      <a href="https://github.com/tiltshift-maps/tiltshift" target="_blank" rel="noopener">Tiltshift, © 2026 Tiltshift contributors (MIT)</a>
     </template></span>
 </template>
 
