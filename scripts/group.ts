@@ -42,7 +42,6 @@ const GROUPS: Record<string, Group> = {
   },
   assets: {
     ground: { does: "the ground's close-up detail picture", file: 'models/ground.ts', in: ASSETS },
-    'old-trees': { does: 'the trees from before the set, to compare (Blender)', file: 'models/trees.ts', in: ASSETS },
     'leaf-atlas': { does: 'cleans a leaf picture, or packs four: OUT.png IN.png ...', file: 'models/leafAtlas.ts', in: ASSETS },
     'broadleaf-atlas': { does: 'the broadleaf leaf and bark pictures: [OUT_DIR]', file: 'models/broadleafAtlas.ts', in: ASSETS },
     'needle-atlas': { does: "the conifers' needle branches: [OUT.png]", file: 'models/needleAtlas.ts', in: ASSETS },

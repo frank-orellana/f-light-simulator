@@ -1,4 +1,4 @@
-// What the model builds (build.ts, trees.ts) share: finding Blender, reading build.ts's
+// What the model build (build.ts) asks of Blender: finding Blender, reading build.ts's
 // arguments and reading a run's marker line.
 import { existsSync } from 'node:fs';
 
@@ -24,5 +24,5 @@ export function parseBuildArgs(args: readonly string[]) {
   return { ids: args.filter((a) => !a.startsWith('--')), filesOnly };
 }
 
-/** The line a Blender script prints when it has done its work (MODEL ..., TREES ...); undefined if none. */
+/** The line a Blender script prints when it has done its work (THUMB ...); undefined if none. */
 export const markerLine = (log: string, marker: string) => log.split('\n').find((l) => l.startsWith(marker));

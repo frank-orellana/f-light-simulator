@@ -1,7 +1,6 @@
 // The eight-sided outline of what each of the trees' billboards and impostors shows, added to their trees.json as
 // `outlines`. Only that is drawn: of a whole quad's pixels two in three were empty, and trees overlap many
-// deep. Not the leaf clusters' sprigs: tried, and their triangles cost more than the empty pixels. Run by trees.ts
-// and treeSet.ts, or by itself after changing the pictures:
+// deep. Run by treeSet.ts, or by itself after changing the pictures:
 //
 //   node apps/tools/asset-pipeline/models/treeOutlines.ts [folder]
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -12,7 +11,7 @@ import { impostorGrid } from '../../../../packages/core/src/trees.ts';
 /** A picture's cover, 0 to 255, its rows from the bottom up. */
 export interface Cover { width: number; height: number; at(x: number, y: number): number }
 
-/** A picture's alpha, any PNG sharp reads (Blender's and treeSet.ts's are 8-bit RGBA). */
+/** A picture's alpha, any PNG sharp reads (treeSet.ts's are 8-bit RGBA). */
 export async function readCover(png: Buffer): Promise<Cover> {
   const { data, info } = await sharp(png).ensureAlpha().extractChannel('alpha').raw({ depth: 'uchar' }).toBuffer({ resolveWithObject: true });
   const { width, height } = info;
@@ -152,27 +151,23 @@ export function inBytes([l, b, r, t, x0, x1, x2, x3, y0, y1, y2, y3]: Outline): 
 }
 
 type Crop = [number, number, number, number];
-interface Info { kinds: string[]; sides: number; grid: number; tops?: unknown; crops: { billboards: Crop[][]; impostor: Crop[]; sprigs: Crop[] }; outlines?: unknown }
+interface Info { kinds: string[]; sides: number; grid: number; crops: { billboards: Crop[][] }; outlines?: unknown }
 
 /** Works out the outlines of a folder's pictures and writes them in its trees.json. */
 export async function addOutlines(folder: string) {
   const file = join(folder, 'trees.json'), info = JSON.parse(readFileSync(file, 'utf8')) as Info, { kinds, sides, grid, crops } = info;
   const picture = (name: string) => readCover(readFileSync(join(folder, `${name}.png`)));
-  const [billboards, impostor, crowns] = await Promise.all([picture('billboards'), picture('impostor'), crops.sprigs.length > 0 ? picture('crowns') : undefined]);
+  const [billboards, impostor] = await Promise.all([picture('billboards'), picture('impostor')]);
   const short = ([x0, x1, x2, x3, y0, y1, y2, y3]: number[], [l, b, r, t]: Crop) => {
     const down = (v: number, lo: number) => Math.max(lo, Math.floor(v * 1e4) / 1e4);
     const up = (v: number, hi: number) => Math.min(hi, Math.ceil(v * 1e4) / 1e4);
     return [down(x0, l), up(x1, r), up(x2, r), down(x3, l), down(y0, b), down(y1, b), up(y2, t), up(y3, t)];
   };
-  const views = (cover: Cover, rows: number) => {
-    const size = cover.width / (sides + (info.tops ? 1 : 0));
-    return kinds.map((_, k) => crops.billboards[k].map((box, v) => short(outline(cover, v * size, rows * k * size, size, 3, box).slice(4), box)));
-  };
+  const size = billboards.width / (sides + 1); // the last column: from above
   const [cols, rows] = impostorGrid(kinds.length);
   const cell = impostor.height / (rows * grid);
   info.outlines = {
-    billboards: views(billboards, 2),
-    ...crowns && { crowns: views(crowns, 1) },
+    billboards: kinds.map((_, k) => crops.billboards[k].map((box, v) => short(outline(billboards, v * size, 2 * k * size, size, 3, box).slice(4), box))),
     impostor: kinds.map((_, k) => {
       const kc = k % cols, kr = Math.floor(k / cols);
       return Array.from({ length: grid * grid }, (_, i) =>

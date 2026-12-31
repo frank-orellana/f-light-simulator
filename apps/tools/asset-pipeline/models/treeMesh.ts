@@ -1,4 +1,4 @@
-// Trees as meshes: what forestTrees.ts (the model library) and treeSet.ts (the game's tree sets) share.
+// Trees as meshes, for the game's tree sets (treeSet.ts).
 import { add, cross, normalize, sub, type Vec3 } from '../../../../packages/core/src/math.ts';
 
 /** A mesh in glTF's axes (y up, x to our left), the tree's foot at the origin. */
@@ -30,26 +30,6 @@ export function largestLimbs(wood: Mesh, most: number): number[] {
     for (const t of triangles) index.push(...wood.index.slice(t, t + 3));
   }
   return index;
-}
-
-/** A mesh of those alone. */
-export function limbs(wood: Mesh, most: number): Mesh {
-  const index: number[] = [], out: Mesh = { at: [], uv: [], index }, moved = new Map<number, number>();
-  for (const i of largestLimbs(wood, most)) {
-    if (!moved.has(i)) { moved.set(i, out.at.length); out.at.push(wood.at[i]); out.uv.push(wood.uv[i]); }
-    index.push(moved.get(i)!);
-  }
-  return out;
-}
-
-/** Round limbs: each corner faces as the triangles round it do. */
-export function woodNormals({ at, index }: Mesh): Vec3[] {
-  const sums = new Map<string, Vec3>(), key = (p: Vec3) => p.map((v) => v.toFixed(5)).join();
-  for (let t = 0; t < index.length; t += 3) {
-    const [a, b, c] = [0, 1, 2].map((k) => at[index[t + k]]), n = cross(sub(b, a), sub(c, a));
-    for (const p of [a, b, c]) sums.set(key(p), add(sums.get(key(p)) ?? [0, 0, 0], n));
-  }
-  return at.map((p) => { const n = sums.get(key(p)); return n && Math.hypot(...n) > 0 ? normalize(n) : [0, 1, 0]; });
 }
 
 /** A mesh as a file has it. colours: what multiplies its picture at each corner; picture: which of glb's. */
