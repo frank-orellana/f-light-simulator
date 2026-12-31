@@ -4,10 +4,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { ASSETS, buildLanding, type Landing } from '../apps/landing/build.ts';
+import { CONTACT, contactProblem } from '../apps/landing/contact.ts';
 import { en, type Texts } from '../apps/landing/texts/en.ts';
 import { es } from '../apps/landing/texts/es.ts';
 
-const landing: Landing = { build: '2036', date: new Date('2026-12-30T18:05:00Z'), firstDownloadMB: 12.46 };
+const landing: Landing = { build: '2036', date: new Date('2026-12-30T18:05:00Z'), contact: 'players@example.com', firstDownloadMB: 12.46 };
 const PAGES = [['index.html', en], ['es/index.html', es]] as const;
 
 function build(options: Partial<Landing> = {}) {
@@ -22,7 +23,7 @@ const addresses = (text: string) => [
   ...[...text.matchAll(/ (?:src|href|data-motion)="([^"]+)"/g), ...text.matchAll(/url\("?([^")]+)"?\)/g), ...text.matchAll(/"([\w-]+\.webp)"/g)].map(([, address]) => address!),
   ...[...text.matchAll(/ srcset="([^"]+)"/g)].flatMap(([, set]) => set!.split(', ').map((one) => one.split(' ')[0]!)),
 ];
-const outside = (address: string) => address.startsWith('#') || address.startsWith('https://');
+const outside = (address: string) => /^(#|https:|mailto:)/.test(address);
 
 test('both languages have the same texts, with the same tags and links, and the page uses every one', () => {
   const tags = (text: string) => (text.match(/<[^>]+>/g) ?? []).sort();
@@ -39,6 +40,14 @@ test('both languages have the same texts, with the same tags and links, and the 
 test('no placeholder is left, with every value and with none that may be missing', () => {
   for (const made of [site, build({ firstDownloadMB: undefined, vr: true })])
     for (const [name] of PAGES) assert.doesNotMatch(made.page(name), /\{\{|\}\}|\bNN|undefined|NaN/, name);
+});
+
+test('it has the contact address, and is not made without a real one', () => {
+  for (const [name] of PAGES) assert.match(site.page(name), /<a href="mailto:players@example\.com">players@example\.com<\/a>/);
+  for (const contact of ['CONTACT-ADDRESS-FROM-FRANK', '', '[contact address]', 'name@', 'a b@example.com', '"@example.com'])
+    assert.throws(() => build({ contact }), /no contact address yet/, contact);
+  // What contact.ts holds: Frank's address, or a placeholder that the build refuses.
+  assert.ok(!contactProblem(CONTACT) || CONTACT === 'CONTACT-ADDRESS-FROM-FRANK');
 });
 
 test('the build, its time and the first download are as given; a download not known has no line', () => {

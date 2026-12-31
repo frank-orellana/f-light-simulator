@@ -75,6 +75,8 @@ email-only staging test, start with Cloudflare and **one** mail provider. Google
 `https://f-light-test.frank-orellana.com`: a landing page, and the web game at `/play/` with the test server's API. Online since 2026-12-30, without accounts for now (DECISIONS.md, Accounts).
 The steps, who does each and how to check: [The test site](../../apps/server/README.md#the-test-site).
 
+- [ ] Frank: a contact address for the landing page (`apps/landing/contact.ts`), not a personal one, and his yes to its text "Privacy and contact".
+      Until then `pnpm test-site deploy-web` stops.
 - [ ] Once the LLC exists and Frank wants accounts in the test builds: `TEST_ACCOUNTS` to true (`apps/web/testServers.ts`), the landing page's list of what is not sent
       names the account again and its text on bugs "Contact me", his sign-in settings on the test server (step 3), and a deploy. To look at then: the session cookie over https, and
       Google, Steam and email with real accounts.

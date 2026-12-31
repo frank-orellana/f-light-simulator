@@ -105,6 +105,14 @@ export const en = {
   bugsText: 'Report it from inside the game: press <kbd>F9</kbd>, or the small bug at the left edge of the screen. Say what happened and what you expected.',
   bugsMore: 'Your settings and what device this is go with it. So do a picture of the screen, the game’s log and the last minutes of your flight, unless you leave them out. Nothing is sent until you press Send. You get a short number, such as <code>K7FQ2</code>, to mention it by.',
 
+  privacyTitle: 'Privacy and contact',
+  privacyGuest: 'You play as a guest: this test has no accounts, no ads and no trackers from other companies. Your settings and progress stay on your device. To remove them, clear this site’s data in your browser.',
+  privacyReports: 'The game sends us usage reports, without your name or email. You can turn them off. What is in them:',
+  privacyBugs: 'A bug report goes only when you press Send.',
+  privacyAddress: 'Cloudflare delivers this site and passes on what the game sends to our server. Both see your internet (IP) address for that. Our server doesn’t store it.',
+  privacyKept: 'We delete usage reports and bug reports after 180 days. Backup copies of our database can hold them for longer.',
+  privacyContact: 'Questions, or a bug report you want deleted (give us its number)? Write to',
+
   disclaimer: 'The aircraft are inspired by real classes of aircraft. They are not affiliated with, endorsed or sponsored by any manufacturer, and carry no manufacturer’s names or marks.',
   maps: 'Maps:',
   osm: '© OpenStreetMap contributors',

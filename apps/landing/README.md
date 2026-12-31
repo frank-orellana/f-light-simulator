@@ -12,11 +12,12 @@ page and writes it to a folder. The step that puts the test site together calls 
 | `pictures/` | the pictures, made by the commands under "Pictures" |
 | `hero.ts`, `apps/web/e2e/landingHero.ts` | make the first screen's picture and its motion from the game |
 | `pictures.ts` | makes the smaller pictures from screenshots |
+| `contact.ts` | where players write to us. A placeholder until Frank gives the address: with it the page is not built, so `pnpm test-site deploy-web` stops |
 | `build.ts` | the values from the build, and the file names by content |
 
 ## See it
 ```
-node -e "import('./apps/landing/build.ts').then(({ buildLanding }) => buildLanding('dist/landing', { build: '2036', date: new Date(), firstDownloadMB: 12 }))"
+node -e "import('./apps/landing/build.ts').then(({ buildLanding }) => buildLanding('dist/landing', { build: '2036', date: new Date(), contact: 'players@example.com', firstDownloadMB: 12 }))"
 ```
 Then serve `dist/landing` with any static server. `?as=quest`, `android`, `iphone` or `computer` shows it as on that device.
 Tests: `node --test scripts/landing.test.ts` (part of `pnpm check`).
@@ -37,6 +38,7 @@ Change the page with these:
 | what the reports hold; the IP address isn't stored | `docs/legal/PRIVACY.md`, `packages/core/src/telemetry.ts`, `apps/web/src/platform/telemetry.ts` |
 | deleted after 180 days | `apps/server/src/cleanUp.ts` (the Worker by its cron, the Node server once a day). Backups are not cleaned, so it says so |
 | Chrome and Edge's own crash report, of this page too | `Reporting-Endpoints` in `apps/web/securityHeaders.ts` |
+| "Privacy and contact": guests only, no trackers, who sees the IP address, what is kept | `docs/legal/PRIVACY.md`, of which it says only what the test does today |
 | F9, the bug tab, what goes with a report. "Contact me", only for who is signed in, is left out while the test has no accounts | `apps/web/src/ui/BugReport.vue`; `TEST_ACCOUNTS`, `apps/web/testServers.ts` |
 | VR or not in a headset | the test build's developer features: `vr` (`apps/web/devFeatures.ts`), given to `buildLanding` |
 | maps, lessons, race, missions and the setting's name | the game's locales and maps; the test compares them |
