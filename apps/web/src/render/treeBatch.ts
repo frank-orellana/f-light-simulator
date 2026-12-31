@@ -10,14 +10,14 @@ import type { Camera } from '@babylonjs/core/Cameras/camera';
 import type { Effect } from '@babylonjs/core/Materials/effect';
 import type { Plane } from '@babylonjs/core/Maths/math.plane';
 import { Matrix, type Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { setBatched } from './batch';
 import { drawnBetween } from './distanceFade';
 import { shared } from './tiles';
-import { cellDistance, cellsOf, drawFrom, isCellInFrustum, type TreeCell } from './treeCells';
+import { cellDistance, cellsOf, drawFrom, isBoxInFrustum, type Box, type TreeCell } from './treeCells';
 import { createTreeOrder, REACH } from './treeOrder';
 
 /** Cameras that leave out tiles they could see: the radio's (radioScreen.ts). */
@@ -30,8 +30,8 @@ export const skipTiles = (camera: Camera, skip: (mesh: AbstractMesh, eye: Vector
  */
 const SLACK = 10;
 
-/** reach: past how far off its middle it is not drawn, m, squared. */
-interface Tile { mesh: Mesh; reach: number }
+/** reach: past how far off its middle, x, y, z, it is not drawn, m, squared. With the box around it, which stands still: asked for in the mesh each frame, it cost several times the rest. */
+interface Tile extends Box { mesh: Mesh; reach: number; x: number; y: number; z: number }
 /** Trees of a tile that are drawn together: all of it, or cells of it after one another, from the first on. */
 interface Run { tile: Mesh; cell: TreeCell | undefined; count: number; away: number }
 /** What a camera sees, the nearest first: the first so many of the runs, the others for another frame. */
@@ -89,9 +89,11 @@ class TreeHost extends Mesh {
   override getClassName() { return 'TreeHost'; }
 
   put(mesh: Mesh) {
-    const tile = { mesh, reach: (mesh.getLODLevels()[0]?.distanceOrScreenCoverage ?? Infinity) ** 2 };
-    // By the box around it too, not only the ball, as field.ts has it for what cameras do look through.
-    mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_STANDARD;
+    const { minimumWorld: min, maximumWorld: max, centerWorld: middle } = mesh.getBoundingInfo().boundingBox;
+    const tile: Tile = {
+      mesh, reach: (mesh.getLODLevels()[0]?.distanceOrScreenCoverage ?? Infinity) ** 2, x: middle.x, y: middle.y, z: middle.z,
+      x0: min.x, y0: min.y, z0: min.z, x1: max.x, y1: max.y, z1: max.z,
+    };
     this.all.push(tile);
     this.shown.push(tile);
     mesh.onDisposeObservable.addOnce(() => {
@@ -102,15 +104,7 @@ class TreeHost extends Mesh {
   look() { this.shown = this.all.filter(({ mesh }) => mesh.isEnabled(false)); }
 
   /** By its box: a tile is far larger than the band it is drawn in, and the shader would drop its trees one by one. */
-  private isOutOfRange(tile: Mesh, eye: Vector3) {
-    const { minimumWorld: min, maximumWorld: max } = tile.getBoundingInfo().boundingBox;
-    const x0 = min.x - eye.x, x1 = eye.x - max.x, y0 = min.y - eye.y, y1 = eye.y - max.y, z0 = min.z - eye.z, z1 = eye.z - max.z;
-    const nearest = Math.max(x0, x1, 0) ** 2 + Math.max(y0, y1, 0) ** 2 + Math.max(z0, z1, 0) ** 2;
-    return nearest > this.far || Math.min(x0, x1) ** 2 + Math.min(y0, y1) ** 2 + Math.min(z0, z1) ** 2 < this.near;
-  }
-
-  /** As isOutOfRange, for a cell. */
-  private isCellOut(c: TreeCell, { x, y, z }: Vector3) {
+  private isOutOfRange(c: Box, { x, y, z }: Vector3) {
     const x0 = c.x0 - x, x1 = x - c.x1, y0 = c.y0 - y, y1 = y - c.y1, z0 = c.z0 - z, z1 = z - c.z1;
     return Math.max(x0, x1, 0) ** 2 + Math.max(y0, y1, 0) ** 2 + Math.max(z0, z1, 0) ** 2 > this.far
       || Math.min(x0, x1) ** 2 + Math.min(y0, y1) ** 2 + Math.min(z0, z1) ** 2 < this.near;
@@ -123,11 +117,9 @@ class TreeHost extends Mesh {
     if (!seen) this.seen.set(camera, seen = { runs: [], length: 0 });
     const was = seen.length;
     seen.length = 0;
-    for (const { mesh: tile, reach } of this.shown) {
-      if (!tile.isEnabled(false) || !tile.isVisible) continue;
-      const { centerWorld: c } = tile.getBoundingInfo().boundingSphere;
-      const far = eye ? (c.x - eye.x) ** 2 + (c.y - eye.y) ** 2 + (c.z - eye.z) ** 2 : 0;
-      if (far > reach || eye && this.isOutOfRange(tile, eye) || !tile.isInFrustum(planes) || eye && skip?.(tile, eye)) continue;
+    for (const box of this.shown) {
+      const { mesh: tile } = box, far = eye ? (box.x - eye.x) ** 2 + (box.y - eye.y) ** 2 + (box.z - eye.z) ** 2 : 0;
+      if (far > box.reach || eye && this.isOutOfRange(box, eye) || !isBoxInFrustum(box, planes) || !tile.isEnabled(false) || !tile.isVisible || eye && skip?.(tile, eye)) continue;
       const cells = eye && cellsOf(tile);
       if (!cells) {
         if (eye && !skip) this.order.sees(tile, eye);
@@ -137,7 +129,7 @@ class TreeHost extends Mesh {
       // Far ones after one another in one draw; near ones each on its own, as near trees hide far ones.
       let last: Run | undefined;
       for (const cell of cells) {
-        if (this.isCellOut(cell, eye) || !isCellInFrustum(cell, planes)) { last = undefined; continue; }
+        if (this.isOutOfRange(cell, eye) || !isBoxInFrustum(cell, planes)) { last = undefined; continue; }
         const level = cellDistance(cell, eye.x, eye.z);
         if (!skip) this.order.sees(cell, eye, level);
         if (last && level >= REACH) { last.count += cell.count; continue; }
