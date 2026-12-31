@@ -49,8 +49,8 @@ comes back, and the worker ends with its topic.
 ## After it
 Read the diff, not only the answer. Look at the pictures of anything drawn. What changes loading or drawing is measured on the
 devices **before** the push, against the build before it: the Quest, and the S21 Ultra at 120 fps (`pnpm devices fast`,
-[PERFORMANCE.md](PERFORMANCE.md)), and the two laptops, which mostly stand idle: `pnpm bench --on satellite,pavilion --against origin/main`,
-which needs nobody there and no lock (Frank, 2026-12-28). Name them in the worker's task. Then update `~/.f-light/orchestrator.md`, and
+[PERFORMANCE.md](PERFORMANCE.md)), and the laptop that stands idle: `pnpm bench --on satellite --against origin/main`,
+which needs nobody there and no lock (Frank, 2026-12-28). The Pavilion is a workstation with a session of its own since 2026-12-30: ask before measuring there. Name them in the worker's task. Then update `~/.f-light/orchestrator.md`, and
 [todo/FRANK.md](todo/FRANK.md) when Frank should try it.
 
 Each new Chrome Beta, and before each release: [TOOLS.md](TOOLS.md#check-the-next-chrome-beta), "Check the next Chrome (Beta)".

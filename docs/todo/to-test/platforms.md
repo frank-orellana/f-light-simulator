@@ -112,3 +112,12 @@ then open http://localhost:5173 on the phone (localhost counts as secure). Lock 
    of 60, or 72 of 120, for 30 s), the flight after that is back on Medium with the hint, and stays there. To start over:
    clear the site's data. A script saw the step up on the S21 Ultra (Chrome, 2026-12-29): Medium to High,
    60 fps on both, with the aircraft standing on the runway. Still to try there: flying about, and a phone too slow for High.
+
+## 10. The Windows installer's graphics setup (PR 168; needs a person and a screen above 60 Hz)
+
+Installing, installing again and uninstalling, and the graphics card preference, were tested by a script. Still to try:
+
+1. Tick "Use advanced options", untick both graphics choices, install: no preference is set, and no higher rate is offered.
+2. Install with the defaults on a screen that runs below its highest rate: the installer offers a higher one. Refuse: nothing changes.
+3. Accept, then do nothing for 15 seconds: the old rate comes back by itself.
+4. Accept and keep it: the rate stays after the installer closes, and the game runs above 60 fps on that screen.
