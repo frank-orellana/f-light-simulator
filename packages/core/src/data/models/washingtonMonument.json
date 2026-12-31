@@ -15,7 +15,7 @@
     "flagBlue": { "colour": "#2c3a6e", "rough": 0.9 }
   },
   "parts": [
-    { "id": "flags", "shape": "group", "detail": "high", "parts": [
+    { "id": "flags", "shape": "group", "heading": 0.62832, "detail": "high", "parts": [
       { "id": "flagRing1", "shape": "group", "at": [-1.001, 0, 0], "parts": [
         { "id": "flag1", "shape": "box", "at": [36.8, 6.554, 0], "size": [1.9, 0.308, 0.04], "material": "flagRed", "mirror": "x" },
         { "id": "flag2", "shape": "box", "at": [36.51, 6.554, 4.612], "size": [1.9, 0.308, 0.04], "material": "flagRed", "mirror": "xz" },
