@@ -85,8 +85,16 @@ by its number (`pnpm bug-reports K7FQ2`), and once it is fixed: `pnpm bug-report
 - Review corrections go in their own commits with `Review-Of: <commit>`; for a confirmed defect add
   `Fixes: <commit>` (the commit that introduced it, even a review correction). No `Fixes` for
   improvements or when the cause is uncertain.
-- After corrections, reviewers run the full check on the final revision before approving or merging: `pnpm check --github`, on
-  GitHub's machines (Frank, 2026-12-31), or `pnpm check --full` where that can't be: a review edit once broke the core type check (`16cd817`).
+- **Check as much as the change can break, no more** (Frank, 2026-12-31):
+  - Always, before each push or merge, review corrections too: `pnpm check` (what changed and what uses it; `pnpm ship` runs it).
+    A review edit once broke the core type check (`16cd817`), which this finds.
+  - GitHub checks every push to main in full, so don't run `pnpm check --github` on a small branch first. Whoever pushed looks
+    at that result, and fixes or reverts a red one before anything else.
+  - `pnpm check --github` before the merge only for what breaks much or in other places: shaders and how things are drawn,
+    loading and streaming, file formats, the server, dependencies, a change across packages, a big branch. Once, on the final revision.
+  - Before a checkpoint, a test build for Frank or a release: the exact commit must be green in full.
+  - `pnpm bench`: once, when the work is finished, on the preset and device it concerns most; several devices only when that
+    shows a loss, for a change to how all is drawn, or before a release. None for text, menus, docs or tests.
 - Push after each finished task with `pnpm ship` (pull with rebase, `pnpm check`, push). If the pull
   conflicts, fix it and run it again.
 - When you finish a to-do item, move it in the same commit with `pnpm done move` from its `docs/todo/` file
