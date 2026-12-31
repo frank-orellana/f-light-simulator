@@ -54,7 +54,7 @@ const LIBRARY_BRIDGES: readonly LibraryBridge[] = [
   },
   { model: 'arlingtonMemorialBridge', city: 'washington', lat: 38.887324, lon: -77.055552, heading: 65.12, instead: [{ line: along(-327, 327), half: 16 }] },
   { model: 'keyBridge', city: 'washington', lat: 38.902441, lon: -77.069838, heading: 19.97, instead: [{ line: along(-264.5, 264.5), half: 16 }] },
-  { model: 'tillmanBridge', city: 'hooverdam', lat: 36.012523, lon: -114.741349, heading: 120.17, instead: [{ line: along(-348, 235), half: 14 }] },
+  { model: 'tillmanBridge', city: 'hooverdam', lat: 36.012523, lon: -114.741349, heading: 120.17, instead: [{ line: along(-348, 243), half: 14 }] },
 ];
 
 /** How far past its ends a bridge can still be of use to a tile, m. */

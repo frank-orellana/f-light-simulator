@@ -11,9 +11,9 @@ const MIDDLE: GeoPoint = { lat: 36.015312, lon: -114.738409, elevation: 0 }, HEA
 const RIVER = 197, LAKE = 330;
 
 /** So far to the right of the middle (Arizona's side) and in front of it, m, as [east, north]. */
-const turned = (x: number, z: number): [number, number] => [x * Math.cos(HEADING) + z * Math.sin(HEADING), z * Math.cos(HEADING) - x * Math.sin(HEADING)];
-const levelAt = (x: number, z: number, height: number, radius: number, blend: number): Levelled => {
-  const [lat, lon] = localToGeo(MIDDLE, ...turned(x, z));
+const turned = (x: number, z: number, heading = HEADING): [number, number] => [x * Math.cos(heading) + z * Math.sin(heading), z * Math.cos(heading) - x * Math.sin(heading)];
+const levelAt = (x: number, z: number, height: number, radius: number, blend: number, from = MIDDLE, heading = HEADING): Levelled => {
+  const [lat, lon] = localToGeo(from, ...turned(x, z, heading));
   return { lat, lon, height, radius, blend };
 };
 /** Discs along an arc round the middle, from one heading to another (degrees), no further apart than they are wide. */
@@ -29,6 +29,10 @@ const FACE: readonly (readonly [r: number, from: number, to: number, height: num
   [84, -44, 40, 69], [76, -40, 32, 58], [68, -32, 28, 47], [60, -26, 22, 38],
 ];
 
+/** The bypass's bridge, as in libraryBridges.ts. Its banks stand level with its deck; the heights, 10 m apart, have them slope away under the road. */
+const BYPASS: GeoPoint = { lat: 36.012523, lon: -114.741349, elevation: 0 }, BYPASS_HEADING = 120.17 * Math.PI / 180;
+const bank = (zs: readonly number[], height: number) => zs.flatMap((z) => [-6, 6].map((x) => levelAt(x, z, height, 9, 8, BYPASS, BYPASS_HEADING)));
+
 /** The ground as it is under it and round it, without the dam and its powerhouse. */
 export const HOOVER_GROUND: readonly Levelled[] = [
   ...along(151, -36, 39, LAKE, 11, 3),
@@ -36,6 +40,7 @@ export const HOOVER_GROUND: readonly Levelled[] = [
   ...[40, 22].flatMap((z) => row(-48, 48, 16).map((x) => levelAt(x, z, RIVER + 25, 12, 5))),
   ...row(-155, -5, 10).flatMap((z) => [-34, 34].map((x) => levelAt(x, z, RIVER + 5, 8, 6))),
   ...row(-60, -6, 9).flatMap((z) => [-10, 0, 10].map((x) => levelAt(x, z, RIVER, 9, 3))),
+  ...bank([-357, -366, -375], 462.8), ...bank([244, 253, 262], 463.8),
 ];
 
 const [lat, lon] = localToGeo(MIDDLE, ...turned(0, -60)), [east, north] = turned(0, 60);

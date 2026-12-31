@@ -31,5 +31,11 @@ test('the Hoover Dam: in one tile, as high as published, and solid from its road
 });
 
 test('the ground under the dam is the river\'s and the lake\'s, never over them by more than the face it stands behind', () => {
-  assert.ok(HOOVER_GROUND.every((d) => d.height >= 197 && d.height <= 197 + 139));
+  assert.ok(HOOVER_GROUND.every((d) => d.height > 400 || (d.height >= 197 && d.height <= 197 + 139)));
+});
+
+test('the ground at the bypass\'s ends is as high as its road, 463.1 and 464 m over the sea', () => {
+  const banks = HOOVER_GROUND.filter((d) => d.height > 400);
+  assert.equal(banks.length, 12);
+  assert.ok(banks.every((d) => Math.abs(d.height - (d.lat > 36.0125 ? 463.1 : 464)) < 0.4));
 });
