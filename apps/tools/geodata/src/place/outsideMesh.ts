@@ -216,10 +216,12 @@ function ceilings(faces: readonly OutsideFace[], sight: Sight): OutsideFace[] {
     let next = 0;
     for (const o of cells.get(cell(x, z)) ?? []) { const h = o === f ? undefined : heightOn(o.p, x, z); if (h !== undefined && h < y - 0.02 && h > next) next = h; }
     const airy = (d: number) => sight.airy([x + 1e-3, y - d, z + 1e-3]);
-    let above = 0, d = 0.3;
-    while (y - d > next + 0.2 && !airy(d)) { above = d; d *= 2; }
-    if (y - d <= next + 0.2) return 0;
-    for (let i = 0; i < 3; i++) { const half = (above + d) / 2; if (airy(half)) d = half; else above = half; }
+    // Down to what is next, in steps that no storey of air fits between; not to the ground, where a house open below looks like air.
+    const last = y - Math.max(next, 0.8) - 0.2;
+    let above = 0, d = Math.min(0.3, last);
+    if (last <= 0) return 0;
+    while (!airy(d)) { if (d >= last) return 0; above = d; d = Math.min(last, d + Math.min(d, 1.5)); }
+    while (d - above > 0.15) { const half = (above + d) / 2; if (airy(half)) d = half; else above = half; }
     return Math.max(THICK, above);
   };
   for (const f of levels) if (way(f.p)[1] > 0) add(f.p, f, under(f.p, f));
@@ -235,7 +237,7 @@ function lidded(faces: OutsideFace[], sight: Sight): OutsideFace[] {
   const hull = [...half(spots), ...half([...spots].reverse())];
   if (hull.length < 3 || spots.some((q) => hull.every((a, i) => { const b = hull[(i + 1) % hull.length]; return turn(a, b, q) / Math.hypot(b[0] - a[0], b[2] - a[2]) > 0.5; }))) return faces;
   const top = hull.map(([x, , z]): Point => [x, high[1], z]), mid = [0, 1, 2].map((k) => top.reduce((sum, q) => sum + q[k], 0) / top.length);
-  if (faces.some((f) => way(f.p)[1] > LEVEL && heightOn(f.p, mid[0], mid[2])! > high[1] - 1) || [mid, ...top].some((q) => sight.airy([0.1 * mid[0] + 0.9 * q[0], high[1] + 0.1, 0.1 * mid[2] + 0.9 * q[2]]))) return faces;
+  if (faces.some((f) => way(f.p)[1] > LEVEL && heightOn(f.p, mid[0], mid[2])! > high[1] - 1) || [mid, ...top].some((q) => sight.airy([0.1 * mid[0] + 0.9 * q[0], high[1] + 0.1, 0.1 * mid[2] + 0.9 * q[2]], true))) return faces;
   return [...faces, ...top.slice(2).map((q, i): OutsideFace => { const p: OutsideFace['p'] = [top[0], top[i + 1], q]; return { ...faces[0], p: way(p)[1] > 0 ? p : [p[0], p[2], p[1]] }; })];
 }
 function heightOn([a, b, c]: readonly Point[], x: number, z: number): number | undefined {

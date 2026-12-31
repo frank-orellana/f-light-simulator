@@ -62,10 +62,10 @@ export class Sight {
     }
     return open;
   }
-  /** Whether a point is in the air: more than a crack of the ways from it is open. */
-  airy(q: Point): boolean {
+  /** Whether a point is in the air: more than a crack of the ways from it is open. up: only those that go up. */
+  airy(q: Point, up = false): boolean {
     let open = 0;
-    for (let i = 0; i < 24; i++) if (this.open(q[0], q[1], q[2], ORDER[i]) && ++open > 1) return true;
+    for (let i = 0; i < 24; i++) if (!(up && ORDER[i][1] < 0) && this.open(q[0], q[1], q[2], ORDER[i]) && ++open > 1) return true;
     return false;
   }
 
