@@ -4,9 +4,9 @@
   "slug": "marshfield",
   "name": "Marshfield Municipal (George Harlow Field)",
   "kind": "airport",
-  "version": 21,
-  "built": "2026-12-26T19:52:39.357Z",
-  "builder": "geodata build-place 15",
+  "version": 22,
+  "built": "2026-12-31T16:34:28.156Z",
+  "builder": "geodata build-place 18",
   "origin": {
     "lat": 42.097499,
     "lon": -70.67302,
@@ -400,6 +400,15 @@
       "attributionRequired": "yes",
       "termsUrl": "https://openfreemap.org/",
       "vintage": null
+    },
+    {
+      "id": "us-3dep-lidar-ept",
+      "licence": "US Government Public Domain",
+      "credit": null,
+      "commercialRedistribution": "yes",
+      "attributionRequired": null,
+      "termsUrl": "https://registry.opendata.aws/usgs-lidar/",
+      "vintage": "2021"
     }
   ],
   "release": {
@@ -417,13 +426,13 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 3883,
-      "sha256": "f137d22086f71120aeda5ce25d11b6f58ebd6bf2e4197ffa88798dc656d592d6"
+      "bytes": 4105,
+      "sha256": "9b7be33bbc1687738dc247780d7bcffb42f4eb8b83cb7538efbc565bbda21877"
     },
     {
       "path": "buildings.json",
-      "bytes": 337745,
-      "sha256": "b46bd7e512b636a845c2c0b35622fc8c95f61249c244a7c3240d2f601a252834"
+      "bytes": 339578,
+      "sha256": "2d298f95ed34e857c6f40fb908262ec13441077e9d3341b9cc93a03211713819"
     },
     {
       "path": "far.jpg",
@@ -452,8 +461,8 @@
     },
     {
       "path": "trees.bin",
-      "bytes": 619280,
-      "sha256": "64f39b644e9279b25701002b2b6c004499e9169e6b84068a2461e4dc128f9e32"
+      "bytes": 619272,
+      "sha256": "163d309bb1d466b1c82b97091c4918c0b978b8c6afe4cacfeb7895ccfea9062a"
     },
     {
       "path": "water.json",

@@ -14,11 +14,10 @@ import { boxOfCopies } from './tiles';
 /** A cell with more trees than this is cut in two, up to so many times: 4 give 16 cells, 450 m wide in a streamed tile. */
 const MOST = 1000, CUTS = 4;
 
-/** Which trees of a mesh, and the box round them with their crowns, in the world. */
-export interface TreeCell {
-  mesh: Mesh; start: number; count: number;
-  x0: number; y0: number; z0: number; x1: number; y1: number; z1: number;
-}
+/** The box round some trees with their crowns, in the world. */
+export interface Box { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number }
+/** Which trees of a mesh, and the box round them. */
+export interface TreeCell extends Box { mesh: Mesh; start: number; count: number }
 
 /**
  * Puts the trees listed in order cell by cell, cells side by side after one another as far as can be, and gives where each cell
@@ -124,21 +123,24 @@ function laterOf(cell: TreeCell, engine: ThinEngine): Later {
   return later;
 }
 
-/** Draws so many of a tile's copies, from the cell's first on, with their material bound: how many corners. */
-export function drawFrom(mesh: Mesh, cell: TreeCell | undefined, count: number, effect: Effect, engine: ThinEngine, fillMode: number) {
-  const part = mesh.subMeshes[0], later = cell?.start ? laterOf(cell, engine) : undefined;
+/**
+ * Draws so many of a tile's copies, from the cell's first on, with their material bound: how many corners.
+ * plain: by the plainer shape the mesh has behind its own in its list of corners, if any, for copies small on the screen.
+ */
+export function drawFrom(mesh: Mesh, cell: TreeCell | undefined, count: number, effect: Effect, engine: ThinEngine, fillMode: number, plain = false) {
+  const part = mesh.subMeshes[0], behind = plain ? mesh.getTotalIndices() - part.indexCount : 0, later = cell?.start ? laterOf(cell, engine) : undefined;
   if (fillMode === Constants.MATERIAL_TriangleFillMode) {
     mesh.geometry!._bind(effect, undefined, later?.buffers, later?.made);
-    engine.drawElementsType(fillMode, part.indexStart, part.indexCount, count);
+    engine.drawElementsType(fillMode, behind ? part.indexCount : part.indexStart, behind || part.indexCount, count);
   } else { // the lines of all of it (the debug view)
     mesh.geometry!._bind(effect, part._getLinesIndexBuffer(mesh.getIndices()!, engine), later?.buffers);
     mesh._draw(part, fillMode, count);
   }
-  return part.indexCount * count;
+  return (behind || part.indexCount) * count;
 }
 
-/** Whether any of a cell's box is on the seen side of all these planes. */
-export function isCellInFrustum(c: TreeCell, planes: readonly Plane[]) {
+/** Whether any of a box, a cell's or a whole tile's, is on the seen side of all these planes. */
+export function isBoxInFrustum(c: Box, planes: readonly Plane[]) {
   for (const { normal: { x, y, z }, d } of planes) if (x * (x > 0 ? c.x1 : c.x0) + y * (y > 0 ? c.y1 : c.y0) + z * (z > 0 ? c.z1 : c.z0) + d < 0) return false;
   return true;
 }

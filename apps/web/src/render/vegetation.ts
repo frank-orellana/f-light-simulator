@@ -45,7 +45,8 @@ import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { coverByAlpha, defineSoft, freezeSoft, softEdges } from './softEdges';
 import { treeDissolve, OLD_TREES, treeFolder, treeMargin, treeReach, treeSet, treeSharp, treesNear } from '../dev/treeSet';
-import { nearestTrees, type DrawnTree, type NearestTrees } from './nearestTrees';
+import { nearestTrees, pixelsOf, type DrawnTree, type NearestTrees } from './nearestTrees';
+import { packPhoto } from './packPhoto';
 import { closeUp, Copies, tiled, type CloseUp } from './tiles';
 import { inSlices } from './slices';
 
@@ -197,17 +198,19 @@ function treesInfo(folder: string) {
   return reading;
 }
 
+/** One of a set's own pictures, packed once it has loaded; not one of normals, whose light gets blotchy by it. */
+function picture(scene: Scene, folder: string, file: string, pack = true) {
+  const t: Texture = new Texture(`${folder}/${file}`, scene, { onLoad: pack ? () => packPhoto(scene, t) : null });
+  t.hasAlpha = true;
+  t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE; // a view must not take in its neighbour's
+  return t;
+}
+
 /** Loads only the impostor atlas and metadata for distant world trees (owned by the caller). */
 export async function loadTreeImpostors(scene: Scene): Promise<TreeImpostors> {
   const folder = treeFolder();
   const told = await treesInfo(folder);
-  const picture = (file: string) => {
-    const t = new Texture(`${folder}/${file}`, scene);
-    t.hasAlpha = true;
-    t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE;
-    return t;
-  };
-  return { ...told, impostor: picture('impostor.png'), impostorNormal: picture('impostor-normal.png') };
+  return { ...told, impostor: picture(scene, folder, 'impostor.png'), impostorNormal: picture(scene, folder, 'impostor-normal.png', false) };
 }
 
 /** A loaded mesh's geometry in the game's axes. */
@@ -271,12 +274,6 @@ export async function loadTrees(scene: Scene, scenery: SceneryDetail = 'high'): 
     near ? LoadAssetContainerAsync(`${folder}/trees.glb`, scene) : undefined,
   ]);
   const models = info.near && nearest ? await nearModels(info.kinds, info.kinds.map((kind) => levelFor(scenery, info.near![kind])), folder, scene) : undefined;
-  const picture = (file: string) => {
-    const t = new Texture(`${folder}/${file}`, scene);
-    t.hasAlpha = true;
-    t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE; // a view must not take in its neighbour's
-    return t;
-  };
   const geometry = container ? treeGeometry(info, container) : { trunks: [], clusters: [], corners: [] };
   let textures: Trees['near'];
   if (near) {
@@ -286,10 +283,10 @@ export async function loadTrees(scene: Scene, scenery: SceneryDetail = 'high'): 
   }
   return {
     info, forest, ...geometry, near: textures, models,
-    billboards: picture('billboards.png'),
-    crowns: core ? picture('crowns.png') : undefined,
-    impostor: picture('impostor.png'),
-    impostorNormal: picture('impostor-normal.png'),
+    billboards: picture(scene, folder, 'billboards.png'),
+    crowns: core ? picture(scene, folder, 'crowns.png') : undefined,
+    impostor: picture(scene, folder, 'impostor.png'),
+    impostorNormal: picture(scene, folder, 'impostor-normal.png', false),
   };
 }
 
@@ -371,7 +368,10 @@ varying vec2 vImpostorUV1;
 varying vec2 vImpostorUV2;
 varying vec3 vImpostorWeights;
 #endif
+varying vec3 vImpostorBall; // where on a ball that fills the tree's outline, -1 to 1, and how much of the light is its, not the picture's own normals', 0 to 1
 uniform highp sampler2D treeOutlines;
+// 0 for a tree nearer than treeFar.x, so many times its height, to 1 past treeFar.y.
+float small(float away) { return clamp((away - treeFar.x) / (treeFar.y - treeFar.x), 0.0, 1.0); }
 // Widens an outline to hold the view's at cell too. slants: the lines its corners are cut along, of the
 // least x + y, the greatest x - y, the greatest x + y and the least x - y.
 void treeHold(vec2 cell, float grid, float kind, inout vec4 box, inout vec4 slants) {
@@ -449,7 +449,7 @@ const worldVertex = /* glsl */ `
     local.y = max(local.y, 0.0);
     vec2 p = local.xz / (abs(local.x) + local.y + abs(local.z));
     vec2 octa = vec2(p.x + p.y, p.x - p.y) * 0.5 + 0.5;
-    float grid = treeLook.x;
+    float grid = treeLook.x, away = distance(vEyePosition.xyz, centre) / length(finalWorld[1].xyz);
     vec4 box = vec4(1.0, 1.0, 0.0, 0.0), slants = vec4(2.0, -1.0, 0.0, 1.0);
 #ifdef TREE_BLEND
     vec2 at = octa * (grid - 1.0), cell = floor(at), f = at - cell;
@@ -461,6 +461,8 @@ const worldVertex = /* glsl */ `
     shares = max(shares - 0.15, 0.0); // the slower a view gives way to the next, the less far trees shimmer in a headset
 #else
     shares = max(shares - 0.25, 0.0);
+    // Small on the screen, only the largest is, but where two are all but as large: a tree there goes from one view to the next within a tenth.
+    shares = max(shares - 0.9 * max(shares.x, max(shares.y, shares.z)) * small(away), 0.0);
 #endif
     shares /= shares.x + shares.y + shares.z;
     // The view of the largest share first: it alone tells most of the empty pixels, which then read no other (fragmentLeaves).
@@ -473,7 +475,7 @@ const worldVertex = /* glsl */ `
 #endif
     treeHold(cell, grid, tint.w, box, slants);
     vec4 cuts = vec4(slants.x - box.x - box.y, box.z - box.y - slants.y, box.z + box.w - slants.z, slants.w - box.x + box.w);
-    cuts = clamp(cuts, 0.0, 0.5 * min(box.z - box.x, box.w - box.y));
+    cuts = position.z == 0.0 ? vec4(0.0) : clamp(cuts, 0.0, 0.5 * min(box.z - box.x, box.w - box.y));
     vec2 corner = treeEighth(box, cuts, step(0.0, position.xy), position.z > 0.0) - 0.5;
     worldPos = vec4(centre + (right * corner.x + up * corner.y) * 2.0 * size, 1.0);
 #ifdef TREE_BLEND
@@ -487,6 +489,7 @@ const worldVertex = /* glsl */ `
     vImpostorRight = right;
     vImpostorUp = up;
     vImpostorView = view;
+    vImpostorBall = vec3((corner + 0.5 - box.xy) / (box.zw - box.xy) * 2.0 - 1.0, small(away));
   }
 #endif
 `;
@@ -578,6 +581,7 @@ varying vec2 vImpostorUV;
 varying mediump vec3 vImpostorRight;
 varying mediump vec3 vImpostorUp;
 varying mediump vec3 vImpostorView;
+varying mediump vec3 vImpostorBall;
 #ifdef TREE_BLEND
 varying vec2 vImpostorUV1;
 varying vec2 vImpostorUV2;
@@ -621,14 +625,35 @@ const fragmentLeaves = /* glsl */ `
     TREE_CUT(cover, 0.5)
     weights /= max(cover, 0.01);
     vec4 seen = vec4(seen0.rgb * weights.x + seen1.rgb * weights.y + seen2.rgb * weights.z, cover);
-    vec3 far = texture2D(impostorNormal, vImpostorUV).rgb * weights.x;
-    if (vImpostorWeights.y > 0.0) far += texture2D(impostorNormal, vImpostorUV1).rgb * weights.y;
-    if (vImpostorWeights.z > 0.0) far += texture2D(impostorNormal, vImpostorUV2).rgb * weights.z;
+    vec3 far = vec3(0.0); // the normal in the view, and the leaves' own grey
+    if (vImpostorBall.z < 1.0) {
+      far = texture2D(impostorNormal, vImpostorUV).rgb * weights.x;
+      if (vImpostorWeights.y > 0.0) far += texture2D(impostorNormal, vImpostorUV1).rgb * weights.y;
+      if (vImpostorWeights.z > 0.0) far += texture2D(impostorNormal, vImpostorUV2).rgb * weights.z;
+    }
 #else
     vec4 seen = texture2D(impostorAlbedo, vImpostorUV);
     TREE_CUT(seen.a, 0.5)
-    vec3 far = texture2D(impostorNormal, vImpostorUV).rgb; // the normal in the view, and which parts are leaves
+    vec3 far = vImpostorBall.z < 1.0 ? texture2D(impostorNormal, vImpostorUV).rgb : vec3(0.0);
 #endif
+    float most = max(seen.r, max(seen.g, seen.b)), least = min(seen.r, min(seen.g, seen.b)), hue = (most - least) / max(most, 0.01);
+#ifdef TREE_SET
+    // The colour is packed and the normals aren't, so where wood and leaves meet they differ a little: dark red and pale specks. The leaves'
+    // part is no more than the colour's own grey, and where there are leaves, no less than so little colour tells.
+    far.b = clamp(far.b, step(0.1, far.b) * most * max(1.0 - 4.0 * hue, 0.0), least);
+#endif
+    // Too small on the screen for its normals to show, a tree is lit as a ball, and they aren't read: half of what a pixel reads.
+    // Which part is leaves shows in the colour itself, for them to be tinted and not the trunk: leaves are grey, wood is not. A birch's
+    // is hardly coloured, so less colour is enough down at the trunk; not higher, where the edges of leaves over a limb would lose their tint.
+    // Wood is lit from the side, as a trunk stands upright: the ball's underside would leave it dark.
+    if (vImpostorBall.z > 0.0) {
+#ifdef TREE_SET
+      float leafy = max(1.0 - mix(10.0, 4.0, smoothstep(-0.5, -0.1, vImpostorBall.y)) * hue, 0.0), grey = most * leafy;
+#else
+      float leafy = step(hue, 0.22), grey = leafy;
+#endif
+      far = mix(far, vec3(vImpostorBall.xy * leafy * 0.5 + 0.5, grey), vImpostorBall.z);
+    }
     vec2 across = far.rg * 2.0 - 1.0;
     vec3 n = across.x * vImpostorRight + across.y * vImpostorUp + sqrt(max(0.0, 1.0 - dot(across, across))) * vImpostorView;
 #ifdef TREE_SET
@@ -697,6 +722,13 @@ function outlinePicture(scene: Scene, { kinds, grid, outlines }: TreesInfo) {
 
 const setLight = (ubo: UniformBuffer, name: string, { r, g, b }: Color3, i: number) => ubo.updateFloat3(name, r * i, g * i, b * i);
 
+/**
+ * An impostor shows one view, not a blend of three, and is lit as a ball, not by its picture's normals, from as many of the screen's
+ * pixels as this tall, wholly at the second: most of what a city's far trees cost, and hardly seen (docs/PERFORMANCE.md, "Far trees of a city").
+ * At 106 to 85 one view already showed: a tree seen from above lost its trunk.
+ */
+const SMALL = [71, 57];
+
 /** A tree's look on a standard material (see Look). */
 class TreeLook extends MaterialPluginBase {
   private readonly trees: Pick<Trees, 'info' | 'impostor' | 'impostorNormal'>;
@@ -762,6 +794,7 @@ uniform vec3 treeSunColour;
 uniform vec3 treeSky;
 uniform vec3 treeGround;
 uniform vec4 treeWind;
+uniform vec2 treeFar;
 #ifdef TREE_MERGED
 uniform vec4 treeBillboards[${this.billboardsSize}];
 #endif
@@ -771,7 +804,7 @@ uniform vec4 treeBillboards[${this.billboardsSize}];
         { name: 'treeLook', size: 4, type: 'vec4' }, { name: 'treeCentre', size: 3, type: 'vec3' },
         { name: 'treeSun', size: 4, type: 'vec4' }, { name: 'treeSunColour', size: 3, type: 'vec3' },
         { name: 'treeSky', size: 3, type: 'vec3' }, { name: 'treeGround', size: 3, type: 'vec3' },
-        { name: 'treeWind', size: 4, type: 'vec4' },
+        { name: 'treeWind', size: 4, type: 'vec4' }, { name: 'treeFar', size: 2, type: 'vec2' },
         ...this.look.merged ? [{ name: 'treeBillboards', size: 4, type: 'vec4', arraySize: this.billboardsSize }] : [],
       ],
       vertex: declarations,
@@ -798,6 +831,8 @@ uniform vec4 treeBillboards[${this.billboardsSize}];
       ])));
     }
     if (this.impostor) {
+      const camera = scene.activeCamera, pixels = camera ? pixelsOf(camera.rigParent ?? camera) : 0;
+      ubo.updateFloat2('treeFar', pixels / SMALL[0], pixels / SMALL[1]);
       ubo.setTexture('treeOutlines', this.outlines ??= outlinePicture(scene, this.trees.info));
       ubo.setTexture('impostorAlbedo', this.trees.impostor);
       ubo.setTexture('impostorNormal', this.trees.impostorNormal);
@@ -961,14 +996,19 @@ function mergedBillboards(scene: Scene, name: string, sides: number, quads: numb
   return mesh;
 }
 
-/** The impostor's quad, its corners cut: which one by the sign of x, y and z (EIGHT; the shader places it); its box holds a tree 1 m tall. */
+/**
+ * The impostor's quad, its corners cut: which one by the sign of x, y and z (EIGHT; the shader places it); its box holds a tree 1 m tall.
+ * Behind it, for far trees, the same quad whole (z is 0), of half the corners (treeCells.ts, drawFrom).
+ */
 function impostorQuad(scene: Scene, name: string, radius: number) {
   const data = new VertexData();
-  data.positions = EIGHT.flatMap(([x, y, along]) => [x ? radius : -radius, y ? 1 : -0.25, along ? radius : -radius]);
-  data.indices = EIGHT_TRIANGLES;
-  data.normals = EIGHT.flatMap(() => [0, 0, -1]);
+  const at = ([x, y]: readonly number[], z: number) => [x ? radius : -radius, y ? 1 : -0.25, z], whole = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  data.positions = [...EIGHT.flatMap((c) => at(c, c[2] ? radius : -radius)), ...whole.flatMap((c) => at(c, 0))];
+  data.indices = [...EIGHT_TRIANGLES, 8, 9, 10, 8, 10, 11];
+  data.normals = data.positions.map((_, i) => (i % 3 === 2 ? -1 : 0));
   const mesh = new Mesh(name, scene);
   data.applyToMesh(mesh);
+  mesh.subMeshes[0].indexCount = EIGHT_TRIANGLES.length;
   return mesh;
 }
 

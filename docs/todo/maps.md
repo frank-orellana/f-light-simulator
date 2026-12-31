@@ -59,6 +59,9 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             Fly it again: those three, the water's new colours, the bridge's road, the columns inside the memorial.
 - [ ] Bridges (what `check-bridges` and the pictures show; [AIRPORTS.md](../AIRPORTS.md), "Under bridges"):
       - [ ] One leg of a pier of the Tobin's city ramps ends 2.7 to 5.6 m over the ground (42.38194, -71.05049): down to the ground.
+      - [ ] The library's San Francisco bridges have small faults, seen by nobody in flight yet. The Bay Bridge's eastern viaduct: 41 slivers "no top",
+            0.5 to 2.4 m² each, all along its ramp down to Oakland (37.8188,-122.3504 to 37.8220,-122.3288). The Golden Gate: "solid air" of 5 m³, 68 to 74 m up,
+            at both ends (37.82548,-122.47933 and 37.81400,-122.47799).
       - [ ] Asking what is solid costs more where bridges are dense since bars and cracks count right. City tile 4957/6059 (the Zakim), on the PC: in and round
             its bridges 10 -> 13 µs a question on average, the dearest 0.5 -> 1.0 ms. Not measured on a phone.
 - [ ] GPS support: start at the closest airport (2026-12-18, Frank).

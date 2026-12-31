@@ -35,3 +35,9 @@ test('a spire stays', () => {
 test('a building with only small parts has none', () => {
   assert.equal(far(facesOf(boxes([[0, 0, 2, 2, 2]]))).length, 0);
 });
+
+test('a part made by hand with nothing for far away is not drawn there as it is from near', () => {
+  const { faces, large, own } = facesOf(boxes([[0, 0, 20, 20, 12]]), { whole: true, far: { points: [], triangles: [] } });
+  assert.equal(large, own);
+  assert.deepEqual(faces.slice(own).map((f) => new Set(Array.from(f.corners)).size), [1]); // a triangle of no size; none at all would mean: all of it
+});

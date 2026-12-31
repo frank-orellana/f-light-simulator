@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import sharp from 'sharp';
 import type { Detail } from '../../../../packages/core/src/levels.ts';
 import type { Vec3 } from '../../../../packages/core/src/math.ts';
 import { MODEL_VERSION, parseModel } from '../../../../packages/core/src/model/model.ts';
-import { roofOf, treeLevels, treeMeshes } from './treeSet.ts';
+import { packLeafAtlas, roofOf, treeLevels, treeMeshes, type TreeMesh } from './treeSet.ts';
 
 /** A tree of the test's own, so that no change to the library's trees breaks it: a crown of so many boxes in each of these levels (all: every level). */
 const tree = (crowns: Partial<Record<Detail | 'all', number>>) => ({ pieces: undefined, model: parseModel({
@@ -57,4 +58,47 @@ test('the picture from above lies on the crown, whatever its shape', () => {
     .flatMap(([x, z]) => Array<Vec3>(3).fill([x, height(Math.max(Math.abs(x), Math.abs(z))), z]));
   assert.deepEqual(roofOf(crown((out) => 1 - 0.8 * out)), { middle: 1, edge: 0.2 });
   assert.deepEqual(roofOf(crown(() => 0.7)), { middle: 0.7, edge: 0.7 });
+});
+
+const solidPng = (r: number, g: number, b: number, size = 16) =>
+  sharp({ create: { width: size, height: size, channels: 4, background: { r, g, b, alpha: 1 } } }).png().toBuffer();
+
+const leafMesh = (picture: number, uv: [number, number][], leaf = true): TreeMesh => ({
+  at: uv.map(() => [0, 0, 0]), normals: uv.map(() => [0, 1, 0]), index: [0, 1, 2], uv, picture, leaf,
+});
+
+test('packLeafAtlas merges two cutout leaf sheets into one atlas and remaps UVs', async () => {
+  const [bark, leafA, leafB] = await Promise.all([solidPng(80, 50, 30), solidPng(200, 10, 10), solidPng(10, 200, 10)]);
+  const images = [{ bytes: bark, cutout: false }, { bytes: leafA, cutout: true }, { bytes: leafB, cutout: true }];
+  const wood = leafMesh(0, [[0, 0], [2, 0], [0, 2]], false);
+  const a = leafMesh(1, [[0, 0], [1, 0], [0.5, 1]]);
+  const b = leafMesh(2, [[0, 0], [1, 0], [0.5, 1]]);
+  await packLeafAtlas([[wood, a], [wood, b]], images);
+
+  assert.equal(images.length, 4);
+  assert.equal(wood.picture, 0);
+  assert.equal(a.picture, 3);
+  assert.equal(b.picture, 3);
+  assert.deepEqual(a.uv, [[0, 0], [0.5, 0], [0.25, 1]]);
+  assert.deepEqual(b.uv, [[0.5, 0], [1, 0], [0.75, 1]]);
+  const meta = await sharp(images[3].bytes).metadata();
+  assert.equal(meta.width, 32);
+  assert.equal(meta.height, 16);
+});
+
+test('packLeafAtlas is a no-op with one leaf picture or tiled UVs', async () => {
+  const [leafA, leafB] = await Promise.all([solidPng(200, 10, 10), solidPng(10, 200, 10)]);
+  const singleImages = [{ bytes: leafA, cutout: true }];
+  const singleMesh = leafMesh(0, [[0, 0], [1, 0], [0.5, 1]]);
+  await packLeafAtlas([[singleMesh]], singleImages);
+  assert.equal(singleImages.length, 1);
+  assert.equal(singleMesh.picture, 0);
+
+  const tiledImages = [{ bytes: leafA, cutout: true }, { bytes: leafB, cutout: true }];
+  const ok = leafMesh(0, [[0, 0], [1, 0], [0.5, 1]]);
+  const tiled = leafMesh(1, [[0, 0], [1.5, 0], [0.5, 1]]);
+  await packLeafAtlas([[ok, tiled]], tiledImages);
+  assert.equal(tiledImages.length, 2);
+  assert.equal(ok.picture, 0);
+  assert.equal(tiled.picture, 1);
 });

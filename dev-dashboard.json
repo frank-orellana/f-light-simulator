@@ -130,7 +130,7 @@
       "examples": ["", "4174"]
     },
     "copies": {
-      "summary": "Who holds each copy of the repo on this computer (cadet-env-0, -1 ...), and what uncommitted or unpushed work lies in it.",
+      "summary": "Who holds each copy of the repo (cadet-env-0, -1 ... on this computer, and pavilion on that laptop), and what uncommitted or unpushed work lies in it.",
       "details": "Shares the copies between agents and people, as `devices` does the phones. `lock COPY --by NAME --why \"...\"` takes one (8 hours unless `--for 2d`; again with the same name extends it), `unlock COPY --by NAME` gives it back. Refused when someone else holds it, or when nobody does but it has work in it (`--force` when that work is yours). Locks are in C:\\dev\\flight-simulator\\data\\misc\\copy-locks.json, beside the copies, and run out on their own.",
       "category": "app",
       "runnable": true,

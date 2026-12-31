@@ -62,6 +62,8 @@ export function facesOf(solid: Solid, { raised = false, whole = false, error = F
   const from = points.length;
   if (far) points.push(...far.points);
   const simple = gather(points, far ? far.triangles.map((t) => t.map((i) => i + from)) : simpler(points, faces.slice(0, large).flatMap((f) => Array.from(f.corners)), raised, error, foot), raised, whole);
+  // Made by hand to show nothing far away. With large faces alone it would be drawn there as it is (core CityBuilding.faces): a triangle of no size stands for it.
+  if (far && !simple.faces.length && large && large === faces.length) simple.faces.push({ corners: [faces[0].corners[0], faces[0].corners[0], faces[0].corners[0]], start: 0, length: 0 });
   // Only the corners that are still used.
   const used = new Map<number, number>(), kept: Point[] = [], out = [...faces, ...simple.faces].map((f) => ({
     ...f, corners: Array.from(f.corners, (i) => { let n = used.get(i); if (n === undefined) { used.set(i, n = kept.length); kept.push(points[i]); } return n; }),

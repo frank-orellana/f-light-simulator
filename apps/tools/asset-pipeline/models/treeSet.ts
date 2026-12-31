@@ -190,6 +190,52 @@ function layersOf(meshes: TreeMesh[], covered: number) {
   return area / covered;
 }
 
+/** Packs all cutout leaf pictures referenced strictly with [0, 1] UVs into one power-of-two atlas and remaps UVs. */
+export async function packLeafAtlas(meshesByTree: TreeMesh[][], images: Picture[]): Promise<void> {
+  const allMeshes = meshesByTree.flat();
+  const refs = new Map<number, TreeMesh[]>();
+  for (const m of allMeshes) {
+    const list = refs.get(m.picture) ?? [];
+    list.push(m);
+    refs.set(m.picture, list);
+  }
+  const inUnit = ([u, v]: [number, number]) => u >= -1e-4 && u <= 1 + 1e-4 && v >= -1e-4 && v <= 1 + 1e-4;
+  const packable = [...refs.entries()]
+    .filter(([pic, meshes]) => images[pic]?.cutout && meshes.every((m) => m.leaf && m.uv.every(inUnit)))
+    .map(([pic]) => pic)
+    .sort((a, b) => a - b);
+  if (packable.length < 2) return;
+
+  const n = packable.length;
+  const cols = 1 << Math.ceil(Math.log2(Math.ceil(Math.sqrt(n))));
+  const rows = 1 << Math.ceil(Math.log2(Math.ceil(n / cols)));
+  const metas = await Promise.all(packable.map((pic) => sharp(images[pic].bytes).metadata()));
+  const maxDim = Math.max(...metas.map((m) => Math.max(m.width ?? 0, m.height ?? 0)));
+  const cap = Math.min(Math.max(maxDim, 4), Math.floor(1024 / Math.max(cols, rows)));
+  const cell = Math.max(1, 1 << Math.floor(Math.log2(cap)));
+  const width = cols * cell, height = rows * cell;
+  const inputs = await Promise.all(packable.map(async (pic, slot) => {
+    const col = slot % cols, row = Math.floor(slot / cols);
+    const input = await sharp(images[pic].bytes).ensureAlpha().resize(cell, cell, { fit: 'fill' }).png().toBuffer();
+    return { input, left: col * cell, top: row * cell };
+  }));
+  const atlas = await sharp({ create: { width, height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite(inputs)
+    .png({ compressionLevel: 9 })
+    .toBuffer();
+
+  const atlasPic = images.push({ bytes: atlas, cutout: true }) - 1;
+  const slotOf = new Map(packable.map((pic, slot) => [pic, slot]));
+  const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+  for (const m of allMeshes) {
+    const slot = slotOf.get(m.picture);
+    if (slot === undefined) continue;
+    const col = slot % cols, row = Math.floor(slot / cols);
+    m.uv = m.uv.map(([u, v]) => [(col + clamp01(u)) / cols, (row + clamp01(v)) / rows]);
+    m.picture = atlasPic;
+  }
+}
+
 async function makeSet(name: string, page: { evaluate(f: typeof bake, options: BakeOptions): Promise<Baked> }) {
   const file = join(SETS, `${name}.json`);
   if (!/^[\w-]+$/.test(name) || !existsSync(file)) throw new Error(`no ${file}`);
@@ -222,6 +268,7 @@ async function makeSet(name: string, page: { evaluate(f: typeof bake, options: B
   // The pictures are of all of a tree. Its models leave out what of it others hide.
   const covers = await Promise.all(images.map((p) => p.cutout ? readCover(p.bytes) : undefined));
   for (const of of levels) for (const [, tree] of of) tree.meshes = withoutHiddenLeaves(tree.meshes, (picture) => covers[picture]!);
+  await packLeafAtlas(levels.flatMap((of) => of.map(([, tree]) => tree.meshes)), images);
 
   const out = join(process.env.F_LIGHT_DATA || join(root, '../data'), 'trees', name);
   mkdirSync(out, { recursive: true });

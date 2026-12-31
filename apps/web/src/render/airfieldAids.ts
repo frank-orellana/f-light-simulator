@@ -46,12 +46,23 @@ function lensMesh(scene: Scene, lenses: readonly Lens[], material: StandardMater
       sizes[i] = size;
       changed = true;
       const { x, y, z, yaw } = lenses[i], w = size * LENS.width / 2, h = size * LENS.height / 2;
-      [[-w, -h], [w, -h], [w, h], [-w, h]].forEach(([across, up], k) => positions.set([x + across * Math.cos(yaw), y + up, z - across * Math.sin(yaw)], 12 * i + 3 * k));
+      // Lower left, lower right, upper right, upper left. By number, no lists: near a runway each lens changes every frame.
+      for (let k = 0, at = 12 * i; k < 4; k++, at += 3) {
+        const across = k === 1 || k === 2 ? w : -w;
+        positions[at] = x + across * Math.cos(yaw);
+        positions[at + 1] = y + (k < 2 ? -h : h);
+        positions[at + 2] = z - across * Math.sin(yaw);
+      }
     }
     const at = 16 * i;
     if (colours[at] === Math.fround(r) && colours[at + 1] === Math.fround(g) && colours[at + 2] === Math.fround(b)) return;
     changed = true;
-    for (let k = 0; k < 4; k++) colours.set([r, g, b, 1], at + 4 * k);
+    for (let k = at; k < at + 16; k += 4) {
+      colours[k] = r;
+      colours[k + 1] = g;
+      colours[k + 2] = b;
+      colours[k + 3] = 1;
+    }
   }
   function send() {
     if (!changed) return;

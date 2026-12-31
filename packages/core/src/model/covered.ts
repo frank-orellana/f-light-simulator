@@ -141,21 +141,30 @@ function closePairs(meshes: readonly PartMesh[], materials: Model['materials'], 
     const size = Math.min(boxes[i].size, boxes[j].size), d = gapFor(size);
     if (!meets(boxes[i], boxes[j], d)) continue;
     const others = own[j].filter((f) => meets(f, boxes[i], d));
-    if (others.length) for (const a of own[i]) if (meets(a, boxes[j], d)) for (const b of others) {
-      if (b.min[0] > a.max[0] + d) break; // sorted
-      const n = b.n;
-      if (a.n[0] * n[0] + a.n[1] * n[1] + a.n[2] * n[2] < PARALLEL || !meets(a, b, d)) continue;
-      // Farther apart than any two that flicker, right through: a's corners from b's plane.
-      if (a.p.every(([x, y, z]) => Math.abs((x - b.p[0][0]) * n[0] + (y - b.p[0][1]) * n[1] + (z - b.p[0][2]) * n[2]) > d + 0.1 * a.size)) continue;
-      const onto = axesAcross(a.n, a.p[0]), flatA = a.p.map(onto), flatB = b.p.map(onto), shared = common(flatB, flatA), whole = area(shared);
-      if (shared.length < 3 || whole < 1e-5 * Math.min(area(flatA), area(flatB))) continue;
-      const at = back(a, shared);
-      const up = dot(sub(b.p[0], at), n) / dot(a.n, n), gap = Math.abs(up);
-      if (gap >= d) continue;
-      // On top is what is higher, and of two in one place the smaller part; where they cross, each on its own side.
-      const heights = b.p.map((p) => dot(sub(p, a.p[0]), a.n)), smaller = area3[j] <= area3[i] ? -SAME : SAME;
-      if (Math.max(...heights) > smaller) found(a, b, gap, at, own, whole / size ** 2, smaller);
-      if (Math.min(...heights) < smaller) found(b, a, gap, at, own, whole / size ** 2, -smaller);
+    if (!others.length) continue;
+    // Most pairs face apart: told from numbers in a row, without a look at the faces themselves.
+    const ways = new Float64Array(others.length * 5);
+    others.forEach(({ n, min, max }, k) => ways.set([n[0], n[1], n[2], min[0], max[0]], k * 5));
+    let first = 0;
+    for (const a of own[i]) if (meets(a, boxes[j], d)) {
+      const [nx, ny, nz] = a.n, from = a.min[0] - d, to = a.max[0] + d;
+      while (first < others.length && ways[first * 5 + 4] < from) first++; // sorted: past for all that follow too
+      for (let k = first, w = first * 5; k < others.length && ways[w + 3] <= to; k++, w += 5) {
+        if (nx * ways[w] + ny * ways[w + 1] + nz * ways[w + 2] < PARALLEL) continue;
+        const b = others[k], n = b.n;
+        if (!meets(a, b, d)) continue;
+        // Farther apart than any two that flicker, right through: a's corners from b's plane.
+        if (a.p.every(([x, y, z]) => Math.abs((x - b.p[0][0]) * n[0] + (y - b.p[0][1]) * n[1] + (z - b.p[0][2]) * n[2]) > d + 0.1 * a.size)) continue;
+        const onto = axesAcross(a.n, a.p[0]), flatA = a.p.map(onto), flatB = b.p.map(onto), shared = common(flatB, flatA), whole = area(shared);
+        if (shared.length < 3 || whole < 1e-5 * Math.min(area(flatA), area(flatB))) continue;
+        const at = back(a, shared);
+        const up = dot(sub(b.p[0], at), n) / dot(a.n, n), gap = Math.abs(up);
+        if (gap >= d) continue;
+        // On top is what is higher, and of two in one place the smaller part; where they cross, each on its own side.
+        const heights = b.p.map((p) => dot(sub(p, a.p[0]), a.n)), smaller = area3[j] <= area3[i] ? -SAME : SAME;
+        if (Math.max(...heights) > smaller) found(a, b, gap, at, own, whole / size ** 2, smaller);
+        if (Math.min(...heights) < smaller) found(b, a, gap, at, own, whole / size ** 2, -smaller);
+      }
     }
   }
 }
