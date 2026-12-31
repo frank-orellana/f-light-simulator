@@ -649,12 +649,13 @@ export function buildField(
           boxes.set(mesh, { tree: isTree.has(mesh), near: nearOnes.has(mesh), far: (far + 2 * MOVED) ** 2, x0: min.x, z0: min.z, x1: max.x, z1: max.z }); // either may move MOVED before the next pass
         }
       }
-      for (const [mesh, box] of boxes) {
+      // Not for...of, which makes a pair in memory for each of a thousand tiles.
+      boxes.forEach((box, mesh) => {
         const away = Math.min(apart(box, eye), apart(box, aircraft));
         const shown = (box.tree ? treesShown : buildingsShown) && away <= box.far;
         if (mesh.isEnabled(false) !== shown) mesh.setEnabled(shown);
         if (box.near) mesh.isVisible = away <= dense * dense;
-      }
+      });
       stale = true;
     },
     showTrees(shown) {
