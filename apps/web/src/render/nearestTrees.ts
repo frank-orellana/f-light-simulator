@@ -160,8 +160,9 @@ export class NearestPlaces {
   /** The nearest `most` + 1 of those that count as nearer than `bound`: how many. */
   private within(bound: number, x: number, y: number, z: number, most: number, reach: number, sight?: Sight, curve?: Curve, hidden?: (id: number, dx: number, dy: number, dz: number) => boolean) {
     const { found, far, cell, across, starts, order, places } = this;
-    // Its numbers by name, the way to its side among them: asked for each tree near.
-    const [ax, ay, az, ux, uy, uz, cosAcross, sinAcross, cosHigh, sinHigh] = sight ?? NONE, sx = uy * az - uz * ay, sy = uz * ax - ux * az, sz = ux * ay - uy * ax;
+    // Its numbers by name, the way to its side among them: asked for each tree near. By their places, here and below: taken apart as a list, they are new objects in memory each time.
+    const v = sight ?? NONE, ax = v[0], ay = v[1], az = v[2], ux = v[3], uy = v[4], uz = v[5], cosAcross = v[6], sinAcross = v[7], cosHigh = v[8], sinHigh = v[9];
+    const sx = uy * az - uz * ay, sy = uz * ax - ux * az, sz = ux * ay - uy * ax;
     const span = curve ? reach : Math.min(reach, bound), half = cell / 2;
     // In a row of cells a place counts as at most this much nearer than the row's middle does beside it (curveFar's slope).
     const b = curve ? bound + 0.01 + half * (1 + Math.sqrt(curve[3]) / 2) : Infinity;
@@ -173,7 +174,7 @@ export class NearestPlaces {
       // The stretch of the row within the span, and within the shape's copy that ends at the bound: where a quadratic of x is below 0.
       let hi = Math.sqrt(span * span - beside * beside), lo = -hi;
       if (curve && b < Infinity) {
-        const [cx, cz, from, bend] = curve;
+        const cx = curve[0], cz = curve[1], from = curve[2], bend = curve[3];
         const A = bend * cz * cz, B = cx * (4 * b - 2 * bend * cz * mz), C = bend * cx * cx * mz * mz + 4 * b * (mz * cz - from - b), root = B * B - 4 * A * C;
         if (root < 0) continue;
         const q = -(B + (B < 0 ? -1 : 1) * Math.sqrt(root)) / 2;
