@@ -128,8 +128,12 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Take the 2019 photos from the USGS (free) or AWS (an account, likely cents) instead of Planetary Computer, whose terms leave publishing open: Frank decides (SIGHTS.md, "Choosing a photo's year").
 - [ ] Monument Valley (SIGHTS.md, "Monument Valley"), before it is published:
       - [ ] Its photos (Utah 2011, Arizona 2017) from the USGS or AWS, as for the Grand Canyon.
-- [ ] Hoover Dam (SIGHTS.md, "Hoover Dam"), its model and settings are done:
-      - [ ] Build it and look: the rock beside the dam's ends, the starts, the lake's water; previews; `pnpm bench --map hoover-dam`; compare heights as for Monument Valley.
+- [ ] Hoover Dam (SIGHTS.md, "Hoover Dam"), before it is published:
+      - [ ] Sharper up close (Frank, 2026-12-31): the dam's model and the ground round it both look soft. For later.
+      - [ ] The rock beside the dam's ends has a jagged edge from close by.
+      - [ ] Compare heights as for Monument Valley.
+      - [ ] Measure it on phones. On Frank's PC it costs about what Boston does.
+      - [ ] It loads slowly: 32 s on High and 84 s on Ultra in `pnpm bench` (processor 4x slower), its tiles already made. Washington took 60 s on High.
       - [ ] The spillways as shapes.
       - [ ] Its photos from the USGS or AWS, as for the Grand Canyon.
 - [ ] Landmarks as models of the library, so that they are edited in the model editor (Frank, 2026-12-30). What is designed by hand becomes a model; what is computed from a city's data or scans

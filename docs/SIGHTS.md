@@ -57,7 +57,7 @@ check (2026-12-25): Bora Bora, the Faroe Islands, Wadi Rum.
 | 25 | Hong Kong Victoria Harbour | HK | Peak above the harbour skyline | 4·5·5 | M | S | GLO30 (+ HK DTM) | S2 | HK3D | Models free with credit; photos need a logo, so S2 |
 | 26 | Washington DC National Mall | US-DC | Capitol, monuments, Potomac | 5·5·3 | M | B | 3DEP1 | DC photo 2025 | DC3D | Begun (below); P-56 (real) |
 | 27 | Tokyo, Shinjuku to Tokyo Tower | JP | Dense megacity skyline, bay | 5·5·3 | M | S | GSI5 | GSI + PLATEAU | PLATEAU | CC BY; same reader as Haneda |
-| 28 | Hoover Dam and Black Canyon | US-NV / AZ | Dam, bypass bridge, canyon river | 5·4·4 | S | B | 3DEP1 | NAIP | hand model | Built, waiting for Frank's look (below) |
+| 28 | Hoover Dam and Black Canyon | US-NV / AZ | Dam, bypass bridge, canyon river | 5·4·4 | S | B | 3DEP1 | NAIP | hand model | Built, not published (below) |
 | 29 | Horseshoe Bend and Lake Powell | US-AZ | River loop, Glen Canyon Dam | 5·4·4 | M | B | 3DEP1 | NAIP | none needed | None found |
 | 30 | Verdon Gorge | FR | 700 m deep turquoise canyon | 5·3·5 | M | B | LHD | BDO | none needed | None found |
 | 31 | Bonifacio and the Corsican south coast | FR | Town on white cliffs over the sea | 5·3·5 | M | B | LHD | BDO | BDT | LiDAR HD Corsica coverage to check |
@@ -138,7 +138,7 @@ these places:
 
 1. **Grand Canyon** (built 2026-12-29, below). The cheapest: heights and photos only. The photo's year had to be chosen first.
 2. **Monument Valley** (built 2026-12-29, below). Cheaper still: mostly flat desert.
-3. **Hoover Dam** (built 2026-12-31, not in the shared places yet, below). Small, so good for drones and RC (flown from the ground they stay within 1.5 km).
+3. **Hoover Dam** (built 2026-12-31, not published, below). Small, so good for drones and RC (flown from the ground they stay within 1.5 km).
 4. **Mont Blanc and Chamonix, before the Matterhorn:** its photos stream today and our heights are nearly right (below).
 5. **Golden Gate**, with San Francisco's airport and its scan step (AIRPORTS.md); the bridge by hand.
 6. **Yosemite**: steep rock is drawn better now (below). Then the Matterhorn (the Swiss 2 m heights are read now).
@@ -266,7 +266,7 @@ Built 2026-12-29, not published: `pnpm places build monument-valley`, settings i
 
 ## Hoover Dam
 
-Built 2026-12-31 in a folder of its own (43 s), not in the shared places yet: `pnpm places build hoover-dam`, settings in `place-settings/hoover-dam.json`; scenes `damFromAir`, `damFace`, `damCarPark` and `damFlight` of `pnpm bench`, with `--map hoover-dam`.
+Built 2026-12-31 (43 s), not published: `pnpm places build hoover-dam`, settings in `place-settings/hoover-dam.json`; scenes `damFromAir`, `damFace`, `damCarPark` and `damFlight` of `pnpm bench`, with `--map hoover-dam`.
 
 - **The dam** is `hooverDam` of the model library, with its powerhouse, intake towers and visitor centre: measured from the USGS's 1 m heights and the photo, its height, crest and base as
   [Reclamation](https://www.usbr.gov/projects/index.php?id=122) gives them. About 7,100 triangles near by, 600 far away. The two spillways are only in the photo. The bypass bridge (Mike O'Callaghan-Pat Tillman) over the river below is a model of the library too (`tillmanBridge`): its line, its ends and where its columns stand are measured from the same photo and heights, the arch's span (323 m) and rise (84.5 m) are [Structurae's](https://structurae.net/en/structures/mike-o-callaghan-pat-tillman-memorial-bridge); how thick its ribs and columns are is judged by eye. 8,196 triangles near by, 920 far away.
