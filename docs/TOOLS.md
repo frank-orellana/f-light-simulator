@@ -442,7 +442,9 @@ adb -s T102664GB21394591939 shell ip -f inet addr show wlan0   # no answer: its 
 
 ### VR with nobody wearing it
 `pnpm bench --on SERIAL --vr --preset high --only woods,flight` does all of this (`apps/web/e2e/vr.ts`): the numbers come in
-the terminal and in `pnpm bench --history --device quest` under "VR", both eyes at each scene in `apps/web/.perf/shots/vr`. By hand, or in a script
+the terminal and in `pnpm bench --history --device quest` under "VR", both eyes at each scene in `apps/web/.perf/shots/vr`: look at them, as
+a scene with half of it missing can be the faster one. `--map marshfield` streams the scenery as a player has it, `--map kbos` is Boston. A tree set in a copy inside
+`f-light-wt` needs `F_LIGHT_DATA=C:/dev/flight-simulator/data`. By hand, or in a script
 (`browserTab` in `apps/web/e2e/usb.ts` does the first two steps):
 1. **Awake and "worn":** `adb -s SERIAL shell am broadcast -a com.oculus.vrpowermanager.prox_close`, again each minute: a headset lying still is
    put to rest, and pages then get no frames. `prox_open` undoes it. On USB also `svc power stayon true`; asleep, `input keyevent KEYCODE_WAKEUP`.

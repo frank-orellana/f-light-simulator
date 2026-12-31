@@ -471,8 +471,25 @@ Ultra and the Pavilion in Firefox: 5dd22866; the Pavilion in Edge and the Satell
   and 46 on High, `overview` 46 on High (one run each).
 - Quest 3 browser window 1280×670 (cap 90), not VR, 2026-12-23 (099f4932): woods 89 / 90 / 76 / 52 on
   Low / Medium / High / Ultra, the RC view (`ground`) 90 / 90 / 90 / 38, the rest 90 (Ultra 41-90).
-- **Quest 3 in VR**, 72 Hz, both eyes in one pass: High at the runway 72 fps, script 5.6 ms, GPU 7.6 ms a frame;
-  Medium and High ground 70, cockpit 72; lessons 72.
+- **Quest 3 in VR**, 72 Hz, both eyes in one pass, 2016 × 2112 an eye, summer, benchmark build (3d59dd40, 2026-12-30), 2 runs each, fps and the
+  GPU's ms a frame (at 640 MHz, its most, where it is not at 72 fps). Marshfield streamed, as a player has it (`--map marshfield`); the old trees are `--tree-set old-trees`:
+
+  | | Woods from the air | Inside the woods | Flight |
+  |---|---|---|---|
+  | Medium | 70-71 fps, 9.4 ms | 72 fps, 9.5 ms | 72-73 fps, 8.3 ms |
+  | Medium, old trees | 65 fps, 13.7 ms | 71-72 fps, 11.2 ms | 72-73 fps, 9.6 ms |
+  | High | 59-60 fps, 14.9 ms | 64 fps, 13.9 ms | 69-70 fps, 10.4-10.9 ms |
+  | High, old trees | 44-45 fps, 20.0 ms | 50 fps, 18.0 ms | 66-68 fps, 11.5-11.9 ms |
+  | Ultra | 34 fps, 26.8 ms | 36 fps, 25.6 ms | 60-62 fps, 13.9 ms |
+  | Ultra, old trees | 28 fps, 32.4 ms | 30 fps, 30.1 ms | 52-53 fps, 16.6-18.4 ms |
+
+  | Boston | Harbour | Downtown | Street | Back Bay | Terminals | Flight |
+  |---|---|---|---|---|---|---|
+  | Medium | 72-73 fps, 7.3 ms | 72-73, 7.8 | 72-73, 5.7 | 72, 7.9 | 73, 5.5 | 70-71, 7.2 |
+  | High | 72-73 fps, 9.3-9.9 ms | 72-73, 9.9 | 70-72, 8.6 | 72-73, 10.4 | 69-70, 8.7 | 68-70, 9.4 |
+  | Ultra | 71-72 fps, 11.5 ms | 69, 12.7 | 69-71, 9.8 | 61-62, 14.6 | 67, 10.1 | 63, 12.9 |
+
+  At the runway on High 72 fps; the RC view on Medium and High 70, cockpit 72; lessons 72 (measured before that build).
 
 ## What we learned
 
@@ -848,7 +865,7 @@ leaves cut out at half their alpha. Depth precision hardly matters.
 
 **What is done** (`render/softEdges.ts`): both go into the picture's antialiasing (alpha to coverage). About 25-40 %
 fewer pixels jump between frames. The player's choice, "Steady distant trees" (`steadyTrees`): in VR only unless
-changed; `?bench=manual&steady=always` (or `off`, `vr`) measures it, and `&antialias=msaa`, `fxaa` or `off` antialiasing alone. On the Quest in VR 5-9 fps on High ("VR: both eyes in one pass"); kPad Medium 1-2 fps,
+changed; `?bench=manual&steady=always` (or `off`, `vr`) measures it, and `&antialias=msaa`, `fxaa` or `off` antialiasing alone. On the Quest in VR 0-8 fps on High ("VR: both eyes in one pass"); kPad Medium 1-2 fps,
 S21 High woods about 2.
 
 **If it is needed elsewhere**: `softEdges()` says in which pictures. Only an antialiased one: with a single sample a
@@ -1202,20 +1219,25 @@ Babylon does not support it with a floating origin (the right eye saw another pl
 eyes after updating Babylon. A shader of our own needs `viewProjectionR` for the right eye (`boundary.ts`). Used only where
 the browser offers `OCULUS_multiview`; elsewhere each eye is drawn as before.
 
-**On High the GPU limits it (97-98 % busy), on Medium the script.** What the GPU's time goes to on a Quest 3, High, summer,
-2016 × 2112 an eye (2026-12-30; development server, so a first look; GPU at 640 MHz, in two passes at times 600; 2 runs or more each, within 0.4 ms
-unless a range is given):
+**On High the GPU limits it in the woods (97 % busy).** What its time goes to on a Quest 3, High, Marshfield, summer, 2016 × 2112 an eye
+(benchmark build of 3d59dd40 with switches, 2026-12-30; GPU at 640 MHz unless given; 2 runs each):
 
-| | Air view | Inside the woods |
-|---|---|---|
-| **One pass, 4 samples (now)** | 54-56 fps, 16.2-16.7 ms | 51 fps, 17.5-19.4 ms |
-| the same, leaves without soft edges (`steady=off`) | 64-65 fps, 13.9 ms | 56 fps, 15.9 ms |
-| the same, 2 samples | 64 fps, 14.1 ms | 60 fps, 14.8 ms |
-| the same, no antialiasing | 72 fps, 11.3 ms | 69 fps, 12.4-12.9 ms |
-| Two passes, which have no antialiasing | 68-69 fps, 10.7 ms | 60-64 fps, 11.5-12.1 ms |
+| | Woods from the air | Inside the woods | Flight |
+|---|---|---|---|
+| **One pass, 4 samples (now)** | 59 fps, 13.9-14.9 ms | 64 fps, 13.9 ms | 69-70 fps, 10.4-10.6 ms |
+| the same, no leaves with soft edges (`steady=off`) | 67 fps, 13.1 ms | 68 fps, 13.0 ms | 70 fps, 9.7 ms |
+| soft edges only within 400 m (models and nearer pictures) | 61 fps, 14.6 ms | 64 fps, 13.8-14.8 ms | 69-70 fps, 10.1 ms |
+| soft edges only beyond 400 m (the farthest pictures) | 65-66 fps, 13.5 ms | 67 fps, 13.1 ms | 69-70 fps, 9.8-10.1 ms |
+| 2 samples | 66 fps, 13.3 ms | 68 fps, 11.7-12.0 ms | 70 fps, 9.7-10.0 ms |
+| no antialiasing | 68-69 fps, 12.6 ms | 67-68 fps, 11.3 ms | 69-70 fps, 9.6-9.8 ms |
+| 4 samples, 1680 × 1760 an eye | 68-69 fps, 12.3 ms | 68 fps, 11.1 ms | 70-71 fps, 9.6-9.9 ms |
+| Two passes, which have no antialiasing | 64-65 fps, 11.6 ms | 67 fps, 10.8 ms (545 MHz) | 67 fps, 9.6-9.9 ms |
 
-- **Antialiasing is the cost, not the one pass**: 5 ms, about 2 of them the leaves' soft edges ("Distant trees that flicker").
-  Without it both ways take the GPU about as long.
+- **Draw past Babylon only after its clear.** It holds back the clear of a headset's picture until its own first draw (`lazyClear`: any camera
+  with a render target). A direct call to WebGL before that is wiped by it: from 25 to 30 December all of Boston's buildings were missing in VR
+  (`drawRuns` in `render/pool.ts`; a flat page had them). And a clear in the middle of the picture costs the GPU, even with nothing to be seen
+  missing: woods 45 -> 59 fps (19.8 -> 14.9 ms), inside them 49 -> 64, flight 67 -> 70. Call `engine._lazyClearBeforeDraw()` first, as there.
+- **Antialiasing costs 1-3 ms**; the soft edges of the leaves 1-2 ms, nearly all of it on the near trees' models.
 - **Two passes only look faster**: the headset's own buffer (`XRWebGLLayer`) says `antialias: true`, but its edges are stairs
   and its `SAMPLES` is 0. Compare edges in the pictures before comparing times.
 - **Foveation does nothing in one pass**: the GPU's counters are the same at 0 and 1. Chromium keeps the value of a projection
