@@ -18,7 +18,7 @@ export function useUsageReports(profile: Ref<Profile>) {
   // At once: nothing may be sent between a "no" and the next tick.
   watch(() => started.value && state.value, (now) => {
     if (!now) return;
-    if (now === 'waiting') { void askWhetherToAsk().then((ask) => { mustAsk.value = ask; }); return; }
+    if (now === 'waiting') { askWhetherToAsk().then((ask) => { mustAsk.value = ask; }, () => { mustAsk.value = null; }); return; }
     setTelemetryEnabled(now === 'on', now === 'unknown');
     if (now === 'ask') forgetTelemetry();
   }, { flush: 'sync' });
