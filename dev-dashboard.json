@@ -403,7 +403,7 @@
         },
         {
           "name": "--map <id>",
-          "description": "Another map's scenes: kbos is downtown Boston, ksfo San Francisco, national-mall Washington's Mall, grand-canyon the Grand Canyon, monument-valley Monument Valley, lszh Zurich towards the Alps, with scenery from the geodata server. Not checked against the baseline.",
+          "description": "Another map's scenes: kbos is downtown Boston, ksfo San Francisco, national-mall Washington's Mall, grand-canyon the Grand Canyon, monument-valley Monument Valley, hoover-dam the Hoover Dam, lszh Zurich towards the Alps, with scenery from the geodata server. Not checked against the baseline.",
           "example": "--map kbos"
         },
         {
