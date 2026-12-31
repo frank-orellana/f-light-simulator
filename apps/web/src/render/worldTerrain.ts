@@ -30,7 +30,7 @@ import { GRASS, SEA, SEA_LEVEL, type WorldBaseTexture } from './groundMaterial';
 import { detailTile, detailWorld } from './groundDetail';
 import { setBack, slopeBack } from './groundOffset';
 import { noShine } from './noShine';
-import { photoTexture } from './photoTexture';
+import { photoTexture, readPhoto } from './photoTexture';
 import { createPhotoPainter, type PhotoCanvas, type PlacedPhoto } from './photoPainter';
 import { photoChain } from './photoChain';
 import { createWorldWater } from './worldWater';
@@ -383,17 +383,27 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     return at[0] < 1 && at[1] < 1 && at[2] > 0 && at[3] > 0 ? at : undefined;
   }
 
+  /** Hands over a photo's texture, made in a coming frame: ten photos come at once, and made then they held one for 20 to 50 ms. Rejected if it cannot be read. */
+  async function withTexture(photo: Blob, isGone: () => boolean, use: (texture: Texture) => void) {
+    const image = await readPhoto(photo);
+    await new Promise<void>((resolve, reject) => builds.addGround(image, () => {
+      if (isGone()) image.close();
+      else try { use(photoTexture(scene, image)); } catch (err) { reject(err as Error); }
+      resolve();
+    }));
+  }
+
   /** The texture of a photo that is only painted, again. */
   function unpack(entry: ImageryEntry) {
     if (entry.unpacking) return;
     entry.unpacking = true;
-    void photoTexture(scene, entry.file!).then((texture) => {
+    const name = tileName(entry.tile), isGone = () => imagery.get(name) !== entry;
+    void withTexture(entry.file!, isGone, (texture) => {
       entry.unpacking = false;
-      if (imagery.get(tileName(entry.tile)) !== entry) return texture.dispose();
       entry.texture = texture;
       wait = 0; // paints what waited for it
       if (windows.length) scheduleBaseFlush();
-    }, () => dropImagery(tileName(entry.tile)));
+    }).catch(() => { if (!isGone()) dropImagery(name); });
   }
 
   /** Photos that are only painted leave the graphics card, but those in the windows: these are painted again as the camera goes. */
@@ -413,9 +423,9 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     const photos: PlacedPhoto[] = [];
     let whole = true;
     for (const entry of items) {
-      if (hidden(entry.tile) || !(all || ground.fresh.some((f) => within(entry.tile, f)))) continue;
+      if (!(all || ground.fresh.some((f) => within(entry.tile, f)))) continue;
       const at = placeIn(ground, entry.tile);
-      if (!at) continue;
+      if (!at || hidden(entry.tile)) continue; // that last: it makes names, and few are in a window
       if (entry.texture) photos.push({ photo: entry.texture, at });
       else { unpack(entry); whole = false; }
     }
@@ -446,18 +456,24 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     letGo();
   }
 
-  function flushBaseTexture() {
-    baseFlushTimer = undefined;
-    if (!base || !map?.origin) return;
-    const items = paintable();
-    let done = !base.fresh.length || paintGround(base, items.filter((e) => inBase(e.tile.z)), !base.ready);
-    for (const w of windows) if (!w.ready || w.fresh.length || leaves(w)) done = paintWindow(w, items) && done;
+  function* flushBaseTexture(ground: PaintedGround) {
+    if (base !== ground) return;
+    let done = !base.fresh.length || paintGround(base, paintable().filter((e) => inBase(e.tile.z)), !base.ready);
+    for (const w of windows) if (!w.ready || w.fresh.length || leaves(w)) {
+      yield;
+      if (base !== ground) return;
+      done = paintWindow(w, paintable()) && done;
+    }
     if (done) letGo();
     else scheduleBaseFlush();
   }
 
   function scheduleBaseFlush() {
-    if (base) baseFlushTimer ??= setTimeout(flushBaseTexture, 60);
+    const ground = base;
+    if (ground) baseFlushTimer ??= setTimeout(() => {
+      baseFlushTimer = undefined;
+      builds.addGround(ground, () => flushBaseTexture(ground));
+    }, 60);
   }
 
   /** The tiles to choose from, for the map and the graphics as they are now. */
@@ -487,25 +503,21 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
         entry.arrived = true;
         wait = 0; // immediately descend to finer child imagery tiles
         try {
-          const texture = await photoTexture(scene, blob);
-          if (map !== forMap || imagery.get(name) !== entry) {
-            texture.dispose();
-            return;
-          }
-          entry.texture = texture;
-          if (insideLocal(r)) entry.file = blob; // no mesh shows it
-          entry.status = 'ok';
-          for (const terrainEntry of loaded.values()) {
-            if (terrainEntry.mesh && terrainEntry.hasGeometry) applyImagery(terrainEntry);
-          }
-          if (entry.overlapsBase) {
+          await withTexture(blob, () => map !== forMap || imagery.get(name) !== entry, (texture) => {
+            entry.texture = texture;
+            if (insideLocal(r)) entry.file = blob; // no mesh shows it
+            entry.status = 'ok';
+            for (const terrainEntry of loaded.values()) {
+              if (terrainEntry.mesh && terrainEntry.hasGeometry) applyImagery(terrainEntry);
+            }
+            if (!entry.overlapsBase) return;
             if (base && inBase(tile.z)) base.fresh.push(tile);
             for (const w of windows) w.fresh.push(tile);
             if (base?.fresh.length || windows.length) scheduleBaseFlush();
             for (const w of sharp) {
               if (tile.z <= w.zoom && r.x1 > w.x - w.half && r.x0 < w.x + w.half && r.z1 > w.z - w.half && r.z0 < w.z + w.half) w.fresh.push(tile);
             }
-          }
+          });
         } catch {
           if (imagery.get(name) === entry) entry.status = 'missing';
         }
@@ -748,7 +760,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       eyeX = x;
       eyeZ = z;
       if (windows.some((w) => w.ready && leaves(w))) scheduleBaseFlush();
-      paintSharp();
+      if (sharp.length) builds.addGround(sharp, paintSharp);
       // Twice a second, for hundreds of tiles: what was there the last time is not made anew (tileTree.ts).
       const wanted = tiles!.around(x, z, Math.max(0, height));
       // Each wanted tile, or the nearest loaded parent standing in for it.

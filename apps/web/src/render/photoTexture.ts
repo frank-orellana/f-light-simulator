@@ -7,17 +7,49 @@ import { InternalTexture, InternalTextureSource } from '@babylonjs/core/Material
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Scene } from '@babylonjs/core/scene';
 
-function textureOf(scene: Scene, internal: InternalTexture) {
-  const texture = new Texture(null, scene);
-  texture._texture = internal;
-  texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
-  texture.anisotropicFilteringLevel = 8; // seen at a slant
-  return texture;
+export interface PhotoTask { id: number; photo: Blob; options: ImageBitmapOptions }
+/** No image: it could not be read there. */
+export interface PhotoAnswer { id: number; image?: ImageBitmap }
+
+const OPTIONS: ImageBitmapOptions = { imageOrientation: 'flipY' }; // as textures are kept
+const onPage = (photo: Blob) => createImageBitmap(photo, OPTIONS);
+let worker: Worker | undefined, last = 0;
+const asked = new Map<number, { photo: Blob; resolve(image: ImageBitmap | Promise<ImageBitmap>): void }>();
+/** No worker to be had, or it failed: from now on as the page can. */
+function without() {
+  worker = undefined;
+  last = -1;
+  for (const { photo, resolve } of asked.values()) resolve(onPage(photo));
+  asked.clear();
 }
 
-/** A photo as a texture, once decoded; rejected if it cannot be. */
-export async function photoTexture(scene: Scene, photo: Blob): Promise<Texture> {
-  const image = await createImageBitmap(photo, { imageOrientation: 'flipY' }); // as textures are kept
+/**
+ * The photo decoded, by a worker, for photoTexture or to be closed; rejected if it cannot be. Made on the page, Chrome
+ * turns it over there: 1 to 2 ms of a headset's for each of 512 pixels.
+ */
+export function readPhoto(photo: Blob): Promise<ImageBitmap> {
+  if (last >= 0 && !worker) try {
+    worker = new Worker(new URL('./photoWorker.ts', import.meta.url), { type: 'module' });
+    worker.onerror = without;
+    worker.onmessage = ({ data: { id, image } }: MessageEvent<PhotoAnswer>) => {
+      const one = asked.get(id);
+      asked.delete(id);
+      if (one) one.resolve(image ?? onPage(one.photo));
+      else image?.close();
+    };
+  } catch {
+    without();
+  }
+  const by = worker;
+  if (!by) return onPage(photo);
+  return new Promise((resolve) => {
+    asked.set(++last, { photo, resolve });
+    by.postMessage({ id: last, photo, options: OPTIONS } satisfies PhotoTask);
+  });
+}
+
+/** A decoded photo as a texture; it is closed. */
+export function photoTexture(scene: Scene, image: ImageBitmap): Texture {
   try {
     if (scene.isDisposed) throw new Error('the scene is gone');
     const { width, height } = image, engine = scene.getEngine() as ThinEngine, gl = engine._gl;
@@ -31,7 +63,11 @@ export async function photoTexture(scene: Scene, photo: Blob): Promise<Texture> 
     engine.updateTextureSamplingMode(Constants.TEXTURE_TRILINEAR_SAMPLINGMODE, internal, true); // makes the copies
     internal.isReady = true;
     engine.getLoadedTexturesCache().push(internal);
-    return textureOf(scene, internal);
+    const texture = new Texture(null, scene);
+    texture._texture = internal;
+    texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
+    texture.anisotropicFilteringLevel = 8; // seen at a slant
+    return texture;
   } finally {
     image.close();
   }
