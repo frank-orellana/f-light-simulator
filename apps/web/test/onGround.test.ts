@@ -89,7 +89,8 @@ function changingGround() {
   change(0);
   const now = { tiles: () => tiles, partsIn: () => { asked++; return [raised(height)]; }, heightAt: (x: number, z: number) => hills(x, z) + height };
   const found = new GroundTriangles(), laid = new Laid(false);
-  const shapes: Shapes = { corners: [0, 0, 90, 0, 0, 90], indices: [0, 1, 2] };
+  // Off the lines of the ground's cells: on them the drawn height is the one looked up.
+  const shapes: Shapes = { corners: [3, 4, 94, 7, 6, 91], indices: [0, 1, 2] };
   const start = (layers = [{ shapes, lift: 0.01 }]) => layShapes(layers, 10, 20, now, found, laid);
   const finish = (job: ReturnType<typeof start>) => { for (;;) { const { done, value } = job.next(); if (done) return value || undefined; } };
   return { part, change, now, start, finish, asked: () => asked };
