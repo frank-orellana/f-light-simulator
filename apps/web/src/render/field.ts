@@ -45,7 +45,7 @@ import { buildRunwayOverlay } from './runwayOverlay';
 import { createTreeBatches } from './treeBatch';
 import { createBatch, isBatched, isDrawnLate } from './batch';
 import type { BuildQueue } from './buildQueue';
-import type { GroundPart } from './onGround';
+import { slabTop, type GroundPart } from './onGround';
 import { createStreets } from './streets';
 import type { WorldWater } from './worldWater';
 
@@ -180,7 +180,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
   const placed: Record<string, Matrix[]> = Object.fromEntries(Object.keys(parts).map((p) => [p, []]));
   const tiles = new Map<string, Houses>();
   let large: Houses | undefined; // terminals, towers and offices: seen from any distance
-  const overlays: Mesh[] = [], hangars: Matrix[] = [];
+  const overlays: Mesh[] = [], hangars: Matrix[] = [], slabs: ReturnType<typeof slabTop>[] = [];
   const BELOW = 0.02; // flat paving sits flush on the ground
   const FOUNDATION = 1.5; // buildings extend below ground so sloped hills never expose gaps
   let n = 0, area = 0, tall = 0; // the building's number, which its colours go by, the ground all its parts cover and the highest's height
@@ -213,7 +213,10 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       // Procedural runway overlays render the full pavement and markings (or grass corner
       // markers) directly; skip the duplicate coplanar slab underneath to prevent z-fighting.
       overlays.push(buildRunwayOverlay(scene, s, overlays.length));
-    } else if (photo && paving) body('paving'); // markings in the photo
+      continue;
+    }
+    if (paving) slabs.push(slabTop(s));
+    if (photo && paving) body('paving'); // markings in the photo
     else if (s.kind === 'runway') {
       body('asphalt');
       // Centre-line dashes: half of every runway width, or of every 4 m on narrow strips.
@@ -295,7 +298,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
   for (const material of new Set(Object.values(parts).map((p) => p.material))) {
     if (!used.has(material) && material !== photo) material.dispose();
   }
-  return { all: meshes, buildings, houses, runways: overlays };
+  return { all: meshes, buildings, houses, runways: overlays, slabs };
 }
 
 const onTerrain = keptMaps.store<Promise<FieldMap>>();
@@ -339,7 +342,7 @@ export interface Field {
   readonly version: number;
   /** Whether mesh is a tile of trees, houses or streets with no part within reach (level metres) of (x, z). */
   tileBeyond(mesh: AbstractMesh, x: number, z: number, reach: number): boolean;
-  /** The map's own ground, to lay things on (onGround.ts). */
+  /** The map's own ground and the paving over it, to lay things on (onGround.ts). */
   readonly ground: readonly GroundPart[];
   /** Whether a mesh is the nearest trees' models, which a camera of pictures only leaves out (nearestTrees.ts). */
   isTreeModel(mesh: AbstractMesh): boolean;
@@ -494,7 +497,8 @@ export function buildField(
   // sees that alone): only the meshes on layers of their own.
   const special = { data: [] as AbstractMesh[], length: 0 };
   let stale = true;
-  const streets = createStreets(scene, map, parts, scenery, () => { stale = true; });
+  const laidOn = [...parts, ...builtStructures.slabs];
+  const streets = createStreets(scene, map, parts.length ? laidOn : parts, scenery, () => { stale = true; });
   const added = scene.onNewMeshAddedObservable.add(() => { stale = true; });
   const removedMesh = scene.onMeshRemovedObservable.add(() => { stale = true; });
   scene.getActiveMeshCandidates = () => {
@@ -646,7 +650,7 @@ export function buildField(
     },
     trees,
     get version() { return version; },
-    ground: parts,
+    ground: laidOn,
     tileBeyond: (mesh, x, z, reach) => (isTree.has(mesh) || isHouse.has(mesh) || !!streets?.meshes.has(mesh as Mesh)) && levelDistance(mesh, x, z) > reach,
     isTreeModel: (mesh) => !!nearest?.meshes.has(mesh),
     get modelTrees() { return !!nearest; },

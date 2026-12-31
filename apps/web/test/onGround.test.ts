@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TerrainChunk } from '@f-light/core/terrain';
-import { GroundTriangles, Laid, layShapes, type GroundPart, type OnGround, type Shapes } from '../src/render/onGround.ts';
+import { GroundTriangles, Laid, layShapes, slabTop, type GroundPart, type OnGround, type Shapes } from '../src/render/onGround.ts';
 
 const hills = (x: number, z: number) => 2 * Math.sin(x / 17) + Math.cos(z / 11);
 
@@ -128,4 +128,34 @@ test('a job left half way leaves nothing in the next; without shapes no ground i
   const before = asked(), none = finish(start([{ shapes: { corners: [], indices: [] }, lift: 0.01 }]))!;
   assert.equal(none.parts[0].indices.length, 0);
   assert.equal(asked(), before);
+});
+
+test("paving over the map's own slab lies on the slab's top, all of it, and on the ground beside it", () => {
+  const land = ground(-100, -100, 40, 5), LIFT = 0.03;
+  for (const heading of [0, 0.8, -2.5]) {
+    const slab = { x: 7, z: -4, width: 30, length: 90, top: 5, heading };
+    // Wider and longer than the slab, across it.
+    const shapes: Shapes = { corners: [-70, -60, 80, -60, 80, 60, -70, 60], indices: [0, 1, 2, 0, 2, 3] };
+    const job = layShapes([{ shapes, lift: LIFT }], 0, 0, { tiles: () => [], partsIn: () => [land, slabTop(slab)], heightAt: () => 0 }, new GroundTriangles(), new Laid(false));
+    let step = job.next();
+    while (!step.done) step = job.next();
+    const { positions: p, indices } = step.value!.parts[0];
+    /** The highest that lies at a place. */
+    const highest = (x: number, z: number) => {
+      let y = -Infinity;
+      for (let t = 0; t < indices.length; t += 3) {
+        const [a, b, c] = [3 * indices[t], 3 * indices[t + 1], 3 * indices[t + 2]], area = (p[b] - p[a]) * (p[c + 2] - p[a + 2]) - (p[b + 2] - p[a + 2]) * (p[c] - p[a]);
+        const wb = ((x - p[a]) * (p[c + 2] - p[a + 2]) - (z - p[a + 2]) * (p[c] - p[a])) / area, wc = ((p[b] - p[a]) * (z - p[a + 2]) - (p[b + 2] - p[a + 2]) * (x - p[a])) / area;
+        if (Math.min(wb, wc, 1 - wb - wc) >= -1e-5) y = Math.max(y, p[a + 1] * (1 - wb - wc) + p[b + 1] * wb + p[c + 1] * wc);
+      }
+      return y;
+    };
+    for (let x = -69.3; x < 80; x += 3.7) for (let z = -59.1; z < 60; z += 3.7) {
+      // As onPaving (worldFiles.ts) has it: along the heading, and across.
+      const dx = x - slab.x, dz = z - slab.z, along = Math.abs(dx * Math.sin(heading) + dz * Math.cos(heading)), across = Math.abs(dx * Math.cos(heading) - dz * Math.sin(heading));
+      if (Math.abs(along - 45) < 0.01 || Math.abs(across - 15) < 0.01) continue;
+      const under = along < 45 && across < 15 ? slab.top : drawn(land, 40, x, z);
+      assert.ok(Math.abs(highest(x, z) - under - LIFT) < 1e-3, `${heading}: ${x}, ${z}`);
+    }
+  }
 });

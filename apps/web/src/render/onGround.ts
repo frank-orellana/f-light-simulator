@@ -2,6 +2,7 @@
 // along their edges. Between its corners a large flat triangle sinks into the ground or floats over it, and the height
 // looked up at a place (core heightAt) is not quite the drawn one: either way the ground shows through what lies a few
 // centimetres above it. No Babylon here: tested by itself (test/onGround.test.ts, test/streetRibbons.test.ts).
+import type { Structure } from '@f-light/core/map';
 import type { TerrainChunk } from '@f-light/core/terrain';
 import type { TileRect } from '@f-light/core/worldTiles';
 import { Footing, same, type HeightAt } from './buildQueue.ts';
@@ -10,6 +11,20 @@ import { Footing, same, type HeightAt } from './buildQueue.ts';
 export interface GroundPart {
   x: number; z: number; positions: ArrayLike<number>; normals: ArrayLike<number>; indices: ArrayLike<number>; count?: number;
   x0: number; z0: number; x1: number; z1: number;
+}
+
+/**
+ * The top of a runway, taxiway or apron of the map's own, which is drawn as a slab over the ground. It is ground to lay things on
+ * too: laid only on the ground under it, they would be hidden by it. top: as TerrainPart.
+ */
+export function slabTop({ x, z, width, length, top, heading = 0 }: Pick<Structure, 'x' | 'z' | 'width' | 'length' | 'top' | 'heading'>): GroundPart & { top: number } {
+  const sin = Math.sin(heading), cos = Math.cos(heading), positions: number[] = [];
+  for (const [across, along] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) {
+    const u = across * width, v = along * length;
+    positions.push(u * cos + v * sin, top, v * cos - u * sin);
+  }
+  const wide = (Math.abs(width * cos) + Math.abs(length * sin)) / 2, deep = (Math.abs(length * cos) + Math.abs(width * sin)) / 2;
+  return { x, z, positions, normals: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], indices: [0, 1, 2, 0, 2, 3], x0: x - wide, z0: z - deep, x1: x + wide, z1: z + deep, top };
 }
 
 /** What to draw; positions from the place it was laid round, the height as it is. normals: none where not asked for. */
