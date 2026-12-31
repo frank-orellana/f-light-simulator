@@ -97,7 +97,7 @@ word in the name or city, larger airports first; codes that start so. `503 no_pl
 The same API as a plain Node program with a SQLite file, to test with a real web server (Frank, 2026-12-26: for tests; where players' API
 will run is not decided). `pnpm --filter @f-light/server node:build` makes `dist-node/`: one file and the migrations, for a machine with
 Node 24 and nothing else. `node server.mjs` applies the migrations it lacks and listens on 127.0.0.1 only, so a tunnel or proxy
-goes in front (it must set `cf-connecting-ip`, by which requests are limited).
+goes in front (it must set `cf-connecting-ip`, by which requests are limited, and pass on Cloudflare's `cf-ipcountry`, below).
 
 - `PORT` (8787), `DATA_DIR` (`./data`: `f-light.sqlite`, `places/`, `bugs/`), `ALLOWED_ORIGINS` (comma-separated), `ADMIN_TOKEN`,
   `APP_ORIGINS` (`https://localhost,flight://game`: the installed Android and desktop apps).
@@ -309,6 +309,14 @@ email codes disabled. No provider credentials belong in Vite.
 - CORS only stops other websites in a browser, not scripts. Anything shipped to the
   browser can be copied, so treat telemetry as untrusted: count distinct installs, not rows.
 
+## Who is asked about usage reports
+`GET /v1/usage/ask-first` answers `{ "ask": true }` in the EU, Iceland, Liechtenstein, Norway and the UK, `false` elsewhere, and `null`
+when `cf-ipcountry` is missing or names no country. On `null`, or with no answer, the game sends no usage report until its next start. So:
+- **Server before game**: a game newer than the server sends none.
+- **Cloudflare must add the header** (dashboard: Network, IP Geolocation; on by default). Without it nobody's reports come, and nothing
+  else shows it. After a deploy, open the address in a browser: it must not say `null`.
+- A dev server has no Cloudflare before it and answers `false` (`localCountry`).
+
 ## Debugging the client
 Open the game with `?debug=1` (e.g. `http://localhost:5173/?debug=1`): every telemetry
 event is logged to the browser console with its outcome (queued, skipped, not sent), along
@@ -317,7 +325,8 @@ with each batch sent. Batches go out every 5 s instead of 30 s.
 ## Privacy
 No IP address or user agent is stored: telemetry never records them, and auth strips both
 `ipAddress` and `userAgent` to `NULL` before any session row reaches the database (the IP is
-only the rate limiter's in-memory key). Request bodies are not logged. Error reports carry
+only the rate limiter's in-memory key). Request bodies are not logged. The country Cloudflare gives is read for one
+answer (above), never stored or logged. Error reports carry
 only a coarse browser summary (e.g. "Firefox 146 Android") and the WebGL renderer name.
 Events and errors are deleted after 180 days by the daily cron. Players can turn telemetry
 off in the menu, export their account data (`GET /v1/account/export`), or delete their account
