@@ -444,6 +444,23 @@ place them, and save. Other formats (OBJ, FBX, `.gltf` with files beside it) go 
 - **In the game**, objects on maps that have such parts load their `.glb`, and are not seen until then;
   our own shapes in plain colours are drawn from the model file.
 
+### Turning a building made in code into our own shapes
+
+The six landmarks of Washington (`capitol`, `whiteHouse`, `lincolnMemorial`, `jeffersonMemorial`, `washingtonMonument`,
+`wwiiMemorial`) came from geodata's code on 2026-12-30, by a script that is not kept: it knew how those were made. **The
+game still draws the code's**, until geodata takes library models (docs/todo/maps.md): a change in the editor is not yet seen on a map. What worked:
+
+- **Axes:** geodata's x east, y up, z north are a model's x, y and z as they are. Move the middle to the origin, and turn a
+  building that stands askew until its own walls run along the axes, or nothing in it can be mirrored.
+- **Pieces:** join corners at the same place, split into connected pieces, and sort the corners of each by height: a rectangle at
+  every height is a box or `loft`, a ring a `tube`, an outline the same at two heights a `plate`, steps of one size a repeated box.
+- **Copies:** the same piece at even steps is a `repeat`, round a middle a group turned, on both sides a `mirror`. This is what makes it
+  possible to edit: the Capitol is 267 parts, not 2,000.
+- **Levels:** all near parts in groups with `detail: 'high'`, the code's `far` shape in one with `detail: 'low'`; medium takes the nearest.
+- **Check** by measuring from each corner of the old shape to the new surface (all within 0.12 m, but for the flags), then by pictures from each side.
+- **Triangles rise** by a fifth to 2.4 times (the Capitol 10,115 to 19,008): a flat sheet of 2 becomes a box of 12, with hidden faces.
+- **Left out or simpler:** the Lincoln Memorial's flutes and some ornaments; the World War II Memorial's ramps are straight pieces; flags blow due west.
+
 ### Turning an outside tree into our own shapes
 
 There is no tool for it: the script that did our nine trees (2026-12-29) relied on how those were made. It works for

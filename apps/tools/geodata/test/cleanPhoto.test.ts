@@ -7,7 +7,8 @@ import { after, test } from 'node:test';
 const cache = mkdtempSync(join(tmpdir(), 'clean-'));
 process.env.F_LIGHT_BUILD_CACHE = cache;
 after(() => rmSync(cache, { recursive: true, force: true }));
-const { distance, isClean, markClean, photoCleaner, spread } = await import('../src/place/cleanPhoto.ts');
+const { isClean, markClean, photoCleaner } = await import('../src/place/cleanPhoto.ts');
+const { distance, spread } = await import('../src/place/photoMask.ts');
 const { encodeTerrain, tileBounds } = await import('../src/place/simCore.ts');
 
 // A vector tile, as small as one can be: [layer, features of type, geometry (0..1 of the tile) and tags].

@@ -46,6 +46,8 @@ function uuid() {
 
 const installStore = storage<string | null>(INSTALL_KEY, null);
 let installId = installStore.get();
+/** This browser had not sent anything when the page opened: a first visit. */
+export const newInstall = !installId;
 function getInstallId() {
   if (!installId) { installId = uuid(); installStore.set(installId); }
   return installId;

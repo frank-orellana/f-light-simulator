@@ -12,6 +12,8 @@ import { contentSecurityPolicy, headersFile, hostedHeaders, readHeadersFile } fr
 import { devStatePlugin } from './devState.ts';
 import { devFeatureDefines } from './devFeatures.ts';
 import { appTitle, type BuildOf } from './appTitle.ts';
+import { TEST_API, TEST_FEATURES, TEST_STORE } from './testServers.ts';
+import { readVersion } from '@f-light/core/version';
 
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -165,6 +167,18 @@ const securityHeaders = (mode: string, api: string | undefined, places: string |
     this.emitFile({ type: 'asset', fileName: '_headers', source: headersFile(hostedHeaders(api, places)) });
   },
 });
+
+/** The hosted test site's game only: version.json beside the page says which build is published (platform/appUpdates.ts reads it). */
+const publishedVersion = (mode: string): Plugin => ({
+  name: 'published-version',
+  apply: 'build',
+  generateBundle() {
+    if (mode !== 'test') return;
+    const version = currentVersion();
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: `${JSON.stringify({ build: readVersion(version).build, version })}\n` });
+  },
+});
+
 /** The Android and Windows apps (scripts/appBuild.ts): which of the three it is (dev, test, or none for the players' own), and its servers. */
 const appChannel = process.env.F_LIGHT_APP_BUILD ?? '';
 const appStore = process.env.F_LIGHT_APP_STORE ?? '', appApi = process.env.F_LIGHT_APP_API ?? '', appUpdates = process.env.F_LIGHT_APP_UPDATES ?? '';
@@ -174,8 +188,8 @@ const atEach = (url: string) => (appAddresses ? appAddresses.split(',').map((add
 /** The areas of the world's tiles that script packs into it after the build (ownTiles.ts). */
 const packedTiles = JSON.parse(process.env.F_LIGHT_PACKED_TILES ?? '{}') as TileAreas;
 
-/** A build for the hosted site: not the desktop app's, the Android app's or the benchmark's. */
-const hostedMode = (mode: string) => !['preview', 'offline', 'android', 'bench'].includes(mode);
+/** A build for the hosted site: not the desktop app's, the Android app's or the benchmark's, nor the test site's game, whose site has one _headers for all of it (scripts/webTestSite.ts). */
+const hostedMode = (mode: string) => !['preview', 'offline', 'android', 'bench', 'test'].includes(mode);
 
 // pnpm dev uses the sibling simple-i18n-ts source when present; builds use the npm package.
 const i18nLib = fileURLToPath(new URL('../../../simple-i18n-ts', import.meta.url));
@@ -212,13 +226,15 @@ function content(mode: string): Plugin {
 
 /** The API's and remote places' addresses a build for the web is made with (.env files, or the environment). */
 function builtUrls(mode: string): [string | undefined, string | undefined] {
+  // The hosted test site's game: the test servers, whatever .env files this copy has; the environment may name others, to try it here.
+  if (mode === 'test') return [process.env.VITE_API_URL ?? TEST_API, process.env.VITE_PLACES_BASE_URL ?? TEST_STORE];
   const env = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_');
   return [env.VITE_API_URL, env.VITE_PLACES_BASE_URL];
 }
 
 export default defineConfig(({ command, mode }) => ({
   base: './',
-  plugins: [vue(), content(mode), devVersion(), pageTitle({ serve: command === 'serve', mode, channel: appChannel }), treeSets(), missingFiles(), renderReload(), devPerf(), devStatePlugin(repoRoot), crashReports(), securityHeaders(mode, ...builtUrls(mode))],
+  plugins: [vue(), content(mode), devVersion(), pageTitle({ serve: command === 'serve', mode, channel: appChannel }), treeSets(), missingFiles(), renderReload(), devPerf(), devStatePlugin(repoRoot), crashReports(), securityHeaders(mode, ...builtUrls(mode)), publishedVersion(mode)],
   define: {
     __OWN_TILES__: JSON.stringify(ownTiles(packedTiles)),
     __APP_VERSION__: command === 'serve' ? 'globalThis.__appVersion' : JSON.stringify(currentVersion()),
@@ -228,6 +244,12 @@ export default defineConfig(({ command, mode }) => ({
       'import.meta.env.VITE_API_URL': JSON.stringify('/api'),
       'import.meta.env.VITE_PLACES_BASE_URL': JSON.stringify('places-dev'),
       ...devFeatureDefines(process.env.F_LIGHT_DEV_FEATURES),
+    }),
+    // The hosted test site's game (pnpm web-test:deploy).
+    ...(mode === 'test' && {
+      'import.meta.env.VITE_API_URL': JSON.stringify(builtUrls(mode)[0]),
+      'import.meta.env.VITE_PLACES_BASE_URL': JSON.stringify(builtUrls(mode)[1]),
+      ...devFeatureDefines(TEST_FEATURES),
     }),
     // pnpm bench --serve: a build opened to be played (e2e/bench.ts, PLAYED).
     ...(mode === 'bench' && devFeatureDefines(process.env.F_LIGHT_DEV_FEATURES)),

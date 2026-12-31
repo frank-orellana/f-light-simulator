@@ -1,4 +1,4 @@
-// What the telemetry says, in one page: frame rates and aircraft loading by device, errors, controllers, use.
+// What the telemetry says, in one page: frame rates and aircraft loading by device, downloads, errors, controllers, use.
 //   pnpm stats             this computer's dev database, live
 //   pnpm stats --remote    production (runs pnpm db:pull first: needs `wrangler login`)
 //   --days 7               how far back (30)
@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { TelemetryEvent } from '@f-light/core/telemetry';
 import { help } from '../../../scripts/help.ts';
+import { flightRows, kindRows, loadRows, type Sent } from './downloadStats.ts';
 
 help(import.meta.url);
 
@@ -114,6 +115,18 @@ table('Aircraft models by device, slowest first: median s', [...loads].map(([key
     download: part('download'), parse: part('parse'), compile: part('compile'), loads: of.length, installs: installs.size,
   };
 }).sort((a, b) => Number(b.total) - Number(a.total)));
+
+// What is downloaded, and how long the player waits for it: "median / slowest tenth".
+const sent = <T extends TelemetryEvent['type']>(type: T) => all<{ version: string; payload: string }>(
+  'SELECT app_version AS version, payload FROM events WHERE type = ? AND received_at > ?', type, since).map(({ version, payload }) => {
+  const event = JSON.parse(payload) as Extract<TelemetryEvent, { type: T }> & { runtime?: string };
+  return { build: event.runtime ?? '?', version, event } satisfies Sent<unknown>;
+});
+const downloaded = sent('download'), flown = sent('performance');
+table('Until the menu can be used: median / slowest tenth', loadRows(downloaded, 'menu'));
+table('Until a map can be flown: median / slowest tenth', loadRows(downloaded, 'map'), 40);
+table('What streams in during flights', flightRows(flown));
+table('Which files the MB are, for one of each', kindRows(downloaded, flown), 80);
 
 table('Errors', all<Row>(`SELECT level, code, COUNT(DISTINCT install_id) AS installs, COUNT(*) AS reports, MAX(app_version) AS version,
   MAX(date(received_at / 1000, 'unixepoch')) AS latest, replace(message, char(10), ' ') AS message

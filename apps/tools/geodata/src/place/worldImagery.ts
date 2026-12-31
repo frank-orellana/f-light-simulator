@@ -12,7 +12,8 @@ import sharp from 'sharp';
 import { keepFile } from '../keepFile.ts';
 import { BUILD_CACHE } from '../paths.ts';
 import { sniffImageType } from '../tiles.ts';
-import { CLEAN_FROM, isClean, markClean, type PhotoCleaner } from './cleanPhoto.ts';
+import { CLEAN_FROM, isClean, markClean, type PhotoCleaner, type PhotoHas } from './cleanPhoto.ts';
+import { hasLawns } from './photoLawns.ts';
 import { hasWalls } from './photoWalls.ts';
 import { tileName, type GeoPoint, type TileKey } from './simCore.ts';
 import { isTileAddress, network, sleep, TILE, tileAddress } from './tiles.ts';
@@ -236,12 +237,19 @@ export async function compositeSubTile(
   return base;
 }
 
+/** Whether a photo tile should have what only some have. */
+export type PhotoLookup = (what: keyof PhotoHas, tile: TileKey) => Promise<boolean>;
+const lookUp: PhotoLookup = (what, tile) => (what === 'walls' ? hasWalls : hasLawns)(tile);
+const photoHas = async (tile: TileKey): Promise<PhotoHas> => ({ walls: await hasWalls(tile), lawns: await hasLawns(tile) });
 /**
- * Whether a world photo tile is as it is made today (cleanPhoto.ts). One that says nothing of walls is looked up in
- * the heights, once a run; without them (no connection) it stays.
+ * Whether a world photo tile is as it is made today (cleanPhoto.ts). One that says nothing of walls or of lawns is
+ * looked up in the heights and on the map, once a run; without them (no connection) it stays.
  */
-export const isPhotoToday = async (jpeg: Uint8Array, tile: TileKey, walls: (tile: TileKey) => Promise<boolean> = hasWalls) => tile.z < CLEAN_FROM || isClean(jpeg, tile, true)
-  || (isClean(jpeg, tile) && !await walls(tile).catch(() => false));
+export async function isPhotoToday(jpeg: Uint8Array, tile: TileKey, should = lookUp): Promise<boolean> {
+  if (tile.z < CLEAN_FROM) return true;
+  const says = [true, false].flatMap((walls) => [true, false].map((lawns) => ({ walls, lawns }))).find((has) => isClean(jpeg, tile, has));
+  return !!says && (says.walls || !await should('walls', tile).catch(() => false)) && (says.lawns || !await should('lawns', tile).catch(() => false));
+}
 
 /** Downsamples 4 already-baked child JPEGs (2 x 2) into one parent 512 x 512 JPEG with zero network I/O. */
 async function bakeFromChildren(tile: TileKey, outDir: string): Promise<Buffer | undefined> {
@@ -261,7 +269,7 @@ async function bakeFromChildren(tile: TileKey, outDir: string): Promise<Buffer |
   const jpeg = await sharp(out, { raw: { width: OUT_PX, height: OUT_PX, channels: 3 } })
     .jpeg({ quality: 80, mozjpeg: true })
     .toBuffer();
-  return tile.z < CLEAN_FROM ? jpeg : markClean(jpeg, tile, await hasWalls(tile));
+  return tile.z < CLEAN_FROM ? jpeg : markClean(jpeg, tile, await photoHas(tile));
 }
 
 /**
@@ -292,7 +300,7 @@ export async function bakeSingleImageryTile(
       .resize(pixels, pixels)
       .jpeg({ quality, mozjpeg: true })
       .toBuffer();
-    return cleaned ? markClean(jpeg, tile, await hasWalls(tile)) : jpeg;
+    return cleaned ? markClean(jpeg, tile, await photoHas(tile)) : jpeg;
   }
   const out = Buffer.alloc(OUT_PX * OUT_PX * 3);
   let filled = 0;
@@ -314,7 +322,7 @@ export async function bakeSingleImageryTile(
     .resize(pixels, pixels)
     .jpeg({ quality, mozjpeg: true })
     .toBuffer();
-  return cleaned ? markClean(jpeg, tile, await hasWalls(tile)) : jpeg;
+  return cleaned ? markClean(jpeg, tile, await photoHas(tile)) : jpeg;
 }
 
 /** Bakes one 512 x 512 world imagery tile, downsampling local children when all 4 exist. */

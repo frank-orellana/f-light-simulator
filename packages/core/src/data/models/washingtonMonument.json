@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "id": "washingtonMonument",
+  "category": "buildings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "lowerMarble": { "colour": "#f0ece2", "rough": 0.9 },
+    "upperMarble": { "colour": "#e2d9c8", "rough": 0.9 },
+    "glass": { "colour": "#282a30", "rough": 0.25 },
+    "entrance": { "colour": "#787e84", "rough": 0.9 },
+    "poles": { "colour": "#ced0d4", "rough": 0.9 },
+    "flagRed": { "colour": "#b82c38", "rough": 0.9 },
+    "flagWhite": { "colour": "#f0f0f0", "rough": 0.9 },
+    "flagBlue": { "colour": "#2c3a6e", "rough": 0.9 }
+  },
+  "parts": [
+    { "id": "flags", "shape": "group", "detail": "high", "parts": [
+      { "id": "flagRing1", "shape": "group", "at": [-1.001, 0, 0], "parts": [
+        { "id": "flag1", "shape": "box", "at": [36.8, 6.554, 0], "size": [1.9, 0.308, 0.04], "material": "flagRed", "mirror": "x" },
+        { "id": "flag2", "shape": "box", "at": [36.51, 6.554, 4.612], "size": [1.9, 0.308, 0.04], "material": "flagRed", "mirror": "xz" },
+        { "id": "flag3", "shape": "box", "at": [35.644, 6.554, 9.152], "size": [1.9, 0.308, 0.04], "material": "flagRed", "mirror": "xz" },
+        { "id": "flag4", "shape": "box", "at": [34.216, 6.554, 13.547], "size": [1.9, 0.308, 0.04], "material": "flagRed", "mirror": "xz" },
+        { "id": "flag5", "shape": "box", "at": [32.248, 6.554, 17.729], "size": [1.9, 0.308, 0.04], "material": "flagRed", "mirror": "xz" },
+        { "id": "flag6", "shape": "box", "at": [29.772, 6.554, 21.63], "size": [1.9, 0.308, 0.04], "material": "flagRed", "mirror": "xz" },
+        { "id": "flag7", "shape": "box", "at": [26.826, 6.554, 25.191], "size": [1.9, 0.308, 0.04], "material": "flagRed", "mirror": "xz" },
+        { "id": "flag8", "shape": "box", "at": [23.457, 6.554, 28.355], "size": [1.9, 0.308, 0.04], "material": "flagRed", "mirror": "xz" },
+        { "id": "flag9", "shape": "box", "at": [19.718, 6.554, 31.071], "size": [1.9, 0.308, 0.04], "material": "flagRed", "mirror": "xz" },
+        { "id": "flag10", "shape": "box", "at": [15.669, 6.554, 33.298], "size": [1.9, 0.308, 0.04], "material": "flagRed", "mirror": "xz" },
+        { "id": "flag11", "shape": "box", "at": [11.372, 6.554, 34.999], "size": [1.9, 0.308, 0.04], "material": "flagRed", "mirror": "xz" },
+        { "id": "flag12", "shape": "box", "at": [6.896, 6.554, 36.148], "size": [1.9, 0.308, 0.04], "material": "flagRed", "mirror": "xz" },
+        { "id": "flag13", "shape": "box", "at": [2.311, 6.554, 36.727], "size": [1.9, 0.308, 0.04], "material": "flagRed", "mirror": "xz" }
+      ] },
+      { "id": "flagRing2", "shape": "group", "at": [-1.001, 0, 0], "parts": [
+        { "id": "flag14", "shape": "box", "at": [36.8, 6.862, 0], "size": [1.9, 0.308, 0.04], "material": "flagWhite", "mirror": "x" },
+        { "id": "flag15", "shape": "box", "at": [36.51, 6.862, 4.612], "size": [1.9, 0.308, 0.04], "material": "flagWhite", "mirror": "xz" },
+        { "id": "flag16", "shape": "box", "at": [35.644, 6.862, 9.152], "size": [1.9, 0.308, 0.04], "material": "flagWhite", "mirror": "xz" },
+        { "id": "flag17", "shape": "box", "at": [34.216, 6.862, 13.547], "size": [1.9, 0.308, 0.04], "material": "flagWhite", "mirror": "xz" },
+        { "id": "flag18", "shape": "box", "at": [32.248, 6.862, 17.729], "size": [1.9, 0.308, 0.04], "material": "flagWhite", "mirror": "xz" },
+        { "id": "flag19", "shape": "box", "at": [29.772, 6.862, 21.63], "size": [1.9, 0.308, 0.04], "material": "flagWhite", "mirror": "xz" },
+        { "id": "flag20", "shape": "box", "at": [26.826, 6.862, 25.191], "size": [1.9, 0.308, 0.04], "material": "flagWhite", "mirror": "xz" },
+        { "id": "flag21", "shape": "box", "at": [23.457, 6.862, 28.355], "size": [1.9, 0.308, 0.04], "material": "flagWhite", "mirror": "xz" },
+        { "id": "flag22", "shape": "box", "at": [19.718, 6.862, 31.071], "size": [1.9, 0.308, 0.04], "material": "flagWhite", "mirror": "xz" },
+        { "id": "flag23", "shape": "box", "at": [15.669, 6.862, 33.298], "size": [1.9, 0.308, 0.04], "material": "flagWhite", "mirror": "xz" },
+        { "id": "flag24", "shape": "box", "at": [11.372, 6.862, 34.999], "size": [1.9, 0.308, 0.04], "material": "flagWhite", "mirror": "xz" },
+        { "id": "flag25", "shape": "box", "at": [6.896, 6.862, 36.148], "size": [1.9, 0.308, 0.04], "material": "flagWhite", "mirror": "xz" },
+        { "id": "flag26", "shape": "box", "at": [2.311, 6.862, 36.727], "size": [1.9, 0.308, 0.04], "material": "flagWhite", "mirror": "xz" }
+      ] },
+      { "id": "flagRing3", "shape": "group", "at": [-1.381, 0, 0], "parts": [
+        { "id": "flag27", "shape": "box", "at": [36.8, 7.258, 0], "size": [1.14, 0.484, 0.04], "material": "flagRed", "mirror": "x" },
+        { "id": "flag28", "shape": "box", "at": [36.51, 7.258, 4.612], "size": [1.14, 0.484, 0.04], "material": "flagRed", "mirror": "xz" },
+        { "id": "flag29", "shape": "box", "at": [35.644, 7.258, 9.152], "size": [1.14, 0.484, 0.04], "material": "flagRed", "mirror": "xz" },
+        { "id": "flag30", "shape": "box", "at": [34.216, 7.258, 13.547], "size": [1.14, 0.484, 0.04], "material": "flagRed", "mirror": "xz" },
+        { "id": "flag31", "shape": "box", "at": [32.248, 7.258, 17.729], "size": [1.14, 0.484, 0.04], "material": "flagRed", "mirror": "xz" },
+        { "id": "flag32", "shape": "box", "at": [29.772, 7.258, 21.63], "size": [1.14, 0.484, 0.04], "material": "flagRed", "mirror": "xz" },
+        { "id": "flag33", "shape": "box", "at": [26.826, 7.258, 25.191], "size": [1.14, 0.484, 0.04], "material": "flagRed", "mirror": "xz" },
+        { "id": "flag34", "shape": "box", "at": [23.457, 7.258, 28.355], "size": [1.14, 0.484, 0.04], "material": "flagRed", "mirror": "xz" },
+        { "id": "flag35", "shape": "box", "at": [19.718, 7.258, 31.071], "size": [1.14, 0.484, 0.04], "material": "flagRed", "mirror": "xz" },
+        { "id": "flag36", "shape": "box", "at": [15.669, 7.258, 33.298], "size": [1.14, 0.484, 0.04], "material": "flagRed", "mirror": "xz" },
+        { "id": "flag37", "shape": "box", "at": [11.372, 7.258, 34.999], "size": [1.14, 0.484, 0.04], "material": "flagRed", "mirror": "xz" },
+        { "id": "flag38", "shape": "box", "at": [6.896, 7.258, 36.148], "size": [1.14, 0.484, 0.04], "material": "flagRed", "mirror": "xz" },
+        { "id": "flag39", "shape": "box", "at": [2.311, 7.258, 36.727], "size": [1.14, 0.484, 0.04], "material": "flagRed", "mirror": "xz" }
+      ] },
+      { "id": "flagRing4", "shape": "group", "at": [-0.433, 0, 0], "parts": [
+        { "id": "flag40", "shape": "box", "at": [36.8, 7.258, 0], "size": [0.76, 0.484, 0.04], "material": "flagBlue", "mirror": "x" },
+        { "id": "flag41", "shape": "box", "at": [36.51, 7.258, 4.612], "size": [0.76, 0.484, 0.04], "material": "flagBlue", "mirror": "xz" },
+        { "id": "flag42", "shape": "box", "at": [35.644, 7.258, 9.152], "size": [0.76, 0.484, 0.04], "material": "flagBlue", "mirror": "xz" },
+        { "id": "flag43", "shape": "box", "at": [34.216, 7.258, 13.547], "size": [0.76, 0.484, 0.04], "material": "flagBlue", "mirror": "xz" },
+        { "id": "flag44", "shape": "box", "at": [32.248, 7.258, 17.729], "size": [0.76, 0.484, 0.04], "material": "flagBlue", "mirror": "xz" },
+        { "id": "flag45", "shape": "box", "at": [29.772, 7.258, 21.63], "size": [0.76, 0.484, 0.04], "material": "flagBlue", "mirror": "xz" },
+        { "id": "flag46", "shape": "box", "at": [26.826, 7.258, 25.191], "size": [0.76, 0.484, 0.04], "material": "flagBlue", "mirror": "xz" },
+        { "id": "flag47", "shape": "box", "at": [23.457, 7.258, 28.355], "size": [0.76, 0.484, 0.04], "material": "flagBlue", "mirror": "xz" },
+        { "id": "flag48", "shape": "box", "at": [19.718, 7.258, 31.071], "size": [0.76, 0.484, 0.04], "material": "flagBlue", "mirror": "xz" },
+        { "id": "flag49", "shape": "box", "at": [15.669, 7.258, 33.298], "size": [0.76, 0.484, 0.04], "material": "flagBlue", "mirror": "xz" },
+        { "id": "flag50", "shape": "box", "at": [11.372, 7.258, 34.999], "size": [0.76, 0.484, 0.04], "material": "flagBlue", "mirror": "xz" },
+        { "id": "flag51", "shape": "box", "at": [6.896, 7.258, 36.148], "size": [0.76, 0.484, 0.04], "material": "flagBlue", "mirror": "xz" },
+        { "id": "flag52", "shape": "box", "at": [2.311, 7.258, 36.727], "size": [0.76, 0.484, 0.04], "material": "flagBlue", "mirror": "xz" }
+      ] }
+    ] },
+    { "id": "roofs", "shape": "group", "detail": "high", "parts": [
+      { "id": "taper1", "shape": "loft", "at": [0, -3, 0], "pitch": 1.5708, "sections": [{ "z": 0, "width": 16.8, "height": 16.8, "round": 0 }, { "z": 48.7, "width": 14.911, "height": 14.911, "round": 0 }], "material": "lowerMarble", "solid": true }
+    ] },
+    { "id": "blocks", "shape": "group", "detail": "high", "parts": [
+      { "id": "block1", "shape": "box", "at": [12.6, 0.5, 0], "size": [9, 7, 5.2], "material": "entrance", "solid": true },
+      { "id": "block2", "shape": "box", "at": [4.5, 153.825, -1.35], "size": [0.9, 0.65, 0.84], "material": "glass", "mirror": "xz", "solid": true },
+      { "id": "block3", "shape": "box", "at": [-1.35, 153.825, 4.5], "size": [0.84, 0.65, 0.9], "material": "glass", "mirror": "xz", "solid": true }
+    ] },
+    { "id": "columns", "shape": "group", "detail": "high", "parts": [
+      { "id": "column1", "shape": "cylinder", "at": [36.8, 3.55, 0], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "x", "solid": true },
+      { "id": "column2", "shape": "cylinder", "at": [36.51, 3.55, 4.612], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true },
+      { "id": "column3", "shape": "cylinder", "at": [35.644, 3.55, 9.152], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true },
+      { "id": "column4", "shape": "cylinder", "at": [34.216, 3.55, 13.547], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true },
+      { "id": "column5", "shape": "cylinder", "at": [32.248, 3.55, 17.729], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true },
+      { "id": "column6", "shape": "cylinder", "at": [29.772, 3.55, 21.63], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true },
+      { "id": "column7", "shape": "cylinder", "at": [26.826, 3.55, 25.191], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true },
+      { "id": "column8", "shape": "cylinder", "at": [23.457, 3.55, 28.355], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true },
+      { "id": "column9", "shape": "cylinder", "at": [19.718, 3.55, 31.071], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true },
+      { "id": "column10", "shape": "cylinder", "at": [15.669, 3.55, 33.298], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true },
+      { "id": "column11", "shape": "cylinder", "at": [11.372, 3.55, 34.999], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true },
+      { "id": "column12", "shape": "cylinder", "at": [6.896, 3.55, 36.148], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true },
+      { "id": "column13", "shape": "cylinder", "at": [2.311, 3.55, 36.727], "heading": 0, "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true }
+    ] },
+    { "id": "cornices", "shape": "group", "detail": "high", "parts": [
+      { "id": "tiers1", "shape": "loft", "at": [0, 45.68, 0], "pitch": 1.5708, "sections": [{ "z": 0, "width": 14.911, "height": 14.911, "round": 0 }, { "z": 106.72, "width": 10.5, "height": 10.5, "round": 0 }, { "z": 123.42, "width": 0.12, "height": 0.12, "round": 0 }], "material": "upperMarble", "solid": true }
+    ] },
+    { "id": "fromFar", "shape": "group", "detail": "low", "parts": [
+      { "id": "taper1", "shape": "loft", "at": [0, -3, 0], "pitch": 1.5708, "sections": [{ "z": 0, "width": 16.8, "height": 16.8, "round": 0 }, { "z": 48.7, "width": 14.911, "height": 14.911, "round": 0 }], "material": "lowerMarble" },
+      { "id": "block1", "shape": "box", "at": [12.6, 0.5, 0], "size": [9, 7, 5.2], "material": "entrance" },
+      { "id": "block2", "shape": "box", "at": [0, 0.75, 0], "size": [0.2, 1.5, 0.2], "material": "glass" },
+      { "id": "block3", "shape": "box", "at": [0, 0.75, 0], "size": [0.2, 1.5, 0.2], "material": "poles" },
+      { "id": "block4", "shape": "box", "at": [0, 0.75, 0], "size": [0.2, 1.5, 0.2], "material": "flagRed" },
+      { "id": "block5", "shape": "box", "at": [0, 0.75, 0], "size": [0.2, 1.5, 0.2], "material": "flagWhite" },
+      { "id": "block6", "shape": "box", "at": [0, 0.75, 0], "size": [0.2, 1.5, 0.2], "material": "flagBlue" },
+      { "id": "tiers1", "shape": "loft", "at": [0, 45.7, 0], "pitch": 1.5708, "sections": [{ "z": 0, "width": 14.911, "height": 14.911, "round": 0 }, { "z": 106.7, "width": 10.5, "height": 10.5, "round": 0 }, { "z": 123.4, "width": 0.12, "height": 0.12, "round": 0 }], "material": "upperMarble" }
+    ] }
+  ]
+}

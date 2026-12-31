@@ -45,3 +45,19 @@ for (const scenery of ['low', 'medium', 'high', 'ultra'] as const) {
     }
   });
 }
+
+test('a map left in the last steps, while the near models get to know where the trees are: nothing of them stays', async (t) => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => (now += 1000));
+  const many: Tree[] = Array.from({ length: 9000 }, (_, i) => ({ x: (i * 37) % 2000, z: (i * 91) % 2000, height: 5 + i % 20 })), all = { ...map, trees: many };
+  const plant = (stopped: () => boolean) => plantTrees(scene, many, all, 1, 3000, 'high', models(), stopped);
+  let steps = 0;
+  const whole = await plant(() => { steps++; return false; });
+  assert.ok(whole?.nearest);
+  const before = { ...there(), textures: scene.textures.length };
+  for (let last = 0; last < 8; last++) {
+    let slices = 0;
+    assert.equal(await plant(() => ++slices >= steps - last), undefined);
+    assert.deepEqual({ ...there(), textures: scene.textures.length }, before, `left ${last} steps before the end`);
+  }
+});

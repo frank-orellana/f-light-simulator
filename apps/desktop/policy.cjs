@@ -145,7 +145,14 @@ const isFullScreenKey = (/** @type {Partial<import('electron').Input> | undefine
   input?.type === 'keyDown' && input.key === 'F11' && !input.isAutoRepeat &&
   !input.control && !input.alt && !input.meta && !input.shift;
 
+/** The screen for a test's window: the one named in ~/.f-light/test-screen (part of its name, such as O34), or any but the main one. */
+/** @template {{ id: number, label: string }} T @param {T[]} screens @param {number} main @param {string} named @returns {T | undefined} */
+function testScreen(screens, main, named) {
+  const name = named.trim().toLowerCase();
+  return (name && screens.find((s) => s.label.toLowerCase().includes(name))) || screens.find((s) => s.id !== main);
+}
+
 module.exports = {
   buildOrigins, checksForUpdates, contentSecurityPolicy, forwardTarget, isForwarded, isFullScreenKey, isSteamLaunch, opensExternally,
-  originsOf, readOrigins, readServers, readWindowState, toolOrigin, updateFeed,
+  originsOf, readOrigins, readServers, readWindowState, testScreen, toolOrigin, updateFeed,
 };

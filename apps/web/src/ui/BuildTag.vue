@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A tiny tag at the top of the screen naming where the game runs and which build, such as
-// web-dev, quest-browser-preview or web-snapshot (a preview with developer features), so a tester knows what they are looking at.
+// web-dev, quest-browser-preview, web-test (the hosted test site) or web-snapshot (a preview with developer features), so a tester knows what they are looking at.
 // Not on release builds. Under it the build number (* with changes not committed), the higher
 // the newer, to compare the web with an app: a phone shows no tooltip. The dev server's is as of the page's load.
 import { systemFromUserAgent } from '@f-light/core/controllers/system';
@@ -13,7 +13,7 @@ const where = native === 'android' || native === 'ios'
   ? `${native}-app`
   : systemFromUserAgent(navigator.userAgent, false, navigator.maxTouchPoints).platform;
 const mode = import.meta.env.MODE;
-const stage = import.meta.env.DEV ? 'dev' : mode === 'production' ? '' : mode === 'android' ? import.meta.env.APP_BUILD : mode === 'offline' ? import.meta.env.APP_BUILD || mode : mode !== 'bench' && SNAPSHOT ? 'snapshot' : mode;
+const stage = import.meta.env.DEV ? 'dev' : mode === 'production' ? '' : mode === 'android' ? import.meta.env.APP_BUILD : mode === 'offline' ? import.meta.env.APP_BUILD || mode : mode !== 'bench' && mode !== 'test' && SNAPSHOT ? 'snapshot' : mode;
 const tag = stage && `${where}-${stage}`;
 const version = __APP_VERSION__;
 const build = mode === 'bench' ? '' : buildLabel(version);

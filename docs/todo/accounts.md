@@ -69,6 +69,19 @@ email-only staging test, start with Cloudflare and **one** mail provider. Google
       - [ ] Enroll in Apple Developer for iOS and Sign in with Apple.
       - [ ] Enroll in Google Play Console for Android publishing and achievements.
 
+### Test site
+
+`https://f-light-test.frank-orellana.com`: a landing page, and the web game at `/play/` with the test server's API. Built and tried on this computer, not published.
+The steps, who does each and how to check: [The test site](../../apps/server/README.md#the-test-site).
+
+- [ ] Agent: put the API there first (step 2), publish the site (step 4) and look at it (step 5): what only the real one shows is the certificate, the
+      session cookie over https, and Google, Steam and email with real accounts.
+- [ ] Frank: the sign-in settings on the test server (step 3).
+- [ ] Agent, with Frank: rehearse a restore on the test machine after the first deploy (he asked for it): `pnpm api-test:backup`, change something
+      small, `pnpm api-test:restore FILE`, and look that it is as before.
+- [ ] The landing page itself, in `apps/landing` (a placeholder now).
+- [ ] Backups by themselves (a timer) and a copy off that machine and this computer, once the data there matters: `pnpm api-test:backup` is by hand.
+
 ### Connect staging
 
 - [ ] [Create f-light-staging and configure the Worker](../ACCOUNTS.md#staging-first).
@@ -139,9 +152,7 @@ never store IP addresses. The game stays playable without an account.
       - [ ] Frank: in Google Cloud, Credentials, the web client: add a second authorized redirect address for each server,
         beside the website's: `<API>/v1/auth/app/callback/google`. Dev: `http://localhost:5173/v1/auth/app/callback/google`;
         test server: `https://api-test.frank-orellana.com/v1/auth/app/callback/google`. Steam needs nothing.
-      - [ ] Frank: switch on the test server's sign-in: in its `/etc/f-light-api.env`, `AUTH_SECRET` (`openssl rand -base64 48`),
-        `AUTH_BASE_URL=https://api-test.frank-orellana.com`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and for email codes
-        `EMAIL_PROVIDER`, `EMAIL_FROM` and `EMAIL_API_KEY`; then `sudo systemctl restart f-light-api` (server README).
+      - [ ] Frank: switch on the test server's sign-in: [The test site](../../apps/server/README.md#the-test-site), step 3.
       - [ ] Deploy each server before new desktop builds go out: they call from `flight://game`, which an older server's
         `APP_ORIGINS` refuses.
       - [ ] Try both with real accounts: the installed and the portable Windows app, and the Android app on a phone (also with

@@ -1180,6 +1180,7 @@ function planter(
         }
         farParts = yield* built(far);
         nearParts = near === far ? [] : yield* built(near);
+        if (nearest) yield* nearest.build();
         whole = true;
       } finally {
         for (const source of far.keys()) source.dispose(false, !whole); // whole: the tiles use the materials
@@ -1191,7 +1192,6 @@ function planter(
           }
         }
       }
-      nearest?.build();
       const parts = [...farParts, ...nearParts];
       return {
         meshes: parts.flatMap((p) => p.meshes),

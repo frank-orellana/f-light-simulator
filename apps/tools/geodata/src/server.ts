@@ -812,7 +812,7 @@ app.get('/places/tiles/:kind{terrain|imagery|trees|buildings|aeroways|streets|wa
   const f = path.resolve(PLACES_DIR, 'tiles', kind, String(z), String(x), `${y}.${ext}`);
   if (!f.startsWith(PLACES_DIR + path.sep)) return send(403, { error: 'forbidden' });
   const mime = MIME[`.${ext}`] || 'application/octet-stream';
-  // Here only what a file's own bytes tell: a lane works out the walls of a photo's ground (photoWalls.ts), and makes what is missing.
+  // Here only what a file's own bytes tell: a lane works out a photo's walls and lawns (photoWalls.ts, photoLawns.ts), and makes what is missing.
   const make = process.env.GEODATA_ON_DEMAND_TILES !== '0';
   const tile = await keptWorldTile(kind, f, make ? () => Promise.resolve(true) : undefined) ?? (make ? await tileFromLane(kind, { z, x, y }) : null);
   if (!tile) return send(404, { error: 'not found' });

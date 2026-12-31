@@ -32,7 +32,9 @@ export function forwarder({ servers, look }: Servers): Forwarder {
       if (!target) return new Response(null, { status: 404 });
       const headers = new Headers(request.headers);
       // The desktop app's name to the API (its APP_ORIGINS). The session is the token that the page sends, never a cookie.
-      headers.set('origin', 'flight://game');
+      // The maps' server gets none: a developer's refuses every origin it doesn't know.
+      if (url.pathname.startsWith('/api/')) headers.set('origin', 'flight://game');
+      else headers.delete('origin');
       return net.fetch(target, { method: request.method, headers, body, redirect: 'manual', credentials: 'omit', signal });
     };
     try {

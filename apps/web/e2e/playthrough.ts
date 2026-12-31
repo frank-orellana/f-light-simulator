@@ -51,6 +51,8 @@ const TOOLS = {
   'tool geodata': { of: 'geodata', at: '', play: geodata },
 } as const;
 const toolOf = (run: Run) => TOOLS[run.name as keyof typeof TOOLS];
+/** What only a mission, a race or a lesson shows in flight. */
+const OWN: Partial<Record<Run['kind'], string>> = { mission: '.mission-hud', race: '.osd .race .clock', lesson: '.training-hud' };
 const parked: Profile['flight'] = { aircraft: 'cadet', mode: 'freeflight', map: 'marshfield' };
 const all: Run[] = [
   ...Object.keys(SCREENS).map((name): Run => ({ name, kind: 'screen', menu: /Free flight/, flight: parked })),
@@ -220,6 +222,9 @@ async function play(run: Run) {
     await start.click();
     await page.locator('button.fly').waitFor({ state: 'detached' });
     await page.locator('.race-loading').waitFor({ state: 'detached' });
+    // Without its own display it is a free flight: the game flies one when it does not know the choice.
+    const own = OWN[run.kind];
+    if (own) await page.locator(own).first().waitFor({ timeout: 10_000 }).catch(() => note(run, `the ${run.kind} does not start: a free flight in its place`));
     await page.waitForTimeout(700);
     if (run.kind === 'lesson') await skipThrough(page, run);
     else await fly(page);

@@ -3,7 +3,7 @@
   "ignoreExportsUsedInFile": true,
   "workspaces": {
     ".": {
-      "entry": ["scripts/*.{ts,mjs}"]
+      "entry": ["scripts/*.{ts,mjs}", "apps/landing/page.js", "apps/landing/pictures.ts"]
     },
     "packages/core": {
       "includeEntryExports": true
@@ -12,7 +12,7 @@
       "entry": ["preload.cjs", "servers.ts", "signIn.ts"]
     },
     "apps/server": {
-      "entry": ["node/server.ts"]
+      "entry": ["node/server.ts", "node/database.ts"]
     },
     "apps/web": {
       "entry": ["src/dev/treeViewer.ts", "e2e/*.ts"]

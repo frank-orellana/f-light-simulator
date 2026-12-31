@@ -14,6 +14,17 @@ design viewer to run.
 - Other `.dc.html` files: these screens at other sizes
 - `source/canvas.json`: view sizes and titles
 
+## Landing page of the test site (`landing/`)
+
+**A was built**, which Frank picked (2026-12-30), with two changes of his: "What it sends" became a popup, and the radio's
+sticks and the plane's surfaces move a little. It is in `apps/landing/`, whose README has how to change and check it. The two directions for
+https://f-light-test.frank-orellana.com stay here as mockups, each one file to open in a browser, with its fonts and
+pictures inside; `?as=quest` (`android`, `iphone`, `windows`) shows it as on that device.
+
+- `landing/a.html`, "At the field": the game's Ground view fills the first screen, the notice left of the radio and Play right.
+- `landing/b.html`, "One runway open": a lit runway for the web version, closed ones (yellow X) for the stores and installers.
+- Their texts are the first ones: some were not true of the test site (VR, for one). The page's are in `apps/landing/texts/`.
+
 ## Decisions
 - Flow: mode first, then aircraft and map.
 - Landscape: aircraft left, map and assists right. Portrait: stacked, Fly pinned.

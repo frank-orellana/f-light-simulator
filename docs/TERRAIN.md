@@ -12,8 +12,10 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
   that from zoom 12 on, for maps and world tiles alike: Switzerland's 2 m grid (`src/place/swissGround.ts`,
   4 m kept), and the United States' 10 m of today (`src/place/usgsGround.ts`: the USGS's files of a degree, read a piece
   at a time). Another country is one more such file.
-- **Importer.** `pnpm build-place <ICAO>` in the geodata app (`src/place/terrain.ts`) runs on our
-  machines only. Tiles are cached in its `data/cache/build`. Players get our file and never contact AWS.
+- **Importer.** `pnpm build-place <ICAO>` (`src/place/terrain.ts`) runs on our
+  machines only. A place gets ground photos of its own only if `place-settings/<slug>.json` names an `imagerySourceId`
+  (`us-naip` in the United States); without one the build says nothing, and the ground up close is the blurred world photo.
+  After adding it: `--only=ground`. Tiles are cached in its `data/cache/build`. Players get our file and never contact AWS.
 - **Places that matter (POIs).** `FieldMap.pois` has a position and a radius for each. The
   terrain is sharpest over POIs and coarser with distance. Only airports have `flatten` and
   are levelled (with a `blend` ramp), but for the water beside them, which keeps its own height
@@ -183,7 +185,7 @@ the aircraft approaches, and some POIs ship with the app.
      tile stands in), instead of ever larger stitched rings per POI, which lose resolution,
      overlap between airports and cannot fly anywhere. From z12 on they are cleaned as baked
      (`place/cleanPhoto.ts`): no bridges, shadows or boats on the water, no copy of our own
-     bridges under them. Open regional orthophotos (MassGIS, US NAIP and others) where there are
+     bridges under them, and lawns that were pale that day are green (`place/photoLawns.ts`). Open regional orthophotos (MassGIS, US NAIP and others) where there are
      some, else globally redistributable layers (ESA WorldCover, Sentinel-2 cloudless). Far trees
      use the same grid with a local origin per tile (safe for float32 thin instances under a
      floating origin).

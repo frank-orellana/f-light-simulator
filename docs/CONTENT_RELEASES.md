@@ -317,6 +317,9 @@ Connecting a store, as done for Test in Cloudflare:
 1. R2, a bucket `f-light-maps-test`; in its settings, Custom Domains, `maps-test.frank-orellana.com`.
 2. In its settings, CORS policy, so the game may read it from any address (the files are public):
    `[{ "AllowedOrigins": ["*"], "AllowedMethods": ["GET", "HEAD"], "MaxAgeSeconds": 86400 }]`
+   Optional, for telemetry: a Response Header Transform Rule on the hostname, `Timing-Allow-Origin: *` (the CORS policy
+   cannot add it). Without it the browser hides the store's first-byte times, what it had kept itself, and the
+   size of files compressed on their way (`pnpm stats`, "size hidden"); the game works the same.
 3. R2, Manage API tokens: a token with **Object Read & Write** for that bucket only. Copy its Access Key
    ID, Secret Access Key and S3 endpoint into `~/.f-light/r2.json`.
 4. For the domain, a Cache Rule: hostname `maps-test.frank-orellana.com`, Eligible for cache, and both

@@ -109,11 +109,68 @@ goes in front (it must set `cf-connecting-ip`, by which requests are limited).
   systemd service `f-light-api` that may write only its data). `--fresh` starts with an empty database and no bug reports, `--places` brings the airports.
   `ADMIN_TOKEN` and the sign-in settings go in `/etc/f-light-api.env` there (`NAME=value` lines, readable by root only; then
   `sudo systemctl restart f-light-api`), and stay from one deploy to the next.
-  Which machine and SSH key: `~/.f-light/test-server.json` (`host`, `key`, `origins`), never in the repo.
+  Which machine and SSH key: `~/.f-light/test-server.json` (its fields: the top of `scripts/testMachine.ts`), never in the repo. The API lets in
+  the test site (`TEST_SITE`, `apps/web/testServers.ts`) and that file's `origins`; an `ALLOWED_ORIGINS` in `/etc/f-light-api.env` would replace both, so leave it out.
+- [Its database's backups](#backups-of-the-test-servers-database).
 - Its address is `https://api-test.frank-orellana.com`, by a Cloudflare Tunnel (`f-light-api-test`): the service `cloudflared` there, with
   `/etc/cloudflared/config.yml`, so no port is open but SSH. A new machine: install `cloudflared`, `cloudflared tunnel login` (Frank
   approves it), `tunnel create`, `tunnel route dns`, that file, `service install`; then delete `~/.cloudflared/cert.pem`, which may change the domain.
-- Its sign-in is not switched on yet (docs/todo/accounts.md). About 145 MB of memory with the world's airports in it.
+- Its sign-in is not switched on yet: [The test site](#the-test-site), step 3. About 145 MB of memory with the world's airports in it.
+
+### The test site
+`https://f-light-test.frank-orellana.com`, beside that API: open to everybody who has the link, not for search engines. `pnpm web-test:deploy`
+publishes it as a Cloudflare Worker with files only (`f-light-web-test`); the DNS record and the certificate come with it. At `/` the landing page
+(`apps/landing`), at `/play/` the web game built with Vite mode `test`: the test API and Test store, drafts shown, tag `web-test`.
+A file that is not there is a real 404 in both. `--dry-run` does all but publish and says what publishing still needs.
+
+In this order. (Another name must be on the API's domain, or browsers hold the session cookie back.)
+
+1. **Log in (Frank, once).** wrangler, with what this needs and no more:
+   `pnpm --filter @f-light/server exec wrangler login --scopes account:read user:read workers:write workers_scripts:write workers_routes:write zone:read`.
+   A login for `pnpm db:pull` or the production Worker needs more (`d1:write`) and replaces this one.
+2. **API first (agent).** `pnpm api-test:backup`, then `pnpm api-test:deploy`: the new site needs the new API, never the other way round. It applies the migrations the
+   server lacks. Check: `curl -si -H "Origin: https://f-light-test.frank-orellana.com" https://api-test.frank-orellana.com/v1/health` has `access-control-allow-origin` with that name.
+3. **Sign-in (Frank).** Not before step 2: only from migration 0014 on are Google's tokens not stored. On the server:
+
+   ```sh
+   echo "AUTH_SECRET=$(openssl rand -base64 48)" | sudo tee -a /etc/f-light-api.env >/dev/null   # once: a new one signs everybody out
+   echo "AUTH_BASE_URL=https://api-test.frank-orellana.com" | sudo tee -a /etc/f-light-api.env
+   sudo nano /etc/f-light-api.env      # what follows, for each method wanted
+   sudo chmod 600 /etc/f-light-api.env
+   sudo systemctl restart f-light-api
+   ```
+
+   - Email codes: `EMAIL_PROVIDER=resend`, `EMAIL_FROM` (an address of the domain verified there) and `EMAIL_API_KEY` (a key that may only send). Sender setup: docs/ACCOUNTS.md, Staging first, step 3.
+   - Google: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` of a web client whose authorized redirect addresses are
+     `https://api-test.frank-orellana.com/v1/auth/callback/google` (the site) and `https://api-test.frank-orellana.com/v1/auth/app/callback/google` (the apps).
+   - Steam needs nothing.
+
+   Check: `curl -s https://api-test.frank-orellana.com/v1/auth/providers` says `"configured":true`, and `true` for each method set up.
+4. **Site.** `pnpm web-test:deploy` in a terminal: wrangler asks there before it takes over a name that is in use. An agent, which has no terminal, adds `--yes`,
+   once it is sure that the name is free or this site's. It ends by asking the site which build it has.
+5. **Look (agent).** `/`, and from there the game: the tag `web-test` with the build number at the top; the Test store's maps, drafts too; a flight. Settings, General says
+   that it is the newest build. Then each way of signing in, back to the same page, still signed in after a reload.
+
+**Going back.** The site: `pnpm --filter @f-light/server exec wrangler rollback --name f-light-web-test`, or deploy an older commit. The API: deploy an older commit. An older program
+works with newer tables unless a migration took away what it needs (0013 did: before it, the program wrote `user_installs`); then `pnpm api-test:restore` a
+backup of that time after the deploy. Or start over: `pnpm api-test:deploy --fresh`.
+
+**A page left open over a deploy** can miss a part it had not loaded yet, as only the newest files are there: reload. Files with a hash in their name are kept by the browser for a day, not
+longer, because Cloudflare gives a 404 the same headers (`scripts/webTestSite.ts`).
+
+**A login page before it** (Cloudflare Access), if ever wanted: for the site's name only. Never for `api-test` or `maps-test`: the apps, usage reports, Google, Steam and
+the browser's CORS check cannot log in there.
+
+### Backups of the test server's database
+- `pnpm api-test:backup` puts a copy in `~/.f-light/backups/api-test/<time>.sqlite` on this computer, taken by SQLite itself while the API runs, and checks it.
+- `pnpm api-test:restore FILE` puts one back: it shows what both hold and asks you to type `restore`. The API stops, the database there is kept aside, the copy goes
+  in, and the API applies the migrations it lacks as it starts. Then it compares the rows. If the API does not start with it, the database from before comes back. A
+  copy that a newer API made is refused: deploy that one first.
+- Each `pnpm api-test:deploy` also copies the database to `/srv/f-light/backups/<time>/` on that machine first, where a restore puts its own too; a deploy that works keeps
+  the newest 3. One of those back: `sudo systemctl stop f-light-api`, then `sudo sh -c 'cd /srv/f-light/backups/TIME && test -s f-light.sqlite && rm -f /srv/f-light/data/f-light.sqlite* && cp -p f-light.sqlite* /srv/f-light/data/'`
+  and `sudo systemctl start f-light-api`.
+- A copy has the reports of bugs but not their files (`data/bugs/`), nor the airports or `/etc/f-light-api.env`. It has e-mail addresses once people sign in, also of players who deleted
+  their account since: never into the repo, and delete those no longer needed.
 
 ## Accounts and profile sync
 Powered by `better-auth/minimal` behind the portable `AuthStore` (`src/stores/auth.ts`,

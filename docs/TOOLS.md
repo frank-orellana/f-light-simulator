@@ -33,7 +33,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Move a finished item from `docs/todo/*.md` to the current week's done file (or append one) | `pnpm done move <todo-file> "<substring>"` or `pnpm done add --section "<Heading>" "<text>"` |
 | Check promise handling and Vue correctness in application sources | `pnpm lint`; also runs in `pnpm check` and CI |
 | Type-check every package and build the game, or run every package's tests | `pnpm build`, `pnpm test` (`pnpm check` runs the types and tests, with lint) |
-| Know if everything still holds (lint, types and tests) | `pnpm check`: what differs from origin/main and all that uses it ([more](#what-pnpm-check-runs)); `--full` runs everything and adds the build, a smoke test, `pnpm playthrough screen tool` and `pnpm renders` (not on GitHub, which draws too slowly for it); `--browser` runs only what `--full` adds. GitHub runs all of it on pull requests and every push to main, side by side, the screens shared among machines (`--part 2/3`: `apps/web/e2e/parts.ts`, which has how long each takes) |
+| Know if everything still holds (lint, types and tests) | `pnpm check`: what differs from origin/main and all that uses it ([more](#what-pnpm-check-runs)); `--full` runs everything and adds the build, a smoke test, `pnpm playthrough screen tool` and `pnpm renders` (not on GitHub, which draws too slowly for it); `--browser` runs only what `--full` adds. GitHub runs all of it on pull requests and every push to main, side by side, with every mission, race and lesson (`pnpm playthrough "mission " "race " "lesson "`), the screens shared among machines (`--part 2/3`: `apps/web/e2e/parts.ts`, which has how long each takes) |
 | Push what I committed | `pnpm ship`: pulls, checks the two together, pushes |
 | See how something looks | `pnpm shot cockpit`, `pnpm shot --at 950,700`: a picture from anywhere, without the menus |
 | Take the pictures of the maps in the menu anew, or one map's | `pnpm map-previews`, `pnpm map-previews kbos`: no place is built or released for it ([more](CONTENT_RELEASES.md#pictures-of-the-maps)) |
@@ -54,13 +54,15 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Measure on a laptop without touching it | It keeps the station's page open (`pnpm bench --station`, port 4310); then `pnpm bench --on satellite` from any copy (PERFORMANCE.md, "The station") |
 | Compare with what any copy measured before, by commit | `pnpm bench --history --device s21` (PERFORMANCE.md, "Where results are kept") |
 | See which benchmark servers run, and what commit they serve | `pnpm bench --servers` |
-| See what players and testers get: frame rates, aircraft loading, errors, controllers | `pnpm stats`; `--remote` for production |
+| See what players and testers get: frame rates, aircraft loading, downloads (MB and seconds until the menu and each map, and in flight), errors, controllers | `pnpm stats`; `--remote` for production |
 | See the bugs reported from inside the game, with picture, log and flight | `pnpm bug-reports` (`pnpm bug-reports K7FQ2`: one in full; `done K7FQ2 --note "..."`; `--from test`: another server), and whether you may write back, to which address. Its `flight.json` opens with "Play a saved flight" in the menu |
 | Open owner reports | `pnpm --filter game-controllers dev` → Telemetry. Token blank for local dev; a remote API needs HTTPS and the server's admin token, kept in the tab's form until you leave the page |
 | Delete a player's account, as when a parent says that the player is under 13 | `pnpm accounts delete <email or handle>` shows it; again with `--yes` deletes it for good (`--from test`: another server) |
 | Copy the production database here | `pnpm db:pull` (`--local`: the local `wrangler dev` one) |
 | Put the world's airports where the API searches them | `pnpm places:load` (`--env staging`: a deployed one, `--folder DIR`: files; apps/server/README.md) |
 | Put the API on our test server | `pnpm api-test:deploy` (`--fresh`: with an empty database; `--places`: the airports too; apps/server/README.md) |
+| Copy the test server's database here, or put a copy back | `pnpm api-test:backup`; `pnpm api-test:restore FILE` (apps/server/README.md, Backups of the test server's database) |
+| Publish our test site: the landing page, and the web game at `/play/` | `pnpm web-test:deploy`, after the API (`--dry-run`: all but publishing; apps/server/README.md, The test site) |
 | Test controllers with one the computer really sees, unplugged too | `pnpm virtual-controller`, with the Pico plugged in (Virtual controller, below) |
 | See what the owner still has to check on real controllers | `pnpm controllers:checks` (`--system firefox-windows`, `--json`; CONTROLLER_DB.md, To check) |
 | Ship the controller database | `pnpm controllers:export` (CONTROLLER_DB.md) |
@@ -75,7 +77,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Rebuild the broadleaf leaf pictures (`leafClumps.png`, `oakSpray.png`) and neutral `256 × 256` `oakBark.jpg`, and print the `crops` | `pnpm --filter asset-pipeline broadleaf-atlas [OUT_DIR]`; then the `crops` into each tree and rebuild it (MODELS.md, "Polishing a forest tree") |
 | Redraw the conifers' needle branches (`coniferNeedles.png`), and print the `crops` | `pnpm --filter asset-pipeline needle-atlas [OUT.png]`; then the `crops` into each conifer and rebuild it (MODELS.md, "Polishing a forest tree") |
 | Redraw the weeping willow's hanging curtain strips (`willowCurtains.png`), and print the `crops` | `pnpm --filter asset-pipeline willow-atlas [OUT.png]`; then the `crops` into `weepingWillow.json` and rebuild it (MODELS.md, "Polishing a forest tree") |
-| Build a real place, terrain or world tiles | `pnpm --filter geodata build-place <ICAO>` and others (TERRAIN.md) |
+| Build a real place, terrain or world tiles | `pnpm build-place <ICAO>` and others (TERRAIN.md) |
 | Count the trees on streets and buildings, and what the places weigh | `pnpm --filter geodata measure-trees` (or `pnpm measure-trees`), `[slug ...] [--reach=km]` |
 | Try the online store for maps (key, bucket, address) | `pnpm --filter geodata check-store` (CONTENT_RELEASES.md, Maps for players) |
 | See and change the models placed on maps | `pnpm --filter race-track-builder dev`, then "Models" (MODELS.md, The editor) |
@@ -130,7 +132,7 @@ keyboard flies, and Esc opens the pause menu. A computer with a headset of its o
 **Page titles** say which version a tab or bookmark is. The game's title is set in the HTML at
 build time by `appTitle` (`apps/web/appTitle.ts`, from the build's mode and channel): `f-light dev`
 (`pnpm dev`), `f-light preview` (`pnpm preview` and the bench build), `f-light dev` and `f-light test`
-(the apps of those names), `f-light simulator` (the hosted site and the players' apps). Each tool's
+(the apps of those names; the hosted test site is `f-light test` too), `f-light simulator` (the hosted site and the players' apps). Each tool's
 title is in its `index.html`: `f-light controllers`, `f-light tracks` (the model editor adds its
 own name after a colon), `f-light geodata`, `f-light apps`. The dashboard matches the game's dev and
 preview pages by these titles (`titleHint` in `dev-dashboard.json`).
@@ -325,8 +327,9 @@ The PC ran out of memory about 20 times from 2026-12-19 to 26, with several heav
   Playwright's own `chromium.launch()`: without its options Chromium draws the game with the processor (9 of 16 cores). One page at a
   time, none during a `pnpm check --full`; close it, and delete the script when done.
 - **A trial of other versions or a second install** (a compiler, a bundler) goes by itself, with nothing heavy beside it: one took 19 GB.
-- **Windows opened by tests** go to the second screen and do not take the keyboard: the desktop app does so with `--aside`
-  (`pnpm desktop:smoke` passes it; builds made before 2026-12-28 do not know it).
+- **Windows opened by tests** do not take the keyboard and go to the screen named in `~/.f-light/test-screen` (part of its
+  name: `O34` on Frank's PC), or without that file to one that is not the main display. The desktop app does so with `--aside`
+  (`pnpm desktop:smoke` passes it; an app built before 2026-12-31 does not read the file).
 - **A new copy** beside the others: `git clone git@github.com:frank-orellana/f-light-simulator.git cadet-env-3`, then `pnpm bootstrap` in it.
   Not in Git: for work on scenery, copy `apps/tools/geodata/data` from another copy too (1 to 5 GB; copy 0
   has the newest), or the new copy builds what is missing. The servers on 5173, 8787, 8790 and 5190 belong to one copy: use them, or other ports.
@@ -362,7 +365,7 @@ and run the tool with `GEODATA_PORT=8791`.
 `pnpm storyboard` plays "How to fly" on a screen and in VR (the emulated Quest), every other training lesson on a screen, the VR menus and the radio in VR,
 and keeps a picture of each step. Name boards to play only those (`pnpm storyboard drone-hover`; `--list`: all). The page it prints (`index.html`, no server
 needed) steps through them: arrows, Space to play, C to compare with the run before. `--note "..."`
-names a run, `--view` opens the page only, `--aircraft kestrel` flies the Kestrel.
+names a run, `--view` opens the page only, `--aircraft kestrel` flies the Kestrel. `--plain`: the scene without texts and instruments.
 Runs go to `STORYBOARD_DIR`, else `D:\dev\flight-simulator\storyboards` on a computer with that
 folder (shared by the repo's copies), else `apps/web/.perf/storyboards`; about 6 MB each. `--keep 5`
 deletes all but the newest five, `--clear` all. After changing a lesson or VR, run it with a note so Frank

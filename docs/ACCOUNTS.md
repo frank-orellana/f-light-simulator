@@ -252,12 +252,12 @@ environment. No provider issues this value. Only the public API origin goes into
 
 After each Worker deployment, attach the API hostname to that Worker using
 [Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).
-For the web host, one option is two [Cloudflare Pages projects](https://developers.cloudflare.com/pages/get-started/direct-upload/).
-Upload the matching build output to each project and add its web hostname under Custom domains.
-Check the project's asset limits before choosing this host. The Worker deploy command
-does not publish the game.
+The web host can be a Worker with files only, as the test site's is (`scripts/webTestSite.ts`): its name and certificate come with
+the deploy. The API's deploy command does not publish the game.
 
 ### Staging first
+
+The test server and its site, which come before a staging Worker, have their own steps: [The test site](../apps/server/README.md#the-test-site).
 
 Frank can reuse his Cloudflare account. Choose HTTPS web and API hosts under the same
 registered domain, such as `staging.yourdomain` and `api-staging.yourdomain`. Configure

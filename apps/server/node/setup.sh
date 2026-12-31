@@ -51,6 +51,19 @@ UNIT
 sudo systemctl daemon-reload
 
 sudo systemctl stop f-light-api 2>/dev/null || true
+# The database as it was, before the new program changes it (going back: apps/server/README.md, The test site).
+if sudo test -f "$BASE/data/f-light.sqlite"; then
+  copy="$BASE/backups/$(date -u +%Y%m%dT%H%M%SZ)"
+  sudo mkdir -p "$copy"
+  sudo chmod 700 "$BASE/backups"
+  # With its -wal, if the program did not close it. With \; for the +, find would not say that a cp failed.
+  if ! sudo find "$BASE/data" -maxdepth 1 -name 'f-light.sqlite*' -exec cp -p -t "$copy" {} + || ! sudo test -s "$copy/f-light.sqlite"; then
+    echo "The database could not be copied (no room?): nothing was deployed." >&2
+    sudo rm -rf "$copy"
+    sudo systemctl start f-light-api
+    exit 1
+  fi
+fi
 if [ "${1:-}" = fresh ]; then
   sudo find "$BASE/data" -maxdepth 1 -name 'f-light.sqlite*' -print -delete # by root: this user may not look in there
   sudo rm -rf "$BASE/data/bugs"
@@ -66,7 +79,12 @@ sudo chmod 750 "$BASE/data"
 sudo systemctl enable --quiet --now f-light-api
 
 for _ in $(seq 20); do
-  if curl -fsS http://127.0.0.1:8787/v1/health 2>/dev/null; then echo; exit 0; fi
+  if curl -fsS http://127.0.0.1:8787/v1/health 2>/dev/null; then
+    echo
+    # It works: the last 3 copies stay.
+    { sudo ls "$BASE/backups" 2>/dev/null || true; } | sort | head -n -3 | while read -r old; do sudo rm -rf "${BASE:?}/backups/$old"; done
+    exit 0
+  fi
   sleep 0.5
 done
 sudo journalctl -u f-light-api -n 30 --no-pager

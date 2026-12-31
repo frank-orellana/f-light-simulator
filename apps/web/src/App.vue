@@ -104,6 +104,7 @@ import {  fullLandscape, onFullscreenLeft } from './ui/fullscreen';
 import EyeViews from './ui/EyeViews.vue';
 import GogglesBell from './ui/GogglesBell.vue';
 import { useControllers } from './app/useControllers';
+import { useDownloadReports } from './app/useDownloadReports';
 import { SETTLE_SECONDS, START_SECONDS, useFrameTelemetry } from './app/useFrameTelemetry';
 import { useMission } from './app/useMission';
 import { usePadMenuNav } from './app/usePadMenuNav';
@@ -733,11 +734,16 @@ function pickAssist({ assist, realism }: FlightChoice) {
 /** Fly was tapped and the flight is not up yet: the map and the aircraft load. */
 const starting = ref(false);
 let flightsAsked = 0; // the last Fly pressed wins: an earlier one still loading stops
+const { menuShows, flightAsked, flightDropped } = useDownloadReports({
+  up: () => flying.value && !starting.value && !raceLoading.value && !groundLoading.value && !sceneryLoading.value,
+  map: () => session.map.id,
+});
 /** How long a message about something that failed stays, ms; and a start this long is reported. */
 const FAILED_MS = 8000, SLOW_START_MS = 30_000;
 /** Back to the menu, which waits meanwhile. */
 function cancelStart() {
   flightsAsked++;
+  flightDropped();
   starting.value = false;
 }
 async function fly(choice: FlightChoice) {
@@ -748,6 +754,7 @@ async function fly(choice: FlightChoice) {
   }, SLOW_START_MS);
   if (profile.value.graphics.goggles !== 'off') toGoggles();
   starting.value = true;
+  flightAsked();
   try {
     // Painted before the scenery holds the script, else the menu just stands still: a
     // frame's callback runs before its paint, so the work waits for the task after it. Not in
@@ -758,7 +765,10 @@ async function fly(choice: FlightChoice) {
   } catch (e) {
     const away = e instanceof NoPlace && e.away ? e.slug : undefined;
     if (!away) reportError({ level: 'error', code: 'flight_start', message: `${what}: ${describeError(e)}`, source: choice.mode });
-    if (latest()) showHint(away ? awayText(away) : t.inGame.startFailed, FAILED_MS);
+    if (latest()) {
+      flightDropped();
+      showHint(away ? awayText(away) : t.inGame.startFailed, FAILED_MS);
+    }
   } finally {
     clearTimeout(slow);
     if (latest()) {
@@ -1399,6 +1409,7 @@ onMounted(async () => {
   if (linkedPlace) welcomeUp.value = false;
   if (!profile.value.updatedAt && g.autoPreset) profile.value.graphics = withPreset(g, guessPreset(), true, prefersTouch());
   loaded.value = true;
+  if (!benchOn && !previewSlug.value) menuShows();
   attachGestures();
   findPlaces();
   if (linkedPlace) flyLinkedPlace(linkedPlace).catch(reportAsyncError);

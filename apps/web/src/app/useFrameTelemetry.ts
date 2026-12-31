@@ -6,6 +6,7 @@ import type { FlightSession } from '@f-light/core/session';
 import { frameRateVerdict, heldAt30, lowerPreset, presetOf, withPreset, type GraphicsPreset, type GraphicsSettings } from '@f-light/core/settings';
 import type { Heat } from '../platform/androidApp';
 import { deviceMemory, prefersTouch } from '../platform/device';
+import { countArrived, downloads } from '../platform/downloads';
 import { reportAsyncError } from '../platform/errors';
 import { createFrameStats } from '../platform/frameStats';
 import { loadTrials, saveTrials } from '../platform/presetTrials';
@@ -72,6 +73,7 @@ export function useFrameTelemetry(deps: FrameTelemetryDeps) {
     if (ended) keepReport(null);
     const renderer = deps.getRenderer();
     if (!totals || totals.seconds < MIN_REPORT || !renderer) return;
+    countArrived();
     const g = deps.profile.value.graphics;
     // In VR: the headset's frames, both eyes' pixels.
     const layer = deps.getVr()?.session.renderState.baseLayer;
@@ -81,6 +83,7 @@ export function useFrameTelemetry(deps: FrameTelemetryDeps) {
       browser: browserSummary(), cores: navigator.hardwareConcurrency || undefined, memory: deviceMemory(),
       aircraft: deps.profile.value.flight.aircraft, map: deps.session.map.id, shadows: g.shadows, scenery: g.scenery, views,
       page: Math.round(performance.now() / 1000), heat,
+      downloads: ended ? downloads.take() : downloads.totals(),
     });
   }
 

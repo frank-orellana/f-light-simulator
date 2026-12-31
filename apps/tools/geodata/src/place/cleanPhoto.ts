@@ -7,18 +7,20 @@
 // - Ground under one of our own bridges takes the colour of the ground round it, a little darker: its shade.
 // - The shadow of a tall landmark goes (photoShadows.ts).
 // - Cliffs take the colour of the rock round them (photoWalls.ts).
+// - Lawns that were pale and brown that day are green (photoLawns.ts).
 //
 // Where water, bridges and piers are comes from OpenStreetMap, where our bridges are from the cities' own models.
 // The colours are worked out once per z14 tile and read by every zoom, so no edge shows between tiles.
 import { decodeLayers, decodeMvtGeometryRings, fetchCachedOpenFreeMapPbf } from './openFreeMapBuildings.ts';
 import { kept } from './kept.ts';
+import { coloursRound, distance, fill, noise, SIDE, smooth, SQUARE, stroke, type Ring, type Window } from './photoMask.ts';
+import { LAWN_NOTE, lawnPainter } from './photoLawns.ts';
 import { shadowLifter, shadowNote } from './photoShadows.ts';
 import { WALL_NOTE, wallPainter } from './photoWalls.ts';
 import { decodeTerrain, tileBounds, WORLD_PHOTO_VERSION, type TileKey } from './simCore.ts';
 import type { Solid } from './solid.ts';
 import { TILE } from './tiles.ts';
 import { isWater, ROAD_HALF_M } from './treeClearings.ts';
-import { fillWater } from './waterTiles.ts';
 
 /** The zoom the map and our bridges are read at, and the coarsest photo that is cleaned (its two by two parts are one finer). */
 const HOME = 14;
@@ -40,14 +42,6 @@ const SHADE = 0.78, GRAIN = 10;
 const OPEN = [8, 20] as const, APART = [6, 24] as const, NARROW = 0.1;
 /** What is this much brighter than the middle of its square is a boat or a wave (red, green and blue together). */
 const BRIGHT = 45;
-/** Colours are kept for squares of this many pixels of the z14 photo (some 55 m), so many a side of its tile. */
-const SQUARE = 8, SIDE = TILE / SQUARE;
-/** The colours beside a tile that go with it, in squares. */
-const EDGE = 2;
-
-type Ring = readonly (readonly [number, number])[];
-/** Part of the z14 tile as n x n cells: from (x, y) on it (0..1, y from the north), so many cells a tile. */
-interface Window { n: number; x: number; y: number; cells: number }
 interface Line { points: Ring; half: number }
 /** What the map has, in 0..1 of its z14 tile, y from the north. */
 interface Drawn {
@@ -68,44 +62,6 @@ export interface PhotoWorld {
 }
 /** A z14 tile's photo, 256 x 256 RGB. */
 export type PhotoAt = (z: number, x: number, y: number) => Promise<Buffer | undefined>;
-
-const smooth = (from: number, to: number, v: number) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
-
-/** Marks a window's cells whose middle is in the shape (holes too). */
-function fill(mask: Uint8Array, w: Window, rings: readonly Ring[]) {
-  const at = rings.map((r) => r.map(([x, y]) => [(x - w.x) * w.cells, (y - w.y) * w.cells] as const));
-  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  for (const r of at) for (const [x, y] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  if (x1 > 0 && y1 > 0 && x0 < w.n && y0 < w.n) fillWater(mask, w.n, at, w.n);
-}
-/** Marks those within half of a line; mask rows from the south, as fill's. */
-function stroke(mask: Uint8Array, { n, x, y, cells }: Window, points: Ring, half: number) {
-  const r = Math.max(half * cells, 0.7), at = points.map(([a, b]) => [(a - x) * cells, (b - y) * cells] as const);
-  for (let i = 0; i + 1 < at.length; i++) {
-    const [ax, ay] = at[i], [bx, by] = at[i + 1], dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1;
-    const i0 = Math.max(0, Math.floor(Math.min(ax, bx) - r)), i1 = Math.min(n - 1, Math.ceil(Math.max(ax, bx) + r));
-    const j0 = Math.max(0, Math.floor(Math.min(ay, by) - r)), j1 = Math.min(n - 1, Math.ceil(Math.max(ay, by) + r));
-    for (let j = j0; j <= j1; j++) for (let k = i0; k <= i1; k++) {
-      const px = k + 0.5 - ax, py = j + 0.5 - ay, t = Math.min(1, Math.max(0, (px * dx + py * dy) / l));
-      if (Math.hypot(px - t * dx, py - t * dy) <= r) mask[(n - 1 - j) * n + k] = 1;
-    }
-  }
-}
-/** How far each cell is from the nearest marked one, in cells; far: from the nearest that is not. */
-export function distance(mask: Uint8Array, n: number, not = false): Float32Array {
-  const d = new Float32Array(n * n), DIAGONAL = Math.SQRT2;
-  for (let i = 0; i < d.length; i++) d[i] = (mask[i] !== 0) !== not ? 0 : 1e6;
-  const near = (i: number, j: number, step: number) => { if (d[j] + step < d[i]) d[i] = d[j] + step; };
-  for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < n; x++, i++) {
-    if (x) near(i, i - 1, 1);
-    if (y) { near(i, i - n, 1); if (x) near(i, i - n - 1, DIAGONAL); if (x < n - 1) near(i, i - n + 1, DIAGONAL); }
-  }
-  for (let y = n - 1, i = n * n - 1; y >= 0; y--) for (let x = n - 1; x >= 0; x--, i--) {
-    if (x < n - 1) near(i, i + 1, 1);
-    if (y < n - 1) { near(i, i + n, 1); if (x < n - 1) near(i, i + n + 1, DIAGONAL); if (x) near(i, i + n - 1, DIAGONAL); }
-  }
-  return d;
-}
 
 /** The faces of a bridge that face up, as triangles of (x, y) on the tile and their middle's height above the sea. */
 function decksOf({ centre, solid }: Bridge, tile: TileKey, metres: number): { ring: Ring; height: number }[] {
@@ -214,59 +170,16 @@ function sums(photo: Buffer | undefined, s: Drawn): Sums {
   return out;
 }
 
-/** The colours of side x side squares: each its own as far as it has any, the rest from ever larger ones round it. */
-export function spread(sum: Float32Array, side: number): Float32Array {
-  const out = new Float32Array(side * side * 3), half = side >> 1;
-  let wider: Float32Array | undefined;
-  if (side % 2 === 0) {
-    const four = new Float32Array(half * half * 4);
-    for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) for (let k = 0; k < 4; k++) four[((y >> 1) * half + (x >> 1)) * 4 + k] += sum[(y * side + x) * 4 + k] / 4;
-    wider = spread(four, half);
-  }
-  const mean = [0, 0, 0, 0];
-  if (!wider) for (let i = 0; i < sum.length; i++) mean[i % 4] += sum[i];
-  for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
-    const at = (y * side + x) * 4, all = sum[at + 3], own = Math.min(1, all / (SQUARE * SQUARE) * 4);
-    for (let k = 0; k < 3; k++) {
-      const rest = own === 1 ? 0 : wider ? between(wider, half, (x + 0.5) / 2, (y + 0.5) / 2, k) : mean[3] ? mean[k] / mean[3] : 0;
-      out[(y * side + x) * 3 + k] = (all ? own * sum[at + k] / all : 0) + (1 - (all ? own : 0)) * rest;
-    }
-  }
-  return out;
-}
-/** The colour at (x, y) in squares, between the middles of the four round it. */
-function between(c: Float32Array, side: number, x: number, y: number, k: number) {
-  const u = Math.min(side - 1, Math.max(0, x - 0.5)), v = Math.min(side - 1, Math.max(0, y - 0.5)), i = Math.min(side - 2, Math.floor(u)), j = Math.min(side - 2, Math.floor(v));
-  if (side < 2) return c[k];
-  const a = u - i, b = v - j, at = (j * side + i) * 3 + k;
-  return (c[at] * (1 - a) + c[at + 3] * a) * (1 - b) + (c[at + side * 3] * (1 - a) + c[at + side * 3 + 3] * a) * b;
-}
-
 /** Cleans one 256 x 256 RGB part of the photo (a tile of zoom z, CLEAN_FROM + 1 or finer) in place. */
 export type PhotoCleaner = (rgb: Buffer, z: number, x: number, y: number) => Promise<void>;
 
 /** photo: what is cleaned, at any zoom; the same everywhere, or the colours have edges. */
-export function photoCleaner(world: PhotoWorld, photo: PhotoAt, walls = wallPainter(photo)): PhotoCleaner {
+export function photoCleaner(world: PhotoWorld, photo: PhotoAt, walls = wallPainter(photo), lawns = lawnPainter(photo)): PhotoCleaner {
   const map = kept(128, drawn), bridges = kept(64, async (t) => bridgesOf(t, await map(t), world));
   const summed = kept(256, async (t) => sums(await photo(t.z, t.x, t.y), await map(t)));
-  const colours = kept(64, async (tile) => {
-    const all = SIDE * 3, water = new Float32Array(all * all * 4), ground = new Float32Array(all * all * 4);
-    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
-      const part = await summed({ z: HOME, x: tile.x + i - 1, y: tile.y + j - 1 });
-      for (let y = 0; y < SIDE; y++) for (const [from, to] of [[part.water, water], [part.ground, ground]]) to.set(from.subarray(y * SIDE * 4, (y + 1) * SIDE * 4), ((j * SIDE + y) * all + i * SIDE) * 4);
-    }
-    const side = SIDE + 2 * EDGE;
-    const middle = (c: Float32Array) => {
-      const out = new Float32Array(side * side * 3), from = SIDE - EDGE;
-      for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) for (let k = 0; k < 3; k++) {
-        let v = 0;
-        for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) v += c[((from + y + b) * all + from + x + a) * 3 + k] * (2 - Math.abs(a)) * (2 - Math.abs(b)) / 16;
-        out[(y * side + x) * 3 + k] = v;
-      }
-      return out;
-    };
-    return { side, water: middle(spread(water, all)), ground: middle(spread(ground, all)) };
-  });
+  const colours = kept(64, async (tile) => ({
+    water: await coloursRound(tile, async (t) => (await summed(t)).water), ground: await coloursRound(tile, async (t) => (await summed(t)).ground),
+  }));
 
   /** One z14 tile's part of it, or all when the part is finer: to pixels (px, py) on, size of them. */
   async function part(rgb: Buffer, z: number, x: number, y: number, home: TileKey, px: number, py: number, size: number) {
@@ -289,10 +202,10 @@ export function photoCleaner(world: PhotoWorld, photo: PhotoAt, walls = wallPain
         ? Math.max(smooth(...SHORE, (shore[at] - 0.5) * cell), 1 - smooth(...PAST, under[at] * cell)) * smooth(0, KEPT, beside[at] * cell)
         : 1 - smooth(...PAST, under[at] * cell);
       if (share <= 0) continue;
-      const u = (x0 + (i + 0.5) / cells) * SIDE + EDGE, v = (y0 + (j + 0.5) / cells) * SIDE + EDGE, to = ((py + j) * TILE + px + i) * 3;
+      const u = x0 + (i + 0.5) / cells, v = y0 + (j + 0.5) / cells, to = ((py + j) * TILE + px + i) * 3;
       const grain = is ? 0 : (noise(x * TILE + px + i, y * TILE + py + j) - 0.5) * GRAIN;
       for (let k = 0; k < 3; k++) {
-        const colour = is ? between(c.water, c.side, u, v, k) : between(c.ground, c.side, u, v, k) * SHADE + grain;
+        const colour = is ? c.water(u, v, k) : c.ground(u, v, k) * SHADE + grain;
         rgb[to + k] = Math.min(255, Math.max(0, Math.round(rgb[to + k] * (1 - share) + colour * share)));
       }
     }
@@ -302,19 +215,18 @@ export function photoCleaner(world: PhotoWorld, photo: PhotoAt, walls = wallPain
     if (z <= CLEAN_FROM) return;
     await walls(rgb, z, x, y); // before the water, which has its own colour
     await lift(rgb, z, x, y);
+    await lawns(rgb, z, x, y);
     if (z >= HOME) return part(rgb, z, x, y, { z: HOME, x: x >> (z - HOME), y: y >> (z - HOME) }, 0, 0, TILE);
     const many = 2 ** (HOME - z), size = TILE / many;
     for (let j = 0; j < many; j++) for (let i = 0; i < many; i++) await part(rgb, z, x, y, { z: HOME, x: x * many + i, y: y * many + j }, i * size, j * size, size);
   };
 }
-/** 0..1, the same each time for a pixel of the world. */
-const noise = (x: number, y: number) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32; };
-
 // A JPEG says that it was cleaned, and by which rules, in a comment at its start: one of before is made again.
-// walls: whether it has any (photoWalls.ts).
-const noteOf = (tile?: TileKey, walls = false) => {
-  const rules = `f-light photo ${WORLD_PHOTO_VERSION}${tile ? shadowNote(tile) : ''}${walls ? WALL_NOTE : ''}`;
+/** What is only on some tiles: whether this one has any (photoWalls.ts, photoLawns.ts). */
+export interface PhotoHas { walls?: boolean; lawns?: boolean }
+const noteOf = (tile?: TileKey, has: PhotoHas = {}) => {
+  const rules = `f-light photo ${WORLD_PHOTO_VERSION}${tile ? shadowNote(tile) : ''}${has.walls ? WALL_NOTE : ''}${has.lawns ? LAWN_NOTE : ''}`;
   return Buffer.concat([Buffer.from([0xff, 0xfe, 0, rules.length + 2]), Buffer.from(rules)]);
 };
-export const markClean = (jpeg: Buffer, tile?: TileKey, walls = false) => Buffer.concat([jpeg.subarray(0, 2), noteOf(tile, walls), jpeg.subarray(2)]);
-export const isClean = (jpeg: Uint8Array, tile?: TileKey, walls = false) => { const note = noteOf(tile, walls); return note.equals(jpeg.subarray(2, 2 + note.length)); };
+export const markClean = (jpeg: Buffer, tile?: TileKey, has?: PhotoHas) => Buffer.concat([jpeg.subarray(0, 2), noteOf(tile, has), jpeg.subarray(2)]);
+export const isClean = (jpeg: Uint8Array, tile?: TileKey, has?: PhotoHas) => { const note = noteOf(tile, has); return note.equals(jpeg.subarray(2, 2 + note.length)); };

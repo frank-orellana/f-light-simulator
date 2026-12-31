@@ -233,6 +233,20 @@
         { "name": "--no-smoke", "description": "Without the smoke test, which opens the game for some 20 seconds." }
       ]
     },
+    "build-place": {
+      "summary": "Builds a map (an airport or another place) from its settings, into the Geodata tool's data/places. Publishes nothing.",
+      "details": "Settings are in apps/tools/geodata/place-settings/<slug>.json; a new airport gets a file. A map with ground photos of its own needs imagerySourceId there. Downloads are cached, so a second build fetches nothing. Replaces the map as it was built before.",
+      "category": "data",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "<slug or airport code>", "description": "Which map.", "example": "kbos" },
+        { "name": "--only=<part>", "description": "Only this part: ground, terrain, features, mountains or skyline.", "example": "--only=skyline" },
+        { "name": "--offline", "description": "Only what is cached; a missing tile is an error." },
+        { "name": "--world[=km]", "description": "Also the shared world tiles around it.", "default": "the settings' reach" }
+      ],
+      "examples": ["marshfield", "kbos --only=skyline"]
+    },
     "measure-trees": {
       "summary": "Counts the trees that stand on streets and buildings, for each built place and the world's tree tiles around it, with file sizes.",
       "details": "Reads what is built and cached in apps/tools/geodata/data; downloads nothing. Streets and buildings are OpenStreetMap's, from the cached OpenFreeMap tiles; trees where no tile is cached are listed as unknown.",
@@ -553,6 +567,7 @@
         { "name": "--note <text>", "description": "A few words shown with the run.", "example": "--note \"bigger text\"" },
         { "name": "--aircraft <id>", "description": "Aircraft for the lessons (cadet, kestrel).", "default": "cadet" },
         { "name": "--size <WxH>", "description": "Picture size in pixels.", "default": "1280x720" },
+        { "name": "--plain", "description": "The scene alone, without the game's texts and instruments." },
         { "name": "--dir <folder>", "description": "Where the runs are kept." },
         { "name": "--open", "description": "Opens the page when done." },
         { "name": "--view", "description": "Only opens the page; takes no pictures." },
@@ -828,7 +843,7 @@
       "examples": ["--aircraft cadet", "--wind gusty --field", "--max 64"]
     },
     "stats": {
-      "summary": "Prints a one-page telemetry report of frame rates, aircraft load times, errors, and controller usage.",
+      "summary": "Prints a one-page telemetry report of frame rates, aircraft load times, downloads, errors, and controller usage.",
       "details": "Reads the local dev D1 SQLite database by default, or production when --remote is passed.",
       "category": "perf",
       "runnable": true,
@@ -927,6 +942,31 @@
       "params": [
         { "name": "--fresh", "description": "Deletes the test server's database and starts with an empty one." },
         { "name": "--places", "description": "Puts the world's airports there too, when they changed. Needs Geodata." }
+      ]
+    },
+    "api-test:backup": {
+      "summary": "Copies the test server's database to ~/.f-light/backups/api-test, while the API runs.",
+      "details": "The copy is checked, and its rows are counted. It can hold e-mail addresses: never put it in the repo.",
+      "category": "data",
+      "runnable": true
+    },
+    "api-test:restore": {
+      "summary": "Puts a copy of api-test:backup back on the test server, and checks the API with it.",
+      "details": "The database there is kept aside on that machine. It asks you to type restore, so run it in a terminal: pnpm api-test:restore FILE.",
+      "category": "data",
+      "runnable": false,
+      "reason": "Needs a file, and asks for a typed word: run it from your terminal."
+    },
+    "web-test:deploy": {
+      "summary": "Publishes our test site: the landing page, and the web game for the test servers at /play/.",
+      "details": "https://f-light-test.frank-orellana.com. Deploy the API first (api-test:deploy). Publishing needs an authenticated `wrangler login` session, and a terminal or --yes.",
+      "category": "data",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "--dry-run", "description": "Builds and checks it, publishes nothing, and says what publishing still needs." },
+        { "name": "--host", "description": "Another name: --host=NAME." },
+        { "name": "--yes", "description": "Without a terminal: the name is free, or already this site's." }
       ]
     },
     "db:pull": {

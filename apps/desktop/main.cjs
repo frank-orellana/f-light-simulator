@@ -69,10 +69,11 @@ else app.whenReady().then(async () => {
   // The window's own full screen (F11) is kept across launches.
   const stateFile = join(app.getPath('userData'), 'window.json');
   const state = policy.readWindowState(readText(stateFile));
-  // --aside, for tests: on another screen than the main one, if there is one, and without taking the keyboard from what is in use.
+  // --aside, for tests: on the screen chosen for tests (policy.cjs, testScreen) and without taking the keyboard from what is in use.
   // A tool window: window managers (PowerToys' FancyZones) would bring any other back to the screen in use.
-  const aside = app.commandLine.hasSwitch('aside'), main = screen.getPrimaryDisplay().id;
-  const other = aside ? screen.getAllDisplays().find((display) => display.id !== main)?.workArea : undefined;
+  const aside = app.commandLine.hasSwitch('aside');
+  const other = aside ? policy.testScreen(screen.getAllDisplays(), screen.getPrimaryDisplay().id,
+    readText(join(app.getPath('home'), '.f-light', 'test-screen')))?.workArea : undefined;
   const window = new BrowserWindow({
     ...(other && { x: other.x + 40, y: other.y + 40 }), ...(aside && { show: false, type: 'toolbar' }),
     width: 1280, height: 800, autoHideMenuBar: true, fullscreen: state.fullScreen,

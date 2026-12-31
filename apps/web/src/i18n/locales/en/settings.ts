@@ -32,6 +32,8 @@ export const settings = {
   webBuild: {
     title: 'This build', newer: (build: number) => `Build ${build} is newer. Restart the web preview to get it.`,
     unreachable: 'The computer does not say which build is the newest. App updates must be running on it.',
+    newerSite: (build: number) => `Build ${build} is newer. Reload the page to get it.`,
+    checkingSite: 'Checking…', unreachableSite: 'The site does not say which build is the newest.',
   },
   done: 'Done',
   soundVolume: 'Volume',

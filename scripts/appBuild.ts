@@ -5,12 +5,12 @@ import { homedir, networkInterfaces } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { DEV_FEATURES } from '../apps/web/devFeatures.ts';
 import { tileAreas } from '../apps/web/ownTiles.ts';
+import { TEST_API, TEST_FEATURES, TEST_STORE } from '../apps/web/testServers.ts';
 import type { PlaceManifest } from '../apps/tools/geodata/src/place/manifest.ts';
 
 const root = resolve(import.meta.dirname, '..');
 /** The maps whose distant scenery the test app packs. */
 const PACKED = ['kbos'];
-const TEST_STORE = 'https://maps-test.frank-orellana.com', TEST_API = 'https://api-test.frank-orellana.com';
 /** The players' store: none yet (docs/CONTENT_RELEASES.md, Maps for players). */
 const PUBLIC_STORE = '';
 
@@ -66,8 +66,7 @@ export function appBuild(args: readonly string[] = process.argv): AppBuild {
     channel, computers, name: `f-light ${channel || 'simulator'}`,
     store: { dev: dev.places, test: TEST_STORE, '': PUBLIC_STORE }[channel],
     api: { dev: dev.api, test: TEST_API, '': '' }[channel],
-    // What the Test store has is all shown, released to players or not; and flights are recorded, for bug reports.
-    features: { dev: Object.keys(DEV_FEATURES).join(), test: 'drafts,flight-log', '': '' }[channel],
+    features: { dev: Object.keys(DEV_FEATURES).join(), test: TEST_FEATURES, '': '' }[channel],
   };
 }
 

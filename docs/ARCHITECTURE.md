@@ -9,8 +9,10 @@
 | `apps/web/src/i18n` | locales, via simple-i18n-ts | |
 | `apps/web/src/ui` + `App.vue` | Vue components and wiring; shows state, sends input, no game rules | all of the above |
 | `apps/web/android` | Capacitor Android host, hardware Back via `platform/backButton.ts` | Android-mode web build, Capacitor App plugin |
+| `apps/landing` | the test site's page at `/`, static files; the game is at `/play/` (apps/server/README.md, The test site) | nothing |
 | `apps/desktop` | Electron main process, Windows packaging and flight test | built web game, local Worker in development, shared Playwright flight |
 | `apps/server` | API (Hono on Cloudflare Workers, D1) | core |
+| `apps/landing` | the test site's first page, in two languages: a small build function without a framework (its README) | `apps/web`'s fonts and drawings by path; `LICENSE` |
 | `apps/tools/race-track-builder` | track builder and model editor, a dev tool (RACING.md, MODELS.md): panels, gizmos, picking; [drafts and releases](CONTENT_RELEASES.md) through its Vite dev server | core, `apps/web/src` by path (renderer, places); local translations |
 | `apps/tools/app-updates` | gives the Android and Windows dev and test apps to the home network, and builds the newest `main` (TOOLS.md, Updating from the phone) | core; `scripts/android.ts` and `apps/desktop/build.ts` use it |
 | `apps/tools/virtual-controller` | a Pico 2 W posing as a USB radio, and the tests played with it (TOOLS.md, Virtual controller) | core, `apps/web/e2e` by path; `apps/tools/game-controllers`, served to test it |
@@ -45,6 +47,13 @@ stop there and the aircraft is put back), `setting_not_kept` (a new setting `mig
 with all sent beside it), and, flying with a controller, `control_held`, `no_takeoff`, `crash_loop`
 (core `controlWatch.ts`) and `known_setup_corrected` (the player turned round a stick of a setup the
 game knew). All also show in the console, where `pnpm playthrough` fails on them.
+**Downloads:** `download` once the menu shows and once a map can be flown (seconds waited, and what came
+meanwhile), and `downloads` in a flight's `performance`: sums by kind of file, speed, first byte, what was kept, failed
+or tried again; never an address. `platform/downloads.ts` counts from the browser's Resource Timing, and the
+Cache API's files where they are found (`countKept`): code that keeps files there calls `countKept` and `fetching`.
+Electron's Resource Timing leaves out `flight://`, so there the maps count as their answers end: fetch them with
+`fetchAnswer`, or pass the answer through `answered`.
+A new sort of file: add its path to `KINDS` in core `downloads.ts`. Files inside an app count apart (`app`).
 **Crashes**, where a page can report nothing itself: each page on screen keeps a heartbeat in
 localStorage, and the next page to start reports a stale one as `crash` (every browser).
 Chrome and Edge also send their own crash report (`crash_oom`, `crash_unresponsive`) to

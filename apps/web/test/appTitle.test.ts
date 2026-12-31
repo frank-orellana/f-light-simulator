@@ -18,6 +18,10 @@ test('the Android and Windows apps say their channel: dev and test', () => {
   }
 });
 
+test('the hosted site\'s test channel says test', () => {
+  assert.equal(appTitle({ serve: false, mode: 'test', channel: '' }), 'f-light test');
+});
+
 test('the players see simulator: the hosted site, and the apps without a channel', () => {
   assert.equal(appTitle({ serve: false, mode: 'production', channel: '' }), 'f-light simulator');
   assert.equal(appTitle({ serve: false, mode: 'android', channel: '' }), 'f-light simulator');

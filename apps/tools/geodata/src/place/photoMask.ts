@@ -1,0 +1,105 @@
+// What the rules for the aerial photo (cleanPhoto.ts, photoLawns.ts) share: shapes of the map as cells of a tile, how
+// far a cell is from them, and the photo's colours evened out over some 50 m, the same on both sides of a tile's edge.
+import type { TileKey } from './simCore.ts';
+import { TILE } from './tiles.ts';
+import { fillWater } from './waterTiles.ts';
+
+/** Colours are kept for squares of this many pixels of the z14 photo (some 55 m), so many a side of its tile. */
+export const SQUARE = 8, SIDE = TILE / SQUARE;
+/** The colours beside a tile that go with it, in squares. */
+const EDGE = 2;
+
+export type Ring = readonly (readonly [number, number])[];
+/** Part of the z14 tile as n x n cells: from (x, y) on it (0..1, y from the north), so many cells a tile. */
+export interface Window { n: number; x: number; y: number; cells: number }
+
+export const smooth = (from: number, to: number, v: number) => { const t = Math.min(1, Math.max(0, (v - from) / (to - from))); return t * t * (3 - 2 * t); };
+
+/** 0..1, the same each time for a pixel of the world. */
+export const noise = (x: number, y: number) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32; };
+
+/** Marks a window's cells whose middle is in the shape (holes too). */
+export function fill(mask: Uint8Array, w: Window, rings: readonly Ring[]) {
+  const at = rings.map((r) => r.map(([x, y]) => [(x - w.x) * w.cells, (y - w.y) * w.cells] as const));
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const r of at) for (const [x, y] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  if (x1 > 0 && y1 > 0 && x0 < w.n && y0 < w.n) fillWater(mask, w.n, at, w.n);
+}
+/** Marks those within half of a line; mask rows from the south, as fill's. */
+export function stroke(mask: Uint8Array, { n, x, y, cells }: Window, points: Ring, half: number) {
+  const r = Math.max(half * cells, 0.7), at = points.map(([a, b]) => [(a - x) * cells, (b - y) * cells] as const);
+  for (let i = 0; i + 1 < at.length; i++) {
+    const [ax, ay] = at[i], [bx, by] = at[i + 1], dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1;
+    const i0 = Math.max(0, Math.floor(Math.min(ax, bx) - r)), i1 = Math.min(n - 1, Math.ceil(Math.max(ax, bx) + r));
+    const j0 = Math.max(0, Math.floor(Math.min(ay, by) - r)), j1 = Math.min(n - 1, Math.ceil(Math.max(ay, by) + r));
+    for (let j = j0; j <= j1; j++) for (let k = i0; k <= i1; k++) {
+      const px = k + 0.5 - ax, py = j + 0.5 - ay, t = Math.min(1, Math.max(0, (px * dx + py * dy) / l));
+      if (Math.hypot(px - t * dx, py - t * dy) <= r) mask[(n - 1 - j) * n + k] = 1;
+    }
+  }
+}
+/** How far each cell is from the nearest marked one, in cells; far: from the nearest that is not. */
+export function distance(mask: Uint8Array, n: number, not = false): Float32Array {
+  const d = new Float32Array(n * n), DIAGONAL = Math.SQRT2;
+  for (let i = 0; i < d.length; i++) d[i] = (mask[i] !== 0) !== not ? 0 : 1e6;
+  const near = (i: number, j: number, step: number) => { if (d[j] + step < d[i]) d[i] = d[j] + step; };
+  for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < n; x++, i++) {
+    if (x) near(i, i - 1, 1);
+    if (y) { near(i, i - n, 1); if (x) near(i, i - n - 1, DIAGONAL); if (x < n - 1) near(i, i - n + 1, DIAGONAL); }
+  }
+  for (let y = n - 1, i = n * n - 1; y >= 0; y--) for (let x = n - 1; x >= 0; x--, i--) {
+    if (x < n - 1) near(i, i + 1, 1);
+    if (y < n - 1) { near(i, i + n, 1); if (x < n - 1) near(i, i + n + 1, DIAGONAL); if (x) near(i, i + n - 1, DIAGONAL); }
+  }
+  return d;
+}
+
+/** The colours of side x side squares: each its own as far as it has any, the rest from ever larger ones round it. */
+export function spread(sum: Float32Array, side: number): Float32Array {
+  const out = new Float32Array(side * side * 3), half = side >> 1;
+  let wider: Float32Array | undefined;
+  if (side % 2 === 0) {
+    const four = new Float32Array(half * half * 4);
+    for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) for (let k = 0; k < 4; k++) four[((y >> 1) * half + (x >> 1)) * 4 + k] += sum[(y * side + x) * 4 + k] / 4;
+    wider = spread(four, half);
+  }
+  const mean = [0, 0, 0, 0];
+  if (!wider) for (let i = 0; i < sum.length; i++) mean[i % 4] += sum[i];
+  for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
+    const at = (y * side + x) * 4, all = sum[at + 3], own = Math.min(1, all / (SQUARE * SQUARE) * 4);
+    for (let k = 0; k < 3; k++) {
+      const rest = own === 1 ? 0 : wider ? between(wider, half, (x + 0.5) / 2, (y + 0.5) / 2, k) : mean[3] ? mean[k] / mean[3] : 0;
+      out[(y * side + x) * 3 + k] = (all ? own * sum[at + k] / all : 0) + (1 - (all ? own : 0)) * rest;
+    }
+  }
+  return out;
+}
+/** The colour at (x, y) in squares, between the middles of the four round it. */
+function between(c: Float32Array, side: number, x: number, y: number, k: number) {
+  const u = Math.min(side - 1, Math.max(0, x - 0.5)), v = Math.min(side - 1, Math.max(0, y - 0.5)), i = Math.min(side - 2, Math.floor(u)), j = Math.min(side - 2, Math.floor(v));
+  if (side < 2) return c[k];
+  const a = u - i, b = v - j, at = (j * side + i) * 3 + k;
+  return (c[at] * (1 - a) + c[at + 3] * a) * (1 - b) + (c[at + side * 3] * (1 - a) + c[at + side * 3 + 3] * a) * b;
+}
+
+/** The colour at a place on a tile (0..1, y from the north), one of red, green and blue. */
+export type ColourAt = (x: number, y: number, k: number) => number;
+/**
+ * A z14 tile's colours, from what of gives for it and the eight round it: red, green, blue and how much there is of
+ * them for each square, rows from the north. Each square is evened out with its neighbours, so none
+ * shows; not so with even = false, which keeps what is one square wide.
+ */
+export async function coloursRound(tile: TileKey, of: (tile: TileKey) => Promise<Float32Array>, even = true): Promise<ColourAt> {
+  const all = SIDE * 3, sum = new Float32Array(all * all * 4);
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
+    const part = await of({ z: tile.z, x: tile.x + i - 1, y: tile.y + j - 1 });
+    for (let y = 0; y < SIDE; y++) sum.set(part.subarray(y * SIDE * 4, (y + 1) * SIDE * 4), ((j * SIDE + y) * all + i * SIDE) * 4);
+  }
+  const c = spread(sum, all), side = SIDE + 2 * EDGE, from = SIDE - EDGE, out = new Float32Array(side * side * 3);
+  for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) for (let k = 0; k < 3; k++) {
+    let v = even ? 0 : c[((from + y) * all + from + x) * 3 + k];
+    if (even) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) v += c[((from + y + b) * all + from + x + a) * 3 + k] * (2 - Math.abs(a)) * (2 - Math.abs(b)) / 16;
+    out[(y * side + x) * 3 + k] = v;
+  }
+  return (x, y, k) => between(out, side, x * SIDE + EDGE, y * SIDE + EDGE, k);
+}

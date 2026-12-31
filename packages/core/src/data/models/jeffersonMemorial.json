@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "id": "jeffersonMemorial",
+  "category": "buildings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "marble": { "colour": "#faf8f2", "rough": 0.9 },
+    "shadedMarble": { "colour": "#cec8bc", "rough": 0.9 },
+    "bronze": { "colour": "#423c34", "rough": 0.5, "metal": 0.4 },
+    "granite": { "colour": "#e8e4da", "rough": 0.9 }
+  },
+  "parts": [
+    { "id": "blocks", "shape": "group", "detail": "high", "parts": [
+      { "id": "block1", "shape": "box", "at": [-29.4, -1.45, 50], "size": [2.4, 5.5, 4.8], "material": "granite", "mirror": "x", "solid": true },
+      { "id": "block2", "shape": "box", "at": [0, -0.52, 35.15], "size": [62, 7.36, 14.3], "material": "granite", "solid": true },
+      { "id": "block3", "shape": "box", "at": [-29.8, -0.325, 45.2], "size": [3.2, 7.75, 4.8], "material": "granite", "mirror": "x", "solid": true },
+      { "id": "block4", "shape": "box", "at": [0, 3.25, 25.6], "size": [39.8, 1.3, 23.2], "material": "marble", "solid": true },
+      { "id": "block5", "shape": "box", "at": [0, 3.45, 23.8], "size": [36.4, 1.7, 19.6], "material": "marble", "solid": true },
+      { "id": "block6", "shape": "box", "at": [0, 3.725, 23.2], "size": [34, 2.25, 18.4], "material": "marble", "solid": true },
+      { "id": "block7", "shape": "box", "at": [0, 3.975, 22.7], "size": [31.6, 2.75, 17.4], "material": "marble", "solid": true },
+      { "id": "block8", "shape": "box", "at": [0, 4.2, 22.25], "size": [29.6, 3.2, 16.5], "material": "marble", "solid": true },
+      { "id": "block9", "shape": "box", "at": [0, 6.75, 0], "size": [2.6, 1.9, 2.6], "material": "bronze", "solid": true },
+      { "id": "block10", "shape": "box", "at": [0, 7.81, 0], "size": [1.6, 0.2, 1.9], "material": "bronze" },
+      { "id": "block11", "shape": "box", "at": [0, 8.02, 0], "size": [1.2, 0.2, 1.5], "material": "bronze" },
+      { "id": "block12", "shape": "box", "at": [-12.88, 17.84, 29.2], "size": [1.64, 0.9, 1.64], "material": "marble", "repeat": { "count": 8, "step": [3.68, 0, 0] }, "solid": true },
+      { "id": "block13", "shape": "box", "at": [15.2, 17.84, -4.35], "size": [1.64, 0.9, 1.64], "material": "marble", "repeat": { "count": 4, "step": [0, 0, 2.9] }, "mirror": "x", "solid": true },
+      { "id": "block14", "shape": "box", "at": [4.35, 17.84, 15.2], "size": [1.64, 0.9, 1.64], "material": "marble", "repeat": { "count": 4, "step": [-2.9, 0, 0] }, "mirror": "z", "solid": true },
+      { "id": "block15", "shape": "box", "at": [-15.106, 17.84, 14.588], "size": [1.64, 0.9, 1.64], "material": "marble", "mirror": "x", "solid": true },
+      { "id": "block16", "shape": "box", "at": [-17.556, 17.84, 11.523], "size": [1.64, 0.9, 1.64], "material": "marble", "mirror": "x", "solid": true },
+      { "id": "block17", "shape": "box", "at": [-19.393, 17.84, 8.057], "size": [1.64, 0.9, 1.64], "material": "marble", "mirror": "x", "solid": true },
+      { "id": "block18", "shape": "box", "at": [-20.553, 17.84, 4.309], "size": [1.64, 0.9, 1.64], "material": "marble", "mirror": "x", "solid": true },
+      { "id": "block19", "shape": "box", "at": [-20.996, 17.84, 0.41], "size": [1.64, 0.9, 1.64], "material": "marble", "mirror": "x", "solid": true },
+      { "id": "block20", "shape": "box", "at": [-20.706, 17.84, -3.502], "size": [1.64, 0.9, 1.64], "material": "marble", "mirror": "x", "solid": true },
+      { "id": "block21", "shape": "box", "at": [-19.693, 17.84, -7.293], "size": [1.64, 0.9, 1.64], "material": "marble", "mirror": "x", "solid": true },
+      { "id": "block22", "shape": "box", "at": [-17.993, 17.84, -10.828], "size": [1.64, 0.9, 1.64], "material": "marble", "mirror": "x", "solid": true },
+      { "id": "block23", "shape": "box", "at": [-15.665, 17.84, -13.986], "size": [1.64, 0.9, 1.64], "material": "marble", "mirror": "x", "solid": true },
+      { "id": "block24", "shape": "box", "at": [-12.79, 17.84, -16.656], "size": [1.64, 0.9, 1.64], "material": "marble", "mirror": "x", "solid": true },
+      { "id": "block25", "shape": "box", "at": [-9.468, 17.84, -18.744], "size": [1.64, 0.9, 1.64], "material": "marble", "mirror": "x", "solid": true },
+      { "id": "block26", "shape": "box", "at": [-5.817, 17.84, -20.178], "size": [1.64, 0.9, 1.64], "material": "marble", "mirror": "x", "solid": true },
+      { "id": "block27", "shape": "box", "at": [-1.962, 17.84, -20.908], "size": [1.64, 0.9, 1.64], "material": "marble", "mirror": "x", "solid": true },
+      { "id": "block28", "shape": "box", "at": [-12.88, 17.84, 25.4], "size": [1.64, 0.9, 1.64], "material": "marble", "mirror": "x", "solid": true },
+      { "id": "block29", "shape": "box", "at": [-9.2, 17.84, 25.4], "size": [1.64, 0.9, 1.64], "material": "marble", "mirror": "x", "solid": true }
+    ] },
+    { "id": "cornices", "shape": "group", "detail": "high", "parts": [
+      { "id": "ledge1", "shape": "plate", "at": [0, -0.45, -12.594], "pitch": 1.5708, "outline": [[-32.617, -42.423], [-36.809, -37.063], [-40.129, -31.123], [-42.497, -24.744], [-43.859, -18.077], [-44.18, -11.28], [-43.455, -4.514], [-41.7, 2.061], [-38.956, 8.288], [-35.289, 14.02], [-30.786, 19.121], [-25.553, 23.471], [-19.714, 26.966], [-13.408, 29.523], [-6.785, 31.082], [0, 31.606], [6.785, 31.082], [13.408, 29.523], [19.714, 26.966], [25.553, 23.471], [30.786, 19.121], [35.289, 14.02], [38.956, 8.288], [41.7, 2.061], [43.455, -4.514], [44.18, -11.28], [43.859, -18.077], [42.497, -24.744], [40.129, -31.123], [36.809, -37.063], [32.617, -42.423], [32.248, -42.086], [36.392, -36.787], [39.675, -30.914], [42.016, -24.607], [43.362, -18.015], [43.681, -11.295], [42.964, -4.605], [41.228, 1.895], [38.516, 8.052], [34.89, 13.719], [30.438, 18.763], [25.264, 23.063], [19.491, 26.518], [13.257, 29.047], [6.708, 30.588], [0, 31.106], [-6.708, 30.588], [-13.257, 29.047], [-19.491, 26.518], [-25.264, 23.063], [-30.438, 18.763], [-34.89, 13.719], [-38.516, 8.052], [-41.228, 1.895], [-42.964, -4.605], [-43.681, -11.295], [-43.362, -18.015], [-42.016, -24.607], [-39.675, -30.914], [-36.392, -36.787], [-32.248, -42.086]], "thickness": 7.5, "material": "granite", "solid": true },
+      { "id": "ledge2", "shape": "plate", "at": [10.083, 12.045, 10.083], "pitch": 1.5708, "outline": [[4.899, 3.412], [3.433, 0.794], [1.514, -1.514], [-0.794, -3.433], [-3.412, -4.899], [-4.755, -1.885], [-2.663, -0.713], [-0.82, 0.82], [0.713, 2.663], [1.885, 4.755]], "thickness": 12.49, "material": "shadedMarble", "mirror": "xz", "solid": true },
+      { "id": "tiers1", "shape": "loft", "at": [0, 18.3, 23.2], "pitch": 1.5708, "sections": [{ "z": 0, "width": 27.4, "height": 14.4, "round": 0 }, { "z": 1, "width": 27.4, "height": 14.4, "round": 0 }, { "z": 1.1, "width": 27.8, "height": 14.8, "round": 0 }, { "z": 1.35, "width": 27.8, "height": 14.8, "round": 0 }, { "z": 1.4, "width": 27.4, "height": 14.4, "round": 0 }, { "z": 2.4, "width": 27.4, "height": 14.4, "round": 0 }, { "z": 2.8, "width": 30, "height": 17, "round": 0 }, { "z": 3.2, "width": 30.8, "height": 17.8, "round": 0 }, { "z": 3.4, "width": 30.8, "height": 17.8, "round": 0 }, { "z": 6.4, "width": 0.04, "height": 17.8, "round": 0 }], "material": "marble", "solid": true }
+    ] },
+    { "id": "rounds", "shape": "group", "detail": "high", "parts": [
+      { "id": "disc1", "shape": "cylinder", "at": [0, -0.15, 0], "heading": 0, "radius": 28, "height": 8.1, "sides": 40, "material": "marble", "solid": true },
+      { "id": "disc2", "shape": "cylinder", "at": [0, 4.2, 0], "heading": 0, "radius": 26, "height": 0.8, "sides": 40, "material": "marble", "solid": true },
+      { "id": "disc3", "shape": "cylinder", "at": [0, 4.475, 0], "radius": 24.5, "height": 1.35, "sides": 40, "material": "marble", "solid": true },
+      { "id": "disc4", "shape": "cylinder", "at": [0, 4.8, 0], "radius": 22.8, "height": 2, "sides": 40, "material": "marble", "solid": true },
+      { "id": "round1", "shape": "lathe", "at": [0, 18.3, 0], "profile": [[0, 0], [21.9, 0], [21.9, 1], [22.1, 1.1], [22.1, 1.35], [21.9, 1.4], [21.9, 2.4], [23.3, 2.8], [23.7, 3.2], [22.4, 3.25], [22.4, 4.2], [21.7, 4.2], [21.7, 3.4], [17, 3.4], [17, 7.4], [16.1, 7.4], [16.1, 6.8], [15, 6.8], [15, 8.1], [14.4, 8.1], [14.4, 9.4], [13.5, 9.4], [12.3, 10.6], [10.4, 12.4], [8.3, 14.3], [6.2, 15.5], [4, 16.5], [0.8, 17.1], [0, 17.1]], "sides": 28, "material": "marble", "solid": true }
+    ] },
+    { "id": "stairs", "shape": "group", "detail": "high", "parts": [
+      { "id": "stairs1", "shape": "box", "at": [0, 1.106, 46.656], "size": [56.4, 0.287, 0.712], "material": "granite", "repeat": { "count": 8, "step": [0, -0.1437, 0.7125] }, "solid": true },
+      { "id": "stairs2", "shape": "box", "at": [0, 3.013, 42.454], "size": [56.4, 0.294, 0.308], "material": "granite", "repeat": { "count": 13, "step": [0, -0.1469, 0.3077] }, "solid": true }
+    ] },
+    { "id": "columns", "shape": "group", "detail": "high", "parts": [
+      { "id": "column1", "shape": "lathe", "at": [-12.88, 5.8, 29.2], "heading": 0, "profile": [[0, 0], [0.86, 0], [0.68, 0.35], [0.58, 11.58], [0, 11.58]], "sides": 10, "material": "marble", "repeat": { "count": 8, "step": [3.68, 0, 0] }, "solid": true },
+      { "id": "column2", "shape": "lathe", "at": [-15.2, 5.8, 4.35], "profile": [[0, 0], [0.86, 0], [0.68, 0.35], [0.58, 11.58], [0, 11.58]], "sides": 10, "material": "marble", "repeat": { "count": 4, "step": [0, 0, -2.9] }, "mirror": "x", "solid": true },
+      { "id": "column3", "shape": "lathe", "at": [4.35, 5.8, 15.2], "heading": 0, "profile": [[0, 0], [0.86, 0], [0.68, 0.35], [0.58, 11.58], [0, 11.58]], "sides": 10, "material": "marble", "repeat": { "count": 4, "step": [-2.9, 0, 0] }, "mirror": "z", "solid": true },
+      { "id": "column4", "shape": "lathe", "at": [-15.106, 5.8, 14.588], "profile": [[0, 0], [0.86, 0], [0.68, 0.35], [0.58, 11.58], [0, 11.58]], "sides": 10, "material": "marble", "mirror": "x", "solid": true },
+      { "id": "column5", "shape": "lathe", "at": [-17.556, 5.8, 11.523], "profile": [[0, 0], [0.86, 0], [0.68, 0.35], [0.58, 11.58], [0, 11.58]], "sides": 10, "material": "marble", "mirror": "x", "solid": true },
+      { "id": "column6", "shape": "lathe", "at": [-19.393, 5.8, 8.057], "profile": [[0, 0], [0.86, 0], [0.68, 0.35], [0.58, 11.58], [0, 11.58]], "sides": 10, "material": "marble", "mirror": "x", "solid": true },
+      { "id": "column7", "shape": "lathe", "at": [-20.553, 5.8, 4.309], "profile": [[0, 0], [0.86, 0], [0.68, 0.35], [0.58, 11.58], [0, 11.58]], "sides": 10, "material": "marble", "mirror": "x", "solid": true },
+      { "id": "column8", "shape": "lathe", "at": [-20.996, 5.8, 0.41], "heading": 0, "profile": [[0, 0], [0.86, 0], [0.68, 0.35], [0.58, 11.58], [0, 11.58]], "sides": 10, "material": "marble", "mirror": "x", "solid": true },
+      { "id": "column9", "shape": "lathe", "at": [-20.706, 5.8, -3.502], "profile": [[0, 0], [0.86, 0], [0.68, 0.35], [0.58, 11.58], [0, 11.58]], "sides": 10, "material": "marble", "mirror": "x", "solid": true },
+      { "id": "column10", "shape": "lathe", "at": [-19.693, 5.8, -7.293], "heading": 0, "profile": [[0, 0], [0.86, 0], [0.68, 0.35], [0.58, 11.58], [0, 11.58]], "sides": 10, "material": "marble", "mirror": "x", "solid": true },
+      { "id": "column11", "shape": "lathe", "at": [-17.993, 5.8, -10.828], "heading": 0, "profile": [[0, 0], [0.86, 0], [0.68, 0.35], [0.58, 11.58], [0, 11.58]], "sides": 10, "material": "marble", "mirror": "x", "solid": true },
+      { "id": "column12", "shape": "lathe", "at": [-15.665, 5.8, -13.986], "heading": 0, "profile": [[0, 0], [0.86, 0], [0.68, 0.35], [0.58, 11.58], [0, 11.58]], "sides": 10, "material": "marble", "mirror": "x", "solid": true },
+      { "id": "column13", "shape": "lathe", "at": [-12.79, 5.8, -16.656], "profile": [[0, 0], [0.86, 0], [0.68, 0.35], [0.58, 11.58], [0, 11.58]], "sides": 10, "material": "marble", "mirror": "x", "solid": true },
+      { "id": "column14", "shape": "lathe", "at": [-9.468, 5.8, -18.744], "profile": [[0, 0], [0.86, 0], [0.68, 0.35], [0.58, 11.58], [0, 11.58]], "sides": 10, "material": "marble", "mirror": "x", "solid": true },
+      { "id": "column15", "shape": "lathe", "at": [-5.817, 5.8, -20.178], "heading": 0, "profile": [[0, 0], [0.86, 0], [0.68, 0.35], [0.58, 11.58], [0, 11.58]], "sides": 10, "material": "marble", "mirror": "x", "solid": true },
+      { "id": "column16", "shape": "lathe", "at": [-1.962, 5.8, -20.908], "profile": [[0, 0], [0.86, 0], [0.68, 0.35], [0.58, 11.58], [0, 11.58]], "sides": 10, "material": "marble", "mirror": "x", "solid": true },
+      { "id": "column17", "shape": "lathe", "at": [-12.88, 5.8, 25.4], "profile": [[0, 0], [0.86, 0], [0.68, 0.35], [0.58, 11.58], [0, 11.58]], "sides": 10, "material": "marble", "mirror": "x", "solid": true },
+      { "id": "column18", "shape": "lathe", "at": [-9.2, 5.8, 25.4], "profile": [[0, 0], [0.86, 0], [0.68, 0.35], [0.58, 11.58], [0, 11.58]], "sides": 10, "material": "marble", "mirror": "x", "solid": true }
+    ] },
+    { "id": "ornaments", "shape": "group", "detail": "high", "parts": [
+      { "id": "body1", "shape": "loft", "at": [0, 8, 0], "pitch": 1.5708, "sections": [{ "z": 0, "width": 1.32, "height": 1.24, "round": 1 }, { "z": 2.2, "width": 1.44, "height": 1.2, "round": 1 }, { "z": 3.4, "width": 1.7, "height": 1.1, "round": 1 }, { "z": 4.45, "width": 1.64, "height": 0.84, "round": 1 }, { "z": 4.65, "width": 0.48, "height": 0.4, "round": 1 }, { "z": 4.85, "width": 0.48, "height": 0.56, "round": 1 }, { "z": 5.3, "width": 0.54, "height": 0.64, "round": 1 }, { "z": 5.55, "width": 0.2, "height": 0.24, "round": 1 }], "material": "bronze", "solid": true }
+    ] },
+    { "id": "fromFar", "shape": "group", "detail": "low", "parts": [
+      { "id": "block1", "shape": "box", "at": [0, -0.55, 36], "size": [62, 7.3, 16], "material": "granite" },
+      { "id": "block2", "shape": "box", "at": [0, 6.3, 0], "size": [2, 1, 2], "material": "shadedMarble" },
+      { "id": "block3", "shape": "box", "at": [0, 9.3, 0], "size": [1.2, 7, 1.2], "material": "bronze" },
+      { "id": "disc1", "shape": "cylinder", "at": [0, 4.3, 0], "heading": 0, "radius": 27, "topRadius": 23, "height": 3, "sides": 16, "material": "marble" },
+      { "id": "round1", "shape": "lathe", "at": [0, 5.8, 0], "heading": 0, "profile": [[0, 0], [21, 0], [22.5, 15.9], [17, 15.9], [16.5, 20], [9, 26], [1, 29.6], [0, 29.6]], "sides": 16, "material": "marble" },
+      { "id": "tiers1", "shape": "loft", "at": [0, 5.8, 23.2], "pitch": 1.5708, "sections": [{ "z": 0, "width": 27.4, "height": 14.4, "round": 0 }, { "z": 15.9, "width": 29, "height": 16, "round": 0 }, { "z": 18.9, "width": 0.04, "height": 16, "round": 0 }], "material": "marble" }
+    ] }
+  ]
+}

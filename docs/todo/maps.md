@@ -42,6 +42,11 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] The paths.
       - [ ] A sharper photo at the Lincoln Memorial, the Jefferson Memorial and west of the Capitol. Estimated from tile counts, not built: 0.12 m a pixel is about 2.5, 1.6-2.2
             and 1.4 MB, together 16.5 MB with the rest, over the 15; Lincoln at 0.12 and the other two at 0.23 about 14.3.
+      - [ ] Let geodata take a library model for a building (place, heading, ground, the lots it replaces, what it clears), so landmarks are made and
+            changed in the model editor. The six of the Mall are in the library already (docs/MODELS.md, "Turning a building made in code into our own shapes").
+            Drop hidden faces when a tile is made: no more triangles than the code's. Keep a solid whole: a top and its underside in different parts
+            make the air under a porch solid. `pnpm bench --preset high --map national-mall` before and after; Frank looks before tiles are made anew.
+            Remove each landmark's code in the same change. The first new one: Hoover Dam.
       - [ ] The Castle and the museums look like offices: shapes of their own, and walls that differ (big buildings with no record of their colour all get
             nearly the same pale grey, `cityWalls.ts`). The most work of these.
       - [ ] Hide the drawn streets where the photo is sharp: they lie over it as patches, their dashes beside the photo's. Where the photo is poor it would be a blur.
@@ -118,6 +123,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Streets have no surface (OpenStreetMap's `surface`): dirt roads, such as Monument Valley's drive, are drawn as asphalt on Medium and up.
 - [ ] Steep walls, what is left: the photo's black shadow on the slope at a wall's foot stays (West Mitten), as the tiles' builder paints steep ground only (geodata `photoWalls.ts`); and rock has no layers or cracks of its own.
 - [ ] Distant mountains seen from close by, far from the field, hang in the air with a sharp end: Lake Tahoe, 31 km north of ktvl's runway, looking north-east (`render/farMountains.ts`: a sector's edge, and its foot faded).
+- [ ] Free the photo tiles' textures once the windows round the camera are painted (`letGo` in `render/worldTerrain.ts` keeps those): some 40 MB (29 tiles of 1.4 MB, computed, not measured). Painting a window again then decodes its tiles again.
 
 ## Ground close up
 
@@ -125,7 +131,14 @@ Grass, dirt and paving show close up (`render/groundDetail.ts`: one picture, a p
 channel, over the ground's colour). Cost by device: PERFORMANCE.md, "Ground detail". Next, in order:
 - [ ] Paint surfaces in the track builder (dirt, gravel, worn grass, mud) as polygons saved with the map,
       and let the wheels feel them: the ground is one kind of surface everywhere but on structures.
-- [ ] Real places: choose the pattern by the land cover geodata has, not by the photo's colour. The streamed
-      world tiles (`worldTerrain.ts`) and the painted runways (`runwayOverlay.ts`) have no detail yet.
+- [ ] The streamed world tiles (`worldTerrain.ts`) and the painted runways (`runwayOverlay.ts`) have no detail yet.
+      (Lawns get the grass pattern by the map: their photo is made green, `photoLawns.ts`.)
+- [ ] Ponds that are drained in winter (Boston's Public Garden) are dry ground: the map calls them `intermittent`,
+      which `isWater` (geodata `treeClearings.ts`) leaves out for deserts' sake. In a park they should have water.
 - [ ] High and Ultra: relief that catches the sun (a normal map).
-- [ ] Ultra: a ring of real grass blades round the RC pilot (TREES.md). Last: it costs most for what it shows.
+- [ ] An airfield's grass is as pale as its winter photo, with trees in leaf round it (Marshfield): lawns leave airfields out
+      (`photoLawns.ts`). Ask Frank whether it turns green too, more softly than a park's: it is rough grass, and it is what an RC pilot stands on.
+- [ ] Grass past 10 m from an RC pilot's eye (nearer, the blades of `groundDetail.ts` show; from 2 m up they blur away there, and its 13 m
+      pattern at about 25 m). If its hues are not enough: a third read of the same picture, some 45 m wide, for clumps and mowing from 20 to 60 m,
+      High and Ultra only: no memory, an estimated 0.3-1.5 ms on the S21 Ultra and kPad (two reads: 0.6-3). Not a grass picture in colour: 1.4 MB and a read
+      more, for blades that cannot show past 10 m. Not real blades round the pilot (TREES.md): what is drawn over one another costs most; not measured.

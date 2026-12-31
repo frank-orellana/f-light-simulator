@@ -38,6 +38,7 @@ usage data** in Settings turns them off. They tell us:
 - which aircraft, lessons and races are flown, and how they end;
 - how smoothly the game runs, with your graphics chip, processor cores, memory and the size of the
   picture drawn, and in the Android app how warm the device gets;
+- how much the game downloads and how long that takes, by kind of file (such as aircraft or trees) and by map;
 - which controllers are connected, how they are set up, **and the names you give them**. Do not put your own name there;
 - the game's language, the kind of browser and system (such as "Firefox 146 Android"), and errors.
 

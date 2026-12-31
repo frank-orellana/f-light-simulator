@@ -4,6 +4,7 @@
 import { shallowRef } from 'vue';
 import { PLACE_CACHE_BUDGET_BYTES, selectCacheEvictions, type PlaceManifest } from '@f-light/core/place';
 import type { ResolvedPlaceEntry } from './places';
+import { countKept, fetching } from './downloads.ts';
 import { fetchAnswer } from './fetchAnswer.ts';
 import { cacheKey, resolveUrlPath } from './urlPath.ts';
 
@@ -59,13 +60,20 @@ const served = new Map<string, string>();
 /** Files of places being fetched for a flight. */
 let onTheWay = 0;
 
-/** A place's file: from its cache, else fetched and kept there. Other files, such as the game's own, are only fetched. */
-export async function placeFetch(url: string): Promise<Response> {
+/**
+ * A place's file: from its cache, else fetched and kept there. Other files, such as the game's own, are only fetched.
+ * forLater: not for the flight, but to have the place whole (telemetry).
+ */
+export async function placeFetch(url: string, forLater = false): Promise<Response> {
   const base = [...served.keys()].find((b) => url.startsWith(b));
   if (!base) return fetchAnswer(url);
   const cache = await caches.open(served.get(base)!).catch(() => undefined);
   const hit = await cache?.match(cacheKey(url)).catch(() => undefined);
-  if (hit) return hit;
+  if (hit) {
+    if (!forLater) countKept(url, hit);
+    return hit;
+  }
+  fetching(url, forLater);
   onTheWay++;
   try {
     const response = await fetchAnswer(url);
@@ -124,7 +132,7 @@ async function fetchWhole(entry: ResolvedPlaceEntry, { progress, turn }: { progr
   if (!canStore()) throw new Error('no cache');
   served.set(entry.basePath + '/', cacheOf(entry));
   await turn?.();
-  const manifest = await (await placeFetch(entry.manifestUrl)).json() as PlaceManifest;
+  const manifest = await (await placeFetch(entry.manifestUrl, true)).json() as PlaceManifest;
   if (manifest.version !== entry.version) {
     await (await caches.open(cacheOf(entry))).delete(cacheKey(entry.manifestUrl));
     throw new Error(`${entry.slug}: version ${manifest.version}, expected ${entry.version}`);
@@ -137,7 +145,7 @@ async function fetchWhole(entry: ResolvedPlaceEntry, { progress, turn }: { progr
     for (let file = queue.shift(); file; file = queue.shift()) {
       const url = resolveUrlPath(entry.basePath, file.path);
       await turn?.();
-      const response = await placeFetch(url);
+      const response = await placeFetch(url, true);
       if (!response.ok || !await matches(await response.arrayBuffer(), file.sha256)) {
         await cache.delete(cacheKey(url));
         queue.length = 0; // the others stop too
@@ -156,7 +164,11 @@ export async function fetchWith(entry: ResolvedPlaceEntry, url: string): Promise
   const here = canStore() && storedPlaces.value.some((p) => keyOf(p.entry) === keyOf(entry));
   const cache = here ? await caches.open(cacheOf(entry)).catch(() => undefined) : undefined;
   const hit = await cache?.match(cacheKey(url)).catch(() => undefined);
-  if (hit) return hit;
+  if (hit) {
+    countKept(url, hit);
+    return hit;
+  }
+  if (cache) fetching(url);
   const response = await fetchAnswer(url);
   if (response.ok && !response.headers.get('content-type')?.includes('text/html')) await cache?.put(cacheKey(url), response.clone()).catch(() => undefined);
   return response;
