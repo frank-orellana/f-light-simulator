@@ -25,7 +25,7 @@ export const LANDMARKS: Partial<Record<CityId, readonly OutsideLandmark[]>> = {
     { id: 'washington-dc/natural-history', sea: 5.2 }, // its dome is 15 m too far north and too wide
     { id: 'washington-dc/smithsonian-castle', sea: 9.5 }, // its towers differ, its highest is 4 m too low
     { id: 'washington-dc/national-gallery-west', sea: 3.6 },
-    { id: 'washington-dc/african-american-history', sea: 4, level: true }, // 28,000 triangles, but newer than the city's model, which has nothing there
+    { id: 'washington-dc/african-american-history', sea: 4, level: true }, // 28,800 triangles, but newer than the city's model, which has nothing there
     { id: 'washington-dc/air-and-space', sea: 6.8 },
     { id: 'washington-dc/american-history', sea: 9.8 },
     { id: 'washington-dc/american-indian', sea: 3.2 },
@@ -43,7 +43,7 @@ export const LANDMARKS: Partial<Record<CityId, readonly OutsideLandmark[]>> = {
   boston: [
     { id: 'boston/custom-house', sea: 2.8 },
     { id: 'boston/state-house', sea: 27.2 },
-    { id: 'boston/fenway-park', sea: 1.6, shift: [0, -2] }, // 46,000 triangles and roofs 4 m off, but the city's is a block with windows
+    { id: 'boston/fenway-park', sea: 1.6, shift: [0, -2] }, // 40,000 triangles and roofs 4 m off, but the city's is a block with windows
     { id: 'boston/boston-city-hall', sea: 5 },
     { id: 'boston/bunker-hill', sea: 25, shift: [-1, -1] },
     { id: 'boston/faneuil-hall', sea: 2.9 },
