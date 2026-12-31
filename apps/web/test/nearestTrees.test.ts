@@ -75,6 +75,18 @@ test('the hand-over lies between two trees, past the first that are always model
   assert.ok(far.filter((d) => d <= search.start + 1e-4).length >= 8);
 });
 
+test('the last two are left out of the hand-over, so one that joins pushes out none that shows', () => {
+  const places = wood(4000, 600), search = new NearestPlaces(places, 12);
+  for (let x = -200; x < 200; x += 10) {
+    const n = search.search(x, 3, 0, 12, 80), next = search.found[10];
+    search.gap(n, 8);
+    assert.ok(search.end <= Math.hypot(places[3 * next] - x, places[3 * next + 1] - 3, places[3 * next + 2]) + 1e-4);
+  }
+  const few = search.search(0, 3, 0, 12, 12);
+  search.gap(few, 0);
+  assert.ok(few < 10 && search.end === 12, 'with room for more, all of them are models');
+});
+
 test('the farthest model moves no faster than the camera, so no tree pops', () => {
   const search = new NearestPlaces(wood(4000, 600), 12), step = 0.25;
   let before: number | undefined;

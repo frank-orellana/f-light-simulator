@@ -197,7 +197,7 @@ camera. In every view those in the picture come first: a tree
 outside it counts as 6 m farther for each metre it is out (`Sight`: the screen's own shape, 10° wider on each side), in
 the search and in the shader alike, so a tree gives way as gradually when the camera turns as when it moves. Up to a quarter are the nearest to the aircraft instead, the more the farther it
 is from the camera (all of the quarter from 80 m). The hand-over is a
-dither of 4 m at most, in the widest gap between the distances of two trees among the last 15 % of them, so between 85 %
+dither of 4 m at most, in the widest gap between the distances of two trees among the last 15 % of them (but for the last two, so that one that joins pushes out none that shows), so between 85 %
 and all of the count are models. It moves to another gap in a moment (0.25 s), and with the camera still no tree is
 half and half: from the air, where all are about as far, that looked grainy. Of a map's trees only where each stands is
 kept for this (6 MB for 195,000); the rest is worked out as one comes near. Copies are sent to the graphics card only when

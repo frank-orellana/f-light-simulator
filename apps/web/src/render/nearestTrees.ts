@@ -56,6 +56,8 @@ const STAY = 0.03;
 const CELL = 16;
 /** With a shape, the models give way to their pictures over the last of their reach, m: there the shape does not end by itself. */
 const EDGE = 20;
+/** Of the models there may be, so many are left out of the hand-over: a tree that joins from anywhere pushes out none that shows. */
+const LEFT_OVER = 2;
 
 /** What a camera sees: which way is ahead of it and up (3 numbers each, length 1), then the cosine and sine of the angle from its middle to its sides, and to its top and bottom. */
 export type Sight = Float32Array;
@@ -146,6 +148,7 @@ export class NearestPlaces {
   /** Where the last gap() starts and ends, m. */
   start = 0;
   end = 0;
+  private most = 0;
   private readonly places: Float32Array;
   private readonly far: Float64Array;
   private readonly starts: Int32Array;
@@ -184,6 +187,7 @@ export class NearestPlaces {
       found[end] = found[0];
       this.sink(d, id, end);
     }
+    this.most = most;
     this.radius = count > most ? Math.sqrt(this.far[most]) : !curve ? reach : count ? Math.sqrt(this.far[count - 1]) + BAND : 0;
     return Math.min(count, most);
   }
@@ -259,10 +263,11 @@ export class NearestPlaces {
     found[k] = id;
   }
 
-  /** Of the last search's n places: the widest gap from one's distance to the next one's, past the first `sure` of them. */
+  /** Of the last search's n places: the widest gap from one's distance to the next one's, past the first `sure` of them; past all, with room for more. */
   gap(n: number, sure: number) {
+    const most = this.most - LEFT_OVER, last = n <= most ? n : Math.max(sure, most);
     this.start = this.end = 0;
-    for (let i = Math.max(sure, 1) - 1; i < n; i++) {
+    for (let i = Math.max(n <= most ? n : sure, 1) - 1; i < last; i++) {
       const a = Math.sqrt(this.far[i]), b = i + 1 < n ? Math.sqrt(this.far[i + 1]) : this.radius;
       if (b - a >= this.end - this.start) { this.start = a; this.end = b; }
     }
