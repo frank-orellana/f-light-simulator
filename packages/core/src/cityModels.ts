@@ -36,9 +36,8 @@ export const CITIES: readonly {
   { id: 'zurich', south: 47.33, north: 47.5, west: 8.45, east: 8.62, centre: { lat: 47.373, lon: 8.542, radius: 2500 } },
   // Its airport too, what lies between, and the Bay Bridge to Oakland's shore.
   { id: 'sanfrancisco', south: 37.596, north: 37.834, west: -122.516, east: -122.327, centre: { lat: 37.791, lon: -122.406, radius: 2500 }, spots: [
-    { lat: 37.8195, lon: -122.4783, radius: 2500, zoom: 15 }, // the Golden Gate and both its shores
+    { lat: 37.8076, lon: -122.4757, radius: 900, zoom: 15 }, // the Golden Gate's south end
     { lat: 37.8076, lon: -122.4757, radius: 350, zoom: 17 }, // its toll plaza
-    { lat: 37.8325, lon: -122.4803, radius: 500, zoom: 16 }, // its north end
     { lat: 37.8267, lon: -122.423, radius: 350, zoom: 17 }, // Alcatraz
   ] },
   // No city: the dam, made by hand, in one tile.

@@ -766,7 +766,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
         let photos = photosOf.get(tile);
         if (!photos) photosOf.set(tile, photos = photoChain(chain, map.bundledTiles));
         for (const t of photos) {
-          // The water covers a tile that is all sea: a coarser photo will do there. A fine one waits until that is known.
+          // Under the sea's water a coarser photo will do: a tile that is all sea asks for no fine one, and none is asked for before that is known.
           if (!coarser && t.z > WORLD_TILES.maxZoom && !loaded.get(t.name)?.land) break;
           const img = imagery.get(t.name);
           if (img) img.used = clock;
