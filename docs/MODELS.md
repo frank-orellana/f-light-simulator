@@ -349,6 +349,10 @@ data ("Every aircraft has a model file", below).
   when the game or the .glb is built, else the two flicker from afar. Lay parts on one another as you like. The editor does
   it once your edits pause. It leaves what is under glass, turns, or only some views show: keep those apart. A test finds what flickers
   (`flickers`). Cameras help too: a near plane as far out as the view allows (`cameras.ts`).
+- **What is inside a solid part is not drawn on a map** (`buried.ts`): a triangle goes when all of it is in one closed,
+  convex, opaque part that moves and is seen with it, or against that from outside. So let posts and beams into each other
+  freely; a hollow or L-shaped part hides nothing. Corners in one place with one normal are kept once. The picture stays the
+  same: over the whole library 10 % fewer triangles and 17 % fewer corners. Not for aircraft: their pilot looks from inside.
 - **`mass`** on a part, kg for all its copies. Put what is inside (battery, radio) in as parts too:
   they set the balance. Each is taken as solid and the same all through.
 - **`controls`** on a wing: `aileron`, `flap`, `elevator`, `rudder`, from and to along the span, the
