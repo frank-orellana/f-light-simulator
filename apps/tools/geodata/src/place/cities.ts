@@ -1,6 +1,7 @@
 // What each city of core cityModels.ts is made from.
 import { bostonBridges, bostonParts } from './bostonModels.ts';
 import type { CityReader } from './cityTiles.ts';
+import { hooverDam } from './hooverDam.ts';
 import type { CityId } from './simCore.ts';
 import { sanFrancisco } from './scanCities.ts';
 import { swissParts } from './swissModels.ts';
@@ -18,4 +19,5 @@ export const CITY_SOURCES: Readonly<Record<CityId, {
   washington: { read: washingtonParts, source: 'us-dc-3d-models-2013', photos: ['us-dc-ortho-2025', 'us-naip'] },
   zurich: { read: swissParts, source: 'ch-swissbuildings3d', photos: ['ch-swissimage'] },
   sanfrancisco: { read: sanFrancisco, source: 'us-3dep-lidar-ept', photos: ['us-naip'] },
+  hooverdam: { read: hooverDam, source: 'us-3dep-dem-1m', photos: ['us-naip'] },
 };

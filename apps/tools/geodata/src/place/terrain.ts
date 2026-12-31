@@ -134,7 +134,8 @@ export interface Levelled { lat: number; lon: number; height: number; radius: nu
 export async function buildTerrain(
   origin: GeoPoint, pois: readonly Poi[], runways: readonly RunwayAxes[], water: WaterGrid | undefined, outDir: string, file: string, level: readonly Levelled[] = [],
 ) {
-  const flat = level.map(({ lat, lon, height, radius, blend }): Poi => { const [x, z] = geoToLocal(origin, lat, lon); return { name: '', x, z, radius, flatten: height - origin.elevation, blend }; });
+  const flat = level.map(({ lat, lon, height, radius, blend }): Poi => { const [x, z] = geoToLocal(origin, lat, lon); return { name: '', x, z, radius, flatten: height - origin.elevation, blend }; })
+    .filter(({ x, z }) => Math.max(Math.abs(x), Math.abs(z)) < TERRAIN_HALF + CHUNK);
   const known = water ?? { cell: 1, reach: 0, rows: [] };
   const reach = TERRAIN_HALF;
   const chunks: TerrainChunk[] = [];
