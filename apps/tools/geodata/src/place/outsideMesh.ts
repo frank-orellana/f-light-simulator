@@ -2,6 +2,7 @@
 // came: turned to our axes, its colours toned to our light, the faces that nobody sees left out, and cut into what the
 // game's format takes: parts of one colour of wall and one of roof, each solid by itself. What works for every model is
 // here and nothing for one: a model that needs more is made in the model editor instead.
+import { MeshoptSimplifier } from 'meshoptimizer';
 import type { CityPart } from './cityTiles.ts';
 import { Sight } from './sight.ts';
 import type { GeoPoint } from './simCore.ts';
@@ -15,16 +16,24 @@ export interface OutsideFace { p: [Point, Point, Point]; colour: Colour }
 export interface Placing {
   /** Where the model's own middle is. */
   at: GeoPoint;
-  /** The spot that its heights are counted from, m east and north of there, and how far that lies under the model's own ground, m: the lowest ground there is to it, as the game takes only what is lower for foundation. */
-  foot?: readonly [east: number, north: number, down: number];
+  /** How high the model's own ground, its y 0, is over the sea, m. */
+  sea: number;
+  /** Our ground over the sea, m, so far east and north of there. */
+  ground: (east: number, north: number) => number;
   /** Radians clockwise from the way it came. */
   turn?: number;
   /** The same each time: the first of its parts' numbers. */
   lot: number;
-  /** Its colours' light, 1: as they came. */
-  light?: number;
 }
 
+/** What of a model is ground, which our photo shows better: level, all together this large, m², and in the middle no higher than this over ours, m. */
+const GROUND = { level: 0.9, area: 40, high: 2 };
+/** No more triangles than this for far away, as a city's own large buildings have. */
+const FAR = 400;
+/** Tops are looked under in pieces no longer than this, m. */
+const PIECE = 8;
+/** The library's colours are stronger and darker than our light and photos show them: so much of their colour stays, and they are lightened by this power. */
+const TONE = { colour: 0.65, light: 0.85 };
 /** What starts no higher than this over its own ground stands on it, m. */
 const STANDS = 0.1;
 /** Corners this near are one, m. */
@@ -75,27 +84,120 @@ export function readOutside(glb: Uint8Array): { faces: OutsideFace[]; location?:
 /** A linear colour as screens and our tiles have it, 0..255. */
 const shown = (v: number) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
 
-/** The model as parts of a city. far: its simpler file, for far away. */
-export function outsideParts(near: readonly OutsideFace[], far: readonly OutsideFace[], { at, foot: [east, north, down] = [0, 0, 0], turn = 0, lot, light = 1 }: Placing): CityPart[] {
-  const sin = Math.sin(turn), cos = Math.cos(turn), paint = palette([...near, ...far], light);
-  const placed = ({ points, triangles }: Solid): Solid => ({ points: points.map(([x, y, z]) => [x * cos + z * sin - east, y + down, z * cos - x * sin - north]), triangles });
-  const centre = { ...at, lat: at.lat + north / 110990, lon: at.lon + east / (111320 * Math.cos(at.lat * Math.PI / 180)) };
+/** The model as parts of a city, and how high over their foot its own ground is, m. far: its simpler file, for far away. MeshoptSimplifier has to be ready. */
+export function outsideParts(near: readonly OutsideFace[], far: readonly OutsideFace[], { at, sea, ground, turn = 0, lot }: Placing): { parts: CityPart[]; down: number } {
+  const sin = Math.sin(turn), cos = Math.cos(turn);
+  const turned = (faces: readonly OutsideFace[]) => faces.map((f): OutsideFace => ({ ...f, p: f.p.map(([x, y, z]) => [x * cos + z * sin, y, z * cos - x * sin]) as unknown as OutsideFace['p'] }));
+  const over = (p: Point) => p[1] + sea - ground(p[0], p[2]);
+  const own = withoutGround(turned(near), over), sight = new Sight(own.map((f) => f.p)), shown = seen(own, sight);
+  // The game counts heights from its ground at one spot, and takes what is under that for foundation: the lowest there is.
+  let foot: Point = [0, Infinity, 0];
+  for (const { p } of shown) for (const [x, , z] of p) { const y = ground(x, z); if (y < foot[1]) foot = [x, y, z]; }
+  const down = sea - foot[1], placed = ({ points, triangles }: Solid): Solid => ({ points: points.map(([x, y, z]) => [x - foot[0], y + down, z - foot[2]]), triangles });
+  const centre = { ...at, lat: at.lat + foot[2] / 110990, lon: at.lon + foot[0] / (111320 * Math.cos(at.lat * Math.PI / 180)) };
+  const few = rooted(withoutGround(turned(far), over), down), paint = palette([...shown, ...few]);
+
   const parts = new Map<string, { look: Look; blocks: Block[]; far: OutsideFace[] }>();
   const part = (look: Look) => {
     const key = `${look.wall.join()};${look.roof.join()}`;
-    let own = parts.get(key);
-    if (!own) parts.set(key, own = { look, blocks: [], far: [] });
-    return own;
+    let one = parts.get(key);
+    if (!one) parts.set(key, one = { look, blocks: [], far: [] });
+    return one;
   };
-  for (const { look, faces } of blocksOf(rooted(seen(near), down), paint)) part(look).blocks.push(blockOf(faces));
-  for (const { look, faces } of blocksOf(rooted(far, down), paint)) part(look).far.push(...faces);
+  for (const { look, faces } of blocksOf(rooted(shown, down), paint)) part(look).blocks.push(blockOf(lidded(faces, sight)));
+  for (const { look, faces } of farBlocks(few, paint)) part(look).far.push(...faces);
   let n = 0;
-  return [...parts.values()].flatMap(({ look: { wall, roof }, blocks, far }) => {
-    const solids = blocks.length ? layered(blocks).map(solidOf) : [NONE];
+  return { down, parts: [...parts.values()].flatMap(({ look: { wall, roof }, blocks, far }) => {
+    const solids = blocks.length ? layered(blocks).map((faces) => solidOf([...faces, ...ceilings(faces, sight)])) : [NONE];
     return solids.map((solid, i): CityPart => ({
       solid: placed(solid), far: i ? NONE : placed(solidOf(far)), centre, lot: lot + n++, whole: true, foot: FOOT, look: () => ({ facade: 'plain', wall, roof }),
     }));
-  });
+  }) };
+}
+
+/** Leaves out its own ground, a lawn or a paved court: what lies level beside each other in one colour. Stairs, walls and what stands on it stay. */
+function withoutGround(faces: readonly OutsideFace[], over: (p: Point) => number): OutsideFace[] {
+  const flat = faces.filter((f) => way(f.p)[1] > GROUND.level), patches = groups(flat, joined(flat, (f) => f.colour.join())), whole = joined(faces);
+  const tops = new Map<number, number>(), out = new Set<OutsideFace>(), sunk = new Map<number, number>(), of = new Map(faces.map((f, i) => [f, whole[i]]));
+  faces.forEach(({ p }, i) => tops.set(whole[i], Math.max(tops.get(whole[i]) ?? -Infinity, p[0][1], p[1][1], p[2][1])));
+  for (const patch of patches.values()) {
+    if (patch.reduce((sum, f) => sum + areaOf(f.p), 0) < GROUND.area) continue;
+    const by = patch.map((f) => ({ h: (over(f.p[0]) + over(f.p[1]) + over(f.p[2])) / 3, area: areaOf(f.p) })).sort((a, b) => a.h - b.h), all = by.reduce((sum, b) => sum + b.area, 0);
+    let sum = 0;
+    if (by.find((b) => (sum += b.area) >= all / 2)!.h > GROUND.high) continue;
+    for (const f of patch) out.add(f);
+    // A slab goes with its sides.
+    const id = of.get(patch[0])!, top = patch.reduce((m, f) => Math.max(m, f.p[0][1], f.p[1][1], f.p[2][1]), -Infinity);
+    if (tops.get(id)! < top + STANDS) sunk.set(id, top);
+  }
+  return faces.filter((f, i) => !out.has(f) && !sunk.has(whole[i]));
+}
+
+/** What a model's colours by themselves are for far away: only what is large, with fewer corners the more there is of it. */
+function farBlocks(faces: readonly OutsideFace[], paint: (c: Colour) => Colour): { look: Look; faces: OutsideFace[] }[] {
+  const looks = new Map<string, { look: Look; faces: OutsideFace[] }>();
+  for (const { look, faces: some } of blocksOf(faces, paint)) {
+    const key = `${look.wall.join()};${look.roof.join()}`, one = looks.get(key);
+    if (one) one.faces.push(...some); else looks.set(key, { look, faces: [...some] });
+  }
+  let out = [...looks.values()];
+  for (let off = 0.5; off < 9; off *= 1.5) {
+    out = [...looks.values()].map(({ look, faces }) => {
+      const { points, triangles } = solidOf(faces), [few] = MeshoptSimplifier.simplify(new Uint32Array(triangles.flat()), new Float32Array(points.flat()), 3, 0, off, ['ErrorAbsolute', 'Prune']);
+      return { look, faces: Array.from({ length: few.length / 3 }, (_, t): OutsideFace => ({ colour: look.wall, p: [points[few[3 * t]], points[few[3 * t + 1]], points[few[3 * t + 2]]] })) };
+    }).filter((b) => b.faces.length);
+    if (out.reduce((n, b) => n + b.faces.length, 0) <= FAR) break;
+  }
+  return out;
+}
+
+/** The undersides that a part lacks: the game takes all that is under a top for solid, down to the next underside of the same part, so where air lies there the top gets one above that air. */
+function ceilings(faces: readonly OutsideFace[], sight: Sight): OutsideFace[] {
+  const levels = faces.filter((f) => Math.abs(way(f.p)[1]) > LEVEL), out: OutsideFace[] = [];
+  const cells = new Map<string, OutsideFace[]>(), cell = (x: number, z: number) => `${Math.floor(x / 4)},${Math.floor(z / 4)}`;
+  for (const f of levels) {
+    const [xs, zs] = [0, 2].map((k) => f.p.map((q) => Math.floor(q[k] / 4)));
+    for (let x = Math.min(...xs); x <= Math.max(...xs); x++) for (let z = Math.min(...zs); z <= Math.max(...zs); z++) { const key = `${x},${z}`, c = cells.get(key); if (c) c.push(f); else cells.set(key, [f]); }
+  }
+  // Asked piece by piece, as a roof's edge over a wall is not to hollow the house. How far under the top the air starts, 0: nowhere, NaN: not the same all over, and done.
+  const add = (p: OutsideFace['p'], f: OutsideFace, from: number) => { if (from > 0) out.push({ ...f, p: [p[0], p[2], p[1]].map((q) => [q[0], q[1] - from, q[2]]) as unknown as OutsideFace['p'] }); };
+  const under = (p: OutsideFace['p'], f: OutsideFace): number => {
+    const [a, b, c] = p, mids = [[a, b], [b, c], [c, a]].map(([q, r]): Point => [(q[0] + r[0]) / 2, (q[1] + r[1]) / 2, (q[2] + r[2]) / 2]);
+    if (Math.max(...[[a, b], [b, c], [c, a]].map(([q, r]) => Math.hypot(q[0] - r[0], q[2] - r[2]))) > PIECE) {
+      const four = [[a, mids[0], mids[2]], [mids[0], b, mids[1]], [mids[2], mids[1], c], mids] as unknown as OutsideFace['p'][], from = four.map((t) => under(t, f)), least = Math.min(...from);
+      if (Math.max(...from) - least < 1 && (least > 0 || Math.max(...from) === 0)) return least;
+      four.forEach((t, i) => add(t, f, from[i]));
+      return NaN;
+    }
+    const [x, y, z] = [0, 1, 2].map((k) => (a[k] + b[k] + c[k]) / 3);
+    let next = 0;
+    for (const o of cells.get(cell(x, z)) ?? []) { const h = o === f ? undefined : heightOn(o.p, x, z); if (h !== undefined && h < y - 0.02 && h > next) next = h; }
+    const airy = (d: number) => sight.airy([x + 1e-3, y - d, z + 1e-3]);
+    let above = 0, d = 0.3;
+    while (y - d > next + 0.2 && !airy(d)) { above = d; d *= 2; }
+    if (y - d <= next + 0.2) return 0;
+    for (let i = 0; i < 3; i++) { const half = (above + d) / 2; if (airy(half)) d = half; else above = half; }
+    return Math.max(THICK, above);
+  };
+  for (const f of levels) if (way(f.p)[1] > 0) add(f.p, f, under(f.p, f));
+  return out;
+}
+/** A tower's shaft that ends open under what stands on it gets a top there, which nobody sees, to be solid: only one without a yard, whose walls are all on its outline. */
+function lidded(faces: OutsideFace[], sight: Sight): OutsideFace[] {
+  const { low, high } = blockOf(faces);
+  if (high[1] - low[1] < 2) return faces;
+  const spots = [...new Map(faces.flatMap((f) => f.p).map((q) => [`${q[0].toFixed(2)},${q[2].toFixed(2)}`, q])).values()].sort((a, b) => a[0] - b[0] || a[2] - b[2]);
+  const turn = (a: Point, b: Point, c: Point) => (b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0]);
+  const half = (from: Point[]) => { const out: Point[] = []; for (const q of from) { while (out.length > 1 && turn(out[out.length - 2], out[out.length - 1], q) <= 0) out.pop(); out.push(q); } return out.slice(0, -1); };
+  const hull = [...half(spots), ...half([...spots].reverse())];
+  if (hull.length < 3 || spots.some((q) => hull.every((a, i) => { const b = hull[(i + 1) % hull.length]; return turn(a, b, q) / Math.hypot(b[0] - a[0], b[2] - a[2]) > 0.5; }))) return faces;
+  const top = hull.map(([x, , z]): Point => [x, high[1], z]), mid = [0, 1, 2].map((k) => top.reduce((sum, q) => sum + q[k], 0) / top.length);
+  if (faces.some((f) => way(f.p)[1] > LEVEL && heightOn(f.p, mid[0], mid[2])! > high[1] - 1) || sight.airy([mid[0], mid[1] + 0.1, mid[2]])) return faces;
+  return [...faces, ...top.slice(2).map((q, i): OutsideFace => { const p: OutsideFace['p'] = [top[0], top[i + 1], q]; return { ...faces[0], p: way(p)[1] > 0 ? p : [p[0], p[2], p[1]] }; })];
+}
+function heightOn([a, b, c]: readonly Point[], x: number, z: number): number | undefined {
+  const det = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]), u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / det, v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / det;
+  return u >= 0 && v >= 0 && u + v <= 1 ? u * a[1] + v * b[1] + (1 - u - v) * c[1] : undefined;
 }
 
 const NONE: Solid = { points: [], triangles: [] };
@@ -111,8 +213,8 @@ const areaOf = ([a, b, c]: readonly Point[]) => Math.hypot((b[1] - a[1]) * (c[2]
  * sheet that shows from both, as a flag, gets its other side; what shows from neither is left out, but level faces
  * of what else shows, by which the game tells what is solid.
  */
-function seen(faces: readonly OutsideFace[]): OutsideFace[] {
-  const sight = new Sight(faces.map((f) => f.p)), out: OutsideFace[] = [], shows = faces.map((f) => sight.sides(f.p, way(f.p)));
+function seen(faces: readonly OutsideFace[], sight: Sight): OutsideFace[] {
+  const out: OutsideFace[] = [], shows = faces.map((f) => sight.sides(f.p, way(f.p)));
   const whole = joined(faces), some = new Set(whole.filter((_, i) => shows[i].front || shows[i].back));
   faces.forEach((f, i) => {
     const { front, back } = shows[i], n = way(f.p), turned: OutsideFace = { ...f, p: [f.p[0], f.p[2], f.p[1]] };
@@ -133,13 +235,13 @@ function rooted(faces: readonly OutsideFace[], down: number): OutsideFace[] {
   });
 }
 
-/** For each face, a number that those joined to it by their corners have too. */
-function joined(faces: readonly OutsideFace[]): number[] {
+/** For each face, a number that those joined to it by their corners have too, if they are alike. */
+function joined(faces: readonly OutsideFace[], alike: (f: OutsideFace) => string = () => ''): number[] {
   const ids = new Map<string, number>(), up: number[] = [];
   const root = (i: number) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
-  const own = faces.map(({ p }) => {
-    const [a, b, c] = p.map((q) => {
-      const key = q.map((v) => Math.round(v / WELD)).join();
+  const own = faces.map((f) => {
+    const [a, b, c] = f.p.map((q) => {
+      const key = `${q.map((v) => Math.round(v / WELD)).join()};${alike(f)}`;
       let id = ids.get(key);
       if (id === undefined) { ids.set(key, id = up.length); up.push(id); }
       return root(id);
@@ -151,11 +253,16 @@ function joined(faces: readonly OutsideFace[]): number[] {
   return own.map(root);
 }
 
+function groups(faces: readonly OutsideFace[], ids: readonly number[]): Map<number, OutsideFace[]> {
+  const out = new Map<number, OutsideFace[]>();
+  faces.forEach((f, i) => { const g = out.get(ids[i]); if (g) g.push(f); else out.set(ids[i], [f]); });
+  return out;
+}
+
 interface Look { wall: Colour; roof: Colour }
 /** Its blocks, the faces that hold together, each with the colours that most of its walls and roofs have. Its other walls are blocks of their own. */
 function blocksOf(faces: readonly OutsideFace[], paint: (c: Colour) => Colour): { look: Look; faces: OutsideFace[] }[] {
-  const whole = joined(faces), blocks = new Map<number, OutsideFace[]>(), out: { look: Look; faces: OutsideFace[] }[] = [];
-  faces.forEach((f, i) => { const b = blocks.get(whole[i]); if (b) b.push(f); else blocks.set(whole[i], [f]); });
+  const blocks = groups(faces, joined(faces)), out: { look: Look; faces: OutsideFace[] }[] = [];
   for (const all of blocks.values()) {
     const most = (some: readonly OutsideFace[]) => {
       const sums = new Map<string, { c: Colour; area: number }>();
@@ -177,16 +284,21 @@ function blocksOf(faces: readonly OutsideFace[], paint: (c: Colour) => Colour): 
 }
 
 /** Its colours toned, those that hardly differ as one, the most used first. */
-function palette(faces: readonly OutsideFace[], light: number): (c: Colour) => Colour {
+function palette(faces: readonly OutsideFace[]): (c: Colour) => Colour {
   const areas = new Map<string, { c: Colour; area: number }>();
   for (const f of faces) { const key = f.colour.join(), a = areas.get(key); if (a) a.area += areaOf(f.p); else areas.set(key, { c: f.colour, area: areaOf(f.p) }); }
   const kept: Colour[] = [], as = new Map<string, Colour>();
   for (const [key, { c }] of [...areas].sort(([, a], [, b]) => b.area - a.area)) {
     let own = kept.find((k) => Math.hypot(k[0] - c[0], k[1] - c[1], k[2] - c[2]) < SAME);
     if (!own) kept.push(own = c);
-    as.set(key, own.map((v) => Math.round(Math.min(255, v * light))) as unknown as Colour);
+    as.set(key, toned(own));
   }
   return (c) => as.get(c.join())!;
+}
+
+function toned([r, g, b]: Colour): Colour {
+  const grey = 0.3 * r + 0.59 * g + 0.11 * b;
+  return [r, g, b].map((v) => Math.round(255 * ((grey + TONE.colour * (v - grey)) / 255) ** TONE.light)) as unknown as Colour;
 }
 
 interface Block { faces: OutsideFace[]; level: boolean; low: Point; high: Point }
