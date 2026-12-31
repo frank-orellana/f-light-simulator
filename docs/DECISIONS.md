@@ -70,6 +70,8 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **No accounts in test builds for now** (Frank, 2026-12-31): the hosted test site and the Android and Windows test apps have no Account
   settings and ask the server nothing about accounts (`TEST_ACCOUNTS` in `apps/web/testServers.ts`); he enables them later. The dev
   server, previews and players' builds are as before.
+- **Accounts open only once Frank's LLC exists** (Frank, 2026-12-31). Until then the public test is for guests only: `TEST_ACCOUNTS`
+  stays false, and the test server gets no sign-in keys (`AUTH_SECRET`, `AUTH_BASE_URL`, mail, Google, Steam).
 - **Usage reports stay anonymous** (Frank, 2026-12-28): nothing links an install id to an account, signed in or not. The one
   exception is a bug report on which the player ticked "Contact me": it keeps both, and the box says so. Unticked, nothing
   of the account is saved with it.
@@ -85,7 +87,7 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **Google and Steam in the installed apps: the system's browser, and a plugin of our own** (2026-12-28). The browser only proves
   who somebody is; the app swaps a one-use code for the session. Not `@better-auth/electron`: it keeps the code unhashed, leaves
   the browser signed in, and has no Steam or linking. How it works: ACCOUNTS.md, Through the system's browser.
-- **Beta: optional sign-in** (2026-12-18): the closed beta offers sign-in (email code and Google)
+- **Beta: optional sign-in** (2026-12-18), once the LLC exists (above): the closed beta offers sign-in (email code and Google)
   as an option; guests fly without it. So the staging setup (todo/accounts.md, P5 setup for
   Frank: Cloudflare, mail, Google) and the privacy and terms pages come before the beta.
 

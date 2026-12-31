@@ -7,6 +7,8 @@ shared devices, P3 moderation, P4 lifecycle and privacy, P5 external integration
 
 ## Account owner and LLC
 
+Accounts open only once Frank's LLC exists (DECISIONS.md, Accounts). Until then the public test is for guests only.
+
 - [ ] Frank, now:
       - [ ] Check brand and domain availability.
       - [ ] Choose the sender domain.
@@ -18,8 +20,7 @@ shared devices, P3 moderation, P4 lifecycle and privacy, P5 external integration
       - [ ] Approve the privacy notice and terms.
 - [ ] Frank, before public beta, contracts or sales:
       - [ ] Review liability, state costs and taxes with local advisers.
-      - [ ] Decide whether and when to form an LLC.
-- [ ] If forming an LLC:
+- [ ] Frank, before accounts open: the LLC.
       - [ ] Register it.
       - [ ] Arrange tax IDs as applicable.
       - [ ] Open business banking.
@@ -74,7 +75,7 @@ email-only staging test, start with Cloudflare and **one** mail provider. Google
 `https://f-light-test.frank-orellana.com`: a landing page, and the web game at `/play/` with the test server's API. Online since 2026-12-30, without accounts for now (DECISIONS.md, Accounts).
 The steps, who does each and how to check: [The test site](../../apps/server/README.md#the-test-site).
 
-- [ ] When Frank wants accounts in the test builds: `TEST_ACCOUNTS` to true (`apps/web/testServers.ts`), the landing page's list of what is not sent
+- [ ] Once the LLC exists and Frank wants accounts in the test builds: `TEST_ACCOUNTS` to true (`apps/web/testServers.ts`), the landing page's list of what is not sent
       names the account again, his sign-in settings on the test server (step 3), and a deploy. To look at then: the session cookie over https, and
       Google, Steam and email with real accounts.
 - [ ] Backups by themselves (a timer) and a copy off that machine and this computer, once the data there matters: `pnpm test-site backup` is by hand.
@@ -149,7 +150,7 @@ never store IP addresses. The game stays playable without an account.
       - [ ] Frank: in Google Cloud, Credentials, the web client: add a second authorized redirect address for each server,
         beside the website's: `<API>/v1/auth/app/callback/google`. Dev: `http://localhost:5173/v1/auth/app/callback/google`;
         test server: `https://api-test.frank-orellana.com/v1/auth/app/callback/google`. Steam needs nothing.
-      - [ ] Frank: switch on the test server's sign-in: [The test site](../../apps/server/README.md#the-test-site), step 3.
+      - [ ] Frank, once the LLC exists: switch on the test server's sign-in: [The test site](../../apps/server/README.md#the-test-site), step 3.
       - [ ] Deploy each server before new desktop builds go out: they call from `flight://game`, which an older server's
         `APP_ORIGINS` refuses.
       - [ ] Try both with real accounts: the installed and the portable Windows app, and the Android app on a phone (also with

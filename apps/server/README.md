@@ -130,7 +130,7 @@ In this order. (Another name must be on the API's domain, or browsers hold the s
    A login for `pnpm db:pull` or the production Worker needs more (`d1:write`) and replaces this one.
 2. **API first (agent).** `pnpm test-site backup`, then `pnpm test-site deploy-api`: the new site needs the new API, never the other way round. It applies the migrations the
    server lacks. Check: `curl -si -H "Origin: https://f-light-test.frank-orellana.com" https://api-test.frank-orellana.com/v1/health` has `access-control-allow-origin` with that name.
-3. **Sign-in (Frank).** Skipped for now: the test builds have no accounts (`TEST_ACCOUNTS` in `apps/web/testServers.ts`). Not before step 2: only from migration 0014 on are Google's tokens not stored. On the server:
+3. **Sign-in (Frank).** Not before his LLC exists (docs/DECISIONS.md, Accounts): the test builds have no accounts (`TEST_ACCOUNTS` in `apps/web/testServers.ts`). Not before step 2: only from migration 0014 on are Google's tokens not stored. On the server:
 
    ```sh
    echo "AUTH_SECRET=$(openssl rand -base64 48)" | sudo tee -a /etc/f-light-api.env >/dev/null   # once: a new one signs everybody out
