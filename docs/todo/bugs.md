@@ -43,6 +43,9 @@ Known issues, to deal with later:
         heat. The trees drawn near to far? Try without `setRenderingOrder` (`scene.ts`).
       - [ ] Texture memory: 150 MB on Low, 280 on High. A map's own photos are packed as they load
         (PERFORMANCE.md, Ground photos). Left: the world's windows and base picture, painted as one flies, and the trees' pictures.
+      - [ ] Does memory grow with each map loaded in one tab? On the kPad (4 GB, Chrome, 2026-12-31) a tab that had loaded map after map for some 50 minutes
+        loaded slower and slower (frames of 1.5 to 2.3 s), then Android killed its page, at 1.3 GB; a fresh tab has 750 to 1,100 MB. Load the same few maps
+        in turns, 10 times in one tab, and note after each the page's memory (`adb shell ps -A -o NAME,RSS`), the heap and the scene's meshes, textures and buffers.
       - [ ] Garbage on High, `pnpm prof --capture` on the PC, 2026-12-29: 53 KB a frame standing still (`ground`), about 71 in
         flight. Every collection is a stutter in VR. Left in flight: new mesh copies for the trees that come near (`make` and
         `copyOf` in `tiles.ts`, 15), Babylon's own drawing, the frame in App.vue (10, with the flight step's 3.5), `worldTerrain.ts` (3).
