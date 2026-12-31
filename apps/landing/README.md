@@ -36,6 +36,7 @@ Change the page with these:
 | The page says | Decided in |
 |---|---|
 | what the reports hold; the IP address isn't stored | `docs/legal/PRIVACY.md`, `packages/core/src/telemetry.ts`, `apps/web/src/platform/telemetry.ts` |
+| where the game asks before it sends reports | `packages/core/src/usageConsent.ts` |
 | deleted after 180 days | `apps/server/src/cleanUp.ts` (the Worker by its cron, the Node server once a day). Backups are not cleaned, so it says so |
 | Chrome and Edge's own crash report, of this page too | `Reporting-Endpoints` in `apps/web/securityHeaders.ts` |
 | "Privacy and contact": guests only, no trackers, who sees the IP address, what is kept | `docs/legal/PRIVACY.md`, of which it says only what the test does today |

@@ -20,7 +20,7 @@ export const es: Texts = {
 
   noticeTitle: 'Esta es una versión de prueba',
   noticeBreaks: '<strong>Hay cosas que fallan,</strong> y tu progreso guardado puede borrarse en cualquier momento.',
-  noticeSends: 'Nos envía información de uso y rendimiento, salvo que lo desactives.',
+  noticeSends: 'Nos envía información de uso y rendimiento, salvo que lo desactives. En la UE y el Reino Unido, te pregunta antes.',
 
   playTitle: 'Juega en la web',
   play: 'Jugar',
@@ -99,7 +99,7 @@ export const es: Texts = {
   sentNotTitle: 'Lo que no llevan',
   sentNotName: 'Tu nombre ni tu correo',
   sentNotIp: 'Tu dirección de internet (IP): no se guarda',
-  sentOff: '<strong>Están activados desde el principio.</strong> Para desactivarlos: en el juego, abre Ajustes, General, Privacidad, y desactiva «Compartir datos de uso anónimos».',
+  sentOff: '<strong>En la UE, Islandia, Liechtenstein, Noruega y el Reino Unido, el juego te pregunta antes.</strong> En los demás países están activados desde el principio. Para cambiarlo: en el juego, abre Ajustes, General, Privacidad, y usa el interruptor «Compartir datos de uso anónimos».',
   sentKept: 'Los informes se borran a los 180 días; una copia de seguridad puede conservarlos más tiempo. Si una página de este sitio se cierra por un fallo, Chrome y Edge pueden enviar por su cuenta un breve informe, sin el número; ese ajuste no lo impide.',
 
   bugsTitle: '¿Encontraste un fallo?',
@@ -108,7 +108,7 @@ export const es: Texts = {
 
   privacyTitle: 'Privacidad y contacto',
   privacyGuest: 'Juegas como invitado: esta prueba no tiene cuentas, ni anuncios, ni rastreadores de otras empresas. Tus ajustes y tu progreso se quedan en tu dispositivo. Para quitarlos, borra los datos de este sitio en tu navegador.',
-  privacyReports: 'El juego nos envía informes de uso, sin tu nombre ni tu correo. Puedes desactivarlos. Qué llevan:',
+  privacyReports: 'El juego nos envía informes de uso, sin tu nombre ni tu correo. En la UE, Islandia, Liechtenstein, Noruega y el Reino Unido, te pregunta antes. Para saberlo, nuestro servidor mira tu país y no lo guarda. Puedes desactivar los informes cuando quieras. Qué llevan:',
   privacyBugs: 'Un aviso de fallo solo sale cuando pulsas Enviar.',
   privacyAddress: 'Cloudflare entrega este sitio y pasa a nuestro servidor lo que envía el juego. Para eso, los dos ven tu dirección de internet (IP). Nuestro servidor no la guarda.',
   privacyKept: 'Borramos los informes de uso y los avisos de fallos a los 180 días. Las copias de seguridad de nuestra base de datos pueden conservarlos más tiempo.',
