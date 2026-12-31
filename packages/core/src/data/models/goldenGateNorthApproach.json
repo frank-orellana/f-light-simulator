@@ -720,112 +720,112 @@
       { "id": "lamp0", "shape": "group", "at": [-13.5, 66.68, 1015.4], "heading": 0, "parts": [
         { "id": "pole", "shape": "cylinder", "at": [0, 4.25, 0], "radius": 0.13, "topRadius": 0.08, "height": 8.5, "sides": 5, "material": "orange" },
         { "id": "arm", "shape": "tube", "radius": 0.06, "path": [[0, 8.4, 0], [0.7, 9.05, 0], [2, 9.1, 0]], "sides": 4, "material": "orange" },
-        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange", "faces": { "bottom": "white" } }
+        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange" }
       ] },
       { "id": "lamp1", "shape": "group", "at": [13.5, 66.68, 1015.4], "heading": 3.1416, "parts": [
         { "id": "pole", "shape": "cylinder", "at": [0, 4.25, 0], "radius": 0.13, "topRadius": 0.08, "height": 8.5, "sides": 5, "material": "orange" },
         { "id": "arm", "shape": "tube", "radius": 0.06, "path": [[0, 8.4, 0], [0.7, 9.05, 0], [2, 9.1, 0]], "sides": 4, "material": "orange" },
-        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange", "faces": { "bottom": "white" } }
+        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange" }
       ] },
       { "id": "lamp2", "shape": "group", "at": [-13.5, 67.09, 1060.4], "heading": 0, "parts": [
         { "id": "pole", "shape": "cylinder", "at": [0, 4.25, 0], "radius": 0.13, "topRadius": 0.08, "height": 8.5, "sides": 5, "material": "orange" },
         { "id": "arm", "shape": "tube", "radius": 0.06, "path": [[0, 8.4, 0], [0.7, 9.05, 0], [2, 9.1, 0]], "sides": 4, "material": "orange" },
-        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange", "faces": { "bottom": "white" } }
+        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange" }
       ] },
       { "id": "lamp3", "shape": "group", "at": [13.5, 67.09, 1060.4], "heading": 3.1416, "parts": [
         { "id": "pole", "shape": "cylinder", "at": [0, 4.25, 0], "radius": 0.13, "topRadius": 0.08, "height": 8.5, "sides": 5, "material": "orange" },
         { "id": "arm", "shape": "tube", "radius": 0.06, "path": [[0, 8.4, 0], [0.7, 9.05, 0], [2, 9.1, 0]], "sides": 4, "material": "orange" },
-        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange", "faces": { "bottom": "white" } }
+        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange" }
       ] },
       { "id": "lamp4", "shape": "group", "at": [-13.47, 67.95, 1105.41], "heading": 0.0011, "parts": [
         { "id": "pole", "shape": "cylinder", "at": [0, 4.25, 0], "radius": 0.13, "topRadius": 0.08, "height": 8.5, "sides": 5, "material": "orange" },
         { "id": "arm", "shape": "tube", "radius": 0.06, "path": [[0, 8.4, 0], [0.7, 9.05, 0], [2, 9.1, 0]], "sides": 4, "material": "orange" },
-        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange", "faces": { "bottom": "white" } }
+        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange" }
       ] },
       { "id": "lamp5", "shape": "group", "at": [13.53, 67.95, 1105.38], "heading": 3.1427, "parts": [
         { "id": "pole", "shape": "cylinder", "at": [0, 4.25, 0], "radius": 0.13, "topRadius": 0.08, "height": 8.5, "sides": 5, "material": "orange" },
         { "id": "arm", "shape": "tube", "radius": 0.06, "path": [[0, 8.4, 0], [0.7, 9.05, 0], [2, 9.1, 0]], "sides": 4, "material": "orange" },
-        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange", "faces": { "bottom": "white" } }
+        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange" }
       ] },
       { "id": "lamp6", "shape": "group", "at": [-13.79, 68.9, 1150.24], "heading": -0.0117, "parts": [
         { "id": "pole", "shape": "cylinder", "at": [0, 4.25, 0], "radius": 0.13, "topRadius": 0.08, "height": 8.5, "sides": 5, "material": "orange" },
         { "id": "arm", "shape": "tube", "radius": 0.06, "path": [[0, 8.4, 0], [0.7, 9.05, 0], [2, 9.1, 0]], "sides": 4, "material": "orange" },
-        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange", "faces": { "bottom": "white" } }
+        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange" }
       ] },
       { "id": "lamp7", "shape": "group", "at": [13.21, 68.9, 1150.56], "heading": 3.1299, "parts": [
         { "id": "pole", "shape": "cylinder", "at": [0, 4.25, 0], "radius": 0.13, "topRadius": 0.08, "height": 8.5, "sides": 5, "material": "orange" },
         { "id": "arm", "shape": "tube", "radius": 0.06, "path": [[0, 8.4, 0], [0.7, 9.05, 0], [2, 9.1, 0]], "sides": 4, "material": "orange" },
-        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange", "faces": { "bottom": "white" } }
+        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange" }
       ] },
       { "id": "lamp8", "shape": "group", "at": [-14.3, 69.81, 1195.1], "heading": -0.0217, "parts": [
         { "id": "pole", "shape": "cylinder", "at": [0, 4.25, 0], "radius": 0.13, "topRadius": 0.08, "height": 8.5, "sides": 5, "material": "orange" },
         { "id": "arm", "shape": "tube", "radius": 0.06, "path": [[0, 8.4, 0], [0.7, 9.05, 0], [2, 9.1, 0]], "sides": 4, "material": "orange" },
-        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange", "faces": { "bottom": "white" } }
+        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange" }
       ] },
       { "id": "lamp9", "shape": "group", "at": [12.7, 69.81, 1195.69], "heading": 3.1199, "parts": [
         { "id": "pole", "shape": "cylinder", "at": [0, 4.25, 0], "radius": 0.13, "topRadius": 0.08, "height": 8.5, "sides": 5, "material": "orange" },
         { "id": "arm", "shape": "tube", "radius": 0.06, "path": [[0, 8.4, 0], [0.7, 9.05, 0], [2, 9.1, 0]], "sides": 4, "material": "orange" },
-        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange", "faces": { "bottom": "white" } }
+        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange" }
       ] },
       { "id": "lamp10", "shape": "group", "at": [-16.46, 70.76, 1238.88], "heading": -0.1073, "parts": [
         { "id": "pole", "shape": "cylinder", "at": [0, 4.25, 0], "radius": 0.13, "topRadius": 0.08, "height": 8.5, "sides": 5, "material": "orange" },
         { "id": "arm", "shape": "tube", "radius": 0.06, "path": [[0, 8.4, 0], [0.7, 9.05, 0], [2, 9.1, 0]], "sides": 4, "material": "orange" },
-        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange", "faces": { "bottom": "white" } }
+        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange" }
       ] },
       { "id": "lamp11", "shape": "group", "at": [10.39, 70.76, 1241.78], "heading": 3.0343, "parts": [
         { "id": "pole", "shape": "cylinder", "at": [0, 4.25, 0], "radius": 0.13, "topRadius": 0.08, "height": 8.5, "sides": 5, "material": "orange" },
         { "id": "arm", "shape": "tube", "radius": 0.06, "path": [[0, 8.4, 0], [0.7, 9.05, 0], [2, 9.1, 0]], "sides": 4, "material": "orange" },
-        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange", "faces": { "bottom": "white" } }
+        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange" }
       ] },
       { "id": "lamp12", "shape": "group", "at": [-22.97, 71.76, 1281.66], "heading": -0.2328, "parts": [
         { "id": "pole", "shape": "cylinder", "at": [0, 4.25, 0], "radius": 0.13, "topRadius": 0.08, "height": 8.5, "sides": 5, "material": "orange" },
         { "id": "arm", "shape": "tube", "radius": 0.06, "path": [[0, 8.4, 0], [0.7, 9.05, 0], [2, 9.1, 0]], "sides": 4, "material": "orange" },
-        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange", "faces": { "bottom": "white" } }
+        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange" }
       ] },
       { "id": "lamp13", "shape": "group", "at": [3.3, 71.76, 1287.89], "heading": 2.9088, "parts": [
         { "id": "pole", "shape": "cylinder", "at": [0, 4.25, 0], "radius": 0.13, "topRadius": 0.08, "height": 8.5, "sides": 5, "material": "orange" },
         { "id": "arm", "shape": "tube", "radius": 0.06, "path": [[0, 8.4, 0], [0.7, 9.05, 0], [2, 9.1, 0]], "sides": 4, "material": "orange" },
-        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange", "faces": { "bottom": "white" } }
+        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange" }
       ] },
       { "id": "lamp14", "shape": "group", "at": [-35.74, 72.77, 1323.12], "heading": -0.3504, "parts": [
         { "id": "pole", "shape": "cylinder", "at": [0, 4.25, 0], "radius": 0.13, "topRadius": 0.08, "height": 8.5, "sides": 5, "material": "orange" },
         { "id": "arm", "shape": "tube", "radius": 0.06, "path": [[0, 8.4, 0], [0.7, 9.05, 0], [2, 9.1, 0]], "sides": 4, "material": "orange" },
-        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange", "faces": { "bottom": "white" } }
+        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange" }
       ] },
       { "id": "lamp15", "shape": "group", "at": [-10.38, 72.77, 1332.38], "heading": 2.7912, "parts": [
         { "id": "pole", "shape": "cylinder", "at": [0, 4.25, 0], "radius": 0.13, "topRadius": 0.08, "height": 8.5, "sides": 5, "material": "orange" },
         { "id": "arm", "shape": "tube", "radius": 0.06, "path": [[0, 8.4, 0], [0.7, 9.05, 0], [2, 9.1, 0]], "sides": 4, "material": "orange" },
-        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange", "faces": { "bottom": "white" } }
+        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange" }
       ] },
       { "id": "lamp16", "shape": "group", "at": [-53.34, 73.73, 1362.56], "heading": -0.4822, "parts": [
         { "id": "pole", "shape": "cylinder", "at": [0, 4.25, 0], "radius": 0.13, "topRadius": 0.08, "height": 8.5, "sides": 5, "material": "orange" },
         { "id": "arm", "shape": "tube", "radius": 0.06, "path": [[0, 8.4, 0], [0.7, 9.05, 0], [2, 9.1, 0]], "sides": 4, "material": "orange" },
-        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange", "faces": { "bottom": "white" } }
+        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange" }
       ] },
       { "id": "lamp17", "shape": "group", "at": [-29.42, 73.73, 1375.08], "heading": 2.6594, "parts": [
         { "id": "pole", "shape": "cylinder", "at": [0, 4.25, 0], "radius": 0.13, "topRadius": 0.08, "height": 8.5, "sides": 5, "material": "orange" },
         { "id": "arm", "shape": "tube", "radius": 0.06, "path": [[0, 8.4, 0], [0.7, 9.05, 0], [2, 9.1, 0]], "sides": 4, "material": "orange" },
-        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange", "faces": { "bottom": "white" } }
+        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange" }
       ] },
       { "id": "lamp18", "shape": "group", "at": [-75.27, 74.74, 1398.69], "heading": -0.6772, "parts": [
         { "id": "pole", "shape": "cylinder", "at": [0, 4.25, 0], "radius": 0.13, "topRadius": 0.08, "height": 8.5, "sides": 5, "material": "orange" },
         { "id": "arm", "shape": "tube", "radius": 0.06, "path": [[0, 8.4, 0], [0.7, 9.05, 0], [2, 9.1, 0]], "sides": 4, "material": "orange" },
-        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange", "faces": { "bottom": "white" } }
+        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange" }
       ] },
       { "id": "lamp19", "shape": "group", "at": [-54.23, 74.74, 1415.61], "heading": 2.4644, "parts": [
         { "id": "pole", "shape": "cylinder", "at": [0, 4.25, 0], "radius": 0.13, "topRadius": 0.08, "height": 8.5, "sides": 5, "material": "orange" },
         { "id": "arm", "shape": "tube", "radius": 0.06, "path": [[0, 8.4, 0], [0.7, 9.05, 0], [2, 9.1, 0]], "sides": 4, "material": "orange" },
-        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange", "faces": { "bottom": "white" } }
+        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange" }
       ] },
       { "id": "lamp20", "shape": "group", "at": [-105.4, 75.82, 1430.4], "heading": -0.7679, "parts": [
         { "id": "pole", "shape": "cylinder", "at": [0, 4.25, 0], "radius": 0.13, "topRadius": 0.08, "height": 8.5, "sides": 5, "material": "orange" },
         { "id": "arm", "shape": "tube", "radius": 0.06, "path": [[0, 8.4, 0], [0.7, 9.05, 0], [2, 9.1, 0]], "sides": 4, "material": "orange" },
-        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange", "faces": { "bottom": "white" } }
+        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange" }
       ] },
       { "id": "lamp21", "shape": "group", "at": [-85.97, 75.82, 1449.16], "heading": 2.3737, "parts": [
         { "id": "pole", "shape": "cylinder", "at": [0, 4.25, 0], "radius": 0.13, "topRadius": 0.08, "height": 8.5, "sides": 5, "material": "orange" },
         { "id": "arm", "shape": "tube", "radius": 0.06, "path": [[0, 8.4, 0], [0.7, 9.05, 0], [2, 9.1, 0]], "sides": 4, "material": "orange" },
-        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange", "faces": { "bottom": "white" } }
+        { "id": "head", "shape": "box", "at": [2.2, 9.02, 0], "size": [0.8, 0.16, 0.3], "material": "orange" }
       ] }
     ] }
   ]
