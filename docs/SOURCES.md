@@ -51,10 +51,12 @@ it has at most 400 triangles (Fenway Park 655). Over 25,000 near by are only the
 sees of it) and Fenway Park (40,200). Together no more than 100,000 near by in one tile (2 km): the city's own have 60,000 to 230,000
 there. The first 27 have 11,600 near by, 310 far away and 190 kB each on average; the fullest tile got 74,000 for its seven.
 
-What is done to every model, never to one: its own ground is left out (lawns, paths, paving: our photo shows them), as is what nobody sees, and lines on
-its faces narrower than 15 cm (a roof's seams, a window's bars), which flicker from afar; steps that our ground covers are lifted out of it; its
-colours are made paler and lighter for our light; undersides are added where air is below, so that one can fly under it; its walls go on down
-into a slope; no tree stands under it or in what it encloses, a yard or a stadium's field (`treeClearings.ts`: build the area's trees again too). If a model needs more than its line, build it in the model editor instead.
+What is done to every model, never to one: its own ground is left out (lawns, paths, paving: our photo shows them), and what stood on it, a statue,
+goes down to ours; what nobody sees is left out, and so are lines on its faces narrower than 15 cm, straight or bent over a ridge (a roof's seams, a
+window's bars), which flicker from afar; steps that our ground covers are lifted out of it; its colours are made paler and lighter for our light;
+undersides are added where air is below, so that one can fly under it (`check-bridges` looks under all its parts); its walls go on down into a slope; no
+tree stands under it or in what it encloses, a yard or a stadium's field (`treeClearings.ts`: build the area's trees again too). If a model needs more
+than its line, build it in the model editor instead.
 
 Measured and left out, with the reason: Union Station (roofs 3.3 m off, windows of its wings over each other in the library too), National
 Archives (roofs 6.5 m), National Gallery East (3.8 m), Eisenhower Office Building (top 7.4 m too low), Museum of the Bible (5.6 m too high), Botanic Garden
