@@ -965,6 +965,51 @@ Blackview Low woods 3 to 4.6 of 53-55 ms less (4.2 with the Blender set), Quest 
 **Leaf cards stay whole**: small on the screen, three times their triangles costs more than their empty pixels
 (Quest 0.2 to 0.3 ms more; again in VR on High, 6 or 8 sides, 2026-12-31). How near sprigs are cropped: TREES.md.
 
+### Far trees of a city
+
+2026-12-31, with the cities' listed trees, High, in Chrome at 3198x1440, autumn. S21 Ultra: million GPU cycles a frame (`gpu_clock_stats`, by each clock's
+MHz), which heat moves less than frames a second; median of 3 rounds in turns, and they differ by up to 0.7. Compare within a table only.
+
+| | Georgetown | Mission |
+|---|---|---|
+| as it was | 12.5 | 7.8 |
+| no trees | 7.2 | 6.5 |
+| no far pictures (impostors) | 8.2 | 6.5 |
+| no near models, pictures in their place | 11.6 | 8.0 |
+| no billboards | 12.2 | 7.7 |
+
+So the far pictures are most of it, not the 194 near models (129,602 triangles; none at Mission). Medium's near models instead of High's win 0.3 to 0.5 in
+Georgetown and nothing at Mission, so mixing the two wins less. What wins, each alone and then together:
+
+| | Georgetown | Mission |
+|---|---|---|
+| as it was (second time) | 11.9 (12.1) | 7.8 (7.8) |
+| far quads whole, 4 corners for 8 (`drawFrom`'s `plain`, past 300 m) | 11.4 | 7.6 |
+| one view for three under 106 to 85 px | 11.0 | 7.5 |
+| and a ball's light under 71 to 57 px, no normals read | 10.3 | 7.3 |
+| all three, as built | 10.0 | 7.2 |
+| and the pictures packed | 9.6 | 7.1 |
+
+- **Why:** a pixel of a far tree read three colours and three normals, for a tree of a few dozen pixels; it reads one colour now. Not drawing those
+  pixels at all would win only 0.5 more. The cut corners save empty pixels, which so small are fewer than the corners cost.
+- **Both limits are 71 to 57 px now** (`SMALL`), and a trunk is told from leaves and lit upright, after this table: at 106 px a tree seen from above lost
+  its trunk. Not measured again on the S21; it should win a little less than the table says.
+- **Quest 3** (`App` time): Georgetown 15.6 -> 12.4 ms at 640 MHz, 58 -> 70 fps; Mission 5.9 -> 5.0 M cycles, 73 fps both. Packing is 0.1 of it, within the
+  scatter. It keeps its blend of views, which holds back shimmer. Turning the head by 0.02° at a time, a pixel
+  flickers by 2.1 of 255 for 1.8 in Georgetown and 2.6 for 2.3 in Mission (mean of 3 and 4 rounds; one build's rounds differ by as much: 1.5 to 2.1, 2.1 to 2.5).
+  So perhaps a little more; nobody has looked at it with the headset on.
+- **kPad** (Mali, Medium, ms a frame, median of 3): Georgetown 23.5 -> 21.6, Mission 17.9 -> 16.9. There too whole quads win: with the cut corners back, 23.1 and
+  17.4. Packing wins 0.6 and 0.8.
+- **Other sets**, Georgetown: `library-models` 12.3 -> 10.1, `old-trees` 11.1 -> 9.7 (S21, before the lower limit).
+- **How it looks:** 1.4 % of Georgetown's pixels change by more than 24 of 255 in autumn and 0.3 % in summer, 0.4 % in Mission and Back Bay (0.1 and 0 between two
+  pictures of one build), PC, 2560x1440. The undersides of small crowns are a little lighter. Flying past in steps of 2 m, or turning by half a degree, no tree jumps.
+- **What it asks of a set's pictures:** leaves are pure grey (they are tinted), wood has some colour: a birch's 10 % is enough down at the trunk. Where a
+  small tree's leaves had a colour of their own, they would be taken for wood and stay untinted.
+- **Packed**, both pictures are ASTC 4x4 on the S21's Adreno, 48 -> 12 MB. The normals stay as they are.
+- Comparing pictures step by step: a phone's own message ("Copied from ...") and a tile of the city coming in finer each change a whole step. Look at the
+  two frames before blaming the trees.
+- Not measured: the computers' frame time.
+
 ### What the trees' pictures cost on Low
 
 With no near models the woods still take the Blackview 4.5 ms a frame more than the old trees did (26.6 against 22.1), with the same draws and script: the
