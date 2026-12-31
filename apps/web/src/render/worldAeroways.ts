@@ -33,6 +33,7 @@ import { noShine } from './noShine';
 import { Footing, type BuildQueue } from './buildQueue';
 import { createShapes, GroundTriangles, Laid, layShapes, type GroundPart, type OnGround, type Shapes } from './onGround';
 import { createParkedAirliners } from './parkedAirliners';
+import { ribbonOf } from './ribbon';
 import { receiveShade } from './sceneryShade';
 import { createTaxiwaySigns, signSolids } from './taxiwaySigns';
 import { fetchTileFile, groundUnder } from './worldFiles';
@@ -143,76 +144,23 @@ function triangulatePolygon(rawRing: readonly Pt2[]): { pts: Pt2[]; tris: number
   return { pts, tris };
 }
 
-/** The points at least 0.25 m from the one before. */
-function withoutShort(pts: readonly Pt2[]): Pt2[] {
-  return pts.filter((p, i) => !i || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) >= 0.25);
+/** Each point at least 0.25 m from the one kept before. */
+function withoutShort(points: readonly Pt2[]): Pt2[] {
+  const kept: Pt2[] = [];
+  for (const p of points) if (!kept.length || Math.hypot(p[0] - kept[kept.length - 1][0], p[1] - kept[kept.length - 1][1]) >= 0.25) kept.push(p);
+  return kept;
 }
 
-/** Extrudes a polyline into a flat ribbon strip (miter-joined corners, optional endpoint extension). */
-function appendRibbon(
-  shapes: Shapes,
-  pts: readonly Pt2[],
-  halfWidth: number,
-  endExtend: number,
-): void {
-  if (pts.length < 2) return;
-  const work: Pt2[] = pts.map(([x, z]) => [x, z]);
-  if (endExtend > 0) {
-    const d0x = work[1][0] - work[0][0], d0z = work[1][1] - work[0][1];
-    const l0 = Math.hypot(d0x, d0z);
-    if (l0 > 1e-4) work[0] = [work[0][0] - (d0x / l0) * endExtend, work[0][1] - (d0z / l0) * endExtend];
-    const last = work.length - 1;
-    const d1x = work[last][0] - work[last - 1][0], d1z = work[last][1] - work[last - 1][1];
-    const l1 = Math.hypot(d1x, d1z);
-    if (l1 > 1e-4) work[last] = [work[last][0] + (d1x / l1) * endExtend, work[last][1] + (d1z / l1) * endExtend];
-  }
-
-  const leftIdx: number[] = [];
-  const rightIdx: number[] = [];
-  const n = work.length;
-
-  for (let i = 0; i < n; i++) {
-    const p = work[i];
-    let rx = 0, rz = 0;
-    if (i === 0) {
-      const dx = work[1][0] - p[0], dz = work[1][1] - p[1];
-      const l = Math.hypot(dx, dz) || 1;
-      rx = (dz / l) * halfWidth;
-      rz = (-dx / l) * halfWidth;
-    } else if (i === n - 1) {
-      const dx = p[0] - work[n - 2][0], dz = p[1] - work[n - 2][1];
-      const l = Math.hypot(dx, dz) || 1;
-      rx = (dz / l) * halfWidth;
-      rz = (-dx / l) * halfWidth;
-    } else {
-      const dx1 = p[0] - work[i - 1][0], dz1 = p[1] - work[i - 1][1];
-      const l1 = Math.hypot(dx1, dz1) || 1;
-      const r1x = dz1 / l1, r1z = -dx1 / l1;
-
-      const dx2 = work[i + 1][0] - p[0], dz2 = work[i + 1][1] - p[1];
-      const l2 = Math.hypot(dx2, dz2) || 1;
-      const r2x = dz2 / l2, r2z = -dx2 / l2;
-
-      const mx = r1x + r2x, mz = r1z + r2z;
-      const ml = Math.hypot(mx, mz);
-      if (ml < 1e-3) {
-        rx = r1x * halfWidth;
-        rz = r1z * halfWidth;
-      } else {
-        const ux = mx / ml, uz = mz / ml;
-        const dot = Math.max(0.55, ux * r1x + uz * r1z); // clamp miter on sharp bends
-        const miter = halfWidth / dot;
-        rx = ux * miter;
-        rz = uz * miter;
-      }
-    }
-    leftIdx.push(addCorner(shapes, p[0] - rx, p[1] - rz));
-    rightIdx.push(addCorner(shapes, p[0] + rx, p[1] + rz));
-  }
-
-  for (let i = 0; i + 1 < n; i++) {
-    const l0 = leftIdx[i], r0 = rightIdx[i], l1 = leftIdx[i + 1], r1 = rightIdx[i + 1];
-    shapes.indices.push(l0, r0, r1, l0, r1, l1);
+/** A line as a ribbon halfWidth to each side, each end endExtend longer. */
+function appendRibbon(shapes: Shapes, points: readonly Pt2[], halfWidth: number, endExtend: number): void {
+  if (points.length < 2) return;
+  const line = [...points], last = line.length - 1;
+  const longer = ([ax, az]: Pt2, [bx, bz]: Pt2): Pt2 => { const by = endExtend / Math.hypot(ax - bx, az - bz); return [ax + (ax - bx) * by, az + (az - bz) * by]; };
+  if (endExtend > 0) [line[0], line[last]] = [longer(line[0], line[1]), longer(line[last], line[last - 1])];
+  for (const { from, to } of ribbonOf(line, halfWidth)) {
+    const base = addCorner(shapes, ...from.left);
+    for (const [x, z] of [from.right, to.right, to.left]) addCorner(shapes, x, z);
+    shapes.indices.push(base, base + 1, base + 3, base + 1, base + 2, base + 3);
   }
 }
 
