@@ -23,6 +23,7 @@
     "rebuild-places": "node src/rebuildPlaces.ts",
     "measure-trees": "node src/measureTrees.ts",
     "landmarks": "node src/landmarks.ts",
+    "measure-landmark": "node src/measureLandmark.ts",
     "imagery-coverage": "node src/coverage.ts",
     "world-terrain": "node src/worldTerrain.ts",
     "world-imagery": "node src/worldImagery.ts",

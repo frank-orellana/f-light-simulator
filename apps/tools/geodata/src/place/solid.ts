@@ -212,7 +212,7 @@ function levelled(points: Point[], triangles: number[][], foot: number): Solid {
   return { triangles: made.triangles, points: made.points.map(([x, y, z]): Point => [x + x0, y < 0 ? -foot : y, z + z0]) };
 }
 /** The highest of these triangles over each cell's middle; NaN: none. */
-function heights(triangles: Point[][], x0: number, z0: number, width: number, height: number, cell: number): Float32Array {
+export function heights(triangles: readonly (readonly Point[])[], x0: number, z0: number, width: number, height: number, cell: number): Float32Array {
   const top = new Float32Array(width * height).fill(NaN);
   for (const [a, b, c] of triangles) {
     const det = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
