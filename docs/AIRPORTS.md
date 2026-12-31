@@ -102,9 +102,12 @@ What stands in the way, by piece of work:
   a steel arch on two ribs with its columns and pylons (`steel`, by its joints' heights: the one over Fort Point);
   `scans/bay-bridge-east.json`: one tower, cables that spread from its top, two girders with beams between, and `piers` by place), whose
   tower-to-tower distances came out as published. A scan stops at its state's border: Virginia's has half of each Potomac bridge.
+  Of a road under another a scan has at most the edge: the plan gives its line, heights and width (`lower`), read off that edge
+  (`scans/tobin.json`: Boston's model ends at the city line, in the middle of the Tobin). `skip` leaves out, by outline, a bridge that
+  another source has.
 - **Under bridges** the game takes a top without an underside for a roof, solid down to the water: an open model that leaves out what is
   not seen from above (the lower sides of a truss's struts) makes walls of air to crash in. (Of a bridge a side that leans out by a hair
-  counts as an underside, and gaps up to 5 cm between undersides as none.) So every bridge of a source gets what it lacks when a
+  counts as an underside, and gaps up to 5 cm between undersides as none, but not inside something closed: a roof over the point and an underside below it.) So every bridge of a source gets what it lacks when a
   tile is made (`otherSides`, `place/decks.ts`), and `check-bridges` asks the game's own code (core `CitySolids`) under each m² of deck:
   "solid air", or "no top" for a deck that one falls through, with its place and heights. Room under 2 m, piers, abutments and what stands
   between walls are no faults. `build-place` and `city-tiles` end with it. It only warns: a fault is the source's, a map with one is better

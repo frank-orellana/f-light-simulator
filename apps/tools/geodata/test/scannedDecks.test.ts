@@ -45,6 +45,15 @@ test('a long deck is cut into blocks, climbs with its road and has an underside 
   assert.ok(parts.reduce((n, p) => n + p.solid.triangles.length, 0) < 200);
 });
 
+test('a lower deck lies whole under the one that hides it, in place of the edge that the scan has, and has no piers', () => {
+  const g = bridge(), n = W * 40 + 300;
+  for (let i = 0; i < 100; i++) g.top[n + i] = 6; // its edge, seen beside the upper one
+  const parts = deckParts(g, { lower: [{ name: '', line: [[250, 34, 6], [450, 34, 6]], width: 14 }] }, { west: 0, south: 0 }, triangulate);
+  const at = (x: number, z: number, way: 1 | -1) => parts.flatMap((p) => faces(p.solid, x - p.x, z - p.z, way)).filter((y) => y < 11.9).map((y) => Math.round(y * 10) / 10).sort();
+  assert.deepEqual([at(330.4, 30.3, 1), at(330.4, 30.3, -1)], [[6], [10.4, 4.4].sort()]);
+  assert.deepEqual([at(330.4, 40.3, 1), at(330.4, 40.3, -1)], [[6], [4.4]]);
+});
+
 test('arches are open under their crown and closed at their piers', () => {
   const [part, ...more] = archParts({ name: '', from: [0, 0], to: [100, 0], spans: 1, width: 20, pier: 10, spring: 2, crown: 2 }, () => 14);
   assert.equal(more.length, 0);

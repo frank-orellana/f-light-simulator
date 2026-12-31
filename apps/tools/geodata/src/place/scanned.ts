@@ -27,9 +27,10 @@ export interface ScanPlan {
   /**
    * Instead of buildings, every bridge in the area (scannedDecks.ts): the decks that the scan marks or, if it is `unmarked`, what is highest
    * inside `outlines`, a map (GeoJSON) of bridges. A marked scan leaves those out. arches: what carries a deck, from one end's middle to the other's; suspended: what it hangs from; steel: arches of steel under it;
-   * piers: a place on the deck over each that stands farther from the next; elsewhere there is one each 40 m.
+   * piers: a place on the deck over each that stands farther from the next; elsewhere there is one each 40 m; lower: decks under others;
+   * skip: outlines of bridges that are not wanted, as another source has them.
    */
-  bridges?: { outlines?: string; unmarked?: true; arches?: Arches[]; suspended?: Suspended[]; steel?: SteelArch[]; piers?: [number, number][] };
+  bridges?: { outlines?: string; unmarked?: true; arches?: Arches[]; suspended?: Suspended[]; steel?: SteelArch[]; piers?: [number, number][]; lower?: LowerDeck[]; skip?: { name: string; outline: [number, number][] }[] };
   /** What is in no outline. Without walls: by size, as a city's. least: the smallest that is taken, m²; houses are left to the open map. roof: as a zone's. */
   rest: { name: string; least?: number; roof?: [number, number, number] } & Walls;
   /** The first outline round a roof says what it is. roof: its colour, where the photo has the sun's glare; deep: a footbridge, m from its roof to its underside; skip: made by hand instead. */
@@ -37,6 +38,8 @@ export interface ScanPlan {
   /** Roofs built since the scan. top: as the scan has heights (m from the sea), over what it has lower there. */
   added?: { name: string; top: number; outline: [number, number][] }[];
 }
+/** A road under another, of which a scan from above has the edge at most: its middle, x east, z north and its height from the sea at each bend, and its width, m. */
+export interface LowerDeck { name: string; line: [x: number, z: number, y: number][]; width: number }
 export interface Arches {
   name: string;
   from: [number, number]; to: [number, number];

@@ -4,7 +4,7 @@
 // The scans are the USGS's (3DEP, public domain), in Entwine point tiles; a few hundred MB, kept in the build cache.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { readScan } from './place/lidar.ts';
+import { mark, readScan } from './place/lidar.ts';
 import { buildingsOf, compact, packed } from './place/scannedBlocks.ts';
 import { clearDecks, deckParts, leaveOut } from './place/scannedDecks.ts';
 import { triangulate } from './place/triangulate.ts';
@@ -17,8 +17,10 @@ const plan = JSON.parse(readFileSync(at(`${name}.json`), 'utf8')) as ScanPlan;
 const { area } = plan, scan = await readScan(plan), { width: W, height: H, top: roof, latAt, lonAt } = scan;
 
 if (plan.bridges) {
-  const { unmarked } = plan.bridges;
+  const { unmarked, skip = [] } = plan.bridges;
   if (!unmarked && scan.inside) leaveOut(roof, W, H, scan.inside); // another plan's
+  const not = mark(skip.map(({ outline }) => outline.map(([x, z]) => [(x - area.west) / scan.cell, (z - area.south) / scan.cell] as const)), W, H);
+  for (let o = 0; o < roof.length; o++) if (not[o]) roof[o] = NaN;
   clearDecks(roof, W, H, unmarked ? scan.inside! : Uint8Array.from(roof, (v) => (v === v ? 1 : 0)), unmarked);
   const decks = deckParts(scan, plan.bridges, area, triangulate).map(({ x, z, solid, wall = plan.rest.wall }): ScannedBuilding => ({
     name: plan.rest.name, bridge: true, facade: 'plain', wall, ...(wall !== plan.rest.wall ? { roof: wall } : plan.rest.roof && { roof: plan.rest.roof }), lat: +latAt(area.south + z).toFixed(7), lon: +lonAt(area.west + x).toFixed(7), ...packed(compact(solid)),

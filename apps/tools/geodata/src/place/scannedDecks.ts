@@ -2,7 +2,7 @@
 // where a deck is well above what is under it, and the arches that a plan names. For scanBuildings.ts.
 import { fillHoles, roofSolid } from './scannedRoofs.ts';
 import type { ScanGrid } from './lidar.ts';
-import type { Arches, SteelArch, Suspended, Tower } from './scanned.ts';
+import type { Arches, LowerDeck, SteelArch, Suspended, Tower } from './scanned.ts';
 import type { Solid } from './solid.ts';
 
 /** A deck's own depth, m. */
@@ -19,6 +19,8 @@ const UNDER = 0.05;
 const UNDER_ROAD = 2;
 /** The side of the blocks that a long bridge is cut into, m: a tile holds what is near its middle. */
 const BLOCK = 300;
+/** What the scan has of a lower deck is this near to its line in height, m. */
+const SAME = 3;
 
 type XY = [number, number];
 type P = [number, number, number];
@@ -231,12 +233,30 @@ export function steelArchParts({ from, to, apart, width, deep, ribs, pylons, wal
   })];
 }
 
+/** A lower deck by itself, with no ground known under it, so without piers: those of the deck over it carry it. What the scan has of it goes from the grid. */
+function lowerDeck(grid: ScanGrid, { line, width }: LowerDeck, west: number, south: number): ScanGrid {
+  const { width: W, height: H, cell, top } = grid, own = new Float32Array(W * H).fill(NaN);
+  for (let o = 0; o < own.length; o++) {
+    const x = (o % W + 0.5) * cell + west, z = (Math.floor(o / W) + 0.5) * cell + south;
+    let least = width / 2;
+    for (let n = 0; n + 1 < line.length; n++) {
+      const [[x0, z0, y0], [x1, z1, y1]] = [line[n], line[n + 1]], dx = x1 - x0, dz = z1 - z0, u = ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz), far = Math.hypot(x - x0 - u * dx, z - z0 - u * dz);
+      if (u < -0.02 || u > 1.02 || far > least) continue; // the least bit past a bend, to leave no wedge there
+      least = far;
+      own[o] = y0 + (y1 - y0) * u;
+    }
+    if (Math.abs(top[o] - own[o]) < SAME) top[o] = NaN;
+  }
+  return { ...grid, top: own, hits: new Uint16Array(W * H) };
+}
+
 /**
  * Every bridge of a grid of decks. west, south: the area's corner, which the plan's arches are not counted from.
  * blockOf: which block a place is in (m from that corner), below 65535, or undefined where nothing is wanted; else those of BLOCK, of each bridge by itself.
  */
-export function deckParts(grid: ScanGrid, { arches = [], suspended = [], steel = [], piers }: { arches?: readonly Arches[]; suspended?: readonly Suspended[]; steel?: readonly SteelArch[]; piers?: readonly XY[] }, { west, south }: { west: number; south: number }, triangulate: Triangulate, blockOf?: (x: number, z: number) => number | undefined): DeckPart[] {
+export function deckParts(grid: ScanGrid, { arches = [], suspended = [], steel = [], piers, lower = [] }: { arches?: readonly Arches[]; suspended?: readonly Suspended[]; steel?: readonly SteelArch[]; piers?: readonly XY[]; lower?: readonly LowerDeck[] }, { west, south }: { west: number; south: number }, triangulate: Triangulate, blockOf?: (x: number, z: number) => number | undefined): DeckPart[] {
   const { width: W, height: H, cell, top, sum, hits } = grid, parts: DeckPart[] = [], seen = new Uint8Array(W * H), has = (o: number) => top[o] === top[o];
+  for (const deck of lower) parts.push(...deckParts(lowerDeck(grid, deck, west, south), {}, { west, south }, triangulate, blockOf));
   const own = arches.map((a) => ({ ...a, from: [a.from[0] - west, a.from[1] - south] as XY, to: [a.to[0] - west, a.to[1] - south] as XY }));
   const hung = suspended.map((b) => ({ ...b, holds: b.holds.map((h) => ({ ...h, at: [h.at[0] - west, h.at[1] - south] as XY })) }));
   const steels = steel.map((a) => ({ ...a, from: [a.from[0] - west, a.from[1] - south] as XY, to: [a.to[0] - west, a.to[1] - south] as XY, pylons: a.pylons.map((p) => ({ ...p, at: [p.at[0] - west, p.at[1] - south] as XY })) }));
