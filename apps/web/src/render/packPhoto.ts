@@ -1,7 +1,8 @@
-// A photo packed by the GPU into a quarter of its memory, in the blocks of 4x4 pixels that the graphics card reads
-// as they are: BC7 on computers, ASTC on phones and headsets. As it loads, so that the files stay JPEG: a KTX2 file
-// in this quality is some ten times a JPEG's size (docs/PERFORMANCE.md, Ground photos). A shader works out each block
-// as one pixel of whole numbers; a buffer on the card carries those over to the packed texture.
+// A photo, or a tree's picture with its clear parts, packed by the GPU into a quarter of its memory, in the blocks of
+// 4x4 pixels that the graphics card reads as they are: BC7 on computers, ASTC on phones and headsets. As it loads, so
+// that the files stay JPEG and PNG: a KTX2 file in this quality is some ten times a JPEG's size (docs/PERFORMANCE.md,
+// Ground photos). A shader works out each block as one pixel of whole numbers; a buffer on the card carries those over
+// to the packed texture.
 import type { Engine } from '@babylonjs/core/Engines/engine';
 import type { ThinEngine } from '@babylonjs/core/Engines/thinEngine';
 import type { InternalTexture } from '@babylonjs/core/Materials/Textures/internalTexture';
@@ -20,25 +21,33 @@ uniform int level;
 uniform ivec2 at; // the piece's first block
 out uvec4 block;
 uvec4 bits = uvec4(0u); // an output cannot be indexed
-vec3 c[16];
+vec4 c[16];
+bool opaque = true;
+const vec4 MATTERS = vec4(1.0, 1.0, 1.0, 2.0); // squares of each one's error: an outline is seen more than a shade
 #ifdef BC7
 const int TOP = 15;
 const float SHARE[16] = float[16](0., 4., 9., 13., 17., 21., 26., 30., 34., 38., 43., 47., 51., 55., 60., 64.);
-vec3 kept(vec3 v) { return clamp(floor(v * 0.5), 0.0, 127.0) * 2.0 + 1.0; } // 7 bits, and a last one that is always 1
+vec4 kept(vec4 v) { // 7 bits, and a last one that all four share: always 1 for opaque ones
+  vec4 odd = clamp(floor(v * 0.5), 0.0, 127.0) * 2.0 + 1.0, even = clamp(floor(v * 0.5 + 0.5), 0.0, 127.0) * 2.0;
+  return opaque || dot(odd - v, odd - v) <= dot(even - v, even - v) ? odd : even;
+}
 #else
 const int TOP = 7;
 const float SHARE[8] = float[8](0., 9., 18., 27., 37., 46., 55., 64.);
-vec3 kept(vec3 v) { return clamp(floor(v + 0.5), 0.0, 255.0); }
+vec4 kept(vec4 v) { // with alpha there is room for 192 values: of each four from either end, not the last
+  vec4 whole = clamp(floor(v + 0.5), 0.0, 255.0), low = step(whole, vec4(127.0)), from = mix(255.0 - whole, whole, low);
+  return opaque ? whole : whole - step(2.5, mod(from, 4.0)) * (low * 2.0 - 1.0);
+}
 #endif
 int places[16];
-float place(vec3 a, vec3 b) { // sets places; how far off the block is, squared
-  vec3 d = b - a;
-  float along = max(dot(d, d), 1e-6), off = 0.0;
+float place(vec4 a, vec4 b) { // sets places; how far off the block is, squared
+  vec4 d = b - a;
+  float along = max(dot(d * d, MATTERS), 1e-6), off = 0.0;
   for (int i = 0; i < 16; i++) {
-    int near = clamp(int(dot(c[i] - a, d) / along * float(TOP) + 0.5), 0, TOP);
+    int near = clamp(int(dot((c[i] - a) * d, MATTERS) / along * float(TOP) + 0.5), 0, TOP);
     places[i] = near;
-    vec3 e = a + d * SHARE[near] / 64.0 - c[i];
-    off += dot(e, e);
+    vec4 e = a + d * SHARE[near] / 64.0 - c[i];
+    off += dot(e * e, MATTERS);
   }
   return off;
 }
@@ -47,35 +56,58 @@ void put(int at, int size, uint value) {
   bits[word] |= value << shift;
   if (shift + size > 32) bits[word + 1] |= value >> (32 - shift);
 }
+#ifndef BC7
+/** Up to five ends of a list, from one on, each 6 bits and a third of a value: those thirds are packed together in 8 bits among them. */
+void putEnds(int at, uint ends[8], int from) {
+  uint third[5] = uint[5](0u, 0u, 0u, 0u, 0u);
+  int many = min(5, 8 - from);
+  for (int i = 0; i < many; i++) third[i] = min(ends[from + i], 255u - ends[from + i]) & 3u;
+  uint low = third[2] < 2u ? third[2] << 4 | third[1] << 2 | third[0] : third[1] < 2u ? third[1] << 4 | third[0] << 2 | 3u : 12u | third[0];
+  uint all = third[4] < 2u ? third[4] << 7 | third[3] << 5 | low : third[3] < 2u ? third[3] << 7 | 96u | low : (low >> 2) << 5 | 28u | (low & 3u);
+  for (int i = 0; i < many; i++) {
+    uint end = ends[from + i], high = end >> 7;
+    put(at, 6, ((high == 1u ? 255u - end : end) >> 2) << 1 | high);
+    int size = i == 2 || i == 4 ? 1 : 2;
+    put(at + 6, size, all & ((1u << size) - 1u));
+    all >>= size;
+    at += 6 + size;
+  }
+}
+#endif
 void main() {
   ivec2 corner = (at + ivec2(gl_FragCoord.xy)) * 4, last = textureSize(photo, level) - 1;
-  vec3 mean = vec3(0.0);
+  vec4 mean = vec4(0.0), seen = vec4(0.0);
   for (int i = 0; i < 16; i++) {
-    c[i] = texelFetch(photo, min(corner + ivec2(i & 3, i >> 2), last), level).rgb * 255.0;
+    c[i] = texelFetch(photo, min(corner + ivec2(i & 3, i >> 2), last), level) * 255.0;
+    seen += vec4(c[i].rgb, 1.0) * c[i].a;
+    opaque = opaque && c[i].a > 254.5;
+  }
+  for (int i = 0; i < 16; i++) { // what is clear takes the colour of what is seen, and leaves the line to that
+    if (seen.a > 0.0) c[i].rgb = mix(seen.rgb / seen.a, c[i].rgb, min(c[i].a / 128.0, 1.0));
     mean += c[i] / 16.0;
   }
-  vec3 xx = vec3(0.0), xy = vec3(0.0); // how the colours vary together
-  for (int i = 0; i < 16; i++) { vec3 d = c[i] - mean; xx += d * d; xy += d.xyz * d.yzx; }
-  vec3 axis = vec3(1.0);
+  mat4 vary = mat4(0.0); // how the colours, and the alpha, vary together
+  for (int i = 0; i < 16; i++) { vec4 d = c[i] - mean; vary += outerProduct(d, d); }
+  vec4 axis = vary[3].w > 1.0 ? vary[3] : vec4(1.0); // from the alpha's: from all alike, a crown darker than what is round it could hide it
   for (int i = 0; i < 6; i++) {
-    axis = vec3(dot(axis, vec3(xx.x, xy.x, xy.z)), dot(axis, vec3(xy.x, xx.y, xy.y)), dot(axis, vec3(xy.z, xy.y, xx.z)));
-    axis /= max(max(abs(axis.x), max(abs(axis.y), abs(axis.z))), 1e-6);
+    axis = vary * axis;
+    axis /= max(max(max(abs(axis.x), abs(axis.y)), max(abs(axis.z), abs(axis.w))), 1e-6);
   }
   float len = length(axis);
-  axis = len > 1e-3 ? axis / len : vec3(0.57735);
+  axis = len > 1e-3 ? axis / len : vec4(0.5);
   float lo = 1e9, hi = -1e9;
   for (int i = 0; i < 16; i++) { float t = dot(c[i] - mean, axis); lo = min(lo, t); hi = max(hi, t); }
-  vec3 a = kept(mean + axis * lo), b = kept(mean + axis * hi);
+  vec4 a = kept(mean + axis * lo), b = kept(mean + axis * hi);
   float off = place(a, b);
   for (int turn = 0; turn < 2; turn++) { // the ends that suit those places best
-    float aa = 0.0, ab = 0.0, bb = 0.0; vec3 ac = vec3(0.0), bc = vec3(0.0);
+    float aa = 0.0, ab = 0.0, bb = 0.0; vec4 ac = vec4(0.0), bc = vec4(0.0);
     for (int i = 0; i < 16; i++) {
       float t = SHARE[places[i]] / 64.0, s = 1.0 - t;
       aa += s * s; ab += s * t; bb += t * t; ac += s * c[i]; bc += t * c[i];
     }
     float det = aa * bb - ab * ab;
     if (det < 1e-4) break;
-    vec3 a2 = kept((ac * bb - bc * ab) / det), b2 = kept((bc * aa - ac * ab) / det);
+    vec4 a2 = kept((ac * bb - bc * ab) / det), b2 = kept((bc * aa - ac * ab) / det);
     float off2 = place(a2, b2);
     if (off2 >= off) break;
     a = a2; b = b2; off = off2;
@@ -86,16 +118,19 @@ void main() {
 #else
   bool turned = a.x + a.y + a.z > b.x + b.y + b.z; // the darker end first, or it is read another way
 #endif
-  if (turned) { vec3 t = a; a = b; b = t; }
-  uvec3 ua = uvec3(a), ub = uvec3(b);
+  if (turned) { vec4 t = a; a = b; b = t; }
+  uvec4 ua = uvec4(a), ub = uvec4(b);
 #ifdef BC7
   put(0, 7, 64u); // mode 6
-  for (int i = 0; i < 3; i++) { put(7 + i * 14, 7, ua[i] >> 1); put(14 + i * 14, 7, ub[i] >> 1); }
-  put(49, 14, 16383u); // opaque
-  put(63, 2, 3u);
+  for (int i = 0; i < 4; i++) { put(7 + i * 14, 7, ua[i] >> 1); put(14 + i * 14, 7, ub[i] >> 1); }
+  put(63, 1, ua.a & 1u);
+  put(64, 1, ub.a & 1u);
 #else
-  put(0, 17, 0x10053u); // 4x4 places of 3 bits, one line, ends as plain red, green and blue
-  for (int i = 0; i < 3; i++) { put(17 + i * 16, 8, ua[i]); put(25 + i * 16, 8, ub[i]); }
+  put(0, 17, opaque ? 0x10053u : 0x18053u); // 4x4 places of 3 bits, one line, ends as plain red, green and blue, and alpha
+  uint ends[8];
+  for (int i = 0; i < 4; i++) { ends[i * 2] = ua[i]; ends[i * 2 + 1] = ub[i]; }
+  if (opaque) for (int i = 0; i < 6; i++) put(17 + i * 8, 8, ends[i]);
+  else { putEnds(17, ends, 0); putEnds(55, ends, 5); }
 #endif
   for (int i = 0; i < 16; i++) {
     uint p = uint(turned ? TOP - places[i] : places[i]);
@@ -192,17 +227,18 @@ function timed(gl: WebGL2RenderingContext, packer: Packer, blocks: number): (() 
  * How many sizes the packed photo has: down to 8 px of its shorter side for sides that are powers of two, so not the
  * last ones of a single block. Mesa 25.2.8's driver for Intel's 8th generation of graphics (HD 5500) crashes, and the context
  * is lost, when a buffer is uploaded into a size that does not begin at a multiple of 4 blocks in the texture's
- * memory; each begins where larger ones end, so all before it must be multiples of 16 px. No view shows a whole photo that small.
+ * memory; each begins where larger ones end, so all before it must be multiples of 16 px. No view shows a whole
+ * photo that small; of a set's tree pictures the last has some 3 px for a view of a tree.
  * 0: the sizes would end while still large, and the photo stays as it is.
  */
 export function packedLevels(width: number, height: number): number {
   let levels = 1;
   while ((width | height) % (8 << levels) === 0) levels++;
-  return Math.max(width, height) >> (levels - 1) > 64 ? 0 : levels;
+  return Math.min(width, height) >> (levels - 1) > 64 ? 0 : levels;
 }
 
 /**
- * Packs an opaque RGBA8 texture and its smaller copies, a piece at each next(); true from one that did.
+ * Packs an RGBA8 texture and its smaller copies, each as it is, a piece at each next(); true from one that did.
  * Returns the packed one, or undefined where this device cannot. Leaves GL's state changed.
  */
 export function* packing(gl: WebGL2RenderingContext, photo: WebGLTexture, width: number, height: number): Generator<boolean, WebGLTexture | undefined> {
@@ -301,7 +337,11 @@ function lineOf(scene: Scene): Texture[] {
     const internal = line[0]._texture;
     // Gone, or made anew (a new map): what was packed so far is of no use.
     if (job && (job.internal !== internal || underlying(internal) !== job.from)) drop();
-    if (!internal || packed.has(internal)) { line.shift(); return; }
+    if (!internal || packed.has(internal)) {
+      const done = line.shift()!;
+      if (internal) all.add(done); // one picture may have several textures, and the first may go before the others
+      return;
+    }
     if (!job) {
       const from = underlying(internal);
       if (!internal.isReady || !from) { line.push(line.shift()!); return; } // read again after a lost context

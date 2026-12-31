@@ -46,6 +46,7 @@ import { fadeWithDistance } from './distanceFade';
 import { coverByAlpha, defineSoft, freezeSoft, softEdges } from './softEdges';
 import { treeDissolve, OLD_TREES, treeFolder, treeMargin, treeReach, treeSet, treeSharp, treesNear } from '../dev/treeSet';
 import { nearestTrees, pixelsOf, type DrawnTree, type NearestTrees } from './nearestTrees';
+import { packPhoto } from './packPhoto';
 import { closeUp, Copies, tiled, type CloseUp } from './tiles';
 import { inSlices } from './slices';
 
@@ -197,17 +198,19 @@ function treesInfo(folder: string) {
   return reading;
 }
 
+/** One of a set's own pictures, packed once it has loaded; not one of normals, whose light gets blotchy by it. */
+function picture(scene: Scene, folder: string, file: string, pack = true) {
+  const t: Texture = new Texture(`${folder}/${file}`, scene, { onLoad: pack ? () => packPhoto(scene, t) : null });
+  t.hasAlpha = true;
+  t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE; // a view must not take in its neighbour's
+  return t;
+}
+
 /** Loads only the impostor atlas and metadata for distant world trees (owned by the caller). */
 export async function loadTreeImpostors(scene: Scene): Promise<TreeImpostors> {
   const folder = treeFolder();
   const told = await treesInfo(folder);
-  const picture = (file: string) => {
-    const t = new Texture(`${folder}/${file}`, scene);
-    t.hasAlpha = true;
-    t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE;
-    return t;
-  };
-  return { ...told, impostor: picture('impostor.png'), impostorNormal: picture('impostor-normal.png') };
+  return { ...told, impostor: picture(scene, folder, 'impostor.png'), impostorNormal: picture(scene, folder, 'impostor-normal.png', false) };
 }
 
 /** A loaded mesh's geometry in the game's axes. */
@@ -271,12 +274,6 @@ export async function loadTrees(scene: Scene, scenery: SceneryDetail = 'high'): 
     near ? LoadAssetContainerAsync(`${folder}/trees.glb`, scene) : undefined,
   ]);
   const models = info.near && nearest ? await nearModels(info.kinds, info.kinds.map((kind) => levelFor(scenery, info.near![kind])), folder, scene) : undefined;
-  const picture = (file: string) => {
-    const t = new Texture(`${folder}/${file}`, scene);
-    t.hasAlpha = true;
-    t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE; // a view must not take in its neighbour's
-    return t;
-  };
   const geometry = container ? treeGeometry(info, container) : { trunks: [], clusters: [], corners: [] };
   let textures: Trees['near'];
   if (near) {
@@ -286,10 +283,10 @@ export async function loadTrees(scene: Scene, scenery: SceneryDetail = 'high'): 
   }
   return {
     info, forest, ...geometry, near: textures, models,
-    billboards: picture('billboards.png'),
-    crowns: core ? picture('crowns.png') : undefined,
-    impostor: picture('impostor.png'),
-    impostorNormal: picture('impostor-normal.png'),
+    billboards: picture(scene, folder, 'billboards.png'),
+    crowns: core ? picture(scene, folder, 'crowns.png') : undefined,
+    impostor: picture(scene, folder, 'impostor.png'),
+    impostorNormal: picture(scene, folder, 'impostor-normal.png', false),
   };
 }
 
@@ -639,12 +636,17 @@ const fragmentLeaves = /* glsl */ `
     TREE_CUT(seen.a, 0.5)
     vec3 far = vImpostorBall.z < 1.0 ? texture2D(impostorNormal, vImpostorUV).rgb : vec3(0.0);
 #endif
+    float most = max(seen.r, max(seen.g, seen.b)), least = min(seen.r, min(seen.g, seen.b)), hue = (most - least) / max(most, 0.01);
+#ifdef TREE_SET
+    // The colour is packed and the normals aren't, so where wood and leaves meet they differ a little: dark red and pale specks. The leaves'
+    // part is no more than the colour's own grey, and where there are leaves, no less than so little colour tells.
+    far.b = clamp(far.b, step(0.1, far.b) * most * max(1.0 - 4.0 * hue, 0.0), least);
+#endif
     // Too small on the screen for its normals to show, a tree is lit as a ball, and they aren't read: half of what a pixel reads.
     // Which part is leaves shows in the colour itself, for them to be tinted and not the trunk: leaves are grey, wood is not. A birch's
     // is hardly coloured, so less colour is enough down at the trunk; not higher, where the edges of leaves over a limb would lose their tint.
     // Wood is lit from the side, as a trunk stands upright: the ball's underside would leave it dark.
     if (vImpostorBall.z > 0.0) {
-      float most = max(seen.r, max(seen.g, seen.b)), hue = (most - min(seen.r, min(seen.g, seen.b))) / max(most, 0.01);
 #ifdef TREE_SET
       float leafy = max(1.0 - mix(10.0, 4.0, smoothstep(-0.5, -0.1, vImpostorBall.y)) * hue, 0.0), grey = most * leafy;
 #else
