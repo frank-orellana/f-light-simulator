@@ -164,6 +164,7 @@ pnpm tree-set <set>                              writes ../data/trees/<set>, and
 ?tree_set=old-trees                              the trees the game had before, drawn as they were ("The old trees", above)
 ?tree_near=0                                     how many trees are models (none: pictures only)
 ?tree_reach=150                                  how far from the camera a tree can be a model, m (500)
+?tree_sharp=2                                    a tree is a model only where a pixel of its picture is over 2 of the screen's wide (1); 0.01: wherever it stands
 ?tree_margin=20                                  how far past each side of the screen trees count as in view, degrees (10)
 ?tree_shape=off                                  the nearest trees in view are models, not those in the shape of "Where the models go"
 ?tree_fill=75                                    one number of that shape, for every view; the table there has them all
@@ -191,16 +192,21 @@ A library model keeps its own levels (MODELS.md, "Levels of detail"), but for on
 of the best level.
 
 **In the game** (`render/nearestTrees.ts`): 32 trees are models on Low, 64 on Medium, 256 on High and Ultra (Frank, 2026-12-30; what that costs on slow devices: PERFORMANCE.md, "What the near trees cost"). By count, so a wood costs what
-a field does, and never past 500 m or close to where billboards become impostors (170 m on Low, 255 m on Medium). Which ones, from
+a field does, and never past 500 m or close to where billboards become impostors (170 m on Low, 255 m on Medium).
+**Only where the picture runs out of pixels**: a tree is a model no farther than `its size x the screen's pixels per radian / the pixels its
+billboard has per metre of a tree 1 m tall`, to its middle (`pixelsOf`, `pictureDetail`). With the game's set a tree 15 m tall is one up to 29 m
+away on a phone that draws 280 lines, 110 m at 1,080 lines; zoomed in, farther. It is the same for any set and preset, follows the set's own
+pictures, and gives way over the last tenth of that distance (4 m at most). With none that
+near, as from the air, no model is chosen, sent or drawn. Which ones, from
 the cockpit and the chase view: "Where the models go", below. In VR, from the ground and with the free camera: the nearest to the
 camera. In every view those in the picture come first: a tree
 outside it counts as 6 m farther for each metre it is out (`Sight`: the screen's own shape, 10° wider on each side), in
 the search and in the shader alike, so a tree gives way as gradually when the camera turns as when it moves. Up to a quarter are the nearest to the aircraft instead, the more the farther it
 is from the camera (all of the quarter from 80 m). The hand-over is a
 dither of 4 m at most, in the widest gap between the distances of two trees among the last 15 % of them (but for the last two, so that one that joins pushes out none that shows), so between 85 %
-and all of the count are models. It moves to another gap in a moment (0.25 s), and with the camera still no tree is
+and all of the count are models. It moves to another gap in a moment (0.25 s), and with the camera still it leaves no tree
 half and half: from the air, where all are about as far, that looked grainy. Of a map's trees only where each stands is
-kept for this (6 MB for 195,000); the rest is worked out as one comes near. Copies are sent to the graphics card only when
+kept for this (6.5 MB for 195,000); the rest is worked out as one comes near. Copies are sent to the graphics card only when
 what is drawn changes, kind by kind. Of the trees chosen only those in the view are drawn (`measure`): the main camera's, or either eye's in VR.
 A chosen tree has no picture, so any other camera that draws trees must be one of pictures only, or trees are missing in it: give it
 to `picturesOnly` (`nearestTrees.ts`) and leave the models out of what it draws (`Field.isTreeModel`), as the radio's video does. For a set with near models (`TREE_SET`, `vegetation.ts`), a crown's pictures are lit by where on the crown a

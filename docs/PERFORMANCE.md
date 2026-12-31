@@ -687,7 +687,9 @@ alone. One run a row, and rows of the same code differed by up to 5 ms over the 
   | Bound once (cfc054d4) | 39.6 | 55.5 | 48.7 |
   | Bound once, no near models (`--tree-near 0`) | 37.7 | 59.4 | 52.8 |
 
-  From the air the 32 near models cost 1.7 to 2.7 ms of script for 6 to 10 draws, and show nothing there. Over the woods they cost nothing, and
+  From the air the 32 near models cost 1.7 to 2.7 ms of script for 6 to 10 draws, and show nothing there: since then a tree is a model only where
+  its picture has too few pixels (TREES.md, "In the game"), so none are drawn. Choosing alone, 40 m up over a dense wood (Node, PC): 0.029 to
+  0.007 ms a frame on Low, 0.145 to 0.128 on High at 1,080 lines, 0.027 there from 150 m up. Not measured on a device yet. Over the woods they cost nothing, and
   what is slower than the old trees is the pictures.
 - **On maps with a streamed world** (2026-12-30, desktop, processor at full speed): only the map's own trees become models, never those of
   `worldTrees.ts`, so the count holds however many forests are loaded. Models drawn, `scenery` ms, and streamed trees loaded:

@@ -14,7 +14,10 @@ import { Scene } from '@babylonjs/core/scene.js';
 
 // The game's own imports leave Babylon's .js out, which Vite adds and Node does not.
 registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/\w+$/.test(id) ? `${id}.ts` : id, context) });
-const { NearestPlaces, nearestTrees, newSight, picturesOnly, sightOf, squaresOf } = await import('../src/render/nearestTrees.ts');
+const { NearestPlaces, nearestTrees, newSight, picturesOnly, pixelsOf, sightOf, squaresOf } = await import('../src/render/nearestTrees.ts');
+
+/** Pictures of so few pixels that a tree is better as a model wherever it stands. */
+const POOR = () => 1e-3;
 
 /** Places all over a square, the same every time. */
 function wood(count: number, size: number) {
@@ -211,7 +214,7 @@ test('kinds are drawn a material at a time, those with trees alone, and wood aft
   // The last two have no trees; the second has the nearest, and the first shares its leaves' picture.
   const kinds = [0, 0, 1, 1, 2].map((picture, k) => [wood, leaves[picture]].map((material) => Object.assign(MeshBuilder.CreateBox(`${material.name}${k}`, {}, scene), { material })));
   const treeAt = (i: number) => ({ kind: [1, 0, 2][i % 3], matrix: Matrix.Translation(0, 0, 10 + 5 * i), looks: [[0, 1, 0, 1]] });
-  const trees = nearestTrees(kinds, 8, new StandardMaterial('pictures', scene), 8, treeAt, 150), eye = Vector3.Zero();
+  const trees = nearestTrees(kinds, 8, new StandardMaterial('pictures', scene), POOR, 8, treeAt, 150), eye = Vector3.Zero();
   for (let i = 0; i < 8; i++) trees.add(treeAt(i).matrix, treeAt(i).kind);
   [...trees.build()];
   const hosts = [...trees.meshes] as (Mesh & { parts: Mesh[] })[];
@@ -236,7 +239,7 @@ test('the nearest trees are drawn by count, sent to the graphics card only when 
     asked++;
     return { kind: i % 2, matrix: Matrix.Translation(5 * (i % 20), 0, 5 * Math.floor(i / 20)), looks: [[0, 1, 0, 1], [1, 0, 0, 1]] };
   };
-  const trees = nearestTrees(kinds, 8, new StandardMaterial('pictures', scene), 400, treeAt, 150);
+  const trees = nearestTrees(kinds, 8, new StandardMaterial('pictures', scene), POOR, 400, treeAt, 150);
   let sent = 0;
   for (const [mesh] of kinds) {
     const send = mesh.thinInstanceBufferUpdated.bind(mesh);
@@ -284,7 +287,7 @@ test('in flight each tree is asked for once as it comes near, and stands and loo
     asked.push(i);
     return { kind: i % KINDS, matrix: Matrix.Scaling(1 + i % 7, 5 + i % 11, 1).setTranslationFromFloats(places[3 * i], places[3 * i + 1], places[3 * i + 2]), looks: [[i, 0, 0, 1], [0, i, 0, 1]] };
   };
-  const trees = nearestTrees(kinds, 24, new StandardMaterial('pictures', scene), 3000, treeAt, 150);
+  const trees = nearestTrees(kinds, 24, new StandardMaterial('pictures', scene), POOR, 3000, treeAt, 150);
   for (let i = 0; i < 3000; i++) trees.add(treeAt(i).matrix, i % KINDS);
   [...trees.build()];
   let before = new Set<number>(), came = 0;
@@ -342,7 +345,7 @@ test('all along a flight the models are, of the trees that measuring every one g
   mesh.thinInstanceSetBuffer = (name, data, ...rest) => { if (name === 'tint') tints = data as Float32Array; set(name, data, ...rest); };
   NearestPlaces.prototype.search = function (...asked) { searches++; return search.apply(this, asked); };
   const treeAt = (i: number) => ({ kind: 0, matrix: Matrix.Translation(places[3 * i], places[3 * i + 1], places[3 * i + 2]), looks: [[i, 0, 0, 1]] });
-  const trees = nearestTrees([[mesh]], MODELS, new StandardMaterial('pictures', scene), ALL, treeAt, REACH);
+  const trees = nearestTrees([[mesh]], MODELS, new StandardMaterial('pictures', scene), POOR, ALL, treeAt, REACH);
   for (let i = 0; i < ALL; i++) trees.add(treeAt(i).matrix, 0);
   [...trees.build()];
   const sight = newSight(), hides = (x: number, _y: number, z: number) => (Math.round(x + camera.position.x) + Math.round(z + camera.position.z)) % 4 === 0;
@@ -413,7 +416,7 @@ test('a camera of pictures only is told of no models, so every tree has its pict
   const mesh = MeshBuilder.CreateBox('leaves', {}, scene), pictures = new StandardMaterial('pictures', scene);
   mesh.material = new StandardMaterial('leaves', scene);
   const treeAt = (i: number) => ({ kind: 0, matrix: Matrix.Translation(3 * i, 0, 0), looks: [[1, 1, 1, 1]] });
-  const trees = nearestTrees([[mesh]], 4, pictures, 9, treeAt, 100);
+  const trees = nearestTrees([[mesh]], 4, pictures, POOR, 9, treeAt, 100);
   for (let i = 0; i < 9; i++) trees.add(treeAt(i).matrix, 0);
   [...trees.build()];
   camera.computeWorldMatrix();
@@ -429,4 +432,119 @@ test('a camera of pictures only is told of no models, so every tree has its pict
   assert.ok(reaches[0].every((far) => far > 0), `${reaches[0]}`);
   assert.deepEqual(reaches[1], [0, 0]);
   assert.deepEqual([...trees.meshes].map(({ material }) => material), [mesh.material], 'and its models can be told from the rest');
+});
+
+/** A wood of trees 4 to 22 m tall, whose pictures have `detail` pixels a metre of the model, seen by a camera `high` pixels tall. */
+function sizedWood(all: number, size: number, count: number, high: number, detail = 172) {
+  const engine = new NullEngine({ renderWidth: 2 * high, renderHeight: high, textureSize: 512, deterministicLockstep: false, lockstepMaxSteps: 4 }), scene = new Scene(engine);
+  engine.getDeltaTime = () => 1000 / 60;
+  const mesh = MeshBuilder.CreateBox('tree', {}, scene), pictures = new StandardMaterial('pictures', scene), camera = new FreeCamera('camera', Vector3.Zero(), scene), places = wood(all, size);
+  mesh.material = new StandardMaterial('leaves', scene);
+  let tints!: Float32Array, sends = 0;
+  const set = mesh.thinInstanceSetBuffer.bind(mesh), send = mesh.thinInstanceBufferUpdated.bind(mesh);
+  mesh.thinInstanceSetBuffer = (name, data, ...rest) => { if (name === 'tint') tints = data as Float32Array; set(name, data, ...rest); };
+  mesh.thinInstanceBufferUpdated = (kind) => { sends++; send(kind); };
+  const tall = (i: number) => 4 + i * 7 % 19;
+  const treeAt = (i: number) => ({ kind: 0, matrix: Matrix.Scaling(0.8 * tall(i), tall(i), 0.8 * tall(i)).setTranslationFromFloats(places[3 * i], 0, places[3 * i + 2]), looks: [[i, 0, 0, 1]] });
+  const trees = nearestTrees([[mesh]], count, pictures, () => detail, all, treeAt, 500);
+  for (let i = 0; i < all; i++) trees.add(treeAt(i).matrix, 0);
+  [...trees.build()];
+  const plugin = pictures.pluginManager!.getPlugin('NearestFade')!, given: Record<string, number[]> = {};
+  const take = (name: string, ...numbers: number[]) => { given[name] = numbers; };
+  return {
+    camera, trees, places, tall, sends: () => sends,
+    drawn: () => new Set(mesh.isVisible ? Array.from({ length: mesh.thinInstanceCount }, (_, i) => tints[4 * i]) : []),
+    /** Farther than this, m, the picture of tree i has a pixel for each of the screen's. */
+    sharp: (i: number) => high / 2 / Math.tan(camera.fov / 2) / detail * tall(i),
+    /** How much of each tree is its model, 0..1, as the shader works it out. */
+    shares() {
+      scene.activeCamera = camera;
+      plugin.bindForSubMesh({ updateFloat4: take, updateFloat3: take } as never, scene, scene.getEngine() as never, mesh.subMeshes[0]);
+      const { nearestEye: e, nearestAircraft: a, nearestStarts: s, nearestAhead: [ax, ay, az], nearestUp: [ux, uy, uz], nearestView: [ca, sa, ch, sh], nearestCurve: c } = given;
+      const part = (radius: number, start: number, far: number) => (radius > 0 ? Math.min(Math.max((radius - far) / (radius - start), 0), 1) : 0);
+      return Float32Array.from({ length: all }, (_, i) => {
+        const dx = places[3 * i] - e[0], dy = -e[1], dz = places[3 * i + 2] - e[2], own = s[3] * tall(i), away = Math.hypot(dx, dy, dz);
+        const sharp = Math.min((own - Math.hypot(dx, dy + tall(i) / 2, dz)) / Math.min(4, 0.1 * own), 1);
+        if (e[3] <= 0 || sharp <= 0) return 0;
+        const y = dy + 8, along = dx * ax + y * ay + dz * az, side = Math.abs(dx * (uy * az - uz * ay) + y * (uz * ax - ux * az) + dz * (ux * ay - uy * ax)) * ca - along * sa;
+        const out = 6 * Math.max(Math.max(side, Math.abs(dx * ux + y * uy + dz * uz) * ch - along * sh) - 8, 0);
+        const beyond = dx * c[0] + dz * c[1] - c[2], far = c[3] < 0 ? away : (beyond + Math.sqrt(beyond * beyond + c[3] * (dx * c[1] - dz * c[0]) ** 2)) / 2;
+        const within = c[3] < 0 ? 1 : Math.min(Math.max((s[2] - away) / 20, 0), 1);
+        return sharp * Math.max(within * part(e[3], s[0], far + out), part(a[3], s[1], Math.hypot(places[3 * i] - a[0], a[1], places[3 * i + 2] - a[2])));
+      });
+    },
+  };
+}
+
+test('a tree is a model only where its picture has fewer pixels than the screen shows it with, whatever its size, the screen and the zoom', () => {
+  for (const [high, fov, detail] of [[280, 0.8, 172], [1080, 0.8, 172], [1080, 0.2, 172], [1080, 0.8, 86]]) {
+    const { camera, trees, places, tall, sharp, drawn, shares } = sizedWood(12000, 1000, 256, high, detail);
+    camera.fov = fov;
+    camera.position.y = 2;
+    camera.computeWorldMatrix();
+    trees.update(camera.position, camera.position, camera);
+    const models = drawn(), part = shares();
+    let some = 0;
+    for (let i = 0; i < 12000; i++) {
+      const far = Math.min(sharp(i), 500), away = Math.hypot(places[3 * i], tall(i) / 2 - 2, places[3 * i + 2]), size = `${tall(i)} m tall, ${away} m away, ${far} m`;
+      if (away > far) assert.ok(!models.has(i) && !part[i], size);
+      else if (away < 0.9 * far - 4 && places[3 * i + 2] * Math.tan(fov / 2) > Math.abs(places[3 * i]) && part[i]) { assert.ok(models.has(i) && part[i] === 1, size); some++; }
+    }
+    assert.ok(some > 0, `${some} models at ${high} px, ${fov} rad`);
+  }
+});
+
+test('with no tree near enough none is sent or drawn, and the aircraft is not looked about', () => {
+  const { camera, trees, drawn, sends, shares } = sizedWood(3000, 500, 32, 280), search = NearestPlaces.prototype.search, plane = new Vector3();
+  let searches = 0;
+  NearestPlaces.prototype.search = function (...asked) { searches++; return search.apply(this, asked); };
+  for (let frame = 0; frame < 60; frame++) {
+    camera.position.set(frame, 80, 0);
+    camera.computeWorldMatrix();
+    trees.update(camera.position, plane.set(frame, 60, 40), camera);
+  }
+  NearestPlaces.prototype.search = search;
+  assert.deepEqual([searches, sends(), drawn().size, [...trees.meshes].some((host) => host.isVisible), shares().some((share) => share > 0)], [60, 0, 0, false, false]);
+});
+
+test('no tree in view pops in flight, nor comes and goes where the camera trembles', () => {
+  // The last two have so poor a picture that all but the count alone says which are models.
+  for (const [count, high, y, detail] of [[32, 280, 2, 172], [32, 280, 15, 172], [64, 600, 2, 172], [256, 1080, 40, 172], [64, 600, 2, 1e-3]]) {
+    const { camera, trees, places, tall, shares, drawn, sends } = sizedWood(6000, 700, count, high, detail);
+    let before: Float32Array | undefined, pops = 0, models = 0;
+    for (let frame = 0; frame < 400; frame++) {
+      const yaw = 0.6 * Math.sin(frame / 80);
+      camera.position.set(camera.position.x + 0.25 * Math.sin(yaw), y, camera.position.z + 0.25 * Math.cos(yaw));
+      camera.rotation.set(0.1, yaw, 0);
+      camera.computeWorldMatrix();
+      trees.update(camera.position, camera.position, camera);
+      const now = shares(), there = drawn();
+      for (let i = 0; i < now.length; i++) {
+        const dx = places[3 * i] - camera.position.x, dy = tall(i) / 2 - y, dz = places[3 * i + 2] - camera.position.z;
+        if (dx * Math.sin(yaw) + dz * Math.cos(yaw) < 0.93 * Math.hypot(dx, dy, dz)) continue; // to the picture's side or behind
+        if (now[i] > 0) { assert.ok(there.has(i), `tree ${i} is neither`); models++; }
+        if (before && Math.abs(now[i] - before[i]) > 0.4) pops++;
+      }
+      before = now;
+    }
+    assert.ok(models > 100 && pops === 0, `${pops} pops at ${high} px, ${models} models`);
+    const { x, z } = camera.position;
+    for (let frame = 0; frame < 60; frame++) trees.update(camera.position.set(x, y, z), camera.position, camera);
+    const settled = sends();
+    for (let frame = 0; frame < 60; frame++) trees.update(camera.position.set(x + 0.2 * (frame % 2), y, z), camera.position, camera);
+    assert.ok(sends() - settled <= 1, `${sends() - settled} times sent`);
+  }
+});
+
+test('what a camera draws a metre with: its height, its share of the screen and its zoom, or an eye\'s', () => {
+  const scene = new Scene(new NullEngine({ renderWidth: 800, renderHeight: 600, textureSize: 512, deterministicLockstep: false, lockstepMaxSteps: 4 })), camera = new FreeCamera('camera', Vector3.Zero(), scene);
+  camera.fov = 2 * Math.atan(0.5);
+  assert.ok(Math.abs(pixelsOf(camera) - 600) < 1e-6);
+  camera.viewport.height = 0.5;
+  assert.ok(Math.abs(pixelsOf(camera) - 300) < 1e-6);
+  const eye = new FreeCamera('eye', Vector3.Zero(), scene, false);
+  eye.freezeProjectionMatrix(Matrix.FromValues(1, 0, 0, 0, 0, -0.8, 0, 0, 0, 0, 1, 1, 0, 0, -0.1, 0));
+  eye.outputRenderTarget = { getRenderHeight: () => 2000, dispose() {} } as never;
+  camera.rigCameras.push(eye);
+  assert.ok(Math.abs(pixelsOf(camera) - 800) < 1e-3);
 });

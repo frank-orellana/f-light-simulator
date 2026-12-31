@@ -27,7 +27,7 @@ too, may change or be gone tomorrow. All other tree work is stopped ([DECISIONS.
       The open questions, as far as the trial answers them:
       - **The middle distance**: the pictures, straight after the near models. A ring of 40 to 80 low models costs the kPad 3 to 6 ms
         (PERFORMANCE.md, "Tree sets on trial"). Not known for the Quest.
-      - **Where each takes over**: near models by count, not distance (32, 64, 256, 256 on Low to Ultra, those where the pilot looks first, within 500 m); billboards
+      - **Where each takes over**: near models by count, not distance (32, 64, 256, 256 on Low to Ultra, those where the pilot looks first, within 500 m, and only where the picture has too few pixels); billboards
         become impostors at 200, 300, 400 and 1,200 m (PERFORMANCE.md, "Impostors sooner on Medium"). Ultra was not tried.
         What the woods cost on the Satellite was MSAA, with any trees (26 frames a second with it, 60 without; PERFORMANCE.md, "Antialiasing over the woods"):
         Medium and High have FXAA on computers since then, at 60 there. It does not help the kPad or the S21. Not known: whether other Intel graphics pay as much.
@@ -73,6 +73,7 @@ Stopped on 2026-12-29 and taken off this list (in git before that day): the Blen
       (PERFORMANCE.md, "Tree sets on trial"), not on the Quest:
       - [ ] Frank looks at the game's new trees, near and far, beside the old ones: `?tree_set=old-trees`.
       - [ ] Low on the kPad is dearer than today's over the woods (58 frames, not 60): fewer near models there, or cheaper pictures.
+      - [ ] Frank looks at High and Ultra with models only where the pictures run out of pixels, beside `?tree_sharp=0.01` (as before, to 500 m).
       - [ ] Frank flies the shape that the models fill (TREES.md, "Where the models go") and settles its numbers; then perhaps "Fill from" as a function of height.
       - [ ] Measure that drawing, up to 500 m, on the devices: the numbers in PERFORMANCE.md are from before it.
       - [ ] VR and panning the camera: they still have the nearest trees in view.

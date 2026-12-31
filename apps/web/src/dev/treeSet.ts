@@ -31,6 +31,11 @@ export function treeReach(): number | undefined {
   const far = asked('tree_reach');
   return far === null || !/^\d{1,4}$/.test(far) ? undefined : Number(far);
 }
+/** ?tree_sharp=N: a tree is a model only where a pixel of its picture would be more than N of the screen's wide (1); 0.01: wherever it stands. */
+export function treeSharp(): number | undefined {
+  const share = asked('tree_sharp');
+  return share === null || !/^\d{1,2}(\.\d+)?$/.test(share) || !Number(share) ? undefined : Number(share);
+}
 /**
  * The shape the models fill in flight (render/treeFocus.ts) with other numbers, for every view: ?tree_lead=2.5 s, ?tree_closer=100 %,
  * ?tree_width=100 m, ?tree_fill=75 %, ?tree_edge=5 %, ?tree_far=1000 m. ?tree_shape=off: null, the nearest trees in view instead.

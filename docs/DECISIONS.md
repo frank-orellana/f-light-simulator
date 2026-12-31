@@ -365,6 +365,9 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **Near trees are drawn only where the camera looks, and the radio's video shows trees as pictures only** (agent, 2026-12-30;
   TREES.md, PERFORMANCE.md, "What the near trees cost"). The video is at most 512 px wide, and models cost it as many triangles as the
   whole screen. No coarser models for the far ones of the nearest trees yet: docs/todo/trees.md has the numbers.
+- **A tree is a model only where its picture has too few pixels for the screen** (agent, 2026-12-30; TREES.md, "In the game"): on every preset. From
+  the air near models cost the Blackview 5 to 7 frames a second and showed nothing the pictures do not. It also ends High's and Ultra's models at
+  some 110 m for a tree of 15 m at 1,080 lines, where they went to 500 m in Frank's shape of 2026-12-29: Frank has not seen that yet (`?tree_sharp=0.01` is as it was).
 - **Small faults of the new trees left as they are** (agent, 2026-12-30): leaf cards seen edge-on from close above (TREES.md, "Known problems"), and
   far pictures made smaller on a device that takes at most 4,096 px, where the change does not show (TREES.md, "Tree sets").
 - **Target device: the kPad** (Frank, 2026-12-26): 60 fps on Low, 40 to 60 on Medium. The Blackview BV4900 Pro

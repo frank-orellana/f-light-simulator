@@ -11,6 +11,9 @@
 // the smallest copy of that shape that holds it reaches. Trees the cockpit hides are left out (cockpitCover.ts).
 // The material is bound once for all the kinds that share it (ModelHost), as treeBatch.ts has it for the pictures: a kind then
 // costs its buffers and its draw, not all of Babylon's work for a mesh, so a set may have many kinds.
+// Only where it can be told from its picture: a tree whose picture has a pixel or more for each of the screen's stays one, however near the
+// others are (sharp). Its size, how far it is, the screen's height, the zoom and the picture's own pixels say so, the same for every set and
+// preset; with none near enough nothing is chosen, sent or drawn.
 // Of the models chosen, only those in the camera's view are sent to be drawn (IN_VIEW): behind it a tree is neither model nor picture.
 // A camera whose picture is small sees every tree as a picture (picturesOnly).
 // The hand-over: over a few metres a tree's model gives way to its picture, dot by dot (the dither of
@@ -56,6 +59,8 @@ const STAY = 0.03;
 const CELL = 16;
 /** With a shape, the models give way to their pictures over the last of their reach, m: there the shape does not end by itself. */
 const EDGE = 20;
+/** Near where a tree's picture is as good, its model gives way over this share of that distance, and BAND at most; one drawn stays chosen until it is this much past it. */
+const GIVES_WAY = 0.1, KEPT = 1.05;
 /** Of the models there may be, so many are left out of the hand-over: a tree that joins from anywhere pushes out none that shows. */
 const LEFT_OVER = 2;
 
@@ -64,14 +69,26 @@ export type Sight = Float32Array;
 export const newSight = (): Sight => Float32Array.of(0, 0, 1, 0, 1, 0, 0, 1, 0, 1);
 
 const AHEAD = Vector3.Forward(), UP = Vector3.Up(), way = new Vector3();
+/** Half the height of a camera's picture, 1 m away, m. */
+function halfHigh(camera: Camera) {
+  const half = Math.tan(camera.fov / 2);
+  return camera.fovMode === Camera.FOVMODE_HORIZONTAL_FIXED ? half / camera.getEngine().getAspectRatio(camera) : half;
+}
+/** How many pixels a camera draws 1 m with, 1 m away in the middle of its picture: half as many at 2 m. In VR, an eye. */
+export function pixelsOf(camera: Camera) {
+  const eye = camera.rigCameras[0], engine = camera.getEngine();
+  if (!eye) return engine.getRenderHeight() * camera.viewport.height / 2 / halfHigh(camera);
+  return (eye.outputRenderTarget ?? engine).getRenderHeight() * eye.viewport.height / 2 * Math.abs(eye.getProjectionMatrix().m[5]);
+}
+
 /** What a camera sees, the shape of its picture, and wider by as much on every side, rad. In VR, what either eye does. */
 export function sightOf(camera: Camera, sight: Sight, wider = WIDER) {
   camera.getDirectionToRef(AHEAD, way);
   way.normalize().toArray(sight, 0);
   camera.getDirectionToRef(UP, way);
   way.normalize().toArray(sight, 3);
-  const aspect = camera.getEngine().getAspectRatio(camera), side = Math.tan(camera.fov / 2), up = camera.fovMode === Camera.FOVMODE_HORIZONTAL_FIXED ? side / aspect : side;
-  let across = Math.atan(up * aspect), high = Math.atan(up);
+  const up = halfHigh(camera);
+  let across = Math.atan(up * camera.getEngine().getAspectRatio(camera)), high = Math.atan(up);
   if (camera.rigCameras.length) across = high = HEADSET;
   for (const eye of camera.rigCameras) {
     // Each eye sees farther to its own side, and in some headsets looks that way too.
@@ -171,11 +188,11 @@ export class NearestPlaces {
    * The nearest `most` to a point within reach, in `found`: how many. sight: those out of it count as farther; curve: how far each
    * counts as, in place of its distance (both as nearestFar in the shader). hidden: whether one, so far from the point, is left out.
    * guess: how far the nearest are thought to reach, m, such as a little past the last search's radius. It only saves time: only the
-   * ground within it is looked at, and more if too few are there, so the answer is the same whatever it is.
+   * ground within it is looked at, and more if too few are there, so the answer is the same whatever it is. Infinity: all within reach at once.
    */
   search(x: number, y: number, z: number, most: number, reach: number, sight?: Sight, curve?: Curve, hidden?: (id: number, dx: number, dy: number, dz: number) => boolean, guess = 2 * this.cell) {
     let count = this.within(guess, x, y, z, most, reach, sight, curve, hidden);
-    while (count <= most && guess < Infinity) {
+    while (count <= most && guess < (curve ? Infinity : reach)) {
       guess = guess < reach ? 2 * guess : Infinity;
       count = this.within(guess, x, y, z, most, reach, sight, curve, hidden);
     }
@@ -282,7 +299,7 @@ class NearestFade extends MaterialPluginBase {
   /**
    * spheres: where the models are, about the camera and about the aircraft: x, y, z and how far out (0: none), m; then
    * how far out each one's hand-over to the pictures starts; then the camera's Sight; then the Curve (its last below 0: none) and
-   * with it the models' reach.
+   * with it the models' reach; at SHARP, how far off a tree 1 m tall has a picture as good, m.
    */
   constructor(material: Material, spheres: Float32Array, models: boolean) {
     super(material, 'NearestFade', 211, { NEAREST_FADE: false, NEAREST_MODELS: false }); // before the leaves' short program, which ends the shader
@@ -317,7 +334,7 @@ uniform vec3 nearestUp;
     const models = activeCamera && withoutModels.has(activeCamera) ? 0 : 1;
     ubo.updateFloat4('nearestEye', s[0] - o.x, s[1] - o.y, s[2] - o.z, s[3] * models);
     ubo.updateFloat4('nearestAircraft', s[4] - o.x, s[5] - o.y, s[6] - o.z, s[7] * models);
-    ubo.updateFloat4('nearestStarts', s[8], s[9], s[24], 0);
+    ubo.updateFloat4('nearestStarts', s[8], s[9], s[24], s[SHARP]);
     ubo.updateFloat3('nearestAhead', s[10], s[11], s[12]);
     ubo.updateFloat3('nearestUp', s[13], s[14], s[15]);
     ubo.updateFloat4('nearestView', s[16], s[17], s[18], s[19]);
@@ -346,13 +363,21 @@ float nearestFar(vec3 to) {
   return far + ${OUTSIDE.toFixed(1)} * max(max(across, high) - ${BALL.toFixed(1)}, 0.0);
 }
 #endif`,
-        // The same all over a tree. All of its corners at one point: nothing is drawn.
+        // The same all over a tree. All of its corners at one point: nothing is drawn. sharp: as `sharp` in nearestTrees.
         CUSTOM_VERTEX_MAIN_END: `
 #ifdef NEAREST_FADE
-  vec3 fromEye = finalWorld[3].xyz - nearestEye.xyz;
-  float within = nearestCurve.w >= 0.0 ? clamp((nearestStarts.z - length(fromEye)) / ${EDGE.toFixed(1)}, 0.0, 1.0) : 1.0;
-  vNearest = max(within * nearestIn(nearestEye, nearestStarts.x, nearestFar(fromEye)),
-    nearestIn(nearestAircraft, nearestStarts.y, distance(finalWorld[3].xyz, nearestAircraft.xyz)));
+  vNearest = 0.0;
+  if (nearestEye.w > 0.0) {
+    vec3 fromEye = finalWorld[3].xyz - nearestEye.xyz;
+    float size = sqrt(max(max(dot(finalWorld[0].xyz, finalWorld[0].xyz), dot(finalWorld[1].xyz, finalWorld[1].xyz)), dot(finalWorld[2].xyz, finalWorld[2].xyz)));
+    float far = nearestStarts.w * size;
+    float sharp = clamp((far - length(fromEye + vec3(0.0, 0.5 * size, 0.0))) / min(${BAND.toFixed(1)}, ${GIVES_WAY} * far), 0.0, 1.0);
+    if (sharp > 0.0) {
+      float within = nearestCurve.w >= 0.0 ? clamp((nearestStarts.z - length(fromEye)) / ${EDGE.toFixed(1)}, 0.0, 1.0) : 1.0;
+      vNearest = sharp * max(within * nearestIn(nearestEye, nearestStarts.x, nearestFar(fromEye)),
+        nearestIn(nearestAircraft, nearestStarts.y, distance(finalWorld[3].xyz, nearestAircraft.xyz)));
+    }
+  }
 #ifdef NEAREST_MODELS
   if (vNearest <= 0.0) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
 #else
@@ -389,6 +414,8 @@ export interface DrawnTree { kind: number; matrix: Matrix; looks: number[][] }
 interface NearTree extends DrawnTree { id: number; round: number; sent: boolean; far: Float64Array }
 /** How far a near tree is from the camera, squared, m2; how far out of the view, m (below 0: in it); the same, less by its STAY. */
 const AWAY = 0, OUT = 1, PAST = 2;
+/** Where, past the rest of what the shader is given, how far off the picture of a tree 1 m tall is as good stands. */
+const SHARP = 38;
 
 /** Draws the models that share a material and what their corners have: one mesh to Babylon, whatever kinds there are. */
 class ModelHost extends Mesh {
@@ -436,13 +463,14 @@ export interface NearestTrees {
 
 /**
  * models: per kind, the meshes that make a tree 1 m tall at the origin; count: how many trees are drawn
- * with them; pictures: the material that draws those trees farther away; all: how many trees there are, and
+ * with them; pictures: the material that draws those trees farther away; detail: how many pixels its picture has
+ * for each metre of a tree 1 m tall, 0 until it is there (then no tree is a model); all: how many trees there are, and
  * treeAt: one of them, by its place in the order they are added. Only where each stands is kept, and the rest
  * asked for again as it comes near: kept, it was 23 MB in a map of 195,000 trees.
  */
-export function nearestTrees(models: Mesh[][], count: number, pictures: Material, all: number, treeAt: (i: number) => DrawnTree, reach: number, wider = WIDER): NearestTrees {
+export function nearestTrees(models: Mesh[][], count: number, pictures: Material, detail: () => number, all: number, treeAt: (i: number) => DrawnTree, reach: number, wider = WIDER): NearestTrees {
   // Past what the shader is given: the Sight that culls the models, and where it is from.
-  const spheres = new Float32Array(38), sight: Sight = spheres.subarray(10, 20), view: Sight = spheres.subarray(25, 35);
+  const spheres = new Float32Array(SHARP + 1), sight: Sight = spheres.subarray(10, 20), view: Sight = spheres.subarray(25, 35);
   spheres[24] = reach;
   const materials = [...new Set(models.flat().map((m) => m.material!))];
   for (const m of materials) new NearestFade(m, spheres, true);
@@ -451,8 +479,8 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
   for (const m of wood) m.needAlphaTestingForMesh = () => true;
   new NearestFade(pictures, spheres, false);
   const feet = new Float32Array(3 * all);
-  /** The room each whole tree takes: half its height, and how wide it is from the trunk, m; sizes: of each kind's model. */
-  const rooms = new Float32Array(2 * all), sizes = models.map((meshes) => {
+  /** The room each whole tree takes: half its height, and how wide it is from the trunk, m; and how many times the model's size it is. sizes: of each kind's model. */
+  const rooms = new Float32Array(3 * all), sizes = models.map((meshes) => {
     let high = 0, wide = 0;
     for (const mesh of meshes) {
       const at = mesh.getVerticesData('position') ?? [];
@@ -460,14 +488,14 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
     }
     return { half: high / 2, wide };
   });
-  let places: NearestPlaces | undefined, added = 0, look = 0, shown = true, shaped = false, round = 0;
+  let places: NearestPlaces | undefined, added = 0, biggest = 0, look = 0, shown = true, shaped = false, round = 0;
   /** The trees drawn, by number, each kept while it is among the nearest. */
   const drawn = new Map<number, NearTree>();
   /** What the last choice was made from (the spheres' own numbers), and whether another is due whatever they are. */
   const asked = new Float32Array(spheres.length);
   let stale = true;
-  /** About the camera and about the aircraft: where the widest gap starts and ends and how far out the models reach (0: none), m. */
-  const gaps = [new Float32Array(3), new Float32Array(3)];
+  /** About the camera and about the aircraft: where the widest gap starts and ends and how far out the models reach (0: none), m; how far to look at the next choice. */
+  const gaps = [0, 1].map(() => Float32Array.of(0, 0, 0, Infinity));
   const hosts = new Map<string, ModelHost>(), hostOf = new Map<Mesh, ModelHost>();
   for (const mesh of models.flat()) {
     const key = `${mesh.material!.uniqueId}/${mesh.getVerticesDataKinds().sort().join()}`;
@@ -491,16 +519,28 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
   });
   /** The kinds with trees to draw, the one with the nearest first. */
   const order: typeof copies = [];
-  /** The nearest to a point join the drawn; those already there stay as they are. */
-  function gather(p: Vector3, most: number, which: number, sight?: Sight, curve?: Curve, hidden?: Hidden) {
-    const gap = gaps[which], guess = gap[2] ? 1.05 * gap[2] + 2 : undefined; // a frame's flight farther
-    const n = most ? places!.search(p.x, p.y, p.z, most, reach, sight, curve, hidden && ((id, dx, dy, dz) => hidden(dx, dy + rooms[2 * id], dz, rooms[2 * id], rooms[2 * id + 1])), guess) : 0;
+  /** From the camera to the point searched about, and what the aircraft hides. */
+  let fromX = 0, fromY = 0, fromZ = 0, cover: Hidden | undefined;
+  /** Whether a tree has no use for a model: its picture is as good so far from the camera, or it can't be seen. */
+  function leftOut(id: number, dx: number, dy: number, dz: number) {
+    const at = 3 * id, size = rooms[at + 2], far = spheres[SHARP] * size, x = dx + fromX, y = dy + fromY + size / 2, z = dz + fromZ, away = x * x + y * y + z * z;
+    if (away > far * far && (away > (KEPT * far) ** 2 || !drawn.has(id))) return true;
+    return !!cover?.(dx, dy + rooms[at], dz, rooms[at], rooms[at + 1]);
+  }
+  /** The nearest to a point join the drawn; those already there stay as they are. How many. */
+  function gather(p: Vector3, eye: Vector3, most: number, within: number, which: number, sight?: Sight, curve?: Curve, hidden?: Hidden) {
+    const gap = gaps[which];
+    fromX = p.x - eye.x; fromY = p.y - eye.y; fromZ = p.z - eye.z;
+    cover = hidden;
+    const n = most && within ? places!.search(p.x, p.y, p.z, most, within, sight, curve, leftOut, gap[3]) : 0;
     gap[2] = 0;
-    if (!n) return;
+    gap[3] = Infinity; // few: all of them, at one look
+    if (!n) return 0;
     places!.gap(n, Math.ceil(SURE * n));
     gap[0] = places!.start;
     gap[1] = places!.end;
     gap[2] = places!.radius;
+    if (n === most) gap[3] = 1.05 * gap[2] + 2; // a frame's flight farther
     for (let i = 0; i < n; i++) {
       const id = places!.found[i], known = drawn.get(id);
       if (known) { known.round = round; continue; }
@@ -508,6 +548,7 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
       drawn.set(id, tree);
       kind.trees.push(tree);
     }
+    return n;
   }
   /** The hand-over about a point goes to its gap. follow: how much of the way. */
   function ease(which: number, follow: number) {
@@ -523,7 +564,7 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
     const x = spheres[35], y = spheres[36], z = spheres[37];
     const sx = uy * az - uz * ay, sy = uz * ax - ux * az, sz = ux * ay - uy * ax;
     for (const { trees } of copies) for (const { id, far } of trees) {
-      const half = rooms[2 * id], wide = rooms[2 * id + 1], room = Math.sqrt(half * half + wide * wide) + IN_VIEW;
+      const half = rooms[3 * id], wide = rooms[3 * id + 1], room = Math.sqrt(half * half + wide * wide) + IN_VIEW;
       const dx = feet[3 * id] - x, dy = feet[3 * id + 1] + half - y, dz = feet[3 * id + 2] - z, along = dx * ax + dy * ay + dz * az;
       const side = Math.abs(dx * sx + dy * sy + dz * sz) * cosAcross - along * sinAcross, high = Math.abs(dx * ux + dy * uy + dz * uz) * cosHigh - along * sinHigh;
       far[OUT] = Math.max(side, high) - room;
@@ -598,9 +639,11 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
     meshes: new Set(hosts.values()),
     materials,
     add({ m }, kind) {
-      const { half, wide } = sizes[kind], tree = 2 * added / 3;
+      const { half, wide } = sizes[kind], tree = added;
       rooms[tree] = half * m[5] + wide * Math.hypot(m[1], m[9]); // more where it leans
       rooms[tree + 1] = wide * Math.max(Math.hypot(m[0], m[2]), Math.hypot(m[8], m[10])) + 2 * half * Math.hypot(m[4], m[6]);
+      rooms[tree + 2] = Math.max(Math.hypot(m[0], m[1], m[2]), Math.hypot(m[4], m[5], m[6]), Math.hypot(m[8], m[9], m[10]));
+      biggest = Math.max(biggest, rooms[tree + 2]);
       for (let k = 12; k < 15; k++) feet[added++] = m[k];
     },
     *build() { places = new NearestPlaces(feet, count, yield* squaresOf(feet)); },
@@ -613,6 +656,9 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
       if (curve) spheres.set(curve, 20); else spheres[23] = -1;
       sightOf(camera, view, SPARE);
       camera.globalPosition.toArray(spheres, 35);
+      // Little by little: the picture's resolution may change in steps.
+      const pixels = detail(), sharp = pixels && pixelsOf(camera) / pixels, was = spheres[SHARP];
+      spheres[SHARP] = was && Math.abs(sharp - was) > 0.002 * sharp ? was + (sharp - was) * follow : sharp;
       // Chosen again only when something moved: the rest of the time, only the hand-over goes on.
       let same = !stale && !hidden;
       for (let i = 0; i < asked.length && same; i++) same = asked[i] === spheres[i] || i === 3 || i > 6 && i < 10;
@@ -620,9 +666,11 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
         stale = !!hidden; // the cover may be another by the next frame
         asked.set(spheres);
         round++;
-        const forAircraft = Math.round(count * AIRCRAFT * Math.min(Vector3.Distance(eye, aircraft) / APART, 1));
-        gather(eye, count - forAircraft, 0, sight, curve, hidden);
-        gather(aircraft, forAircraft, 1);
+        // No tree farther than this can be a model, so an aircraft twice as far has none about it.
+        const within = Math.min(reach, (KEPT * spheres[SHARP] + 0.5) * biggest), apart = Vector3.Distance(eye, aircraft);
+        const forAircraft = within ? Math.round(count * AIRCRAFT * Math.min(apart / APART, 1) * Math.max(Math.min(2 - apart / within, 1), 0)) : 0;
+        const some = gather(eye, eye, count - forAircraft, within, 0, sight, curve, hidden);
+        gather(aircraft, eye, some && forAircraft, within, 1);
         send(eye);
       }
       ease(0, shaped === !!curve ? follow : 1);

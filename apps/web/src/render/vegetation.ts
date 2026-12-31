@@ -44,7 +44,7 @@ import { forestOf, treeLook, treeRandom, treeShape, type Forest, type SpeciesKin
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { coverByAlpha, defineSoft, softEdges } from './softEdges';
-import { treeDissolve, OLD_TREES, treeFolder, treeMargin, treeReach, treeSet, treesNear } from '../dev/treeSet';
+import { treeDissolve, OLD_TREES, treeFolder, treeMargin, treeReach, treeSet, treeSharp, treesNear } from '../dev/treeSet';
 import { nearestTrees, type DrawnTree, type NearestTrees } from './nearestTrees';
 import { closeUp, Copies, tiled, type CloseUp } from './tiles';
 import { inSlices } from './slices';
@@ -1127,7 +1127,9 @@ function planter(
   fadeWithDistance(meshes.merged.material!, end1 * (1 - BAND), end1, ...end0 ? [end0 * (1 - BAND), end0] as const : [-2, -1] as const, false, treeDissolve());
   fadeWithDistance(meshes.impostor.material!, reach * (1 - BAND), reach, end1 * (1 - BAND), end1, true, treeDissolve());
   const nearModel = trees.models && modelMeshes(scene, trees, trees.models, fine);
-  const nearest = nearModel && nearestTrees(nearModel, count, meshes.merged.material!, all, treeAt, Math.min(treeReach() ?? NEAREST_REACH, end1 * (1 - BAND)), treeMargin());
+  /** Two rows a kind, each the whole view high; as large as this device has the picture. */
+  const pictureDetail = () => trees.billboards.getSize().height / (2 * trees.info.kinds.length) / (2 * (trees.info.frame ?? BILLBOARD_HALF)) * (treeSharp() ?? 1);
+  const nearest = nearModel && nearestTrees(nearModel, count, meshes.merged.material!, pictureDetail, all, treeAt, Math.min(treeReach() ?? NEAREST_REACH, end1 * (1 - BAND)), treeMargin());
   const copies = new Copies(all, looks);
   // Per level, per kind: the meshes of its trees.
   const close = end0 ? closeUp(meshes.trunks.map((t, k) => [t, meshes.clusters[k], ...core ? [meshes.cores[k]] : []]), end0, SIDES[0], copies, 'tint') : undefined;
