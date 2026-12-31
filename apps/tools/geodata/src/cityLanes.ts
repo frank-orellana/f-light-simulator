@@ -35,4 +35,4 @@ export async function inLanes<T>(program: string, count: number, tiles: readonly
 }
 
 /** Looks under the bridges round a place that was just built. What is wrong comes from a source and is no reason to be without the map: it only says so. */
-export const warnOfBridges = (places: string, ...args: string[]) => { spawnSync(process.execPath, [join(ROOT, 'src', 'checkBridges.ts'), ...args], { stdio: 'inherit', env: { ...process.env, F_LIGHT_PLACES: places } }); };
+export const warnOfBridges = (places: string, ...args: string[]) => { spawnSync(process.execPath, [join(ROOT, 'src', 'checkBridges.ts'), ...args], { stdio: 'inherit', windowsHide: true, env: { ...process.env, F_LIGHT_PLACES: places } }); };
