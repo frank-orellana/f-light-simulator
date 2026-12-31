@@ -31,7 +31,8 @@ export function compileBeside(engine: Engine) {
     if (fence) {
       if (now - fence.asked < AGAIN) return false;
       fence.asked = now;
-      if (!gl.isContextLost() && gl.getSyncParameter(fence.sync, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+      // Not to be asked after once the graphics were lost and came back: that shader is made anew, with its own.
+      if (!gl.isContextLost() && (!gl.isSync(fence.sync) || gl.getSyncParameter(fence.sync, gl.SYNC_STATUS) !== gl.SIGNALED)) return false;
       gl.deleteSync(fence.sync);
       fences.delete(pipeline);
     }
