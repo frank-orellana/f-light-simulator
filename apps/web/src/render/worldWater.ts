@@ -16,6 +16,7 @@ import type { Season } from '@f-light/core/settings';
 import { tileName, tileOf, tileRect, type TileKey } from '@f-light/core/worldTiles';
 import { localToGeo, outlineSpans, random } from '@f-light/core/map';
 import { decodeWorldWater, WATER_SIDE, wetShare, WORLD_WATER_VERSION, WORLD_WATER_ZOOM, type WaterTile } from '@f-light/core/worldWater';
+import type { BuildQueue } from './buildQueue';
 import { fetchTileFile } from './worldFiles';
 
 /** Pixels a side of each picture; half its side, m (6 and 27 m a pixel): the far one goes past the haze (scene.ts). */
@@ -30,6 +31,8 @@ const OFF = 1 / 7, EVERY = 0.4;
 const EDGE = 0.06, DRY = Math.round(255 * (0.5 - 2 * EDGE)), WET = 255 - DRY;
 /** Lines of an outline's water in each row of a picture. */
 const LINES = 4;
+/** Rows painted at a time (buildQueue.ts, Job). */
+const ROWS = 128;
 /** Tiles kept at most; the farthest go first. */
 const KEEP = 64;
 
@@ -128,8 +131,10 @@ vec3 shadeWater(vec3 base, vec3 world, vec3 eye, float wet) {
 #endif
 `;
 
+/** A picture's middle, and half its side, m. */
+interface Place { x: number; z: number; half: number }
 /** One of the two pictures. */
-interface Picture { texture: RawTexture; data: Uint8Array; x: number; z: number; half: number; there: boolean; stale: boolean; painted: number }
+interface Picture extends Place { texture: RawTexture; data: Uint8Array; there: boolean; stale: boolean; painted: number }
 
 /** Gives a material waterMask() and shadeWater(); own: it shades its water itself, else what its texture or corners give is. */
 class WaterShade extends MaterialPluginBase {
@@ -176,7 +181,7 @@ class WaterShade extends MaterialPluginBase {
 }
 
 export type WorldWater = ReturnType<typeof createWorldWater>;
-export function createWorldWater(scene: Scene) {
+export function createWorldWater(scene: Scene, builds: BuildQueue) {
   const picture = (name: string, half: number): Picture => {
     const data = new Uint8Array(PX * PX), texture = RawTexture.CreateLuminanceTexture(data, PX, PX, scene, false, false, Texture.BILINEAR_SAMPLINGMODE);
     texture.name = name;
@@ -192,27 +197,27 @@ export function createWorldWater(scene: Scene) {
   let open: number | undefined, body = INLAND;
 
   /** Fills a picture's rows from z0 to z1 with stretches: of(z) has row's, as places along x, m. */
-  function fill(p: Picture, x0: number, z0: number, z1: number, cell: number, rowOf: (z: number) => ArrayLike<number> | undefined, from: (z: number) => [number, number]) {
+  function fill(data: Uint8Array, p: Place, x0: number, z0: number, z1: number, cell: number, rowOf: (z: number) => ArrayLike<number> | undefined, from: (z: number) => [number, number]) {
     const m = 2 * p.half / PX, left = p.x - p.half, low = p.z - p.half;
     const px = (x: number) => Math.min(PX, Math.max(0, Math.ceil((x - left) / m - 0.5)));
     for (let y = Math.max(0, Math.ceil((z0 - low) / m - 0.5)), end = Math.min(PX, Math.ceil((z1 - low) / m - 0.5)); y < end; y++) {
       const z = low + (y + 0.5) * m, runs = rowOf(z);
       if (!runs) continue;
       const [a, b] = from(z);
-      for (let k = a; k < b; k += 2) p.data.fill(WET, y * PX + px(x0 + runs[k] * cell), y * PX + px(x0 + runs[k + 1] * cell));
+      for (let k = a; k < b; k += 2) data.fill(WET, y * PX + px(x0 + runs[k] * cell), y * PX + px(x0 + runs[k + 1] * cell));
     }
   }
 
-  /** Fills a picture with outlines' water, by how much of each pixel it takes. */
-  function fillOutlines(p: Picture, outlines: readonly number[][]) {
+  /** Fills ROWS of a picture, from start on, with outlines' water, by how much of each pixel it takes. */
+  function fillOutlines(data: Uint8Array, p: Place, outlines: readonly number[][], start: number) {
     const m = 2 * p.half / PX, left = p.x - p.half, full = 255 / LINES, sum = new Float32Array(PX);
-    let row = 0;
+    let row = start;
     const write = () => {
-      for (let i = 0; i < PX; i++) if (sum[i]) p.data[row * PX + i] = Math.min(255, sum[i] + 0.5);
+      for (let i = 0; i < PX; i++) if (sum[i]) data[row * PX + i] = Math.min(255, sum[i] + 0.5);
       sum.fill(0);
     };
-    outlineSpans(outlines, p.z - p.half + m / LINES / 2, m / LINES, PX * LINES, (line, from, to) => {
-      const y = Math.floor(line / LINES);
+    outlineSpans(outlines, p.z - p.half + start * m + m / LINES / 2, m / LINES, ROWS * LINES, (line, from, to) => {
+      const y = start + Math.floor(line / LINES);
       if (y !== row) { write(); row = y; }
       const a = Math.max(0, (from - left) / m), b = Math.min(PX, (to - left) / m);
       if (b <= a) return;
@@ -225,28 +230,37 @@ export function createWorldWater(scene: Scene) {
     write();
   }
 
-  function paint(p: Picture) {
-    p.data.fill(DRY);
-    if (map?.origin) for (const { tile, water } of tiles.values()) {
+  /** Paints a picture of another place, or of the same one again; shown once it is whole. */
+  function* paint(p: Picture, at: Place) {
+    const forMap = map, { data } = p;
+    p.stale = false; // a tile that comes meanwhile makes it so again
+    data.fill(DRY);
+    if (map?.origin) for (const { tile, water } of [...tiles.values()]) {
       if (!water) continue;
       const r = tileRect(map.origin, tile);
-      if (r.x1 < p.x - p.half || r.x0 > p.x + p.half || r.z1 < p.z - p.half || r.z0 > p.z + p.half) continue;
+      if (r.x1 < at.x - at.half || r.x0 > at.x + at.half || r.z1 < at.z - at.half || r.z0 > at.z + at.half) continue;
       const row = (z: number) => Math.min(WATER_SIDE - 1, Math.max(0, Math.floor((z - r.z0) / (r.z1 - r.z0) * WATER_SIDE)));
-      fill(p, r.x0, r.z0, r.z1, (r.x1 - r.x0) / WATER_SIDE, () => water.runs, (z) => [water.rows[row(z)], water.rows[row(z) + 1]]);
+      fill(data, at, r.x0, r.z0, r.z1, (r.x1 - r.x0) / WATER_SIDE, () => water.runs, (z) => [water.rows[row(z)], water.rows[row(z) + 1]]);
+      yield;
+      if (map !== forMap) return;
     }
     const own = map?.water;
     if (own?.rows.length) {
       // The map's own says it all where it is: also what is dry.
-      const m = 2 * p.half / PX, px = (v: number) => Math.min(PX, Math.max(0, Math.round((v + p.half) / m)));
-      const a = px(-own.reach - p.x), b = px(own.reach - p.x);
-      for (let y = px(-own.reach - p.z); y < px(own.reach - p.z); y++) p.data.fill(own.outlines ? 0 : DRY, y * PX + a, y * PX + b);
+      const m = 2 * at.half / PX, px = (v: number) => Math.min(PX, Math.max(0, Math.round((v + at.half) / m)));
+      const a = px(-own.reach - at.x), b = px(own.reach - at.x);
+      for (let y = px(-own.reach - at.z); y < px(own.reach - at.z); y++) data.fill(own.outlines ? 0 : DRY, y * PX + a, y * PX + b);
       const row = (z: number) => own.rows[Math.floor((z + own.reach) / own.cell)];
-      if (own.outlines) fillOutlines(p, own.outlines);
-      else fill(p, -own.reach, -own.reach, own.reach, own.cell, row, (z) => [0, row(z).length]);
+      if (own.outlines) for (let y = 0; y < PX; y += ROWS) {
+        fillOutlines(data, at, own.outlines, y);
+        yield;
+        if (map !== forMap) return;
+      }
+      else fill(data, at, -own.reach, -own.reach, own.reach, own.cell, row, (z) => [0, row(z).length]);
     }
-    p.texture.update(p.data);
+    p.texture.update(data);
+    ({ x: p.x, z: p.z, half: p.half } = at);
     p.there = true;
-    p.stale = false;
     p.painted = clock;
   }
 
@@ -254,11 +268,13 @@ export function createWorldWater(scene: Scene) {
     const name = tileName(tile), entry: { tile: TileKey; water?: WaterTile; wet?: number } = { tile };
     tiles.set(name, entry);
     fetchTileFile('water', name, WORLD_WATER_VERSION).then((file) => {
-      if (!file || tiles.get(name) !== entry) return;
-      entry.water = decodeWorldWater(file);
-      entry.wet = wetShare(entry.water);
-      map!.world?.setWater(tile, entry.water);
-      near.stale = far.stale = true;
+      if (file) builds.addGround(entry, () => {
+        if (tiles.get(name) !== entry) return;
+        entry.water = decodeWorldWater(file);
+        entry.wet = wetShare(entry.water);
+        map!.world?.setWater(tile, entry.water);
+        near.stale = far.stale = true;
+      });
     }).catch(() => {}); // the ground's height tells the sea, as without it
     return entry;
   }
@@ -290,9 +306,7 @@ export function createWorldWater(scene: Scene) {
       body = INLAND;
       // Till tiles come, and where there are none (an invented map): the map's own, whole.
       if (map?.water?.rows.length) {
-        near.x = near.z = 0;
-        near.half = map.water.reach;
-        paint(near);
+        for (const _ of paint(near, { x: 0, z: 0, half: map.water.reach })); // to the end
       }
     },
     /** Every now and then: the camera at x, z in the map's frame; dt: seconds since the last time. */
@@ -318,8 +332,8 @@ export function createWorldWater(scene: Scene) {
       for (const [p, half] of [[near, NEAR], [far, FAR]] as const) {
         const off = p.half !== half || !p.there || Math.max(Math.abs(x - p.x), Math.abs(z - p.z)) > half * OFF;
         if (!off && !(p.stale && clock - p.painted > EVERY)) continue;
-        if (off) { p.half = half; p.x = x; p.z = z; }
-        paint(p);
+        const at = off ? { x, z, half } : { x: p.x, z: p.z, half };
+        builds.addGround(p, () => paint(p, at));
         return;
       }
     },
