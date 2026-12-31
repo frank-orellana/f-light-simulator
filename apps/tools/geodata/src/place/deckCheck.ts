@@ -10,15 +10,17 @@ import { ancestorTile, decodeCityTile, decodeTerrain, localToGeo, MAX_TERRAIN_ZO
 const STEP = 1;
 /** Room lower than this is not looked at, m: nothing flies there, at an abutment the ground is that near, and where decks meet it is one's body. */
 const ROOM = 2;
-/** Faults this near to each other are one, m. */
-const NEAR = 40;
+/** Faults this near to each other are one, m; the feet of legs stand by themselves. */
+const NEAR = 40, NEAR_FEET = 6;
+/** Something solid this tall that ends in the air is a leg, m, if it covers as much as that, m², and ends within this of its middle, m: a truss's bars are thinner, a deep deck longer, and a cross beam has legs on both sides. */
+const LEG = { tall: 10, area: 3, wide: 35 };
 /** What stands this near to a bridge is looked at with it, m: walls and decks beside it. */
 const BESIDE = 20;
 /** A building with most of its underside this high over its foot is a footbridge or a roof on legs, m. */
 const RAISED = 2;
 
-/** solid: air for the eye, and the game crashes in it; no top: a deck seen from below only, which one falls through. */
-export interface DeckFault { kind: 'solid' | 'no top'; lat: number; lon: number; /** The room's lowest and highest point, m from the sea. */ from: number; to: number; /** Seen from above, m². */ area: number; /** Of the solid air, m³. */ room: number }
+/** solid: air for the eye, and the game crashes in it; no top: a deck seen from below only, which one falls through; leg: a pier or a tower that ends in the air over the ground or the water. */
+export interface DeckFault { kind: 'solid' | 'no top' | 'leg'; lat: number; lon: number; /** The room's lowest and highest point, m from the sea. */ from: number; to: number; /** Seen from above, m². */ area: number; /** Of the solid air, or of the air under a leg, m³. */ room: number }
 export interface DeckCheck { /** Of the tops of all the decks looked at, m². */ area: number; faults: DeckFault[] }
 
 interface Stands { of: CityBuilding; x: number; z: number; box: [west: number, south: number, east: number, north: number] }
@@ -49,12 +51,14 @@ export function checkDecks(tile: TileKey, read: (kind: 'city' | 'terrain', tile:
   for (const { of, ...s } of decks) for (let f = 0; f < of.own; f++) for (const [px, pz, share, py, up] of spread(of.points, of.faces[f].corners, STEP)) {
     const x = s.x + px, z = s.z + pz, y = footOf({ of, ...s }) + py;
     if (up > 0) area += share;
+    const foot = of.sea && up < 0 && faces.under(x, y, z, () => land(x, z));
+    if (foot && foot.solid >= LEG.tall && y - foot.from >= ROOM && !faces.reaches(x, y + LEG.tall / 2, z, LEG.wide) && !faces.between(x, y - 1, z, LEG.wide)) spots.push({ kind: 'leg', x, z, from: foot.from, to: y, area: share, room: share * (y - foot.from) });
     const bare = faces.bare(x, y, z, up, () => land(x, z));
     if (!bare) continue;
     if (up < 0) { if (y - Math.max(0, land(x, z)) >= ROOM) spots.push({ kind: 'no top', x, z, ...bare, area: share, room: 0 }); }
     else if (bare.to - bare.from >= ROOM && solids.wayOut([x, (bare.from + y) / 2, z], out, land, 0) && bridges.open(x, (bare.from + y) / 2, z)) spots.push({ kind: 'solid', x, z, ...bare, area: share, room: share * (y - bare.from) });
   }
-  return { area, faults: grouped(spots).map(({ x, z, ...fault }) => { const [lat, lon] = localToGeo(origin, x, z); return { ...fault, lat, lon }; }) };
+  return { area, faults: grouped(spots).filter((g) => g.kind !== 'leg' || g.area >= LEG.area).map(({ x, z, ...fault }) => { const [lat, lon] = localToGeo(origin, x, z); return { ...fault, lat, lon }; }) };
 }
 
 function placed({ points: p }: CityBuilding, x: number, z: number): Omit<Stands, 'of'> {
@@ -96,7 +100,7 @@ interface Spot { kind: DeckFault['kind']; x: number; z: number; from: number; to
 function grouped(spots: Spot[]): Spot[] {
   const groups: Spot[] = [];
   for (const s of [...spots].sort((a, b) => b.room - a.room || b.area - a.area)) {
-    const at = groups.find((g) => g.kind === s.kind && Math.hypot(g.x - s.x, g.z - s.z) < NEAR);
+    const at = groups.find((g) => g.kind === s.kind && Math.hypot(g.x - s.x, g.z - s.z) < (s.kind === 'leg' ? NEAR_FEET : NEAR));
     if (!at) { groups.push({ ...s }); continue; }
     at.area += s.area;
     at.room += s.room;

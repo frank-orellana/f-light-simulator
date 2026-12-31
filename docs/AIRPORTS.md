@@ -109,7 +109,8 @@ What stands in the way, by piece of work:
   not seen from above (the lower sides of a truss's struts) makes walls of air to crash in. (Of a bridge a side that leans out by a hair
   counts as an underside, and gaps up to 5 cm between undersides as none, but not inside something closed: a roof over the point and an underside below it.) So every bridge of a source gets what it lacks when a
   tile is made (`otherSides`, `place/decks.ts`), and `check-bridges` asks the game's own code (core `CitySolids`) under each m² of deck:
-  "solid air", or "no top" for a deck that one falls through, with its place and heights. Room under 2 m, piers, abutments and what stands
+  "solid air", or "no top" for a deck that one falls through, with its place and heights; and "leg ends" for a pier or tower of a bridge at the sea's height that stops
+  2 m or more over the ground or the water (10 m tall or more, 3 m² or more; no deck, and no beam between two legs). Room under 2 m, piers, abutments and what stands
   between walls are no faults. `build-place` and `city-tiles` end with it. It only warns: a fault is the source's, a map with one is better
   than none, and some may be false alarms.
 - **A bridge at its true height** (`place/bridgeHeights.ts`, `pnpm --filter geodata scan-bridge-heights`): all of it moves with its deck, a lower

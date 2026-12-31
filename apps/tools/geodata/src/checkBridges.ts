@@ -1,4 +1,4 @@
-// Looks under every bridge of the city tiles that are built (place/deckCheck.ts): air that the game crashes in, and decks that one falls through.
+// Looks under every bridge of the city tiles that are built (place/deckCheck.ts): air that the game crashes in, decks that one falls through, and legs that end in the air.
 //   pnpm check-bridges              all that are there
 //   pnpm check-bridges KBOS         within 8 km of an airport, a place or a point (lat,lon)
 //   pnpm check-bridges KBOS 20      within 20 km
@@ -18,6 +18,7 @@ import { cityOf, geoToLocal, tileName, tileOf, WORLD_BUILDING_ZOOM, type TileKey
 const LANES = 3;
 /** Faults smaller than this are only counted: a crack between two of a model's triangles. Not by what they cover, m², alone: a curtain a few cm thin, from a truss down to the water, stops an airplane too, m³. */
 const SMALL = { area: 0.5, room: 1 };
+const KIND: Record<DeckFault['kind'], string> = { solid: 'solid air', 'no top': 'no top   ', leg: 'leg ends ' };
 /** A bridge's name goes to a fault this near to one of its corners, m. */
 const NEAR = 40;
 /** No bridge's middle is farther from its end, degrees. */
@@ -34,7 +35,7 @@ else {
   const failed = await inLanes<DeckCheck>(fileURLToPath(import.meta.url), LANES, tiles, (one) => { all.push(one); });
   const faults = all.flatMap((c) => c.faults), large = faults.filter((f) => f.area >= SMALL.area || f.room >= SMALL.room).sort((a, b) => b.room - a.room || b.area - a.area), nameOf = await names(large);
   for (const f of large) {
-    console.log(`  ${f.kind === 'solid' ? 'solid air' : 'no top   '}  ${f.area.toFixed(1).padStart(6)} m²  ${f.room.toFixed(0).padStart(5)} m³  ${f.from.toFixed(1)} to ${f.to.toFixed(1)} m  ${f.lat.toFixed(5)},${f.lon.toFixed(5)}  ${nameOf(f)}`);
+    console.log(`  ${KIND[f.kind]}  ${f.area.toFixed(1).padStart(6)} m²  ${f.room.toFixed(0).padStart(5)} m³  ${f.from.toFixed(1)} to ${f.to.toFixed(1)} m  ${f.lat.toFixed(5)},${f.lon.toFixed(5)}  ${nameOf(f)}`);
   }
   const small = faults.length - large.length, m2 = all.reduce((n, c) => n + c.area, 0);
   console.log(`Bridges: ${tiles.length} city tiles, ${(m2 / 1e4).toFixed(1)} ha of deck: ${large.length} faults${small ? ` and ${small} cracks` : ''} (${Math.round((Date.now() - from) / 1000)} s)`);

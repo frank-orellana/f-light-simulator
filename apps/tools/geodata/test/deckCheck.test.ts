@@ -60,6 +60,14 @@ test('a deck that is seen from below only has no top, until it gets one', () => 
   assert.deepEqual(check(closed(under)).faults, []);
 });
 
+test('a pier that ends in the air is a leg without a foot; one down into the water is none, nor is a bar or a deep cross beam', () => {
+  const high = box([0, 60], [30, 31.6], [0, 10]), pier = (foot: number) => box([28, 32], [foot, 30], [3, 7]);
+  const [fault, ...more] = check(whole(high, pier(5))).faults;
+  assert.deepEqual([fault.kind, Math.round(fault.area), fault.from, fault.to, more.length], ['leg', 16, 0, 5, 0]);
+  const bar = box([10, 10.6], [5, 30], [3, 3.6]), tower = [box([40, 44], [-4, 30], [-4, 0]), box([40, 44], [-4, 30], [10, 14]), box([40, 44], [12, 28], [0, 10])];
+  assert.deepEqual(check(whole(high, pier(-4), bar, ...tower)).faults, []);
+});
+
 test('a building is not looked under, a footbridge between two is', () => {
   const house = { ...box([0, 20], [-1, 8], [0, 10], 'under'), sea: false }, arm = { ...box([20, 40], [5, 8], [3, 6]), sea: false };
   assert.deepEqual(check(house), { area: 0, faults: [] });

@@ -3,12 +3,16 @@
 
 /** Faces nearer to upright than this are walls. */
 const LEVEL = 0.05;
+/** An underside that looks down by at least this is about level: the foot of something, not the side of a leg that leans. */
+const FLAT = 0.9;
 /** Two level faces nearer than this in height are one sheet, seen from both its sides, m (core citySolids.ts). */
 const SHEET = 0.002;
 /** Side of the cells that faces are looked up in, m. */
 const CELL = 4;
 /** So many ways are looked, level and all round, this far, m. */
 const WAYS = 12, SIGHT = 60;
+/** A leg beside a beam is no thinner than this, m. */
+const BESIDE = 2;
 /** x east, y up, z north, triangles wound as the game's (their cross product points in). */
 export class Faces {
   private readonly cells = new Map<number, number[]>();
@@ -53,6 +57,37 @@ export class Faces {
     if (over.some((o) => o.up < 0 && at(o))) return undefined;
     const below = over.findLast((o) => o.y < y && !at(o));
     return below && below.up < 0 ? undefined : { from: Math.max(0, ground(), below?.y ?? 0), to: y };
+  }
+
+  /** Of a place on an underside that is about level: the air under it, down to the next thing, and how much solid is over it, m. Nothing for one that is inside something. */
+  under(x: number, y: number, z: number, ground = () => 0): { from: number; to: number; solid: number } | undefined {
+    const over = this.over(x, z), own = over.findIndex((o) => o.up < -FLAT && Math.abs(o.y - y) < SHEET), below = over[own - 1];
+    if (own < 0 || (below && below.up < 0)) return undefined;
+    // What stands in a deck may have no top of its own: then it ends with that deck.
+    let within = 1, end: number | undefined;
+    for (const o of over.slice(own + 1)) {
+      within -= Math.sign(o.up);
+      if (o.up > 0) end ??= o.y;
+      if (within <= 0) { end = o.y; break; }
+    }
+    return { from: Math.max(0, ground(), below?.y ?? 0), to: y, solid: (end ?? y) - y };
+  }
+
+  /** Whether something solid is at a point: between a roof and an underside. */
+  private solid(x: number, y: number, z: number): boolean {
+    const over = this.over(x, z);
+    return (over.find((o) => o.y > y)?.up ?? 0) > 0 || (over.findLast((o) => o.y < y)?.up ?? 0) < 0;
+  }
+
+  /** Whether it is solid this far from a point, level, on any side: a deck goes on so far, a pier does not. */
+  reaches(x: number, y: number, z: number, far: number): boolean {
+    return Array.from({ length: 2 * WAYS }, (_, w) => Math.PI * w / WAYS).some((angle) => this.solid(x + far * Math.cos(angle), y, z + far * Math.sin(angle)));
+  }
+
+  /** Whether something solid stands on both sides of a point, level, no farther than this: a beam's legs. */
+  between(x: number, y: number, z: number, far: number): boolean {
+    const meets = (angle: number) => { for (let d = BESIDE; d <= far; d += BESIDE) if (this.solid(x + d * Math.cos(angle), y, z + d * Math.sin(angle))) return true; return false; };
+    return Array.from({ length: WAYS }, (_, w) => Math.PI * w / WAYS).some((angle) => meets(angle) && meets(angle + Math.PI));
   }
 
   /**
