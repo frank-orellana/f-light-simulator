@@ -15,6 +15,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { Constants } from '@babylonjs/core/Engines/constants';
 import type { FieldMap } from '@f-light/core/map';
+import { magnitude } from '@f-light/core/math';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { STREET_FILE_VERSION, type Street, type StreetKind } from '@f-light/core/streetFile';
 import { decodeStreetTile, streetBox, WORLD_STREET_ZOOM } from '@f-light/core/worldStreets';
@@ -168,7 +169,7 @@ export function createStreets(scene: Scene, map: FieldMap, parts: readonly Terra
 
   /** From the eye to the streets of a square, m: also down, as they fade, or a high flight draws many that are all gone. */
   const away = ({ x, z, top }: Square) =>
-    Math.hypot(Math.max(0, Math.abs(eyeX - x) - SIDE / 2 - OUT), Math.max(0, eyeY - top), Math.max(0, Math.abs(eyeZ - z) - SIDE / 2 - OUT));
+    magnitude(Math.max(0, Math.abs(eyeX - x) - SIDE / 2 - OUT), Math.max(0, eyeY - top), Math.max(0, Math.abs(eyeZ - z) - SIDE / 2 - OUT));
 
   const shows = (square: Square, spare: number) => shown && away(square) <= reach + spare;
 

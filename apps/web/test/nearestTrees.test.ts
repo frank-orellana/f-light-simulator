@@ -347,12 +347,12 @@ for (const detail of [undefined, () => 1e-3]) test(`all along a flight the model
   const trees = nearestTrees([[mesh]], MODELS, new StandardMaterial('pictures', scene), detail, ALL, treeAt, REACH);
   for (let i = 0; i < ALL; i++) trees.add(treeAt(i).matrix, 0);
   [...trees.build()];
-  const sight = newSight(), hides = (x: number, _y: number, z: number) => (Math.round(x + camera.position.x) + Math.round(z + camera.position.z)) % 4 === 0;
+  const sight = newSight(), hides = ([x, , z]: ArrayLike<number> & Iterable<number>) => (Math.round(x + camera.position.x) + Math.round(z + camera.position.z)) % 4 === 0;
   /** The nearest to a point, every tree measured as the shader does. */
   function nearest(p: Vector3, most: number, curve?: Float32Array, hidden?: typeof hides, sight?: Float32Array) {
     const far = Array.from({ length: ALL }, (_, i) => {
       const dx = places[3 * i] - p.x, dy = places[3 * i + 1] - p.y, dz = places[3 * i + 2] - p.z, away = Math.hypot(dx, dy, dz);
-      if (away >= REACH || hidden?.(dx, dy, dz)) return { i, d: Infinity };
+      if (away >= REACH || hidden?.([dx, dy, dz])) return { i, d: Infinity };
       let d = away;
       if (curve) {
         const along = dx * curve[0] + dz * curve[1] - curve[2], side = dx * curve[1] - dz * curve[0];

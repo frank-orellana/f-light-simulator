@@ -23,8 +23,11 @@ const MARGIN = 0.2, WIDEST = 1.3;
 /** Drawn again once the head has turned this far, rad (its cosine), and no sooner than this after the last, s. */
 const TURNED = Math.cos(0.12), WAIT = 0.25;
 
-/** Whether a tree is wholly behind the aircraft: x, y, z: its middle from the camera, world axes; half, wide: how far it reaches from there up and down, and to its sides, m. */
-export type Hidden = (x: number, y: number, z: number, half: number, wide: number) => boolean;
+/**
+ * Whether a tree is wholly behind the aircraft: x, y, z, its middle from the camera, world axes; half, wide, how far it reaches from there
+ * up and down, and to its sides, m. In one list, the same for all: five numbers handed over by themselves are five objects made for each tree.
+ */
+export type Hidden = (tree: Float64Array) => boolean;
 
 /** skip: parts that do not count: those that move. */
 export function createCockpitCover(scene: Scene, plane: TransformNode, skip: (mesh: AbstractMesh) => boolean) {
@@ -103,8 +106,9 @@ export function createCockpitCover(scene: Scene, plane: TransformNode, skip: (me
 
   /** Of each axis: how upright it is, and how level, 0..1. */
   const upright = [0, 0, 0], level = [0, 0, 0];
-  const hidden: Hidden = (x, y, z, half, wide) => {
-    const [r, u, a] = now, along = x * a.x + y * a.y + z * a.z, deep = half * upright[2] + wide * level[2], nearest = along - deep;
+  const hidden: Hidden = (tree) => {
+    const x = tree[0], y = tree[1], z = tree[2], half = tree[3], wide = tree[4], r = now[0], u = now[1], a = now[2];
+    const along = x * a.x + y * a.y + z * a.z, deep = half * upright[2] + wide * level[2], nearest = along - deep;
     if (nearest <= 0) return false;
     // Its middle on the drawing, and as far each way as an upright cylinder round it can reach at its nearest.
     const side = (x * r.x + y * r.y + z * r.z) / along, rise = (x * u.x + y * u.y + z * u.z) / along;

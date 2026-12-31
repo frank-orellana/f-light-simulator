@@ -6,6 +6,7 @@ import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
+import { magnitude } from '@f-light/core/math';
 
 /** The shadow is asked for this near it (m, past an airliner's wing tips), and let go of a little farther. */
 const NEAR = 40, LEFT = 60;
@@ -13,9 +14,9 @@ const NEAR = 40, LEFT = 60;
 /** How far something round, at (x, y, z), is from the line down the sunlight from `at`, less its radius. */
 export function fromShadow(at: Vector3, sunlight: Vector3, x: number, y: number, z: number, radius: number): number {
   const dx = x - at.x, dy = y - at.y, dz = z - at.z;
-  const size = Math.hypot(sunlight.x, sunlight.y, sunlight.z) || 1;
+  const size = magnitude(sunlight.x, sunlight.y, sunlight.z) || 1;
   const along = Math.max(0, (dx * sunlight.x + dy * sunlight.y + dz * sunlight.z) / size) / size;
-  return Math.hypot(dx - sunlight.x * along, dy - sunlight.y * along, dz - sunlight.z * along) - radius;
+  return magnitude(dx - sunlight.x * along, dy - sunlight.y * along, dz - sunlight.z * along) - radius;
 }
 
 /** Meshes that see to this themselves (batch.ts): left as they are here. */
@@ -37,8 +38,9 @@ export function isSpotSeen(at: Vector3, sunlight: Vector3, mesh: AbstractMesh, p
   const { minimumWorld: low, maximumWorld: high } = mesh.getBoundingInfo().boundingBox;
   const from = Math.max(0, (high.y - at.y) / sunlight.y), to = Math.max(0, (low.y - at.y) / sunlight.y), middle = (from + to) / 2;
   const x = at.x + sunlight.x * middle, y = at.y + sunlight.y * middle, z = at.z + sunlight.z * middle;
-  const reach = (to - from) / 2 * Math.hypot(sunlight.x, sunlight.y, sunlight.z) + NEAR;
-  return planes.every(({ normal: n, d }) => n.x * x + n.y * y + n.z * z + d > -reach);
+  const reach = (to - from) / 2 * magnitude(sunlight.x, sunlight.y, sunlight.z) + NEAR;
+  for (const { normal: n, d } of planes) if (n.x * x + n.y * y + n.z * z + d <= -reach) return false; // asked for each ground tile, each frame: no function made for it
+  return true;
 }
 
 /** Has a frozen material look again at how it draws this mesh, as Material.markDirty has it for all it is on. */
