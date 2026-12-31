@@ -1,5 +1,6 @@
 // The bridges that are models of the library (packages/core/src/data/models): where each stands, and what the cities' other sources have there,
 // which is left out: of the laser scans (scanBuildings.ts) and of the city's own models (bostonModels.ts). The roads on to them stay those sources'.
+import type { Measured } from './bridgeHeights.ts';
 import type { CityPart } from './cityTiles.ts';
 import { libraryModel, modelParts } from './libraryModel.ts';
 import { type CityId, geoToLocal, tileBounds, type TileKey } from './simCore.ts';
@@ -19,6 +20,8 @@ interface LibraryBridge {
   instead: readonly Strip[];
   /** The city's own model of it, by its name there. */
   of?: string;
+  /** Where that has a road at another height than the library's, and no scan says so (bridgeHeights.ts): m in the model's axes, how much higher the road is in truth, and its height in the city's model, m from the sea. */
+  meets?: readonly (readonly [x: number, z: number, off: number, deck: number])[];
 }
 
 const along = (from: number, to: number, x = 0): Point[] => [[x, from], [x, to]];
@@ -38,14 +41,15 @@ const LIBRARY_BRIDGES: readonly LibraryBridge[] = [
     instead: [{ half: 18, line: [[0, 232.3], [0, -800], [-1, -900], [-6, -1000], [-13.5, -1100], [-24, -1200], [-37, -1300], [-52, -1400], [-69, -1500], [-85, -1590]] }],
   },
   {
-    // Ramps go through under its north end.
+    // Ramps go through under its north end. The scan has nothing of the eastern road at its south end.
     model: 'zakimBridge', city: 'boston', lat: 42.368722, lon: -71.06322, heading: 139.85, of: 'Leonard-P-Zakim-Bunker-Hill-Bridge',
     instead: [{ line: along(-218, -140, -8.5), half: 34, over: 14 }, { line: along(-140, 218, -8.5), half: 34 }],
+    meets: [[-35, 219, -8.6, 13.6]],
   },
   {
-    // The railway climbs off it before its east end: that is the city's.
+    // The railway climbs off it before its east end, from where it is as high as the road: that is the city's.
     model: 'longfellowBridge', city: 'boston', lat: 42.361513, lon: -71.075407, heading: 95.95, of: 'Longfellow-Bridge',
-    instead: [{ line: along(-281, 225), half: 24 }, ...[-15.75, 15.75].map((x) => ({ line: along(225, 281, x), half: 8.25 }))],
+    instead: [{ line: along(-281, 152), half: 24 }, ...[-1, 1].flatMap((side) => [{ line: along(152, 225, side * 14.5), half: 9.5 }, { line: along(225, 281, side * 15.75), half: 8.25 }])],
   },
   { model: 'arlingtonMemorialBridge', city: 'washington', lat: 38.887324, lon: -77.055552, heading: 65.12, instead: [{ line: along(-327, 327), half: 16 }] },
   { model: 'keyBridge', city: 'washington', lat: 38.902441, lon: -77.069838, heading: 19.97, instead: [{ line: along(-264.5, 264.5), half: 16 }] },
@@ -87,6 +91,12 @@ export const bridgeOutlines = (from: { lat: number; lon: number }): Point[][] =>
 
 /** The library's bridge that a model of the city's is of. */
 export const bridgeOf = (name: string | null | undefined) => LIBRARY_BRIDGES.find(({ of }) => of && of === name);
+
+/** Its roads that `meets` tells of, as measured ones: m east and north of a place. */
+export function meetingRoads({ lat, lon, heading, meets = [] }: LibraryBridge, from: { lat: number; lon: number }): Measured {
+  const [east, north] = geoToLocal({ ...from, elevation: 0 }, lat, lon), sin = Math.sin(heading * Math.PI / 180), cos = Math.cos(heading * Math.PI / 180);
+  return meets.map(([x, z, off, deck]) => [x * cos + z * sin + east, z * cos - x * sin + north, off, deck]);
+}
 
 /**
  * What is left of a city's own model beside the library's: its triangles, cut where that begins. points: m east of the library's middle, up

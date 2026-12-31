@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { besideBridge, bridgeOf, bridgeOutlines, libraryBridges } from '../src/place/libraryBridges.ts';
+import { besideBridge, bridgeOf, bridgeOutlines, libraryBridges, meetingRoads } from '../src/place/libraryBridges.ts';
 import { tileOf } from '../src/place/simCore.ts';
 
 type P = [number, number, number];
@@ -36,6 +36,17 @@ test('a city\'s own bridge is cut along the library\'s, and stays beside it and 
 test('a ramp under a bridge stays where a strip takes only what is higher', () => {
   assert.equal(left('Leonard-P-Zakim-Bunker-Hill-Bridge', 5, -240).area, 400 * 100);
   assert.ok(left('Leonard-P-Zakim-Bunker-Hill-Bridge', 20, -240).area < 400 * 100);
+});
+
+test('the railway stays from where it leaves the Longfellow\'s road, which goes on at its sides', () => {
+  const rail = left('Longfellow-Bridge', 10, 160);
+  assert.ok(rail.has(1, 201) && !rail.has(8, 201) && !rail.has(-8, 201));
+});
+
+test('a road that no scan has is told of where it meets the library\'s bridge', () => {
+  const bridge = bridgeOf('Leonard-P-Zakim-Bunker-Hill-Bridge')!, [[east, north, off, deck]] = meetingRoads(bridge, bridge), [x, , z] = world(bridge.heading, -35, 0, 219);
+  assert.ok(Math.hypot(east - x, north - z) < 0.01);
+  assert.deepEqual([off, deck], [-8.6, 13.6]);
 });
 
 test('a scan leaves out what is round a bridge, from wherever its metres are counted', () => {
