@@ -88,6 +88,13 @@ const MONUMENT_VALLEY: Record<string, Scene> = {
   valleyWestMitten: { eye: [60, 110, -1330], look: [0, 140, -1130] },
   valleyFlight: { from: [-1400, -1700], to: [2200, -1700], up: 100, frames: 900 },
 };
+/** With ?map=hoover-dam: from the airplane's start, from over the river, from the car park, and down the lake over the dam. */
+const HOOVER_DAM: Record<string, Scene> = {
+  damFromAir: { eye: [1810, 300, 1725], look: [0, 0, 0] },
+  damFace: { eye: [-290, 20, -270], look: [40, -20, 40] },
+  damCarPark: { eye: [383, 49, -52], look: [60, 45, 125] },
+  damFlight: { from: [900, 870], to: [-900, -870], up: 100, frames: 900 },
+};
 /** With ?map=lszh: over Zurich airport, towards the Alps, where there are distant mountains to draw. */
 const ZURICH: Record<string, Scene> = {
   zurichSouth: { eye: [2816, 146, 168], look: [2470, 130, -4000] },
@@ -95,7 +102,7 @@ const ZURICH: Record<string, Scene> = {
   zurichFlight: { from: [2800, 1500], to: [2550, -1500], up: 150, frames: 900 },
 };
 const params = new URLSearchParams(location.search);
-const SCENES = { kbos: BOSTON, ksfo: SAN_FRANCISCO, 'national-mall': NATIONAL_MALL, 'grand-canyon': GRAND_CANYON, 'monument-valley': MONUMENT_VALLEY, lszh: ZURICH }[params.get('map') ?? ''] ?? MARSHFIELD;
+const SCENES = { kbos: BOSTON, ksfo: SAN_FRANCISCO, 'national-mall': NATIONAL_MALL, 'grand-canyon': GRAND_CANYON, 'monument-valley': MONUMENT_VALLEY, 'hoover-dam': HOOVER_DAM, lszh: ZURICH }[params.get('map') ?? ''] ?? MARSHFIELD;
 const FRAMES = 240, VR_FRAMES = 720; // in VR 10 s, as the headset says how it went once a second
 const MAX_SECONDS = 15; // a scene on a slow device ends here
 /** A frame this long is the device asleep or away, not the game: the scene is done again. */
