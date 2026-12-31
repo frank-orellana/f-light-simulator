@@ -24,8 +24,8 @@ import { tileName, tileOf, tileRect, type TileKey } from './worldTiles.ts';
 /** Web Mercator zoom level used for world tree tiles (~1.8 km a side at 42° lat). */
 export const WORLD_TREE_ZOOM = 14;
 export const WORLD_TREE_VERSION = 1;
-/** Goes up when trees are placed by other rules (geodata worldTrees.ts, treeClearings.ts, steep.ts): tiles made before are made again. */
-export const WORLD_TREE_RULES = 5;
+/** Goes up when trees are placed by other rules (geodata worldTrees.ts, treeClearings.ts, cityTrees.ts, steep.ts): tiles made before are made again. */
+export const WORLD_TREE_RULES = 6;
 const HEADER_BYTES = 8;
 const RECORD_BYTES = 8;
 const MAX_U16 = 65535;
@@ -184,11 +184,13 @@ export function treesClearOf(trees: readonly WorldTree[], c: TreeClearings): Wor
  * Whether no tree may stand at x, z (metres in the frame of a map with this origin) by these tiles, all
  * of one zoom; never where there is no tile. What is in a tile reaches a little past its edge, so one is enough.
  */
-export function clearingCover(origin: GeoPoint, tiles: readonly { tile: TileKey; clearings: TreeClearings }[]): (x: number, z: number) => boolean {
+export function clearingCover<C extends TreeClearings>(
+  origin: GeoPoint, tiles: readonly { tile: TileKey; clearings: C }[], blocker: (clearings: C) => (x: number, y: number) => boolean = treeBlocker,
+): (x: number, z: number) => boolean {
   if (!tiles.length) return () => false;
   const zoom = tiles[0].tile.z;
   const found = new Map(tiles.map(({ tile, clearings }) => [tileName(tile), {
-    rect: tileRect(origin, tile), extent: clearings.extent, blocked: treeBlocker(clearings),
+    rect: tileRect(origin, tile), extent: clearings.extent, blocked: blocker(clearings),
   }]));
   return (x, z) => {
     const [lat, lon] = localToGeo(origin, x, z);

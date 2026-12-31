@@ -37,7 +37,8 @@ are open ([tiltshift-maps/tiltshift](https://github.com/tiltshift-maps/tiltshift
 
 Follow them past the one model: a city's data serves the whole city, and a country's service every place in it. Prefer data that
 the pipeline can fetch for any area (geodata, `CITIES` in core and `place/cities.ts`) to work by hand for one building. Used already:
-Boston's 3D model of June 2026, Washington's of 2013, America's laser scans and aerial photos, and what the assessors of Boston and Washington say of walls and
+Boston's 3D model of June 2026, Washington's of 2013, America's laser scans and aerial photos, and the trees of Boston, Washington and San Francisco
+(TREES.md, "Cities' own trees"), and what the assessors of Boston and Washington say of walls and
 San Francisco of years (AIRPORTS.md, "Walls"). San Francisco's `construction_type` (`wv5m-vpq2`: steel, concrete, brick, wood) is not used yet.
 
 ### What would beat what we have

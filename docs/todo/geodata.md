@@ -161,6 +161,10 @@ is not built yet is greyed out with "Later" in the UI:
 - [ ] Next out of unmarked scans, a line each: Seattle, Honolulu, Las Vegas, Los Angeles (AIRPORTS.md, "Out of an unmarked scan").
 - [ ] New York: the city's 3-D Building Model (CityGML, 2014, some 100 landmarks with real roofs). The city's law lets it be
       used with credit ([AIRPORTS.md](../AIRPORTS.md), 7); write to Gis-support@oti.nyc.gov before a release.
+- Cities' own trees (TREES.md) are in for Boston, Washington and San Francisco, left:
+      - [ ] Palms are drawn as small round trees (San Francisco has some 4,000): they need a kind of their own, once a set has one.
+      - [ ] Heights from the laser scan in Boston and San Francisco, where now the trunk tells them.
+      - [ ] New York's list with its map (its licence is not named: ask with the 3D model's).
 - [ ] Chicago: no open 3D model found. Outlines, with roofs from the public lidar (Cook County 2022, 20 points a m²) by
       `3DBAG/roofer` (GPL, used as a tool only; not tried).
 - Not for us: Google's photorealistic 3D tiles (no offline use, no storing; $6 per 1,000 sessions after 1,000 free a

@@ -1,5 +1,38 @@
 [
   {
+    "id": "us-ma-boston-trees",
+    "url": "https://data.boston.gov/dataset/bprd-trees",
+    "publisher": "City of Boston, Parks and Recreation Department",
+    "licence": "PDDL 1.0",
+    "attribution": "Boston Parks and Recreation Department",
+    "coverage": "Street trees and trees of the city's own parks in Boston; not private, state or university land",
+    "acquired": "2026-12-31",
+    "transformations": "Position, species and trunk diameter only; empty pits, planting sites and stumps left out; species mapped to our six kinds; height estimated from the diameter, by a curve fitted to Washington's trees, flowering trees and palms at most 8 m; one of two trees nearer than 2.5 m left out; moved up to 3 m, or left out, where on a drawn street, building or water or where a map keeps trees away",
+    "assets": ["trees.bin of a place that reaches into Boston (kbos)", "tiles/trees over Boston"]
+  },
+  {
+    "id": "us-dc-trees",
+    "url": "https://opendata.dc.gov/datasets/DCGIS::dc-trees",
+    "publisher": "District of Columbia, District Department of Transportation, Urban Forestry Division",
+    "licence": "CC BY 4.0",
+    "attribution": "District Department of Transportation, Urban Forestry Division (DC GIS)",
+    "coverage": "Every tree the laser scan of 2022 saw in the District of Columbia, and the city's street trees as of today",
+    "acquired": "2026-12-31",
+    "transformations": "Position, height, species and trunk diameter only; trees recorded as dead and, of those only seen by the scan, those under 13 ft left out; species mapped to our six kinds; height from the scan, for a visited tree kept within 0.6 to 1.5 of what its trunk suggests; the scan's points nearer to each other than a crown is wide joined; thinned in natural woods to the density of our forests; moved up to 3 m, or left out, where on a drawn street, building or water or where a map keeps trees away",
+    "assets": ["trees.bin of a place that reaches into Washington (kdca, national-mall)", "tiles/trees over Washington"]
+  },
+  {
+    "id": "us-ca-sanfrancisco-trees",
+    "url": "https://data.sf.gov/d/tkzw-k3nq",
+    "publisher": "City and County of San Francisco, Public Works",
+    "licence": "PDDL 1.0",
+    "attribution": "San Francisco Public Works (DataSF)",
+    "coverage": "Street trees in San Francisco; not parks or private land",
+    "acquired": "2026-12-31",
+    "transformations": "Position, species and trunk diameter only; planting sites and trees without a position left out; diameters over 150 cm not used; species mapped to our six kinds; height estimated from the diameter, by a curve fitted to Washington's trees, flowering trees and palms at most 8 m; one of two trees nearer than 2.5 m left out; moved up to 3 m, or left out, where on a drawn street, building or water",
+    "assets": ["tiles/trees over San Francisco"]
+  },
+  {
     "id": "us-dc-assessor-walls",
     "url": "https://opendata.dc.gov/datasets/DCGIS::computer-assisted-mass-appraisal-residential",
     "publisher": "District of Columbia, Office of the Chief Financial Officer, Office of Tax and Revenue",

@@ -30,7 +30,7 @@ const STREET_WIDTH_M: Record<StreetKind, number> = {
 export const isWater = ({ type, tags }: { type: number; tags: ReadonlyMap<string, unknown> }) =>
   type === 3 && tags.get('brunnel') !== 'tunnel' && tags.get('intermittent') !== 1 && tags.get('class') !== 'swimming_pool';
 
-export interface TileRoad { line: [number, number][]; half: number; paved: number; kind: string; bridge: boolean }
+export interface TileRoad { line: [number, number][]; half: number; paved: number; /** Half as wide as it is drawn. */ drawn: number; kind: string; bridge: boolean }
 export interface TileClearings extends TreeClearings { roads: TileRoad[] }
 
 
@@ -66,7 +66,7 @@ async function load(tile: TileKey): Promise<TileClearings> {
     const kind = String(f.tags.get('class')), wide = ROAD_HALF_M[kind], over = f.tags.get('brunnel');
     if (f.type !== 2 || !wide || over === 'tunnel') return [];
     return decodeMvtGeometryRings(f.geom).map((line) => ({
-      line, half: wide.half / metresPerUnit, paved: wide.paved / metresPerUnit, kind, bridge: over === 'bridge',
+      line, half: wide.half / metresPerUnit, paved: wide.paved / metresPerUnit, drawn: (isStreet(kind) ? STREET_WIDTH_M[kind] / 2 : wide.paved) / metresPerUnit, kind, bridge: over === 'bridge',
     }));
   });
   return { extent, buildings: areas('building'), roads, green: areas('landcover', GREEN), water: (layers.get('water')?.features ?? []).filter(isWater).map((f) => decodeMvtGeometryRings(f.geom)) };

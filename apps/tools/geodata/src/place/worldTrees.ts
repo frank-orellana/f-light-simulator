@@ -11,6 +11,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import sharp from 'sharp';
+import { joinTrees, listedBlocker, listedTrees } from './cityTrees.ts';
 import { EsaWorldCoverSampler } from './esaWorldCover.ts';
 import type { Stand } from './features.ts';
 import { ForestTypes } from './forestTypes.ts';
@@ -21,10 +22,21 @@ import {
 } from './simCore.ts';
 import { tileTreesOffWalls } from './steep.ts';
 import { cached } from './tiles.ts';
-import { clearTileTrees } from './treeClearings.ts';
+import { clearTileTrees, tileClearings } from './treeClearings.ts';
 import { treesOffWater } from './waterTiles.ts';
 
-const standingTrees = async (tile: TileKey, trees: WorldTree[]) => tileTreesOffWalls(tile, await treesOffWater(tile, await clearTileTrees(tile, trees)));
+/** Trees made from land cover, off what they cannot stand on, and in cities that list their trees, those. */
+async function standingTrees(tile: TileKey, made: WorldTree[], spacing: number) {
+  const { west, east, south, north } = tileBounds(tile), [wide, high] = tileSizeMeters(tile);
+  const listed = (await listedTrees([tile], (lat, lon) => [(lon - west) / (east - west) * wide, (lat - south) / (north - south) * high])).trees;
+  let trees = await clearTileTrees(tile, made);
+  if (listed.length) {
+    const clearings = await tileClearings(tile), blocked = listedBlocker(clearings), { extent } = clearings;
+    const joined = joinTrees(trees, (t) => [t.u * wide, t.v * high], listed, spacing, (x, z) => x < 0 || z < 0 || x >= wide || z >= high || blocked(x / wide * extent, (1 - z / high) * extent));
+    trees = [...joined.made, ...joined.listed.map(({ x, z, height, kind }) => ({ u: x / wide, v: z / high, height, kind }))];
+  }
+  return tileTreesOffWalls(tile, await treesOffWater(tile, trees));
+}
 
 /** Default tree spacing on world tiles, m (sparser than close-in 9 m POI forests). */
 const DEFAULT_SPACING_M = 16;
@@ -149,7 +161,7 @@ export async function bakeSingleEsaTreeTile(
     { id: 'world-esa-worldcover', kind: 'esa-worldcover', forest },
     spacing,
     conifersAt,
-  ));
+  ), spacing);
   return encodeWorldTrees(trees);
 }
 
@@ -219,7 +231,7 @@ export async function bakeWorldTrees(
     for (const tile of pending) {
       done++;
       const rect = tileRect(origin, tile);
-      const trees = await standingTrees(tile, generateTileTrees(tile, rect.x1 - rect.x0, rect.z1 - rect.z0, sampleAt, source, spacing, conifersAt));
+      const trees = await standingTrees(tile, generateTileTrees(tile, rect.x1 - rect.x0, rect.z1 - rect.z0, sampleAt, source, spacing, conifersAt), spacing);
       const data = encodeWorldTrees(trees);
       const file = join(outDir, `${tileName(tile)}.bin`);
       mkdirSync(dirname(file), { recursive: true });
@@ -247,7 +259,7 @@ export async function bakeWorldTrees(
       for (const tile of children) {
         done++;
         const rect = tileRect(origin, tile);
-        const trees = sampleAt ? await standingTrees(tile, generateTileTrees(tile, rect.x1 - rect.x0, rect.z1 - rect.z0, sampleAt, source, spacing)) : [];
+        const trees = sampleAt ? await standingTrees(tile, generateTileTrees(tile, rect.x1 - rect.x0, rect.z1 - rect.z0, sampleAt, source, spacing), spacing) : [];
         const data = encodeWorldTrees(trees, true);
         const file = join(outDir, `${tileName(tile)}.bin`);
         mkdirSync(dirname(file), { recursive: true });

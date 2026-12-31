@@ -5,7 +5,7 @@ export const LICENCE_KEY = 'packs/LICENCE.txt';
 /** The lines a place's ATTRIBUTION.txt adds: which of its files are made with OpenStreetMap, and what may be done with them. */
 export const placeOsmLicence = (files: readonly string[]) => `
   These files are databases derived from OpenStreetMap: ${files.join(', ')}
-  (trees from land cover, without those that would stand on OpenStreetMap's roads). They are made
+  (trees from land cover and cities' own lists, without those that would stand on OpenStreetMap's roads). They are made
   available under the Open Database License 1.0: https://opendatacommons.org/licenses/odbl/1-0/
   You may copy, change and reuse them under the same licence, with this credit:
   © OpenStreetMap contributors (https://www.openstreetmap.org/copyright). © OpenMapTiles
@@ -32,8 +32,8 @@ then the tiles). This applies to these kinds of tile, all those in the packs of 
   streets/    lines and classes of streets
   water/      where lakes, rivers and the sea are
   piers/      piers and docks, as boxes
-  trees/      places of trees, from land cover (ESA WorldCover and others), without those that would
-              stand on OpenStreetMap's buildings and roads
+  trees/      places of trees, from land cover (ESA WorldCover and others) and cities' lists of their trees,
+              without those that would stand on OpenStreetMap's buildings and roads
 
 They are databases derived from OpenStreetMap. You may copy, change and reuse them, free of charge,
 under the same licence, with the credit above. What was changed: features outside these kinds were left out, and
@@ -69,4 +69,7 @@ The land cover under trees/: © ESA WorldCover project 2021 (contains modified C
 2021), CC BY 4.0. https://creativecommons.org/licenses/by/4.0/
 Which trees those are: Copernicus Global Land Service, Land Cover 100 m, collection 3, 2019 (Buchhorn
 et al., https://doi.org/10.5281/zenodo.3939050), CC BY 4.0.
+Cities' own trees under trees/: Washington, District Department of Transportation, Urban Forestry Division
+(DC GIS), CC BY 4.0 (thinned, some moved off streets and walls); Boston, Parks and Recreation Department
+(https://data.boston.gov), and San Francisco, Public Works (DataSF), PDDL 1.0.
 `;

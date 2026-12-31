@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { boxes, joinRoofs, rectangle, rise, separate, type Footprint, type Point } from './footprints.ts';
 import { fixSampler, type SceneryFix } from './sceneryFixes.ts';
 import sharp from 'sharp';
+import { joinTrees, listedBlocker, listedTrees } from './cityTrees.ts';
 import { EsaWorldCoverSampler } from './esaWorldCover.ts';
 import { ForestTypes } from './forestTypes.ts';
 import { fetchNhdWater, USGS_NHD_SOURCE_ID, type NhdPageFetcher } from './usgsNhd.ts';
@@ -215,6 +216,8 @@ export interface TreeGround {
   cleared?: (x: number, z: number) => boolean;
 }
 
+/** Between two trees of the grid, m. */
+const SPACING = 9;
 /** The inner square's half side, m: planted from one random sequence, row by row. */
 const INNER_REACH = 1000;
 
@@ -226,7 +229,6 @@ const INNER_REACH = 1000;
  */
 export function plantTreeRecords(ground: TreeGround, reach: number, [cx, cz]: Point = [0, 0]): TreeRecord[] {
   const { forest, treeless, classAt, onBuilding, conifersAt, cleared } = ground;
-  const SPACING = 9;
   const out: TreeRecord[] = [];
   const plant = (x: number, z: number, rand: () => number, seedRand: () => number) => {
     const tx = x + rand() * SPACING, tz = z + rand() * SPACING, here = rand(), conifer = rand(), size = rand();
@@ -292,7 +294,14 @@ async function trees(ctx: FeatureContext, s: FeatureRecipe, water: WaterGrid, es
   const beyond = await wetOver(ctx.origin, square);
   const wet = (x: number, z: number) => (Math.max(Math.abs(x), Math.abs(z)) < water.reach ? waterAt(water, x, z) : beyond(x, z));
   const ground: TreeGround = { ...treeGround(s, classAt, onBuilding, ctx.fixes), conifersAt, cleared: (x, z) => inClearing(x, z) || nearWater(wet, x, z) };
-  const out = await treesOffWalls(ctx.origin, plantTreeRecords(ground, s.treeReach, centre), (t) => [t.x, t.z]);
+  // A city's own list, where it has one. An edit of the map says -1 where no tree is to stand.
+  const { trees: listed, sources } = await listedTrees(tiles.map(({ tile }) => tile), (lat, lon) => geoToLocal(ctx.origin, lat, lon));
+  const inListedClearing = clearingCover(ctx.origin, tiles, listedBlocker);
+  const blocked = (x: number, z: number) => Math.max(Math.abs(x - centre[0]), Math.abs(z - centre[1])) > s.treeReach || ground.treeless(x, z) || ground.classAt(x, z) === -1
+    || onBuilding(x, z) || inListedClearing(x, z) || nearWater(wet, x, z);
+  const joined = joinTrees(plantTreeRecords(ground, s.treeReach, centre), (t) => [t.x, t.z], listed, SPACING, blocked);
+  const all = [...joined.made, ...joined.listed.map(({ kind, ...t }): TreeRecord => ({ ...t, species: kind }))];
+  const out = await treesOffWalls(ctx.origin, all, (t) => [t.x, t.z]);
   mkdirSync(ctx.outDir, { recursive: true });
   // Offsets in the file are counted from the square's centre, so they fit however far off the pilot stands.
   const file = encodeTreeFile({ origin: { x: centre[0], z: centre[1] }, tileSize: TREE_TILE, species: [...TREE_SPECIES], trees: out });
@@ -301,6 +310,7 @@ async function trees(ctx: FeatureContext, s: FeatureRecipe, water: WaterGrid, es
   const streets = streetsIn(ctx.origin, tiles, square), lines = encodeStreets({ x: centre[0], z: centre[1] }, streets);
   writeFileSync(join(ctx.outDir, FEATURE_FILES.streets), lines);
   console.log(`${ctx.slug}: ${streets.length} streets, ${(lines.byteLength / 1024).toFixed(0)} KB`);
+  return sources;
 }
 
 // --- Water -----------------------------------------------------------------------------
@@ -409,6 +419,5 @@ export async function buildFeatures(ctx: FeatureContext, s: FeatureRecipe) {
   const built = s.footprints ? await buildings(ctx, s) : [];
   const esa = s.landCoverKind === 'esa-worldcover' ? new EsaWorldCoverSampler() : undefined;
   const { waterSourceId, water } = await buildWater(ctx, s, esa);
-  await trees(ctx, s, water, esa, built);
-  return { waterSourceId };
+  return { waterSourceId, treeSourceIds: await trees(ctx, s, water, esa, built) };
 }

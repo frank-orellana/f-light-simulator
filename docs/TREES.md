@@ -18,7 +18,7 @@ varied by scale, turn and colour, and wind in the vertex shader.
 
 | Stage | Where | What it does |
 |---|---|---|
-| Generate | geodata (`pnpm build-place`), listed in the place's `place.json` (`features.trees`, read by core `place.ts`) | Land-cover raster over a 5 km square, a 9 m jittered grid, a tree per cell by stand density, none on a building or a street (core `treeBlocker`, one rule for places and streamed tiles alike: clear of the paving everywhere, and of the pavement too unless OpenStreetMap marks the ground as grass, wood, wetland or farmland), and none where the ground is steeper than 45° (geodata `steep.ts`, which says how that was measured). Kind = shape (broadleaf, conifer) + 2 × place (upland, swamp, scrub). |
+| Generate | geodata (`pnpm build-place`), listed in the place's `place.json` (`features.trees`, read by core `place.ts`) | Land-cover raster over a 5 km square, a 9 m jittered grid, a tree per cell by stand density, none on a building or a street (core `treeBlocker`, one rule for places and streamed tiles alike: clear of the paving everywhere, and of the pavement too unless OpenStreetMap marks the ground as grass, wood, wetland or farmland), and none where the ground is steeper than 45° (geodata `steep.ts`, which says how that was measured). In Boston, Washington and San Francisco the city's own trees stand where the city lists them ("Cities' own trees"). Kind = shape (broadleaf, conifer) + 2 × place (upland, swamp, scrub). |
 | Store | `trees.bin` in `apps/web/public/places/<place>` | Core `treeFile.ts`, 'FLTE': a header with the species, trees sorted by 125 m tile with an index, 8 bytes a tree: x, z, height (dm), species, seed. Marshfield: 13,277 trees, 106 KB, mean height 15.5 m (6.7k upland broadleaf, 2.2k upland conifer, 3.8k swamp broadleaf, 0.5k swamp conifer, 84 scrub). |
 | Load | `render/vegetation.ts` `loadTreeFile`, core `treeFile.ts` `decodeTrees` | Fetched once on the main thread, decoded into one JS object per tree. Fetched twice in effect: for the renderer and for the physics (`App.vue` `solidTrees`), sharing the promise. |
 | Thin out | core `treeShown(index, share)` | Far from both the camera and the aircraft only: low 30 %, medium 55 %, high 100 % of trees, by index. Near (300 m low, 500 m medium) every tree is drawn. |
@@ -443,6 +443,25 @@ Budget per level for a species:
   absolute ones.
 - **Building off the main thread** (open). Decode and bucket the tree file in a Web Worker,
   returning transferable buffers per tile and level.
+
+### Cities' own trees
+
+Geodata `place/cityTrees.ts`, for a place's `trees.bin` and the streamed tiles alike; only places, kinds and heights, so any set of trees draws them.
+Another city is an entry in `CITY_TREES` (its box and how a row reads), a row in `defaultSources.ts`, its credit in `osmLicence.ts` and a record in `provenance.json`.
+
+| City | What it lists | Height |
+|---|---|---|
+| Boston | Streets and the city's parks, 55,000; not state or private land | By the trunk |
+| Washington | All that the laser scan of 2022 saw, 2 million, private gardens and the Mall too; the streets' 200,000 as visited | The scan's |
+| San Francisco | Streets, 139,000; not parks | By the trunk |
+
+- **Joined with the made-up ones:** round a listed tree none is made up, for as far as the list knows every tree: 8 m in a street, 25 m in a listed
+  park, 30 m under the scan. Elsewhere (Golden Gate Park) land cover goes on as before.
+- **Where it cannot stand** (a street as wide as it is drawn, a building, water, a runway, a clearing of the map) it steps aside up to 3 m, else it is left out.
+- **Not all of Washington's:** the scan has several points on a wide crown, joined to one tree; its natural woods are thinned to about our own forests' density.
+- **Height by the trunk** is a curve fitted to 8,000 of Washington's trees; flowering trees and palms stay at 8 m or less.
+- **Trees a km²**, before and after: downtown Boston 210 → 880, Back Bay 220 → 1,540, Boston Common 1,870 → 2,750, the Mall 1,950 → 1,960, downtown Washington
+  190 → 1,720, Georgetown 830 → 4,650, San Francisco's Mission 75 → 2,030. The made-up ones were all about 16 m tall; a street's are 8 to 10 m.
 
 ### Step 5: data and streaming
 

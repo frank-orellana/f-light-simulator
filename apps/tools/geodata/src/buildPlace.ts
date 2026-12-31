@@ -21,6 +21,7 @@ import { mergeLandmarks } from './landmarks/merge.ts';
 import { findAirportByCode, getNearbyNavaids, getOurAirportFrequencies, getOurAirportRunways } from './ourairports.ts';
 import { PLACES_DIR, WEB_PLACES_DIR } from './paths.ts';
 import { elevation, TERRAIN_SOURCE } from './place/elevation.ts';
+import { CITY_TREES } from './place/cityTrees.ts';
 import { nearSwitzerland } from './place/swissGround.ts';
 import { nearUnitedStates } from './place/usgsGround.ts';
 import { cleanerFor } from './place/onDemandTiles.ts';
@@ -460,10 +461,11 @@ if (!features && stepAsked('features')) {
   for (const f of Object.values(FEATURE_FILES)) rmSync(join(outDir, f), { force: true });
 }
 let builtWaterSourceId: string | undefined;
+let treeSourceIds = (previous?.sources ?? []).map((s) => s.id).filter((id) => CITY_TREES.some((list) => list.source === id));
 if (features && doStep('features')) {
   markStep('Features');
   const built = await buildFeatures({ slug: place.slug, origin, outDir, pilot: [pilot[0], pilot[2]], fixes: place.sceneryFixes }, features);
-  builtWaterSourceId = built.waterSourceId;
+  ({ waterSourceId: builtWaterSourceId, treeSourceIds } = built);
 }
 // After the features: the airport's levelling leaves the place's water alone.
 if (doStep('terrain')) {
@@ -561,6 +563,7 @@ const used = [...new Set([
   ...(skyline ? [skyline.sourceId] : []),
   ...Object.values(featureFiles ?? {}).map((f) => f.sourceId),
   ...(features && featureFiles?.trees && typesForest(features) ? [FOREST_TYPE_SOURCE_ID] : []),
+  ...(featureFiles?.trees ? treeSourceIds : []),
   ...landmarks.flatMap((l) => (l.sourceId ? [l.sourceId] : [])),
 ])];
 const reasons: string[] = [];
