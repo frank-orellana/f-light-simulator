@@ -42,7 +42,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] The paths.
       - [ ] A sharper photo at the Lincoln Memorial, the Jefferson Memorial and west of the Capitol. Estimated from tile counts, not built: 0.12 m a pixel is about 2.5, 1.6-2.2
             and 1.4 MB, together 16.5 MB with the rest, over the 15; Lincoln at 0.12 and the other two at 0.23 about 14.3.
-      - [ ] The six landmarks from the library (Frank has seen the pictures): make the Mall's tiles anew; `pnpm bench --preset high --map national-mall` before and after.
       - [ ] Hoover Dam as a model of the library (docs/MODELS.md, "A model as a building of a map").
       - [ ] Later: a better statue of Lincoln. The one of shapes stays for now (Frank, 2026-12-30): fine from the air, coarse from near. Face, hands and folds need a mesh of a
             few thousand triangles, our own or a scan (only one from outside needs a licence that allows it), and geodata handing the mesh's pieces to
@@ -60,6 +59,9 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             Memorial are made by hand now (the report's four photos show people: for reference only, never into the repo).
             Fly it again: those three, the water's new colours, the bridge's road, the columns inside the memorial.
 - [ ] Bridges (what `check-bridges` and the pictures show; [AIRPORTS.md](../AIRPORTS.md), "Under bridges"):
+      - [ ] Eight bridges drawn as models of the library (pull request 173, on top of `models/bridges`: Golden Gate, both halves of the Bay Bridge, Tobin, Zakim, Longfellow,
+            Arlington Memorial, Key): stand each in its city tiles in place of what is there, compare pictures and triangles, then `check-bridges`.
+            Look above all at the Tobin's north end and at the Key Bridge's piers on land, which are estimates.
       - [ ] The Bay Bridge's middle anchorage goes straight down into the water, 56 by 25 m: a wider base at the waterline, as the plan's towers have (`base`).
       - [ ] Seven legs of the Tobin's piers end 5.6 m over the ground or the water in Boston's own model: down to the ground.
       - [ ] Asking what is solid costs more where bridges are dense since bars and cracks count right. City tile 4957/6059 (the Zakim), on the PC: in and round
