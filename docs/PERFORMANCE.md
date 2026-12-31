@@ -102,7 +102,7 @@ Babylon's version. It needs a computer with a GPU and Playwright's Chromium
 | `pnpm bench` | Builds the game, runs the scenes on Low, Medium and High, checks them against the baseline and fails if one got worse; then some with the scenery streamed, not checked (below) |
 | `pnpm bench --save` | Keeps these numbers as the baseline (`apps/web/e2e/bench-baseline.json`, in git). Say why in the commit. The one in git is still of the old trees: until it is saved again, `pnpm bench` says how the new ones differ from them |
 | `pnpm bench --against main~3` | Builds that commit too, runs both in turns (4 runs of each, each build first every second time) and compares times and pictures (High unless `--preset`) |
-| `pnpm bench --on SERIAL` | Measures on a phone, a tablet or a Quest on USB, untouched (On a phone or a headset); a laptop's name: at the station (below) |
+| `pnpm bench --on SERIAL` | Measures on a phone, a tablet or a Quest on USB, untouched (On a phone or a headset), with `--vr` in VR; a laptop's name: at the station (below) |
 | `pnpm bench --serve` | Serves the build on the LAN, for a device that is not on USB, to measure, or to play with streamed scenery and bug reports (below) |
 | `pnpm bench --results` | Shows what each device measured last, in any copy of the repo, and the stutters noted while playing |
 | `pnpm bench --history` | A line for each run kept, with its commit and copy, to compare a change with earlier ones: `--device s21 --preset high --only woods`, `--commit 6b492e5f` |
@@ -356,17 +356,19 @@ How to compare on a device:
   and adb stopped answering).
 - The Quest's browser holds a page at 90 Hz: a result of 11.1 ms is that limit, and hides a difference. Draw the scene six
   times for each wait for the GPU and divide. Page loads of the same build differ by about 0.2 ms.
-- **A Quest nobody wears does draw**, at its full 90 fps, once told it is worn: `pnpm bench --on` does it, by hand see TOOLS.md, "Drive a Quest 3 nobody
-  is wearing" (undo it after). If a page then gets no frames, its tracking has put it to rest: someone must move it. Its browser asks the wearer once to
-  allow an address, then other builds can be served at the same one (`adb reverse`). The bench's scenes (`show`, `run`) put the flat camera
-  back even in a VR session, so they do not measure VR. GPU time in VR: the headset's log (`VrApi`, `App=`).
-  Look at both eyes with `adb exec-out screencap -p`.
-- **Two builds in VR on the Quest**, by a script over `connectOverCDP`, before, after, after, before, 40 s each: serve each build at the headset's
-  `localhost:5173` (`adb reverse tcp:5173 tcp:PORT`), an address its browser already lets into VR; a new one asks the wearer. Before the page loads, keep
-  its saves in memory (`Storage.prototype`) and put a profile there with `vrGuideSeen: true`, `showWelcome: false` and a fixed preset: otherwise the
-  remotes' guide covers the view and is what you measure. A real click (Playwright's `page.click`) on `.immersive` enters VR; wait 20 s, then read `App=`, `FPS=` and
-  `Temp=` from `logcat -s VrApi`, and time the callbacks of `XRSession.requestAnimationFrame` for the script. Count draws in a pass of its own.
-  Afterwards end the session, close the tab and link 5173 back. Repeats to 0.05 ms of GPU and 0.1 ms of script (Ground view, 28 December).
+- **A Quest nobody wears does draw**, at its full 90 fps in a page and 72 in VR, once told it is worn: `pnpm bench --on` does it. If a page then gets
+  no frames, its tracking has put it to rest: someone must move it.
+- **In VR on a Quest:** `pnpm bench --on SERIAL --vr --preset high --only woods,inWoods,flight --runs 2`, nobody wearing it (by hand: TOOLS.md, "VR with
+  nobody wearing it"). With `--against REF` both builds run in turns (REF must have `--vr` itself: from 30 December 2026). The scenes are the flat ones, seen from the same places
+  with the head level, but VR shows a wider view than a screen, has no `chase`, and in `ground` no radio with a video. Its columns:
+
+  | Column | What it says |
+  |---|---|
+  | `fps`, `stale/s` | The headset's own: frames shown a second, of 72, and those that came too late, so the one before was shown again |
+  | `app ms`, `GPU MHz`, `GPU %` | The GPU's time for a frame, and the clock it chose for it: the same `app ms` at a lower clock is less work |
+  | `script` | ms a frame of the page's own code |
+  | `draws`, `k tris` | As sent, once for both eyes (`render/multiview.ts`): the GPU draws each twice |
+
 - **Measure the S21 Ultra at 120 fps, in the dev app.** At 60 every build that manages 60 looks the same, and a loss from 110
   to 70 goes unseen: a result of 60 there says nothing, nor do the ones marked "(cap)" or near 60 below. Its Chrome gives a
   page 60 even with the screen at 120 Hz (Chrome 159, 2026-12-28); our app asks for the screen's fastest mode and

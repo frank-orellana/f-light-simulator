@@ -17,7 +17,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Measure the S21 Ultra at 120 fps (never at 60) | `pnpm devices lock R5CR92XQR4B --why "..."`, `pnpm devices fast R5CR92XQR4B PORT` (your build's port on this PC), measure, `pnpm devices unlock R5CR92XQR4B` |
 | Take a copy of the repo no other agent is using | `pnpm copies`, then `pnpm copies lock COPY --by NAME --why "..."`, `pnpm copies unlock COPY --by NAME` after ("Several agents on one computer") |
 | Use a USB device another agent may be using | `pnpm devices status`, then `pnpm devices lock SERIAL --why "..."` before driving it, `pnpm devices unlock SERIAL` after. Locks: `C:\dev\flight-simulator\data\misc\device-locks.json`; they run out (30 min, `--for 2h`). A lock turns a phone to landscape (`--portrait`: not), unlocking puts its rotation back |
-| Drive a Quest 3 nobody is wearing | `adb -s SERIAL shell svc power stayon true` keeps it awake on USB; `am broadcast -a com.oculus.vrpowermanager.prox_close` makes it count as worn (`prox_open` undoes it); `input keyevent KEYCODE_WAKEUP` wakes it. Not enough alone: a headset lying still is flagged idle by its tracking ("very close rotation") within minutes, and pages then get no frames (rAF 0) until someone moves it (a locked system setting). Answer its "travel mode" and "position in room" dialogs in the headset |
+| Enter VR on a Quest 3 nobody is wearing, measure it and see both eyes | `pnpm bench --on SERIAL --vr --preset high` (`--only woods,flight`, `--runs 2`, `--against REF`, `--tree-set`): it keeps the headset awake, enters and leaves VR and closes its tab ([more](#vr-with-nobody-wearing-it), also by hand) |
 | Build and test on an Android device | `pnpm android`, install with adb, then `pnpm android:smoke SERIAL` ([instructions](#android-debug-build)) |
 | Try the desktop app | `pnpm desktop`: builds the game and opens it in Electron ([details](#desktop-app)); `--no-build` opens the last one; `--controllers` opens the controller manager in it instead (CONTROLLER_DB.md, "To check") |
 | Make the Windows downloads | `pnpm desktop:build` (as players get it), `desktop:test`, `desktop:dev`: an installer and a portable exe in `apps/desktop/out`, then the smoke test (`--no-smoke`: without) ([details](#windows-downloads)) |
@@ -49,7 +49,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Know how long the start menu and the start of a flight take | `pnpm bench --menu`; `--against main~3` compares |
 | Find what makes it slow | `pnpm prof flight`: the functions, garbage, textures and meshes of one scene |
 | Know what the flight step allocates, per aircraft | `pnpm alloc` (`--aircraft whoop`, `--wind gusty`, `--field`, `--max 64` to fail above it; with `--field`, a run in which the aircraft crashes or lands, as heliPiston and tourer may, reads low): bytes and µs per step in Node; opt-in, too noisy for CI |
-| Measure on a phone, a tablet or a Quest on USB without touching it | `pnpm bench --on SERIAL --map national-mall --preset high` (`--against REF`: that commit first; the S21 Ultra: with `--app`); a Quest need not be worn (PERFORMANCE.md, "On a phone or a headset") |
+| Measure on a phone, a tablet or a Quest on USB without touching it | `pnpm bench --on SERIAL --map national-mall --preset high` (`--against REF`: that commit first; the S21 Ultra: with `--app`); a Quest need not be worn, nor for VR (`--vr`) (PERFORMANCE.md, "On a phone or a headset") |
 | Measure on a device that is not on USB, or another computer | `pnpm bench --serve`, then `pnpm bench --results`. The same address without `/b` is the game to play, as `pnpm preview --dev`: streamed scenery, bug reports |
 | Measure on a laptop without touching it | It keeps the station's page open (`pnpm bench --station`, port 4310); then `pnpm bench --on satellite` from any copy (PERFORMANCE.md, "The station") |
 | Compare with what any copy measured before, by commit | `pnpm bench --history --device s21` (PERFORMANCE.md, "Where results are kept") |
@@ -372,7 +372,7 @@ Runs go to `STORYBOARD_DIR`, else `D:\dev\flight-simulator\storyboards` on a com
 folder (shared by the repo's copies), else `apps/web/.perf/storyboards`; about 6 MB each. `--keep 5`
 deletes all but the newest five, `--clear` all. After changing a lesson or VR, run it with a note so Frank
 can look. New ones: an entry in `apps/web/e2e/storyboards.ts`. It skips steps, so lessons end at 0%.
-Not shown: both eyes, blur, comfort, frame rate; those need the headset.
+Not shown: both eyes and the frame rate (`pnpm bench --on SERIAL --vr`, nobody wearing the headset), nor blur and comfort, which need someone in it.
 
 ## Lessons
 `pnpm lessons` reads the lessons in plain words, from their data and the game's texts, without playing them. Alone it
@@ -439,6 +439,26 @@ adb -s T102664GB21394591939 shell ip -f inet addr show wlan0   # no answer: its 
 - On USB too, `adb devices` shows it twice, and a lock holds only the name it was taken with: **always lock and check the USB serial**, whichever you use.
 - `adb reverse` and `forward` work over Wi-Fi as over the cable, so pages still open at `127.0.0.1`; each name has its own list of them.
 - `adb kill-server` drops every Wi-Fi device: connect again.
+
+### VR with nobody wearing it
+`pnpm bench --on SERIAL --vr --preset high --only woods,flight` does all of this (`apps/web/e2e/vr.ts`): the numbers come in
+the terminal and in `pnpm bench --history --device quest` under "VR", both eyes at each scene in `apps/web/.perf/shots/vr`. By hand, or in a script
+(`browserTab` in `apps/web/e2e/usb.ts` does the first two steps):
+1. **Awake and "worn":** `adb -s SERIAL shell am broadcast -a com.oculus.vrpowermanager.prox_close`, again each minute: a headset lying still is
+   put to rest, and pages then get no frames. `prox_open` undoes it. On USB also `svc power stayon true`; asleep, `input keyevent KEYCODE_WAKEUP`.
+   A dialog about travel mode or the position in the room is answered in the headset, by Frank.
+2. **The page:** at `http://localhost:5173` through `adb reverse`, to the dev server or to any build
+   (`adb reverse tcp:5173 tcp:PORT`): its browser asks the wearer once for each address before it allows VR, and has for this one. Any other needs Frank.
+3. **Into VR:** a click on "Enter immersive mode" that counts as a person's: Playwright's `page.click`, or devtools' `Runtime.evaluate` with
+   `userGesture: true`. With `?bench=manual`: `await __bench.enterVr()`, then `run(NAME)` or `show(NAME)`, and `await __bench.leaveVr()`.
+4. **The head** is where the headset lies. To look straight ahead set the VR camera's `position` to 0 and its `rotationQuaternion` to none
+   (0, 0, 0, 1), once: nothing moves it while the headset lies still. `__bench` does it at each scene.
+5. **Both eyes:** `adb -s SERIAL exec-out screencap -p`. Each half is turned by 21°, the left one to the left and the right one to the right, as the
+   panels are in the headset: a slanted horizon there is no fault. The bench turns them upright.
+6. **How it goes:** `adb -s SERIAL logcat -s VrApi`, a line a second: `FPS=` shown of the target, `Stale=` frames that came too late,
+   `App=` the GPU's time for a frame, to read with the clock beside it (`/599MHz`: it changes with the load), `GPU%`, `Temp=`.
+
+A person is still needed for comfort, blur, how the remotes feel, and any question the headset asks.
 
 ### Check the next Chrome (Beta)
 Chrome can refuse shaders that the Chrome before it took: from 160 on, it did so to every one of ours with shadows. So run
