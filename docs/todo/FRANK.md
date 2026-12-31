@@ -43,6 +43,8 @@ In one session, in this order. Details: [platforms.md](platforms.md), "Quest 3 i
       New there on 28 December: the Potomac is greener and browner with uneven patches (the sea stays blue), the Arlington bridge's road is level, and the Lincoln Memorial has its inner columns and chambers. Is the river's colour right?
       Also new: the Capitol, the White House and the World War II Memorial, made by hand. The laptop needs its scenery built again first
       ([maps.md](maps.md), "The other copies of the repo"). The White House still has its East Wing, taken down in October 2025: keep it, or take it out?
+- [ ] Dotted trees: fly low towards a wood on Medium or High as it is, then with `?tree_dissolve=8` in the address. With it a tree changes to its next
+      level of detail within 8 m, not in dots over a long stretch. Do you see trees jump instead? Keep it, or take it out? Off until you say ([trees.md](trees.md), "Dotted trees").
 - [ ] The distant mountains (High and Ultra, 2026-12-29): Zurich looking south to the Alps, El Salvador's volcanoes, Lake Tahoe. Are their
       height, haze and foot right, and does anything seem to float? In VR nobody has looked yet ([TERRAIN.md](../TERRAIN.md)).
 - [ ] "How to fly" for the other four kinds of aircraft (built 2026-12-23): full-size airplane, both helicopters, drone.
