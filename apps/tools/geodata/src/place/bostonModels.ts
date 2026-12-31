@@ -9,10 +9,11 @@ import { keepFile } from '../keepFile.ts';
 import { parseCsv } from '../csv.ts';
 import { BUILD_CACHE, UA } from '../paths.ts';
 import { atTrueHeight, bridgeHeights } from './bridgeHeights.ts';
+import { besideBridge, bridgeOf } from './libraryBridges.ts';
 import { geoToLocal, tileBounds, type Facade, type TileKey } from './simCore.ts';
 import { numberOf, type CityPart } from './cityTiles.ts';
 import { BRICK, CONCRETE, GLASS, HOUSES, METAL, PALE, WOOD, type Colours } from './cityWalls.ts';
-import { closeDecks, otherSides } from './decks.ts';
+import { closeDecks, type Model, otherSides } from './decks.ts';
 import { grounded } from './grounded.ts';
 import { turnShells } from './shells.ts';
 import type { Solid } from './solid.ts';
@@ -158,12 +159,26 @@ const inMetres = (points: readonly (readonly [number, number, number])[], from: 
   return [east, z * FOOT, north] as [number, number, number];
 });
 
+/** Corners, and those added between two of them: how much of the way from the first to the second. */
+function withBetween(corners: Model['points'], added: readonly (readonly [number, number, number])[]) {
+  const points = [...corners];
+  for (const [a, b, share] of added) points.push([0, 1, 2].map((k) => points[a][k] + (points[b][k] - points[a][k]) * share) as [number, number, number]);
+  return points;
+}
+
+/** What the library's model of a bridge does not have of it. */
+function besideLibrary(name: string | null | undefined, model: Model): Model {
+  const bridge = bridgeOf(name);
+  if (!bridge) return model;
+  const { triangles, added } = besideBridge(bridge, inMetres(model.points, bridge), model.triangles);
+  return { points: withBetween(model.points, added), triangles: triangles.map(([a, b, c]) => [a, b, c]) };
+}
+
 /** A bridge at the height that the laser scan has it at, where it was measured (bridgeHeights.ts). */
 function atHeight(id: string, model: ReturnType<typeof parseObj>): ReturnType<typeof parseObj> {
   const measured = bridgeHeights()[id];
   if (!measured) return model;
-  const { heights, triangles, added } = atTrueHeight(inMetres(model.points, measured), model.triangles, measured.at), points = [...model.points];
-  for (const [a, b, share] of added) points.push([0, 1, 2].map((k) => points[a][k] + (points[b][k] - points[a][k]) * share) as [number, number, number]);
+  const { heights, triangles, added } = atTrueHeight(inMetres(model.points, measured), model.triangles, measured.at), points = withBetween(model.points, added);
   return { points: points.map(([x, y], i) => [x, y, heights[i] / FOOT]), triangles: triangles.map(([a, b, c]) => [a, b, c]) };
 }
 
@@ -188,7 +203,7 @@ export async function* bostonParts(tile: TileKey, bridges = false): AsyncGenerat
   for (const name of bostonTiles(tile)) {
     for await (const { meta, obj } of modelsIn(name, bridges)) {
       const own = parseObj(obj), raw = meta.StructType === 'Bridge' ? atHeight(meta.Model_ID, own) : own;
-      const read3d = turnShells(raw, 1 / FOOT), model = meta.StructType === 'Bridge' ? closeDecks(read3d, 1 / FOOT) : read3d, lot = numberOf(meta.Model_ID);
+      const read3d = turnShells(raw, 1 / FOOT), model = meta.StructType === 'Bridge' ? besideLibrary(meta.Name, closeDecks(read3d, 1 / FOOT)) : read3d, lot = numberOf(meta.Model_ID);
       if (!model.triangles.length) continue;
       /** Some of its triangles, their heights above `ground` (feet). */
       const placed = (triangles: typeof model.triangles, ground: number, points = model.points) => {
