@@ -14,7 +14,7 @@ import { Scene } from '@babylonjs/core/scene.js';
 
 // The game's own imports leave Babylon's .js out, which Vite adds and Node does not.
 registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/\w+$/.test(id) ? `${id}.ts` : id, context) });
-const { NearestPlaces, nearestTrees, newSight, picturesOnly, sightOf } = await import('../src/render/nearestTrees.ts');
+const { NearestPlaces, nearestTrees, newSight, picturesOnly, sightOf, squaresOf } = await import('../src/render/nearestTrees.ts');
 
 /** Places all over a square, the same every time. */
 function wood(count: number, size: number) {
@@ -46,6 +46,22 @@ test('hundreds of them come near to far too, some hidden, and the first left out
     assert.equal(search.search(x, y, z, 256, 300, undefined, undefined, hidden), 256);
     assert.deepEqual([...search.found.subarray(0, 256)], all.slice(0, 256));
     assert.ok(Math.abs(search.radius - Math.sqrt(far(all[256]))) < 1e-6);
+  }
+});
+
+test('a large wood is sorted into squares a little at a time, each place in its own', () => {
+  const places = wood(30_000, 3000), steps = squaresOf(places);
+  let pauses = 0, step = steps.next();
+  for (; !step.done; step = steps.next()) pauses++;
+  assert.ok(pauses >= 3 * Math.floor(30_000 / 4096), `${pauses} pauses`);
+  const { x0, z0, cell, across, down, starts, order } = step.value;
+  assert.deepEqual([...order].sort((a, b) => a - b), Array.from({ length: 30_000 }, (_, i) => i));
+  for (let c = 0; c < across * down; c++) {
+    for (let i = starts[c]; i < starts[c + 1]; i++) {
+      const id = order[i];
+      assert.equal(Math.floor((places[3 * id + 2] - z0) / cell) * across + Math.floor((places[3 * id] - x0) / cell), c);
+      if (i > starts[c]) assert.ok(order[i - 1] < id);
+    }
   }
 });
 
@@ -183,7 +199,7 @@ test('wood is drawn after the leaves of every kind', () => {
   const treeAt = (i: number) => ({ kind: i % 2, matrix: Matrix.Translation(0, 0, 10 + 5 * i), looks: [[0, 1, 0, 1]] });
   const trees = nearestTrees(kinds, 8, new StandardMaterial('pictures', scene), 8, treeAt, 150), eye = Vector3.Zero();
   for (let i = 0; i < 8; i++) trees.add(treeAt(i).matrix, i % 2);
-  trees.build();
+  [...trees.build()];
   trees.update(eye, eye, new FreeCamera('camera', eye, scene));
   const far = (mesh: Mesh) => mesh.getBoundingInfo().boundingSphere.centerWorld.length();
   assert.deepEqual(kinds.map(([, leaves]) => far(leaves)), [10, 15], 'leaves by their nearest tree');
@@ -210,7 +226,7 @@ test('the nearest trees are drawn by count, sent to the graphics card only when 
     mesh.thinInstanceBufferUpdated = (kind) => { sent++; send(kind); };
   }
   for (let i = 0; i < 400; i++) trees.add(treeAt(i).matrix, i % 2);
-  trees.build();
+  [...trees.build()];
   const drawn = () => kinds.reduce((sum, [mesh]) => sum + (mesh.isVisible ? mesh.thinInstanceCount : 0), 0);
 
   trees.update(new Vector3(21, 2, 21), new Vector3(91, 2, 91), camera);
@@ -253,7 +269,7 @@ test('in flight each tree is asked for once as it comes near, and stands and loo
   };
   const trees = nearestTrees(kinds, 24, new StandardMaterial('pictures', scene), 3000, treeAt, 150);
   for (let i = 0; i < 3000; i++) trees.add(treeAt(i).matrix, i % KINDS);
-  trees.build();
+  [...trees.build()];
   let before = new Set<number>(), came = 0;
   for (let frame = 0; frame < 400; frame++) {
     const look = frame < 200 ? 0 : 1, eye = new Vector3(2.5 * frame - 500, 20, 100 * Math.sin(frame / 30)); // in from outside the wood, and out again
@@ -311,7 +327,7 @@ test('all along a flight the models are, of the trees that measuring every one g
   const treeAt = (i: number) => ({ kind: 0, matrix: Matrix.Translation(places[3 * i], places[3 * i + 1], places[3 * i + 2]), looks: [[i, 0, 0, 1]] });
   const trees = nearestTrees([[mesh]], MODELS, new StandardMaterial('pictures', scene), ALL, treeAt, REACH);
   for (let i = 0; i < ALL; i++) trees.add(treeAt(i).matrix, 0);
-  trees.build();
+  [...trees.build()];
   const sight = newSight(), hides = (x: number, _y: number, z: number) => (Math.round(x + camera.position.x) + Math.round(z + camera.position.z)) % 4 === 0;
   /** The nearest to a point, every tree measured as the shader does. */
   function nearest(p: Vector3, most: number, curve?: Float32Array, hidden?: typeof hides, sight?: Float32Array) {
@@ -382,7 +398,7 @@ test('a camera of pictures only is told of no models, so every tree has its pict
   const treeAt = (i: number) => ({ kind: 0, matrix: Matrix.Translation(3 * i, 0, 0), looks: [[1, 1, 1, 1]] });
   const trees = nearestTrees([[mesh]], 4, pictures, 9, treeAt, 100);
   for (let i = 0; i < 9; i++) trees.add(treeAt(i).matrix, 0);
-  trees.build();
+  [...trees.build()];
   camera.computeWorldMatrix();
   trees.update(camera.position, new Vector3(0, 5, 90), camera);
   picturesOnly(radio);
