@@ -213,11 +213,25 @@ export const FLAT = 0.01;
 export function flattenToMesh(heights: Float32Array, size: number, tolerance: number, weights?: ArrayLike<number>): GridMesh {
   const rtin = rtinFor(size);
   const mesh = rtin.mesh(rtin.errors(heights, Infinity, weights), tolerance);
-  const { vertices: v, triangles: t } = mesh;
-  const source = heights.slice();
-  for (let k = 0; k < t.length; k += 3) {
-    overTriangle(source, size, v[2 * t[k]], v[2 * t[k] + 1], v[2 * t[k + 1]], v[2 * t[k + 1] + 1],
-      v[2 * t[k + 2]], v[2 * t[k + 2] + 1], (x, y, h) => { heights[y * size + x] = h; });
-  }
+  layOnMesh(heights.slice(), heights, size, mesh);
   return mesh;
+}
+
+/** Puts in `on` the mesh's height at each sample, for its triangles whose first indices are from `from` up to `to`. */
+export function layOnMesh(heights: ArrayLike<number>, on: Float32Array, size: number, { vertices: v, triangles: t }: GridMesh, from = 0, to = t.length) {
+  for (let k = from; k < Math.min(to, t.length); k += 3) {
+    overTriangle(heights, size, v[2 * t[k]], v[2 * t[k] + 1], v[2 * t[k + 1]], v[2 * t[k + 1] + 1],
+      v[2 * t[k + 2]], v[2 * t[k + 2] + 1], (x, y, h) => { on[y * size + x] = h; });
+  }
+}
+
+/**
+ * The height within a cell of a grid, of the triangle a mesh has there: any side of one that crosses a cell runs from
+ * its south-west to its north-east corner where column and row add up to an even number, else from south-east to
+ * north-west. tx, tz: where in the cell, 0..1.
+ */
+export function heightInCell(heights: ArrayLike<number>, size: number, col: number, row: number, tx: number, tz: number): number {
+  const at = row * size + col, sw = heights[at], se = heights[at + 1], nw = heights[at + size], ne = heights[at + size + 1];
+  if ((col + row) % 2 === 0) return tx > tz ? sw + (se - sw) * tx + (ne - se) * tz : sw + (ne - nw) * tx + (nw - sw) * tz;
+  return tx + tz < 1 ? sw + (se - sw) * tx + (nw - sw) * tz : ne + (nw - ne) * (1 - tx) + (se - ne) * (1 - tz);
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { flattenToMesh, FLAT, rtinFor, squareTo } from '../src/rtin.ts';
+import { heightInCell, layOnMesh, flattenToMesh, FLAT, rtinFor, squareTo } from '../src/rtin.ts';
 
 /** The height of the mesh at grid point (x, y): from the triangle holding it. */
 function meshHeight(heights: Float32Array, size: number, mesh: ReturnType<ReturnType<typeof rtinFor>['mesh']>, x: number, y: number) {
@@ -106,4 +106,23 @@ test('square to the surface, a slope strays more up and down than flat ground, a
   const cliff = Float32Array.from({ length: size * size }, (_, i) => 200 / (1 + Math.exp(-((i % size) - 16 - Math.sin(Math.floor(i / size))))));
   const rtin = rtinFor(size), count = (weights?: Float32Array) => rtin.mesh(rtin.errors(cliff, 4, weights), 4).triangles.length;
   assert.ok(count(squareTo(cliff, size, 4)) < 0.7 * count());
+});
+
+test('the ground between the samples is the triangle drawn there, however large', () => {
+  const size = 33, heights = Float32Array.from({ length: size * size }, (_, i) => {
+    const x = i % size, y = Math.floor(i / size);
+    return x < 14 ? 0.1 * x + 0.2 * y : Math.sin(x * 1.3) * 3 + Math.cos(y * 0.9 + x) * 4; // plain and rough: large triangles and the smallest
+  });
+  const rtin = rtinFor(size), mesh = rtin.mesh(rtin.errors(heights), 0.5), stood = new Float32Array(heights), { vertices: v, triangles: t } = mesh;
+  for (let k = 0; k < t.length; k += 99) layOnMesh(heights, stood, size, mesh, k, k + 99);
+  let sizes = 0;
+  for (let k = 0; k < t.length; k += 3) {
+    const corners = [t[k], t[k + 1], t[k + 2]].map((i) => [v[2 * i], v[2 * i + 1], heights[v[2 * i + 1] * size + v[2 * i]]]);
+    sizes |= Math.max(...corners.map((c) => c[0])) - Math.min(...corners.map((c) => c[0]));
+    for (const w of [[0.34, 0.33, 0.33], [0.7, 0.2, 0.1], [0.1, 0.65, 0.25], [0.2, 0.15, 0.65], [0.48, 0.47, 0.05]]) {
+      const [x, y, h] = [0, 1, 2].map((i) => corners.reduce((sum, c, j) => sum + c[i] * w[j], 0)), col = Math.floor(x), row = Math.floor(y);
+      assert.ok(Math.abs(heightInCell(stood, size, col, row, x - col, y - row) - h) < 1e-5, `${x}, ${y}`);
+    }
+  }
+  assert.ok(sizes & 1 && sizes > 7, 'the smallest and large ones');
 });

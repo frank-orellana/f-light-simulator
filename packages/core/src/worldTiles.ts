@@ -11,6 +11,7 @@
 import type { CitySolids } from './citySolids.ts';
 import { inRing } from './math.ts';
 import { BEACH_SLOPE, geoToLocal, MAX_WATER_DEPTH, type GeoPoint, type Structure } from './map.ts';
+import { heightInCell } from './rtin.ts';
 import type { TerrainChunk } from './terrain.ts';
 import { boresOf, type Bore } from './tunnels.ts';
 import type { AerowaySurface } from './worldAeroways.ts';
@@ -305,7 +306,7 @@ export class WorldGround {
     return undefined;
   }
 
-  /** Ground height at x, z, or undefined where no tile is shown. */
+  /** Ground height at x, z, as its triangles are drawn, or undefined where no tile is shown. */
   heightAt(x: number, z: number): number | undefined {
     let t = this.last;
     if (!t || x < t.x0 || x > t.x1 || z < t.z0 || z > t.z1) {
@@ -322,10 +323,7 @@ export class WorldGround {
     const { size, heights } = t.chunk, n = size - 1;
     const fx = (x - t.x0) / (t.x1 - t.x0) * n, fz = (z - t.z0) / (t.z1 - t.z0) * n;
     const ix = Math.min(n - 1, Math.floor(fx)), iz = Math.min(n - 1, Math.floor(fz));
-    const tx = fx - ix, tz = fz - iz, at = iz * size + ix;
-    const south = heights[at] + (heights[at + 1] - heights[at]) * tx;
-    const north = heights[at + size] + (heights[at + size + 1] - heights[at + size]) * tx;
-    return south + (north - south) * tz - this.origin.elevation;
+    return heightInCell(heights, size, ix, iz, fx - ix, fz - iz) - this.origin.elevation;
   }
 
   /** A tile's lakes, rivers and sea; none: they are gone. */
