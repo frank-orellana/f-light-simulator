@@ -175,8 +175,10 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **Where an RC pilot stands** (Frank, 2026-12-25): 2 to 4 m from the aircraft, on every map and race. The game
   puts them there itself (core `pilotBeside`: just under 4 m, behind the left wing; nearer, the horizon is out of
   sight). Lessons keep the spots their scenes are made for.
-- **A race starts in the last view the pilot chose on that aircraft, else chase** (Frank, 2026-12-25): core
-  `raceViewOf`, kept in the profile (`views`). Other flights start in the aircraft's own first view, and so do races in VR.
+- **A flight starts in the last view the pilot chose on that aircraft** (Frank, 2026-12-31, bug report 1231-STTWZ; until then only
+  races did, 2026-12-25): free flights, missions and races, by core `openingViewOf`, kept in the profile (`views`). Before any is
+  chosen, a race starts in chase and the others in the aircraft's own first view. Lessons set their own view, and in VR each
+  aircraft starts in its own first one. A view the game set (a lesson, a replay, VR, a swap to a full-size aircraft) is not remembered.
 - **Physics tests as data.** JSON cases (`packages/core/test/cases/`) that a port can rerun.
 - **Core language: TypeScript.** Revisit (Rust or C++ to WebAssembly) only for a real
   console port or physics too slow in JS. Keep core small, pure and covered by the cases.

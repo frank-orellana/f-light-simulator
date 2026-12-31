@@ -18,7 +18,7 @@ import { rotate, setVec, type Quat, type Vec3 } from '@f-light/core/math';
 import type {   KeySwitch } from '@f-light/core/keys';
 import {
   AIRCRAFT, createFlightModel, findAircraft, hasFlaps, isFlyable, type AircraftSpec, type AirplaneLook,
-  raceViewOf, startViewOf, viewsOf,
+  openingViewOf, startViewOf, viewsOf,
 } from '@f-light/core/aircraft';
 import {  pilotOnGround, type MapAnchor } from '@f-light/core/map';
 import { heightFrom, chosenStart, onWater, startKindOf, usualStart } from '@f-light/core/starts';
@@ -477,12 +477,15 @@ watch([view, inVr], () => {
 // However it was chosen (a swap to it mid-flight, a lesson), a full-size aircraft is never seen from an RC
 // pilot; only the bench still measures from there (its ground view is the worst case for trees).
 watch([view, flown], () => {
-  if (!benchOn && view.value === 'ground' && flown.value && findAircraft(flown.value)?.scale === 'fullSize') view.value = 'cockpit';
+  if (benchOn || view.value !== 'ground' || !flown.value || findAircraft(flown.value)?.scale !== 'fullSize') return;
+  settingView = true;
+  view.value = 'cockpit';
+  settingView = false;
 });
-/** A flight's own first view is being set, not one the pilot chose. */
-let startingView = false;
+/** The game sets the view, not the pilot: a flight's first one, or out of one the aircraft has not. */
+let settingView = false;
 watch(view, (next) => {
-  if (startingView || benchOn || !flying.value || !flown.value || training.getRunner() || inVr.value) return;
+  if (settingView || benchOn || previewSlug.value || !flying.value || !flown.value || training.getRunner() || replay.value || inVr.value) return;
   profile.value.views[flown.value] = next;
   save();
 }, { flush: 'sync' });
@@ -832,10 +835,10 @@ async function startFlight(choice: FlightChoice, latest: () => boolean) {
     stopMission();
   } else {
     const spec = findAircraft(choice.aircraft);
-    startingView = true;
-    // VR does not fly the chase: its races start as its flights do.
-    view.value = !spec ? 'ground' : choice.mode === 'race' && !inVr.value ? raceViewOf(spec, profile.value.views[spec.id]) : startViewOf(spec);
-    startingView = false;
+    settingView = true;
+    // VR does not fly the chase: there each aircraft starts in its own first view.
+    view.value = !spec ? 'ground' : inVr.value ? startViewOf(spec) : openingViewOf(spec, choice.mode, profile.value.views[spec.id]);
+    settingView = false;
     startRace(choice);
     startMission(choice);
   }

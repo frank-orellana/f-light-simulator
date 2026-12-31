@@ -4,6 +4,7 @@
 // cannot be loaded: the player is told, and the menu still works.
 import { TRACKS } from '@f-light/core/race/tracks';
 import { testTrackHash } from '@f-light/core/editor/testRun';
+import type { Profile } from '@f-light/core/profile';
 import { parseFlightRecording, RECORDING_STRIDE } from '@f-light/core/flightRecording';
 import { encodeWorldWater, WATER_SIDE } from '@f-light/core/worldWater';
 import { readFileSync } from 'node:fs';
@@ -551,6 +552,34 @@ export async function goggles(page: Page, note: Note) {
   await page.keyboard.press('Escape');
   await fly.waitFor({ timeout: SLOW });
   if (await eyes.count()) note('goggles: the menu is split too');
+}
+
+/** A new flight from the menu, not Resume, and it is up. */
+async function flyNow(page: Page) {
+  await page.locator('button.fly').last().click({ timeout: SLOW });
+  await page.locator('button.fly').first().waitFor({ state: 'detached', timeout: SLOW });
+  await page.locator('.race-loading').waitFor({ state: 'detached', timeout: SLOW });
+}
+/** The next flight takes the last one's view, unless the game had set it (bug report 1231-STTWZ). */
+export async function remembered(page: Page, note: Note) {
+  const view = page.locator('button[aria-label^="Change view"]').first();
+  const views = async () => (JSON.parse(await stored(page)) as Profile).views;
+  const sees = async (name: string, when: string) => {
+    const now = await view.getAttribute('aria-label', { timeout: SLOW });
+    if (!now?.includes(name)) note(`remembered: ${when} is in "${now}", not ${name}`);
+  };
+  const again = async () => {
+    await page.keyboard.press('Escape');
+    await page.locator('button.fly').first().waitFor({ timeout: SLOW });
+    await flyNow(page);
+  };
+  await flyNow(page);
+  await sees('Ground', 'the first flight ever');
+  if (Object.keys(await views()).length) note('remembered: a view nobody chose is kept');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('KeyV');
+  await sees('Chase', 'after three views on');
+  await again();
+  await sees('Chase', 'the flight after one flown in chase');
 }
 
 /** Where to start: RC aircraft by a tap on the map, not on water; a full-size airplane only at the named places. */

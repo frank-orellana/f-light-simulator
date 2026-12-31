@@ -5,7 +5,7 @@
 // (screens.ts). It says nothing about how it looks or feels.
 //   pnpm playthrough                    all of it, about a minute and a half
 //   pnpm playthrough lesson             the runs whose name has this: free, mission, race, lesson,
-//                                       screen (settings, controller setup, a flight that fails or waits, a flight recorded, a bug reported),
+//                                       screen (settings, controller setup, what the next flight remembers, a flight that fails or waits, a flight recorded, a bug reported),
 //                                       tool (the track builder, the model editor and the Geodata tool), an id
 // Options: --browser firefox (the screens only, without VR: it draws the flights in software, too slowly);
 //   --part 2/3 (the second of three parts, for as many machines: parts.ts).
@@ -22,7 +22,7 @@ import { help } from '../../../scripts/help.ts';
 import { devServer, launch, root, withoutWorld } from './game.ts';
 import { geodata, geodataApi, geodataServer } from './geodata.ts';
 import { partOf } from './parts.ts';
-import { controlsCard, lostContext, lostContextVr, dPad, FAILS_AS, failedFlight, bugReport, menuAgainFlat, menuAgainVr, vrQuestionLate, vrQuestionStarting, flightRecording, goggles, starts, modelEditor, secondThumb, settings, silentServer, guided, powerInputs, setup, trackBuilder } from './screens.ts';
+import { controlsCard, lostContext, lostContextVr, remembered, dPad, FAILS_AS, failedFlight, bugReport, menuAgainFlat, menuAgainVr, vrQuestionLate, vrQuestionStarting, flightRecording, goggles, starts, modelEditor, secondThumb, settings, silentServer, guided, powerInputs, setup, trackBuilder } from './screens.ts';
 
 help(import.meta.url);
 const { positionals, values: args } = parseArgs({
@@ -41,7 +41,7 @@ const LONGEST = process.env.CI ? 600_000 : 150_000;
 /** More steps than any lesson has: skipping that never ends is a fault. */
 const MOST_STEPS = 40;
 interface Run { name: string; kind: 'free' | 'mission' | 'race' | 'lesson' | 'screen' | 'tool'; menu: RegExp; flight: Profile['flight'] }
-const SCREENS = { 'screen lost context': lostContext, 'screen lost context in VR': lostContextVr, 'screen menu again': menuAgainFlat, 'screen menu again in VR': menuAgainVr, 'screen VR question': vrQuestionStarting, 'screen VR question too late': vrQuestionLate, 'screen settings': settings, 'screen controller setup': setup, 'screen guided calibration': guided, 'screen power inputs': powerInputs, 'screen d-pad': dPad, 'screen second thumb': secondThumb, 'screen controls card': controlsCard, 'screen failed flight': failedFlight, 'screen silent server': silentServer, 'screen flight recording': flightRecording, 'screen bug report': bugReport, 'screen goggles': goggles, 'screen starts': starts };
+const SCREENS = { 'screen lost context': lostContext, 'screen lost context in VR': lostContextVr, 'screen menu again': menuAgainFlat, 'screen menu again in VR': menuAgainVr, 'screen VR question': vrQuestionStarting, 'screen VR question too late': vrQuestionLate, 'screen settings': settings, 'screen controller setup': setup, 'screen guided calibration': guided, 'screen power inputs': powerInputs, 'screen d-pad': dPad, 'screen second thumb': secondThumb, 'screen controls card': controlsCard, 'screen remembered': remembered, 'screen failed flight': failedFlight, 'screen silent server': silentServer, 'screen flight recording': flightRecording, 'screen bug report': bugReport, 'screen goggles': goggles, 'screen starts': starts };
 /** Not in Firefox: it has no VR on a computer nor a phone, and the second thumb's touches are Chromium's to send. */
 const CHROMIUM_ONLY = /\bVR\b|second thumb/;
 /** The tools' pages: whose server, where, and what is done there. */

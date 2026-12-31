@@ -110,7 +110,7 @@ export interface Profile {
   // track: race/tracks.ts, and level: which of a mission's levels, from 1; start: starts.ts.
   flight: { aircraft: string; mode: FlightMode; map?: string; assist?: AssistLevel; tutorial?: string; track?: string; level?: number; start?: StartChoice };
   setups: Record<string, AircraftSetup>; // per aircraft id: see setup.ts
-  views: Record<string, AircraftView>; // per aircraft id: the last view chosen, which its races start in
+  views: Record<string, AircraftView>; // per aircraft id: the last view chosen, which its flights start in
   progress: Progress; // completed lessons and unlocked achievements: see progress.ts
   telemetry: boolean; // anonymous usage data; the player can turn it off
   graphics: GraphicsSettings;

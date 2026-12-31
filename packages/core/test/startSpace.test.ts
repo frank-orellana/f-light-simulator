@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { raceViewOf, normalizeViews, findAircraft } from '../src/aircraft.ts';
+import { openingViewOf, normalizeViews, findAircraft } from '../src/aircraft.ts';
 import { MAPS } from '../src/maps.ts';
 import { fieldMapFromManifest, type PlaceManifest } from '../src/place.ts';
 import { decodeTrees } from '../src/treeFile.ts';
@@ -43,11 +43,16 @@ test('the RC pilot stands 2 to 4 m from the aircraft, behind its left wing, on e
   }
 });
 
-test('a race starts in the last view chosen on that aircraft, else chase', () => {
+test('a flight starts in the last view chosen on that aircraft, else a race in chase and others in its own', () => {
   const cadet = findAircraft('cadet')!, tourer = findAircraft('tourer')!;
-  assert.equal(raceViewOf(cadet), 'chase');
-  assert.equal(raceViewOf(cadet, 'ground'), 'ground');
-  assert.equal(raceViewOf(tourer, 'ground'), 'chase', 'full size: never from the ground');
+  assert.equal(openingViewOf(cadet, 'race'), 'chase');
+  assert.equal(openingViewOf(cadet, 'race', 'ground'), 'ground');
+  assert.equal(openingViewOf(tourer, 'race', 'ground'), 'chase', 'full size: never from the ground');
+  for (const mode of ['freeflight', 'mission'] as const) {
+    assert.equal(openingViewOf(cadet, mode), 'ground');
+    assert.equal(openingViewOf(cadet, mode, 'chase'), 'chase');
+    assert.equal(openingViewOf(tourer, mode, 'ground'), 'cockpit', 'full size: never from the ground');
+  }
   assert.deepEqual(normalizeViews({ cadet: 'cockpit', tourer: 'moon', x: 3 }), { cadet: 'cockpit' });
   assert.deepEqual(normalizeViews(['chase']), {});
 });
