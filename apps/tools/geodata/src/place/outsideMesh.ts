@@ -142,16 +142,21 @@ function withoutGround(faces: readonly OutsideFace[], over: (p: Point) => number
 
 /** Leaves out the lines on its faces: near by they cost as much as the walls, and from farther they flicker. Poles and railings, free in the air, stay. */
 function withoutLines(faces: readonly OutsideFace[]): OutsideFace[] {
-  const out = new Set<OutsideFace>(), thin: { faces: OutsideFace[]; middle: Point }[] = [], large: OutsideFace[] = [];
-  for (const piece of groups(faces, joined(faces)).values()) {
-    const points = piece.flatMap((f) => f.p), far = (from: Point) => points.reduce((m, q) => (distance(q, from) > distance(m, from) ? q : m), from), a = far(points[0]), b = far(a), long = distance(a, b) || 1;
-    const across = (q: Point) => { const t = [0, 1, 2].reduce((sum, k) => sum + (q[k] - a[k]) * (b[k] - a[k]), 0) / long ** 2; return distance(q, [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])]); };
-    if (points.every((q) => across(q) < LINE.wide)) thin.push({ faces: piece, middle: [0, 1, 2].map((k) => points.reduce((sum, q) => sum + q[k], 0) / points.length) as unknown as Point });
-    else large.push(...piece);
-  }
-  const near = byCell(large, LINE.near);
-  for (const { faces: piece, middle } of thin) if (near(middle).some((f) => isOn(f.p, middle, LINE.near))) for (const f of piece) out.add(f);
+  const out = new Set<OutsideFace>(), thin: OutsideFace[][] = [], large: OutsideFace[] = [];
+  for (const piece of groups(faces, joined(faces)).values()) if (isThin(piece)) thin.push(piece); else large.push(...piece);
+  const near = byCell(large, LINE.near), middle = ([a, b, c]: OutsideFace['p']) => [0, 1, 2].map((k) => (a[k] + b[k] + c[k]) / 3) as unknown as Point;
+  for (const piece of thin) if (piece.filter(({ p }) => { const m = middle(p); return near(m).some((f) => isOn(f.p, m, LINE.near)); }).length > piece.length / 2) for (const f of piece) out.add(f);
   return faces.filter((f) => !out.has(f));
+}
+/** Whether a piece is a line: straight, by how far it is from its axis; or bent, as over a roof's ridge, by its skin for its length, which is its width and height twice, or once if it is open. */
+function isThin(piece: readonly OutsideFace[]): boolean {
+  const points = piece.flatMap((f) => f.p), far = (from: Point) => points.reduce((m, q) => (distance(q, from) > distance(m, from) ? q : m), from), a = far(points[0]), b = far(a), long = distance(a, b) || 1;
+  const across = (q: Point) => { const t = [0, 1, 2].reduce((sum, k) => sum + (q[k] - a[k]) * (b[k] - a[k]), 0) / long ** 2; return distance(q, [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])]); };
+  if (points.every((q) => across(q) < LINE.wide)) return true;
+  const sides = new Map<string, number>(), key = (q: Point) => q.map((v) => Math.round(v / WELD)).join();
+  for (const { p } of piece) p.forEach((q, i) => { const side = [key(q), key(p[(i + 1) % 3])].sort().join(';'); sides.set(side, (sides.get(side) ?? 0) + 1); });
+  const skin = piece.reduce((sum, f) => sum + areaOf(f.p), 0) / long, open = [...sides.values()].filter((n) => n === 1).length > sides.size / 4;
+  return skin < (open ? 1 : 4) * LINE.wide;
 }
 const distance = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 /** Whether a place is over a face, no farther from it than this. */

@@ -87,6 +87,13 @@ test('a stair of tall boxes that stand in each other keeps its risers', () => {
   assert.ok(risers.size >= 6);
 });
 
+test('a seam bent over a ridge is left out as a straight one is', () => {
+  const roof = [quad([-10, 12, -10], [-10, 16, 0], [10, 16, 0], [10, 12, -10], ROOF), quad([-10, 16, 0], [-10, 12, 10], [10, 12, 10], [10, 16, 0], ROOF)].flat(), house = [...box([-10, 0, -10], [10, 12, 10], STONE, ROOF), ...roof];
+  const seam = [quad([0, 12.05, -10], [0, 16.05, 0], [0.1, 16.05, 0], [0.1, 12.05, -10], GRASS), quad([0, 16.05, 0], [0, 12.05, 10], [0.1, 12.05, 10], [0.1, 16.05, 0], GRASS)].flat();
+  const count = (faces: OutsideFace[]) => partsOf(faces).reduce((n, p) => n + p.solid.triangles.length, 0);
+  assert.equal(count([...house, ...seam]), count(house));
+});
+
 test('lines on a wall or a roof are left out, a pole on the ground is not', () => {
   const house = box([-10, 0, -10], [10, 12, 10], STONE, ROOF), count = (faces: OutsideFace[]) => partsOf(faces).reduce((n, p) => n + p.solid.triangles.length, 0);
   assert.equal(count([...house, ...box([-9, 11.98, 0], [9, 12.03, 0.1], GRASS, GRASS)]), count(house));
