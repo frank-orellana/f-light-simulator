@@ -45,6 +45,7 @@ export const es: Readonly<Record<string, string>> = {
   zakimBridge: 'Puente Zakim',
   longfellowBridge: 'Puente Longfellow',
   arlingtonMemorialBridge: 'Puente Arlington Memorial',
+  keyBridge: 'Puente Francis Scott Key',
   // Fences
   brickWall: 'Muro de ladrillo', chainLinkFence: 'Valla metálica', farmGate: 'Portón de granja', gardenArch: 'Arco de jardín', hedge: 'Seto',
   ironFence: 'Verja de hierro', palisade: 'Empalizada', picketFence: 'Valla de jardín', ranchFence: 'Valla de rancho', stoneWall: 'Muro de piedra',
