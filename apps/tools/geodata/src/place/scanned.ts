@@ -26,11 +26,11 @@ export interface ScanPlan {
   below?: number;
   /**
    * Instead of buildings, every bridge in the area (scannedDecks.ts): the decks that the scan marks or, if it is `unmarked`, what is highest
-   * inside `outlines`, a map (GeoJSON) of bridges. A marked scan leaves those out. arches: what carries a deck, from one end's middle to the other's; suspended: what it hangs from; steel: arches of steel under it;
+   * inside `outlines`, a map (GeoJSON) of bridges. A marked scan leaves those out. A bridge with arches, towers or cables is a model of the library (libraryBridges.ts).
    * piers: a place on the deck over each that stands farther from the next; elsewhere there is one each 40 m; lower: decks under others;
    * skip: outlines of bridges that are not wanted, as another source has them.
    */
-  bridges?: { outlines?: string; unmarked?: true; arches?: Arches[]; suspended?: Suspended[]; steel?: SteelArch[]; piers?: [number, number][]; lower?: LowerDeck[]; skip?: { name: string; outline: [number, number][] }[] };
+  bridges?: { outlines?: string; unmarked?: true; piers?: [number, number][]; lower?: LowerDeck[]; skip?: { name: string; outline: [number, number][] }[] };
   /** What is in no outline. Without walls: by size, as a city's. least: the smallest that is taken, m²; houses are left to the open map. roof: as a zone's. */
   rest: { name: string; least?: number; roof?: [number, number, number] } & Walls;
   /** The first outline round a roof says what it is. roof: its colour, where the photo has the sun's glare; deep: a footbridge, m from its roof to its underside; skip: made by hand instead. */
@@ -40,50 +40,6 @@ export interface ScanPlan {
 }
 /** A road under another, of which a scan from above has the edge at most: its middle, x east, z north and its height from the sea at each bend, and its width, m. */
 export interface LowerDeck { name: string; line: [x: number, z: number, y: number][]; width: number }
-export interface Arches {
-  name: string;
-  from: [number, number]; to: [number, number];
-  /** How many; width: across the bridge; pier: between two of them, all m. */
-  spans: number; width: number; pier: number;
-  /** The height that they spring from, m from the sea, and how far under the road they reach. */
-  spring: number; crown: number;
-}
-/** An arch of two ribs, each a truss, that carries a deck on columns, between two pylons: the scan shows it from the side. All m, heights from the sea. */
-export interface SteelArch {
-  name: string;
-  wall: [number, number, number];
-  /** The ribs' ends, in the deck's middle. */
-  from: [number, number]; to: [number, number];
-  /** From rib to rib; the girder's width and how far it reaches under the road. */
-  apart: number; width: number; deep: number;
-  /** Each rib's lower and upper chord at its joints, all as far from the next, from an end to the middle; the other half mirrors them. */
-  ribs: [low: number, high: number][];
-  pylons: { at: [number, number]; wall: [number, number, number]; tower: Tower }[];
-}
-/** A suspension bridge's towers, cables and girder: the scan has its road, and shows the rest from the side and the front. All m, heights from the sea. */
-export interface Suspended {
-  name: string;
-  wall: [number, number, number];
-  /**
-   * Where its cables are held, from one end to the other. top: the cable's height there; dip: how far the cable to the next one hangs
-   * under a straight line, at its middle; tower: which of `towers` it is; block: an anchorage up to the road, half its sides along and across.
-   * apart: from cable to cable there, where they spread from a tower's top to the deck's edges; bow: how much farther than straight, halfway to the next.
-   */
-  holds: { at: [number, number]; top: number; dip?: number; tower?: number; block?: [number, number]; apart?: number; bow?: number }[];
-  /** From cable to cable, or between the hangers' feet; from hanger to hanger; the girder's width and how far it reaches under the road. */
-  apart: number; hangers: number; width: number; deep: number;
-  /** Two girders, `gap` apart, with a beam `wide` along the bridge between them at each `beams`. */
-  split?: { gap: number; beams: number; wide: number };
-  towers: Tower[];
-}
-export interface Tower {
-  /** Each of its two legs from the foot up: height, how far its outer and inner sides are from the middle, half its depth along the bridge. A height twice is a step. */
-  legs: [height: number, outer: number, inner: number, along: number][];
-  /** What joins the legs, from a height to a height: plates, and crosses of two beams. */
-  struts: [number, number][]; crosses: [number, number][];
-  /** What it stands on: its top, and half its sides along and across. */
-  base?: [top: number, along: number, across: number];
-}
 export interface ScannedBuilding {
   name: string;
   /** In none of the plan's outlines: left out where the city's own model has a building. */

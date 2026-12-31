@@ -97,11 +97,9 @@ What stands in the way, by piece of work:
   none, the highest points inside an open map's outlines of bridges (`unmarked`, `outlines`). There the cars are among the points, and
   what stands close together would be a lump on the deck: the road is looked for twice (`clearDecks`). Two plans that meet: a marked scan leaves out the other's
   outlines and the strips along them (`leaveOut`). Undersides and piers are made by
-  rule; arches are named in the plan, and so are a suspension bridge's towers, cables and girder (`suspended`, 2026-12-26). A good scan shows
-  those from the side and the front, to be read off to a few dm: San Francisco's (`scans/golden-gate.json`, `scans/bay-bridge.json`,
-  a steel arch on two ribs with its columns and pylons (`steel`, by its joints' heights: the one over Fort Point);
-  `scans/bay-bridge-east.json`: one tower, cables that spread from its top, two girders with beams between, and `piers` by place), whose
-  tower-to-tower distances came out as published. A scan stops at its state's border: Virginia's has half of each Potomac bridge.
+  rule. A bridge with arches, towers or cables is a model of the library, and the scan and the city's own model leave out its part
+  ([MODELS.md](MODELS.md), "A model as a building of a map"). A good scan shows towers, cables and arches from the side and the front, to be read off to a few dm
+  while the model is made. `piers` in a plan says where they stand, by place. A scan stops at its state's border: Virginia's has half of each Potomac bridge.
   Of a road under another a scan has at most the edge: the plan gives its line, heights and width (`lower`), read off that edge
   (`scans/tobin.json`: Boston's model ends at the city line, in the middle of the Tobin). `skip` leaves out, by outline, a bridge that
   another source has.
