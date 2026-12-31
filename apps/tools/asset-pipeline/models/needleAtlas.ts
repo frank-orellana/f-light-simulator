@@ -19,14 +19,14 @@ interface Branch { seed: number; length: number; bend: number; twigs: Twig[] }
 
 // The gaps between the twigs are what makes them read as needles from afar: a filled shape looks like one round leaf.
 const BRANCHES: Branch[] = [
-  { seed: 11, length: 800, bend: 14, twigs: [[0.1, -66, 250], [0.17, 58, 330], [0.31, -56, 370], [0.42, 60, 260], [0.53, -50, 270], [0.65, 47, 235], [0.77, -42, 150]] },
-  { seed: 23, length: 740, bend: -20, twigs: [[0.08, 72, 300], [0.2, -60, 300], [0.29, 50, 400], [0.47, -62, 330], [0.6, 52, 210], [0.72, -44, 215]] },
-  { seed: 37, length: 840, bend: 6, twigs: [[0.13, 62, 220], [0.22, -64, 340], [0.36, 54, 310], [0.46, -50, 210], [0.57, 58, 275], [0.68, -52, 230], [0.8, 40, 130]] },
-  { seed: 41, length: 700, bend: 26, twigs: [[0.07, -74, 320], [0.16, 66, 230], [0.3, -52, 420], [0.44, 64, 300], [0.56, -58, 215], [0.7, 44, 220]] },
+  { seed: 11, length: 780, bend: 14, twigs: [[0.1, -66, 260], [0.17, 58, 330], [0.31, -56, 360], [0.42, 60, 290], [0.53, -50, 280], [0.65, 47, 250], [0.77, -42, 175]] },
+  { seed: 23, length: 740, bend: -20, twigs: [[0.08, 72, 300], [0.2, -60, 310], [0.29, 50, 370], [0.45, 58, 290], [0.47, -62, 320], [0.6, 52, 240], [0.72, -44, 230], [0.81, 44, 155]] },
+  { seed: 37, length: 760, bend: 6, twigs: [[0.13, 62, 260], [0.22, -64, 320], [0.36, 54, 330], [0.46, -50, 290], [0.57, 58, 290], [0.68, -52, 240], [0.8, 40, 165]] },
+  { seed: 41, length: 720, bend: 26, twigs: [[0.07, -74, 300], [0.16, 66, 270], [0.3, -52, 350], [0.32, 62, 290], [0.45, 64, 300], [0.56, -58, 260], [0.68, 44, 230], [0.78, -42, 165]] },
 ];
 const CANVAS = 1400, FOOT = 1150;
 /** Between the bunches of needles along a twig, the needles in each, how long they are and how thick. */
-const STEP = 20, NEEDLES = 9, REACH = 138, WIDTH = 5.4;
+const STEP = 18, NEEDLES = 12, REACH = 152, WIDTH = 6.2;
 const NEEDLE = [214, 222, 208], WOOD = 'rgb(98,84,68)';
 /** How light the needles are at the foot of a branch, and how much lighter at its tips. */
 const DARK = 0.44, LIGHTER = 0.6;
