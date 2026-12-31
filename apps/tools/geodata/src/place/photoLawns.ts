@@ -43,6 +43,9 @@ const BRIGHT = [1.25, 1.45] as const;
 const PAVED = [0.88, 1] as const, GREY = [0.07, 0.13] as const, BRICK = [0.08, 0.14] as const;
 /** How much greener than red a lawn is, as a share of its light: one of so much turns wholly, and of so much not at all. */
 const GREENER = [0.07, 0.16] as const;
+/** Redder than green by this, from and wholly: earth, brick. A dry playing field is tan itself, so it is measured from the lawn's own colour
+ *  close by, up to TAN: else the photo's compression, which keeps colour in blocks, leaves the field in squares of green and tan. */
+const RED = [14, 26] as const, TAN = 16;
 /** The mean light of ground too pale for a lawn, from and wholly. */
 const PALE = [155, 180] as const;
 
@@ -151,7 +154,7 @@ function drift(x: number, y: number, size: number) {
 
 /** Turns the lawns of one 256 x 256 RGB part of the photo (a tile of zoom z, 13 or finer) green, in place. photo: before it is cleaned. */
 export function lawnPainter(photo: RawPhoto, maps: LawnMaps = world) {
-  const summed = kept(256, (home) => sums(photo, maps, home)), colours = kept(64, (home) => coloursRound(home, summed));
+  const summed = kept(256, (home) => sums(photo, maps, home)), colours = kept(64, (home) => coloursRound(home, summed)), close = kept(64, (home) => coloursRound(home, summed, false));
 
   async function part(rgb: Buffer, z: number, x: number, y: number, home: TileKey, px: number, py: number, size: number) {
     const map = await maps(home);
@@ -160,18 +163,19 @@ export function lawnPainter(photo: RawPhoto, maps: LawnMaps = world) {
     const x0 = z >= HOME ? (x * TILE) / cells - home.x : 0, y0 = z >= HOME ? (y * TILE) / cells - home.y : 0;
     const on = cellsOf(map, { n, x: x0 - edge / cells, y: y0 - edge / cells, cells });
     if (!on) return;
-    const inside = distance(on.lawn, n, true), beside = distance(on.path, n), mean = await colours(home), wide = Math.max(1, 3 / cell);
+    const inside = distance(on.lawn, n, true), beside = distance(on.path, n), mean = await colours(home), tint = await close(home), wide = Math.max(1, 3 / cell);
     for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
       const at = (n - 1 - edge - j) * n + edge + i;
       if (!on.lawn[at]) continue;
       const u = x0 + (i + 0.5) / cells, v = y0 + (j + 0.5) / cells, to = ((py + j) * TILE + px + i) * 3;
       const own = [mean(u, v, 0), mean(u, v, 1), mean(u, v, 2)], light = (own[0] + own[1] + own[2]) / 3;
       const [r, g, b] = [rgb[to], rgb[to + 1], rgb[to + 2]], here = Math.max(1, (r + g + b) / 3), times = here / Math.max(1, light);
+      const tan = Math.min(TAN, Math.max(0, tint(u, v, 0) - tint(u, v, 1) - 4));
       const wander = (drift(x * TILE + px + i, y * TILE + py + j, wide) - 0.5) * 2 * WANDER;
       const near = 1 - smooth(BESIDE - 1.5, BESIDE, beside[at] * cell);
       const share = smooth(0, SOFT, (inside[at] - 0.5) * cell + wander)
         * (1 - near * smooth(...PAVED, times) * Math.max(1 - smooth(...GREY, (r - b) / here), smooth(...BRICK, (r - g) / here))) * (1 - smooth(...BRIGHT, times))
-        * (1 - smooth(14, 26, r - g)) * (1 - smooth(4, 14, b - g))
+        * (1 - smooth(...RED, r - g - tan)) * (1 - smooth(4, 14, b - g))
         * (1 - smooth(...GREENER, (own[1] - own[0]) / Math.max(1, light))) * (1 - smooth(...PALE, light));
       if (share <= 0) continue;
       const summer = Math.min(LIGHTEST, Math.max(DARKEST, light * LIT)), lit = summer * Math.min(1.5, Math.max(0.35, times)) ** LIGHT;

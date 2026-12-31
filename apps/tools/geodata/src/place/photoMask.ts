@@ -86,9 +86,10 @@ function between(c: Float32Array, side: number, x: number, y: number, k: number)
 export type ColourAt = (x: number, y: number, k: number) => number;
 /**
  * A z14 tile's colours, from what of gives for it and the eight round it: red, green, blue and how much there is of
- * them for each square, rows from the north. Each square is evened out with its neighbours, so none shows.
+ * them for each square, rows from the north. Each square is evened out with its neighbours, so none
+ * shows; not so with even = false, which keeps what is one square wide.
  */
-export async function coloursRound(tile: TileKey, of: (tile: TileKey) => Promise<Float32Array>): Promise<ColourAt> {
+export async function coloursRound(tile: TileKey, of: (tile: TileKey) => Promise<Float32Array>, even = true): Promise<ColourAt> {
   const all = SIDE * 3, sum = new Float32Array(all * all * 4);
   for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
     const part = await of({ z: tile.z, x: tile.x + i - 1, y: tile.y + j - 1 });
@@ -96,8 +97,8 @@ export async function coloursRound(tile: TileKey, of: (tile: TileKey) => Promise
   }
   const c = spread(sum, all), side = SIDE + 2 * EDGE, from = SIDE - EDGE, out = new Float32Array(side * side * 3);
   for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) for (let k = 0; k < 3; k++) {
-    let v = 0;
-    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) v += c[((from + y + b) * all + from + x + a) * 3 + k] * (2 - Math.abs(a)) * (2 - Math.abs(b)) / 16;
+    let v = even ? 0 : c[((from + y) * all + from + x) * 3 + k];
+    if (even) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) v += c[((from + y + b) * all + from + x + a) * 3 + k] * (2 - Math.abs(a)) * (2 - Math.abs(b)) / 16;
     out[(y * side + x) * 3 + k] = v;
   }
   return (x, y, k) => between(out, side, x * SIDE + EDGE, y * SIDE + EDGE, k);
