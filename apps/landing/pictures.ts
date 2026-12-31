@@ -1,6 +1,6 @@
 // Makes the landing page's smaller pictures from a screenshot (the first screen's: hero.ts): node apps/landing/pictures.ts NAME FILE
 // NAME is one of those below; its files in pictures/ are replaced. README.md says how to take each screenshot.
-import { statSync } from 'node:fs';
+import { mkdirSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
@@ -24,6 +24,7 @@ if (!PICTURES[name] || !file) throw new Error(`Give a name (${Object.keys(PICTUR
 
 // The asset pipeline's: this folder has no packages of its own.
 const sharp = createRequire(join(import.meta.dirname, '../tools/asset-pipeline/package.json'))('sharp');
+mkdirSync(join(import.meta.dirname, 'pictures'), { recursive: true });
 const { width: wide } = await sharp(file).metadata();
 for (const [made, { of, part, widths, quality }] of Object.entries(PICTURES[name])) {
   const [left, top, width, height] = part.map((n) => Math.round(n * wide / of));
