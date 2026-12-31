@@ -836,12 +836,14 @@ const LEVELS: Record<SceneryDetail, { near: number; billboards: number; quads: n
 };
 /** How many of the nearest trees are models (nearestTrees.ts). */
 const NEAREST: Record<SceneryDetail, number> = { low: 32, medium: 64, high: 256, ultra: 256 };
+/** Of those, only the ones a pixel of whose picture is over this many of the screen's wide; 0: all (nearestTrees.ts, `detail`). */
+const NEAREST_SHARP: Record<SceneryDetail, number> = { low: 1, medium: 0, high: 0, ultra: 0 };
 /** Where the billboards end then, m: sooner on Medium and High, where impostors cost less and look the same (docs/PERFORMANCE.md, "Impostors sooner"). */
 const NEAREST_BILLBOARDS: Record<SceneryDetail, number> = { low: 200, medium: 300, high: 400, ultra: 1200 };
 /** Past this from the camera or the aircraft no tree is a model, m; nor where the billboards give way to impostors, which it does not hide. */
 const NEAREST_REACH = 500;
 /** Models for the nearest few only, and a roof, with which 3 billboards look like 6. The old trees, only to compare (dev/treeSet.ts), have LEVELS as it is. */
-const levelsOf = (scenery: SceneryDetail) => ({ ...LEVELS[scenery], nearest: 0, ...(treeSet() !== OLD_TREES && { near: 0, quads: 3, core: false, nearest: treesNear() ?? NEAREST[scenery], billboards: NEAREST_BILLBOARDS[scenery] }) });
+const levelsOf = (scenery: SceneryDetail) => ({ ...LEVELS[scenery], nearest: 0, sharp: treeSharp() ?? NEAREST_SHARP[scenery], ...(treeSet() !== OLD_TREES && { near: 0, quads: 3, core: false, nearest: treesNear() ?? NEAREST[scenery], billboards: NEAREST_BILLBOARDS[scenery] }) });
 const BAND = 0.15;
 /** Tile sides per level, m: small near, where a tile's trees cost the most. */
 const SIDES = [125, 250, 500];
@@ -1132,7 +1134,7 @@ type PlantedTree = DrawnTree & { nearOnly: boolean };
 function planter(
   scene: Scene, trees: Trees, scenery: SceneryDetail, reach: number, split: boolean, all: number, looks: number, treeAt: (i: number, into?: PlantedTree) => PlantedTree,
 ) {
-  const { near: end0, billboards: end1, quads, core, fine, nearest: count } = levelsOf(scenery);
+  const { near: end0, billboards: end1, quads, core, fine, nearest: count, sharp } = levelsOf(scenery);
   const meshes = treeMeshes(scene, trees, quads, fine);
   const nearMeshes = [meshes.trunks, meshes.clusters, ...core ? [meshes.cores] : []];
   const materials = (list: Mesh[][]) => [...new Set(list.flat().map((m) => m.material!))];
@@ -1141,8 +1143,8 @@ function planter(
   fadeWithDistance(meshes.impostor.material!, reach * (1 - BAND), reach, end1 * (1 - BAND), end1, true, treeDissolve());
   const nearModel = trees.models && modelMeshes(scene, trees, trees.models, fine);
   /** Two rows a kind, each the whole view high; as large as this device has the picture. */
-  const pictureDetail = () => trees.billboards.getSize().height / (2 * trees.info.kinds.length) / (2 * (trees.info.frame ?? BILLBOARD_HALF)) * (treeSharp() ?? 1);
-  const nearest = nearModel && nearestTrees(nearModel, count, meshes.merged.material!, pictureDetail, all, treeAt, Math.min(treeReach() ?? NEAREST_REACH, end1 * (1 - BAND)), treeMargin());
+  const pictureDetail = () => trees.billboards.getSize().height / (2 * trees.info.kinds.length) / (2 * (trees.info.frame ?? BILLBOARD_HALF)) * sharp;
+  const nearest = nearModel && nearestTrees(nearModel, count, meshes.merged.material!, sharp ? pictureDetail : undefined, all, treeAt, Math.min(treeReach() ?? NEAREST_REACH, end1 * (1 - BAND)), treeMargin());
   const copies = new Copies(all, looks);
   // Per level, per kind: the meshes of its trees.
   const close = end0 ? closeUp(meshes.trunks.map((t, k) => [t, meshes.clusters[k], ...core ? [meshes.cores[k]] : []]), end0, SIDES[0], copies, 'tint') : undefined;

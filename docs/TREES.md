@@ -164,7 +164,7 @@ pnpm tree-set <set>                              writes ../data/trees/<set>, and
 ?tree_set=old-trees                              the trees the game had before, drawn as they were ("The old trees", above)
 ?tree_near=0                                     how many trees are models (none: pictures only)
 ?tree_reach=150                                  how far from the camera a tree can be a model, m (500)
-?tree_sharp=2                                    a tree is a model only where a pixel of its picture is over 2 of the screen's wide (1); 0.01: wherever it stands
+?tree_sharp=2                                    a tree is a model only where a pixel of its picture is over 2 of the screen's wide (1 on Low); 0: wherever it stands (the other presets)
 ?tree_margin=20                                  how far past each side of the screen trees count as in view, degrees (10)
 ?tree_shape=off                                  the nearest trees in view are models, not those in the shape of "Where the models go"
 ?tree_fill=75                                    one number of that shape, for every view; the table there has them all
@@ -193,9 +193,9 @@ of the best level.
 
 **In the game** (`render/nearestTrees.ts`): 32 trees are models on Low, 64 on Medium, 256 on High and Ultra (Frank, 2026-12-30; what that costs on slow devices: PERFORMANCE.md, "What the near trees cost"). By count, so a wood costs what
 a field does, and never past 500 m or close to where billboards become impostors (170 m on Low, 255 m on Medium).
-**Only where the picture runs out of pixels**: a tree is a model no farther than `its size x the screen's pixels per radian / the pixels its
+**On Low only where the picture runs out of pixels** (`NEAREST_SHARP`, how strict each preset is: 1 on Low, 0, not at all, on the rest; `?tree_sharp=1` tries it there): a tree is a model no farther than `its size x the screen's pixels per radian / the pixels its
 billboard has per metre of a tree 1 m tall`, to its middle (`pixelsOf`, `pictureDetail`). With the game's set a tree 15 m tall is one up to 29 m
-away on a phone that draws 280 lines, 110 m at 1,080 lines; zoomed in, farther. It is the same for any set and preset, follows the set's own
+away on a phone that draws 280 lines, 110 m at 1,080 lines; zoomed in, farther. It is the same for any set, follows the set's own
 pictures, and gives way over the last tenth of that distance (4 m at most). With none that
 near, as from the air, no model is chosen, sent or drawn. Which ones, from
 the cockpit and the chase view: "Where the models go", below. In VR, from the ground and with the free camera: the nearest to the

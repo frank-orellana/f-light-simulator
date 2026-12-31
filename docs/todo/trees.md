@@ -27,7 +27,7 @@ too, may change or be gone tomorrow. All other tree work is stopped ([DECISIONS.
       The open questions, as far as the trial answers them:
       - **The middle distance**: the pictures, straight after the near models. A ring of 40 to 80 low models costs the kPad 3 to 6 ms
         (PERFORMANCE.md, "Tree sets on trial"). Not known for the Quest.
-      - **Where each takes over**: near models by count, not distance (32, 64, 256, 256 on Low to Ultra, those where the pilot looks first, within 500 m, and only where the picture has too few pixels); billboards
+      - **Where each takes over**: near models by count, not distance (32, 64, 256, 256 on Low to Ultra, those where the pilot looks first, within 500 m, and on Low only where the picture has too few pixels); billboards
         become impostors at 200, 300, 400 and 1,200 m (PERFORMANCE.md, "Impostors sooner on Medium"). Ultra was not tried.
         What the woods cost on the Satellite was MSAA, with any trees (26 frames a second with it, 60 without; PERFORMANCE.md, "Antialiasing over the woods"):
         Medium and High have FXAA on computers since then, at 60 there. It does not help the kPad or the S21. Not known: whether other Intel graphics pay as much.
@@ -73,7 +73,7 @@ Stopped on 2026-12-29 and taken off this list (in git before that day): the Blen
       (PERFORMANCE.md, "Tree sets on trial"), not on the Quest:
       - [ ] Frank looks at the game's new trees, near and far, beside the old ones: `?tree_set=old-trees`.
       - [ ] Low on the kPad is dearer than today's over the woods (58 frames, not 60): fewer near models there, or cheaper pictures.
-      - [ ] Frank looks at High and Ultra with models only where the pictures run out of pixels, beside `?tree_sharp=0.01` (as before, to 500 m).
+      - [ ] Frank looks at Medium, High and Ultra with models only where the pictures run out of pixels, as on Low (`?tree_sharp=1`), beside them as they are (to 500 m).
       - [ ] Pictures cut closer, the look kept: each corner by its own slope takes 8 % off a billboard's area, 6 % off an impostor's (worked out, not
             built; it changes `trees.json`, so every set is made again with `pnpm tree-set`).
       - [ ] Frank to choose, only if Low is still slower than with the old trees: two quads a tree for three, or the crown from above only at steeper
