@@ -1,0 +1,6 @@
+/* The buttons of the bug report's dialog (BugReport.vue) and its parts. */
+button {
+  min-height: 40px; padding: 0 16px; font: inherit; color: inherit; background: #17222e; border: 1px solid #2c3d4e; border-radius: 8px; cursor: pointer;
+}
+button:focus-visible { outline: 3px solid #6fd0ff; outline-offset: 2px; }
+button:disabled { opacity: 0.6; cursor: default; }

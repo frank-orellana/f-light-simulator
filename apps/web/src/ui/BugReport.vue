@@ -2,17 +2,30 @@
 // "Report a bug": a small tab at the screen's left edge (or F9), over everything and in every screen, and its dialog: what
 // happened, a picture of the screen to draw on, send (platform/bugReport.ts). An app of its own (main.ts), so it still
 // works when the game's has failed.
-import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
-import { bugAccount, bugAlert, bugKeys, bugKind, bugOpen, bugPicture, bugSeen, addable, openBugReport, recordsFlights, sendBugReport, type Added, type Along, type BugResult } from '../platform/bugReport';
+import { computed, markRaw, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { bugAccount, bugAlert, bugKeys, bugKind, bugOpen, bugPicture, bugSeen, gatherMoment, openBugReport, recordsFlights, sendBugReport, type BugResult } from '../platform/bugReport';
+import { addable, pictureFile } from '../platform/bugPictures';
+import { bugDrafts, DRAFTS_MOST, keepDraft, readDrafts, type NoRoom } from '../platform/bugDrafts';
+import type { Added, Along, Draft, DraftPicture, Moment } from '../platform/bugStore';
+import { reportAsyncError } from '../platform/errors';
 import { BUG_ADDED, BUG_LIMITS, pictureByDefault } from '@f-light/core/bugReport';
 import { t } from '../i18n';
+import BugDrafts from './BugDrafts.vue';
+import BugPictures from './BugPictures.vue';
 
-// What was typed stays until it is sent, over a reload too; the files added, while the page is open.
-const DRAFT = 'f-light:bug-draft';
-const readDraft = () => { try { return localStorage.getItem(DRAFT) ?? ''; } catch { return ''; } };
-const text = ref(readDraft());
-watch(text, (draft) => { try { localStorage.setItem(DRAFT, draft); } catch { /* not allowed: only here */ } });
-const added = ref<Added[]>([]), refused = ref('');
+// The report being written. saved: it is one of the drafts. A new one's words stay until it is sent or a draft, over a
+// reload too; the files added, while the page is open.
+const WORDS = 'f-light:bug-draft';
+const readWords = () => { try { return localStorage.getItem(WORDS) ?? ''; } catch { return ''; } };
+const keepWords = (words: string) => { try { localStorage.setItem(WORDS, words); } catch { /* not allowed: only here */ } };
+const saved = ref(false), text = ref(readWords()), added = ref<Added[]>([]), pictures = ref<DraftPicture[]>([]), at = ref(0);
+/** The new report's files while a draft is open. */
+let parked: Added[] = [];
+/** The game as it was, once the report is kept: what is added later changes nothing of that. */
+const moment = shallowRef<Moment>();
+watch(text, (words) => { if (!saved.value) keepWords(words); });
+
+const refused = ref('');
 async function add(files: Iterable<File>) {
   refused.value = '';
   for (const file of files) {
@@ -32,54 +45,28 @@ function paste(e: ClipboardEvent) {
   e.preventDefault();
   add(files).catch(() => { refused.value = files[0].name; });
 }
-const withPicture = ref(true);
 const along = ref<Along>({ flight: true, log: true });
 /** The player who ticked "Contact me"; somebody else signing in meanwhile finds it unticked. */
 const contactFor = ref<string>();
 const contact = computed({ get: () => !!contactFor.value && contactFor.value === bugAccount(), set: (on) => { contactFor.value = on ? bugAccount() : undefined; } });
-const sending = ref(false);
+/** sending: until the report is kept or gone; saving: until it is a draft. */
+const sending = ref(false), saving = ref(false), problem = ref<NoRoom>();
 const result = ref<BugResult>();
 const copied = ref(false);
-const words = useTemplateRef('words'), sheet = useTemplateRef('sheet');
+const words = useTemplateRef('words');
 
-// What the player draws on the picture: lines of points, in the picture's pixels.
-const lines = ref<[number, number][][]>([]);
-function redraw() {
-  const picture = bugPicture.value, on = sheet.value?.getContext('2d');
-  if (!picture || !on) return;
-  on.drawImage(picture, 0, 0);
-  Object.assign(on, { strokeStyle: '#ff3b30', lineWidth: Math.max(3, picture.width / 300), lineJoin: 'round', lineCap: 'round' });
-  for (const [first, ...rest] of lines.value) {
-    on.beginPath();
-    on.moveTo(...first);
-    for (const point of rest) on.lineTo(...point);
-    on.stroke();
-  }
-}
-watch([bugPicture, sheet], redraw, { flush: 'post' });
-const point = (e: PointerEvent): [number, number] => {
-  const { width, height } = sheet.value!, box = sheet.value!.getBoundingClientRect();
-  return [(e.clientX - box.left) * width / box.width, (e.clientY - box.top) * height / box.height];
-};
-/** A finger draws only once asked to: else it scrolls. A mouse always draws. */
-const pen = ref(false);
-let drawing = false;
-function startLine(e: PointerEvent) {
-  if (e.pointerType !== 'mouse' && !pen.value) return;
-  drawing = true;
-  sheet.value!.setPointerCapture(e.pointerId);
-  const at = point(e);
-  lines.value.push([at, at]);
-  redraw();
-}
-function goOn(e: PointerEvent) {
-  if (!drawing) return;
-  lines.value.at(-1)!.push(point(e));
-  redraw();
-}
-function undo() {
-  lines.value.pop();
-  redraw();
+/** The dialog shows the drafts, not the report. */
+const listing = ref(false);
+/** The report waits while the player goes on to what the next picture is to show. */
+const collecting = ref(false);
+readDrafts().catch(reportAsyncError);
+
+/** Small pictures' addresses, until the dialog closes. */
+const urls = new Map<Blob, string>();
+function urlOf(blob: Blob) {
+  const url = urls.get(blob) ?? URL.createObjectURL(blob);
+  urls.set(blob, url);
+  return url;
 }
 
 // A phone's keyboard may cover the page, not shrink it, and on its side leaves little: the dialog keeps to what is in sight,
@@ -103,43 +90,120 @@ onBeforeUnmount(() => {
   window.visualViewport?.removeEventListener('resize', resized);
 });
 
-/** Which opening of the dialog this is. */
-let opened = 0;
-watch(bugOpen, async (open) => {
-  if (!open) return;
-  opened++;
-  look();
-  result.value = undefined;
-  copied.value = false;
-  lines.value = [];
-  pen.value = false;
+/** Which report this is: what comes late for another is not put here. */
+let current = 0;
+/** The report that the picture on its way is for. */
+let pictureFor = 0;
+const taking = ref(false);
+function show(draft?: Draft) {
+  current++;
+  if (!saved.value) parked = added.value;
+  saved.value = !!draft;
+  text.value = draft?.text ?? readWords();
+  added.value = draft ? [...draft.added] : parked;
+  pictures.value = draft ? draft.pictures.map((p) => ({ ...p, lines: [...p.lines] })) : [];
+  along.value = draft ? { ...draft.along } : { flight: true, log: true };
+  contactFor.value = draft?.contactFor;
+  moment.value = draft && markRaw(draft.moment);
+  at.value = 0;
+  taking.value = false;
+  problem.value = result.value = undefined;
+  copied.value = listing.value = false;
   refused.value = '';
-  withPicture.value = pictureByDefault(bugKind.value);
-  along.value = { flight: true, log: true };
-  contact.value = false;
+}
+watch(bugOpen, async (open) => {
+  if (!open) {
+    for (const url of urls.values()) URL.revokeObjectURL(url);
+    urls.clear();
+    return;
+  }
+  look();
+  if (!collecting.value) show();
+  collecting.value = false;
+  pictureFor = current;
+  taking.value = bugPicture.value === undefined;
+  readDrafts().catch(reportAsyncError);
   await nextTick();
   words.value?.focus();
 });
-/** What was typed stays for the next time, unless it was sent. */
-const close = () => { bugOpen.value = false; };
+watch(bugPicture, async (picture) => {
+  const mine = pictureFor;
+  if (!taking.value || !picture || picture === 'none') {
+    if (picture !== undefined && mine === current) taking.value = false;
+    return;
+  }
+  const blob = await pictureFile(picture).catch(() => undefined);
+  if (mine !== current || !taking.value) return;
+  taking.value = false;
+  if (!blob) { bugPicture.value = null; return; }
+  pictures.value.push({ blob, at: Date.now(), lines: [], send: pictures.value.length > 0 || pictureByDefault(bugKind.value) });
+  at.value = pictures.value.length - 1;
+});
 
-function submit() {
-  if (sending.value || result.value) return;
+/** The report as it is kept: plain copies, as Vue's reactive ones cannot be stored. */
+async function draft(): Promise<Draft> {
+  const now = moment.value ??= markRaw(await gatherMoment());
+  return {
+    id: now.report.id, text: text.value, moment: now, along: { ...along.value }, contactFor: contact.value ? contactFor.value : undefined,
+    pictures: pictures.value.map(({ blob, at: taken, lines, send }) => ({ blob, at: taken, send, lines: lines.map((line) => line.map(([x, y]) => [x, y])) })),
+    added: added.value.map(({ name, blob }) => ({ name, blob })),
+  };
+}
+/** The new report is no longer one: the next begins empty. */
+function forgetNew() {
+  keepWords('');
+  parked = [];
+}
+async function save(): Promise<boolean> {
+  if (saving.value || sending.value) return false;
+  saving.value = true;
+  try {
+    problem.value = await keepDraft(await draft());
+    if (problem.value) return false;
+    if (!saved.value) forgetNew();
+    return saved.value = true;
+  } finally { saving.value = false; }
+}
+async function saveAndClose() {
+  if (await save()) bugOpen.value = false;
+}
+/** The words of a new report stay for the next time; a draft keeps what was changed, unless it cannot. */
+function close() {
+  if (!saved.value || result.value || listing.value || problem.value) bugOpen.value = false;
+  else if (!taking.value) saveAndClose().catch(reportAsyncError);
+}
+/** Kept meanwhile, as the page may go; where there is no room, it waits here. */
+async function another() {
+  await save();
+  problem.value = undefined;
+  collecting.value = true;
+  bugOpen.value = false;
+}
+
+async function submit() {
+  if (sending.value || saving.value || result.value || taking.value || listing.value) return;
   sending.value = true;
-  const said = text.value, files = added.value, mine = opened;
-  let waiting = true;
+  const mine = current, wasSaved = saved.value;
+  let waiting = true, it: Draft | undefined;
   const tell = (now: BugResult) => {
     if (waiting) sending.value = waiting = false;
-    if (now.how === 'failed') {
-      text.value ||= said;
-      if (!added.value.length) added.value = files;
-    } else {
-      if (text.value === said) text.value = '';
-      if (added.value === files) added.value = [];
+    if (wasSaved) readDrafts().catch(reportAsyncError);
+    else if (now.how !== 'failed') {
+      if (mine === current || readWords() === it?.text) forgetNew();
+      if (mine === current) [text.value, added.value] = ['', []];
+    } else if (it) {
+      if (mine === current || (!saved.value && !text.value)) [text.value, added.value] = [it.text, it.added];
+      else if (!readWords()) {
+        keepWords(it.text);
+        parked = it.added;
+      }
     }
-    if (mine === opened) result.value = now; // not over a report begun since
+    if (mine === current) result.value = now; // not over a report begun since
   };
-  sendBugReport(said, withPicture.value && bugPicture.value ? sheet.value ?? undefined : undefined, files, { ...along.value }, contact.value ? contactFor.value : undefined, tell).catch(() => { tell({ id: '', how: 'failed' }); });
+  try {
+    it = await draft();
+    await sendBugReport(it, wasSaved, tell);
+  } catch { tell({ id: '', how: 'failed' }); }
 }
 async function copyId() {
   try {
@@ -150,7 +214,7 @@ async function copyId() {
 
 bugKeys.value = (e) => {
   if (e.key === 'Escape') close();
-  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submit();
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submit().catch(reportAsyncError);
 };
 onBeforeUnmount(() => { bugKeys.value = undefined; });
 const resultText = { sending: () => t.bug.onItsWay, sent: () => t.bug.sent, kept: () => t.bug.kept, failed: () => t.bug.failed };
@@ -160,8 +224,14 @@ const resultText = { sending: () => t.bug.onItsWay, sent: () => t.bug.sent, kept
   <div class="bug" data-bug-ui>
     <button v-if="!bugOpen" class="tab" data-covers :class="{ seen: bugSeen }" :aria-label="t.bug.report" :title="t.bug.tip" @click="openBugReport()">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9a4 4 0 0 1 8 0M7 10h10v5a5 5 0 0 1-10 0zM12 10v10M7 13H3M17 13h4M7.5 17L4 20M16.5 17L20 20M7 10L4 7M17 10L20 7" /></svg>
+      <span v-if="bugDrafts.length" class="count" aria-hidden="true">{{ bugDrafts.length }}</span>
     </button>
-    <aside v-if="bugAlert && !bugOpen" class="alert" role="alert">
+    <aside v-if="collecting && !bugOpen" class="alert next" role="status">
+      <span>{{ t.bug.showIt }}</span>
+      <button @click="openBugReport()">{{ t.bug.takeNow }} <kbd>F9</kbd></button>
+      <button class="quiet" :aria-label="t.bug.backToReport" :title="t.bug.backToReport" @click="openBugReport('bug', false)">✕</button>
+    </aside>
+    <aside v-else-if="bugAlert && !bugOpen" class="alert" role="alert">
       <span>{{ t.bug.alerts[bugAlert] }}</span>
       <button @click="openBugReport(bugAlert)">{{ t.bug.report }}</button>
       <button class="quiet" :aria-label="t.bug.dismiss" @click="bugAlert = undefined">✕</button>
@@ -169,8 +239,12 @@ const resultText = { sending: () => t.bug.onItsWay, sent: () => t.bug.sent, kept
 
     <div v-if="bugOpen" class="veil" :class="{ low }" :style="seen && { top: `${seen.top}px`, height: `${seen.height}px`, '--seen': `${seen.height}px` }">
       <form ref="dialog" class="dlg" role="dialog" aria-modal="true" aria-labelledby="bug-title" @submit.prevent="submit" @paste="paste">
-        <h2 id="bug-title">{{ t.bug.report }}</h2>
-        <template v-if="result">
+        <div class="head">
+          <h2 id="bug-title">{{ listing ? t.bug.drafts : t.bug.report }}</h2>
+          <button v-if="bugDrafts.length && !listing && !saved && !result" type="button" class="list" @click="listing = true">{{ t.bug.drafts }} ({{ bugDrafts.length }})</button>
+        </div>
+        <BugDrafts v-if="listing" :url-of="urlOf" @open="show" @back="listing = false" />
+        <template v-else-if="result">
           <p class="result" role="status">{{ resultText[result.how]() }}</p>
           <p v-if="result.how !== 'failed'" class="number">
             <b>{{ result.id }}</b>
@@ -184,7 +258,7 @@ const resultText = { sending: () => t.bug.onItsWay, sent: () => t.bug.sent, kept
         <template v-else>
           <div class="parts">
             <div class="say">
-              <label for="bug-text">{{ t.bug.what[bugKind] }}</label>
+              <label for="bug-text">{{ t.bug.what[moment?.report.kind ?? bugKind] }}</label>
               <textarea id="bug-text" ref="words" v-model="text" :maxlength="BUG_LIMITS.description" :placeholder="t.bug.hint" @focus="writing = true" @blur="writing = false" />
               <ul v-if="added.length" class="added">
                 <li v-for="(file, i) in added" :key="i"><span>{{ file.name }}</span><button type="button" :aria-label="t.bug.takeOut(file.name)" @click="added.splice(i, 1)">✕</button></li>
@@ -194,24 +268,7 @@ const resultText = { sending: () => t.bug.onItsWay, sent: () => t.bug.sent, kept
               </label>
               <p v-if="refused" class="refused" role="alert">{{ t.bug.refused(refused) }}</p>
             </div>
-            <div class="picture">
-              <p v-if="bugPicture === undefined">{{ t.bug.taking }}</p>
-              <p v-else-if="bugPicture === null">{{ t.bug.noPicture }}</p>
-              <template v-else>
-                <canvas
-                  ref="sheet" :class="{ out: !withPicture, pen }" :width="bugPicture.width" :height="bugPicture.height" :aria-label="t.bug.drawOn"
-                  @pointerdown="startLine" @pointermove="goOn" @pointerup="drawing = false" @pointercancel="drawing = false"
-                />
-                <div class="under">
-                  <label><input v-model="withPicture" type="checkbox"> {{ t.bug.withPicture }}</label>
-                  <template v-if="withPicture">
-                    <button v-if="lines.length" type="button" @click="undo">{{ t.bug.undo }}</button>
-                    <span v-else class="mouse">{{ t.bug.drawOn }}</span>
-                    <button type="button" class="draw" :aria-pressed="pen" @click="pen = !pen">{{ pen ? t.bug.drawn : t.bug.draw }}</button>
-                  </template>
-                </div>
-              </template>
-            </div>
+            <BugPictures v-model="pictures" v-model:at="at" :taking="taking" :failed="bugPicture === null && !pictures.length" :url-of="urlOf" @another="another().catch(reportAsyncError)" />
           </div>
           <div class="along">
             <span>{{ t.bug.goesWithIt }}</span>
@@ -219,9 +276,11 @@ const resultText = { sending: () => t.bug.onItsWay, sent: () => t.bug.sent, kept
             <label><input v-model="along.log" type="checkbox"> {{ t.bug.withLog }}</label>
             <label v-if="bugAccount()" class="contact"><input v-model="contact" type="checkbox"> {{ t.bug.contact }}</label>
           </div>
+          <p v-if="problem" class="refused" role="alert">{{ t.bug.noRoom[problem](DRAFTS_MOST.count, DRAFTS_MOST.bytes / 1e6) }}</p>
           <div class="acts">
-            <button type="button" @click="close">{{ t.bug.cancel }}</button>
-            <button class="main" :disabled="sending || bugPicture === undefined">{{ sending ? t.bug.sending : t.bug.send }}</button>
+            <button v-if="!saved || problem" type="button" @click="close">{{ t.bug.cancel }}</button>
+            <button type="button" :disabled="sending || saving || taking" @click="saveAndClose().catch(reportAsyncError)">{{ t.bug.saveDraft }}</button>
+            <button class="main" :disabled="sending || saving || taking">{{ sending ? t.bug.sending : t.bug.send }}</button>
           </div>
         </template>
       </form>
@@ -229,12 +288,10 @@ const resultText = { sending: () => t.bug.onItsWay, sent: () => t.bug.sent, kept
   </div>
 </template>
 
+<style scoped src="./bugButtons.css"></style>
 <style scoped>
 .bug { color: #eef3f7; font: 15px/1.4 system-ui, sans-serif; }
-button {
-  min-height: 40px; padding: 0 16px; font: inherit; color: inherit; background: #17222e; border: 1px solid #2c3d4e; border-radius: 8px; cursor: pointer;
-}
-button:focus-visible, textarea:focus-visible { outline: 3px solid #6fd0ff; outline-offset: 2px; }
+textarea:focus-visible { outline: 3px solid #6fd0ff; outline-offset: 2px; }
 /* Over the screens of the game, its failure notice (z-index 100) too. */
 .tab {
   position: fixed; left: env(safe-area-inset-left); top: 50%; z-index: 110; transform: translateY(-50%); box-sizing: border-box;
@@ -244,11 +301,14 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid #6fd0ff; outli
 .tab::before { content: ''; position: absolute; inset: -4px -8px -4px 0; } /* a finger's width */
 .tab svg { display: block; width: 18px; height: 18px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 .tab.seen::after { content: ''; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: #ff5a4f; }
+.count { position: absolute; right: 2px; bottom: 1px; font-size: 10px; line-height: 1; font-weight: 700; }
 .alert {
   position: fixed; left: calc(32px + env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); z-index: 110; display: flex; align-items: center; gap: 8px;
   max-width: min(420px, calc(100vw - 48px)); box-sizing: border-box; padding: 8px 8px 8px 14px; border-radius: 10px; background: #0d141cf2; border: 1px solid #2c3d4e;
 }
 .alert span { flex: 1; }
+kbd { font: inherit; opacity: 0.6; }
+@media (any-pointer: coarse) { kbd { display: none; } }
 .alert button { flex: none; }
 .quiet { border-color: transparent; background: none; padding: 0 12px; }
 .veil { position: fixed; inset: 0; box-sizing: border-box; z-index: 120; display: grid; place-items: center; padding: max(12px, env(safe-area-inset-top)) 12px 12px; background: #000a; overflow: auto; }
@@ -258,17 +318,13 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid #6fd0ff; outli
 }
 h2, p { margin: 0; }
 h2 { font-size: 19px; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .parts { display: grid; grid-template-columns: 1fr 1.3fr; gap: 14px; }
 .parts > * { min-width: 0; } /* a long file name is cut, not the dialog made wider */
 .say { display: flex; flex-direction: column; gap: 6px; }
 textarea {
   flex: 1; min-height: 130px; box-sizing: border-box; width: 100%; padding: 10px; resize: vertical; font: inherit; color: inherit; background: #0a1017; border: 1px solid #2c3d4e; border-radius: 8px;
 }
-canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 46vh; margin: auto; border-radius: 6px; cursor: crosshair; touch-action: pan-y; } /* the game's own canvas takes every touch (App.vue) */
-canvas.pen { touch-action: none; outline: 2px solid #ff5a4f; }
-.draw { display: none; }
-@media (any-pointer: coarse) { .draw { display: block; } .mouse { display: none; } }
-canvas.out { opacity: 0.2; }
 .add { align-self: flex-start; display: flex; align-items: center; min-height: 40px; box-sizing: border-box; padding: 0 14px; border: 1px dashed #4a6076; border-radius: 8px; cursor: pointer; }
 .add input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .add:focus-within { outline: 3px solid #6fd0ff; outline-offset: 2px; }
@@ -277,23 +333,21 @@ canvas.out { opacity: 0.2; }
 .added span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .added button { border-color: transparent; background: none; }
 .refused { color: #ffb3a8; font-size: 13px; }
-.under { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; font-size: 13px; }
-.under span, .along { color: #a9b8c6; font-size: 13px; }
+.along { color: #a9b8c6; font-size: 13px; }
 .along { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
 .along span { flex: 1 1 100%; }
 .along label { min-height: 36px; color: #eef3f7; font-size: 14px; }
 .along .contact { flex: 1 1 100%; }
 .contact input { flex: none; }
-.under label, .along label { display: flex; align-items: center; gap: 6px; }
-.under button { min-height: 36px; padding: 0 10px; white-space: nowrap; }
+.along label { display: flex; align-items: center; gap: 6px; }
 /* Always in sight, however far the dialog scrolls. */
-.acts { position: sticky; bottom: calc(-1 * var(--pad)); margin: 0 calc(-1 * var(--pad)) calc(-1 * var(--pad)); padding: 10px var(--pad) var(--pad); background: inherit; display: flex; justify-content: flex-end; gap: 10px; }
-.main { background: #1c6ea4; border-color: #3d9bd8; font-weight: 600; }
-.main:disabled { opacity: 0.6; cursor: default; }
+.bug :deep(.acts) { position: sticky; bottom: calc(-1 * var(--pad)); margin: 0 calc(-1 * var(--pad)) calc(-1 * var(--pad)); padding: 10px var(--pad) var(--pad); background: inherit; display: flex; justify-content: flex-end; gap: 10px; }
+.bug :deep(.main) { background: #1c6ea4; border-color: #3d9bd8; font-weight: 600; }
 .number { display: flex; align-items: center; gap: 12px; }
 .number b { font: 700 24px/1.2 ui-monospace, monospace; user-select: all; }
 @media (orientation: portrait) and (max-width: 640px) {
   .alert { line-height: 1.25; }
+  .next { left: 8px; right: 8px; top: calc(54px + env(safe-area-inset-top)); transform: none; max-width: none; } /* not over the aircraft it is to show */
   /* Above the start menu's Fly bar: in the middle it would cover the aircraft's name and setup. In flight the sticks are down there. */
   :global(body:has(.start) .bug > .alert) { left: 8px; right: 8px; top: auto; bottom: calc(64px + env(safe-area-inset-bottom)); transform: none; max-width: none; }
   /* With Resume beside New flight the bar is taller: measured from the bar itself where the browser can (Chrome 125, Safari 26). */
@@ -303,7 +357,7 @@ canvas.out { opacity: 0.2; }
   .alert button { padding: 0 12px; }
   .parts { grid-template-columns: 1fr; }
   textarea { min-height: 84px; }
-  canvas { max-height: 38vh; }
+  .acts button { padding: 0 12px; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   /* Between the quick buttons and the flight data, clear of the sticks. */
@@ -312,12 +366,11 @@ canvas.out { opacity: 0.2; }
   .alert { top: 50px; transform: none; }
   .dlg { --pad: 12px; gap: 8px; }
   textarea { min-height: 70px; }
-  canvas { max-height: 42vh; }
 }
 /* Written in over a keyboard: the words fill what it leaves. */
 .low { --top: max(4px, env(safe-area-inset-top)); place-items: start center; padding: var(--top) 4px 4px; } /* Android shows its status bar with the keyboard */
 .low .dlg { --pad: 8px; }
-.low h2, .low label[for] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.low .head, .low label[for] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .low .parts { grid-template-columns: 1fr; }
 .low textarea { flex: none; height: calc(var(--seen) - var(--top) - 34px); min-height: 0; resize: none; }
 .low .acts { position: static; }

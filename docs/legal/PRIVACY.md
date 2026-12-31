@@ -23,7 +23,7 @@ The game saves these in your browser or app, and they stay there unless a sectio
 - settings, controller setups, progress and your best laps;
 - maps you downloaded, and airports you picked;
 - a random number for this device, used in usage reports;
-- reports that wait for a connection, and the text of a bug report you have not sent;
+- reports that wait for a connection, and bug reports you have not sent: the text, and drafts with all that a report has (below);
 - a short record of what the game was doing, so that you can report a crash afterwards. It is removed after about a day, the
   next time you play;
 - if you sign in, what keeps you signed in: a cookie on the website, encrypted storage in the apps.
@@ -54,7 +54,7 @@ crashed, where in the game you were, what you flew, and the kind of browser. It 
 Nothing is sent until you press Send. A report has:
 
 - what you write, and pictures and files you add;
-- a picture of the screen, unless you untick it. Email and password fields, and your names and address on the account page, are left blank. Your public name may
+- a picture of the screen, unless you untick it, and more if you take them. Email and password fields, and your names and address on the account page, are left blank. Your public name may
   be seen elsewhere on the screen;
 - the game's log and, in versions that record it, the last minutes of your flight. You can leave out both;
 - your settings, your device, your controllers and what the game was doing.

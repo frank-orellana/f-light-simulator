@@ -213,6 +213,19 @@ export const flight = {
     onItsWay: 'Saved. It is being sent now, and you can go on. Its number:', sent: 'Sent, thank you. Its number:', kept: 'No answer from the server: the report is kept here and goes by itself later. Its number:',
     failed: 'The report could not be sent.', copy: 'Copy', copied: 'Copied',
     contact: 'Contact me about this if needed. We may also look at this device\'s usage reports to fix it.',
+    removePicture: 'Remove', another: '+ Picture from the game', pictureNo: (n: number) => `Picture ${n}`,
+    showIt: 'Go to what you want to show, then take the picture.', takeNow: 'Take the picture', backToReport: 'Back to the report',
+    saveDraft: 'Save draft', drafts: 'Drafts', noDrafts: 'No drafts.', draftsTip: 'Kept on this device only. Nothing is sent until you press Send.',
+    noWords: '(nothing written)', pictures: (n: number) => (n === 1 ? '1 picture' : `${n} pictures`),
+    openDraft: 'Open', deleteDraft: 'Delete', reallyDelete: 'Really delete?', sendAll: (n: number) => `Send all (${n})`,
+    draftsWent: ({ sent, kept, stayed }: { sent: number; kept: number; stayed: number }) => [
+      sent && `Sent: ${sent}, thank you.`, kept && `No answer from the server: ${kept} will go later without you.`, stayed && `Not sent, still drafts: ${stayed}.`,
+    ].filter(Boolean).join(' '),
+    noRoom: {
+      many: (count: number, _mb: number) => `There are ${count} drafts already: send or delete one first.`,
+      large: (_count: number, mb: number) => `The drafts would take more than ${mb} MB: send or delete one first.`,
+      refused: (_count: number, _mb: number) => 'This browser could not keep the draft. You can still send the report.',
+    },
   },
   recording: {
     save: 'Save flight',

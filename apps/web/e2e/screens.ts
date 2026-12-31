@@ -863,6 +863,104 @@ export async function bugReport(page: Page, note: Note) {
   await page.unroute('**/v1/bugs');
 }
 
+/**
+ * Reports begun in flight and sent later: two pictures in one, drawn on, over a reload; opened, changed, deleted and sent from the
+ * list. Nothing leaves the device before that.
+ */
+export async function bugDrafts(page: Page, note: Note) {
+  const sent: string[] = [];
+  let answer = 201;
+  await page.route('**/v1/bugs', async (route) => {
+    sent.push(route.request().postDataBuffer()?.toString('latin1') ?? '');
+    await route.fulfill({ status: answer, contentType: 'application/json', body: '{}' });
+  });
+  const dialog = page.locator('.dlg'), small = dialog.locator('.strip .small'), rows = dialog.locator('.drafts li');
+  const button = (name: string | RegExp, within: Locator = dialog) => within.getByRole('button', { name, exact: typeof name === 'string' });
+  const gone = (what: Locator, why: string) => what.waitFor({ state: 'detached', timeout: SLOW }).catch(() => note(`bug drafts: ${why}`));
+  const start = async () => {
+    await page.locator('button.fly').first().click();
+    await page.locator('button.fly').waitFor({ state: 'detached' });
+    await page.locator('.race-loading').waitFor({ state: 'detached' });
+    await page.waitForTimeout(1500);
+    await drawn(page);
+  };
+  const begin = async (words: string) => {
+    await page.keyboard.press('F9');
+    await dialog.locator('canvas').waitFor({ timeout: SLOW });
+    await page.keyboard.type(words);
+  };
+  const keep = async (words: string) => {
+    await begin(words);
+    await button('Save draft').click();
+    await gone(dialog, `"${words}" does not become a draft`);
+  };
+  const list = async (count: number) => {
+    await page.keyboard.press('F9');
+    await button(/^Drafts/).click({ timeout: SLOW });
+    await rows.nth(count - 1).waitFor({ timeout: SLOW }).catch(() => note(`bug drafts: not ${count} in the list`));
+  };
+
+  await start();
+  await begin('First');
+  const box = (await dialog.locator('canvas').boundingBox())!;
+  await page.mouse.move(box.x + 20, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 90, box.y + 60);
+  await page.mouse.up();
+  await button('+ Picture from the game').click();
+  await gone(dialog, 'the game is not there for the next picture');
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('F9');
+  await small.nth(1).waitFor({ timeout: SLOW }).catch(() => note('bug drafts: no second picture'));
+  if (await page.locator('#bug-text').inputValue() !== 'First') note('bug drafts: the words are gone after the second picture');
+  await button('Save draft').click();
+  await gone(dialog, 'it does not close once saved');
+  await keep('Second');
+  await page.reload();
+  await start();
+  await list(2);
+  await button('Delete', rows.filter({ hasText: 'Second' })).click();
+  await button('Really delete?').click();
+  await gone(rows.nth(1), 'one deleted stays');
+  await button('Open', rows).click();
+  await small.nth(1).waitFor({ timeout: SLOW }).catch(() => note('bug drafts: its pictures are not there after a reload'));
+  await button('Undo line').waitFor({ timeout: SLOW }).catch(() => note('bug drafts: what was drawn is gone after a reload'));
+  await small.nth(1).click();
+  await button('Remove').click();
+  await page.locator('#bug-text').fill('First, changed');
+  await page.locator('#bug-text').press('Escape');
+  await gone(dialog, 'Esc does not close a draft');
+  await list(1);
+  if (!await rows.filter({ hasText: 'First, changed' }).filter({ hasText: '1 picture ' }).count()) note('bug drafts: what was changed in one is not kept');
+  if (sent.length) note('bug drafts: one was sent before Send');
+  await button('Send', rows).click();
+  await dialog.locator('.went').filter({ hasText: 'Sent: 1' }).waitFor({ timeout: SLOW }).catch(() => note('bug drafts: not said to be sent'));
+  await gone(rows, 'one sent stays a draft');
+  // By its parts: on a dev server the code not committed goes along, this file too.
+  const parts = [...(sent[0] ?? '').matchAll(/form-data; name="(\w+)"/g)].map((m) => m[1]);
+  const report = JSON.parse(/name="report"\r\n\r\n(.*)\r\n/.exec(sent[0] ?? '')?.[1] ?? '{}') as { at?: number; description?: string; contact?: boolean };
+  if (report.description !== 'First, changed' || report.contact !== undefined) note(`bug drafts: sent as ${JSON.stringify({ ...report, info: undefined })}`);
+  for (const part of ['screenshot', 'log', 'flight']) if (!parts.includes(part)) note(`bug drafts: sent without its ${part}`);
+  if (parts.includes('screenshot2')) note('bug drafts: a picture taken out is sent');
+  if (!(report.at! < await page.evaluate(() => performance.timeOrigin))) note('bug drafts: it is of the moment it was sent, not begun');
+  await page.keyboard.press('Escape');
+
+  // All at once, to a server that does not take them now.
+  await keep('Third');
+  await keep('Fourth');
+  answer = 503;
+  await list(2);
+  await button(/^Send all/).click();
+  await dialog.locator('.went').filter({ hasText: '2 will go later' }).waitFor({ timeout: SLOW }).catch(() => note('bug drafts: all at once are not said to wait'));
+  answer = 201;
+  sent.length = 0;
+  await page.context().setOffline(true);
+  await page.context().setOffline(false);
+  for (let i = 0; i < 40 && sent.length < 2; i++) await page.waitForTimeout(250);
+  for (const words of ['Third', 'Fourth']) if (!sent.some((body) => body.includes(words))) note(`bug drafts: "${words}" does not go once online`);
+  await page.unroute('**/v1/bugs');
+}
+
 /** With a thumb held on a stick, the other's tap on a button counts: once, and not when slid off it. */
 export async function secondThumb(page: Page, note: Note) {
   const profile = JSON.parse(await stored(page));
