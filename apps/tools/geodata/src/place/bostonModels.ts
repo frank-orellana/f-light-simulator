@@ -9,7 +9,7 @@ import { keepFile } from '../keepFile.ts';
 import { parseCsv } from '../csv.ts';
 import { BUILD_CACHE, UA } from '../paths.ts';
 import { atTrueHeight, bridgeHeights } from './bridgeHeights.ts';
-import { besideBridge, bridgeOf } from './libraryBridges.ts';
+import { besideBridge, bridgeOf, meetingRoads } from './libraryBridges.ts';
 import { geoToLocal, tileBounds, type Facade, type TileKey } from './simCore.ts';
 import { numberOf, type CityPart } from './cityTiles.ts';
 import { BRICK, CONCRETE, GLASS, PALE, WOOD } from './cityWalls.ts';
@@ -148,10 +148,10 @@ function besideLibrary(name: string | null | undefined, model: Model): Model {
 }
 
 /** A bridge at the height that the laser scan has it at, where it was measured (bridgeHeights.ts). */
-function atHeight(id: string, model: ReturnType<typeof parseObj>): ReturnType<typeof parseObj> {
-  const measured = bridgeHeights()[id];
+function atHeight(id: string, name: string | null | undefined, model: ReturnType<typeof parseObj>): ReturnType<typeof parseObj> {
+  const measured = bridgeHeights()[id], library = bridgeOf(name);
   if (!measured) return model;
-  const { heights, triangles, added } = atTrueHeight(inMetres(model.points, measured), model.triangles, measured.at), points = withBetween(model.points, added);
+  const { heights, triangles, added } = atTrueHeight(inMetres(model.points, measured), model.triangles, library ? [...measured.at, ...meetingRoads(library, measured)] : measured.at), points = withBetween(model.points, added);
   return { points: points.map(([x, y], i) => [x, y, heights[i] / FOOT]), triangles: triangles.map(([a, b, c]) => [a, b, c]) };
 }
 
@@ -175,7 +175,7 @@ export async function* bostonParts(tile: TileKey, bridges = false): AsyncGenerat
   const parcels = await walls;
   for (const name of bostonTiles(tile)) {
     for await (const { meta, obj } of modelsIn(name, bridges)) {
-      const own = parseObj(obj), raw = meta.StructType === 'Bridge' ? atHeight(meta.Model_ID, own) : own;
+      const own = parseObj(obj), raw = meta.StructType === 'Bridge' ? atHeight(meta.Model_ID, meta.Name, own) : own;
       const read3d = turnShells(raw, 1 / FOOT), model = meta.StructType === 'Bridge' ? besideLibrary(meta.Name, closeDecks(read3d, 1 / FOOT)) : read3d, lot = numberOf(meta.Model_ID);
       if (!model.triangles.length) continue;
       /** Some of its triangles, their heights above `ground` (feet). */
