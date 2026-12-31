@@ -53,5 +53,16 @@
     "acquired": "2026-12-31",
     "transformations": "Parcel number and year built only; joined to a building by the parcel number of the city's outline (ynuv-fyni) under its middle; towers from before 1955 get no glass, houses up to 1915 get boards and later ones none",
     "assets": ["tiles/city over San Francisco: walls", "skyline.bin of a place in sight of San Francisco (ksfo): walls"]
+  },
+  {
+    "id": "CA_SanFrancisco_1_B23",
+    "url": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/CA_SanFrancisco_1_B23/ept.json",
+    "publisher": "U.S. Geological Survey, 3D Elevation Program",
+    "licence": "Public domain",
+    "attribution": "USGS 3D Elevation Program",
+    "coverage": "San Francisco, the Golden Gate and Alcatraz as scanned in 2023",
+    "acquired": "2026-12-31",
+    "transformations": "Lines, outlines and heights measured in the points; models built by hand to them",
+    "assets": ["models goldenGateSouthApproach, goldenGateNorthApproach, goldenGateTollPlaza and goldenGateWelcomeCenter"]
   }
 ]
