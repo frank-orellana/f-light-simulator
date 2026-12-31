@@ -58,5 +58,16 @@ test('what the game keeps counts once a page, and not when the page itself fetch
   fetching('https://maps.test/k/far.jpg', true);
   sized('https://maps.test/k/far.jpg', 7);
   const far = foreign({ name: 'https://maps.test/k/far.jpg' });
-  assert.deepEqual(told(far, own({ ...far, encodedBodySize: 7 })), { seconds: 1, cached: { files: 1, bytes: 40 }, kinds: { later: { files: 1, bytes: 7 }, photo: { files: 1, bytes: 7 } } });
+  assert.deepEqual(told(far, own({ name: far.name, encodedBodySize: 7 })), { seconds: 1, firstByte: 40, cached: { files: 1, bytes: 40 }, kinds: { later: { files: 1, bytes: 7 }, photo: { files: 1, bytes: 7 } } });
+});
+
+test('asked for twice before it was kept, together or in turn: downloaded once, then from the browser, which does not tell of the store', () => {
+  open('https://game.test/play/', { app: false });
+  const url = 'https://maps.test/k/terrain.bin', file = foreign({ name: url });
+  const ask = () => { fetching(url); sized(url, 30); };
+  ask(); ask();
+  const { cached, kinds } = told(file, file)!;
+  assert.deepEqual({ cached, kinds }, { cached: { files: 1, bytes: 30 }, kinds: { ground: { files: 1, bytes: 30 } } });
+  ask();
+  assert.deepEqual(told(file)?.cached, { files: 1, bytes: 30 });
 });

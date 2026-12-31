@@ -15,6 +15,8 @@ const later = new Set<string>();
 const sizes = new Map<string, number>();
 /** Files the game keeps that this page has had: read again, they are no download saved. */
 const had = new Set<string>();
+/** Of those, the store's that came, with their sizes: come again, the browser had them, which it does not tell of the store's. */
+const came = new Map<string, number | undefined>();
 
 /** Counts what the browser has not told of yet; undefined: nothing is counted here. */
 let arrived: (() => void) | undefined;
@@ -48,6 +50,8 @@ export function countDownloads({ api, app, places }: Page) {
     // Without a first byte the browser hides how it came: then it counts as downloaded.
     const told = file.responseStart > 0 && file.requestStart > 0;
     if (told && size > 0 && transferSize < size) return downloads.cached(size); // had, or asked whether it still holds
+    if (!told && came.has(url)) return downloads.cached(came.get(url) ?? 0);
+    if (!told && had.has(url)) came.set(url, said);
     downloads.network({ url, start, end, kind, bytes: size || said, firstByte: told ? file.responseStart - file.requestStart : undefined });
   };
   const observer = new PerformanceObserver((list) => { (list.getEntries() as PerformanceResourceTiming[]).forEach(add); });
