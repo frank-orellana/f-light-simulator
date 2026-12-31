@@ -1061,6 +1061,28 @@ more corners in the city's far shapes saves only 8 %. City tiles version 3 (rais
 26). Walls' plain lighting about 4 ms, windows under 1, the ground about 2. Maths moved from the pixels to the corners
 made it 5 ms slower: corners are not free there.
 
+### What the landmarks from outside cost, and what won it back
+
+27 models of the Tiltshift library (SOURCES.md, "A landmark into a city") took the kPad on Medium from 56 to 48 fps over the museums of
+Washington's Mall and from 59 to 54 over downtown Boston. All of it was triangles of the main pass, about 0.1 fps for each 1,000 drawn;
+draws and shadows were the same. On 31 December 2026, by what each gave:
+
+- **Small parts** (geodata `place/outsideMesh.ts`, `SLIGHT`): the models had been marked `whole`, so every window frame showed as far as the walls do. Pieces
+  up to 4 m now show within 400 m only on Medium: 40,000 triangles fewer over the museums, 2.5 fps.
+- **By the middle** (`cityModels.ts`, all cities): a part of a tile, 230 m wide, counted as near by its nearest edge, so buildings up to
+  325 m past the limit were drawn in full. It goes by the part's middle now.
+- **Fewer faces** (`fewer`): pieces longer than 4 m are simplified by at most 20 cm, half a pixel at 400 m on a phone.
+
+| kPad, Medium, fps (middle of the runs) | Without them | With them, first | With them now |
+| --- | --- | --- | --- |
+| The Mall's museums | 56 | 48 | 56 |
+| Downtown Boston | 59 | 54 | 59 |
+| Fenway Park | 60 | 60 | 60 |
+| Flights over the Mall, and over Boston | 43, 49 | not measured | 43, 49 |
+
+"Now" is on a later main, whose trees cost less; "without them" was 57 and 59 there. Simplified pieces keep their open edges (`LockBorder`):
+without it a roof draws back from its walls by up to 20 cm all round, 50 m² of gaps at the Supreme Court, for 0.1 fps.
+
 ### What windows cost over Boston
 
 The windows still cost the kPad some 5 fps on Medium. Less work in each pixel by more at each corner
