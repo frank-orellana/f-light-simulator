@@ -308,6 +308,9 @@ but not the shadow on the slopes below, and where all is dark for 200 m the wall
   give its box in `onDemandTiles.ts`, or the streamed ground round the place comes from the other flight.
 - **Across a state line,** where each state was flown in another year: put both pairs of year and state in one search, under `"op":"or"`, with
   `"sortby":[{"field":"naip:year","direction":"asc"}]` beside the filter. The first in that order lies on top, the other goes on where it ends (Monument Valley: Utah 2011, then Arizona 2017).
+- **Sharper than the basemap:** `us-naip` has no more than 1.9 m a pixel (its last own zoom is 16, drawn in 512 px tiles from z15 on); the flights themselves have 0.6 m.
+  For a place that one flies close to, find the basemap's own flight here, so that no edge shows where it changes (San Francisco: 2020), and use it past z15 only
+  (`onDemandTiles.ts`, `SF_BBOX`). In a city, such a place is a `spot` of it in core `cityModels.ts`: where, how far round, and the finest zoom.
 - **Slow:** 2 to 8 s a tile, one at a time, so a first build takes a quarter of an hour or more; tiles are kept in the shared cache, and later builds take them from there.
 - **A search may expire:** then register it again; the id is part of the source's address.
 - **Terms: fit for trying, not settled for publishing.** NAIP itself is public domain. The service's [terms](https://planetarycomputer.microsoft.com/terms) (of
