@@ -4,6 +4,7 @@
 import { Camera } from '@babylonjs/core/Cameras/camera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { magnitude } from '@f-light/core/math';
 import type { View } from './views';
 
 export interface Focus {
@@ -57,10 +58,10 @@ export function createTreeFocus(change: Partial<Focus> | null = {}) {
     update(dt: number, view: View, camera: Camera, plane: TransformNode, ground: number): Curve | undefined {
       const numbers = views[view];
       if (!numbers || camera.rigCameras.length > 0) { shown = undefined; return; }
-      const { x, y, z } = plane.position, q = plane.rotationQuaternion!, [ox, oy, oz, ow] = was.turn;
+      const { x, y, z } = plane.position, q = plane.rotationQuaternion!, o = was.turn;
       // Its turn since the last frame, about the vertical of the world: a roll or a loop is none.
-      const [w, about] = [q.w * ow + q.x * ox + q.y * oy + q.z * oz, q.y * ow - q.w * oy - (q.z * ox - q.x * oz)];
-      const jumped = shown !== view || Math.hypot(x - was.x, y - was.y, z - was.z) > JUMP;
+      const w = q.w * o[3] + q.x * o[0] + q.y * o[1] + q.z * o[2], about = q.y * o[3] - q.w * o[1] - (q.z * o[0] - q.x * o[2]);
+      const jumped = shown !== view || magnitude(x - was.x, y - was.y, z - was.z) > JUMP;
       const still = x === was.x && y === was.y && z === was.z && Math.abs(about) < 1e-9;
       const turning = dt && !jumped ? 2 * Math.atan2(about * Math.sign(w || 1), Math.abs(w)) / dt : 0;
       was.x = x; was.y = y; was.z = z;
@@ -70,7 +71,7 @@ export function createTreeFocus(change: Partial<Focus> | null = {}) {
       camera.getDirectionToRef(Vector3.LeftHandedForwardReadOnly, ahead);
       camera.getDirectionToRef(Vector3.UpReadOnly, up);
       camera.getDirectionToRef(Vector3.RightReadOnly, right);
-      const flat = Math.hypot(ahead.x, ahead.z);
+      const flat = magnitude(ahead.x, ahead.z);
       if (flat > 0.05) { axisX = ahead.x / flat; axisZ = ahead.z / flat; } // straight up or down: as before
       const half = Math.tan(camera.fov / 2), aspect = camera.getEngine().getAspectRatio(camera);
       const high = camera.fovMode === Camera.FOVMODE_HORIZONTAL_FIXED ? half / aspect : half, across = high * aspect;
@@ -95,9 +96,9 @@ export function createTreeFocus(change: Partial<Focus> | null = {}) {
         ahead.scaleToRef(1, corner);
         right.scaleAndAddToRef(side, corner);
         up.scaleAndAddToRef(level, corner);
-        const out = Math.hypot(corner.x, corner.z) || 1e-6, reach = Math.min(corner.y < 0 ? height / -corner.y : Infinity, numbers.far / out);
+        const out = magnitude(corner.x, corner.z) || 1e-6, reach = Math.min(corner.y < 0 ? height / -corner.y : Infinity, numbers.far / out);
         const px = corner.x * reach, pz = corner.z * reach;
-        wide = Math.max(wide, 2 * (Math.hypot(px - x1 * focal, pz - z1 * focal) + px * x1 + pz * z1 - focal));
+        wide = Math.max(wide, 2 * (magnitude(px - x1 * focal, pz - z1 * focal) + px * x1 + pz * z1 - focal));
       }
       width += (wide - width) * part;
 

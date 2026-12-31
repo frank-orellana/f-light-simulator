@@ -166,6 +166,9 @@ function atOnce<T>(steps: Generator<undefined, T>): T {
   }
 }
 
+/** The one asked about (NearestPlaces.search, hidden; cockpitCover.ts, Hidden): one list for all, written anew for each. */
+const asked = new Float64Array(5);
+
 /** Finds the few places nearest a point, with no memory of its own made at each search. */
 export class NearestPlaces {
   /** The last search's: their numbers, near to far, and how far the first one left out is (at most the reach). */
@@ -195,11 +198,12 @@ export class NearestPlaces {
 
   /**
    * The nearest `most` to a point within reach, in `found`: how many. sight: those out of it count as farther; curve: how far each
-   * counts as, in place of its distance (both as nearestFar in the shader). hidden: whether one, so far from the point, is left out.
+   * counts as, in place of its distance (both as nearestFar in the shader). hidden: whether one is left out, by its
+   * number and how far it is from the point (off: x, y, z).
    * guess: how far the nearest are thought to reach, m, such as a little past the last search's radius. It only saves time: only the
    * ground within it is looked at, and more if too few are there, so the answer is the same whatever it is. Infinity: all within reach at once.
    */
-  search(x: number, y: number, z: number, most: number, reach: number, sight?: Sight, curve?: Curve, hidden?: (id: number, dx: number, dy: number, dz: number) => boolean, guess = 2 * this.cell) {
+  search(x: number, y: number, z: number, most: number, reach: number, sight?: Sight, curve?: Curve, hidden?: (id: number, off: Float64Array) => boolean, guess = 2 * this.cell) {
     let count = this.within(guess, x, y, z, most, reach, sight, curve, hidden);
     while (count <= most && guess < (curve ? Infinity : reach)) {
       guess = guess < reach ? 2 * guess : Infinity;
@@ -219,7 +223,7 @@ export class NearestPlaces {
   }
 
   /** The nearest `most` + 1 of those that count as nearer than `bound`: how many. */
-  private within(bound: number, x: number, y: number, z: number, most: number, reach: number, sight?: Sight, curve?: Curve, hidden?: (id: number, dx: number, dy: number, dz: number) => boolean) {
+  private within(bound: number, x: number, y: number, z: number, most: number, reach: number, sight?: Sight, curve?: Curve, hidden?: (id: number, off: Float64Array) => boolean) {
     const { found, far, cell, across, starts, order, places } = this;
     // Its numbers by name, the way to its side among them: asked for each tree near. By their places, here and below: taken apart as a list, they are new objects in memory each time.
     const v = sight ?? NONE, ax = v[0], ay = v[1], az = v[2], ux = v[3], uy = v[4], uz = v[5], cosAcross = v[6], sinAcross = v[7], cosHigh = v[8], sinHigh = v[9];
@@ -259,7 +263,11 @@ export class NearestPlaces {
           const out = Math.max(side, high) - BALL;
           if (out > 0) d = (Math.sqrt(d) + OUTSIDE * out) ** 2;
         }
-        if (d >= limit || !curve && d >= reach * reach || hidden?.(id, dx, dy, dz)) continue;
+        if (d >= limit || !curve && d >= reach * reach) continue;
+        if (hidden) {
+          asked[0] = dx; asked[1] = dy; asked[2] = dz;
+          if (hidden(id, asked)) continue;
+        }
         if (count > most) this.sink(d, id, count);
         else {
           // Up from the end, past those less far.
@@ -540,13 +548,17 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
   /** From the camera to the point searched about, and what the aircraft hides. */
   let fromX = 0, fromY = 0, fromZ = 0, cover: Hidden | undefined;
   /** Whether a tree has no use for a model: its picture is as good so far from the camera, or it can't be seen. */
-  function leftOut(id: number, dx: number, dy: number, dz: number) {
-    const at = 3 * id;
+  function leftOut(id: number, off: Float64Array) {
+    const at = 3 * id, dx = off[0], dy = off[1], dz = off[2];
     if (detail) {
       const size = rooms[at + 2], far = spheres[SHARP] * size, x = dx + fromX, y = dy + fromY + size / 2, z = dz + fromZ, away = x * x + y * y + z * z;
       if (away > far * far && (away > (KEPT * far) ** 2 || !drawn.has(id))) return true;
     }
-    return !!cover?.(dx, dy + rooms[at], dz, rooms[at], rooms[at + 1]);
+    if (!cover) return false;
+    off[1] = dy + rooms[at];
+    off[3] = rooms[at];
+    off[4] = rooms[at + 1];
+    return cover(off);
   }
   /** The nearest to a point join the drawn; those already there stay as they are. How many. */
   function gather(p: Vector3, eye: Vector3, most: number, within: number, which: number, sight?: Sight, curve?: Curve, hidden?: Hidden) {
