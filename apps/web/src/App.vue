@@ -724,16 +724,20 @@ watch(flownLevel, (level) => {
 });
 /** A flight mode picked in flight (in-game menu or key): shown in a toast. */
 function pickLevel(assist: AssistLevel) {
-  pickAssist({ ...profile.value.flight, assist });
+  pickAssist({ ...profile.value.flight, assist, assistPicked: true });
   showHint(t.inGame.modeToast(t.assists[assist].name));
 }
 const cycleAssist = () => pickLevel(ASSIST_LEVELS[(ASSIST_LEVELS.indexOf(flownLevel.value) + 1) % ASSIST_LEVELS.length]);
-function pickAssist({ assist, realism }: FlightChoice) {
+function pickAssist({ assist, assistPicked, realism }: FlightChoice) {
   if (realism) selectRealism(profile.value, realism);
   if (!isAssistLevel(assist)) return;
   profile.value.flight = { ...profile.value.flight, assist };
-  session.assist = assist;
+  chooseAssist(assist, assistPicked);
   save();
+}
+/** The menu's level. Unchanged and not tapped, it leaves what the controller's flight mode switch picked, while there is one. */
+function chooseAssist(assist: AssistLevel, picked = false) {
+  if (picked || assist !== session.assist || !mapping.value?.flightMode) session.assist = assist;
 }
 /** Fly was tapped and the flight is not up yet: the map and the aircraft load. */
 const starting = ref(false);
@@ -808,10 +812,11 @@ async function startFlight(choice: FlightChoice, latest: () => boolean) {
   reportFrames(); // the last flight's, before its aircraft is changed
   const lessonAssist = choice.mode === 'training' ? findTutorial(choice.tutorial)?.assist : undefined;
   const ownAssist = isAssistLevel(choice.assist) ? choice.assist : DEFAULT_ASSIST;
-  const { realism, ...flight } = choice;
+  const { realism, assistPicked, ...flight } = choice;
   if (realism) selectRealism(profile.value, realism);
   profile.value.flight = { ...flight, assist: ownAssist }; // the pilot's own, also in a lesson, which flies its own
-  session.assist = lessonAssist ?? ownAssist;
+  if (lessonAssist) session.assist = lessonAssist;
+  else chooseAssist(ownAssist, assistPicked);
   session.wind = windIn(profile.value.wind, choice.mode);
   save();
   await graphicsBack;

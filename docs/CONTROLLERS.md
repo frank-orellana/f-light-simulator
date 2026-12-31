@@ -175,6 +175,10 @@ for drones and airplanes: `assistFromSwitch`). It can be driven by:
 - one button per position;
 - unbound: the assist level chosen in the menu stays.
 
+The last one touched wins (`FlightSession.assist`): a switch counts once it is moved in flight, and what it picked
+stays through Resume, a crash and the next flights, until a level is tapped in the menu, a lesson sets its own or the controller
+is gone. A switch already up when the game opens, or moved while the menu is open, says nothing until its next move.
+
 The same applies to any switch function: the game offers what fits the controller's inputs and
 says what is usual for its type ("Usual choice on your gamepad: a shoulder button, with Press
 steps on").

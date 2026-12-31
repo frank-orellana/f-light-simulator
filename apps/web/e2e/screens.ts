@@ -600,6 +600,26 @@ export async function remembered(page: Page, note: Note) {
   await flyNow(page);
   await page.locator('button[aria-label="Change flight mode, now Sport"]').waitFor({ timeout: SLOW }).catch(() => note('remembered: the flight after a lesson is not in the mode chosen before it'));
   await sees('Chase', 'the flight after a lesson');
+
+  // The controller's flight mode button picks another, for the flights after it too, until one is tapped in the menu.
+  const bySwitch = async (is: boolean, when: string) => {
+    await page.locator('.osd .flightData dd').filter({ hasText: is ? '(switch)' : /^Sport$/ }).waitFor({ timeout: SLOW }).catch(() => note(`remembered: ${when} the controller's flight mode is ${is ? 'forgotten' : 'still flown'}`));
+  };
+  const button = (down: number[]) => page.evaluate((buttons) => { Object.assign(globalThis, { __down: buttons }); }, down);
+  await button([0]); // A, in its usual setup
+  await page.waitForTimeout(300);
+  await drawn(page);
+  await button([]);
+  await bySwitch(true, 'as its button is pressed');
+  await page.keyboard.press('Escape');
+  await page.locator('button.fly').first().click({ timeout: SLOW }); // Resume
+  await bySwitch(true, 'after Resume');
+  await again();
+  await bySwitch(true, 'in the next flight');
+  await page.keyboard.press('Escape');
+  await page.locator('.assists button[aria-pressed=true]').first().click({ timeout: SLOW });
+  await page.locator('button.fly').first().click({ timeout: SLOW });
+  await bySwitch(false, 'with a mode tapped in the menu');
 }
 
 /** Where to start: RC aircraft by a tap on the map, not on water; a full-size airplane only at the named places. */

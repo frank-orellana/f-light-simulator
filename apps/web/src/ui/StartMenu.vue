@@ -52,6 +52,8 @@ export interface FlightChoice {
   mode: FlightMode;
   map?: string;
   assist?: AssistLevel;
+  /** A level was tapped, also the one already chosen: it takes over from a controller's flight mode switch. Never saved. */
+  assistPicked?: boolean;
   tutorial?: string;
   track?: string;
   level?: number;
@@ -108,6 +110,9 @@ const aircraft = ref(initialAircraft && isShown('aircraft', initialAircraft.id)
   ? initialAircraft : firstAircraft(categories[0] ?? 'airplane')!);
 const openedAssist = isAssistLevel(props.initial.assist) ? props.initial.assist : DEFAULT_ASSIST;
 const assist = ref<AssistLevel>(openedAssist);
+let assistPicked = false;
+/** The choice as it leaves the menu. */
+const told = (): FlightChoice => ({ ...choice(), assistPicked });
 
 const modesState = useStartMenuModes({
   initial: props.initial,
@@ -256,11 +261,12 @@ const changed = () => {
     : mode.value === 'mission' ? missionFlyable.value
     : mode.value === 'training' ? trainingFlyable.value
     : !soon.value;
-  if (ok) emit('change', choice());
+  if (ok) emit('change', told());
 };
 watch([aircraft, mode, map, assist, realism, pickedStart, tutorial, trainingAircraft, trainingMap, raceTrack, raceAircraftId, mission, missionAircraftId, missionLevel], changed);
 /** A level tapped: also the one already chosen, to take it back from the switch. */
 function pickLevel(a: AssistLevel) {
+  assistPicked = true;
   if (a === assist.value) changed();
   else assist.value = a;
 }
@@ -291,14 +297,14 @@ const flightNote = computed(() => {
 });
 const flyLabel = computed(() => (props.closable ? t.newRun[mode.value] : t.fly));
 function resume() {
-  if (resumeAs.value) emit('resume', choice());
+  if (resumeAs.value) emit('resume', told());
 }
 function fly() {
   const ok = mode.value === 'race' ? raceFlyable.value
     : mode.value === 'mission' ? missionFlyable.value
     : mode.value === 'training' ? trainingFlyable.value
     : flyable.value;
-  if (ok) emit('fly', choice());
+  if (ok) emit('fly', told());
 }
 
 // A swipe across the aircraft's name steps to the next or previous one.

@@ -6,6 +6,11 @@ Known issues, to deal with later:
 - [ ] The Android app with Android System WebView 160 or later (Android's Settings > Apps shows its version; it updates apart from
       Chrome): does it start on Medium and High, with the aircraft's shadow? Chrome itself passed on the kPad, in Beta 161 (2026-12-29);
       the S21 was not checked.
+- [ ] **A connected controller ignored at the start, now and then** (Frank, report 1231-STTWZ, the Android app on the S25; not in that
+      flight, so its log says nothing). A new report from a flight where it happens names the controller. Flying in Chromium as a phone (`playthrough`
+      way, 2026-12-31): a gamepad there from the start, one that shows up in flight, one gone and back under another number,
+      one after a touch on the sticks, and a radio the game knows. Left: a controller the game does not know
+      flies nothing until it is calibrated (it asks); the browser lists none before its first button; the app's own WebView.
 - [ ] Quest 3 (2D browser): its own controllers are not gamepads outside WebXR; a RadioMaster
       Pocket works. RC view, 2026-12-15: High 64 fps, Medium 90 (its cap). Budget phone (PowerVR):
       Low 24, Medium 17. TREES.md, Steps 1 and 2.
