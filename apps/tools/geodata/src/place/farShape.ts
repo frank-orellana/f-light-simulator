@@ -18,8 +18,10 @@ const COARSE = [12, 8, 5.5, 3.8, 2.6, 2.1, 1.8, 1.5, 1.2, 1, 0.8, 0.65, 0.5, 0.4
 const SKYLINE = { columns: 4, error: 0.4 };
 /** A pixel of the outline counts as so many of wrong colour, and again for each pixel it is off, up to the most. */
 const OUTLINE = { worth: 3, most: 12 };
+/** A pixel where something else shows, this much nearer or farther, m, counts as so many of wrong colour, however alike they are: a dome's drum before a roof of its own stone. */
+const DEPTH = { off: 3, worth: 0.1 };
 /** A triangle has to make so many pixels right, over all sides, once there are the least; there are never more than the most. */
-const WORTH = { pixels: 17, least: 140, most: 700 };
+const WORTH = { pixels: 22, least: 140, most: 700 };
 /** Openings no wider than this are closed, m: from far a window is as its wall. */
 const OPENING = 4;
 /** Pieces smaller than this are left out, m², or than this share of a small model. */
@@ -231,11 +233,11 @@ export function farShape<L extends { wall: Colour; roof: Colour }>(parts: readon
     }
     pieces.push({ look, steps, at: 0 });
   }
-  return chosen(pieces, camera, { want, inside, off });
+  return chosen(pieces, camera, { want, inside, off, nearest });
 }
 
 /** The pieces, each as fine as its share of the picture is worth. */
-function chosen<L extends { wall: Colour; roof: Colour }>(pieces: Piece<L>[], camera: Camera, { want, inside, off }: { want: Float32Array; inside: Uint8Array; off: Float32Array }): Part<L>[] {
+function chosen<L extends { wall: Colour; roof: Colour }>(pieces: Piece<L>[], camera: Camera, { want, inside, off, nearest }: { want: Float32Array; inside: Uint8Array; off: Float32Array; nearest: Float32Array }): Part<L>[] {
   const print = (piece: Piece<L>, step: number) => (piece.steps[step].print ??= printOf(piece.steps[step].faces, piece.look, camera));
   /** The pieces drawn at each pixel. */
   const there = new Map<number, Set<number>>();
@@ -254,7 +256,7 @@ function chosen<L extends { wall: Colour; roof: Colour }>(pieces: Piece<L>[], ca
   const wrong = (o: number, of: Print | undefined, k: number) => {
     if (!of || !inside[o]) return of || inside[o] ? OUTLINE.worth * off[o] : 0;
     const { colour } = of, a = 3 * k, b = 3 * o;
-    return (Math.abs(colour[a] - want[b]) + Math.abs(colour[a + 1] - want[b + 1]) + Math.abs(colour[a + 2] - want[b + 2])) / 3;
+    return (Math.abs(of.near[k] - nearest[o]) > DEPTH.off ? DEPTH.worth : 0) + (Math.abs(colour[a] - want[b]) + Math.abs(colour[a + 1] - want[b + 1]) + Math.abs(colour[a + 2] - want[b + 2])) / 3;
   };
   const gain = (i: number, step: number) => {
     const old = print(pieces[i], pieces[i].at), next = print(pieces[i], step);
