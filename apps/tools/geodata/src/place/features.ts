@@ -16,14 +16,16 @@ import { fixSampler, type SceneryFix } from './sceneryFixes.ts';
 import sharp from 'sharp';
 import { joinTrees, listedBlocker, listedTrees } from './cityTrees.ts';
 import { EsaWorldCoverSampler } from './esaWorldCover.ts';
+import { elevation, MAX_ZOOM } from './elevation.ts';
 import { ForestTypes } from './forestTypes.ts';
+import { dryShores } from './lakeShore.ts';
 import { fetchNhdWater, USGS_NHD_SOURCE_ID, type NhdPageFetcher } from './usgsNhd.ts';
 import {
   buildingCover, clearingCover, encodeStreets, encodeTreeFile, geoToLocal, localToGeo, random, TREE_SPECIES, type BuildingRow, type GeoPoint, type TreeRecord,
   outlineSpans, waterAt, type WaterGrid,
 } from './simCore.ts';
 import { treesOffWalls } from './steep.ts';
-import { cached } from './tiles.ts';
+import { cached, mercatorPixel, zoomFor } from './tiles.ts';
 import { squareClearings, streetsIn } from './treeClearings.ts';
 import { nearWater, waterOutlines, wetOver } from './waterTiles.ts';
 
@@ -342,14 +344,17 @@ export function dropSmallPatches(wet: Uint8Array, n: number, minCells: number, s
   }
 }
 
-/** Water over the whole flying area: rows of 5 m cells from the south, as runs of columns. */
+/** The water's cells, m. */
+const WATER_CELL = 5;
+/** Water over the whole flying area: rows of 5 m cells from the south, as runs of columns. groundAt: the ground's height, m, for the lakes' dry shores. */
 export async function buildWater(
   ctx: FeatureContext,
   s: FeatureRecipe,
   esa?: EsaWorldCoverSampler,
   fetchNhd?: NhdPageFetcher,
+  groundAt?: (x: number, z: number) => Promise<number>,
 ): Promise<{ waterSourceId: string; water: WaterGrid }> {
-  const CELL = 5, reach = s.waterReach, n = 2 * reach / CELL;
+  const CELL = WATER_CELL, reach = s.waterReach, n = 2 * reach / CELL;
   const middle = (i: number) => -reach + (i + 0.5) * CELL;
   let wet: Uint8Array = new Uint8Array(n * n);
   let waterSourceId = s.landCoverSourceId;
@@ -361,6 +366,8 @@ export async function buildWater(
       wet = nhd.wet;
       waterSourceId = USGS_NHD_SOURCE_ID;
       usedNhd = true;
+      const dried = groundAt ? await dryShores(wet, n, (i, j) => groundAt(middle(i), middle(j))) : 0;
+      if (dried) console.log(`${ctx.slug}: ${(dried * CELL * CELL / 1e6).toFixed(2)} km² of the lakes' outlines are dry`);
       // NHD covers surveyed inland/estuarine water; keep open sea (class 0) from land cover on coasts.
       if (s.water.includes(0)) {
         try {
@@ -423,6 +430,7 @@ export async function buildWater(
 export async function buildFeatures(ctx: FeatureContext, s: FeatureRecipe) {
   const built = s.footprints ? await buildings(ctx, s) : [];
   const esa = s.landCoverKind === 'esa-worldcover' ? new EsaWorldCoverSampler() : undefined;
-  const { waterSourceId, water } = await buildWater(ctx, s, esa);
+  const zoom = zoomFor(ctx.origin.lat, WATER_CELL, MAX_ZOOM);
+  const { waterSourceId, water } = await buildWater(ctx, s, esa, undefined, (x, z) => elevation(zoom, ...mercatorPixel(...localToGeo(ctx.origin, x, z), zoom), false));
   return { waterSourceId, treeSourceIds: await trees(ctx, s, water, esa, built) };
 }
