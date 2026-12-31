@@ -3,11 +3,13 @@
 //   pnpm measure-trees                 every built place
 //   pnpm measure-trees kbos marshfield these only, by slug
 //   pnpm measure-trees --reach=10      the world's tree tiles this far, km (default 5)
+// A tree is on a street as wide as the game draws it: a city's own trees stand closer to it than made-up ones.
 // Streets and buildings are OpenStreetMap's, as cached from OpenFreeMap: a tree in a tile that was
 // never downloaded is counted as "unknown", not as clear.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PLACES_DIR } from './paths.ts';
+import { listedBlocker } from './place/cityTrees.ts';
 import type { PlaceIndex, PlaceManifest } from './place/manifest.ts';
 import {
   decodeTrees, decodeWorldTrees, localToGeo, tileBounds, tileName, tileOf, treeBlocker, WORLD_TREE_ZOOM, worldTreeTilesAround,
@@ -33,7 +35,7 @@ function blockers(tile: TileKey) {
   let found = known.get(key);
   if (!found) {
     known.set(key, found = tileClearings(tile).then((c) => ({
-      extent: c.extent, road: treeBlocker({ ...c, buildings: [] }), building: treeBlocker({ ...c, roads: [], green: [] }),
+      extent: c.extent, road: listedBlocker({ ...c, buildings: [] }), building: treeBlocker({ ...c, roads: [], green: [] }),
     }), () => undefined));
   }
   return found;
