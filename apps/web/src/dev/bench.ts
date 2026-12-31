@@ -69,6 +69,8 @@ const SAN_FRANCISCO: Record<string, Scene> = {
   /** Over the Mission's streets, with their listed trees. */
   sanFranciscoMission: { eye: [-4545, 95, 15500], look: [-4200, 15, 16000] },
   goldenGate: { eye: [-9040, 95, 21950], look: [-9085, 120, 22950] },
+  /** From over the Golden Gate's south end, down to its toll plaza, whose photo is the finest there. */
+  tollPlaza: { eye: [-8930, 130, 21450], look: [-8853, 60, 20950] },
   bayBridge: { eye: [200, 180, 19500], look: [-460, 70, 19640] },
 };
 /** With ?map=national-mall: Washington's Mall, seen as from the airplane's start, from the drone's, and along it. */
