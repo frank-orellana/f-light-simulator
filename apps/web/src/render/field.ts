@@ -360,7 +360,6 @@ export function buildField(
     : undefined;
   const groundPaint = photo ?? (() => {
     const g = paint('grass', GRASS.r, GRASS.g, GRASS.b);
-    g.unfreeze();
     setBack(g, 2.5, 36);
     detailGround(g, scenery, 'grass');
     return g;
