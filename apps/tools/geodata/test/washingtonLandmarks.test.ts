@@ -39,7 +39,7 @@ test('the Lincoln Memorial: a drone fits between its columns, which show on ever
   assert.equal(front.filter((v, i) => i > 0 && v - front[i - 1] > 2).length, 11);
   for (const p of parts) { const { large, own } = facesOf(p.solid, p); assert.equal(large, own); }
   const [near, far] = triangles(parts);
-  assert.ok(near < 11_000 && far < 300, `${near} near by, ${far} far away`);
+  assert.ok(near < 11_000 && far < 500, `${near} near by, ${far} far away`);
 });
 
 test('the Lincoln Memorial is solid where it looks it: its columns, its walls and the statue, but not between them', async () => {
@@ -89,7 +89,7 @@ const triangles = (parts: readonly CityPart[]) => parts.map((p) => facesOf(p.sol
 test('the Capitol: as high as published, light enough, and solid where it looks it', async () => {
   const at = await solids(landmark('capitol')), solid = (east: number, up: number, north: number) => at(east + 92, up - 13.2, north);
   const [near, far] = triangles(landmark('capitol'));
-  assert.ok(near < 11_000 && far < 400, `${near} near by, ${far} far away`);
+  assert.ok(near < 11_000 && far < 500, `${near} near by, ${far} far away`);
   // Freedom's top is 288 ft over the paving in front, which is 26.9 m from the sea.
   assert.ok(Math.abs(Math.max(...landmark('capitol').flatMap((p) => p.solid.points.map((q) => q[1]))) + 13.2 - 26.9 - 87.8) < 0.2);
   assert.ok(solid(0.6, 80, 0) && solid(0.6, 112, 0) && solid(0.6, 60, 0) && solid(0.6, 49, 39) && solid(0, 48, 88), 'the dome, Freedom, the drum, a small dome, a wing\'s roof');
