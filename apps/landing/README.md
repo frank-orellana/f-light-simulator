@@ -37,7 +37,7 @@ Change the page with these:
 | what the reports hold; the IP address isn't stored | `docs/legal/PRIVACY.md`, `packages/core/src/telemetry.ts`, `apps/web/src/platform/telemetry.ts` |
 | deleted after 180 days | `apps/server/src/cleanUp.ts` (the Worker by its cron, the Node server once a day). Backups are not cleaned, so it says so |
 | Chrome and Edge's own crash report, of this page too | `Reporting-Endpoints` in `apps/web/securityHeaders.ts` |
-| F9, the bug tab, what goes with a report, "Contact me" once signed in | `apps/web/src/ui/BugReport.vue` |
+| F9, the bug tab, what goes with a report. "Contact me", only for who is signed in, is left out while the test has no accounts | `apps/web/src/ui/BugReport.vue`; `TEST_ACCOUNTS`, `apps/web/testServers.ts` |
 | VR or not in a headset | the test build's developer features: `vr` (`apps/web/devFeatures.ts`), given to `buildLanding` |
 | maps, lessons, race, missions and the setting's name | the game's locales and maps; the test compares them |
 
