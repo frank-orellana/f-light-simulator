@@ -5,7 +5,7 @@ import { MeshoptSimplifier } from 'meshoptimizer';
 import { emptyCover } from '@f-light/core/cityModels';
 import { CitySolids } from '@f-light/core/citySolids';
 import { geoToLocal } from '../src/place/simCore.ts';
-import { fileOf, LANDMARKS } from '../src/place/outsideLandmarks.ts';
+import { closedRows, fileOf, LANDMARKS } from '../src/place/outsideLandmarks.ts';
 import { outsideParts, readOutside, type OutsideFace } from '../src/place/outsideMesh.ts';
 import { facesOf } from '../src/place/solid.ts';
 
@@ -85,6 +85,13 @@ test('lines on a wall or a roof are left out, a pole on the ground is not', () =
   const house = box([-10, 0, -10], [10, 12, 10], STONE, ROOF), count = (faces: OutsideFace[]) => partsOf(faces).reduce((n, p) => n + p.solid.triangles.length, 0);
   assert.equal(count([...house, ...box([-9, 11.98, 0], [9, 12.03, 0.1], GRASS, GRASS)]), count(house));
   assert.ok(count([...house, ...box([20, 0, 0], [20.1, 15, 0.1], GRASS, GRASS)]) > count(house));
+});
+
+test('no tree under it or in what it encloses, but on its lawns', () => {
+  const ring = [box([-40, 0, -40], [40, 9, -30], STONE, ROOF), box([-40, 0, 30], [40, 9, 40], STONE, ROOF), box([-40, 0, -30], [-30, 9, 30], STONE, ROOF), box([30, 0, -30], [40, 9, 30], STONE, ROOF)].flat();
+  const rows = closedRows([...ring, ...quad([-60, 0.2, -60], [-60, 0.2, 60], [60, 0.2, 60], [60, 0.2, -60], GRASS)]), closed = (x: number, z: number) => rows.some(([x0, x1, z0]) => x >= x0 && x < x1 && z >= z0 && z < z0 + 4);
+  assert.ok(closed(0, 0) && closed(35, 0));
+  assert.ok(!closed(50, 0) && !closed(0, -55));
 });
 
 test('its shape for far away is small', () => {
