@@ -15,11 +15,11 @@ import { createXrBoard } from './xrBoard';
 
 /** Refresh rate asked of the headset, Hz. */
 const VR_FRAME_RATE = 72;
-/** Fixed foveation, 0 (none) to 1: fewer pixels drawn towards the lenses' edges. */
+/** Fixed foveation, 0 (none) to 1: fewer pixels drawn towards the lenses' edges. The Quest's browser ignores it in one pass (multiview.ts). */
 export const VR_FOVEATION = 0.5;
 /**
  * Pixels drawn per side against the headset's default, which is under the Quest 3's own panels
- * and blurs small text. Its GPU has the room (about 40% busy, docs/todo/platforms.md).
+ * and blurs small text. What it costs: docs/PERFORMANCE.md, "VR: both eyes in one pass".
  */
 const VR_PIXELS = 1.2;
 

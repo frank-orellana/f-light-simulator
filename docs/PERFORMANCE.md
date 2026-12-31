@@ -848,7 +848,7 @@ leaves cut out at half their alpha. Depth precision hardly matters.
 
 **What is done** (`render/softEdges.ts`): both go into the picture's antialiasing (alpha to coverage). About 25-40 %
 fewer pixels jump between frames. The player's choice, "Steady distant trees" (`steadyTrees`): in VR only unless
-changed; `?bench=manual&steady=always` (or `off`, `vr`) measures it, and `&antialias=msaa`, `fxaa` or `off` antialiasing alone. Free on the Quest in VR; kPad Medium 1-2 fps,
+changed; `?bench=manual&steady=always` (or `off`, `vr`) measures it, and `&antialias=msaa`, `fxaa` or `off` antialiasing alone. On the Quest in VR 5-9 fps on High ("VR: both eyes in one pass"); kPad Medium 1-2 fps,
 S21 High woods about 2.
 
 **If it is needed elsewhere**: `softEdges()` says in which pictures. Only an antialiased one: with a single sample a
@@ -1200,8 +1200,30 @@ them. Moving their buttons and sticks each frame was not counted.
 Multiview (`render/multiview.ts`): each mesh is sent once for both eyes, about 1.5 ms less script a frame on the Quest 3.
 Babylon does not support it with a floating origin (the right eye saw another place): the fix is in that file; look at both
 eyes after updating Babylon. A shader of our own needs `viewProjectionR` for the right eye (`boundary.ts`). Used only where
-the browser offers `OCULUS_multiview`; elsewhere each eye is drawn as before. Before it, High in VR was no slower than Medium:
-the CPU limits it, not the pixels.
+the browser offers `OCULUS_multiview`; elsewhere each eye is drawn as before.
+
+**On High the GPU limits it (97-98 % busy), on Medium the script.** What the GPU's time goes to on a Quest 3, High, summer,
+2016 × 2112 an eye (2026-12-30; development server, so a first look; GPU at 640 MHz, in two passes at times 600; 2 runs or more each, within 0.4 ms
+unless a range is given):
+
+| | Air view | Inside the woods |
+|---|---|---|
+| **One pass, 4 samples (now)** | 54-56 fps, 16.2-16.7 ms | 51 fps, 17.5-19.4 ms |
+| the same, leaves without soft edges (`steady=off`) | 64-65 fps, 13.9 ms | 56 fps, 15.9 ms |
+| the same, 2 samples | 64 fps, 14.1 ms | 60 fps, 14.8 ms |
+| the same, no antialiasing | 72 fps, 11.3 ms | 69 fps, 12.4-12.9 ms |
+| Two passes, which have no antialiasing | 68-69 fps, 10.7 ms | 60-64 fps, 11.5-12.1 ms |
+
+- **Antialiasing is the cost, not the one pass**: 5 ms, about 2 of them the leaves' soft edges ("Distant trees that flicker").
+  Without it both ways take the GPU about as long.
+- **Two passes only look faster**: the headset's own buffer (`XRWebGLLayer`) says `antialias: true`, but its edges are stairs
+  and its `SAMPLES` is 0. Compare edges in the pictures before comparing times.
+- **Foveation does nothing in one pass**: the GPU's counters are the same at 0 and 1. Chromium keeps the value of a projection
+  layer without using it, and copies the picture into the headset's buffer itself (one more full screen of pixels). In two
+  passes it saves up to 0.7 ms and at 0.5 the edges away from the middle are visibly coarser. `Fov` in the headset's log stays 0 in both.
+- Tried without gain: telling the GPU to drop depth and colour (`invalidateFramebuffer`) before or after the picture.
+- The GPU's counters, with nothing to install or restart: `adb shell ovrgpuprofiler -m` lists them, `-r"33,14"` prints fragments
+  and texture bytes a second.
 
 ### Tried and left out
 
