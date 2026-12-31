@@ -14,6 +14,19 @@ design viewer to run.
 - Other `.dc.html` files: these screens at other sizes
 - `source/canvas.json`: view sizes and titles
 
+## Landing page of the test site (`landing/`)
+
+Two directions for https://f-light-test.frank-orellana.com, for Frank to choose from (2026-12-30). Nothing is built yet.
+Each is one file to open in a browser, with its fonts and pictures inside; `?as=quest` (`android`, `iphone`,
+`windows`, `mac`, `linux`) shows it as on that device.
+
+- `landing/a.html`, "At the field": the game's Ground view fills the first screen, the notice left of the radio and Play right.
+- `landing/b.html`, "One runway open": a lit runway for the web version, closed ones (yellow X) for the stores and installers.
+- Placeholders: `~NN MB`, `Build NNNN`, `DD Month, HH:MM`. A's big picture is a stand-in: the Grand Canyon is a draft
+  map, not cleared for publishing.
+- What the pages say about reports follows `docs/legal/PRIVACY.md`: change both together. "Download sizes and times" is
+  true only once the game reports its whole download; today only the aircraft models' are sent.
+
 ## Decisions
 - Flow: mode first, then aircraft and map.
 - Landscape: aircraft left, map and assists right. Portrait: stacked, Fly pinned.
