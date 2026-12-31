@@ -13,6 +13,16 @@
     "stairStone": { "colour": "#d6d2c8", "rough": 0.9 }
   },
   "parts": [
+    { "id": "inside", "shape": "group", "detail": "high", "parts": [
+      { "id": "inside1", "shape": "box", "at": [-6.35, 25.05, 0], "size": [68.3, 9.9, 51.6], "material": "marble", "solid": true },
+      { "id": "inside2", "shape": "box", "at": [5.7, 25.05, 40.05], "size": [48.2, 9.9, 28.5], "material": "marble", "mirror": "z", "solid": true },
+      { "id": "inside3", "shape": "box", "at": [7.7, 25.05, 60.5], "size": [32.2, 9.9, 12.4], "material": "marble", "mirror": "z", "solid": true },
+      { "id": "inside4", "shape": "box", "at": [-1.075, 25.05, 88.825], "size": [71.75, 9.9, 44.25], "material": "marble", "mirror": "z", "solid": true },
+      { "id": "inside5", "shape": "plate", "at": [0, 0, 26.75], "outline": [[-91, -4], [-99.59, -4], [-99.59, 0.2], [-91, 4.79]], "thickness": 16.5, "material": "stairStone", "mirror": "z", "solid": true },
+      { "id": "inside6", "shape": "plate", "at": [0, 0, 26.75], "outline": [[-69, -4], [-81.66, -4], [-81.66, 5], [-69, 13.18]], "thickness": 16.5, "material": "stairStone", "mirror": "z", "solid": true },
+      { "id": "inside7", "shape": "plate", "at": [0, 0, 0], "outline": [[37.6, -4], [51.49, -4], [51.49, 13.7], [37.6, 19.87]], "thickness": 18.6, "material": "stairStone", "solid": true },
+      { "id": "inside8", "shape": "plate", "at": [0, 0, 88.75], "outline": [[44.4, -4], [62.45, -4], [62.45, 12.6], [44.4, 19.88]], "thickness": 18, "material": "stairStone", "mirror": "z", "solid": true }
+    ] },
     { "id": "columns", "shape": "group", "detail": "high", "parts": [
       { "id": "columnRing1", "shape": "group", "at": [0.6, 0, 0], "parts": [
         { "id": "column1", "shape": "cylinder", "at": [18.4, 46.695, 0], "radius": 0.48, "topRadius": 0.432, "height": 8.19, "sides": 5, "material": "marble", "mirror": "x", "solid": true },

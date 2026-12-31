@@ -46,10 +46,12 @@ class Sets {
 
 /** whole: none of it is a small part that shows from near only: a temple's columns; raised: a bridge, whose corners' heights are what they are and whose underside shows; error: how far the shape for far away may be from its own, m; fine: as much for the one near by, for a model with more in it than shows; foot: how far down its walls go; far: its shape for far away, made by hand. */
 export function facesOf(solid: Solid, { raised = false, whole = false, error = FAR_ERROR, fine = 0, foot = FOOT, far }: { raised?: boolean; whole?: boolean; error?: number; fine?: number; foot?: number; far?: Solid } = {}): { points: Point[]; faces: CityFace[]; large: number; own: number } {
+  // A city's own model starts anywhere near the ground; one of the library starts on it, and a pool in it may lie just over it.
+  const stands = whole ? 0.05 : 1;
   // Corners welded; what is below the ground pulled up to just under it, which flattens what is all there.
   const points: Point[] = [], ids = new Map<string, number>();
   const id = solid.points.map(([x, y, z]) => {
-    const p: Point = [x, raised ? y : Math.max(-foot, y < 1 && y <= lowest(solid) + 0.5 ? -foot : y), z];
+    const p: Point = [x, raised ? y : Math.max(-foot, y < stands && y <= lowest(solid) + 0.5 ? -foot : y), z];
     const key = p.map((v) => Math.round(v / WELD)).join();
     let n = ids.get(key);
     if (n === undefined) { ids.set(key, n = points.length); points.push(p); }

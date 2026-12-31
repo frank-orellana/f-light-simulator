@@ -22,14 +22,3 @@ export function stack(levels: readonly Level[], { floor = true } = {}): Solid {
 export const circle = (r: number, n: number, north = 0, east = 0): Ring => Array.from({ length: n }, (_, i) => [north + r * Math.sin(i / n * 2 * Math.PI), east + r * Math.cos(i / n * 2 * Math.PI)]);
 /** Half its sides, round a middle. */
 export const box = (n: number, e: number, north = 0, east = 0): Ring => [[north - n, east - e], [north - n, east + e], [north + n, east + e], [north + n, east - e]];
-
-/** Several as one. */
-export function joined(solids: readonly Solid[]): Solid {
-  const points: Solid['points'] = [], triangles: Solid['triangles'] = [];
-  for (const s of solids) {
-    const from = points.length;
-    points.push(...s.points);
-    triangles.push(...s.triangles.map(([a, b, c]): [number, number, number] => [a + from, b + from, c + from]));
-  }
-  return { points, triangles };
-}

@@ -41,3 +41,5 @@ export { encodeStreetTile, streetTileOrigin, WORLD_STREET_ZOOM } from '@f-light/
 export { buildingCover, type BuildingKind, type BuildingRow } from '@f-light/core/buildings';
 export { PLACE_TIERS, placeDetailAreas, TIER_MAX_ZOOM } from '@f-light/core/place';
 export { RC_SPOT_KINDS, SPOT_KINDS, type SpotKind } from '@f-light/core/aircraft';
+export { modelMeshes } from '@f-light/core/model/mesh';
+export { type Model, parseModel } from '@f-light/core/model/model';
