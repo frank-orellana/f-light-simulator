@@ -1,0 +1,24 @@
+[
+  {
+    "id": "us-dc-assessor-walls",
+    "url": "https://opendata.dc.gov/datasets/DCGIS::computer-assisted-mass-appraisal-residential",
+    "publisher": "District of Columbia, Office of the Chief Financial Officer, Office of Tax and Revenue",
+    "licence": "CC BY 4.0",
+    "attribution": "District of Columbia Office of Tax and Revenue (DC GIS)",
+    "coverage": "Homes and commercial buildings of the District of Columbia by parcel; not condominiums, nor most of what is exempt from tax",
+    "acquired": "2026-12-31",
+    "transformations": "Square and lot, outside wall and year built only, never the owner; the commonest wall of a parcel; mapped to our kinds of wall and their colours; joined to a building by the owner polygon under its middle or its largest faces; what has no record and is large is stone, or glass where it is recorded without a wall and built since 1980",
+    "assets": ["tiles/city over Washington: walls", "skyline.bin of a place in sight of Washington (kdca, national-mall): walls"]
+  },
+  {
+    "id": "us-ca-sanfrancisco-year-built",
+    "url": "https://data.sf.gov/d/3tsw-4idn",
+    "publisher": "City and County of San Francisco, Planning Department",
+    "licence": "PDDL 1.0",
+    "attribution": "San Francisco Planning (DataSF)",
+    "coverage": "Parcels in San Francisco; 94% of the buildings' outlines have a year",
+    "acquired": "2026-12-31",
+    "transformations": "Parcel number and year built only; joined to a building by the parcel number of the city's outline (ynuv-fyni) under its middle; towers from before 1955 get no glass, houses up to 1915 get boards and later ones none",
+    "assets": ["tiles/city over San Francisco: walls", "skyline.bin of a place in sight of San Francisco (ksfo): walls"]
+  }
+]
