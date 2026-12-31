@@ -3,7 +3,8 @@
 // from OpenFreeMap / OpenStreetMap, ODbL 1.0).
 //
 // Each z14 tile (~1.8 km square) is drawn in at most 3 merged meshes positioned at the tile's
-// centre (float32-safe under floating origin). Positive depth bias keeps ALL ground layers behind
+// centre (float32-safe under floating origin), laid on the ground's own triangles (onGround.ts): a
+// large flat triangle sank into the ground between its corners, or floated over it. Positive depth bias keeps ALL ground layers behind
 // vertical buildings and aircraft (zOffset 0) so aprons never bleed through terminal walls:
 //   1. Apron concrete polygons  (zOffset +2.0, zOffsetUnits +30, +0.010 m)
 //   2. Taxiway asphalt ribbons  (zOffset +1.5, zOffsetUnits +24, +0.028 m)
@@ -23,13 +24,14 @@ import { airlinerSolids, isTaken, paintOf } from '@f-light/core/model/airliners'
 import type { SceneryDetail } from '@f-light/core/settings';
 import { taxiwaySigns, type HoldBar } from '@f-light/core/taxiwaySigns';
 import { terrainReach } from '@f-light/core/terrain';
-import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
+import { tileName, tileRect, type TileKey, type TileRect } from '@f-light/core/worldTiles';
 import {
   createAerowaySurfaceChecker, decodeWorldAeroways, defaultTaxiwayWidth,
   WORLD_AEROWAY_VERSION, WORLD_AEROWAY_ZOOM, worldAerowayTilesAround, type WorldAeroways,
 } from '@f-light/core/worldAeroways';
 import { noShine } from './noShine';
 import { Footing, type BuildQueue } from './buildQueue';
+import { GroundTriangles, Laid, type GroundPart, type OnGround } from './onGround';
 import { createParkedAirliners } from './parkedAirliners';
 import { receiveShade } from './sceneryShade';
 import { createTaxiwaySigns, signSolids } from './taxiwaySigns';
@@ -41,8 +43,6 @@ const EVERY = 0.5;
 const REACH = 3500;
 /** Maximum cached z14 aeroway tiles before least-recently-used tiles are evicted. */
 const KEEP = 32;
-/** Max segment length (m) before subdividing a taxiway polyline to follow terrain slope cleanly. */
-const MAX_SEG_M = 35;
 /** Vertical offsets above ground (m): terrain < apron < taxiway pavement < centreline < runway. */
 const APRON_LIFT = 0.01;
 const TAXIWAY_LIFT = 0.028;
@@ -65,26 +65,19 @@ interface TileEntry {
   used: number;
 }
 
-/** Markings lie this near the ground, m: built again where it has moved more. */
-const MOVED = 0.01;
+/** Markings lie this near the ground, m: built again where it has moved more, at one in FOOT of their corners. */
+const MOVED = 0.01, FOOT = 16;
+/** ms of laying in one step of a build. */
+const STEP = 1;
 
-interface MeshBuf {
-  positions: number[];
-  normals: number[];
-  uvs: number[];
-  indices: number[];
-}
+/** Flat shapes seen from above, not yet on the ground: x and z of each corner, and three corners a triangle. */
+interface Shapes { corners: number[]; indices: number[] }
+const createShapes = (): Shapes => ({ corners: [], indices: [] });
 
-function createBuf(): MeshBuf {
-  return { positions: [], normals: [], uvs: [], indices: [] };
-}
-
-function pushVert(buf: MeshBuf, x: number, y: number, z: number, u: number, v: number): number {
-  const idx = buf.positions.length / 3;
-  buf.positions.push(x, y, z);
-  buf.normals.push(0, 1, 0);
-  buf.uvs.push(u, v);
-  return idx;
+/** Its number. */
+function addCorner({ corners }: Shapes, x: number, z: number): number {
+  corners.push(x, z);
+  return corners.length / 2 - 1;
 }
 
 /** 2D cross product (b - a) x (c - a) in (x, z). Positive = CCW (+Y upward normal in Babylon LH). */
@@ -156,33 +149,17 @@ function triangulatePolygon(rawRing: readonly Pt2[]): { pts: Pt2[]; tris: number
   return { pts, tris };
 }
 
-/** Subdivides long polyline segments so extruded ribbons hug terrain slope smoothly. */
-function subdividePolyline(pts: readonly Pt2[], maxSegM: number): Pt2[] {
-  if (pts.length < 2) return [...pts];
-  const out: Pt2[] = [pts[0]];
-  for (let i = 0; i + 1 < pts.length; i++) {
-    const a = pts[i], b = pts[i + 1];
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (len < 0.25) continue;
-    const steps = Math.max(1, Math.ceil(len / maxSegM));
-    for (let s = 1; s <= steps; s++) {
-      const t = s / steps;
-      out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
-    }
-  }
-  return out;
+/** The points at least 0.25 m from the one before. */
+function withoutShort(pts: readonly Pt2[]): Pt2[] {
+  return pts.filter((p, i) => !i || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) >= 0.25);
 }
 
 /** Extrudes a polyline into a flat ribbon strip (miter-joined corners, optional endpoint extension). */
 function appendRibbon(
-  buf: MeshBuf,
+  shapes: Shapes,
   pts: readonly Pt2[],
   halfWidth: number,
   endExtend: number,
-  cx: number,
-  cz: number,
-  lift: number,
-  groundAt: (x: number, z: number) => number,
 ): void {
   if (pts.length < 2) return;
   const work: Pt2[] = pts.map(([x, z]) => [x, z]);
@@ -235,104 +212,92 @@ function appendRibbon(
         rz = uz * miter;
       }
     }
-    const lx = p[0] - rx, lz = p[1] - rz;
-    const rxp = p[0] + rx, rzp = p[1] + rz;
-    const yL = groundAt(lx, lz) + lift;
-    const yR = groundAt(rxp, rzp) + lift;
-    leftIdx.push(pushVert(buf, lx - cx, yL, lz - cz, lx / APRON_TILE_M, lz / APRON_TILE_M));
-    rightIdx.push(pushVert(buf, rxp - cx, yR, rzp - cz, rxp / APRON_TILE_M, rzp / APRON_TILE_M));
+    leftIdx.push(addCorner(shapes, p[0] - rx, p[1] - rz));
+    rightIdx.push(addCorner(shapes, p[0] + rx, p[1] + rz));
   }
 
   for (let i = 0; i + 1 < n; i++) {
     const l0 = leftIdx[i], r0 = rightIdx[i], l1 = leftIdx[i + 1], r1 = rightIdx[i + 1];
-    buf.indices.push(l0, r0, r1, l0, r1, l1);
+    shapes.indices.push(l0, r0, r1, l0, r1, l1);
   }
 }
 
-/** Appends a flat horizontal disc (+Y normal) centred at (x, z). */
-function appendDisc(
-  buf: MeshBuf,
-  x: number,
-  z: number,
-  radius: number,
-  cx: number,
-  cz: number,
-  lift: number,
-  groundAt: (x: number, z: number) => number,
-  sides = 18,
-): void {
-  const y0 = groundAt(x, z) + lift;
-  const center = pushVert(buf, x - cx, y0, z - cz, x / APRON_TILE_M, z / APRON_TILE_M);
+/** Appends a disc centred at (x, z). */
+function appendDisc(shapes: Shapes, x: number, z: number, radius: number, sides = 18): void {
+  const center = addCorner(shapes, x, z);
   const ring: number[] = [];
   for (let i = 0; i < sides; i++) {
     const a = (i / sides) * Math.PI * 2;
-    const px = x + Math.cos(a) * radius;
-    const pz = z + Math.sin(a) * radius;
-    ring.push(pushVert(buf, px - cx, groundAt(px, pz) + lift, pz - cz, px / APRON_TILE_M, pz / APRON_TILE_M));
+    ring.push(addCorner(shapes, x + Math.cos(a) * radius, z + Math.sin(a) * radius));
   }
-  for (let i = 0; i < sides; i++) {
-    const next = (i + 1) % sides;
-    // CCW in (x, z) for +Y normal: center -> ring[i] -> ring[next]
-    buf.indices.push(center, ring[i], ring[next]);
-  }
+  for (let i = 0; i < sides; i++) shapes.indices.push(center, ring[i], ring[(i + 1) % sides]);
 }
 
-/** Appends a flat ring outline (used for helipad circle markings). */
-function appendRingOutline(
-  buf: MeshBuf,
-  x: number,
-  z: number,
-  innerR: number,
-  outerR: number,
-  cx: number,
-  cz: number,
-  lift: number,
-  groundAt: (x: number, z: number) => number,
-  sides = 24,
-): void {
+/** Appends a ring outline (used for helipad circle markings). */
+function appendRingOutline(shapes: Shapes, x: number, z: number, innerR: number, outerR: number, sides = 24): void {
   const inner: number[] = [];
   const outer: number[] = [];
   for (let i = 0; i < sides; i++) {
     const a = (i / sides) * Math.PI * 2;
     const ca = Math.cos(a), sa = Math.sin(a);
-    const ix = x + ca * innerR, iz = z + sa * innerR;
-    const ox = x + ca * outerR, oz = z + sa * outerR;
-    inner.push(pushVert(buf, ix - cx, groundAt(ix, iz) + lift, iz - cz, 0, 0));
-    outer.push(pushVert(buf, ox - cx, groundAt(ox, oz) + lift, oz - cz, 0, 0));
+    inner.push(addCorner(shapes, x + ca * innerR, z + sa * innerR));
+    outer.push(addCorner(shapes, x + ca * outerR, z + sa * outerR));
   }
   for (let i = 0; i < sides; i++) {
     const next = (i + 1) % sides;
-    buf.indices.push(inner[i], outer[i], outer[next], inner[i], outer[next], inner[next]);
+    shapes.indices.push(inner[i], outer[i], outer[next], inner[i], outer[next], inner[next]);
   }
 }
 
 /** The four lines across a taxiway before a runway. */
-function appendHoldBar(buf: MeshBuf, { x, z, heading, half }: HoldBar, cx: number, cz: number, groundAt: (x: number, z: number) => number): void {
+function appendHoldBar(shapes: Shapes, { x, z, heading, half }: HoldBar): void {
   const sin = Math.sin(heading), cos = Math.cos(heading);
   const line = (row: number, from: number, to: number) => {
     const on = row * 2 * HOLD_LINE, at = (a: number): Pt2 => [x + sin * on + cos * a, z + cos * on - sin * a];
-    appendRibbon(buf, [at(from), at(to)], HOLD_LINE / 2, 0, cx, cz, LINE_LIFT, groundAt);
+    appendRibbon(shapes, [at(from), at(to)], HOLD_LINE / 2, 0);
   };
   for (const row of [0, 1]) { line(row, -half, 0); line(row, 0, half); }
   for (const row of [2, 3]) for (let a = -half; a < half - 0.1; a += 2 * HOLD_DASH) line(row, a, Math.min(half, a + HOLD_DASH));
 }
 
-function buildMesh(name: string, buf: MeshBuf, scene: Scene, material: StandardMaterial, cx: number, cz: number, enabled: boolean): Mesh | undefined {
-  if (!buf.indices.length) return undefined;
-  const data = new VertexData();
-  data.positions = buf.positions;
-  data.normals = buf.normals;
-  data.uvs = buf.uvs;
-  data.indices = buf.indices;
-  const mesh = new Mesh(name, scene);
-  data.applyToMesh(mesh);
-  mesh.material = material;
-  mesh.position.set(cx, 0, cz);
-  mesh.isPickable = false;
-  mesh.receiveShadows = true;
-  mesh.freezeWorldMatrix();
-  mesh.setEnabled(enabled);
-  return mesh;
+/** The box round shapes; none where there are none. */
+function boxOf(all: readonly Shapes[]): TileRect {
+  const box = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
+  for (const { corners } of all) for (let i = 0; i < corners.length; i += 2) {
+    box.x0 = Math.min(box.x0, corners[i]);
+    box.x1 = Math.max(box.x1, corners[i]);
+    box.z0 = Math.min(box.z0, corners[i + 1]);
+    box.z1 = Math.max(box.z1, corners[i + 1]);
+  }
+  return box;
+}
+
+/** Lays the shapes' triangles from the t-th index on, for a ms or so: the index to go on from. */
+function layFrom(t: number, { corners: c, indices }: Shapes, ground: GroundTriangles, laid: Laid): number {
+  const until = performance.now() + STEP;
+  do {
+    const p = 2 * indices[t], q = 2 * indices[t + 1], r = 2 * indices[t + 2];
+    laid.triangle(ground, c[p], c[p + 1], c[q], c[q + 1], c[r], c[r + 1]);
+    t += 3;
+  } while (t < indices.length && performance.now() < until);
+  return t;
+}
+
+/** Shades as level ground, as the paving of a runway does. */
+function levelNormals(count: number): Float32Array {
+  const normals = new Float32Array(count);
+  for (let i = 1; i < count; i += 3) normals[i] = 1;
+  return normals;
+}
+
+/** The slabs of an apron go on from tile to tile. */
+function apronUvs(positions: Float32Array, cx: number, cz: number): Float32Array {
+  const uvs = new Float32Array(positions.length / 3 * 2);
+  for (let i = 0, k = 0; i < positions.length; i += 3) {
+    uvs[k++] = (cx + positions[i]) / APRON_TILE_M;
+    uvs[k++] = (cz + positions[i + 2]) / APRON_TILE_M;
+  }
+  return uvs;
 }
 
 /** World-aligned subtle concrete slab texture for aprons (identical across tile seams). */
@@ -365,7 +330,8 @@ function createApronTexture(scene: Scene): DynamicTexture {
   return tex;
 }
 
-export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
+/** groundIn: the ground as it is drawn in a box. */
+export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: (box: TileRect) => GroundPart[]) {
   const apronTex = createApronTexture(scene);
   const apronMat = new StandardMaterial('worldAerowayApron', scene);
   apronMat.diffuseTexture = apronTex;
@@ -397,6 +363,8 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
   const parked = createParkedAirliners(scene);
   const signs = createTaxiwaySigns(scene);
   const loaded = new Map<string, TileEntry>();
+  /** Used again by each tile: one is built at a time. */
+  const triangles = new GroundTriangles(), laid = new Laid();
   let map: FieldMap | undefined;
   let terrainSkip = 0;
   let defaultWidthM = 14;
@@ -418,77 +386,107 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
     });
   }
 
-  function buildTileMeshes(entry: TileEntry) {
-    if (!map?.origin || !entry.data) return;
-    if (!groundUnder(map, terrainSkip, entry.tile)) return;
-    clearMeshes(entry);
+  /** A layer of a tile, one mesh; none where nothing is in it. */
+  function meshOf(name: string, { positions, indices }: OnGround, material: StandardMaterial, cx: number, cz: number): Mesh {
+    const data = new VertexData();
+    data.positions = positions;
+    data.normals = levelNormals(positions.length);
+    if (material === apronMat) data.uvs = apronUvs(positions, cx, cz);
+    data.indices = indices;
+    const mesh = new Mesh(name, scene);
+    data.applyToMesh(mesh);
+    mesh.material = material;
+    mesh.position.set(cx, 0, cz);
+    mesh.isPickable = false;
+    mesh.receiveShadows = true;
+    mesh.freezeWorldMatrix();
+    mesh.setEnabled(enabled);
+    return mesh;
+  }
 
-    const activeMap = map;
+  /** A tile's shapes: aprons and helipads, taxiways, and what is painted on them. */
+  function shapesOf({ aprons, taxiways, helipads }: WorldAeroways, bars: readonly HoldBar[], r: TileRect) {
+    const width = r.x1 - r.x0, depth = r.z1 - r.z0, at = ([u, v]: readonly [number, number]): Pt2 => [r.x0 + u * width, r.z0 + v * depth];
+    const apron = createShapes(), pave = createShapes(), line = createShapes();
+    for (const { ring } of aprons) {
+      const { pts, tris } = triangulatePolygon(ring.map(at));
+      if (!tris.length) continue;
+      const base = apron.corners.length / 2;
+      for (const [x, z] of pts) addCorner(apron, x, z);
+      for (const idx of tris) apron.indices.push(base + idx);
+    }
+    for (const tw of taxiways) {
+      const points = withoutShort(tw.points.map(at));
+      const halfW = (tw.width > 0 ? tw.width : defaultWidthM) / 2;
+      appendRibbon(pave, points, halfW, halfW * 0.4);
+      appendRibbon(line, points, LINE_WIDTH / 2, 0);
+    }
+    for (const hp of helipads) {
+      const [x, z] = at([hp.u, hp.v]);
+      const rad = Math.max(5, hp.radius);
+      appendDisc(apron, x, z, rad);
+      appendRingOutline(line, x, z, rad * 0.72, rad * 0.82);
+      const hHalf = rad * 0.36;
+      const barW = Math.max(0.4, rad * 0.08);
+      appendRibbon(line, [[x - hHalf * 0.7, z - hHalf], [x - hHalf * 0.7, z + hHalf]], barW, 0);
+      appendRibbon(line, [[x + hHalf * 0.7, z - hHalf], [x + hHalf * 0.7, z + hHalf]], barW, 0);
+      appendRibbon(line, [[x - hHalf * 0.7, z], [x + hHalf * 0.7, z]], barW, 0);
+    }
+    for (const bar of bars) appendHoldBar(line, bar);
+    return { apron, pave, line };
+  }
+
+  /** Lays a tile's paving on the ground as it is now; what is there stays until all of it is ready. */
+  function* buildTile(entry: TileEntry) {
+    if (!map?.origin || !entry.data || !groundUnder(map, terrainSkip, entry.tile)) return;
+    const activeMap = map, name = tileName(entry.tile), isGone = () => map !== activeMap || loaded.get(name) !== entry;
     const r = tileRect(activeMap.origin!, entry.tile);
     const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
     const width = r.x1 - r.x0, depth = r.z1 - r.z0;
     const ground = (x: number, z: number) => heightAt(activeMap, x, z), footing = new Footing(activeMap.world?.chunksIn(r) ?? [], ground), groundAt = footing.heightAt;
+    const marks = entry.marks!, shapes = shapesOf(entry.data, marks.bars, r);
+    yield;
 
-    const apronBuf = createBuf();
-    const paveBuf = createBuf();
-    const lineBuf = createBuf();
-
-    // 1. Aprons
-    for (const apron of entry.data.aprons) {
-      const worldRing: Pt2[] = apron.ring.map(([u, v]) => [r.x0 + u * width, r.z0 + v * depth]);
-      const { pts, tris } = triangulatePolygon(worldRing);
-      if (!tris.length) continue;
-      const base = apronBuf.positions.length / 3;
-      for (const [x, z] of pts) {
-        pushVert(apronBuf, x - cx, groundAt(x, z) + APRON_LIFT, z - cz, x / APRON_TILE_M, z / APRON_TILE_M);
+    const box = boxOf([shapes.apron, shapes.pave, shapes.line]);
+    triangles.begin(box.x0, box.z0, box.x1, box.z1);
+    for (const part of groundIn(box)) if (triangles.add(part)) yield;
+    triangles.sort();
+    yield;
+    const layers: [string, Shapes, StandardMaterial, number][] = [
+      ['Apron', shapes.apron, apronMat, APRON_LIFT], ['Pave', shapes.pave, taxiMat, TAXIWAY_LIFT], ['Line', shapes.line, lineMat, LINE_LIFT],
+    ];
+    const parts: OnGround[] = [];
+    for (const [, layer, , lift] of layers) {
+      laid.begin(cx, cz, lift);
+      for (let t = 0; t < layer.indices.length;) {
+        t = layFrom(t, layer, triangles, laid);
+        yield;
       }
-      for (const idx of tris) apronBuf.indices.push(base + idx);
+      const part = laid.take();
+      const { positions: p } = part;
+      for (let i = 0; i < p.length; i += 3 * FOOT) footing.keep(cx + p[i], cz + p[i + 2], p[i + 1] - lift);
+      parts.push(part);
+      yield;
     }
+    if (isGone()) return;
 
-    // 2. Taxiways (uniform pavement slab + separate yellow centreline)
-    for (const tw of entry.data.taxiways) {
-      const worldPts: Pt2[] = tw.points.map(([u, v]) => [r.x0 + u * width, r.z0 + v * depth]);
-      const dense = subdividePolyline(worldPts, MAX_SEG_M);
-      if (dense.length < 2) continue;
-      const halfW = (tw.width > 0 ? tw.width : defaultWidthM) / 2;
-      appendRibbon(paveBuf, dense, halfW, halfW * 0.4, cx, cz, TAXIWAY_LIFT, groundAt);
-      appendRibbon(lineBuf, dense, LINE_WIDTH / 2, 0, cx, cz, LINE_LIFT, groundAt);
-    }
-
-    // 3. Helipads (concrete pad + yellow circle + H marking)
-    for (const hp of entry.data.helipads) {
-      const x = r.x0 + hp.u * width;
-      const z = r.z0 + hp.v * depth;
-      const rad = Math.max(5, hp.radius);
-      appendDisc(apronBuf, x, z, rad, cx, cz, TAXIWAY_LIFT, groundAt);
-      appendRingOutline(lineBuf, x, z, rad * 0.72, rad * 0.82, cx, cz, LINE_LIFT, groundAt);
-      const hHalf = rad * 0.36;
-      const barW = Math.max(0.4, rad * 0.08);
-      appendRibbon(lineBuf, [[x - hHalf * 0.7, z - hHalf], [x - hHalf * 0.7, z + hHalf]], barW, 0, cx, cz, LINE_LIFT, groundAt);
-      appendRibbon(lineBuf, [[x + hHalf * 0.7, z - hHalf], [x + hHalf * 0.7, z + hHalf]], barW, 0, cx, cz, LINE_LIFT, groundAt);
-      appendRibbon(lineBuf, [[x - hHalf * 0.7, z], [x + hHalf * 0.7, z]], barW, 0, cx, cz, LINE_LIFT, groundAt);
-    }
-
-    const marks = entry.marks!;
-    for (const bar of marks.bars) appendHoldBar(lineBuf, bar, cx, cz, groundAt);
-
+    clearMeshes(entry);
     entry.footing = footing;
+    layers.forEach(([layer, , material], i) => {
+      if (parts[i].indices.length) entry.meshes.push(meshOf(`worldAero${layer}@${name}`, parts[i], material, cx, cz));
+    });
+    yield;
 
-    const name = tileName(entry.tile);
-    const meshes: Mesh[] = [];
-    const mApron = buildMesh(`worldAeroApron@${name}`, apronBuf, scene, apronMat, cx, cz, enabled);
-    if (mApron) meshes.push(mApron);
-    const mPave = buildMesh(`worldAeroPave@${name}`, paveBuf, scene, taxiMat, cx, cz, enabled);
-    if (mPave) meshes.push(mPave);
-    const mLine = buildMesh(`worldAeroLine@${name}`, lineBuf, scene, lineMat, cx, cz, enabled);
-    if (mLine) meshes.push(mLine);
-    entry.meshes = meshes;
+    if (isGone()) return;
     const airliners = entry.data.gates.filter(isTaken).map(({ stand }) => {
       const x = r.x0 + stand!.u * width, z = r.z0 + stand!.v * depth;
       return { x, y: groundAt(x, z) + APRON_LIFT, z, heading: stand!.heading, size: stand!.size, paint: paintOf(stand!) };
     });
     parked.set(name, airliners);
     activeMap.world?.setSolids(name, [...airliners.flatMap(airlinerSolids), ...signSolids(marks.signs, groundAt)]);
+    yield;
+
+    if (isGone()) return;
     signs.set(name, marks.signs, cx, cz, width / 2, ground);
   }
 
@@ -499,7 +497,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
   function queueBuild(entry: TileEntry) {
     if (!outdated(entry)) return;
     const here = () => loaded.get(tileName(entry.tile)) === entry;
-    const build = () => builds.add(entry, () => { if (here() && outdated(entry)) buildTileMeshes(entry); });
+    const build = () => builds.add(entry, () => (here() && outdated(entry) ? buildTile(entry) : undefined));
     // The signs in a frame of their own.
     if (entry.marks) build();
     else builds.add(entry, () => { if (here()) { entry.marks ??= marksOf(entry.data!, entry.tile); build(); } });

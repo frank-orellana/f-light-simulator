@@ -333,7 +333,7 @@ export function startRenderer(
   const worldBuildings = createWorldBuildings(scene, builds);
   const worldPiers = createWorldPiers(scene, builds);
   const worldTunnels = createWorldTunnels(scene, builds);
-  const worldAeroways = createWorldAeroways(scene, builds);
+  const worldAeroways = createWorldAeroways(scene, builds, (box) => [...(field?.ground ?? []), ...world.groundIn(box)]);
   // The place preview's markers (developers only): left out of the game's own build.
   const previewMarkers = import.meta.env.DEV ? createPreviewMarkers(scene) : undefined;
   const rings = ringsAsked() ? createDistanceRings(scene) : undefined;

@@ -204,6 +204,8 @@ the aircraft approaches, and some POIs ship with the app.
    aeroways (`render/groundOffset.ts`). Past 3.5 km, where none are drawn, that fades out: a near
    plane of 0.02 m leaves about 25 steps at 10 km, and ground pushed to the far end all has one
    depth, so what is behind a ridge shows through. New ground materials use `setBack`.
+   What lies on the ground is cut along its triangles (`render/onGround.ts`), a few centimetres above them: a large flat
+   triangle sinks into the ground between its corners, and no offset hides that everywhere.
 3. **Streaming.** A quadtree around each camera picks a level per tile: fine nearby,
    coarse far away. The physics never waits for a download: it reads the finest tile
    already loaded under the aircraft, and the coarse level is always loaded. Prefetch

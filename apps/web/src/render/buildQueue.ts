@@ -94,7 +94,8 @@ export class Footing {
     };
   }
 
-  private keep(x: number, z: number, y: number) {
+  /** Something was built at this place, on ground this high: for a build of several frames, in which the ground may change. */
+  keep(x: number, z: number, y: number) {
     const at = 3 * this.count++;
     if (at + 3 > this.places.length) {
       const more = new Float64Array(2 * at + 3);

@@ -12,6 +12,7 @@ import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { applyPoiFlatten, type FieldMap } from '@f-light/core/map';
@@ -19,7 +20,7 @@ import { FLAT, rtinFor, type GridMesh } from '@f-light/core/rtin';
 import { GroundBuilder, type GridGround } from '@f-light/core/groundBuilder';
 import { decodeTerrain, terrainHeight, terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import {
-  ancestorTile, COARSE_ZOOMS, MAX_TERRAIN_ZOOM, TILE_K, sampleSubChunk, skirtDepth, tileName, tileRect, WORLD_TILES, type DetailZone, type TileChoice, type TileKey,
+  ancestorTile, COARSE_ZOOMS, MAX_TERRAIN_ZOOM, TILE_K, sampleSubChunk, skirtDepth, tileName, tileRect, WORLD_TILES, type DetailZone, type TileChoice, type TileKey, type TileRect,
 } from '@f-light/core/worldTiles';
 import { TileTree, type TileNode } from '@f-light/core/tileTree';
 import type { FarVersion } from '@f-light/core/terrainMesh';
@@ -38,6 +39,7 @@ import { fetchOwnTile, fetchPhoto, fetchRemoteTile } from './worldFiles';
 import { createBatch, type Hooks } from './batch';
 import { fillGround, pickFar } from './farGround';
 import type { BuildQueue } from './buildQueue';
+import type { GroundPart } from './onGround';
 
 /** Seconds between choosing tiles: the camera moves little in between. */
 const EVERY = 0.5;
@@ -654,6 +656,18 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   }
 
   return {
+    /** The ground as it is shown in the box, to lay things on (onGround.ts). */
+    groundIn({ x0, z0, x1, z1 }: TileRect): GroundPart[] {
+      const parts: GroundPart[] = [];
+      for (const { mesh, hasGeometry, tile: { rect: r } } of loaded.values()) {
+        if (!mesh || !hasGeometry || !mesh.isEnabled(false) || r.x0 >= x1 || r.x1 <= x0 || r.z0 >= z1 || r.z1 <= z0) continue;
+        parts.push({
+          ...r, x: mesh.position.x, z: mesh.position.z, count: mesh.subMeshes[0].indexCount, // its coarser versions come after
+          positions: mesh.getVerticesData(VertexBuffer.PositionKind)!, normals: mesh.getVerticesData(VertexBuffer.NormalKind)!, indices: mesh.getIndices()!,
+        });
+      }
+      return parts;
+    },
     /** Where the ground is water, for the map's own ground too. */
     water,
     get baseTexture(): WorldBaseTexture | undefined {
