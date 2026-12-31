@@ -101,6 +101,13 @@ test('a seam bent over a ridge is left out as a straight one is', () => {
   assert.equal(count([...house, ...seam]), count(house));
 });
 
+test('a statue on a lawn that is left out stands on our ground, a flag in the air stays there', () => {
+  const lawn = quad([-30, 1, -30], [-30, 1, 30], [30, 1, 30], [30, 1, -30], GRASS), house = box([-10, 0, -10], [10, 12, 10], STONE, ROOF);
+  const lows = (y: number) => { const { parts, down } = outsideParts([...lawn, ...house, ...box([20, y, 20], [21, y + 3, 21], STONE, STONE)], house, { at: AT, sea: 10, ground: () => 10, lot: 1 }); const points = parts.flatMap(({ solid }) => solid.points), east = Math.max(...points.map((p) => p[0])); return Math.min(...points.filter((p) => p[0] > east - 2).map((p) => p[1] - down)); };
+  assert.ok(lows(1) < 0);
+  assert.equal(Math.round(lows(5)), 5);
+});
+
 test('lines on a wall or a roof are left out, a pole on the ground is not', () => {
   const house = box([-10, 0, -10], [10, 12, 10], STONE, ROOF), count = (faces: OutsideFace[]) => partsOf(faces).reduce((n, p) => n + p.solid.triangles.length, 0);
   assert.equal(count([...house, ...box([-9, 11.98, 0], [9, 12.03, 0.1], GRASS, GRASS)]), count(house));

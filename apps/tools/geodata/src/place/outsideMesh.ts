@@ -48,6 +48,8 @@ const LEVEL = 0.05, ROOF = 0.35;
 const SAME = 14;
 /** Steps that lie under our ground by no more than this are lifted out of it, m: the ground's data take stairs for a slope. */
 const SUNK = 2;
+/** What starts this near to its own ground stood on it, m. */
+const STOOD = 0.2;
 /** Its walls go on down by this into a slope, m. */
 const FOOT = 6;
 
@@ -93,7 +95,8 @@ export function outsideParts(near: readonly OutsideFace[], far: readonly Outside
   const sin = Math.sin(turn), cos = Math.cos(turn);
   const turned = (faces: readonly OutsideFace[]) => faces.map((f): OutsideFace => ({ ...f, p: f.p.map(([x, y, z]) => [x * cos + z * sin, y, z * cos - x * sin]) as unknown as OutsideFace['p'] }));
   const over = (p: Point) => p[1] + sea - ground(p[0], p[2]);
-  const own = overGround(withoutLines(withoutGround(turned(near), over)), over), sight = new Sight(own.map((f) => f.p)), shown = seen(own, sight);
+  const all = turned(near), bare = withoutGround(all, over), stays = new Set(bare), lawns = all.filter((f) => !stays.has(f));
+  const own = overGround(withoutLines(bare), over), sight = new Sight(own.map((f) => f.p)), shown = onGround(seen(own, sight), lawns, over);
   // The game counts heights from its ground at one spot, and takes what is under that for foundation: the lowest there is.
   let foot: Point = [0, Infinity, 0];
   for (const { p } of shown) for (const [x, , z] of p) { const y = ground(x, z); if (y < foot[1]) foot = [x, y, z]; }
@@ -187,6 +190,17 @@ function overGround(faces: readonly OutsideFace[], over: (p: Point) => number): 
     else for (const q of corners) lift([q], [q]);
   }
   return up.size ? faces.map((f) => ({ ...f, p: f.p.map((q) => [q[0], q[1] + (up.get(key(q)) ?? 0), q[2]]) as unknown as OutsideFace['p'] })) : [...faces];
+}
+
+/** What stood on its own ground, now left out, where that lay higher than ours, a statue on a lawn: its foot goes on down into ours. */
+function onGround(faces: readonly OutsideFace[], lawns: readonly OutsideFace[], over: (p: Point) => number): OutsideFace[] {
+  const near = byCell(lawns, STOOD), out: OutsideFace[] = [];
+  for (const piece of groups(faces, joined(faces)).values()) {
+    const low = piece.reduce((m, { p }) => Math.min(m, p[0][1], p[1][1], p[2][1]), Infinity), isFoot = (q: Point) => q[1] < low + THICK, feet = piece.flatMap((f) => f.p).filter(isFoot);
+    const stood = low > STANDS && feet.some((q) => over(q) > 0 && near(q).some((f) => isOn(f.p, q, STOOD)));
+    out.push(...(stood ? piece.map((f) => ({ ...f, p: f.p.map((q) => (isFoot(q) && over(q) > -1 ? [q[0], q[1] - over(q) - 1, q[2]] : q)) as unknown as OutsideFace['p'] })) : piece));
+  }
+  return out;
 }
 
 /** What a model's colours by themselves are for far away: only what is large, with fewer corners the more there is of it. */
