@@ -86,6 +86,9 @@ measured before. So before a big change to the code or the scenery there (Frank,
 Forgotten: build the old commit in a worktree, with a data folder of its own that has only the tiles
 from before (by date). Its own geodata server makes the missing ones (`PORT=8799`, and
 `GEODATA_PORT=8799` for the bench). That is how Boston's (Measured so far) was taken.
+If one tile server gives each side its own tiles (`--against`), it must not tell the sides by port: the bench
+takes other ports when 4318 or 4319 is busy. Compare the page the port serves with `.perf/builds/*/index.html`
+(`here-*` is after), and trust the run only if `k tris` differs where the tiles do.
 
 On a phone, check that the page drew the whole screen: rows with `!` in `--history` did not. Playwright's
 `connectOverCDP` pins a page to its size before full screen; open it with an Android link
