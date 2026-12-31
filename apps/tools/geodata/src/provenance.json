@@ -53,5 +53,27 @@
     "acquired": "2026-12-31",
     "transformations": "Parcel number and year built only; joined to a building by the parcel number of the city's outline (ynuv-fyni) under its middle; towers from before 1955 get no glass, houses up to 1915 get boards and later ones none",
     "assets": ["tiles/city over San Francisco: walls", "skyline.bin of a place in sight of San Francisco (ksfo): walls"]
+  },
+  {
+    "id": "tiltshift-washington-dc",
+    "url": "https://github.com/tiltshift-maps/tiltshift/tree/8dd9ed04ad818dc3835d58f68e8785165ddb8fa9/cities/washington-dc",
+    "publisher": "Tiltshift contributors",
+    "licence": "MIT (the models); CC BY 4.0 (Open Data DC, which they are adapted from); public domain (USGS)",
+    "attribution": "© 2026 Tiltshift contributors; adapted from Open Data DC (Office of the Chief Technology Officer, Office of Planning), CC BY 4.0, supplied without warranty; USGS 3D Elevation Program",
+    "coverage": "Landmarks of Washington: natural-history, smithsonian-castle, national-gallery-west, african-american-history, air-and-space, american-history, american-indian, arts-and-industries, commerce-building, freer-gallery, hirshhorn, holocaust-museum, library-of-congress, old-post-office, reagan-building, supreme-court, treasury",
+    "acquired": "2026-12-31",
+    "transformations": "As it came but packed (apps/tools/asset-pipeline/models/imported/tiltshift); in the tiles its own ground and what nobody sees left out, colours paler and lighter, undersides added, moved by up to 2 m, reduced to 400 triangles for far away",
+    "assets": ["tiles/city over Washington"]
+  },
+  {
+    "id": "tiltshift-boston",
+    "url": "https://github.com/tiltshift-maps/tiltshift/tree/8dd9ed04ad818dc3835d58f68e8785165ddb8fa9/cities/boston",
+    "publisher": "Tiltshift contributors",
+    "licence": "MIT (the models); PDDL 1.0 (City of Boston, which they are adapted from); public domain (USGS)",
+    "attribution": "© 2026 Tiltshift contributors; City of Boston Planning Department, 3D Smart Model; USGS 3D Elevation Program",
+    "coverage": "Landmarks of Boston: custom-house, state-house, fenway-park, boston-city-hall, bunker-hill, faneuil-hall, harvard-stadium, old-state-house, quincy-market, trinity-church",
+    "acquired": "2026-12-31",
+    "transformations": "As it came but packed (apps/tools/asset-pipeline/models/imported/tiltshift); in the tiles its own ground and what nobody sees left out, colours paler and lighter, undersides added, moved by up to 2 m, reduced to 400 triangles for far away",
+    "assets": ["tiles/city over Boston"]
   }
 ]
