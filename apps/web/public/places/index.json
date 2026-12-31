@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "generated": "2026-12-30T18:32:57.460Z",
+  "generated": "2026-12-31T16:34:28.159Z",
   "places": [
     {
       "id": "airport:KBOS",
@@ -30,9 +30,9 @@
       "kind": "airport",
       "lat": 42.097499,
       "lon": -70.67302,
-      "version": 21,
+      "version": 22,
       "path": "marshfield/place.json",
-      "bytes": 4642367,
+      "bytes": 4644693,
       "shippable": true,
       "bundleIn": [
         "web",
