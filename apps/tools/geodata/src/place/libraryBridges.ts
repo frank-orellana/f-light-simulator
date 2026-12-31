@@ -30,10 +30,11 @@ const LIBRARY_BRIDGES: readonly LibraryBridge[] = [
   { model: 'goldenGateBridge', city: 'sanfrancisco', lat: 37.819766, lon: -122.478551, heading: -5.3027, instead: [{ line: along(-1103, 993), half: 24 }] },
   { model: 'bayBridge', city: 'sanfrancisco', lat: 37.798176, lon: -122.377851, heading: 40.38, instead: [{ line: along(-1436.5, 1436.5), half: 14 }] },
   {
-    // Its two roads end 30 m from each other.
+    // Its two roads end 30 m from each other, askew. The scan's go on from under them, a metre in.
     model: 'bayBridgeEast', city: 'sanfrancisco', lat: 37.815264, lon: -122.358486, heading: 54.42, instead: [
-      { half: 46, line: [[4, -190], [4, 400], [10.5, 500], [23.5, 600], [47.5, 700], [84.5, 800], [128.5, 900], [177.5, 1000], [891, 2500], [925, 2565]] },
-      { half: 20, line: [[940, 2553], [955, 2581]] },
+      { half: 46, line: [[4, -190], [4, 400], [10.5, 500], [23.5, 600], [47.5, 700], [84.5, 800], [128.5, 900], [177.5, 1000], [891, 2500], [917, 2550]] },
+      { half: 23, line: [[907, 2550], [907, 2576]] },
+      { half: 32, line: [[956, 2529], [956, 2589]] },
     ],
   },
   {

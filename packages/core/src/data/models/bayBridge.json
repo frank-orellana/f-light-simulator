@@ -5,7 +5,7 @@
   "source": { "origin": "own", "licence": "own" },
   "materials": {
     "steel": { "colour": "#a3aaae", "rough": 0.7 },
-    "asphalt": { "colour": "#77777a", "rough": 0.95 },
+    "asphalt": { "colour": "#807e7c", "rough": 0.95 },
     "concrete": { "colour": "#b0ab9f", "rough": 0.95 },
     "fender": { "colour": "#5d564d", "rough": 0.95 }
   },
