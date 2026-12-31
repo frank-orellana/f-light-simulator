@@ -11,7 +11,7 @@ import { brandProblems, glbJson, licenceProblems } from './scan.ts';
 
 const root = join(import.meta.dirname, '../../../..');
 const SHIPPED = [
-  'apps/web/src', 'apps/web/public', 'apps/web/dist', 'apps/web/dist-android', 'apps/web/index.html', 'apps/web/package.json',
+  'apps/web/src', 'apps/web/public', 'apps/web/dist', 'apps/web/dist-android', 'apps/web/index.html', 'apps/web/package.json', 'apps/landing',
   'apps/server/src', 'apps/server/package.json', 'packages/core/src', 'packages/core/package.json',
   'package.json', 'apps/tools/asset-pipeline/models',
   // The apps around the web game: their sources, manifests and resources (app name, strings,

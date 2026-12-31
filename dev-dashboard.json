@@ -942,6 +942,18 @@
       "runnable": false,
       "reason": "Needs a file, and asks for a typed word: run it from your terminal."
     },
+    "web-test:deploy": {
+      "summary": "Publishes our test site: the landing page, and the web game for the test servers at /play/.",
+      "details": "https://f-light-test.frank-orellana.com. Deploy the API first (api-test:deploy). Publishing needs an authenticated `wrangler login` session, and a terminal or --yes.",
+      "category": "data",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "--dry-run", "description": "Builds and checks it, publishes nothing, and says what publishing still needs." },
+        { "name": "--host", "description": "Another name: --host=NAME." },
+        { "name": "--yes", "description": "Without a terminal: the name is free, or already this site's." }
+      ]
+    },
     "db:pull": {
       "summary": "Downloads a copy of the production Cloudflare D1 database into apps/server/data/f-light.sqlite.",
       "details": "Production needs an authenticated `wrangler login` session; --local copies the local `wrangler dev` database instead.",

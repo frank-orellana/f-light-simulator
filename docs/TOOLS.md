@@ -62,6 +62,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Put the world's airports where the API searches them | `pnpm places:load` (`--env staging`: a deployed one, `--folder DIR`: files; apps/server/README.md) |
 | Put the API on our test server | `pnpm api-test:deploy` (`--fresh`: with an empty database; `--places`: the airports too; apps/server/README.md) |
 | Copy the test server's database here, or put a copy back | `pnpm api-test:backup`; `pnpm api-test:restore FILE` (apps/server/README.md, Backups of the test server's database) |
+| Publish our test site: the landing page, and the web game at `/play/` | `pnpm web-test:deploy`, after the API (`--dry-run`: all but publishing; apps/server/README.md, The test site) |
 | Test controllers with one the computer really sees, unplugged too | `pnpm virtual-controller`, with the Pico plugged in (Virtual controller, below) |
 | See what the owner still has to check on real controllers | `pnpm controllers:checks` (`--system firefox-windows`, `--json`; CONTROLLER_DB.md, To check) |
 | Ship the controller database | `pnpm controllers:export` (CONTROLLER_DB.md) |
