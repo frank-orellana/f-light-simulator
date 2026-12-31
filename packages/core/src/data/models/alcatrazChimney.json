@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "alcatrazChimney",
+  "category": "buildings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "concrete": { "colour": "#c3b6a0", "rough": 0.95 },
+    "rim": { "colour": "#8c8070", "rough": 0.95 }
+  },
+  "parts": [
+    { "id": "stack", "shape": "cylinder", "at": [0, 19, 0], "radius": 2.1, "topRadius": 1.45, "height": 38, "sides": 14, "material": "concrete", "solid": true },
+    { "id": "rim", "shape": "cylinder", "at": [0, 38.5, 0], "radius": 1.7, "height": 1, "sides": 14, "material": "rim", "solid": true },
+    { "id": "foot", "shape": "box", "at": [0, 1.5, 0], "size": [4.8, 3, 4.8], "material": "concrete", "solid": true },
+    { "id": "bands", "shape": "group", "detail": "high", "parts": [
+      { "id": "band", "shape": "cylinder", "at": [0, 31, 0], "radius": 1.68, "height": 0.3, "sides": 14, "material": "rim" },
+      { "id": "flue", "shape": "cylinder", "at": [0, 39.03, 0], "radius": 1.2, "height": 0.1, "sides": 14, "material": "rim" }
+    ] }
+  ]
+}

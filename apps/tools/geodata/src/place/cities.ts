@@ -1,4 +1,5 @@
 // What each city of core cityModels.ts is made from.
+import { withAlcatraz } from './alcatraz.ts';
 import { bostonBridges, bostonParts } from './bostonModels.ts';
 import type { CityReader } from './cityTiles.ts';
 import { hooverDam } from './hooverDam.ts';
@@ -24,6 +25,6 @@ export const CITY_SOURCES: Readonly<Record<CityId, {
   boston: { read: withBridges('boston', bostonParts), bridges: withBridges('boston', bostonBridges), source: 'us-ma-boston-3d-models', photos: ['us-ma-massgis-ortho-2025'] },
   washington: { read: withBridges('washington', washingtonParts), bridges: onlyLibrary('washington'), source: 'us-dc-3d-models-2013', photos: ['us-dc-ortho-2025', 'us-naip'] },
   zurich: { read: swissParts, source: 'ch-swissbuildings3d', photos: ['ch-swissimage'] },
-  sanfrancisco: { read: withBridges('sanfrancisco', sanFrancisco), bridges: onlyLibrary('sanfrancisco'), source: 'us-3dep-lidar-ept', photos: ['us-naip'] },
+  sanfrancisco: { read: withBridges('sanfrancisco', withAlcatraz(sanFrancisco)), bridges: onlyLibrary('sanfrancisco'), source: 'us-3dep-lidar-ept', photos: ['us-naip'] },
   hooverdam: { read: withBridges('hooverdam', hooverDam), bridges: onlyLibrary('hooverdam'), source: 'us-3dep-dem-1m', photos: ['us-naip'] },
 };

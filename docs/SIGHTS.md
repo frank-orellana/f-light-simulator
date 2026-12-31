@@ -264,6 +264,13 @@ Built 2026-12-29, not published: `pnpm places build monument-valley`, settings i
 - **Not included:** Goulding's airstrip, [UT25](https://airnav.com/airport/UT25) (4,000 ft of asphalt), 2.3 km outside the square to the west. To have it, move the square 3 km west, which loses
   Spearhead and the eastern edge, and build its runway.
 
+## Alcatraz
+
+In San Francisco's city tiles since 2026-12-31. The scan makes a plain block of the cellhouse and misses the lighthouse and the towers, so those are models of the library: `alcatrazCellhouse` (with the
+lighthouse and the walls of the warden's burnt house), `alcatrazWaterTower`, `alcatrazGuardTower` (by the dock) and `alcatrazChimney` (of the powerhouse). Their places, sizes and heights are measured from the
+USGS's scan of 2023 (`CA_SanFrancisco_1_B23`); windows, cornices and bracing are drawn by eye. The library of Tiltshift has no Alcatraz. Where they stand: geodata `place/alcatraz.ts`, which also takes out the scan's
+cellhouse. Barracks, workshops and powerhouse stay the scan's, the small houses the open map's. Start there: `alcatraz` in core `starts.ts`, on the parade ground.
+
 ## Hoover Dam
 
 Built 2026-12-31 (43 s), not published: `pnpm places build hoover-dam`, settings in `place-settings/hoover-dam.json`; scenes `damFromAir`, `damFace`, `damCarPark` and `damFlight` of `pnpm bench`, with `--map hoover-dam`.
