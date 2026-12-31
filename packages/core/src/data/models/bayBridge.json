@@ -300,9 +300,9 @@
       { "id": "endWall", "shape": "box", "at": [11.2, 47, 1434], "size": [2, 15.5, 6.4], "material": "concrete", "mirror": "xz", "solid": true }
     ] },
     { "id": "far", "shape": "group", "detail": "low", "parts": [
-      { "id": "farCable0", "shape": "tube", "path": [[10.05, 82.09, 12], [10.05, 97.38, 196.5], [10.05, 156.2, 381]], "radius": 0.55, "sides": 3, "material": "steel", "mirror": "xz" },
-      { "id": "farCable1", "shape": "tube", "path": [[10.05, 156.2, 381], [10.05, 99, 557], [10.05, 77.6, 733], [10.05, 92, 909], [10.05, 142.2, 1085]], "radius": 0.55, "sides": 3, "material": "steel", "mirror": "xz" },
-      { "id": "farCable2", "shape": "tube", "path": [[10.05, 142.2, 1085], [10.05, 80, 1261], [10.05, 56.2, 1437]], "radius": 0.55, "sides": 3, "material": "steel", "mirror": "xz" },
+      { "id": "farCable0", "shape": "tube", "path": [[10.05, 82.09, 12], [10.05, 97.38, 196.5], [10.05, 156.2, 381]], "radius": 1.1, "sides": 3, "material": "steel", "mirror": "xz" },
+      { "id": "farCable1", "shape": "tube", "path": [[10.05, 156.2, 381], [10.05, 99, 557], [10.05, 77.6, 733], [10.05, 92, 909], [10.05, 142.2, 1085]], "radius": 1.1, "sides": 3, "material": "steel", "mirror": "xz" },
+      { "id": "farCable2", "shape": "tube", "path": [[10.05, 142.2, 1085], [10.05, 80, 1261], [10.05, 56.2, 1437]], "radius": 1.1, "sides": 3, "material": "steel", "mirror": "xz" },
       { "id": "far_innerTower", "shape": "group", "at": [0, 0, 381], "mirror": "z", "parts": [
         { "id": "leg0", "shape": "group", "at": [11.17, 83.6, 0], "roll": -0.0134, "mirror": "x", "parts": [
           { "id": "body", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -72.41, "width": 4.5, "height": 7.21, "round": 0 }, { "z": 72.41, "width": 3, "height": 4.18, "round": 0 }], "material": "steel" }
