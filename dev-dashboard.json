@@ -828,7 +828,7 @@
       "examples": ["--aircraft cadet", "--wind gusty --field", "--max 64"]
     },
     "stats": {
-      "summary": "Prints a one-page telemetry report of frame rates, aircraft load times, errors, and controller usage.",
+      "summary": "Prints a one-page telemetry report of frame rates, aircraft load times, downloads, errors, and controller usage.",
       "details": "Reads the local dev D1 SQLite database by default, or production when --remote is passed.",
       "category": "perf",
       "runnable": true,
