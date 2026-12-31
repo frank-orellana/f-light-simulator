@@ -20,7 +20,7 @@ import {
   AIRCRAFT, createFlightModel, findAircraft, hasFlaps, isFlyable, type AircraftSpec, type AirplaneLook,
   openingViewOf, startViewOf, viewsOf,
 } from '@f-light/core/aircraft';
-import {  pilotOnGround, type MapAnchor } from '@f-light/core/map';
+import { pilotOnGround, type FieldMap, type MapAnchor } from '@f-light/core/map';
 import { heightFrom, chosenStart, onWater, startKindOf, usualStart } from '@f-light/core/starts';
 import { terrainReach } from '@f-light/core/terrain';
 import { findMap } from '@f-light/core/maps';
@@ -599,21 +599,25 @@ function useAircraft(id: string, keepPlace = false) {
     const chosen = mode === 'freeflight' ? chosenStart(session.map, kind, start) : undefined;
     session.startAt = chosen ?? usualStart(session.map, kind);
     session.setAircraft(model);
-    settleStart(chosen);
+    settleStart(chosen ?? farStart(session.startAt));
   }
 }
 /**
- * A chosen start (core starts.ts) may be far from the map's own ground, on the world's tiles, which load once the camera is
+ * A start (core starts.ts), chosen or usual, may be far from the map's own ground, on the world's tiles, which load once the camera is
  * there. The flight is held until they are in (START_WAIT seconds at most), and while the aircraft stands there untouched it
  * is put on the ground again whenever that changes: sharper tiles and a city's buildings come later.
  */
 const groundLoading = ref(false);
 const START_WAIT = 12, START_WATCHED = 60, UNTOUCHED = 1;
 let startWatch: { waited: number; ground: number } | undefined;
-function settleStart(chosen: MapAnchor | undefined) {
-  startWatch = chosen && { waited: 0, ground: NaN };
-  groundLoading.value = !!chosen;
+function settleStart(at: MapAnchor | undefined) {
+  startWatch = at && { waited: 0, ground: NaN };
+  groundLoading.value = !!at;
 }
+/** Whether a place is on the map's own ground, there from the first frame. */
+const onOwnGround = ({ world, terrain }: FieldMap, x: number, z: number) => !world || (!!terrain && Math.max(Math.abs(x), Math.abs(z)) < terrainReach(terrain));
+/** A usual start, if it stands on ground still to load. */
+const farStart = (usual: MapAnchor | undefined) => (usual && !usual.spawn && !onOwnGround(session.map, usual.position[0], usual.position[2]) ? usual : undefined);
 /**
  * A free flight starts under a loading screen, until the scenery round the start is drawn: built in view, it stutters for
  * seconds. START_WAIT seconds at most (a slow connection or device: the rest comes in flight), and SCENERY_QUIET frames
@@ -636,8 +640,8 @@ function watchStart(elapsed: number) {
   const at = session.startAt;
   if (!startWatch || !at || training.getRunner() || race.getRunner() || mission.getRunner()) return settleStart(undefined);
   startWatch.waited += elapsed;
-  const { map } = session, [x, , z] = at.position, away = Math.max(Math.abs(x), Math.abs(z));
-  const loaded = !map.world || (map.terrain && away < terrainReach(map.terrain)) || map.world.heightAt(x, z) !== undefined;
+  const { map } = session, [x, , z] = at.position;
+  const loaded = onOwnGround(map, x, z) || map.world?.heightAt(x, z) !== undefined;
   const early = startWatch.waited < START_WAIT;
   if (!loaded && early) return;
   const ground = groundAt(x, z), { position, crashed, onGround } = session.aircraft.state;
@@ -651,8 +655,8 @@ function watchStart(elapsed: number) {
   startWatch.ground = ground;
   groundLoading.value = false;
   if (wet) {
-    session.startAt = usualStart(session.map, kind);
-    settleStart(undefined);
+    const usual = session.startAt = usualStart(map, kind);
+    settleStart(usual && Math.hypot(usual.position[0] - x, usual.position[2] - z) > UNTOUCHED ? farStart(usual) : undefined);
     showHint(t.starts.wasWater, FAILED_MS);
   }
   session.reset();
