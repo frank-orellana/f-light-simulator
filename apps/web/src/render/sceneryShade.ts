@@ -28,6 +28,7 @@ import type { Effect } from '@babylonjs/core/Materials/effect';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { drawRuns, isPooled } from './pool';
+import { cellsOf, drawCells, drawOnly, type TreeCell } from './treeCells';
 
 /**
  * Each map covers reach round its middle, m, and is size pixels wide. It is drawn anew once
@@ -134,6 +135,8 @@ class SceneryShadow extends DepthShadow {
     if (this._scene.getEngine()._features.supportDepthStencilTexture) this._shadowMap!.createDepthStencilTexture(Constants.LESS, true, false, 1, Constants.TEXTUREFORMAT_DEPTH16);
   }
 
+  /** Whether any of a cell of trees (treeCells.ts) can be in the map as it now is. */
+  inMap: (cell: TreeCell) => boolean = () => true;
   /** The rest of its group, by the first. */
   private readonly groups = new Map<AbstractMesh, Mesh[]>();
   private readonly runs = new Map<Geometry, { mesh: Mesh; starts: number[]; counts: number[] }>();
@@ -155,6 +158,10 @@ class SceneryShadow extends DepthShadow {
   }
 
   protected override _renderSubMeshForShadowMap(subMesh: SubMesh, isTransparent?: boolean) {
+    drawOnly(this.inMap, () => { this.renderGroup(subMesh, isTransparent); });
+  }
+
+  private renderGroup(subMesh: SubMesh, isTransparent?: boolean) {
     super._renderSubMeshForShadowMap(subMesh, isTransparent);
     const rest = this.groups.get(subMesh.getMesh()), { effect } = subMesh, engine = this._scene.getEngine() as ThinEngine;
     // Not drawn, its shader not ready: Babylon has the map drawn again.
@@ -172,6 +179,8 @@ class SceneryShadow extends DepthShadow {
         continue;
       }
       effect.setMatrix('world', mesh.getWorldMatrix());
+      const cells = cellsOf(mesh);
+      if (cells) { drawCells(mesh, cells, effect, engine, Constants.MATERIAL_TriangleFillMode); continue; }
       geometry._bind(effect);
       engine.drawElementsType(Constants.MATERIAL_TriangleFillMode, indexStart, indexCount, copies ? mesh.thinInstanceCount : 0);
     }
@@ -372,13 +381,18 @@ function createTier(scene: Scene, sun: DirectionalLight, { reach, step, size: wa
       const at = new Vector3(eye.x, ground(eye.x, eye.z), eye.z);
       Matrix.LookAtLHToRef(Vector3.Zero(), sun.direction, Vector3.Up(), view);
       Vector3.TransformCoordinatesToRef(at, view, seen);
-      const { x, y, z } = seen, { m } = view, { meshes, buildings, balls, ...shown } = casters(), deep = reach + HEIGHT, list: AbstractMesh[] = [];
+      const { x, y, z } = seen, m = Float64Array.from(view.m), { meshes, buildings, balls, ...shown } = casters(), deep = reach + HEIGHT, list: AbstractMesh[] = [];
       for (let i = 0, o = 0, end = trees ? meshes.length : buildings; i < end; i++, o += 4) {
         const bx = balls[o], by = balls[o + 1], bz = balls[o + 2], r = balls[o + 3];
         if (Math.abs(bx * m[0] + by * m[4] + bz * m[8] - x) < reach + r && Math.abs(bx * m[1] + by * m[5] + bz * m[9] - y) < reach + r
           && Math.abs(bx * m[2] + by * m[6] + bz * m[10] - z) < deep + r
           && Math.hypot(bx - eye.x, bz - eye.z) - r <= (i < buildings ? shown.reach : shown.treeReach)) list.push(meshes[i]);
       }
+      generator.inMap = (c) => {
+        const cx = (c.x0 + c.x1) / 2, cy = (c.y0 + c.y1) / 2, cz = (c.z0 + c.z1) / 2, wide = cx - c.x0, tall = cy - c.y0, deepest = cz - c.z0;
+        const isIn = (k: number, at: number) => Math.abs(cx * m[k] + cy * m[k + 4] + cz * m[k + 8] - at) < reach + pixel + wide * Math.abs(m[k]) + tall * Math.abs(m[k + 4]) + deepest * Math.abs(m[k + 8]);
+        return isIn(0, x) && isIn(1, y);
+      };
       generator.setCasters(list);
       showAll();
       const ready = map.isReadyForRendering();

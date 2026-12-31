@@ -64,7 +64,7 @@ test('a forest stands as before, more trees than a tile has room for at first an
     const trees = Array.from({ length: count }, (_, i): WorldTree => ({ u: 0, v: 0, height: 3 + (i * 7 % 220) / 10, kind: i % 6 })), spots = spotsOf(count);
     const tile = TreeTile.take(LOOKS.length), tree = standingTree(LOOKS.length);
     trees.forEach((t, i) => { lookOf(t, seedBase + i, FOREST, tree); tile.add(tree, ...spots[i]); });
-    const now = tile.done(), then = plantedBefore(trees, seedBase, spots), models = byModel(now, KINDS.length);
+    const now = tile.done(), then = plantedBefore(trees, seedBase, spots), models = byModel(now, KINDS.length).map((list) => list.matrices);
     same(now.matrices, then.matrices, `${count} trees, places`);
     same(now.tints[LOOKS.indexOf('summer')], then.summer, `${count} trees, summer`);
     same(now.tints[LOOKS.indexOf('autumn')], then.autumn, `${count} trees, autumn`);
@@ -83,7 +83,7 @@ test('any models will do: as many as there are, any size, any number of looks', 
       tile.add(tree, ...spot);
       then[tree.model].push(Matrix.Compose(new Vector3(0.01 * i, 30, 1), Quaternion.RotationYawPitchRoll(i, i / 1e4, -i / 1e4), new Vector3(...spot)));
     });
-    const planted = tile.done(), lists = byModel(planted, models);
+    const planted = tile.done(), lists = byModel(planted, models).map((list) => list.matrices);
     assert.equal(planted.tints.length, looks);
     planted.tints.forEach((tint, look) => { same(tint, spots.flatMap((_, i) => [look, i, 0.5, i % Math.max(1, models - 1)]), `look ${look} of ${looks}`); });
     then.forEach((list, model) => { same(lists[model], packed(list), `model ${model} of ${models}`); });
@@ -110,4 +110,10 @@ test('a tile keeps its trees when the next is planted with the same lists, and t
   // @ts-expect-error The type check fails if these can be written to.
   const write = () => { first.matrices[0] = 0; };
   assert.equal(typeof write, 'function'); // never called: only its types matter
+});
+
+test('each model\'s trees say where every cell\'s end, those of a cell with none of it too', () => {
+  const tile = TreeTile.take(1), tree = standingTree(1);
+  for (const model of [0, 1, 1, 1, 0]) { tree.model = model; tile.add(tree, 0, 0, 0); }
+  assert.deepEqual(byModel(tile.done(), 3, [1, 4]).map(({ ends }) => ends), [[1, 1, 2], [0, 3, 3], [0, 0, 0]]);
 });

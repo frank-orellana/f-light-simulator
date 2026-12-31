@@ -5,7 +5,6 @@
 //
 // The tiles stay as they were, shown and hidden by setEnabled and isVisible; no camera looks through them
 // any more (field.ts).
-import { Constants } from '@babylonjs/core/Engines/constants';
 import type { ThinEngine } from '@babylonjs/core/Engines/thinEngine';
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import type { Effect } from '@babylonjs/core/Materials/effect';
@@ -18,7 +17,8 @@ import type { Scene } from '@babylonjs/core/scene';
 import { setBatched } from './batch';
 import { drawnBetween } from './distanceFade';
 import { shared } from './tiles';
-import { createTreeOrder } from './treeOrder';
+import { cellDistance, cellsOf, drawFrom, isCellInFrustum, type TreeCell } from './treeCells';
+import { createTreeOrder, REACH } from './treeOrder';
 
 /** Cameras that leave out tiles they could see: the radio's (radioScreen.ts). */
 const skips = new WeakMap<Camera, (mesh: AbstractMesh, eye: Vector3) => boolean>();
@@ -32,8 +32,22 @@ const SLACK = 10;
 
 /** reach: past how far off its middle it is not drawn, m, squared. */
 interface Tile { mesh: Mesh; reach: number }
-/** The tiles a camera sees, the nearest first. */
-interface Seen { tiles: Mesh[]; away: number[]; length: number }
+/** Trees of a tile that are drawn together: all of it, or cells of it after one another, from the first on. */
+interface Run { tile: Mesh; cell: TreeCell | undefined; count: number; away: number }
+/** What a camera sees, the nearest first: the first so many of the runs, the others for another frame. */
+interface Seen { runs: Run[]; length: number }
+
+/** Puts one more in its place among those seen. */
+function insert(seen: Seen, tile: Mesh, cell: TreeCell | undefined, count: number, away: number): Run {
+  const { runs } = seen, run = runs[seen.length] ?? { tile, cell, count, away };
+  run.tile = tile;
+  run.cell = cell;
+  run.count = count;
+  run.away = away;
+  let i = seen.length++;
+  for (; i > 0 && runs[i - 1].away > away; i--) runs[i] = runs[i - 1];
+  return runs[i] = run;
+}
 
 /** Makes host, a mesh of its own, bind the material for meshes of copies as this one is, and draws nothing of its own. */
 export function standFor(host: Mesh, like: Mesh) {
@@ -51,17 +65,7 @@ export function standFor(host: Mesh, like: Mesh) {
 }
 
 /** Draws a mesh's copies with the material of the host that stands for it bound: how many corners. */
-export function drawCopies(mesh: Mesh, effect: Effect, engine: ThinEngine, fillMode: number) {
-  const count = mesh.thinInstanceCount, part = mesh.subMeshes[0];
-  if (fillMode === Constants.MATERIAL_TriangleFillMode) {
-    mesh.geometry!._bind(effect);
-    engine.drawElementsType(fillMode, part.indexStart, part.indexCount, count);
-  } else { // the lines of all of it (the debug view)
-    mesh._bind(part, effect, fillMode);
-    mesh._draw(part, fillMode, count);
-  }
-  return part.indexCount * count;
-}
+export const drawCopies = (mesh: Mesh, effect: Effect, engine: ThinEngine, fillMode: number) => drawFrom(mesh, undefined, mesh.thinInstanceCount, effect, engine, fillMode);
 
 class TreeHost extends Mesh {
   /** All it has, and those worth asking each frame (look): a map has thousands, most out of reach. */
@@ -105,30 +109,50 @@ class TreeHost extends Mesh {
     return nearest > this.far || Math.min(x0, x1) ** 2 + Math.min(y0, y1) ** 2 + Math.min(z0, z1) ** 2 < this.near;
   }
 
-  /** Asked by whatever is about to draw for a camera: here it picks the tiles. */
+  /** As isOutOfRange, for a cell. */
+  private isCellOut(c: TreeCell, { x, y, z }: Vector3) {
+    const x0 = c.x0 - x, x1 = x - c.x1, y0 = c.y0 - y, y1 = y - c.y1, z0 = c.z0 - z, z1 = z - c.z1;
+    return Math.max(x0, x1, 0) ** 2 + Math.max(y0, y1, 0) ** 2 + Math.max(z0, z1, 0) ** 2 > this.far
+      || Math.min(x0, x1) ** 2 + Math.min(y0, y1) ** 2 + Math.min(z0, z1) ** 2 < this.near;
+  }
+
+  /** Asked by whatever is about to draw for a camera: here it picks the tiles, and their cells. */
   override isInFrustum(planes: Plane[]): boolean {
     const camera = this.getScene().activeCamera, eye = camera?.globalPosition, skip = camera && skips.get(camera);
     let seen = this.seen.get(camera);
-    if (!seen) this.seen.set(camera, seen = { tiles: [], away: [], length: 0 });
-    const { tiles, away } = seen;
-    let n = 0;
+    if (!seen) this.seen.set(camera, seen = { runs: [], length: 0 });
+    const was = seen.length;
+    seen.length = 0;
     for (const { mesh: tile, reach } of this.shown) {
       if (!tile.isEnabled(false) || !tile.isVisible) continue;
       const { centerWorld: c } = tile.getBoundingInfo().boundingSphere;
       const far = eye ? (c.x - eye.x) ** 2 + (c.y - eye.y) ** 2 + (c.z - eye.z) ** 2 : 0;
       if (far > reach || eye && this.isOutOfRange(tile, eye) || !tile.isInFrustum(planes) || eye && skip?.(tile, eye)) continue;
-      if (eye && !skip) this.order.sees(tile, eye);
-      let i = n++;
-      for (; i > 0 && away[i - 1] > far; i--) { tiles[i] = tiles[i - 1]; away[i] = away[i - 1]; }
-      tiles[i] = tile;
-      away[i] = far;
+      const cells = eye && cellsOf(tile);
+      if (!cells) {
+        if (eye && !skip) this.order.sees(tile, eye);
+        insert(seen, tile, undefined, tile.thinInstanceCount, far);
+        continue;
+      }
+      // Far ones after one another in one draw; near ones each on its own, as near trees hide far ones.
+      let last: Run | undefined;
+      for (const cell of cells) {
+        if (this.isCellOut(cell, eye) || !isCellInFrustum(cell, planes)) { last = undefined; continue; }
+        const level = cellDistance(cell, eye.x, eye.z);
+        if (!skip) this.order.sees(cell, eye, level);
+        if (last && level >= REACH) { last.count += cell.count; continue; }
+        const run = insert(seen, tile, cell, cell.count, ((cell.x0 + cell.x1) / 2 - eye.x) ** 2 + ((cell.y0 + cell.y1) / 2 - eye.y) ** 2 + ((cell.z0 + cell.z1) / 2 - eye.z) ** 2);
+        last = level >= REACH ? run : undefined;
+      }
     }
-    tiles.length = away.length = seen.length = n; // none kept that are gone
-    if (!n) return false;
-    // Sorted among the rest by its nearest tile, or where its trees begin if that is farther: near trees hide far ones.
-    const { centerWorld } = this.getBoundingInfo().boundingSphere;
-    centerWorld.copyFrom(tiles[0].getBoundingInfo().boundingSphere.centerWorld);
-    if (eye && away[0] > 0 && away[0] < this.near) centerWorld.subtractInPlace(eye).scaleInPlace(Math.sqrt(this.near / away[0])).addInPlace(eye);
+    const { runs, length } = seen;
+    for (let i = length; i < was; i++) runs[i].tile = runs[i].cell = undefined!; // none kept that are gone
+    if (!length) return false;
+    // Sorted among the rest by its nearest trees, or where they begin if that is farther: near trees hide far ones.
+    const { centerWorld } = this.getBoundingInfo().boundingSphere, { tile, cell, away } = runs[0];
+    if (cell) centerWorld.set((cell.x0 + cell.x1) / 2, (cell.y0 + cell.y1) / 2, (cell.z0 + cell.z1) / 2);
+    else centerWorld.copyFrom(tile.getBoundingInfo().boundingSphere.centerWorld);
+    if (eye && away > 0 && away < this.near) centerWorld.subtractInPlace(eye).scaleInPlace(Math.sqrt(this.near / away)).addInPlace(eye);
     return true;
   }
 
@@ -138,12 +162,12 @@ class TreeHost extends Mesh {
     if (!seen) return;
     let placed: Matrix = this.getWorldMatrix(), corners = 0;
     for (let i = 0; i < seen.length; i++) {
-      const tile = seen.tiles[i], world = tile.getWorldMatrix();
+      const { tile, cell, count } = seen.runs[i], world = tile.getWorldMatrix();
       // The map's own tiles are all placed from its origin, the world's each from its middle.
       if (!sameWorld(world, placed)) effect.setMatrix('world', placed = world);
       const { onBeforeDrawObservable: asked } = tile;
       if (asked.hasObservers()) asked.notifyObservers(tile); // treeStats.ts
-      corners += drawCopies(tile, effect, engine, fillMode);
+      corners += drawFrom(tile, cell, count, effect, engine, fillMode);
     }
     scene._activeIndices.addCount(corners, false);
     engine.unbindInstanceAttributes();

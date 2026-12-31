@@ -78,6 +78,12 @@ function around(matrices: Float32Array, min: Vector3, max: Vector3, low: Vector3
   return true;
 }
 
+/** The box round a box's copies, x y z of its low corner and of its high one; undefined if around can't tell. */
+export function boxOfCopies(matrices: Float32Array, min: Vector3, max: Vector3) {
+  const low = new Vector3(), high = new Vector3();
+  return around(matrices, min, max, low, high) ? [low.x, low.y, low.z, high.x, high.y, high.z] as const : undefined;
+}
+
 /**
  * Freezes a mesh where it stands. With thin instances, Babylon would first go through every copy again for the bounds that
  * instances() has just found: a map's trees, frozen together, held a frame for 60 ms on a computer and 250 on a slow one.

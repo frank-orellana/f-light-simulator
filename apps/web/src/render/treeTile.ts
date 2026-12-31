@@ -45,6 +45,9 @@ export class TreeTile {
     return tile;
   }
 
+  /** How many are planted. */
+  get size() { return this.count; }
+
   /** Plants a tree at x, y, z from the tile's middle. */
   add(tree: StandingTree, x: number, y: number, z: number) {
     const n = this.count++;
@@ -71,15 +74,20 @@ export class TreeTile {
   }
 }
 
-/** The matrices of each model's trees, by the model's place in the list of so many; none for a model with no tree here. */
-export function byModel({ count, matrices, tints: [tint] }: TileTrees, models: number): readonly ArrayLike<number>[] {
+/**
+ * The matrices of each model's trees, by the model's place in the list of so many; none for a model with no tree here. ends: where
+ * each cell's trees end (treeCells.ts); and where they do among each model's.
+ */
+export function byModel({ count, matrices, tints: [tint] }: TileTrees, models: number, ends: readonly number[] = []): readonly { matrices: ArrayLike<number>; ends: readonly number[] }[] {
   const counts = new Uint32Array(models);
   for (let i = 0; i < count; i++) counts[tint[4 * i + 3]]++;
   const lists = Array.from(counts, (n) => new Float32Array(16 * n));
   counts.fill(0);
-  for (let i = 0; i < count; i++) {
+  const cells = lists.map((): number[] => []);
+  for (let i = 0, cell = 0; i < count; i++) {
+    for (; i === ends[cell]; cell++) for (let model = 0; model < models; model++) cells[model].push(counts[model]);
     const model = tint[4 * i + 3], list = lists[model];
     for (let to = 16 * counts[model]++, from = 16 * i, end = from + 16; from < end;) list[to++] = matrices[from++];
   }
-  return lists;
+  return lists.map((list, model) => ({ matrices: list, ends: [...cells[model], counts[model]] }));
 }

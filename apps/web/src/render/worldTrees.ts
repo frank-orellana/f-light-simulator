@@ -2,13 +2,15 @@
 // geodata: pnpm world-trees / build-place --world -> tiles/trees/14/x/y.bin).
 //
 // Each z14 tile (~1.8 km square) is drawn as ONE thin-instanced impostor mesh positioned at the
-// tile's centre (per-tile local origin, float32-safe under floating origin). Trees inside the
+// tile's centre (per-tile local origin, float32-safe under floating origin), drawn by cells of it
+// (treeCells.ts). Trees inside the
 // POI's own dense trees.bin reach or on runways/aprons are skipped so there is zero overlap.
 // On High and Ultra each tile also has a mesh per kind that only casts the scenery's shadows
 // (vegetation.ts createWorldTreeCasters, sceneryShade.ts), never drawn by a camera.
 import { copyOf, freezeStill, instances } from './tiles';
 import { asBuilt } from './treeOrder';
 import { createTreeBatches } from './treeBatch';
+import { cutTrees, setCells } from './treeCells';
 import { byModel, standingTree, TreeTile } from './treeTile';
 import { LOOKS, lookOf } from './worldTreeLook';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -154,7 +156,6 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     const bores = map.world?.bores ?? [], t = worldTree();
 
     const plant = (i: number) => {
-      if (share < 1 && !treeShown(i, share)) return;
       all.read(i, t);
       const x = r.x0 + t.u * width;
       const z = r.z0 + t.v * depth;
@@ -170,8 +171,15 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
       // Local offset relative to the tile's centre (cx, 0, cz) for float32 floating-origin precision.
       planted.add(tree, x - cx, ground, z - cz);
     };
-    for (let i = 0; i < all.length; i++) {
-      plant(i);
+    // Cell by cell (treeCells.ts), each tree as it would be in any order: its look and whether it shows are by its number.
+    let shown = 0;
+    const order = new Uint32Array(all.length);
+    for (let i = 0; i < all.length; i++) if (share === 1 || treeShown(i, share)) order[shown++] = i;
+    const cells = yield* cutTrees(order.subarray(0, shown), (i, axis) => { const { u, v } = all.read(i, t); return axis ? v : u; }), ends: number[] = [];
+    if (isGone()) return;
+    for (let i = 0, cell = 0; i < shown; i++) {
+      plant(order[i]);
+      if (i + 1 === cells[cell]) { ends.push(planted.size); cell++; }
       if (i % STEP < STEP - 1) continue;
       yield;
       if (isGone()) return;
@@ -180,7 +188,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     // Its meshes a step each, all hidden until the last one: made at once, a thick forest's tile held a frame for as long as several.
     const trees = planted.done(), [summer, autumn] = trees.tints, made: Mesh[] = [];
     /** One of its meshes: this one's copies, where they stand. */
-    const make = (source: Mesh, name: string, matrices: ArrayLike<number>) => {
+    const make = (source: Mesh, name: string, matrices: ArrayLike<number>, ends: readonly number[]) => {
       const mesh = copyOf(source, `${name}@${tileName(entry.tile)}`);
       made.push(mesh);
       mesh.setEnabled(false);
@@ -189,6 +197,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
       mesh.position.set(cx, 0, cz);
       instances(mesh, matrices as Float32Array);
       freezeStill(mesh);
+      setCells(mesh, matrices as Float32Array, ends, source);
       return mesh;
     };
     let mesh: Mesh | undefined, casters: Mesh[] | undefined, whole = false;
@@ -198,18 +207,18 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
       if (trees.count) {
         yield;
         if (isGone()) return;
-        mesh = make(like.quad, 'worldTrees', trees.matrices);
+        mesh = make(like.quad, 'worldTrees', trees.matrices, ends);
         paint(mesh, painted);
         yield;
         if (isGone()) return;
         if (PRESET[scenery].casts && casterTemplates) {
-          const { meshes } = casterTemplates, lists = byModel(trees, meshes.length);
+          const { meshes } = casterTemplates, lists = byModel(trees, meshes.length, ends);
           casters = [];
-          for (const [k, matrices] of lists.entries()) {
+          for (const [k, { matrices, ends: own }] of lists.entries()) {
             if (!matrices.length) continue;
             yield;
             if (isGone()) return;
-            casters.push(make(meshes[k], meshes[k].name, matrices));
+            casters.push(make(meshes[k], meshes[k].name, matrices, own));
           }
         }
       }
