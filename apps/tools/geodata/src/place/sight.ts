@@ -62,8 +62,12 @@ export class Sight {
     }
     return open;
   }
-  /** The share of all ways that are open from a point. */
-  air(q: Point): number { return WAYS.filter((d) => this.open(q[0], q[1], q[2], d)).length / WAYS.length; }
+  /** Whether a point is in the air: more than a crack of the ways from it is open. */
+  airy(q: Point): boolean {
+    let open = 0;
+    for (let i = 0; i < 24; i++) if (this.open(q[0], q[1], q[2], ORDER[i]) && ++open > 1) return true;
+    return false;
+  }
 
   private open(px: number, py: number, pz: number, [dx, dy, dz]: Point): boolean {
     const t = this.t, sx = Math.sign(dx), sy = Math.sign(dy), sz = Math.sign(dz);
