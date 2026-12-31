@@ -4,6 +4,7 @@
 import { CitySolids, type WayOut } from '@f-light/core/citySolids';
 import { WorldGround } from '@f-light/core/worldTiles';
 import { Faces, spread } from './faces.ts';
+import { Sight } from './sight.ts';
 import { ancestorTile, decodeCityTile, decodeTerrain, localToGeo, MAX_TERRAIN_ZOOM, tileBounds, tileOf, tileRect, type CityBuilding, type GeoPoint, type TileKey } from './simCore.ts';
 
 /** Places on a deck that are looked under are this far apart, m. */
@@ -25,7 +26,7 @@ export interface DeckCheck { /** Of the tops of all the decks looked at, m². */
 
 interface Stands { of: CityBuilding; x: number; z: number; box: [west: number, south: number, east: number, north: number] }
 
-/** The bridges of a tile, and what else in it has air under it. read: a tile's bytes, if it is there; without the ground's, all of it is at the sea's height. */
+/** The bridges of a tile, its landmarks, and what else in it has air under it. read: a tile's bytes, if it is there; without the ground's, all of it is at the sea's height. */
 export function checkDecks(tile: TileKey, read: (kind: 'city' | 'terrain', tile: TileKey) => Uint8Array | undefined): DeckCheck {
   const b = tileBounds(tile), origin = { lat: (b.south + b.north) / 2, lon: (b.west + b.east) / 2, elevation: 0 };
   const cities = AROUND.flatMap(([i, j]) => {
@@ -34,7 +35,11 @@ export function checkDecks(tile: TileKey, read: (kind: 'city' | 'terrain', tile:
     const r = tileRect(origin, key), city = decodeCityTile(new Uint8Array(bytes).buffer);
     return { r, city, own: !i && !j, all: city.buildings.map((of): Stands => ({ of, ...placed(of, r.x0 + of.u * (r.x1 - r.x0), r.z0 + of.v * (r.z1 - r.z0)) })) };
   });
-  const decks = cities.find((c) => c.own)?.all.filter(({ of }) => of.sea || raised(of)) ?? [];
+  const own = cities.find((c) => c.own)?.all ?? [], places = new Map<string, Stands[]>();
+  for (const s of own) if (!s.of.sea) { const place = `${s.of.u},${s.of.v}`, parts = places.get(place); if (parts) parts.push(s); else places.set(place, [s]); }
+  // A city's own buildings have a place each. A landmark is many parts in one place, its roof apart from its walls: all of them are looked under, and it is open where one sees out of it.
+  const sights = new Map([...places.values()].filter((parts) => parts.length > 1).flatMap((parts) => { const sight = sightOf(parts); return parts.map((s) => [s, sight] as const); }));
+  const decks = own.filter((s) => s.of.sea || sights.has(s) || raised(s.of));
   if (!decks.length) return { area: 0, faults: [] };
 
   const land = landOf(origin, read), footOf = ({ of, x, z }: Stands) => (of.sea ? 0 : land(x, z));
@@ -48,15 +53,16 @@ export function checkDecks(tile: TileKey, read: (kind: 'city' | 'terrain', tile:
 
   const out: WayOut = { depth: 0, normal: [0, 0, 0] }, spots: Spot[] = [];
   let area = 0;
-  for (const { of, ...s } of decks) for (let f = 0; f < of.own; f++) for (const [px, pz, share, py, up] of spread(of.points, of.faces[f].corners, STEP)) {
-    const x = s.x + px, z = s.z + pz, y = footOf({ of, ...s }) + py;
+  const open = (s: Stands, x: number, y: number, z: number) => { const sight = sights.get(s); return sight ? sight.airy([x - s.x, y - footOf(s), z - s.z]) : bridges.open(x, y, z); };
+  for (const deck of decks) for (let f = 0; f < deck.of.own; f++) for (const [px, pz, share, py, up] of spread(deck.of.points, deck.of.faces[f].corners, STEP)) {
+    const { of } = deck, x = deck.x + px, z = deck.z + pz, y = footOf(deck) + py;
     if (up > 0) area += share;
     const foot = of.sea && up < 0 && faces.under(x, y, z, () => land(x, z));
     if (foot && foot.solid >= LEG.tall && y - foot.from >= ROOM && !faces.reaches(x, y + LEG.tall / 2, z, LEG.wide) && !faces.between(x, y - 1, z, LEG.wide)) spots.push({ kind: 'leg', x, z, from: foot.from, to: y, area: share, room: share * (y - foot.from) });
     const bare = faces.bare(x, y, z, up, () => land(x, z));
     if (!bare) continue;
     if (up < 0) { if (y - Math.max(0, land(x, z)) >= ROOM) spots.push({ kind: 'no top', x, z, ...bare, area: share, room: 0 }); }
-    else if (bare.to - bare.from >= ROOM && solids.wayOut([x, (bare.from + y) / 2, z], out, land, 0) && bridges.open(x, (bare.from + y) / 2, z)) spots.push({ kind: 'solid', x, z, ...bare, area: share, room: share * (y - bare.from) });
+    else if (bare.to - bare.from >= ROOM && solids.wayOut([x, (bare.from + y) / 2, z], out, land, 0) && open(deck, x, (bare.from + y) / 2, z)) spots.push({ kind: 'solid', x, z, ...bare, area: share, room: share * (y - bare.from) });
   }
   return { area, faults: grouped(spots).filter((g) => g.kind !== 'leg' || g.area >= LEG.area).map(({ x, z, ...fault }) => { const [lat, lon] = localToGeo(origin, x, z); return { ...fault, lat, lon }; }) };
 }
@@ -69,6 +75,12 @@ function placed({ points: p }: CityBuilding, x: number, z: number): Omit<Stands,
   }
   return { x, z, box };
 }
+
+/** What closes a landmark: the faces of all its parts, from their place. */
+const sightOf = (parts: Stands[]) => new Sight(parts.flatMap(({ of: { points: p, faces, own } }) => faces.slice(0, own).flatMap(({ corners }) => {
+  const at = (i: number): [number, number, number] => [p[3 * corners[i]], p[3 * corners[i] + 1], p[3 * corners[i] + 2]];
+  return Array.from({ length: corners.length / 3 }, (_, i) => [at(3 * i), at(3 * i + 1), at(3 * i + 2)] as const);
+})));
 
 /** Whether it stands mostly in the air: a house has eaves, and a passage through it. */
 const raised = ({ points, faces, own }: CityBuilding) => {
