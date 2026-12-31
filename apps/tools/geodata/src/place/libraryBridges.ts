@@ -3,7 +3,8 @@
 import type { Measured } from './bridgeHeights.ts';
 import type { CityPart } from './cityTiles.ts';
 import { libraryModel, modelParts } from './libraryModel.ts';
-import { type CityId, geoToLocal, tileBounds, type TileKey } from './simCore.ts';
+import { type CityId, geoToLocal, localToGeo, tileBounds, type TileKey } from './simCore.ts';
+import type { Levelled } from './terrain.ts';
 
 type Point = readonly [x: number, z: number];
 type Triangle = readonly [number, number, number];
@@ -22,6 +23,8 @@ interface LibraryBridge {
   of?: string;
   /** Where that has a road at another height than the library's, and no scan says so (bridgeHeights.ts): m in the model's axes, how much higher the road is in truth, and its height in the city's model, m from the sea. */
   meets?: readonly (readonly [x: number, z: number, off: number, deck: number])[];
+  /** Where its road goes on to the ground, or lies on it: discs of ground as high as this, m in the model's axes and from the sea. */
+  banks?: readonly (readonly [x: number, z: number, height: number])[];
 }
 
 const along = (from: number, to: number, x = 0): Point[] => [[x, from], [x, to]];
@@ -32,10 +35,12 @@ const LIBRARY_BRIDGES: readonly LibraryBridge[] = [
   {
     model: 'goldenGateSouthApproach', city: 'sanfrancisco', lat: 37.819766, lon: -122.478551, heading: -5.3027,
     instead: [{ half: 22, line: [[0, -1103], [0, -1105.4], [0.6, -1139.5], [3.7, -1170.7], [9.5, -1199.9], [18.9, -1229.7], [31.7, -1258.9], [48.5, -1290.2], [62.9, -1316], [71, -1330]] }],
+    banks: [[226, -1563, 55.57], [237, -1556, 55.57], [249, -1548, 55.57]],
   },
   {
     model: 'goldenGateNorthApproach', city: 'sanfrancisco', lat: 37.819766, lon: -122.478551, heading: -5.3027,
     instead: [{ half: 24, line: [[0, 993], [0, 1160], [-1.3, 1213.3], [-4.4, 1253.4], [-8.7, 1280], [-15.3, 1305.3], [-24.2, 1330.8], [-35.5, 1357], [-46.9, 1379.4], [-59, 1400], [-80, 1424], [-93, 1437], [-107, 1451.5], [-121, 1466], [-128, 1473]] }],
+    banks: [[-124, 1474, 76.13], [-72, 1422, 74.28], [-84, 1433, 74.67], [-97, 1447, 75.05]],
   },
   { model: 'bayBridge', city: 'sanfrancisco', lat: 37.798176, lon: -122.377851, heading: 40.38, instead: [{ line: along(-1436.5, 1436.5), half: 14 }] },
   {
@@ -93,6 +98,14 @@ function pieces({ line, half }: Strip): Point[][] {
   });
   return sides.slice(1).map(([right, left], i) => [sides[i][0], right, left, sides[i][1]]);
 }
+
+/** How wide a bank's disc is, and as far again to the ground beside it, m. */
+const BANK = { radius: 12, blend: 12 };
+/** The level ground at the ends of the library's bridges. */
+export const BRIDGE_GROUND: readonly Levelled[] = LIBRARY_BRIDGES.flatMap(({ lat, lon, heading, banks = [] }) => banks.map(([x, z, height]) => {
+  const sin = Math.sin(heading * Math.PI / 180), cos = Math.cos(heading * Math.PI / 180), at = localToGeo({ lat, lon, elevation: 0 }, x * cos + z * sin, z * cos - x * sin);
+  return { lat: at[0], lon: at[1], height, ...BANK };
+}));
 
 /** What a scan leaves out, m east and north of a place: all that is under or over the library's bridges near it. */
 export const bridgeOutlines = (from: { lat: number; lon: number }): Point[][] => LIBRARY_BRIDGES.flatMap(({ lat, lon, heading, instead }) => {
