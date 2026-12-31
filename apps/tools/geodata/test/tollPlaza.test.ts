@@ -15,13 +15,13 @@ const at = (x: number, z: number): [number, number] => [x * Math.cos(HEADING) + 
 const tile = tileOf(PLAZA.lat, PLAZA.lon, 14);
 /** The game's collision world of some parts, m east and north of the plaza, their ground at 0. */
 function solids(parts: readonly CityPart[]) {
-  const city = new CitySolids();
+  const city = new CitySolids(), out = { depth: 0, normal: [0, 0, 0] as [number, number, number] };
   const buildings = parts.map((p) => {
     const { points, ...rest } = facesOf(p.solid, { ...p, raised: p.bridge }), [east, north] = geoToLocal(PLAZA, p.centre.lat, p.centre.lon), moved = points.map(([x, y, z]) => [x + east, y, z + north]);
     return { u: 0.5, v: 0.5, tall: Math.max(...moved.map((q) => q[1])), facade: 'plain' as const, wall: [0, 0, 0] as const, roof: [0, 0, 0] as const, points: moved.flat(), ...rest };
   });
   city.add('t', { cover: emptyCover(), buildings }, { x0: -3000, x1: 3000, z0: -3000, z1: 3000 });
-  return { faces: buildings.reduce((n, b) => n + b.own, 0), top: (x: number, z: number) => city.topAt(...at(x, z), () => 0, 0) };
+  return { faces: buildings.reduce((n, b) => n + b.own, 0), top: (x: number, z: number) => city.topAt(...at(x, z), () => 0, 0), solid: (x: number, y: number, z: number) => { const [east, north] = at(x, z); return city.wayOut([east, y, north], out, () => 0, 0); } };
 }
 
 test('the toll plaza: its models as high as scanned, and the scan\'s own blocks there gone', async () => {
@@ -35,7 +35,7 @@ test('the toll plaza: its models as high as scanned, and the scan\'s own blocks 
   const parts = [...found];
   assert.deepEqual(parts.filter((p) => p.lot > 9000).map((p) => p.lot), [9003]); // the workshops beside it stay
 
-  const { faces, top } = solids(parts.filter((p) => p.lot < 9000));
+  const { faces, top, solid } = solids(parts.filter((p) => p.lot < 9000));
   assert.ok(faces > 1000 && faces < 7000, `${faces} faces`);
   const near = (x: number, z: number, high: number) => assert.ok(Math.abs(top(x, z) - high) < 0.7, `${x}, ${z}: ${top(x, z)}, not ${high}`);
   near(-3, -23, 5.15); // the canopy
@@ -43,6 +43,10 @@ test('the toll plaza: its models as high as scanned, and the scan\'s own blocks 
   near(50, 36, 4.65); // the Round House
   near(95, -9, 4.3); // the visitors' centre, from its own ground
   near(8, 10, 0.15); // the road
+  // Through between two booths, under the canopy; and under a lamp by the road and the roof at the bus stop.
+  for (let z = -40; z < 0; z += 0.25) for (const up of [0.5, 2, 3.5]) assert.ok(!solid(1.55, up, z), `the lane, ${up} m up at ${z}`);
+  assert.ok(solid(-1.2, 2, -23) && solid(1.55, 4.7, -23), 'a booth, and the canopy');
+  for (const [x, z] of [[-11.4, 46], [44.8, -28], [52, -23]]) assert.ok(!solid(x, 2, z), `under the roof or lamp at ${x}, ${z}`);
 });
 
 test('a road goes on from each end of the Golden Gate Bridge to the ground, no step in it', () => {
