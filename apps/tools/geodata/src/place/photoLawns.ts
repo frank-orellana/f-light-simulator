@@ -7,13 +7,13 @@
 //   pitches, which are courts) and what the photo shows to be something else: brighter than the lawn round it, blue or red.
 // - The edge is soft and a little uneven, so that the map's straight lines do not show.
 // - A lawn that is green in its photo stays as it is, and so does pale, bare ground, as in a desert's parks.
-// - None on an airfield, nor on meadows, marshes, golf courses and farmland: the photo knows those better.
+// - None on meadows, marshes, golf courses and farmland: the photo knows those better. An airfield's grass has rules of its own (photoAirfields.ts).
 //
 // The colour of the lawn round a place is worked out once per z14 tile and read by every zoom, so no edge shows.
-import { decodeLayers, decodeMvtGeometryRings, fetchCachedOpenFreeMapPbf } from './openFreeMapBuildings.ts';
+import { decodeLayers, fetchCachedOpenFreeMapPbf } from './openFreeMapBuildings.ts';
 import { kept } from './kept.ts';
-import { coloursRound, distance, fill, noise, SIDE, smooth, SQUARE, stroke, type Ring, type Window } from './photoMask.ts';
-import { tileBounds, type TileKey } from './simCore.ts';
+import { coloursRound, distance, fill, mapLines, mapShapes, meets, metresOf, noise, SIDE, smooth, SQUARE, stroke, type MapLine, type Ring, type Window } from './photoMask.ts';
+import type { TileKey } from './simCore.ts';
 import { TILE } from './tiles.ts';
 import { ROAD_HALF_M } from './treeClearings.ts';
 
@@ -56,7 +56,7 @@ export interface LawnMap {
   lawns: readonly (readonly Ring[])[];
   /** What lies on them and is none. */
   other: readonly (readonly Ring[])[];
-  paths: readonly { points: Ring; half: number }[];
+  paths: readonly MapLine[];
 }
 export type LawnMaps = (home: TileKey) => Promise<LawnMap | undefined>;
 
@@ -67,24 +67,16 @@ export async function lawnMap(home: TileKey): Promise<LawnMap | undefined> {
   const pbf = await fetchCachedOpenFreeMapPbf(home);
   if (!pbf) return undefined;
   const layers = decodeLayers(pbf, ['landcover', 'landuse', 'transportation', 'water', 'building', 'aeroway']);
-  const { west, east, south, north } = tileBounds(home), metres = (east - west) * 111320 * Math.cos((south + north) / 2 * Math.PI / 180);
-  const shapes = (name: string, wanted: (tags: ReadonlyMap<string, unknown>, rings: Ring[]) => boolean = () => true) => {
-    const layer = layers.get(name);
-    return (layer?.features ?? []).filter((f) => f.type === 3)
-      .map((f) => ({ f, rings: decodeMvtGeometryRings(f.geom).map((r): Ring => r.map(([x, y]) => [x / layer!.extent, y / layer!.extent] as const)) }))
-      .filter(({ f, rings }) => wanted(f.tags, rings)).map(({ rings }) => rings);
-  };
+  const metres = metresOf(home), shapes = (name: string, wanted?: Parameters<typeof mapShapes>[2]) => mapShapes(layers, name, wanted);
   const lawns = [
     ...shapes('landcover', (tags) => MOWN.includes(String(tags.get('subclass')))),
     ...shapes('landuse', (tags) => tags.get('class') === 'cemetery'),
   ];
   if (!lawns.length) return undefined;
-  const roads = layers.get('transportation'), paths = (roads?.features ?? []).flatMap((f) => {
-    const kind = String(f.tags.get('class'));
-    if (f.type !== 2 || f.tags.get('brunnel') === 'tunnel' || kind === 'transit' || kind === 'ferry') return [];
+  const paths = mapLines(layers, 'transportation', (tags) => {
+    const kind = String(tags.get('class'));
     // Half a metre less than what trees keep clear of.
-    const half = (kind in ROAD_HALF_M ? ROAD_HALF_M[kind].paved - 0.5 : PATH) / metres;
-    return decodeMvtGeometryRings(f.geom).map((r) => ({ points: r.map(([x, y]) => [x / roads!.extent, y / roads!.extent] as const), half }));
+    return tags.get('brunnel') === 'tunnel' || kind === 'transit' || kind === 'ferry' ? 0 : (kind in ROAD_HALF_M ? ROAD_HALF_M[kind].paved - 0.5 : PATH) / metres;
   });
   return {
     metres, lawns, paths,
@@ -98,18 +90,7 @@ export async function lawnMap(home: TileKey): Promise<LawnMap | undefined> {
 const world = kept(128, lawnMap);
 
 /** Whether a photo tile (z12 or finer) is one that the lawns change. */
-export async function hasLawns({ z, x, y }: TileKey, maps: LawnMaps = world): Promise<boolean> {
-  const n = 2 ** Math.abs(HOME - z);
-  if (z < HOME) {
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (await maps({ z: HOME, x: x * n + i, y: y * n + j })) return true;
-    return false;
-  }
-  const home = { z: HOME, x: Math.floor(x / n), y: Math.floor(y / n) }, map = await maps(home), u = x / n - home.x, v = y / n - home.y;
-  return !!map?.lawns.some((rings) => rings.some((r) => {
-    const xs = r.map((p) => p[0]), ys = r.map((p) => p[1]);
-    return Math.max(...xs) > u && Math.min(...xs) < u + 1 / n && Math.max(...ys) > v && Math.min(...ys) < v + 1 / n;
-  }));
-}
+export const hasLawns = (tile: TileKey, maps: LawnMaps = world) => meets(tile, HOME, async (home) => (await maps(home))?.lawns);
 
 /** The cells of a window that are lawn, and those of a path's middle, rows from the south. */
 function cellsOf(map: LawnMap, w: Window) {

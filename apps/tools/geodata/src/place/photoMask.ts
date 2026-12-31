@@ -1,6 +1,7 @@
 // What the rules for the aerial photo (cleanPhoto.ts, photoLawns.ts) share: shapes of the map as cells of a tile, how
 // far a cell is from them, and the photo's colours evened out over some 50 m, the same on both sides of a tile's edge.
-import type { TileKey } from './simCore.ts';
+import { decodeMvtGeometryRings, type decodeLayers } from './openFreeMapBuildings.ts';
+import { tileBounds, type TileKey } from './simCore.ts';
 import { TILE } from './tiles.ts';
 import { fillWater } from './waterTiles.ts';
 
@@ -17,6 +18,42 @@ export const smooth = (from: number, to: number, v: number) => { const t = Math.
 
 /** 0..1, the same each time for a pixel of the world. */
 export const noise = (x: number, y: number) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32; };
+
+/** How wide a tile is, m. */
+export function metresOf(tile: TileKey) {
+  const { west, east, south, north } = tileBounds(tile);
+  return (east - west) * 111320 * Math.cos((south + north) / 2 * Math.PI / 180);
+}
+type Layers = ReturnType<typeof decodeLayers>;
+type Tags = ReadonlyMap<string, unknown>;
+const ringsOf = (geom: number[], extent: number) => decodeMvtGeometryRings(geom).map((r): Ring => r.map(([x, y]) => [x / extent, y / extent] as const));
+/** The wanted shapes of one of the map's layers, in 0..1 of its tile, y from the north. */
+export function mapShapes(layers: Layers, name: string, wanted: (tags: Tags, rings: Ring[]) => boolean = () => true): Ring[][] {
+  const layer = layers.get(name);
+  return (layer?.features ?? []).filter((f) => f.type === 3).map((f) => ({ f, rings: ringsOf(f.geom, layer!.extent) })).filter(({ f, rings }) => wanted(f.tags, rings)).map(({ rings }) => rings);
+}
+export interface MapLine { points: Ring; half: number }
+/** Its lines, with half of how wide each is, in the same measure; none that are 0 wide. */
+export function mapLines(layers: Layers, name: string, halfOf: (tags: Tags) => number): MapLine[] {
+  const layer = layers.get(name);
+  return (layer?.features ?? []).flatMap((f) => {
+    const half = f.type === 2 ? halfOf(f.tags) : 0;
+    return half ? ringsOf(f.geom, layer!.extent).map((points) => ({ points, half })) : [];
+  });
+}
+/** Whether a photo tile meets the shapes of its tile of zoom home, or of those it covers. */
+export async function meets({ z, x, y }: TileKey, home: number, shapes: (tile: TileKey) => Promise<readonly (readonly Ring[])[] | undefined>): Promise<boolean> {
+  const n = 2 ** Math.abs(home - z);
+  if (z < home) {
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if ((await shapes({ z: home, x: x * n + i, y: y * n + j }))?.length) return true;
+    return false;
+  }
+  const at = { z: home, x: Math.floor(x / n), y: Math.floor(y / n) }, u = x / n - at.x, v = y / n - at.y;
+  return !!(await shapes(at))?.some((rings) => rings.some((r) => {
+    const xs = r.map((p) => p[0]), ys = r.map((p) => p[1]);
+    return Math.max(...xs) > u && Math.min(...xs) < u + 1 / n && Math.max(...ys) > v && Math.min(...ys) < v + 1 / n;
+  }));
+}
 
 /** Marks a window's cells whose middle is in the shape (holes too). */
 export function fill(mask: Uint8Array, w: Window, rings: readonly Ring[]) {
