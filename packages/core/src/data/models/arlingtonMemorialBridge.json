@@ -213,20 +213,20 @@
         { "id": "step", "shape": "box", "at": [0, 20.7, 0], "size": [4.6, 1.1, 4.6], "material": "stone", "solid": true },
         { "id": "block", "shape": "box", "at": [0, 21.6, 0], "size": [2.6, 0.8, 2.6], "material": "stone", "solid": true },
         { "id": "eagle", "shape": "loft", "at": [0, 0, 0], "pitch": 1.5708, "sections": [{ "z": 21.9, "width": 1.5, "height": 1.4, "round": 0.4 }, { "z": 23.4, "width": 1.9, "height": 1.5, "round": 0.4 }, { "z": 24.6, "width": 0.8, "height": 0.9, "round": 0.4 }], "material": "pale" },
-        { "id": "wing", "shape": "tube", "path": [[0.9, 22.1, -0.4], [1.3, 23.6, -0.3], [0.9, 24.9, -0.2]], "radius": [0.3, 0.6, 0.2], "sides": 5, "material": "pale", "mirror": "x" }
+        { "id": "wing", "shape": "tube", "radius": [0.3, 0.6, 0.2], "path": [[0.9, 22.1, -0.4], [1.3, 23.6, -0.3], [0.9, 24.9, -0.2]], "sides": 5, "material": "pale", "mirror": "x" }
       ] },
       { "id": "statues", "shape": "group", "at": [17.6, 0, 320.5], "mirror": "x", "parts": [
         { "id": "base", "shape": "box", "at": [0, 4, 0], "size": [5.4, 14, 7.6], "material": "stone", "solid": true },
         { "id": "pedestal", "shape": "box", "at": [0, 12.6, 0], "size": [3.4, 3.4, 5.6], "material": "pale", "solid": true },
         { "id": "top", "shape": "box", "at": [0, 14.4, 0], "size": [3.8, 0.35, 6], "material": "pale", "solid": true },
         { "id": "horse", "shape": "loft", "at": [0, 16.5, 0], "sections": [{ "z": -1.9, "width": 1, "height": 1.2, "y": 0, "round": 0.6 }, { "z": -1, "width": 1.45, "height": 1.6, "y": 0, "round": 0.7 }, { "z": 0.8, "width": 1.4, "height": 1.6, "y": 0.05, "round": 0.7 }, { "z": 1.7, "width": 0.9, "height": 1.3, "y": 0.35, "round": 0.6 }], "material": "gold", "solid": true },
-        { "id": "neck", "shape": "tube", "path": [[0, 16.7, 1.3], [0, 18.2, 2], [0, 18, 2.8]], "radius": [0.6, 0.42, 0.25], "sides": 6, "material": "gold" },
-        { "id": "legs", "shape": "tube", "path": [[0.45, 14.5, 1.2], [0.45, 16.2, 1.1]], "radius": 0.24, "sides": 5, "material": "gold", "mirror": "x" },
-        { "id": "hind", "shape": "tube", "path": [[0.45, 14.5, -1.5], [0.45, 16.2, -1.2]], "radius": 0.27, "sides": 5, "material": "gold", "mirror": "x" },
-        { "id": "tail", "shape": "tube", "path": [[0, 16.8, -1.8], [0, 15, -2.5]], "radius": [0.25, 0.12], "sides": 5, "material": "gold" },
-        { "id": "rider", "shape": "tube", "path": [[0, 16.9, 0], [0, 18.6, -0.1], [0, 19.1, -0.1]], "radius": [0.6, 0.55, 0.25], "sides": 7, "material": "gold" },
+        { "id": "neck", "shape": "tube", "radius": [0.6, 0.42, 0.25], "path": [[0, 16.7, 1.3], [0, 18.2, 2], [0, 18, 2.8]], "sides": 6, "material": "gold" },
+        { "id": "legs", "shape": "tube", "radius": 0.24, "path": [[0.45, 14.5, 1.2], [0.45, 16.2, 1.1]], "sides": 5, "material": "gold", "mirror": "x" },
+        { "id": "hind", "shape": "tube", "radius": 0.27, "path": [[0.45, 14.5, -1.5], [0.45, 16.2, -1.2]], "sides": 5, "material": "gold", "mirror": "x" },
+        { "id": "tail", "shape": "tube", "radius": [0.25, 0.12], "path": [[0, 16.8, -1.8], [0, 15, -2.5]], "sides": 5, "material": "gold" },
+        { "id": "rider", "shape": "tube", "radius": [0.6, 0.55, 0.25], "path": [[0, 16.9, 0], [0, 18.6, -0.1], [0, 19.1, -0.1]], "sides": 7, "material": "gold" },
         { "id": "head", "shape": "sphere", "at": [0, 19.5, -0.05], "radius": 0.4, "sides": 8, "material": "gold" },
-        { "id": "walker", "shape": "tube", "path": [[-1.1, 14.5, 1], [-1.1, 16.6, 1], [-1.1, 17.4, 1]], "radius": [0.3, 0.45, 0.25], "sides": 6, "material": "gold" }
+        { "id": "walker", "shape": "tube", "radius": [0.3, 0.45, 0.25], "path": [[-1.1, 14.5, 1], [-1.1, 16.6, 1], [-1.1, 17.4, 1]], "sides": 6, "material": "gold" }
       ] }
     ] },
     { "id": "far", "shape": "group", "detail": "low", "parts": [
