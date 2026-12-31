@@ -75,10 +75,10 @@ const NATIONAL_MALL: Record<string, Scene> = {
   mallCapitol: { eye: [900, 90, 0], look: [1980, 30, 20] },
   /** Low over the Reflecting Pool, towards Lincoln: the dearest view of the Mall, most trees and triangles. */
   mallPool: { eye: [-560, 25, -22], look: [-1200, -5, -22] },
-  /** Along the Mall from Lincoln, past the Monument: what a moving camera costs, such as shadows drawn anew. */
   /** The Potomac's two bridges, 2 and 3 km from the Monument. */
   arlingtonBridge: { eye: [-1890, 90, -667], look: [-1757, 8, -242] },
   keyBridge: { eye: [-2775, 90, 1080], look: [-2997, 15, 1437] },
+  /** Along the Mall from Lincoln, past the Monument: what a moving camera costs, such as shadows drawn anew. */
   mallFlight: { from: [-1300, -70], to: [1400, -70], up: 60, frames: 900 },
 };
 /** With ?map=grand-canyon: from the South Rim's start, from the airplane's, by the river, and out over the rim. */
