@@ -896,6 +896,32 @@ Blackview Low woods 3 to 4.6 of 53-55 ms less (4.2 with the Blender set), Quest 
 **Leaf cards stay whole**: small on the screen, three times their triangles costs more than their empty pixels
 (Quest 0.2 to 0.3 ms more). How near sprigs are cropped: TREES.md.
 
+### What the trees' pictures cost on Low
+
+With no near models the woods still take the Blackview 4.5 ms a frame more than the old trees did (26.6 against 22.1), with the same draws and script: the
+graphics card. Counted by drawing Marshfield's woods in software, four directions (screens' worth of pixels; near models off):
+
+| | Old trees | Today's |
+|---|---:|---:|
+| Covered by trees, one behind another | 13 to 14 | 16 to 17 |
+| Worked out (the rest is behind a nearer tree) | 2.61 | 2.82 |
+| Of these, then thrown away as empty | not counted | about 1.4 |
+
+The quads (3) and the texture reads a pixel (2) are the same, no views are blended on Low, and trees go nearest first, so hidden pixels are
+turned away early. The 8 % more is the crown from above. The rest should be a dearer pixel, the wood's own light above all (read from the shaders, not measured). Changed for it, the look kept,
+**none of it measured yet**:
+
+- The wood's light and the fade between levels are worked out at the corners. Risk: maths moved to the corners once made the Blackview slower (What Boston drew for nothing).
+- A tree out of a level's range leaves the vertex shader first: 20 to 30 % of the billboards' corners and 30 to 50 % of the impostors' in the woods.
+- The leaves' colours and light are in `mediump`.
+- Streamed far trees are drawn after the near ones that hide them, as the map's own.
+
+In the same count, models only where the picture has too few pixels are 7 to 12 of the 32 over these woods, which hide little (2.80 worked out; 2.48
+with all 32), and 31 of them down in the woods (1.81; 3.86 with none). So over the woods Low may lose most of the 1.4 ms that 32 models gave.
+
+No gain in the same count: the quad that faces the camera first, or the crown first or last. Not done, as they change the look (pixels worked out; woods, in the
+woods, in flight): two quads a tree for three, -17, -32 and -14 %; the crown from above only at steeper angles, -5 % in the woods and in flight.
+
 ### What Boston drew for nothing
 
 Found by leaving one thing out at a time, Medium, downtown. Same picture:

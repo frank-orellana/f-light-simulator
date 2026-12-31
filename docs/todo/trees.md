@@ -74,6 +74,10 @@ Stopped on 2026-12-29 and taken off this list (in git before that day): the Blen
       - [ ] Frank looks at the game's new trees, near and far, beside the old ones: `?tree_set=old-trees`.
       - [ ] Low on the kPad is dearer than today's over the woods (58 frames, not 60): fewer near models there, or cheaper pictures.
       - [ ] Frank looks at High and Ultra with models only where the pictures run out of pixels, beside `?tree_sharp=0.01` (as before, to 500 m).
+      - [ ] Pictures cut closer, the look kept: each corner by its own slope takes 8 % off a billboard's area, 6 % off an impostor's (worked out, not
+            built; it changes `trees.json`, so every set is made again with `pnpm tree-set`).
+      - [ ] Frank to choose, only if Low is still slower than with the old trees: two quads a tree for three, or the crown from above only at steeper
+            angles (PERFORMANCE.md, "What the trees' pictures cost on Low").
       - [ ] Frank flies the shape that the models fill (TREES.md, "Where the models go") and settles its numbers; then perhaps "Fill from" as a function of height.
       - [ ] Measure that drawing, up to 500 m, on the devices: the numbers in PERFORMANCE.md are from before it.
       - [ ] VR and panning the camera: they still have the nearest trees in view.
