@@ -61,3 +61,10 @@ test('a tile has the bridges of its own city that are near it', () => {
   assert.equal([...libraryBridges('boston', at(37.8198, -122.4786))].length, 0);
   assert.equal([...libraryBridges('sanfrancisco', at(37.6, -122.4786))].length, 0);
 });
+
+test('the bridge below the Hoover Dam stands in its place there, its road 266 m over the river', () => {
+  const parts = [...libraryBridges('hooverdam', tileOf(36.012523, -114.741349, 14))], heights = parts.flatMap(({ solid, centre }) => solid.points.map(([, y]) => y + (centre.elevation ?? 0)));
+  assert.ok(parts.length > 1);
+  assert.ok(Math.abs(Math.max(...heights) - 1.7 - (197 + 266)) < 1, `${Math.max(...heights)}`);
+  assert.ok(Math.min(...heights) > 340); // its feet are in the canyon's walls, not in the river
+});

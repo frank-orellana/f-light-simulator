@@ -130,7 +130,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Its photos (Utah 2011, Arizona 2017) from the USGS or AWS, as for the Grand Canyon.
 - [ ] Hoover Dam (SIGHTS.md, "Hoover Dam"), its model and settings are done:
       - [ ] Build it and look: the rock beside the dam's ends, the starts, the lake's water; previews; `pnpm bench --map hoover-dam`; compare heights as for Monument Valley.
-      - [ ] The bypass bridge (Mike O'Callaghan-Pat Tillman), once bridges can be models of the library. The spillways as shapes.
+      - [ ] The spillways as shapes.
       - [ ] Its photos from the USGS or AWS, as for the Grand Canyon.
 - [ ] Landmarks as models of the library, so that they are edited in the model editor (Frank, 2026-12-30). What is designed by hand becomes a model; what is computed from a city's data or scans
       (ordinary buildings, bridges and terminals) stays computed; race gates, training markers and cockpit gauges stay in code. Compare pictures and triangles before each one is replaced. In this order:
