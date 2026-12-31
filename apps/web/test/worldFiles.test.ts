@@ -3,13 +3,23 @@ import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 
 // Without Vite: import.meta.env is given here, and of the platform only where a tile is and a report that goes nowhere.
-const PLATFORM = 'data:text/javascript,export const placeFetch = fetch, remoteTileAt = async (file) => ({ url: "https://places.test/" + file, packed: false }), reportMissing = () => {};';
+const PLATFORM = 'data:text/javascript,export const placeFetch = fetch, remoteTileAt = async (file, of) => ({ url: `https://places.test/${await of ?? ""}${file}`, packed: false }), reportMissing = () => {};';
 registerHooks({
   resolve: (id, context, next) => (/platform\/(placeFiles|places|errors)$/.test(id) ? { url: PLATFORM, shortCircuit: true } : next(id === './isTile' ? './isTile.ts' : id, context)),
   load: (url, context, next) => {
     const file = next(url, context);
     return url.endsWith('/worldFiles.ts') ? { ...file, source: `import.meta.env = {};${file.source}` } : file;
   },
+});
+
+test('the photos and water of a map looked at in the menu come from its own scenery, not the flown map\'s', async () => {
+  const asked: string[] = [];
+  Object.assign(globalThis, { __OWN_TILES__: [], caches: undefined, fetch: async (url: string) => { asked.push(url); return new Response('', { headers: { 'content-type': 'image/jpeg' } }); } });
+  const { fetchPhoto, fetchTileFile } = await import('../src/render/worldFiles.ts'), its = Promise.resolve('packs/2/') as never;
+  await fetchPhoto('9/81/197', undefined, its);
+  await fetchTileFile('water', '12/655/1583', 1, its);
+  await fetchPhoto('9/81/197');
+  assert.deepEqual(asked.map((url) => url.replace(/\?.*/, '')), ['https://places.test/packs/2/imagery/9/81/197.jpg', 'https://places.test/packs/2/water/12/655/1583.bin', 'https://places.test/imagery/9/81/197.jpg']);
 });
 
 test('a tile Geodata makes again is asked for again, and the kept one serves without a connection; a store\'s is kept for good', async () => {

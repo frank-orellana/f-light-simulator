@@ -6,7 +6,7 @@ import { flyingArea, type FieldMap } from '@f-light/core/map';
 import { chosenStart, onMap, startPoints, startsAnywhere, usualStart, type StartChoice, type StartKind } from '@f-light/core/starts';
 import { t } from '../i18n';
 import { reportAsyncError } from '../platform/errors';
-import { resolveMap, type ResolvedPlaceEntry } from '../platform/places';
+import { resolveMap, tilesOf, type ResolvedPlaceEntry } from '../platform/places';
 import { startName } from './startName';
 import { createStartMap, type MapView } from './startMap';
 
@@ -150,7 +150,7 @@ onMounted(() => {
     if (gone) return;
     field.value = map;
     size.value = { w: canvas.value!.clientWidth || 1, h: canvas.value!.clientHeight || 1 };
-    picture = createStartMap(canvas.value!, map);
+    picture = createStartMap(canvas.value!, map, tilesOf(props.places.find((p) => p.slug === map.id)));
     const a = at.value!;
     show({ x: a.x, z: a.z, scale: 2400 / Math.min(size.value.w, size.value.h) });
   }).catch((e: unknown) => { failed.value = true; reportAsyncError(e); });

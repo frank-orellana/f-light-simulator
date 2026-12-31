@@ -130,17 +130,21 @@ async function setTiles(folder = 'tiles') {
   try { localStorage.setItem(TILES_KEY, JSON.stringify(remoteTiles)); } catch { /* full or not allowed */ }
 }
 let tilesKnown: Promise<void> = Promise.resolve();
-/** The scenery of the draft that is flown, which the released list does not name. */
-let draftTiles: Promise<typeof remoteTiles | undefined> | undefined;
+/** Where a map's distant scenery is, when it is a draft: the released list does not name it. undefined in it: that list. */
+export type TileSource = Promise<typeof remoteTiles | undefined>;
+export async function tilesOf(entry: ResolvedPlaceEntry | undefined): TileSource {
+  return entry?.tiles ? fetchTiles(entry.tiles, (url) => fetchWith(entry, url)).catch(() => undefined) : undefined;
+}
+let flownTiles: TileSource = Promise.resolve(undefined);
 /** The scenery asked for from now on is this map's. */
 export function setTilesFor(entry: ResolvedPlaceEntry | undefined): void {
-  draftTiles = entry?.tiles ? fetchTiles(entry.tiles, (url) => fetchWith(entry, url)).catch(() => undefined) : undefined;
+  flownTiles = tilesOf(entry);
 }
-/** Where the places server has a tile (path: kind/z/x/y with its extension), alone or in a pack; undefined: it does not. */
-export async function remoteTileAt(path: string): Promise<{ url: string; packed: boolean } | undefined> {
+/** Where the places server has a tile (path: kind/z/x/y with its extension), alone or in a pack; undefined: it does not. of: a map other than the flown one. */
+export async function remoteTileAt(path: string, of: TileSource = flownTiles): Promise<{ url: string; packed: boolean } | undefined> {
   if (!PLACES_BASE_URL) return undefined;
   await tilesKnown;
-  const { folder, list } = await draftTiles ?? remoteTiles;
+  const { folder, list } = await of ?? remoteTiles;
   if (!list) return { url: resolveUrlPath(PLACES_BASE_URL, `${folder}/${path}`), packed: false };
   const pack = packOf(path), set = packSet(list, pack);
   return set ? { url: resolveUrlPath(PLACES_BASE_URL, `packs/${set}/${pack}`), packed: true } : undefined;

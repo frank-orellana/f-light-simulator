@@ -6,7 +6,7 @@ import { readPack, tileIn } from '@f-light/core/tilePacks';
 import { reportMissing } from '../platform/errors';
 import { answered, countKept, fetching } from '../platform/downloads.ts';
 import { placeFetch } from '../platform/placeFiles';
-import { remoteTileAt } from '../platform/places';
+import { remoteTileAt, type TileSource } from '../platform/places';
 import { cacheKey } from '../platform/urlPath.ts';
 import { isTile } from './isTile';
 
@@ -69,9 +69,9 @@ async function readFrom(url: string): Promise<Pack | undefined> {
   return tiles;
 }
 
-/** A tile from the places server (terrain/13/2466/3037.bin); undefined: it has none. */
-export async function fetchRemoteTile(file: string): Promise<Response | undefined> {
-  const at = await remoteTileAt(file);
+/** A tile from the places server (terrain/13/2466/3037.bin); undefined: it has none. of: a map other than the flown one, here and below. */
+export async function fetchRemoteTile(file: string, of?: TileSource): Promise<Response | undefined> {
+  const at = await remoteTileAt(file, of);
   if (!at) return undefined;
   if (!at.packed) return fetchKept(at.url);
   const tiles = await readFrom(at.url), tile = tiles && tileIn(tiles, file);
@@ -94,22 +94,22 @@ let waiting = 0;
 export const tilesOnTheWay = () => waiting;
 
 /** The photo of a tile (13/2466/3037): the place's own (FieldMap.bundledTiles), the game's, or the places server's; undefined: there is none. */
-export async function fetchPhoto(name: string, bundled?: FieldMap['bundledTiles']): Promise<Blob | undefined> {
+export async function fetchPhoto(name: string, bundled?: FieldMap['bundledTiles'], of?: TileSource): Promise<Blob | undefined> {
   waiting++;
   try {
-    return await photoFile(name, bundled);
+    return await photoFile(name, bundled, of);
   } finally {
     waiting--;
   }
 }
 
-async function photoFile(name: string, bundled?: FieldMap['bundledTiles']): Promise<Blob | undefined> {
+async function photoFile(name: string, bundled?: FieldMap['bundledTiles'], of?: TileSource): Promise<Blob | undefined> {
   const isImg = (r: Response | undefined): r is Response => !!r?.ok && (r.headers.get('content-type') || '').startsWith('image/');
   const kept = bundled?.get(`tiles/imagery/${name}.jpg`), packed = kept && await placeFetch(kept).catch(() => undefined);
   if (packed && isImg(packed)) return packed.blob();
   const local = await fetchOwnTile(`imagery/${name}.jpg`);
   if (isImg(local)) return local.blob();
-  const remote = await fetchRemoteTile(`imagery/${name}.jpg?v=${WORLD_PHOTO_VERSION}`).catch(() => undefined);
+  const remote = await fetchRemoteTile(`imagery/${name}.jpg?v=${WORLD_PHOTO_VERSION}`, of).catch(() => undefined);
   return isImg(remote) ? remote.blob() : undefined;
 }
 
@@ -117,19 +117,19 @@ async function photoFile(name: string, bundled?: FieldMap['bundledTiles']): Prom
  * A layer's tile (tiles/<layer>/<name>.bin): the game's own copy, else the places server's; undefined:
  * neither has it. version: its format's, asked for by address, as the browser keeps those of before.
  */
-export async function fetchTileFile(layer: string, name: string, version?: number): Promise<ArrayBuffer | undefined> {
+export async function fetchTileFile(layer: string, name: string, version?: number, of?: TileSource): Promise<ArrayBuffer | undefined> {
   waiting++;
   try {
-    return await tileFile(`${layer}/${name}.bin${version ? `?v=${version}` : ''}`);
+    return await tileFile(`${layer}/${name}.bin${version ? `?v=${version}` : ''}`, of);
   } finally {
     waiting--;
   }
 }
 
-async function tileFile(file: string): Promise<ArrayBuffer | undefined> {
+async function tileFile(file: string, of?: TileSource): Promise<ArrayBuffer | undefined> {
   const local = await fetchOwnTile(file);
   if (local && isTile(local)) return local.arrayBuffer();
-  const remote = await fetchRemoteTile(file).catch(() => undefined);
+  const remote = await fetchRemoteTile(file, of).catch(() => undefined);
   return remote && isTile(remote) ? remote.arrayBuffer() : undefined;
 }
 

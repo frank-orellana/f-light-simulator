@@ -6,6 +6,7 @@ import { tileName, tileOf, tileRect, WorldGround } from '@f-light/core/worldTile
 import { decodeWorldWater, WORLD_WATER_VERSION, WORLD_WATER_ZOOM } from '@f-light/core/worldWater';
 import { reportAsyncError } from '../platform/errors';
 import { placeFetch } from '../platform/placeFiles';
+import type { TileSource } from '../platform/places';
 import { fetchPhoto, fetchTileFile } from '../render/worldFiles';
 
 /** What is seen: the middle, and how many metres a pixel of the page is. North is up. */
@@ -23,7 +24,8 @@ const LAND = '#5f7f4a', COLOURS: Record<Structure['kind'], string> = {
   runway: '#3f4a54', taxiway: '#66727d', apron: '#7d8894', hangar: '#c9d2da', building: '#c9d2da', house: '#c98a5a',
 };
 
-export function createStartMap(canvas: HTMLCanvasElement, map: FieldMap) {
+/** tiles: this map's scenery, as the one flown behind the menu may be another. */
+export function createStartMap(canvas: HTMLCanvasElement, map: FieldMap, tiles: TileSource) {
   const g = canvas.getContext('2d')!;
   /** null: on its way, or there is none. */
   const photos = new Map<string, ImageBitmap | null>();
@@ -55,7 +57,7 @@ export function createStartMap(canvas: HTMLCanvasElement, map: FieldMap) {
     return createImageBitmap(await res.blob(), { resizeWidth: side, resizeHeight: side });
   });
   const tile = (name: string) => photo(name, async () => {
-    const blob = await fetchPhoto(name, map.bundledTiles);
+    const blob = await fetchPhoto(name, map.bundledTiles, tiles);
     return blob && createImageBitmap(blob);
   });
 
@@ -131,7 +133,7 @@ export function createStartMap(canvas: HTMLCanvasElement, map: FieldMap) {
       if (!water) return false;
       const key = tileOf(...localToGeo(map.origin!, x, z), WORLD_WATER_ZOOM), name = tileName(key);
       if (!waters.has(name)) {
-        waters.set(name, fetchTileFile('water', name, WORLD_WATER_VERSION).then((file) => { if (file) water.setWater(key, decodeWorldWater(file)); }));
+        waters.set(name, fetchTileFile('water', name, WORLD_WATER_VERSION, tiles).then((file) => { if (file) water.setWater(key, decodeWorldWater(file)); }));
       }
       await waters.get(name)!.catch(() => { waters.delete(name); });
       return (water.waterDepthAt(x, z) ?? 0) > 0;

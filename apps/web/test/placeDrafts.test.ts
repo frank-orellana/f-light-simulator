@@ -116,8 +116,11 @@ test('a draft has its own scenery, also without a connection when it is kept; th
   await game.keepPlace(alps);
   game.setTilesFor(alps);
   assert.equal(await at(game), `packs/2/${pack}`);
-  game.setTilesFor(maps.find((p) => p.slug === 'lake'));
+  const lake = maps.find((p) => p.slug === 'lake');
+  assert.equal((await game.remoteTileAt(tile, game.tilesOf(lake)))?.url, `${STORE}/packs/1/${pack}`, 'a released map looked at in the menu while the draft is flown');
+  game.setTilesFor(lake);
   assert.equal(await at(game), `packs/1/${pack}`);
+  assert.equal((await game.remoteTileAt(tile, game.tilesOf(alps)))?.url, `${STORE}/packs/2/${pack}`, 'the draft looked at while the released map is flown');
   online = false;
   const again = await open(true);
   again.setTilesFor((await again.catalog())[0]);
