@@ -1254,6 +1254,9 @@ The close-up pattern on photo ground (`groundDetail.ts`) costs 0.6-3 ms a frame 
 filtering 2×, the setting on every preset (8× cost the S21 3.7 ms); Ultra raises it to 16×. Under 0.3 ms in VR. No gain from
 skipping the pattern far away or simpler sums.
 
+The world's tiles, past a map's own ground, have it too (`detailWorld`): whole to 500 m, gone at 1 km, and a tile wholly past that skips it by one
+answer for the tile. S21 Ultra, High, 31 December, one run each: `work` at `crissyField` and `goldenGate` 17.7 ms before, 17.6 with it, both at the screen's 120 fps.
+
 On a wall (`steepness` in `groundMaterial.ts`: from 41° on, wholly from 57°) the pattern is laid along it and by height, on Ultra only
 (`STEEP_ROCK`, set in `field.ts`). The wall's colour costs nothing to draw: it is in the photo's tiles (geodata `place/photoWalls.ts`), for every preset.
 What the pattern costs where walls fill the screen (29 December, S21 Ultra at 120 Hz, High, each run from 28.5 °C), in fps:
