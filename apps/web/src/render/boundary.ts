@@ -9,7 +9,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Area } from '@f-light/core/map';
-import { createWallExtent, FADE } from './wallExtent';
+import { createWallExtent, FADE, hazeSeenFrom } from './wallExtent';
 
 /** Within this distance of the aircraft the grid shows, brightest close by (m). */
 const NEAR = 250;
@@ -47,6 +47,7 @@ uniform vec3 aircraft;
 uniform vec3 haze;
 uniform float top;
 uniform float near;
+uniform float seen; // the far haze from this eye: hazeSeenFrom
 uniform vec2 fogRange;
 
 // 1 on a grid line every 'every' metres, as wide as about a pixel at this distance.
@@ -68,7 +69,7 @@ void main() {
   float width = 0.15 + range * 0.0015;
   float close = 1.0 - smoothstep(near * 0.15, near, distance(aircraft, vWorld));
   float lines = grid(along, 10.0, width) * close;
-  float veil = 0.32 * max(close, smoothstep(${VEIL_NONE.toFixed(1)}, ${VEIL_FULL.toFixed(1)}, place.y)); // near the aircraft at any height
+  float veil = 0.32 * max(close, seen * smoothstep(${VEIL_NONE.toFixed(1)}, ${VEIL_FULL.toFixed(1)}, place.y)); // near the aircraft at any height
   float alpha = (veil + 0.25 * close + 0.55 * lines) * fade;
   vec3 colour = mix(haze, vec3(1.0, 0.55, 0.35), lines * 0.8);
   gl_FragColor = vec4(colour, alpha);
@@ -98,7 +99,7 @@ export function createBoundary(scene: Scene, haze: Vector3): Boundary {
 
   const material = new ShaderMaterial('boundary', scene, { vertexSource: vertex, fragmentSource: fragment }, {
     attributes: ['position'],
-    uniforms: ['world', 'viewProjection', 'viewProjectionR', 'eye', 'origin', 'aircraft', 'haze', 'top', 'near', 'fogRange'],
+    uniforms: ['world', 'viewProjection', 'viewProjectionR', 'eye', 'origin', 'aircraft', 'haze', 'top', 'near', 'seen', 'fogRange'],
     needAlphaBlending: true,
   });
   material.backFaceCulling = false; // seen from inside and out
@@ -112,11 +113,13 @@ export function createBoundary(scene: Scene, haze: Vector3): Boundary {
   material.setFloat('near', NEAR);
   material.setVector2('fogRange', new Vector2(scene.fogStart, scene.fogEnd));
   const aircraft = new Vector3(), relative = new Vector3();
+  let around: Area | undefined;
   // Positions in the shader are relative to the floating origin (scene.ts): these too.
   material.onBindObservable.add(() => {
     const effect = material.getEffect();
     const camera = scene.activeCamera, origin = scene.floatingOriginOffset;
     if (camera) effect?.setVector3('eye', camera.globalPosition.subtractToRef(origin, relative));
+    effect?.setFloat('seen', camera && around ? hazeSeenFrom(around, camera.globalPosition.x, camera.globalPosition.z) : 1);
     effect?.setVector3('origin', origin);
     effect?.setVector3('aircraft', aircraft.subtractToRef(origin, relative));
   });
@@ -134,6 +137,7 @@ export function createBoundary(scene: Scene, haze: Vector3): Boundary {
       wall.scaling.set((x1 - x0) / 2, top - floor, (z1 - z0) / 2);
       material.setFloat('top', top);
       aircraft.copyFrom(at);
+      around = area;
     },
     dispose() {
       wall.dispose();
