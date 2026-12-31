@@ -6,5 +6,7 @@
   "code": "KSFO",
   "lat": 37.61880555,
   "lon": -122.37541666,
+  "imagerySourceId": "us-naip",
+  "worldReach_km": 10,
   "updated": "2026-12-26T05:31:08.786Z"
 }

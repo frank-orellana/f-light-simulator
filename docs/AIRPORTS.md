@@ -202,7 +202,8 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
   compared with photos; phones and laptops not tried.
 
 ### 4. San Francisco (KSFO)
-- **Built** 2026-12-26: `pnpm build-place KSFO --world`, `scans/san-francisco-airport.json`, `place/scanCities.ts`. Not published yet.
+- **Built** 2026-12-30: `pnpm --filter geodata build-place KSFO --world`, `scans/san-francisco-airport.json`, `place/scanCities.ts`. Not published yet;
+  a draft in the test store.
 - **Data:** the best scans found, both of 2023: `CA_SanFrancisco_1_B23` for the city, `CA_CaliforniaGaps_3_B23` for the airport and what is
   round it. Photos of 2024, 60 cm. The city's outlines (2010). No open model with roofs.
 - **Licence:** scan and photos public domain; outlines PDDL.
