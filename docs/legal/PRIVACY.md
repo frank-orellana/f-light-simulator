@@ -84,7 +84,7 @@ The game does not show the pictures.
 ## Your internet address
 
 Every website sees the internet (IP) address you come from. Our server uses it for a moment, to stop floods of requests. We do not store
-it with your account or reports. Our hosting company handles it too, to deliver and protect the game.
+it with your account or reports. Cloudflare handles it too, to deliver and protect the game.
 
 ## Maps, searches and updates
 
@@ -105,7 +105,8 @@ updater keeps apart from the one in usage reports. We do not save it. The switch
 
 ## Who else gets it
 
-- **Cloudflare** carries the game's traffic and hosts its servers, database and files **[confirm once the real servers are chosen]**.
+- **Cloudflare** hosts the test site's pages and the maps, and carries all traffic to our server. The server itself, with the database and the files of
+  bug reports, is a machine of our own **[confirm once the servers for the released game are chosen]**.
 - **[Mail service: Resend or Postmark]** gets your email address and the message, to deliver sign-in codes.
 - **Google** or **Steam**, only if you sign in with them. They learn that you use the game. Their own privacy notices apply.
 
@@ -124,7 +125,9 @@ These companies may handle data in the United States and other countries. **[Whe
 | When codes were asked for an address, to limit them; the address only as a keyed hash | a day, then removed at the next daily clean-up |
 | A handle you gave up | 30 days, so that nobody takes it at once |
 
-The database keeps restore copies for up to **[7 or 30]** days, so deleted data can still be in them for that long.
+We copy the database, so that we can put it back after a fault. The copies are on the server and on a computer of ours, and nothing removes
+them after a set time yet: **[how many days a copy is kept, and where the second one is: Frank decides]**. So deleted data can still be in a
+copy for that long. The pictures, logs and flights of bug reports are not in the copies.
 
 Deleting your account also removes it from bug reports you ticked. The reports themselves, and usage reports, go after their 180 days.
 
