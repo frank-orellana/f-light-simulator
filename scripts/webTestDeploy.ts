@@ -6,11 +6,13 @@
 //   pnpm web-test:deploy --yes           not in a terminal (an agent): the name is free, or already this site's
 // First time, sign-in, going back: apps/server/README.md, The test site.
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
+import { buildLanding } from '../apps/landing/build.ts';
 import { TEST_API, TEST_SITE, TEST_STORE } from '../apps/web/testServers.ts';
 import { currentVersion } from '../apps/web/version.ts';
+import { buildLabel } from '../packages/core/src/version.ts';
 import { help } from './help.ts';
 import { checkSite, finishSite, GAME, loginProblem, siteName, workerConfig } from './webTestSite.ts';
 
@@ -33,9 +35,6 @@ const node = (program: string, what: string[], cwd = root, env: NodeJS.ProcessEn
   spawnSync(process.execPath, [join(root, program), ...what], { cwd, env: { ...process.env, ...env }, stdio: 'inherit' }).status === 0;
 const WRANGLER = 'apps/server/node_modules/wrangler/bin/wrangler.js';
 
-/** The landing page into the site's folder: the placeholder as it is, until apps/landing builds a page of its own. */
-const landing = (folder: string) => cpSync(join(root, 'apps/landing'), folder, { recursive: true });
-
 const host = siteName(args.find((a) => a.startsWith('--host='))?.slice('--host='.length) ?? new URL(TEST_SITE).hostname);
 const origin = `https://${host}`, version = currentVersion();
 rmSync(folder, { recursive: true, force: true });
@@ -55,7 +54,7 @@ console.log(`Building ${version} for ${origin}`);
 const built = node('apps/web/node_modules/vite/bin/vite.js', ['build', '--mode', 'test', '--outDir', join(site, GAME), '--emptyOutDir', '--logLevel', 'warn'],
   join(root, 'apps/web'), { VITE_API_URL: TEST_API, VITE_PLACES_BASE_URL: TEST_STORE });
 if (!built || !node('apps/tools/asset-pipeline/brand/check.ts', [])) stop('Not published: the build failed.');
-finishSite(site, landing);
+finishSite(site, (folder) => buildLanding(folder, { build: buildLabel(version), date: new Date() }));
 const { problems, summary } = checkSite(site);
 if (problems.length) stop(`Not published:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`);
 console.log(summary);
