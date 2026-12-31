@@ -140,10 +140,12 @@ const areaOf = (outline: readonly Vec2[]) =>
   outline.reduce((sum, p, i) => { const q = outline[(i + 1) % outline.length]; return sum + (p[0] * q[1] - q[0] * p[1]) / 2; }, 0);
 const anticlockwise = (outline: readonly Vec2[]): Vec2[] => (areaOf(outline) < 0 ? [...outline].reverse() : [...outline]);
 
-/** An outline (radius, y) turned about y. round: no corner of the outline stays sharp. flutes: how far in every other corner round it lies, as a share of the radius: its sides are flat then. */
-function latheTriangles(profile: readonly Vec2[], detail: Detail, given?: number, round = false, flutes = 0): Triangle[] {
+/** An outline (radius, y) turned about y. round: no corner of the outline stays sharp. flutes: how far in every other corner round it lies, as a share of the radius: its sides are flat then. arc: only from one heading to another. */
+function latheTriangles(profile: readonly Vec2[], detail: Detail, given?: number, round = false, flutes = 0, arc?: Vec2): Triangle[] {
   const line = anticlockwise(profile), n = line.length;
-  const widest = Math.max(...line.map((p) => p[0])), sides = sidesOf(given, widest, detail);
+  const widest = Math.max(...line.map((p) => p[0])), whole = 2 * Math.PI, turn = arc ? arc[1] - arc[0] : whole;
+  const sides = given || !arc ? sidesOf(given, widest, detail) : Math.ceil(sidesOf(given, widest, detail) * turn / whole);
+  const first = arc ? whole / 4 - arc[1] : 0; // a heading goes the other way round
   // From axis to axis, the side along the axis itself is not turned.
   const axis = line.findIndex((p, i) => p[0] === 0 && line[(i + 1) % n][0] === 0);
   const start = axis + 1, count = axis < 0 ? n : n - 1;
@@ -163,10 +165,10 @@ function latheTriangles(profile: readonly Vec2[], detail: Detail, given?: number
     const more = flutes ? {} : { smooth: joined && bands[i] === last ? 0 : bands[i] };
     const level = a[1] === b[1]; // an end, or a step: its picture lies flat on it
     const corner = (p: Vec2, k: number, v: number): Corner => {
-      const t = (2 * Math.PI * (k % sides)) / sides;
+      const t = first + (turn * (arc ? k : k % sides)) / sides;
       const r = k % 2 ? p[0] * (1 - flutes) : p[0];
       const point: Vec3 = [r * Math.cos(t), p[1], r * Math.sin(t)];
-      return { p: point, uv: level ? [point[0], -point[2]] : [((2 * Math.PI * k) / sides) * widest, -v] };
+      return { p: point, uv: level ? [point[0], -point[2]] : [((turn * k) / sides) * widest, -v] };
     };
     for (let k = 0; k < sides; k++) {
       const a0 = corner(a, k, along), a1 = corner(a, k + 1, along), b0 = corner(b, k, next), b1 = corner(b, k + 1, next);
@@ -175,6 +177,10 @@ function latheTriangles(profile: readonly Vec2[], detail: Detail, given?: number
       else out.push(...quad(a0, b0, b1, a1, more));
     }
     along = next;
+  }
+  if (arc) for (const [a, b, c] of triangulate(line)) {
+    const end = (i: number, t: number, way: number): Corner => ({ p: [line[i][0] * Math.cos(t), line[i][1], line[i][0] * Math.sin(t)], uv: [way * line[i][0], -line[i][1]] });
+    out.push({ corners: [end(a, first, 1), end(c, first, 1), end(b, first, 1)] }, { corners: [end(a, first + turn, -1), end(b, first + turn, -1), end(c, first + turn, -1)] });
   }
   return out;
 }
@@ -433,7 +439,7 @@ function shapeTriangles(part: ShapePart, detail: Detail, picture?: number, hidde
     case 'mesh': return boxTriangles(part.size); // without its piece at hand
     case 'cylinder': return latheTriangles(cylinderProfile(part.radius, part.topRadius ?? part.radius, part.height, part.hole), detail, part.sides, false, detail === 'high' || detail === 'ultra' ? part.flutes : undefined);
     case 'sphere': return ballTriangles(part, detail);
-    case 'lathe': return latheTriangles(part.profile, detail, part.sides);
+    case 'lathe': return latheTriangles(part.profile, detail, part.sides, false, 0, part.arc);
     case 'tube': return tubeTriangles(part, detail, picture, hidden);
     case 'plate': return plateTriangles(part);
     case 'wing': return wingTriangles(part, detail);

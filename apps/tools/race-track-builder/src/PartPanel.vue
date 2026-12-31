@@ -41,6 +41,13 @@ const groups = computed(() => props.path.split('/').slice(0, -1).map((name, i, a
 const seenBy = computed(() => PART_SEEN.filter((s) => props.aircraft || s === 'never' || s === props.part.seen));
 const painted = computed(() => (props.part.shape === 'group' ? [] : [props.part.material].flat()));
 
+/** A lathe's arc with one end changed, from degrees; without a number there, it is turned all round. */
+const arcWith = (arc: Vec2 | undefined, end: number, degrees?: number): Vec2 | undefined => {
+  if (degrees === undefined) return undefined;
+  const at = degrees / DEG, [from, to] = arc ?? [0, Math.PI / 2];
+  return end ? [Math.min(from, at - 1 / DEG), at] : [at, Math.max(to, at + 1 / DEG)];
+};
+
 const numberOf = (e: Event) => {
   const v = (e.target as HTMLInputElement).valueAsNumber;
   return Number.isFinite(v) ? v : undefined;
@@ -153,6 +160,9 @@ function setCount(e: Event) {
       <PointsField :label="tm.fields.outline" :tip="tm.tips.outline" :points="part.outline" :least="3" @change="emit('patch', { outline: $event as Vec2[] })" />
     </template>
     <PointsField v-if="part.shape === 'lathe'" :label="tm.fields.profile" :tip="tm.tips.profile" :points="part.profile" :least="3" @change="emit('patch', { profile: $event as Vec2[] })" />
+    <div v-if="part.shape === 'lathe'" class="pairs">
+      <label v-for="(name, i) in ['arcFrom', 'arcTo'] as const" :key="name" :title="tm.tips.arc">{{ tm.fields[name] }}<input type="number" step="5" :value="part.arc && round(part.arc[i] * DEG)" :placeholder="tm.fields.allRound" @change="emit('patch', { arc: arcWith(part.arc, i, numberOf($event)) })"></label>
+    </div>
 
     <label v-if="part.shape === 'cylinder' || part.shape === 'lathe' || part.shape === 'sphere' || part.shape === 'tube'" :title="tm.tips.sides">{{ tm.fields.sides }}<input type="number" min="3" max="64" step="1" :value="part.sides" :placeholder="tm.fields.auto" @change="emit('patch', { sides: numberOf($event) })"></label>
     <label v-if="part.shape === 'cylinder' && part.sides && part.sides % 2 === 0 && !part.hole" :title="tm.tips.flutes">{{ tm.fields.flutes }}<input type="number" min="0" max="0.5" step="0.05" :value="part.flutes ?? 0" @change="emit('patch', { flutes: numberOf($event) || undefined })"></label>

@@ -109,9 +109,11 @@ export const radiiAlong = ({ path, radius }: Pick<TubePart, 'path' | 'radius'>):
 export interface PlatePart extends PartBase, Painted { shape: 'plate'; outline: Vec2[]; thickness: number }
 /**
  * An outline (radius, y) turned about the y axis. From axis to axis (both ends at radius 0) it is
- * solid; otherwise its last point joins its first, a ring such as a tyre. sides: as a cylinder's.
+ * solid; otherwise its last point joins its first, a ring such as a tyre. arc: only from one heading
+ * to another (rad, clockwise from the front), flat at both ends: a curved wall, a dam. sides: as a
+ * cylinder's; along the arc, when it has one.
  */
-export interface LathePart extends PartBase, Painted { shape: 'lathe'; profile: Vec2[]; sides?: number }
+export interface LathePart extends PartBase, Painted { shape: 'lathe'; profile: Vec2[]; arc?: Vec2; sides?: number }
 export const CONTROL_KINDS = ['aileron', 'flap', 'elevator', 'rudder'] as const;
 /** A part of a wing that moves on a hinge along it. */
 export interface WingControl {
@@ -324,7 +326,7 @@ const SHAPES: Record<ModelPart['shape'], Fields> = {
   sphere: { ...PAINTED, radius: need(isPositive), stretch: may((v) => isVec3(v) && v.every(isPositive)), dome: may(isBool), sides: may(isSides) },
   tube: { ...PAINTED, path: need(listOf(isVec3, 2)), radius: need((v) => isPositive(v) || listOf(isPositive, 2)(v)), hole: may(isPositive), sides: may(isSides) },
   plate: { ...PAINTED, outline: need(listOf(isVec2, 3)), thickness: need(isPositive) },
-  lathe: { ...PAINTED, profile: need(listOf((p) => isVec2(p) && p[0] >= 0, 3)), sides: may(isSides) },
+  lathe: { ...PAINTED, profile: need(listOf((p) => isVec2(p) && p[0] >= 0, 3)), arc: may((v) => isVec2(v) && v[1] > v[0] && v[1] - v[0] < 2 * Math.PI), sides: may(isSides) },
   wing: {
     ...PAINTED, span: need(isPositive), chord: need(isPositive), tipChord: may(isPositive), sweep: may(isNumber),
     airfoil: need((v) => isText(v) && Object.hasOwn(AIRFOILS, v)), thicknessRatio: may((v) => isPositive(v) && v <= 0.5), inside: may(isPositive), controls: may(listOf(isObject, 1)),
