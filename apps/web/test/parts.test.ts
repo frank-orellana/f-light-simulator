@@ -19,11 +19,11 @@ test('a part that is not there is refused', () => {
   for (const part of ['0/3', '4/3', '2', '1/0', 'x/3', '']) assert.throws(() => partOf(named(3), part), /Not a part/);
 });
 
-test('GitHub has a machine for every part, of the screens in Chromium and in Firefox', () => {
+test('GitHub has a machine for every part, of the screens in Chromium and in Firefox and of the flights', () => {
   const workflow = readFileSync(new URL('../../../.github/workflows/check.yml', import.meta.url), 'utf8');
-  for (const browser of ['chromium', 'firefox']) {
-    const parts = [...workflow.matchAll(new RegExp(`browser: ${browser}, part: (\\d+)/(\\d+)`, 'g'))].map(([, which, of]) => [Number(which), Number(of)]);
-    assert.ok(parts.length > 1, browser);
-    assert.deepEqual(parts, parts.map((_, i) => [i + 1, parts.length]), browser);
+  for (const which of ['browser: chromium', 'browser: firefox', 'play: flights']) {
+    const parts = [...workflow.matchAll(new RegExp(`${which}, part: (\\d+)/(\\d+)`, 'g'))].map(([, part, of]) => [Number(part), Number(of)]);
+    assert.ok(parts.length > 1, which);
+    assert.deepEqual(parts, parts.map((_, i) => [i + 1, parts.length]), which);
   }
 });
