@@ -39,7 +39,7 @@ interface Within { reach: number; itself: number; detail: number; long: number }
 export interface CityMeshes {
   /** What they are made of. */
   readonly city: CityTile;
-  /** The buildings themselves within `itself` (m) of the eye and what stands for them beyond; the small parts only within `detail`; past `reach` the skyline, of the bridges and what is tall or `long` (m). */
+  /** The buildings themselves within `itself` (m) of the eye and what stands for them beyond; the small parts only within `detail`, each by the middle of the part of the tile it is in; past `reach` the skyline, of the bridges and what is tall or `long` (m). */
   show(x: number, z: number, within: Within): void;
   hide(): void;
   /** Whether the ground is where it was built on, near enough: finer tiles are cut from coarser ones, with rounding. */
@@ -57,7 +57,7 @@ export function cityMeshes(
   city: CityTile, rect: { x0: number; z0: number; x1: number; z1: number }, name: string, scene: Scene, material: Material, foundation: number,
   heightAt: (x: number, z: number) => number, sea: number, builds: BuildQueue, changed: (mesh?: Mesh) => void, pool?: Pool, before?: CityMeshes,
 ): CityMeshes {
-  const width = rect.x1 - rect.x0, depth = rect.z1 - rect.z0, half = Math.max(width, depth) / PARTS / 2;
+  const width = rect.x1 - rect.x0, depth = rect.z1 - rect.z0;
   const parts = Array.from({ length: PARTS * PARTS }, (_, i): Part => ({
     x: rect.x0 + (i % PARTS + 0.5) * width / PARTS, z: rect.z0 + (Math.floor(i / PARTS) + 0.5) * depth / PARTS,
     buildings: [], meshes: {}, keys: { near: {}, small: {}, far: {} },
@@ -106,7 +106,7 @@ export function cityMeshes(
         }
         for (const part of parts) {
           if (!part.buildings.length) continue;
-          const away = Math.hypot(Math.max(0, Math.abs(x - part.x) - half), Math.max(0, Math.abs(z - part.z) - half));
+          const away = Math.hypot(x - part.x, z - part.z); // to its middle: from its edge, what is 230 m behind that would count as near too
           const kind: Kind = away < itself ? 'near' : 'far', other = kind === 'near' ? 'far' : 'near';
           const need: Kind[] = away < detail ? [kind, 'small'] : [kind];
           for (const k of need) if (!part.meshes[k]) { builds.add(part.keys[k], () => build(part, k)); whole = false; }
