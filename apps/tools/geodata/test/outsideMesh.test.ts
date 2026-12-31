@@ -88,6 +88,13 @@ test('a step is lifted as one where the ground bulges into its middle', () => {
   assert.ok(tops.length && tops.every((y) => y > 1.4 && y < 1.6));
 });
 
+test('steps lifted out of our ground keep their order, each over the one before', () => {
+  const stair = Array.from({ length: 4 }, (_, i) => box([-10, 0, 12 - 0.5 * i], [10, 0.4 + 0.2 * i, 13 - 0.5 * i], STONE, GRASS)).flat(), house = box([-10, 0, -10], [10, 12, 10], STONE, ROOF);
+  const { parts, down } = outsideParts([...house, ...stair], house, { at: AT, sea: 10, ground: (_, z) => (z > 10.5 ? 11.2 : 9), lot: 1 });
+  const tops = [...new Set(parts.flatMap(({ solid: { points } }) => points.map((p) => +(p[1] - down).toFixed(2))).filter((y) => y > 1 && y < 3))].sort((a, b) => a - b);
+  assert.deepEqual(tops, [1.24, 1.29, 1.34, 1.39]);
+});
+
 test('a stair of tall boxes that stand in each other keeps its risers', () => {
   const stair = Array.from({ length: 6 }, (_, i) => box([-14, 0, 10 + 0.5 * i], [14, 3 - 0.2 * i, 11 + 0.5 * i], STONE, GRASS)).flat(), risers = new Set<string>();
   for (const { solid: { points, triangles } } of partsOf(stair)) for (const t of triangles) { const zs = t.map((i) => points[i][2]); if (Math.max(...zs) - Math.min(...zs) < 0.01) risers.add(zs[0].toFixed(1)); }
