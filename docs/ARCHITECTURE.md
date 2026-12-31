@@ -33,7 +33,7 @@ Routers in `apps/server/src/routes/` take `Stores` (interfaces in `src/stores/`)
 See apps/server/README.md for adding an endpoint.
 In dev, the web app calls `/api/*`, which Vite proxies to `wrangler dev` on :8787, one shared
 by every copy of the repo on the computer (`API_PORT` for a copy's own; apps/server/README.md).
-**Telemetry** (`POST /v1/events`): anonymous, opt-out in the menu, install id is a random
+**Telemetry** (`POST /v1/events`): anonymous, opt-out in the menu, asked first in the EU and the UK (`app/useUsageReports.ts`), install id is a random
 UUID per browser. Events: `controller_seen`, `controller_saved` (type, name, channel
 layout), `session_start`, and `error` (level warning/error/fatal, code, message, coarse
 browser and GPU), which the server stores in its own `errors` table. Report errors with

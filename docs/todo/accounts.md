@@ -184,7 +184,7 @@ never store IP addresses. The game stays playable without an account.
 - [ ] Review [registration and retention](../ACCOUNTS.md#registration-and-retention) with a privacy
       reviewer before opening registration: no age or country question, whether the game counts as made for a
       general audience (if not, it must ask the age), players under 13, usage reports on by default for guests
-      (above all in the EU), store age signals and store deletion requirements.
+      outside the EU and the UK, store age signals and store deletion requirements.
 - [ ] P2 device QA:
       - [ ] Phone, tablet, desktop and headset layouts on real hardware.
       - [ ] A controller over USB and Bluetooth, including browsers reporting identical layouts.

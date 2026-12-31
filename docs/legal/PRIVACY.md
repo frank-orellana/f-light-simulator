@@ -12,7 +12,7 @@ us at **[contact address]**.
 
 - You can play without an account.
 - The game has no ads and no trackers from other companies. We do not sell data.
-- It sends us usage reports without your name. You can turn them off in Settings.
+- It sends us usage reports without your name. In the EU, Iceland, Liechtenstein, Norway and the UK, only if you say yes. You can turn them off in Settings.
 - With an account, we keep what you need to sign in and to continue on another device.
 - You can download your account's data and delete your account in Settings.
 
@@ -22,7 +22,8 @@ The game saves these in your browser or app, and they stay there unless a sectio
 
 - settings, controller setups, progress and your best laps;
 - maps you downloaded, and airports you picked;
-- a random number for this device, used in usage reports;
+- a random number for this device, used in usage reports, made only once they are on;
+- whether you said yes or no to usage reports;
 - reports that wait for a connection, and the text of a bug report you have not sent;
 - a short record of what the game was doing, so that you can report a crash afterwards. It is removed after about a day, the
   next time you play;
@@ -32,8 +33,10 @@ We use cookies only for signing in. To remove all this, sign out and clear the g
 
 ## Usage reports
 
-They are on from the start **[whether we may do this in the EU, and what players must see first: lawyer]**. **Share anonymous
-usage data** in Settings turns them off. They tell us:
+In the EU, Iceland, Liechtenstein, Norway and the UK, the game asks you first **[whether the question says enough: lawyer]**. Until you
+choose **Share**, it sends no usage report and makes no number for your device. In other countries they are on from the start. When the game
+cannot tell where you are, for example without a connection, they stay off until it can. **Share anonymous usage data** in Settings turns
+them on or off at any time. They tell us:
 
 - which aircraft, lessons and races are flown, and how they end;
 - how smoothly the game runs, with your graphics chip, processor cores, memory and the size of the
@@ -47,7 +50,7 @@ cannot tell which reports are yours, except after a bug report on which you tick
 device gets a new number.
 
 **Crashes in Chrome and Edge:** when the page itself crashes, these browsers can send us a report on their own. It says why it
-crashed, where in the game you were, what you flew, and the kind of browser. It has no number. The switch in Settings does not stop it.
+crashed, where in the game you were, what you flew, and the kind of browser. It has no number. The switch in Settings does not stop it, nor does **No thanks**.
 
 ## Bug reports
 
@@ -86,6 +89,9 @@ The game does not show the pictures.
 Every website sees the internet (IP) address you come from. Our server uses it for a moment, to stop floods of requests. We do not store
 it with your account or reports. Cloudflare handles it too, to deliver and protect the game.
 
+Cloudflare also tells our server which country the address is from. Our server uses that to know whether to ask you about usage
+reports, and does not store it.
+
 ## Maps, searches and updates
 
 Maps come from our own servers, so no map company learns where you fly. When you search for an airport, our server answers and does
@@ -99,7 +105,7 @@ updater keeps apart from the one in usage reports. We do not save it. The switch
 | What | Why | Legal basis in the EU and UK |
 | --- | --- | --- |
 | Account | to sign you in and keep your progress | **[lawyer: likely the contract with you]** |
-| Usage reports and errors | to find faults and decide what to improve | **[lawyer: consent or legitimate interest]** |
+| Usage reports and errors | to find faults and decide what to improve | your consent, where we ask for it **[lawyer: confirm]** |
 | Bug reports | to repair the fault you tell us about, and to write back if you asked | **[lawyer]** |
 | Internet address | to protect the servers | **[lawyer: likely legitimate interest]** |
 
@@ -133,7 +139,7 @@ Deleting your account also removes it from bug reports you ticked. The reports t
 
 ## Your choices and rights
 
-- **Turn off** usage reports in Settings.
+- **Turn off** usage reports in Settings, also after you said yes.
 - **Download** your account's data in Settings. The file does not include usage or bug reports.
 - **Correct** your names in Settings.
 - **Delete** your account in Settings.
