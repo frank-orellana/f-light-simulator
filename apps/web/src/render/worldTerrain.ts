@@ -105,6 +105,8 @@ interface Loaded {
   mesh?: Mesh;
   chunk?: TerrainChunk;
   hasGeometry?: boolean;
+  /** Not all of it is the sea's surface. */
+  land?: boolean;
   pick?: Hooks['pick'];
   imageryKey?: string;
   used: number;
@@ -588,6 +590,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
         const isGone = () => map !== forMap || loaded.get(name) !== entry; // moved on meanwhile
         if (isGone()) return;
         entry.arrived = true;
+        entry.land = rawChunk.heights.some((h) => Math.abs(h) > SEA_LEVEL);
         wait = 0; // immediately descend to finer child terrain tiles
         builds.addGround(entry, function* () {
           if (isGone()) return;
@@ -748,13 +751,13 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
         // instead of firing dozens of 404s for z10..z13 children. Where one level's file has come, all
         // those below are asked for at once: one level after the other took seconds of the loading screen.
         const { chain } = tile, localOnly = skip > 0 && insideLocal(tile.rect);
-        let baked = false;
+        let baked = false, coarser = localOnly;
         for (const t of chain) {
           if (localOnly && insideLocal(t.rect)) break;
           const entry = loaded.get(t.name);
           if (entry) entry.used = clock;
           else ask.push([t, load]);
-          if (entry?.status === 'missing') break;
+          if (entry?.status === 'missing') { coarser = true; break; }
           baked ||= !!entry?.arrived;
           // Tiles past the finest heights are cut from the built chunk of their ancestor there (load).
           if (!baked || (t.z >= MAX_TERRAIN_ZOOM && entry?.status !== 'ok')) break;
@@ -763,6 +766,8 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
         let photos = photosOf.get(tile);
         if (!photos) photosOf.set(tile, photos = photoChain(chain, map.bundledTiles));
         for (const t of photos) {
+          // The water covers a tile that is all sea: a coarser photo will do there. A fine one waits until that is known.
+          if (!coarser && t.z > WORLD_TILES.maxZoom && !loaded.get(t.name)?.land) break;
           const img = imagery.get(t.name);
           if (img) img.used = clock;
           else ask.push([t, loadImagery]);
