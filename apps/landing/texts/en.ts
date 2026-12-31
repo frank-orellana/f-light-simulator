@@ -103,7 +103,7 @@ export const en = {
 
   bugsTitle: 'Found a bug?',
   bugsText: 'Report it from inside the game: press <kbd>F9</kbd>, or the small bug at the left edge of the screen. Say what happened and what you expected.',
-  bugsMore: 'Your settings and what device this is go with it. So do a picture of the screen, the game’s log and the last minutes of your flight, unless you leave them out. Nothing is sent until you press Send. You get a short number, such as <code>K7FQ2</code>, to mention it by. If you are signed in and tick “Contact me”, we may also look at this device’s usage reports to fix it.',
+  bugsMore: 'Your settings and what device this is go with it. So do a picture of the screen, the game’s log and the last minutes of your flight, unless you leave them out. Nothing is sent until you press Send. You get a short number, such as <code>K7FQ2</code>, to mention it by.',
 
   disclaimer: 'The aircraft are inspired by real classes of aircraft. They are not affiliated with, endorsed or sponsored by any manufacturer, and carry no manufacturer’s names or marks.',
   maps: 'Maps:',

@@ -104,7 +104,7 @@ export const es: Texts = {
 
   bugsTitle: '¿Encontraste un fallo?',
   bugsText: 'Avisa desde el propio juego: pulsa <kbd>F9</kbd>, o el bichito del borde izquierdo de la pantalla. Cuenta qué pasó y qué esperabas.',
-  bugsMore: 'Tus ajustes y el tipo de dispositivo van con el aviso. También una imagen de la pantalla, el registro del juego y los últimos minutos de tu vuelo, salvo que los quites. No se envía nada hasta que pulsas Enviar. Recibes un número corto, como <code>K7FQ2</code>, para referirte a él. Si has iniciado sesión y marcas «Pueden contactarme», también podríamos mirar los informes de uso de este dispositivo para arreglarlo.',
+  bugsMore: 'Tus ajustes y el tipo de dispositivo van con el aviso. También una imagen de la pantalla, el registro del juego y los últimos minutos de tu vuelo, salvo que los quites. No se envía nada hasta que pulsas Enviar. Recibes un número corto, como <code>K7FQ2</code>, para referirte a él.',
 
   disclaimer: 'Las aeronaves se inspiran en clases reales de aeronaves. No están afiliadas a ningún fabricante, ni respaldadas ni patrocinadas por ninguno, y no llevan nombres ni marcas de fabricantes.',
   maps: 'Mapas:',
