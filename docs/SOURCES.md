@@ -37,7 +37,8 @@ are open ([tiltshift-maps/tiltshift](https://github.com/tiltshift-maps/tiltshift
 
 Follow them past the one model: a city's data serves the whole city, and a country's service every place in it. Prefer data that
 the pipeline can fetch for any area (geodata, `CITIES` in core and `place/cities.ts`) to work by hand for one building. Used already:
-Boston's 3D model of June 2026, Washington's of 2013, America's laser scans and aerial photos.
+Boston's 3D model of June 2026, Washington's of 2013, America's laser scans and aerial photos, and what the assessors of Boston and Washington say of walls and
+San Francisco of years (AIRPORTS.md, "Walls"). San Francisco's `construction_type` (`wv5m-vpq2`: steel, concrete, brick, wood) is not used yet.
 
 ### What would beat what we have
 
@@ -46,8 +47,6 @@ Read at the publishers on 2026-12-31, the best first. New York also lists its tr
 | Data | What it would give | Licence | Size, work |
 | --- | --- | --- | --- |
 | Washington: roofs of 2023 with heights from the scan of March 2024 (`BldgPly_3D_2024`, ArcGIS item `e402982650f04bc0aee600f2ab058427`) | What was built or taken down since our model of 2013. Of 497 buildings over 20 m (and 300 m²) recorded since 2017, 62 are missing in it and 126 stand much too low: Navy Yard, the Wharf, NoMa. In the centre 53 of 3,039 are gone. Flat roofs, so only for what changed | CC BY 4.0 | Asked for by tile; small: `multipatch.ts` and the city reader are there |
-| Washington: the assessor's records, homes and commercial (CAMA, layers 25 and 23 of `Property_and_Land_WebMercator`: `EXTWALL_D`, `AYB`), and `Historic Landmark Elements` | What walls are made of and when they were built, in place of a guess by size. In three tiles of the centre (6,011 buildings) 71% get their wall and 75% a wall, a year or a landmark's mark, as do 73% of those over 20 m. Of 98 that are glass now, at least 32 are landmarks or older than 1950. Joined by the owner polygon (layer 40) under the building. Without a record it is mostly the government's: stone suits those better than glass | CC BY 4.0 | 130,000 rows once; small: Boston's `wallsOf` does the same |
-| San Francisco: year built by parcel (`3tsw-4idn`), joined by the outlines' `mblr`; `construction_type` in the assessor's roll (`wv5m-vpq2`) | A year for 94% of the outlines, 88% of those over 20 m, of which 62% are older than 1950: no glass there. No wall material | PDDL | One file of 163,000 rows; small |
 | New York: 3-D Building Model (2014), and `BUILDING` (outlines with `height_roof` and `construction_year`, daily) for what is newer | Manhattan and both airports' surroundings | None named; the city's law (AIRPORTS.md, 7). Ask before a release | CityGML, 0.9 GB zipped; medium: `cityGml.ts` reads Zurich's; speed is the open question |
 | Toronto: 3D Massing 2026 | A whole city with its island airport, blocks in steps, not real roofs | Open Government Licence - Toronto: commercial use, with credit | 254 MB; medium: multipatch inside a shapefile. Not opened yet |
 | Google Open Buildings 2.5D Temporal (2016 to 2023) | Heights for the open map's buildings that have none, in Latin America, Africa, South and South-East Asia. 4 m sharp: no shapes | CC BY 4.0 or ODbL, as we choose | GeoTIFF tiles; medium |

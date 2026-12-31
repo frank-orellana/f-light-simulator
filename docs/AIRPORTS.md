@@ -134,7 +134,9 @@ What stands in the way, by piece of work:
 - **Formats:** OBJ and ArcGIS multipatch are read (`place/multipatch.ts`; faces that point any way are turned out), and CityGML LoD2
   (`place/cityGml.ts`, for Zurich; Germany's is not tried). Needed: CityJSON (Netherlands), 3D Tiles or CityGML
   (Japan), glTF (Hong Kong).
-- **Walls:** only Boston's records say what walls are made of. Elsewhere `bySize()` (`place/cityWalls.ts`) guesses by height and area, in American
+- **Walls:** Boston's and Washington's records say what walls are made of (`place/wallRecords.ts`: the finish by parcel, and the parcel under a building). Washington's have no word for
+  glass: a tall building recorded since 1980 without a wall is mostly that, and what has no record and is large is stone. San Francisco's say only the year: no glass before 1955,
+  boards up to 1915. Look at a few known buildings before trusting a record. Elsewhere `bySize()` (`place/cityWalls.ts`) guesses by height and area, in American
   bricks: each region needs its own colours (`swissWalls()` has pale plaster). Roof colours come from the photo, anywhere.
 - **Photo textures** (Haneda, Hong Kong, Hamburg) have no room in a city tile, on purpose: shape and colour only, for speed.
   Use them to pick each wall's colour.
@@ -192,8 +194,7 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
 - **Sights:** the Mall, the Capitol, the monuments and museums; the river approach.
 - **Bridges, the Pentagon and Rosslyn** (2026-12-25): `scans/pentagon.json`, `rosslyn.json` (large buildings only: `least`), and
   `virginia-bridges.json`, `washington-bridges.json` for some 260 parts of bridges and viaducts, 35,000 triangles.
-- **Open:** walls' materials (by size
-  now); the ribs of Terminal 2's vaults come out jagged; the airport's photo is soft (1.9 m a pixel): the national service has
+- **Open:** walls of what the assessor has no record of (stone if large, though some is new and of glass, as 1999 K Street); the ribs of Terminal 2's vaults come out jagged; the airport's photo is soft (1.9 m a pixel): the national service has
   0.3 m (USGSNAIPPlus), but took 20 to 60 s a request that day; Planetary Computer has the same flights as tiles (SIGHTS.md, "Choosing a photo's year").
 - **Learnt for the others:** look at a model before counting on it: a "3D buildings" layer may be blocks. A district needs no
   outlines at all for its buildings. A finer scan can be read to a coarser level (`depth`): 0.6 GB, not 3.
@@ -230,7 +231,7 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
   with an underside and piers by rule, cut at the tile's edge. A plan's own bridges are left to it.
 - **The tunnel:** between the Bay Bridge's halves the road goes through Yerba Buena Island's tunnel (core `tunnels.ts`), which can be flown through: the upper deck's half of it, 170 m long, 20 m
   wide and 10 m high.
-- **Open:** the tunnel's lower deck; walls by size only; the airport's own towers and
+- **Open:** the tunnel's lower deck; walls by size and year only; the airport's own towers and
   names not compared with photos; phones and laptops not tried.
 
 ### 5. Amsterdam Schiphol (EHAM)
