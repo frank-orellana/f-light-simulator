@@ -66,7 +66,14 @@ See apps/server/README.md for queries and deploying.
 same in dev, on the test server and for players: only the API's address and where it keeps files differ.
 - `ui/BugReport.vue` is a Vue app of its own beside the game's (main.ts), so it works when the game's has failed. It pauses
   the game (`bugOpen`), shows a picture of the screen to draw on, and gives a number to name the report by (`1226-K7FQ2`). The player can add four files (pictures,
-  saved flights, text); the text stays as a draft until it is sent.
+  saved flights, text); the text stays until it is sent.
+- A report takes five pictures of the screen: "+ Picture from the game" closes the dialog, and F9, the tab or "Take the picture" adds the next one to the
+  same report. `ui/BugPictures.vue` draws on them and takes them out; what is drawn stays apart (`DraftPicture.lines`) until it is sent.
+- "Save draft" keeps a report on the device (`platform/bugDrafts.ts`, IndexedDB) and the game goes on; the number on the tab says how many there are, and
+  `ui/BugDrafts.vue` opens, deletes and sends them, one or all. A draft has its number, and the log, flight, state and settings of the moment it was first
+  kept; pictures added later have their own times (`info.pictures`). Room for 10 drafts, 100 MB together, a picture 1.6 MB: when full, or when the
+  browser refuses, the dialog says so and stays open, and no draft is thrown out for another. "Send all" moves them to those that wait for the server, as many
+  as there is room for (10); the others, and one the server refuses, stay drafts.
 - `platform/bugReport.ts` gathers: the picture (`screenPicture.ts`: the 3D view's next frame, and the page over it), this page's
   log (`bugLog.ts`: the console and the game's events), the state of the game and the settings (`bugSources`, from App.vue), the
   device, the last minutes flown where the build has the flight log, and on a dev server the copy, the commit and the code not

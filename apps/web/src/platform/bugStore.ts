@@ -1,5 +1,5 @@
 // What bug reports keep on the device (IndexedDB): how each page was doing, so that the next one can say what a page that died
-// was up to; its flight in pieces; and reports that could not be sent yet.
+// was up to; its flight in pieces; reports that could not be sent yet; and drafts (bugDrafts.ts).
 import type { BugFile, BugReport } from '@f-light/core/bugReport';
 import type { FlightPiece } from '@f-light/core/flightRecording';
 
@@ -14,19 +14,40 @@ export interface Unsent {
   /** The player who ticked "Contact me", by account id. Stays here, never sent: whose report it is, the server takes from the session. */
   contactFor?: string;
 }
-interface Kept { pages: PageRecord; logs: PageLog; flights: KeptPiece; outbox: Unsent }
+/** Lines drawn on a picture, each of points in the picture's pixels. */
+export type Lines = [number, number][][];
+/** send: false where the player unticked it. */
+export interface DraftPicture { blob: Blob; at: number; lines: Lines; send: boolean }
+/** A file the player adds: its own name, and what is sent. */
+export interface Added { name: string; blob: Blob }
+/** What goes along unless the player leaves it out: the last minutes flown, and the game's log. Of the page that died before, too. */
+export interface Along { flight: boolean; log: boolean }
+/** The game as it was when the report was begun: its state and settings, its log and its flight. */
+export interface Moment { report: Omit<BugReport, 'description'>; files: Unsent['files'] }
+export interface Draft {
+  /** The report's number, from the start. */
+  id: string;
+  text: string;
+  pictures: DraftPicture[];
+  added: Added[];
+  along: Along;
+  contactFor?: string;
+  moment: Moment;
+}
+interface Kept { pages: PageRecord; logs: PageLog; flights: KeptPiece; outbox: Unsent; drafts: Draft }
 type StoreName = keyof Kept;
 
 let opening: Promise<IDBDatabase> | undefined;
 function open(): Promise<IDBDatabase> {
   return opening ??= new Promise((resolve, reject) => {
-    const asked = indexedDB.open('f-light-bugs', 2);
+    const asked = indexedDB.open('f-light-bugs', 3);
     asked.onupgradeneeded = () => {
       const make = (name: StoreName, keyPath: string | string[]) => { if (!asked.result.objectStoreNames.contains(name)) asked.result.createObjectStore(name, { keyPath }); };
       make('pages', 'id');
       make('logs', 'id');
       make('flights', ['page', 'n']);
       make('outbox', 'id');
+      make('drafts', 'id');
     };
     asked.onsuccess = () => {
       const db = asked.result;
@@ -53,7 +74,7 @@ const ofPage = (page: string, below = Infinity) => IDBKeyRange.bound([page, 0], 
 
 export const put = <S extends StoreName>(store: S, value: Kept[S]) => run(store, 'readwrite', (s) => s.put(value));
 export const all = <S extends StoreName>(store: S) => run(store, 'readonly', (s) => s.getAll() as IDBRequest<Kept[S][]>);
-export const remove = (store: 'pages' | 'logs' | 'outbox', id: string) => run(store, 'readwrite', (s) => s.delete(id));
+export const remove = (store: 'pages' | 'logs' | 'outbox' | 'drafts', id: string) => run(store, 'readwrite', (s) => s.delete(id));
 export const logOf = async (page: string) => (await run('logs', 'readonly', (s) => s.get(page) as IDBRequest<PageLog | undefined>))?.log;
 export const piecesOf = (page: string) => run('flights', 'readonly', (s) => s.getAll(ofPage(page)) as IDBRequest<KeptPiece[]>);
 export const removePieces = (page: string, below?: number) => run('flights', 'readwrite', (s) => s.delete(ofPage(page, below)));

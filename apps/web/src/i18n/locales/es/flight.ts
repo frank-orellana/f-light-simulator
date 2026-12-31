@@ -199,6 +199,19 @@ export const flight: typeof enFlight = {
     onItsWay: 'Guardado. Se está enviando y ya puedes seguir. Su número:', sent: 'Enviado, gracias. Su número:', kept: 'El servidor no responde: el aviso queda guardado aquí y se enviará solo más tarde. Su número:',
     failed: 'No se pudo enviar el aviso.', copy: 'Copiar', copied: 'Copiado',
     contact: 'Pueden contactarme sobre esto si hace falta. También podríamos mirar los informes de uso de este dispositivo para arreglarlo.',
+    removePicture: 'Quitar', another: '+ Imagen del juego', pictureNo: (n: number) => `Imagen ${n}`,
+    showIt: 'Ve a lo que quieres mostrar y toma la imagen.', takeNow: 'Tomar la imagen', backToReport: 'Volver al aviso',
+    saveDraft: 'Guardar borrador', drafts: 'Borradores', noDrafts: 'No hay borradores.', draftsTip: 'Solo están en este dispositivo. No se envía nada hasta que pulses Enviar.',
+    noWords: '(sin texto)', pictures: (n: number) => (n === 1 ? '1 imagen' : `${n} imágenes`),
+    openDraft: 'Abrir', deleteDraft: 'Borrar', reallyDelete: '¿Borrar de verdad?', sendAll: (n: number) => `Enviar todos (${n})`,
+    draftsWent: ({ sent, kept, stayed }: { sent: number; kept: number; stayed: number }) => [
+      sent && `Enviados: ${sent}, gracias.`, kept && `El servidor no responde: ${kept} se enviarán solos más tarde.`, stayed && `Sin enviar, siguen como borradores: ${stayed}.`,
+    ].filter(Boolean).join(' '),
+    noRoom: {
+      many: (count: number, _mb: number) => `Ya hay ${count} borradores: envía o borra uno antes.`,
+      large: (_count: number, mb: number) => `Los borradores ocuparían más de ${mb} MB: envía o borra uno antes.`,
+      refused: (_count: number, _mb: number) => 'Este navegador no pudo guardar el borrador. Aún puedes enviar el aviso.',
+    },
   },
   recording: {
     save: 'Guardar vuelo',

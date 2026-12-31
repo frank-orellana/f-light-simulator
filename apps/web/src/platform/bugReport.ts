@@ -3,7 +3,7 @@
 // its own beside the game's (main.ts), so they are there when the game's fails. App.vue says how the game is doing (bugSources).
 import { ref, shallowRef } from 'vue';
 import {
-  BUG_ADDED, BUG_FILE_NAMES, BUG_FILES, BUG_LIMITS, BUG_REPORT_VERSION, bugFileType, bugId, type BugFile, type BugKind, type BugReport,
+  BUG_ADDED, BUG_FILE_NAMES, BUG_FILES, BUG_LIMITS, BUG_PICTURES, BUG_REPORT_VERSION, bugId, type BugFile, type BugKind,
 } from '@f-light/core/bugReport';
 import { joinPieces, type FlightPiece, type FlightRecording } from '@f-light/core/flightRecording';
 import { fetchSession } from './account';
@@ -11,7 +11,8 @@ import { API } from './api';
 import { apiSession } from './apiSession';
 import { goesWithAccount } from './bugContact';
 import { logLine, pageLog } from './bugLog';
-import { all, logOf, piecesOf, put, remove, removePieces, type PageRecord, type Unsent } from './bugStore';
+import { withLines } from './bugPictures';
+import { all, logOf, piecesOf, put, remove, removePieces, type Draft, type Moment, type PageRecord, type Unsent } from './bugStore';
 import { deviceMemory } from './device';
 import { crashedPage, livePages, pageId } from './errors';
 import { runtime } from './runtime';
@@ -41,14 +42,14 @@ export const bugAlert = ref<Exclude<BugKind, 'bug'>>();
 /** An error since the page opened, or since the last report: the button shows a dot. */
 export const bugSeen = ref(false);
 export const bugKind = ref<BugKind>('bug');
-/** The picture taken as the dialog opened; undefined while it is made, null: none could be. */
-export const bugPicture = shallowRef<HTMLCanvasElement | null>();
+/** The picture taken as the dialog opened; undefined while it is made, null: none could be, 'none': not asked for. */
+export const bugPicture = shallowRef<HTMLCanvasElement | null | 'none'>();
 
-export function openBugReport(kind: BugKind = 'bug') {
+export function openBugReport(kind: BugKind = 'bug', pictured = true) {
   if (bugOpen.value || !BUG_REPORTS) return;
   bugKind.value = kind;
-  bugPicture.value = undefined;
-  screenPicture().then((picture) => { bugPicture.value = picture; }, (err: unknown) => {
+  bugPicture.value = pictured ? undefined : 'none';
+  if (pictured) screenPicture().then((picture) => { bugPicture.value = picture; }, (err: unknown) => {
     logLine('warn', 'bug report: no picture', err);
     bugPicture.value = null;
   });
@@ -104,79 +105,60 @@ async function pageBefore(): Promise<PageRecord | undefined> {
 const asText = (text: string) => new Blob([text], { type: 'text/plain' });
 const asJson = (value: unknown) => new Blob([JSON.stringify(value)], { type: 'application/json' });
 
-const PICTURE_BYTES = 2_500_000;
-async function pictureFile(picture: HTMLCanvasElement): Promise<Blob | undefined> {
-  for (const [type, quality] of [['image/webp', 0.9], ['image/jpeg', 0.85], ['image/jpeg', 0.6]] as const) {
-    const blob = await new Promise<Blob | null>((resolve) => { picture.toBlob(resolve, type, quality); });
-    // A browser that cannot write WebP gives a PNG, which is large.
-    if (blob && blob.type === type && blob.size < PICTURE_BYTES) return blob;
-  }
-  return undefined;
-}
-
-/** A file the player adds: its own name, and what is sent. */
-export interface Added { name: string; blob: Blob }
-/** The file as a report takes it, a large picture made smaller; undefined: of a kind it does not take, or too large. */
-export async function addable(file: File): Promise<Added | undefined> {
-  const { name } = file;
-  if (file.type.startsWith('image/')) {
-    if (file.size <= PICTURE_BYTES && bugFileType('added1', file.type)) return { name, blob: file };
-    const image = await createImageBitmap(file).catch(() => undefined);
-    if (!image) return undefined;
-    const canvas = document.createElement('canvas'), scale = Math.min(1, 2560 / Math.max(image.width, image.height));
-    canvas.width = image.width * scale;
-    canvas.height = image.height * scale;
-    canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height);
-    image.close();
-    const blob = await pictureFile(canvas);
-    return blob && { name, blob };
-  }
-  // A phone may not say what a file is: its name does.
-  const type = /\.json$/i.test(name) ? 'application/json' : /\.(txt|log|md|csv)$/i.test(name) || file.type.startsWith('text/') ? 'text/plain' : undefined;
-  return type && file.size <= BUG_FILES.added1.bytes ? { name, blob: new Blob([file], { type }) } : undefined;
-}
-
-/** What goes along unless the player leaves it out: the last minutes flown, and the game's log. Of the page that died before, too. */
-export interface Along { flight: boolean; log: boolean }
 /** Who is signed in, if anybody. */
 export const bugAccount = () => sources?.account();
 /** Whether this build records flights: else there is none to send. */
 export const recordsFlights = () => !!sources?.flight;
 
-async function gather(description: string, picture: HTMLCanvasElement | undefined, added: readonly Added[], along: Along, contactFor?: string): Promise<Unsent> {
-  const files: Unsent['files'] = {};
-  added.slice(0, BUG_ADDED.length).forEach(({ blob }, i) => { files[BUG_ADDED[i]] = blob; });
-  const [dev, before, screenshot] = await Promise.all([devState(), pageBefore().catch(() => undefined), picture && pictureFile(picture)]);
-  files.screenshot = screenshot;
-  if (along.log) files.log = asText(pageLog.text());
-  if (dev?.changes) files.changes = asText(dev.changes);
-  const flight = along.flight ? sources?.flight : undefined, now = safely(() => (flight ? joinPieces([flight.piece()], flight.meta()) : undefined));
+/** The game as it is now, for a report begun now: the log and the flight too, which the player may still leave out. */
+export async function gatherMoment(): Promise<Moment> {
+  const files: Moment['files'] = {}, at = Date.now();
+  files.log = asText(pageLog.text());
+  const flight = sources?.flight, now = safely(() => (flight ? joinPieces([flight.piece()], flight.meta()) : undefined));
   if (typeof now === 'object' && now.samples.length) files.flight = asJson(now);
+  const state = { game: told(sources?.info), device: safely(device), failedFiles: safely(failedFiles) }, settings = told(sources?.settings);
+  const [dev, before] = await Promise.all([devState(), pageBefore().catch(() => undefined)]);
+  if (dev?.changes) files.changes = asText(dev.changes);
   if (before) {
-    if (along.log) files.previous = asText(await logOf(before.id).catch(() => undefined) ?? '');
-    const flown = along.flight && before.flightMeta ? joinPieces(await piecesOf(before.id).catch(() => []), before.flightMeta) : undefined;
+    files.previous = asText(await logOf(before.id).catch(() => undefined) ?? '');
+    const flown = before.flightMeta ? joinPieces(await piecesOf(before.id).catch(() => []), before.flightMeta) : undefined;
     if (flown?.samples.length) files.previousFlight = asJson(flown);
   }
+  // The log's characters may take more bytes than counted.
+  for (const name of BUG_FILE_NAMES) if ((files[name]?.size ?? 0) > BUG_FILES[name].bytes) delete files[name];
+  return {
+    files,
+    report: {
+      v: BUG_REPORT_VERSION, id: bugId(new Date(at), crypto.getRandomValues(new Uint8Array(5))), kind: bugKind.value, at, appVersion: __APP_VERSION__,
+      stage: import.meta.env.MODE, runtime: runtime(), browser: browserSummary(), installId: telemetryInstallId() ?? undefined,
+      info: {
+        ...state, ...(dev && { repo: { ...dev, changes: undefined } }),
+        ...(before && { pageBefore: { ...before.info, opened: new Date(before.opened).toISOString(), lastSeen: new Date(before.at).toISOString(), died: before.id === crashedPage() } }),
+        settings,
+      },
+    },
+  };
+}
+
+/** The draft as it is sent: only what the player leaves in. */
+async function finished({ id, text, pictures, added, along, contactFor, moment }: Draft): Promise<Unsent> {
+  const files: Unsent['files'] = { ...moment.files }, shown = pictures.filter((p) => p.send).slice(0, BUG_PICTURES.length);
+  if (!along.log) { delete files.log; delete files.previous; }
+  if (!along.flight) { delete files.flight; delete files.previousFlight; }
+  await Promise.all(shown.map(async (picture, i) => { files[BUG_PICTURES[i]] = await withLines(picture); }));
+  added.slice(0, BUG_ADDED.length).forEach(({ blob }, i) => { files[BUG_ADDED[i]] = blob; });
   const info: Record<string, unknown> = {
-    game: told(sources?.info), device: safely(device), failedFiles: safely(failedFiles),
-    ...(dev && { repo: { ...dev, changes: undefined } }),
-    ...(before && { pageBefore: { ...before.info, opened: new Date(before.opened).toISOString(), lastSeen: new Date(before.at).toISOString(), died: before.id === crashedPage() } }),
+    ...moment.report.info,
+    ...(shown.length && { pictures: Object.fromEntries(shown.map(({ at }, i) => [BUG_PICTURES[i], new Date(at).toISOString()])) }),
     ...(added.length && { added: Object.fromEntries(added.map(({ name }, i) => [BUG_ADDED[i], name.slice(0, 200)])) }),
     ...(!(along.flight && along.log) && { leftOut: [!along.flight && 'flight', !along.log && 'log'].filter(Boolean) }),
-    settings: told(sources?.settings),
   };
   if (JSON.stringify(info).length > BUG_LIMITS.info) info.settings = 'left out: too large';
-  // The log's characters may take more bytes than counted, and all together may be too many: the least needed goes first.
-  for (const name of BUG_FILE_NAMES) if ((files[name]?.size ?? 0) > BUG_FILES[name].bytes) delete files[name];
+  // All together may be too many bytes: the least needed goes first.
   for (const name of ['previousFlight', 'changes', 'previous', 'flight'] as const) {
     if (Object.values(files).reduce((sum, blob) => sum + (blob?.size ?? 0), 0) > BUG_LIMITS.bytes - 200_000) delete files[name];
   }
-  const id = bugId(new Date(), crypto.getRandomValues(new Uint8Array(5)));
-  const report: BugReport = {
-    v: BUG_REPORT_VERSION, id, kind: bugKind.value, at: Date.now(), description: description.trim().slice(0, BUG_LIMITS.description), appVersion: __APP_VERSION__,
-    stage: import.meta.env.MODE, runtime: runtime(), browser: browserSummary(), installId: telemetryInstallId() ?? undefined, info,
-  };
-  return { id, report, files, contactFor };
+  return { id, report: { ...moment.report, description: text.trim().slice(0, BUG_LIMITS.description), info }, files, contactFor };
 }
 
 /** refused: this report will never be taken; later: no answer, or the server cannot take it now. */
@@ -207,25 +189,52 @@ const UNSENT_MOST = 10;
  * Keeps the report here, sends it, and forgets it once the server has it: a page closed or gone while it is on its way
  * loses nothing. The server takes one that comes twice for the same. `tell` hears 'sending' as soon as it is kept, so that
  * nobody waits for the network (a server that does not answer takes 20 s to give up on), and then how it went.
- * `contactFor`: the player who ticked "Contact me".
+ * saved: it is among the drafts, and goes from there; one the server refuses comes back.
  */
-export async function sendBugReport(
-  description: string, picture: HTMLCanvasElement | undefined, added: readonly Added[], along: Along, contactFor: string | undefined, tell: (result: BugResult) => void,
-) {
-  const made = await gather(description, picture, added, along, contactFor), { id } = made;
+export async function sendBugReport(draft: Draft, saved: boolean, tell: (result: BugResult) => void) {
+  const made = await finished(draft), { id } = made;
   const kept = await put('outbox', made).then(() => true, (err: unknown) => {
     logLine('warn', `bug report ${id}: not kept`, err); // storage blocked or full
     return false;
   });
-  if (kept) tell({ id, how: 'sending' });
+  if (kept) {
+    if (saved) await remove('drafts', id).catch(ignore);
+    tell({ id, how: 'sending' });
+  }
   const how = await send(made);
   if (how === 'later') {
     if (kept) tryAgain();
     return tell({ id, how: kept ? 'kept' : 'failed' });
   }
+  if (saved && kept && how === 'refused') await put('drafts', draft).catch(ignore);
+  if (saved && !kept && how === 'sent') await remove('drafts', id).catch(ignore);
   if (kept) await remove('outbox', id).catch(ignore);
   if (how === 'sent') bugSeen.value = false;
   tell({ id, how: how === 'sent' ? 'sent' : 'failed' });
+}
+
+/** How many went, wait here to go by themselves, and are drafts still: refused, or no room for more that wait. */
+export interface DraftsSent { sent: number; kept: number; stayed: number }
+/** One after the other: once the server does not take one, the others wait with it. */
+export async function sendDrafts(drafts: readonly Draft[]): Promise<DraftsSent> {
+  const went = { sent: 0, kept: 0, stayed: 0 }, waiting = (await all('outbox').catch(() => [])).length;
+  for (const draft of drafts) {
+    const told: BugResult['how'][] = [];
+    if (waiting + went.kept < UNSENT_MOST) {
+      if (went.kept) told.push(await keepForLater(draft));
+      else await sendBugReport(draft, true, ({ how }) => { told.push(how); }).catch((err: unknown) => { logLine('warn', `bug report ${draft.id}: not sent`, err); });
+    }
+    const how = told.at(-1);
+    went[how === 'sent' || how === 'kept' ? how : 'stayed']++;
+  }
+  return went;
+}
+async function keepForLater(draft: Draft): Promise<'kept' | 'failed'> {
+  try {
+    await put('outbox', await finished(draft));
+    await remove('drafts', draft.id);
+    return 'kept';
+  } catch { return 'failed'; }
 }
 
 const ignore = () => { /* no storage: nothing is kept */ };
