@@ -252,7 +252,7 @@ test('the nearest trees are drawn by count, sent to the graphics card only when 
   trees.update(new Vector3(21, 2, 21), new Vector3(21, 2, 21), camera);
   assert.equal(drawn(), 8, 'all of them round the camera, with the aircraft there');
   const sight = sightOf(camera, newSight());
-  assert.deepEqual([...sight.subarray(0, 6)], [0, 0, 1, 0, 1, 0]);
+  assert.deepEqual([...sight.subarray(0, 6)].map((v) => v + 0), [0, 0, 1, 0, 1, 0]);
   assert.ok(sight[8] < Math.cos(camera.fov / 2) && sight[6] < sight[8], 'wider than the picture, and as wide as it is');
   sent = asked = 0;
   trees.update(new Vector3(21.01, 2, 21), new Vector3(21, 2, 21), camera);
@@ -459,6 +459,7 @@ function sizedWood(all: number, size: number, count: number, high: number, detai
     shares() {
       scene.activeCamera = camera;
       plugin.bindForSubMesh({ updateFloat4: take, updateFloat3: take } as never, scene, scene.getEngine() as never, mesh.subMeshes[0]);
+      if (!given.nearestEye[3] && !given.nearestAircraft[3]) return new Float32Array(all); // the shader reads no more, nor is it given
       const { nearestEye: e, nearestAircraft: a, nearestStarts: s, nearestAhead: [ax, ay, az], nearestUp: [ux, uy, uz], nearestView: [ca, sa, ch, sh], nearestCurve: c } = given;
       const part = (radius: number, start: number, far: number) => (radius > 0 ? Math.min(Math.max((radius - far) / (radius - start), 0), 1) : 0);
       return Float32Array.from({ length: all }, (_, i) => {

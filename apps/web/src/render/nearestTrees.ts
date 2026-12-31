@@ -68,7 +68,7 @@ const LEFT_OVER = 2;
 export type Sight = Float32Array;
 export const newSight = (): Sight => Float32Array.of(0, 0, 1, 0, 1, 0, 0, 1, 0, 1);
 
-const AHEAD = Vector3.Forward(), UP = Vector3.Up(), way = new Vector3();
+const AHEAD = Vector3.Forward(), way = new Vector3();
 /** Half the height of a camera's picture, 1 m away, m. */
 function halfHigh(camera: Camera) {
   const half = Math.tan(camera.fov / 2);
@@ -81,12 +81,14 @@ export function pixelsOf(camera: Camera) {
   return (eye.outputRenderTarget ?? engine).getRenderHeight() * eye.viewport.height / 2 * Math.abs(eye.getProjectionMatrix().m[5]);
 }
 
-/** What a camera sees, the shape of its picture, and wider by as much on every side, rad. In VR, what either eye does. */
-export function sightOf(camera: Camera, sight: Sight, wider = WIDER) {
-  camera.getDirectionToRef(AHEAD, way);
-  way.normalize().toArray(sight, 0);
-  camera.getDirectionToRef(UP, way);
-  way.normalize().toArray(sight, 3);
+/**
+ * What a camera sees, the shape of its picture, and wider by as much on every side, rad. In VR, what either eye does.
+ * also: filled with the same, wider by as much as by. The camera is asked only once where it stands: it looks through all it is made of each time.
+ */
+export function sightOf(camera: Camera, sight: Sight, wider = WIDER, also?: Sight, by = 0) {
+  const { m: world } = camera.getWorldMatrix();
+  way.fromArray(world, 8).normalize().toArray(sight, 0);
+  way.fromArray(world, 4).normalize().toArray(sight, 3);
   const up = halfHigh(camera);
   let across = Math.atan(up * camera.getEngine().getAspectRatio(camera)), high = Math.atan(up);
   if (camera.rigCameras.length) across = high = HEADSET;
@@ -98,8 +100,15 @@ export function sightOf(camera: Camera, sight: Sight, wider = WIDER) {
     across = Math.max(across, apart + Math.atan((1 + Math.abs(m[8])) / Math.abs(m[0])));
     high = Math.max(high, apart + Math.atan((1 + Math.abs(m[9])) / Math.abs(m[5])));
   }
-  across = Math.min(across + wider, WIDEST);
-  high = Math.min(high + wider, WIDEST);
+  if (also) {
+    also.set(sight);
+    widen(also, across + by, high + by);
+  }
+  return widen(sight, across + wider, high + wider);
+}
+function widen(sight: Sight, across: number, high: number) {
+  across = Math.min(across, WIDEST);
+  high = Math.min(high, WIDEST);
   sight[6] = Math.cos(across);
   sight[7] = Math.sin(across);
   sight[8] = Math.cos(high);
@@ -331,10 +340,15 @@ uniform vec3 nearestUp;
   }
   override bindForSubMesh(ubo: UniformBuffer) {
     const s = this.spheres, { floatingOriginOffset: o, activeCamera } = this._material.getScene(); // o: as the shader's positions
-    const models = activeCamera && withoutModels.has(activeCamera) ? 0 : 1;
-    ubo.updateFloat4('nearestEye', s[0] - o.x, s[1] - o.y, s[2] - o.z, s[3] * models);
-    ubo.updateFloat4('nearestAircraft', s[4] - o.x, s[5] - o.y, s[6] - o.z, s[7] * models);
     ubo.updateFloat4('nearestStarts', s[8], s[9], s[24], s[SHARP]);
+    if (!s[3] && !s[7] || activeCamera && withoutModels.has(activeCamera)) {
+      // No models: the shader reads no more, and what does not change is not sent to the graphics card.
+      ubo.updateFloat4('nearestEye', 0, 0, 0, 0);
+      ubo.updateFloat4('nearestAircraft', 0, 0, 0, 0);
+      return;
+    }
+    ubo.updateFloat4('nearestEye', s[0] - o.x, s[1] - o.y, s[2] - o.z, s[3]);
+    ubo.updateFloat4('nearestAircraft', s[4] - o.x, s[5] - o.y, s[6] - o.z, s[7]);
     ubo.updateFloat3('nearestAhead', s[10], s[11], s[12]);
     ubo.updateFloat3('nearestUp', s[13], s[14], s[15]);
     ubo.updateFloat4('nearestView', s[16], s[17], s[18], s[19]);
@@ -580,6 +594,7 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
   }
   /** The trees no longer chosen go, and each kind with others to draw, or other tints, is sent again. */
   function send(eye: Vector3) {
+    if (!drawn.size) return; // nor were there any
     let farthest: NearTree | undefined, sent = false;
     measure();
     for (const kind of copies) {
@@ -659,9 +674,8 @@ export function nearestTrees(models: Mesh[][], count: number, pictures: Material
       const follow = 1 - Math.exp(-pictures.getScene().getEngine().getDeltaTime() / 1000 / FOLLOW);
       eye.toArray(spheres, 0);
       aircraft.toArray(spheres, 4);
-      sightOf(camera, sight, wider);
+      sightOf(camera, sight, wider, view, SPARE);
       if (curve) spheres.set(curve, 20); else spheres[23] = -1;
-      sightOf(camera, view, SPARE);
       camera.globalPosition.toArray(spheres, 35);
       // Little by little: the picture's resolution may change in steps.
       if (detail) {
