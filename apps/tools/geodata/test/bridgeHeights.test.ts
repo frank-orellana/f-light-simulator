@@ -56,6 +56,22 @@ test('one long slab bends where the scan has it higher in its middle', () => {
   assert.equal(atTrueHeight(slab, sides, [[0, 0, 3, 20]]).triangles.length, 2, 'a deck that is only too low is not cut');
 });
 
+test('a bridge is cut at the same places however its corners are numbered', () => {
+  const at: Measured = [[-150, 0, 0, 20], [-75, 0, 6, 20], [0, 0, 12, 20], [75, 0, 6, 20], [150, 0, 0, 20]];
+  // One end is farther from the middle, so that along the bridge is the same way each time.
+  const slab = [[-155, 20, -5], [150, 20, -5], [150, 20, 5], [-155, 20, 5]] as const;
+  const cutsOf = (order: number[]) => {
+    const points = order.map((i) => slab[i]), n = (i: number) => order.indexOf(i);
+    const { triangles, added } = atTrueHeight(points, [[n(0), n(1), n(2)], [n(0), n(2), n(3)]], at), all: (readonly number[])[] = [...points];
+    for (const [a, b, share] of added) all.push(all[a].map((v, k) => v + (all[b][k] - v) * share));
+    return { triangles: triangles.length, at: [...new Set(all.slice(4).map((p) => Math.round(p[0])))].sort((a, b) => a - b) };
+  };
+  const others = (left: number[]): number[][] => (left.length ? left.flatMap((i) => others(left.filter((j) => j !== i)).map((rest) => [i, ...rest])) : [[]]);
+  const first = cutsOf([0, 1, 2, 3]);
+  assert.ok(first.at.length >= 3, `${first.at.length} cuts`);
+  for (const order of others([0, 1, 2, 3])) assert.deepEqual(cutsOf(order), first, `corners in the order ${order.join(', ')}`);
+});
+
 test('the measured bridges are Boston\'s, none by more than twenty metres', () => {
   const all = Object.values(bridgeHeights());
   assert.ok(all.some((b) => b.name === 'Longfellow-Bridge'));

@@ -83,10 +83,11 @@ export function atTrueHeight(points: readonly (readonly [number, number, number]
   // What only stands under the bridge need not bend.
   const stretched = there.map(({ off }, i) => Math.abs(heights[i] - points[i][1] - off) > NEAR), cuts = new Set<number>();
   for (const [a, b, c] of triangles) {
-    for (const [p, q] of [[a, b], [b, c], [c, a]]) {
-      if (stretched[p] || stretched[q]) continue;
-      const from = along(all[p]), to = along(all[q]);
-      for (let n = Math.ceil((from + NEAR) / EVERY); p < q === from < to && n * EVERY < to - NEAR; n++) {
+    for (const edge of [[a, b], [b, c], [c, a]]) {
+      if (edge.some((p) => stretched[p])) continue;
+      // The way along the bridge, whichever way the triangle has it: an edge at a border is there one way only.
+      const [p, q] = along(all[edge[0]]) < along(all[edge[1]]) ? edge : [edge[1], edge[0]], from = along(all[p]), to = along(all[q]);
+      for (let n = Math.ceil((from + NEAR) / EVERY); n * EVERY < to - NEAR; n++) {
         const share = (n * EVERY - from) / (to - from);
         if (!cuts.has(n) && Math.abs(heightOf(between3([p, q, share])) - heights[p] - (heights[q] - heights[p]) * share) > BENDS) cuts.add(n);
       }
