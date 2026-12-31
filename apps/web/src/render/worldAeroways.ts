@@ -31,7 +31,7 @@ import {
 } from '@f-light/core/worldAeroways';
 import { noShine } from './noShine';
 import { Footing, type BuildQueue } from './buildQueue';
-import { GroundTriangles, Laid, type GroundPart, type OnGround } from './onGround';
+import { createShapes, GroundTriangles, Laid, layShapes, type GroundPart, type OnGround, type Shapes } from './onGround';
 import { createParkedAirliners } from './parkedAirliners';
 import { receiveShade } from './sceneryShade';
 import { createTaxiwaySigns, signSolids } from './taxiwaySigns';
@@ -65,14 +65,8 @@ interface TileEntry {
   used: number;
 }
 
-/** Markings lie this near the ground, m: built again where it has moved more, at one in FOOT of their corners. */
-const MOVED = 0.01, FOOT = 16;
-/** ms of laying in one step of a build. */
-const STEP = 1;
-
-/** Flat shapes seen from above, not yet on the ground: x and z of each corner, and three corners a triangle. */
-interface Shapes { corners: number[]; indices: number[] }
-const createShapes = (): Shapes => ({ corners: [], indices: [] });
+/** Markings lie this near the ground, m: built again where it has moved more. */
+const MOVED = 0.01;
 
 /** Its number. */
 function addCorner({ corners }: Shapes, x: number, z: number): number {
@@ -260,29 +254,6 @@ function appendHoldBar(shapes: Shapes, { x, z, heading, half }: HoldBar): void {
   for (const row of [2, 3]) for (let a = -half; a < half - 0.1; a += 2 * HOLD_DASH) line(row, a, Math.min(half, a + HOLD_DASH));
 }
 
-/** The box round shapes; none where there are none. */
-function boxOf(all: readonly Shapes[]): TileRect {
-  const box = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
-  for (const { corners } of all) for (let i = 0; i < corners.length; i += 2) {
-    box.x0 = Math.min(box.x0, corners[i]);
-    box.x1 = Math.max(box.x1, corners[i]);
-    box.z0 = Math.min(box.z0, corners[i + 1]);
-    box.z1 = Math.max(box.z1, corners[i + 1]);
-  }
-  return box;
-}
-
-/** Lays the shapes' triangles from the t-th index on, for a ms or so: the index to go on from. */
-function layFrom(t: number, { corners: c, indices }: Shapes, ground: GroundTriangles, laid: Laid): number {
-  const until = performance.now() + STEP;
-  do {
-    const p = 2 * indices[t], q = 2 * indices[t + 1], r = 2 * indices[t + 2];
-    laid.triangle(ground, c[p], c[p + 1], c[q], c[q + 1], c[r], c[r + 1]);
-    t += 3;
-  } while (t < indices.length && performance.now() < until);
-  return t;
-}
-
 /** Shades as level ground, as the paving of a runway does. */
 function levelNormals(count: number): Float32Array {
   const normals = new Float32Array(count);
@@ -363,8 +334,8 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
   const parked = createParkedAirliners(scene);
   const signs = createTaxiwaySigns(scene);
   const loaded = new Map<string, TileEntry>();
-  /** Used again by each tile: one is built at a time. */
-  const triangles = new GroundTriangles(), laid = new Laid();
+  /** Used again by each tile: a job begun runs to its end before the next (BuildQueue). */
+  const triangles = new GroundTriangles(), laid = new Laid(false);
   let map: FieldMap | undefined;
   let terrainSkip = 0;
   let defaultWidthM = 14;
@@ -443,33 +414,20 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
     const r = tileRect(activeMap.origin!, entry.tile);
     const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
     const width = r.x1 - r.x0, depth = r.z1 - r.z0;
-    const ground = (x: number, z: number) => heightAt(activeMap, x, z), footing = new Footing(activeMap.world?.chunksIn(r) ?? [], ground), groundAt = footing.heightAt;
+    const ground = (x: number, z: number) => heightAt(activeMap, x, z);
     const marks = entry.marks!, shapes = shapesOf(entry.data, marks.bars, r);
     yield;
 
-    const box = boxOf([shapes.apron, shapes.pave, shapes.line]);
-    triangles.begin(box.x0, box.z0, box.x1, box.z1);
-    for (const part of groundIn(box)) if (triangles.add(part)) yield;
-    triangles.sort();
-    yield;
     const layers: [string, Shapes, StandardMaterial, number][] = [
       ['Apron', shapes.apron, apronMat, APRON_LIFT], ['Pave', shapes.pave, taxiMat, TAXIWAY_LIFT], ['Line', shapes.line, lineMat, LINE_LIFT],
     ];
-    const parts: OnGround[] = [];
-    for (const [, layer, , lift] of layers) {
-      laid.begin(cx, cz, lift);
-      for (let t = 0; t < layer.indices.length;) {
-        t = layFrom(t, layer, triangles, laid);
-        yield;
-      }
-      const part = laid.take();
-      const { positions: p } = part;
-      for (let i = 0; i < p.length; i += 3 * FOOT) footing.keep(cx + p[i], cz + p[i + 2], p[i + 1] - lift);
-      parts.push(part);
-      yield;
-    }
-    if (isGone()) return;
+    const now = { tiles: () => activeMap.world?.chunksIn(r) ?? [], partsIn: groundIn, heightAt: ground };
+    const done = yield* layShapes(layers.map(([, layer, , lift]) => ({ shapes: layer, lift })), cx, cz, now, triangles, laid);
+    if (!done || isGone()) return; // not done: asked for again by update
+    const { parts, footing } = done, groundAt = footing.heightAt;
+    yield;
 
+    if (isGone()) return;
     clearMeshes(entry);
     entry.footing = footing;
     layers.forEach(([layer, , material], i) => {

@@ -2,6 +2,9 @@
 // along their edges. Between its corners a large flat triangle sinks into the ground or floats over it, and the height
 // looked up at a place (core heightAt) is not quite the drawn one: either way the ground shows through what lies a few
 // centimetres above it. No Babylon here: tested by itself (test/onGround.test.ts, test/streetRibbons.test.ts).
+import type { TerrainChunk } from '@f-light/core/terrain';
+import type { TileRect } from '@f-light/core/worldTiles';
+import { Footing, same, type HeightAt } from './buildQueue.ts';
 
 /** A part of the ground's mesh, placed at (x, z), and the rectangle it lies in. count: only so many of its indices, the first. */
 export interface GroundPart {
@@ -9,7 +12,7 @@ export interface GroundPart {
   x0: number; z0: number; x1: number; z1: number;
 }
 
-/** What to draw; positions from the place it was laid round, the height as it is. */
+/** What to draw; positions from the place it was laid round, the height as it is. normals: none where not asked for. */
 export interface OnGround { positions: Float32Array; normals: Float32Array; indices: Uint32Array }
 
 /** Of each triangle: x, y, z and the normal of its three corners, its area from above twice over, and the box it lies in. */
@@ -151,14 +154,18 @@ function keepLeftOf(n: number, ax: number, az: number, bx: number, bz: number): 
 
 /** Triangles laid on the ground: begin, then each, then take. Its lists are used again by the next. */
 export class Laid {
+  private readonly shaded: boolean;
   private positions = new Float32Array(3 * 4096);
-  private normals = new Float32Array(3 * 4096);
+  private normals = new Float32Array(0);
   private indices = new Uint32Array(3 * 4096);
   private corners = 0;
   private used = 0;
   private x0 = 0;
   private z0 = 0;
   private lift = 0;
+
+  /** shaded: with the ground's normals. */
+  constructor(shaded: boolean) { this.shaded = shaded; }
 
   /** Positions from (x0, z0), lifted lift metres above the ground. */
   begin(x0: number, z0: number, lift: number) {
@@ -185,7 +192,7 @@ export class Laid {
       if (!n) continue;
       const { corners } = this;
       const positions = this.positions = roomFor(this.positions, 3 * (corners + n));
-      const normals = this.normals = roomFor(this.normals, 3 * (corners + n));
+      const normals = this.normals = this.shaded ? roomFor(this.normals, 3 * (corners + n)) : this.normals;
       const indices = this.indices = roomFor(this.indices, this.used + 3 * (n - 2));
       for (let i = 0, o = 3 * corners; i < n; i++, o += 3) {
         const x = shape[2 * i], z = shape[2 * i + 1];
@@ -193,7 +200,7 @@ export class Laid {
         positions[o] = x - x0;
         positions[o + 1] = at[g + 1] * wa + at[b + 1] * wb + at[c + 1] * wc + lift;
         positions[o + 2] = z - z0;
-        for (let k = 0; k < 3; k++) normals[o + k] = at[g + 3 + k] * wa + at[b + 3 + k] * wb + at[c + 3 + k] * wc;
+        if (this.shaded) for (let k = 0; k < 3; k++) normals[o + k] = at[g + 3 + k] * wa + at[b + 3 + k] * wb + at[c + 3 + k] * wc;
       }
       // Counter-clockwise from above (x right, z up), Babylon's front.
       for (let i = 2; i < n; i++) {
@@ -208,6 +215,73 @@ export class Laid {
   /** All of them, in lists of their own. */
   take(): OnGround {
     const { corners, used } = this;
-    return { positions: this.positions.slice(0, 3 * corners), normals: this.normals.slice(0, 3 * corners), indices: this.indices.slice(0, used) };
+    return { positions: this.positions.slice(0, 3 * corners), normals: this.normals.slice(0, this.shaded ? 3 * corners : 0), indices: this.indices.slice(0, used) };
   }
+}
+
+/** Flat shapes seen from above, not yet on the ground: x and z of each corner, and three corners a triangle. */
+export interface Shapes { corners: number[]; indices: number[] }
+export const createShapes = (): Shapes => ({ corners: [], indices: [] });
+
+/** The box round shapes. */
+function boxOf(all: readonly Shapes[]): TileRect {
+  const box = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
+  for (const { corners } of all) for (let i = 0; i < corners.length; i += 2) {
+    box.x0 = Math.min(box.x0, corners[i]);
+    box.x1 = Math.max(box.x1, corners[i]);
+    box.z0 = Math.min(box.z0, corners[i + 1]);
+    box.z1 = Math.max(box.z1, corners[i + 1]);
+  }
+  return box;
+}
+
+/** ms of laying in one step. */
+const STEP = 1;
+
+/** Lays the shapes' triangles from the t-th index on, for a ms or so: the index to go on from. */
+function layFrom(t: number, { corners: c, indices }: Shapes, ground: GroundTriangles, laid: Laid): number {
+  const until = performance.now() + STEP;
+  do {
+    const p = 2 * indices[t], q = 2 * indices[t + 1], r = 2 * indices[t + 2];
+    laid.triangle(ground, c[p], c[p + 1], c[q], c[q + 1], c[r], c[r + 1]);
+    t += 3;
+  } while (t < indices.length && performance.now() < until);
+  return t;
+}
+
+/** The ground now, which other tiles may stream into: its tiles there, the parts drawn in a box, and its height. */
+export interface GroundNow { tiles(): readonly TerrainChunk[]; partsIn(box: TileRect): readonly GroundPart[]; heightAt: HeightAt }
+
+/** One in so many of the laid corners is looked at again when the ground's tiles change. */
+const FOOT = 16;
+
+/**
+ * Lays each layer of shapes so many metres above the ground, positions from (x0, z0), in steps of a job (BuildQueue): what to
+ * draw of each, and the footing to ask when to do it again. Nothing where the ground's tiles changed meanwhile: do it again.
+ * triangles and laid may be those of a job that ended half way: each is begun anew here.
+ */
+export function* layShapes(
+  layers: readonly { shapes: Shapes; lift: number }[], x0: number, z0: number, ground: GroundNow, triangles: GroundTriangles, laid: Laid,
+): Generator<void, { parts: OnGround[]; footing: Footing } | undefined> {
+  const tiles = ground.tiles(), box = boxOf(layers.map(({ shapes }) => shapes));
+  if (box.x0 < box.x1) {
+    triangles.begin(box.x0, box.z0, box.x1, box.z1);
+    for (const part of ground.partsIn(box)) if (triangles.add(part)) yield;
+    triangles.sort();
+    yield;
+  }
+  const parts: OnGround[] = [];
+  for (const { shapes, lift } of layers) {
+    laid.begin(x0, z0, lift);
+    for (let t = 0; t < shapes.indices.length;) {
+      t = layFrom(t, shapes, triangles, laid);
+      yield;
+    }
+    parts.push(laid.take());
+  }
+  if (!same(tiles, ground.tiles())) return undefined;
+  // The height looked up, not the drawn one laid on, as it is compared with the one looked up then.
+  const footing = new Footing(tiles, ground.heightAt, Math.ceil(parts.reduce((sum, { positions }) => sum + positions.length / 3, 0) / FOOT) + 64);
+  for (const { positions: p } of parts) for (let i = 0; i < p.length; i += 3 * FOOT) footing.heightAt(x0 + p[i], z0 + p[i + 2]);
+  return { parts, footing };
 }

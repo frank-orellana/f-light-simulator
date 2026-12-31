@@ -60,7 +60,7 @@ export function streetTiles(streets: readonly Street[], side: number, skip: (x: 
 export const OUT = LONGEST / 2 + 15;
 
 /** Written over by each square, whose ribbons are laid at once: thousands are in a long flight. */
-const found = new GroundTriangles(), laid = new Laid();
+const found = new GroundTriangles(), laid = new Laid(true);
 
 /** The ground's triangles under the streets of tile i, j, good until the next call. */
 export function groundUnder(parts: readonly GroundPart[], i: number, j: number, side: number): GroundTriangles {

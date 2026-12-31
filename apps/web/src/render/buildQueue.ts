@@ -66,8 +66,9 @@ export type BuildQueue = ReturnType<typeof createBuildQueue>;
 
 /** ms the ground has been as it is before anything is built on it again: tiles come in one finer than the other. */
 const STILL = 1500;
-type HeightAt = (x: number, z: number) => number;
-const same = (a: readonly TerrainChunk[], b: readonly TerrainChunk[]) => a.length === b.length && b.every((chunk) => a.includes(chunk));
+export type HeightAt = (x: number, z: number) => number;
+/** Whether the ground's tiles are the same ones. */
+export const same = (a: readonly TerrainChunk[], b: readonly TerrainChunk[]) => a.length === b.length && b.every((chunk) => a.includes(chunk));
 
 /**
  * What a tile's things were built on: the ground's tiles then (WorldGround.chunksIn), and its height at each
@@ -94,8 +95,7 @@ export class Footing {
     };
   }
 
-  /** Something was built at this place, on ground this high: for a build of several frames, in which the ground may change. */
-  keep(x: number, z: number, y: number) {
+  private keep(x: number, z: number, y: number) {
     const at = 3 * this.count++;
     if (at + 3 > this.places.length) {
       const more = new Float64Array(2 * at + 3);

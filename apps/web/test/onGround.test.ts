@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GroundTriangles, Laid, type GroundPart, type OnGround } from '../src/render/onGround.ts';
+import type { TerrainChunk } from '@f-light/core/terrain';
+import { GroundTriangles, Laid, layShapes, type GroundPart, type OnGround, type Shapes } from '../src/render/onGround.ts';
 
 const hills = (x: number, z: number) => 2 * Math.sin(x / 17) + Math.cos(z / 11);
 
@@ -24,7 +25,7 @@ function drawn(part: GroundPart, cell: number, x: number, z: number) {
 }
 
 function lay(parts: GroundPart[], box: [number, number, number, number], triangles: [number, number, number, number, number, number][], lift = 0.01) {
-  const found = new GroundTriangles(), laid = new Laid();
+  const found = new GroundTriangles(), laid = new Laid(false);
   found.begin(...box);
   for (const part of parts) found.add(part);
   found.sort();
@@ -66,7 +67,7 @@ test('of a part only the first count indices, and nothing where there is no grou
 });
 
 test('its lists used again hold nothing of the one before, and what was taken stays as it was', () => {
-  const part = ground(0, 0, 10, 10), found = new GroundTriangles(), laid = new Laid();
+  const part = ground(0, 0, 10, 10), found = new GroundTriangles(), laid = new Laid(false);
   const next = (size: number) => {
     found.begin(0, 0, 100, 100);
     found.add(part);
@@ -78,4 +79,52 @@ test('its lists used again hold nothing of the one before, and what was taken st
   const first = next(80), kept = [...first.positions];
   assert.ok(Math.abs(area(next(40)) - 800) < 0.01);
   assert.deepEqual([...first.positions], kept);
+});
+
+/** Ground of one tile that can be changed for another, so much higher; what is asked of it, and a job's state between tiles. */
+function changingGround() {
+  const part = ground(0, 0, 10, 10), raised = (by: number): GroundPart => ({ ...part, positions: Array.from(part.positions, (v, k) => (k % 3 === 1 ? v + by : v)) });
+  let height = 0, tiles: TerrainChunk[] = [], asked = 0;
+  const change = (by: number) => { height = by; tiles = [{ size: 2, heights: new Float32Array(4) }]; };
+  change(0);
+  const now = { tiles: () => tiles, partsIn: () => { asked++; return [raised(height)]; }, heightAt: (x: number, z: number) => hills(x, z) + height };
+  const found = new GroundTriangles(), laid = new Laid(false);
+  const shapes: Shapes = { corners: [0, 0, 90, 0, 0, 90], indices: [0, 1, 2] };
+  const start = (layers = [{ shapes, lift: 0.01 }]) => layShapes(layers, 10, 20, now, found, laid);
+  const finish = (job: ReturnType<typeof start>) => { for (;;) { const { done, value } = job.next(); if (done) return value || undefined; } };
+  return { part, change, now, start, finish, asked: () => asked };
+}
+
+test('ground that changes while it is laid on: laid once more, then no more', () => {
+  const { part, change, now, start, finish } = changingGround(), job = start();
+  job.next(); // its triangles are read
+  change(3);
+  assert.equal(finish(job), undefined);
+  const { parts, footing } = finish(start())!;
+  for (const { x, y, z, area } of triangles(parts[0])) if (area > 1e-3) assert.ok(Math.abs(y - drawn(part, 10, x, z) - 3.01) < 1e-4);
+  assert.equal(footing.isLeft(now.tiles(), now.heightAt, 0.01, 0), false);
+  assert.equal(footing.isLeft(now.tiles(), now.heightAt, 0.01, 9000), false);
+});
+
+test('other tiles of the same height are no reason to lay again, though the drawn ground is not quite the one looked up; higher ones are', () => {
+  const { change, now, start, finish } = changingGround(), { parts, footing } = finish(start())!, { positions: p } = parts[0];
+  assert.ok(Array.from({ length: p.length / 3 }, (_, i) => Math.abs(p[3 * i + 1] - 0.01 - now.heightAt(10 + p[3 * i], 20 + p[3 * i + 2]))).some((off) => off > 0.01));
+  change(0);
+  footing.isLeft(now.tiles(), now.heightAt, 0.01, 0);
+  assert.equal(footing.isLeft(now.tiles(), now.heightAt, 0.01, 2000), false);
+  change(0.02);
+  footing.isLeft(now.tiles(), now.heightAt, 0.01, 3000);
+  assert.equal(footing.isLeft(now.tiles(), now.heightAt, 0.01, 5000), true);
+});
+
+test('a job left half way leaves nothing in the next; without shapes no ground is asked for', () => {
+  const { start, finish, asked } = changingGround(), whole = finish(start())!.parts[0], left = start();
+  left.next();
+  left.next();
+  left.next();
+  assert.deepEqual(finish(start())!.parts[0], whole);
+  assert.equal(whole.normals.length, 0);
+  const before = asked(), none = finish(start([{ shapes: { corners: [], indices: [] }, lift: 0.01 }]))!;
+  assert.equal(none.parts[0].indices.length, 0);
+  assert.equal(asked(), before);
 });
