@@ -3,7 +3,7 @@
 // shadowed as in the game, with an orbit camera. To tune a set of trees (docs/TREES.md).
 // Not for players: its text is not translated, and it is not in the build.
 //   ?solids=1 (what the physics makes solid, in red over the near trees)
-//   ?tree_set=<set> (another set of trees, with its own solids; old-trees: those the game had before)
+//   ?tree_set=<set> (another set of trees, with its own solids)
 //   ?season=summer|autumn  &alpha=<rad>&beta=<rad>&radius=<m> (camera)
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
@@ -60,7 +60,7 @@ const row = (k: number) => (k - (trees.info.kinds.length - 1) / 2) * SPACING;
 const meshes = treeMeshes(scene, trees);
 // An oak's summer green, or a russet autumn, as field.ts tints them; the kind in w.
 const tint = autumn ? [0.46, 0.27, 0.1] : [0.24, 0.36, 0.13];
-const near = trees.models ? modelMeshes(scene, trees, trees.models, false) : trees.info.kinds.map((_, k) => [meshes.trunks, meshes.clusters, meshes.cores].flatMap((parts) => parts[k] ?? []));
+const near = modelMeshes(scene, trees, trees.models ?? [], false);
 const columns = [near, meshes.billboards.map((mesh) => [mesh]), trees.info.kinds.map(() => [meshes.impostor])];
 const placed = new Map<Mesh, { at: number[]; tint: number[] }>();
 columns.forEach((kinds, column) => kinds.forEach((parts, k) => parts.forEach((mesh) => {
@@ -100,7 +100,7 @@ if (params.get('solids')) {
 }
 const casting = { casters: () => ({ trees: meshes.billboards, buildings: [] }), version: 0 }; // only the billboards cast in the game
 const triangles = near.map((parts) => parts.reduce((sum, mesh) => sum + mesh.getTotalIndices() / 3, 0)).join('/');
-label.textContent = `kinds ${trees.info.kinds.join('/')} (front to back) | near ${triangles} tris | billboards 12 tris | impostor 2`;
+label.textContent = `kinds ${trees.info.kinds.join('/')} (front to back) | near ${triangles} tris | billboards ${meshes.billboards[0].getTotalIndices() / 3} tris | impostor ${meshes.impostor.subMeshes[0].indexCount / 3}`;
 
 const aircraft = [MeshBuilder.CreateBox('aircraft', { size: 0.01 }, scene)]; // without one Babylon leaves all shadows out
 engine.runRenderLoop(() => {
