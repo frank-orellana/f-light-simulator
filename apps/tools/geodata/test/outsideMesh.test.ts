@@ -72,6 +72,15 @@ test('a shaft open under what stands on it is solid, and a bow over a dome gets 
   }
 });
 
+test('steps come out of our ground where that takes them for a slope', () => {
+  const steps = box([-4, 0, 10], [4, 1, 12], STONE, GRASS), house = box([-10, 0, -10], [10, 12, 10], STONE, ROOF), tops = (ground: number) => {
+    const { parts, down } = outsideParts([...house, ...steps], house, { at: AT, sea: 10, ground: (_, z) => (z > 9 ? ground : 9), lot: 1 });
+    return parts.flatMap(({ solid }) => solid.points.map((p) => p[1] - down)).filter((y) => y > 0.5 && y < 5).map((y) => Math.round(y * 10) / 10);
+  };
+  assert.equal(Math.max(...tops(9)), 1);
+  assert.equal(Math.max(...tops(11.5)), 1.5);
+});
+
 test('lines on a wall or a roof are left out, a pole on the ground is not', () => {
   const house = box([-10, 0, -10], [10, 12, 10], STONE, ROOF), count = (faces: OutsideFace[]) => partsOf(faces).reduce((n, p) => n + p.solid.triangles.length, 0);
   assert.equal(count([...house, ...box([-9, 11.98, 0], [9, 12.03, 0.1], GRASS, GRASS)]), count(house));
