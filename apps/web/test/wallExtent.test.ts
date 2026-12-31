@@ -36,8 +36,8 @@ test('it follows ground that loads later, a few places a frame', () => {
   assert.equal(extent(area, ground).floor, -110);
 });
 
-test('the far haze is seen whole from inside, and not at all from well outside, on any side', () => {
-  for (const [x, z] of [[0, 0], [-1500, -1000], [1500, 2000]]) assert.equal(hazeSeenFrom(area, x, z), 1);
-  for (const [x, z] of [[-1550, 0], [1550, 0], [0, -1050], [1550, 2050]]) assert.equal(hazeSeenFrom(area, x, z), 0.5);
-  for (const [x, z] of [[-1600, 0], [1700, 0], [0, -5000], [0, 2100], [1700, 2200]]) assert.equal(hazeSeenFrom(area, x, z), 0);
+test('the far haze is seen whole from inside, less near the edge, and not at all from outside, on any side', () => {
+  for (const [x, z] of [[0, 0], [-1400, -900], [1400, 1900]]) assert.equal(hazeSeenFrom(area, x, z), 1);
+  for (const [x, z] of [[-1450, 0], [1450, 0], [0, -950], [1450, 1950]]) assert.equal(hazeSeenFrom(area, x, z), 0.5);
+  for (const [x, z] of [[-1500, 0], [1501, 0], [0, -5000], [0, 2050], [1700, 2200]]) assert.equal(hazeSeenFrom(area, x, z), 0);
 });
