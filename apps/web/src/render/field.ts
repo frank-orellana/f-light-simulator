@@ -170,7 +170,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       const flat = s.ridge === undefined;
       const house: House = {
         x: s.x, z: s.z, heading: s.heading ?? 0, width: s.width, length: s.length, foot: s.top - h, ground, top: s.top, ridge: s.ridge, shape: s.roof,
-        eave: s.kind === 'hangar' ? 0.3 : 0.4, doors: s.doors, ...paintOf({ kind: s.kind, tall, area, flat, walls: s.walls, cover: s.cover }, n, wallLot(n, tall), FLAT_ROOF),
+        eave: s.kind === 'hangar' ? 0.3 : 0.4, doors: s.doors, ...paintOf({ kind: s.kind, tall, area, flat, walls: s.walls, cover: s.cover, doors: s.doors }, n, wallLot(n, tall), FLAT_ROOF),
       };
       if (s.kind === 'hangar' || (s.kind !== 'house' && flat)) {
         (large ??= new Houses(0, 0)).add(house);

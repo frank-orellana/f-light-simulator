@@ -74,3 +74,9 @@ test('withDoors: hangars with doors keep them, and no paving means none', () => 
   assert.equal(withDoors(withDoors(map)).structures[1].doors, own);
   assert.equal(withDoors({ ...map, structures: map.structures.slice(0, 1) }).structures[0].doors, undefined);
 });
+
+test('facing: not by the apron a hangar stands on, and not into the hangar before it', () => {
+  const own = hangar({ x: 60, z: 0 }), apron = paving({ kind: 'apron', x: 60, width: 100, length: 100 });
+  assert.equal(facing(own, [apron, paving({})]), 3); // the taxiway is west of it
+  assert.equal(facing(own, [apron, paving({})], [own, hangar({ x: 35, z: 0 })]), 1);
+});

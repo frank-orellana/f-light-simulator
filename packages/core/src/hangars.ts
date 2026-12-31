@@ -37,7 +37,7 @@ const METAL: readonly RoofPaint[] = ['white', 'silver', 'silver', 'grey', 'green
 /** A building's paints by lot (0..1): those of its walls go with its roof, where that is known. */
 export function paintsFor(lot: number, cover: RoofPaint = METAL[Math.floor(lot * METAL.length)]): { walls: WallPaint; cover: RoofPaint } {
   const walls = WITH[cover], again = lot * 97.31 % 1; // not the same lot twice, or a roof always had the same walls
-  return { walls: walls[Math.floor(again * walls.length)], cover };
+  return { walls: walls[Math.floor(again * again * walls.length)], cover };
 }
 
 /** A side of a building: 0 its +z end, 1 its +x side, 2 its -z end, 3 its -x side, in its own axes. */
@@ -63,10 +63,34 @@ export function doorsOn(hangar: Structure, side: Side): Door[] {
   return [{ side, along: 0, width: Math.min(0.78 * (end ? width : length), 24), height: Math.min(0.82 * eaves, 6.5) }];
 }
 
-/** Which side of a building faces the nearest of these paved areas. */
-export function facing(building: Structure, paved: readonly Structure[]): Side {
+/** How far before a wall another building leaves no room for a door, m. */
+const ROOM = 6;
+
+/** Whether a point is on a structure's footprint. */
+function on(s: Structure, x: number, z: number) {
+  const h = s.heading ?? 0, sin = Math.sin(h), cos = Math.cos(h), dx = x - s.x, dz = z - s.z;
+  return Math.abs(dx * cos - dz * sin) < s.width / 2 && Math.abs(dx * sin + dz * cos) < s.length / 2;
+}
+
+/**
+ * Which side of a building faces the nearest of these paved areas, one it stands on aside; the other
+ * side where another of `beside` stands close before that one.
+ */
+export function facing(building: Structure, paved: readonly Structure[], beside: readonly Structure[] = []): Side {
+  const side = nearest(building, paved), h = building.heading ?? 0;
+  const blocked = (s: Side) => {
+    const out = (s < 2 ? 1 : -1) * ((s % 2 ? building.width : building.length) / 2 + ROOM), angle = s % 2 ? h + Math.PI / 2 : h;
+    const x = building.x + out * Math.sin(angle), z = building.z + out * Math.cos(angle);
+    return beside.some((b) => b !== building && on(b, x, z));
+  };
+  const other = (side + 2) % 4 as Side;
+  return blocked(side) && !blocked(other) ? other : side;
+}
+
+function nearest(building: Structure, paved: readonly Structure[]): Side {
   let best = Infinity, toX = 0, toZ = 0;
-  for (const p of paved) {
+  const around = paved.filter((p) => !on(p, building.x, building.z));
+  for (const p of around.length ? around : paved) {
     // The nearest point of p's footprint: in p's own axes, clamped to its sides.
     const h = p.heading ?? 0, sin = Math.sin(h), cos = Math.cos(h);
     const dx = building.x - p.x, dz = building.z - p.z;

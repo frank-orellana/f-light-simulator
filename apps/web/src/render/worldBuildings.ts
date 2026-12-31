@@ -223,7 +223,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       houses.add({
         x, z, heading: b.heading, width: b.width, length: b.length, foot: ground - FOUNDATION, ground, top: ground + b.eave,
         ridge: pitched ? ground + b.ridge : undefined, eave: 0.35, shape: b.roof, doors: b.doors,
-        ...paintOf({ kind: b.kind, tall, area, flat: !pitched, walls: b.walls, cover: b.cover }, seedBase + n, wallLot(seedBase + n, tall), FLAT_ROOF_COL),
+        ...paintOf({ kind: b.kind, tall, area, flat: !pitched, walls: b.walls, cover: b.cover, doors: b.doors }, seedBase + n, wallLot(seedBase + n, tall), FLAT_ROOF_COL),
       });
     };
 

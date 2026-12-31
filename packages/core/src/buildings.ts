@@ -31,7 +31,8 @@ export const fromRows = (rows: readonly BuildingRow[]): Structure[] =>
 export function withDoors(map: FieldMap): FieldMap {
   const paved = map.structures.filter((s) => s.kind === 'runway' || s.kind === 'taxiway' || s.kind === 'apron');
   if (!paved.length) return map;
-  return { ...map, structures: map.structures.map((s) => (s.kind === 'hangar' && !s.doors ? { ...s, doors: doorsOn(s, facing(s, paved)) } : s)) };
+  const beside = map.structures.filter((s) => s.kind === 'hangar');
+  return { ...map, structures: map.structures.map((s) => (s.kind === 'hangar' && !s.doors ? { ...s, doors: doorsOn(s, facing(s, paved, beside)) } : s)) };
 }
 
 /** The map with these buildings added (its buildingsFile, once loaded). */

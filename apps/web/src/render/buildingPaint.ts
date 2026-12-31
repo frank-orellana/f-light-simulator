@@ -12,6 +12,7 @@ interface Painted {
   /** The whole building's height and the ground all its parts cover. */
   tall: number; area: number; flat: boolean;
   walls?: WallPaint; cover?: RoofPaint;
+  doors?: readonly unknown[];
 }
 
 /** What the walls, the roof and the doors look like; n: the building's number, lot: that of its walls (facades.ts, wallLot). flatRoof: the usual shade of a flat roof. */
@@ -22,5 +23,6 @@ export function paintOf(b: Painted, n: number, lot: number, flatRoof: Colour): {
   }
   const { walls, cover } = { ...paintsFor(pick(lot), b.cover), ...(b.walls && { walls: b.walls }) };
   // Painted, it is an airport's: of boards or sheet metal, not of brick or glass.
-  return { facade: b.kind === 'hangar' ? 'hall' : 'boards', wall: WALL_PAINTS[walls], roof: ROOF_PAINTS[cover], door: DOOR_PAINTS[walls] };
+  // A row of hangars has doors where another has windows.
+  return { facade: b.kind !== 'hangar' ? 'boards' : (b.doors?.length ?? 0) > 1 ? 'plain' : 'hall', wall: WALL_PAINTS[walls], roof: ROOF_PAINTS[cover], door: DOOR_PAINTS[walls] };
 }
