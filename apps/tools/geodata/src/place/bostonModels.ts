@@ -133,7 +133,9 @@ export function parseObj(text: string) {
 }
 /** Parts that a bridge is cut into, m a side: a tile holds what is near its middle. */
 const SPAN = 300;
+/** A bridge's colour, and that of those which are known, by the model's name. */
 const BRIDGE = [182, 178, 170] as const;
+const PAINT: Record<string, readonly [number, number, number]> = { 'Tobin-Bridge': [92, 140, 126] };
 
 /** The current models in one of the city's tiles, each with its Wavefront file. */
 async function* modelsIn(name: string, bridges: boolean): AsyncGenerator<{ meta: Meta; obj: string }> {
@@ -210,7 +212,7 @@ export async function* bostonParts(tile: TileKey, bridges = false): AsyncGenerat
         }
         for (const part of parts.values()) {
           const { centre, solid } = placed(part, 0);
-          yield { solid: trimmed(solid), centre, lot, look: () => ({ facade: 'plain', wall: BRIDGE }), bridge: true, error: 0.7 };
+          yield { solid: trimmed(solid), centre, lot, look: () => ({ facade: 'plain', wall: PAINT[meta.Name ?? ''] ?? BRIDGE }), bridge: true, error: 0.7 };
         }
         continue;
       }
