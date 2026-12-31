@@ -355,6 +355,8 @@ async function compare(browser: Browser, before: string, after: string, presets:
       const file = `${preset}-${name}.png`;
       const differs = await difference(page, join(shots.before, file), join(shots.after, file));
       console.log(`  ${name.padEnd(16)} ${cells.join('   ')}   picture ${(differs * 100).toFixed(2)}% different`);
+      const each = (of: (r: BenchResult) => number) => `${seen.before.map((r) => of(r.scenes[name])).join(' ')} → ${seen.after.map((r) => of(r.scenes[name])).join(' ')}`;
+      console.log(`  ${''.padEnd(16)} each run: cpu ${each((r) => r.cpu.median)}   cpu p95 ${each((r) => r.cpu.p95)}`);
     }
   }
   console.log(`\nPictures: ${join(perf, 'shots')}`);
