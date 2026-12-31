@@ -717,14 +717,27 @@ alone. One run a row, and rows of the same code differed by up to 5 ms over the 
   | The old trees | 45.7 | 59.2 | 54.9 |
   | A mesh a kind (6b46f140) | 39.4 | 54.3 | 48.1 |
   | Bound once (cfc054d4), two sessions | 39.6, 40.3 | 55.5, 58.6 | 48.7, 50.3 |
-  | And the rule and cheaper pictures (9fe17a4e: now), two sets | 44.5, 45.1 | 60.6 | 49.5, 52.3 |
+  | And the rule and cheaper pictures (9fe17a4e), two sets | 44.5, 45.1 | 60.6 | 49.5, 52.3 |
   | No near models (`--tree-near 0`) | 37.7 | 59.4 | 52.8 |
 
-  So over the woods and in the overview Low is as fast as with the old trees; in flight it is still 3 to 5 frames slower. Inside a wood nothing changed
+  So over the woods and in the overview Low is as fast as with the old trees; in flight it is still some 3 frames slower (below). Inside a wood nothing changed
   (51.3 to 50.0 and 51.2 to 50.6 frames, the work a frame 59.4 to 55.9 and 59.3 to 58.0 ms); over the woods the work went from 66.8 to 59.9 ms.
 
   From the air the 32 near models cost 1.7 to 2.7 ms of script for 6 to 10 draws, and show nothing there: since then a tree is a model on Low only where
-  its picture has too few pixels (TREES.md, "In the game"), so none are drawn. Choosing alone, 40 m up over a dense wood (Node, PC): 0.029 to
+  its picture has too few pixels (TREES.md, "In the game"). In `flight` that is 2 or 3 tall trees in 4 of 7 frames.
+  **Those frames took 2 ms more**: Babylon's work for each material drawn, 0.85 ms each on the Blackview, for the wood's and the leaves' one or two; choosing
+  and sending is 0.3 ms of it. So the trees' materials are frozen (`softEdges.ts`, `freezeSoft`): the near models' draws went from 1.2 to
+  0.8 ms a frame. Low, `flight`, the Blackview, 2026-12-31, frames a second; the new trees in turns, main (013666d2) and 85c304c7. f0e3593d has all but the frozen materials:
+
+  | | Before | After |
+  |---|---:|---:|
+  | The new trees | 49.0, 49.3, 48.1 | 51.2, 51.1, 51.9 |
+  | The old trees | 52.8, 52.0 (f0e3593d) | 54.1, 55.2 |
+  | No near models | 54.6, 53.3 (f0e3593d) | 54.4, 54.0 |
+
+  On High on the PC (processor 4x slower, other work running) no change is proven: `work` 18.7 to 14.5 and 20.2 to 14.0 ms in flight, but `cpu` 18.7 to
+  18.9 and 14.1 to 16.3; in a profile what was changed is under 0.2 ms there.
+  Choosing alone, 40 m up over a dense wood (Node, PC): 0.029 to
   0.007 ms a frame on Low, and with `?tree_sharp=1` on High at 1,080 lines 0.145 to 0.128, 0.027 there from 150 m up. Over the woods they pay for themselves:
   1.4 ms a frame less with them (25.2 against 26.6), as each hides the pictures behind it.
 - **On maps with a streamed world** (2026-12-30, desktop, processor at full speed): only the map's own trees become models, never those of
@@ -998,7 +1011,10 @@ been worth 234 k -> 156 k triangles and 48-50 -> 56-57 fps on the kPad. Around M
 - Ribbons are cut along the drawn ground's triangles (`render/onGround.ts`): laid on core `heightAt` the ground showed through.
   Taxiways, aprons and their lines (`render/worldAeroways.ts`) are laid by the same code, a tile a build job of steps of about 1 ms (a large apron's outline 3). They are
   laid once, on the exact ground, and again only where its height has moved over 1 cm: not for its coarser far versions.
-- Where streets cross, the stencil lets one of them paint each pixel. Downtown's tile is cut up over frames, 1 ms in each.
+- Where streets cross, the stencil lets one of them paint each pixel.
+- A tile is made in steps (a part of the ground, or 16 stretches of street), 1 ms a frame, from 250 m before it shows; one that should show
+  already, 8 ms a frame. The nearest one is made while the map loads, wherever it is, which also builds the shader, and the last one is kept. Before,
+  the first tile and its shader came in flight: on the Blackview two frames of 63 to 128 ms, 92 and 96 frames into `flight`, with any trees. They are gone.
 - **Shine**: ground, paving and walls have a black specular colour, but every pixel worked it out; `render/noShine.ts`
   leaves it out (3 to 5 of 52 ms on the kPad downtown).
 - `CUSTOM_FRAGMENT_UPDATE_ALPHA` is only reached by a StandardMaterial with a diffuse texture; without one, change

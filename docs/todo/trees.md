@@ -76,8 +76,8 @@ Stopped on 2026-12-29 and taken off this list (in git before that day): the Blen
       - [ ] Frank looks at Medium, High and Ultra with models only where the pictures run out of pixels, as on Low (`?tree_sharp=1`), beside them as they are (to 500 m).
       - [ ] Pictures cut closer, the look kept: each corner by its own slope takes 8 % off a billboard's area, 6 % off an impostor's (worked out, not
             built; it changes `trees.json`, so every set is made again with `pnpm tree-set`).
-      - [ ] Low in flight on the Blackview is still 3 to 5 frames slower than with the old trees (PERFORMANCE.md, "What the near trees cost"): `scenery` takes
-            0.9 ms a frame there, not 0.2, and two frames of 70 to 120 ms come as a mesh and a shader are first drawn, some 90 frames in.
+      - [ ] Low in flight on the Blackview is still some 3 frames slower than with the old trees (51.4 against 54.7; PERFORMANCE.md, "What the near trees
+            cost"): what is left is Babylon's work for the 2 or 3 materials of the near models. One material for all their leaves would take one away.
       - [ ] Frank to choose, only if Low needs more over the woods than it has now: two quads a tree for three, or the crown from above only at steeper
             angles (PERFORMANCE.md, "What the trees' pictures cost on Low").
       - [ ] Frank flies the shape that the models fill (TREES.md, "Where the models go") and settles its numbers; then perhaps "Fill from" as a function of height.
