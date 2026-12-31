@@ -178,7 +178,7 @@ black oak and two pines).
 
 **What the command makes.** `billboards.png`, `impostor.png`, `impostor-normal.png`, as the game's own set has them; a
 `near-<level>.glb` for each level of detail that any tree has; `trees.json`; `solids.json` ("What is solid"). Leaves turn grey, as bright on average as the
-game's tints of species and season expect; each crown is shaded as one ball, darker inside. Beside each picture's colour is
+game's tints of species and season expect; each crown is shaded as one ball, darker inside. That is the set's own shading: a model's own `colors` are not used in it, or the crown would darken twice. Beside each picture's colour is
 how much of it is the leaves' own grey (not a yes or no as in the old trees), so where a pixel mixes wood and leaves
 only the leaves' part takes the tint: a yes or no left pale edges round every limb. The
 crown seen from above lies at the height each tree's own crown has there, worked out from the model.
