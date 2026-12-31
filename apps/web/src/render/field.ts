@@ -32,7 +32,7 @@ import { setBack } from './groundOffset';
 import { receiveShade, type Casters } from './sceneryShade';
 import { inSlices } from './slices';
 import { prepareTerrain, terrainMeshes } from './terrain';
-import { DEFAULT_LAYERS } from './cameras';
+import { createMeshLists } from './meshLists';
 import type { Hidden } from './cockpitCover';
 import type { Curve } from './treeFocus';
 import { paintOf, wholeAt } from './buildingPaint';
@@ -401,10 +401,7 @@ export function buildField(
   // What the scene looks through for each camera every frame: every mesh but the tiles
   // out of reach. Babylon does some work for every candidate, disabled or not, before it
   // skips it: thousands of tiles cost milliseconds a frame on a phone.
-  const candidates = { data: [] as AbstractMesh[], length: 0 };
-  // For a camera that sees none of the scenery's layers (the one that draws the radio, which
-  // sees that alone): only the meshes on layers of their own.
-  const special = { data: [] as AbstractMesh[], length: 0 };
+  const lists = createMeshLists();
   let stale = true;
   const laidOn = [...parts, ...builtStructures.slabs];
   const streets = createStreets(scene, map, parts.length ? laidOn : parts, scenery, () => { stale = true; });
@@ -413,18 +410,15 @@ export function buildField(
   scene.getActiveMeshCandidates = () => {
     if (stale) {
       treeBatches.look();
-      candidates.data = scene.meshes.filter((m) => !shadowOnly.has(m) && !isBatched(m) && (!(m instanceof Mesh && (reaches.has(m) || streets?.meshes.has(m))) || m.isEnabled(false)));
-      const late = candidates.data.filter(isDrawnLate);
-      if (late.length) candidates.data = [...candidates.data.filter((m) => !isDrawnLate(m)), ...late];
-      candidates.length = candidates.data.length;
+      let looked = scene.meshes.filter((m) => !shadowOnly.has(m) && !isBatched(m) && (!(m instanceof Mesh && (reaches.has(m) || streets?.meshes.has(m))) || m.isEnabled(false)));
+      const late = looked.filter(isDrawnLate);
+      if (late.length) looked = [...looked.filter((m) => !isDrawnLate(m)), ...late];
       // Held against the camera by the box around them, not only the ball: a street or a taxiway fills little of that.
-      for (const mesh of candidates.data) if (mesh.isWorldMatrixFrozen) mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_STANDARD;
-      special.data = scene.meshes.filter((m) => !(m.layerMask & DEFAULT_LAYERS));
-      special.length = special.data.length;
+      for (const mesh of looked) if (mesh.isWorldMatrixFrozen) mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_STANDARD;
+      lists.fill(looked, scene.meshes);
       stale = false;
     }
-    const camera = scene.activeCamera;
-    return camera && !(camera.layerMask & DEFAULT_LAYERS) ? special : candidates;
+    return lists.of(scene.activeCamera);
   };
   const treeBatches = createTreeBatches(scene), shapeOf = (tile: Mesh) => tile.name.slice(0, tile.name.indexOf('@')); // as tiles.ts calls them
   const isTree = new Set<AbstractMesh>(), isHouse = new Set<AbstractMesh>(builtStructures.houses);
