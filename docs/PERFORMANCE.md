@@ -737,6 +737,8 @@ alone. One run a row, and rows of the same code differed by up to 5 ms over the 
 
   On High on the PC (processor 4x slower, other work running) no change is proven: `work` 18.7 to 14.5 and 20.2 to 14.0 ms in flight, but `cpu` 18.7 to
   18.9 and 14.1 to 16.3; in a profile what was changed is under 0.2 ms there.
+  On the stronger devices it neither gains nor costs (1ddd408f and 3fd467a4, High): S21 Ultra with `--app`, the pair in both orders and averaged, woods 69.6
+  and 70.3 fps, flight 84.9 and 84.9; Quest 3 in VR at Marshfield, two runs each, inWoods 65 and 66, flight 70 and 70 of 72, the GPU's time the same, Medium too.
   Choosing alone, 40 m up over a dense wood (Node, PC): 0.029 to
   0.007 ms a frame on Low, and with `?tree_sharp=1` on High at 1,080 lines 0.145 to 0.128, 0.027 there from 150 m up. Over the woods they pay for themselves:
   1.4 ms a frame less with them (25.2 against 26.6), as each hides the pictures behind it.
