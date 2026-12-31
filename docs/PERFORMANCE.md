@@ -668,11 +668,16 @@ alone. One run a row, and rows of the same code differed by up to 5 ms over the 
 - **The cost is pixels drawn over one another, not triangles**: at 1/64 of the pixels, 128 models take as long as none (7.1 and 6.9 ms).
 - **Near to far from the eye** (`nearestTrees.ts`, `sortFrom`): they were drawn in the order the pilot's shape chose them, so some behind came before
   what hides them. Four runs each, in turn, trees alone: 9.15 to 8.47 ms over the woods, all four lower; 6.17 to 6.02 inside a wood, within the noise.
-- **A far picture's view under a 15 % share isn't read** (`vegetation.ts`, `TREE_BLEND`; the shares fade to nothing first, so no view comes or goes at
+- **A far picture's view under a 15 % share isn't read** (25 % since, next line) (`vegetation.ts`, `TREE_BLEND`; the shares fade to nothing first, so no view comes or goes at
   once). Four runs each, in turn, trees alone: 8.91 to 8.38 ms over the woods, three of the four lower (8.57 to 7.66 in a trial of three);
   6.04 to 6.30 inside a wood and, in the default game, 20.2 to 20.1 and 14.1 to 14.5: no change beyond the noise. In the pictures,
   0.4 % of the pixels of the overview differ by more than 24 of 255, and steps of 2 m change as much as before.
   Dropped: the normal from one view only (7.78 ms, no better than the trial's 7.66, and the light can jump), and one view for all (6.72 ms, trees switch view).
+- **An empty pixel of a far picture reads one view, not three** (`vegetation.ts`, `TREE_EMPTY`, 2026-12-31): the view of the largest share comes first, and where it shows that
+  the others can't fill the pixel, nothing more is read; a view under 25 % isn't read, nor does it widen the quad. S21 High, million GPU cycles a frame, three runs each, in turn:
+  Georgetown with its listed trees 12.8 to 12.15, Mission 8.1 to 7.9, Back Bay 9.95 to 9.5, Marshfield's woods 11.7 to 11.3, inside them no change. The picture is the same to
+  the eye; none jumps: a turn of 30 steps of 1 degree round a tree 45 m off, and 60 m over the woods in steps of 2 m, change each picture as much as before.
+  Tried on it, little or nothing: trees sorted by distance, fewer varyings, flat ones, a coarser mip level, and a 30 % limit.
 - **With the slimmed oaks and pines** (684ed65e and the sets built on 2026-12-30), mean of four runs each, in turn, whole frame and trees alone:
 
   | | Over the woods | Inside a wood |
