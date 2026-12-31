@@ -443,6 +443,11 @@ Ultra and the Pavilion in Firefox: 5dd22866; the Pavilion in Edge and the Satell
 - **Tried, no gain: the streamed forest in squares of 500 m** instead of a tile's 1.8 km (`worldTrees.ts`), so that those out of range are left out. Together with leaving
   out whole tiles out of range (kept, `treeBatch.ts`), a third fewer trees went to the GPU at Lincoln (25,560 -> 17,216), but with 20 to 35 more draws
   the frame rate on the S21, Quest, Blackview, Pavilion and Satellite stayed the same.
+  That was with a forest's few trees a tile. Where a city lists its trees, five times as many, a cut by their number does gain: next line.
+- **A streamed tile's trees are drawn by cells** (`treeCells.ts`, 2026-12-31): a tile of over 1,000 trees is halved until none has more, at most 16 cells; its buffers
+  stay one, in the cells' order, and cells side by side go in one draw, so there are no more draws. A camera or a shadow map draws the cells it can see. Measured with the cities'
+  listed trees, before and after: kPad Medium, Georgetown 40.0 to 41.9 fps (work 47.1 to 43.7 ms), San Francisco's Mission 50.4 to 54.7 (35.2 to 34.0); S21 High, Georgetown
+  about 13.3 to 12.8 million GPU cycles a frame; Marshfield's woods the same within the noise. The longest frames while loading stay the same.
 - **The S21's fps move by up to 10 between runs of the same code** (`mallMonument` 67.5 to 77.6, `lincolnMemorial` 67.4 to 77.8, five
   runs each, 28 December): one run proves no change of that size, and compare `work` too (±1.5 ms, now and then more).
   **`--against` always measures the older commit first, on the cooler phone.** A commit against itself, three pairs, Boston: the second
