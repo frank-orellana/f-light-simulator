@@ -1,0 +1,21 @@
+{
+  "slug": "hoover-dam",
+  "kind": "nature",
+  "name": "Hoover Dam",
+  "lat": 36.015312,
+  "lon": -114.738409,
+  "origin": { "lat": 36.015312, "lon": -114.738409, "elevation_m": 330 },
+  "imagerySourceId": "us-az-naip-2023",
+  "sharpAreas": [
+    { "shape": "circle", "zoom": 18, "bundled": true, "points": [[30, 20], [330, 20]] },
+    { "shape": "circle", "zoom": 18, "bundled": true, "points": [[380, -50], [480, -50]] },
+    { "shape": "circle", "zoom": 17, "bundled": false, "points": [[0, 0], [1200, 0]] },
+    { "shape": "circle", "zoom": 16, "bundled": false, "points": [[0, 0], [3500, 0]] },
+    { "shape": "circle", "zoom": 15, "bundled": false, "points": [[0, 0], [7500, 0]] }
+  ],
+  "sunHour": 14,
+  "spots": {
+    "rcAirplane": { "start": [380, -50], "heading_deg": 299, "pilot": [382.6, -51.5] },
+    "airplane": { "start": [1810, 1725], "heading_deg": 226 }
+  }
+}

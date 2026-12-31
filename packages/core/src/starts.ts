@@ -55,6 +55,9 @@ const LISTED: Record<string, readonly Listed[]> = {
   'monument-valley': [
     local('overValley', -3500, -2800, 65, 'air'), local('visitorCentre', -1486, -1913, 79), local('johnFordPoint', 555, -5203, 8),
   ],
+  'hoover-dam': [
+    local('overLakeMead', 1810, 1725, 226, 'air'), local('lakeMead', 740, 680, 42, 'water'), local('damCarPark', 380, -50, 299), local('powerhouseRoof', 18, 17, 46, 'hover'),
+  ],
 };
 /** The ids of every listed place, for the game's texts. */
 export const LISTED_STARTS = [...new Set(Object.values(LISTED).flatMap((l) => l.map((s) => s.id)))];

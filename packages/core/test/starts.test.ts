@@ -140,6 +140,14 @@ test('at Monument Valley a full-size airplane starts flying, all else on the gro
   assert.deepEqual(startPoints(valley, 'seaplane'), []); // no water at all
 });
 
+test('at the Hoover Dam a full-size airplane starts flying, a seaplane floats, and all else has the car park and the powerhouse', () => {
+  const dam: FieldMap = { ...MALL, id: 'hoover-dam', origin: { lat: 36.0153, lon: -114.7384, elevation: 330 } };
+  const ids = (kind: Parameters<typeof startPoints>[1]) => startPoints(dam, kind).map((p) => p.id);
+  assert.deepEqual([ids('airplane'), ids('seaplane'), ids('helicopter')], [['overLakeMead'], ['lakeMead'], ['damCarPark', 'powerhouseRoof']]);
+  assert.ok(usualStart(dam, 'airplane')?.spawn?.agl);
+  for (const kind of ['rcAirplane', 'rcHelicopter', 'drone'] as const) assert.deepEqual(ids(kind), ['damCarPark', 'powerhouseRoof'], kind);
+});
+
 test('after a crash an airplane that started flying starts flying again', () => {
   const spawns: unknown[] = [], model = new (class extends Parked {
     override reset(at: Vec3, _heading?: number, spawn?: unknown) { super.reset(at); spawns?.push(spawn); }
