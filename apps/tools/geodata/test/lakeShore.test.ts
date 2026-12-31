@@ -17,3 +17,8 @@ test('water below the level of the lake that it is one body with stays', async (
   const wet = all(() => true);
   assert.equal(await dryShores(wet, N, async (i) => (i < 15 ? 328 : 197)), 0);
 });
+
+test('the sea measured at low water keeps its flats and beaches', async () => {
+  const wet = all(() => true);
+  assert.equal(await dryShores(wet, N, async (i) => (i < 15 ? -2 : 1.8)), 0);
+});
