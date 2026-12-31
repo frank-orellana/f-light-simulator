@@ -16,7 +16,7 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { applyPoiFlatten, type FieldMap } from '@f-light/core/map';
-import { FLAT, rtinFor, type GridMesh } from '@f-light/core/rtin';
+import { FLAT, layOnMesh, rtinFor, type GridMesh } from '@f-light/core/rtin';
 import { GroundBuilder, type GridGround } from '@f-light/core/groundBuilder';
 import { decodeTerrain, terrainHeight, terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import {
@@ -195,6 +195,12 @@ function* tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile
   yield;
   const fine = rtin.mesh(errors, FLAT + 0.01);
   yield;
+  // What the physics stands on is the mesh, not the heights it was made from, up to 2 cm off: a whoop's lens is that high.
+  const stood = new Float32Array(meshHeights);
+  for (let k = 0; k < fine.triangles.length; k += 3000) {
+    layOnMesh(meshHeights, stood, size, fine, k, k + 3000);
+    yield;
+  }
   // Skirts hang below the tile's edges, deeper on coarser tiles, whose neighbours disagree more.
   const shape: GridGround = {
     rect: r, size, heights: meshHeights, base, skirt: skirtDepth(r.x1 - r.x0, size), skip,
@@ -229,7 +235,7 @@ function* tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile
     }
     return { ...builder.done(), versions };
   });
-  return { mesh, pick, hasGeometry, chunk: meshHeights === heights ? chunk : { size, heights: meshHeights } };
+  return { mesh, pick, hasGeometry, chunk: { size, heights: stood } };
 }
 
 /** A square of ground with the photos over it painted on it; next: where it goes once those are there; fresh: photos that came since. */

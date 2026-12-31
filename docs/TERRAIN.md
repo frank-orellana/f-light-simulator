@@ -216,7 +216,8 @@ the aircraft approaches, and some POIs ship with the app.
    *Built:* `render/worldTerrain.ts` draws tiles round the camera every half second. A loaded
    parent stands in for a tile still loading, the map's own terrain is drawn where it has some,
    and everything fades into haze from 6 km.
-   - The physics stands on the tiles shown: the renderer hands them to `FieldMap.world` (core
+   - The physics stands on the tiles shown, on their very triangles (core `layOnMesh`, `heightInCell`): the heights a tile's
+     mesh is made from are up to 2 cm off it, and a whoop's lens, 2 cm up, was in the ground. The renderer hands them to `FieldMap.world` (core
      `WorldGround`), whose sea counts as water; lakes and rivers come from tiles of their own
      (`tiles/water/12`, core `worldWater.ts`, OpenStreetMap, some 4 KB each).
      `render/worldWater.ts` paints them on two pictures that go with the camera, read by the
