@@ -45,6 +45,8 @@
     "bug-reports": "node apps/server/scripts/bugs.ts",
     "places:load": "pnpm --filter @f-light/server places:load",
     "api-test:deploy": "node apps/server/scripts/nodeDeploy.ts",
+    "api-test:backup": "node apps/server/scripts/testDatabase.ts backup",
+    "api-test:restore": "node apps/server/scripts/testDatabase.ts restore",
     "db:pull": "pnpm --filter @f-light/server db:pull",
     "controllers:checks": "node apps/server/scripts/controllerChecks.ts",
     "controllers:export": "pnpm --filter @f-light/server controllers:export",

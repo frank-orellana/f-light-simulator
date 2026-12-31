@@ -929,6 +929,19 @@
         { "name": "--places", "description": "Puts the world's airports there too, when they changed. Needs Geodata." }
       ]
     },
+    "api-test:backup": {
+      "summary": "Copies the test server's database to ~/.f-light/backups/api-test, while the API runs.",
+      "details": "The copy is checked, and its rows are counted. It can hold e-mail addresses: never put it in the repo.",
+      "category": "data",
+      "runnable": true
+    },
+    "api-test:restore": {
+      "summary": "Puts a copy of api-test:backup back on the test server, and checks the API with it.",
+      "details": "The database there is kept aside on that machine. It asks you to type restore, so run it in a terminal: pnpm api-test:restore FILE.",
+      "category": "data",
+      "runnable": false,
+      "reason": "Needs a file, and asks for a typed word: run it from your terminal."
+    },
     "db:pull": {
       "summary": "Downloads a copy of the production Cloudflare D1 database into apps/server/data/f-light.sqlite.",
       "details": "Production needs an authenticated `wrangler login` session; --local copies the local `wrangler dev` database instead.",
