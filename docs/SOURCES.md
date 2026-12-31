@@ -47,7 +47,7 @@ it is read: `place/outsideMesh.ts`):
 **It is taken when** its outline has 75 % in common with the scan's or the city's own, the roofs' middle difference is at most 2.5 m, its
 highest is within 5 m, it has at most 25,000 triangles near by, and it stands in the stead of a building of the city's. Then a look: an
 error in its shape stays, noted in its line; a model of our own that is as good stays too. An exception says why in its line. Seen from far
-it has at most 700 triangles (`farShape.ts`: 340 on average). Over 25,000 near by are only the African American History museum (29,000: its lattice is what one
+it has at most some 750 triangles (`farShape.ts`: 340 on average). Over 25,000 near by are only the African American History museum (29,000: its lattice is what one
 sees of it), Fenway Park (39,700) and Harvard Stadium (25,700). Together no more than 100,000 near by in one tile (2 km): the city's own have 60,000 to 230,000
 there. The first 27 have 11,400 near by (5,300 of them farther than 400 m on Medium), 340 far away and 180 kB each on average; the fullest tile has 65,000 more than before.
 
