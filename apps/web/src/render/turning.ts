@@ -5,8 +5,9 @@
 const SPIN = 0.25, EASE = 0.8;
 /** ms it stands still for that at the most: a map that hangs is no reason to stand for ever. */
 const LONGEST_REST = 15_000;
-/** The last of that work is still on the GPU then: it waits for so many frames in a row that took no longer than that, ms, and no longer in all. */
-const CALM = 6, IN_TIME = 34, LONGEST_CALMING = 700;
+/** The last of that work is still on the GPU then: it waits for so many frames in a row that took no longer than that, ms, and no longer in all.
+ * It is drawn meanwhile: a page that draws nothing has all its frames in time, and the first picture then waited 0.25 s for that work. */
+const CALM = 4, IN_TIME = 34, LONGEST_CALMING = 700;
 
 /** rests: whether something goes on that would hold its frames. */
 export function createTurning(rests: () => boolean) {
@@ -25,6 +26,8 @@ export function createTurning(rests: () => boolean) {
     return false;
   };
   return {
+    /** Whether it waits for frames in time, and so is to be drawn though it stands still. */
+    calming: () => over !== undefined,
     /** How far to turn it in this frame, rad; may: nothing else keeps it still, such as the player's hand. */
     step(now: number, may: boolean): number {
       if (!may || resting(now)) {
