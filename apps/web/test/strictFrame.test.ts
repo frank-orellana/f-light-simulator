@@ -1,4 +1,4 @@
-// The game in another site's page whose browser refuses it saves (even to name localStorage is an error) and controllers.
+// The game in another site's page: its browser may refuse it saves (even to name localStorage is an error) and controllers.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
@@ -38,4 +38,29 @@ test('controllers that may not be read are none, for the game and for Babylon, w
     if (before) Object.defineProperty(navigator, 'getGamepads', before);
     else delete (navigator as Partial<Navigator>).getGamepads;
   }
+});
+
+test('the mouse wheel over the flight leaves the page around the game where it is', async () => {
+  const at = new EventTarget() as EventTarget & Record<string, unknown>, before = { add: globalThis.addEventListener, remove: globalThis.removeEventListener, canvas: globalThis.HTMLCanvasElement };
+  class View {}
+  Object.assign(globalThis, { addEventListener: at.addEventListener.bind(at), removeEventListener: at.removeEventListener.bind(at), HTMLCanvasElement: View, WheelEvent: { DOM_DELTA_LINE: 1 } });
+  try {
+    const { createViewGestures } = await import('../src/platform/zoom.ts');
+    let flying = true, zoomed = 0;
+    const gestures = createViewGestures(() => flying, (by) => { zoomed += by; }, () => {}, () => {}, () => {}, () => {});
+    const turn = (target: object, ctrlKey = false) => {
+      const e = Object.assign(new Event('wheel', { cancelable: true }), { deltaY: 100, deltaMode: 0, ctrlKey });
+      Object.defineProperty(e, 'target', { value: target });
+      at.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    assert.equal(turn(new View()), true);
+    assert.equal(zoomed, 0);
+    assert.equal(turn(new View(), true), true);
+    assert.equal(zoomed, 5);
+    assert.equal(turn({}), false); // over a list, which scrolls
+    flying = false;
+    assert.equal(turn(new View()), false);
+    gestures.dispose();
+  } finally { Object.assign(globalThis, { addEventListener: before.add, removeEventListener: before.remove, HTMLCanvasElement: before.canvas }); }
 });

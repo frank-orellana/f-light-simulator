@@ -69,8 +69,9 @@ export function createViewGestures(
     spread = 0;
   };
   const wheel = (e: WheelEvent) => {
-    if (!e.ctrlKey || !onView(e) || !active()) return;
-    e.preventDefault(); // otherwise the browser zooms the page
+    if (!onView(e) || !active()) return;
+    e.preventDefault(); // otherwise the browser zooms the page, and Firefox scrolls another site's page round the game
+    if (!e.ctrlKey) return;
     onZoom(e.deltaY * (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? LINE : 1) * WHEEL);
     onEnd();
   };
