@@ -233,7 +233,9 @@ function migrateAirportsTables(db: DatabaseSync) {
 
 export function openIndex(): DatabaseSync {
   mkdirSync(DATA, { recursive: true });
-  const db = new DatabaseSync(INDEX_DB);
+  // Opening writes (migrateSourcesTable), and so do other processes, as two bakes begun together: each waits for the other, where
+  // SQLite by itself gives up at once ("database is locked").
+  const db = new DatabaseSync(INDEX_DB, { timeout: 10_000 });
   db.exec('PRAGMA journal_mode = WAL;');
   return initIndex(db);
 }
