@@ -9,6 +9,14 @@ const SLICE = 8, LONGEST_SLICE = 40;
  */
 const SLICE_SHARE = 0.5;
 
+/** Takes all the steps now: where nobody would see the frames in between. */
+export function atOnce<T>(steps: Generator<unknown, T>): T {
+  for (;;) {
+    const { done, value } = steps.next();
+    if (done) return value as T;
+  }
+}
+
 let underWay = 0;
 /** How many such works are not done yet: with some, the scenery is not whole (dev/bench.ts). */
 export const slicesUnderWay = () => underWay;

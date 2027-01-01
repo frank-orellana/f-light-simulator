@@ -9,6 +9,7 @@ const { StandardMaterial } = await import('@babylonjs/core/Materials/standardMat
 const { Vector3 } = await import('@babylonjs/core/Maths/math.vector');
 const { terrainMeshes } = await import('../src/render/terrain.ts');
 const { createBuildQueue } = await import('../src/render/buildQueue.ts');
+const { atOnce } = await import('../src/render/slices.ts');
 
 test('The ground is drawn exactly nearby and coarser far away, and stays where it is once that is made', () => {
   const engine = new NullEngine(), scene = new Scene(engine), size = 33, count = 4, chunk = 512;
@@ -18,7 +19,7 @@ test('The ground is drawn exactly nearby and coarser far away, and stays where i
   const sent: number[] = [];
   Object.assign(engine, { _gl: { bindBuffer() {}, bufferSubData: (_: number, at: number, data: Uint16Array) => { data.forEach((v, i) => { sent[at / 2 + i] = v; }); } } });
   const builds = createBuildQueue();
-  const blocks = terrainMeshes(scene, terrain, new StandardMaterial('ground', scene), builds);
+  const blocks = atOnce(terrainMeshes(scene, terrain, new StandardMaterial('ground', scene), builds));
   for (const { mesh } of blocks) mesh.freezeWorldMatrix(); // as field.ts does
   const [{ mesh, pick }] = blocks, { indexStart, indexCount: exact } = mesh.subMeshes[0], box = () => mesh.getBoundingInfo().boundingBox.centerWorld.asArray().map(Math.round);
   const place = box();
