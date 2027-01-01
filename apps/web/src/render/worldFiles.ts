@@ -34,7 +34,8 @@ async function ask(url: string): Promise<Response> {
   lastAsked = Date.now();
   const start = performance.now();
   // 5xx: a proxy, or the desktop app, that reaches no server.
-  const res = answered(url, await fetch(url).catch((err: unknown) => { unanswered++; throw err; }), start);
+  // Behind all else: where the tiles come from the game's own host without HTTP/2, a browser asks it six files at a time.
+  const res = answered(url, await fetch(url, { priority: 'low' }).catch((err: unknown) => { unanswered++; throw err; }), start);
   if (res.status >= 500) {
     unanswered++;
     throw new Error(`${res.status} ${url}`);
