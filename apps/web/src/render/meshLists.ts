@@ -3,10 +3,47 @@
 // levers of a cockpit cost a tenth to a fifth of the script's frame, for nothing on the screen.
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import type { Scene } from '@babylonjs/core/scene';
+import { isBatched, timesBatched } from './batch';
 import { COCKPIT_LAYER, DEFAULT_LAYERS } from './cameras';
 
 /** As Babylon takes them (Scene.getActiveMeshCandidates). */
 export interface MeshList { data: AbstractMesh[]; length: number }
+
+/** Whether it is in any of the lists once they are made: what a batch draws is not, but for one on a layer of its own. */
+const isListed = (mesh: AbstractMesh) => !isBatched(mesh) || !(mesh.layerMask & DEFAULT_LAYERS);
+
+/**
+ * Whether the lists are out of date for meshes that came, went or were given to a batch: making them goes through every
+ * mesh of the scene, and as scenery streams in nearly all that comes and goes is drawn by a batch.
+ */
+export function watchMeshes(scene: Scene, lists: ReturnType<typeof createMeshLists>) {
+  /** Those since the last time asked: a new mesh is given to its batch only after it has come. */
+  const came = new Set<AbstractMesh>();
+  let went = false, times = timesBatched();
+  const added = scene.onNewMeshAddedObservable.add((mesh) => { came.add(mesh); });
+  const removed = scene.onMeshRemovedObservable.add((mesh) => { if (!came.delete(mesh) && isListed(mesh)) went = true; });
+  return {
+    /** Since the last time asked. */
+    changed() {
+      let changed = went;
+      if (came.size) {
+        for (const mesh of came) changed ||= isListed(mesh);
+        came.clear();
+      }
+      if (times !== timesBatched()) {
+        times = timesBatched();
+        changed ||= lists.of(null).data.some(isBatched);
+      }
+      went = false;
+      return changed;
+    },
+    dispose() {
+      added.remove();
+      removed.remove();
+    },
+  };
+}
 
 export function createMeshLists() {
   const all: MeshList = { data: [], length: 0 }, outside: MeshList = { data: [], length: 0 }, special: MeshList = { data: [], length: 0 };

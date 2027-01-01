@@ -38,6 +38,7 @@ export const CITIES: readonly {
   { id: 'sanfrancisco', south: 37.596, north: 37.834, west: -122.516, east: -122.327, centre: { lat: 37.791, lon: -122.406, radius: 2500 }, spots: [
     { lat: 37.8076, lon: -122.4757, radius: 900, zoom: 15 }, // the Golden Gate's south end
     { lat: 37.8076, lon: -122.4757, radius: 350, zoom: 17 }, // its toll plaza
+    { lat: 37.8326, lon: -122.4811, radius: 100, zoom: 14 }, // its north end: the road meets ground levelled for it, which z13 (30 m) cannot hold
     { lat: 37.804, lon: -122.465, radius: 150, zoom: 17 }, // Crissy Field, where drones and RC start
     { lat: 37.8267, lon: -122.423, radius: 350, zoom: 17 }, // Alcatraz
   ] },

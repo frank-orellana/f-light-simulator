@@ -1,0 +1,35 @@
+# The game in a frame of another site's page (apps/web/e2e/framed.ts; docs/PLATFORMS.md, "Inside other sites' pages"), in the
+# three browser engines. By hand (Actions > In a frame > Run workflow), and when the try itself changes: no push waits for it.
+name: In a frame
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [apps/web/e2e/framed.ts, .github/workflows/framed.yml]
+concurrency:
+  group: framed-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  framed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The pnpm version comes from packageManager in package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # As in check.yml: WebKit's Ubuntu packages, and a virtual display for Firefox.
+      - if: matrix.browser == 'webkit'
+        run: bash .github/apt.sh node apps/web/node_modules/playwright/cli.js install-deps webkit
+      - run: pnpm --filter @f-light/web exec playwright install ${{ matrix.browser }}
+      - run: pnpm --filter @f-light/web build:bundle
+      - run: xvfb-run -a pnpm smoke framed --browser ${{ matrix.browser }} ${{ matrix.browser == 'firefox' && '--headed' || '' }}

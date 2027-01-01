@@ -2,6 +2,7 @@
 // data sources, FAA airports/runways (with R*Tree spatial index), landmarks, and downloaded assets.
 import { mkdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { DEFAULT_SOURCES } from './defaultSources.ts';
 import { DATA, INDEX_DB } from './paths.ts';
 import type { SourceRecord } from './sources.ts';
 
@@ -203,6 +204,9 @@ const LANDMARK_COLUMNS: [string, string][] = [['elevation_m', 'REAL'], ['height_
 
 function migrateSourcesTable(db: DatabaseSync) {
   migrateColumns(db, 'sources', EXTRA_SOURCE_COLUMNS);
+  // An index of before 2026-12-31 has the id of a saved photo search in some addresses, dead after a day: what the search is, instead (place/savedSearch.ts).
+  const now = db.prepare("UPDATE sources SET sample_url = ? WHERE id = ? AND sample_url LIKE '%/mosaic/pc1.%'");
+  for (const s of DEFAULT_SOURCES) if (s.sample_url?.includes('/mosaic/{')) now.run(s.sample_url, s.id);
 }
 
 function migrateAirportsTables(db: DatabaseSync) {

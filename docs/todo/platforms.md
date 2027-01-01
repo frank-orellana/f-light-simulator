@@ -57,9 +57,7 @@ platforms it affects. Sound and full screen on the keyboard are in [Screen and s
       - [ ] Frank, 2026-12-18: the sim needs to work offline.
 - [ ] The game inside other sites' pages, such as itch.io (Frank, 2026-12-28: yes, with a plan). The plan and what differs in a frame:
       [PLATFORMS.md](../PLATFORMS.md#inside-other-sites-pages). *Web.*
-      - [ ] Try it locally first: the built game in a page of another address, in Chrome, Firefox and Safari. Write down which of that
-        page's points hold.
-      - [ ] itch.io: upload a web build to a hidden page there. Count its files and size first.
+      - [ ] itch.io: upload a web build to a hidden page there. It fits: 499 files, 51.2 MB. With it, a real controller, a headset and a phone.
       - [ ] The game knows that it is in a frame: sign-in opens in a tab of its own, and "Open in its own page" is offered.
       - [ ] Our own address in others' frames: a list of allowed sites in `apps/web/securityHeaders.ts` (`hostedHeaders`), with its test and
         comment. `X-Frame-Options` cannot hold a list, so it goes.

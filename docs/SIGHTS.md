@@ -178,7 +178,7 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm places build 
 - **Parts made by hand:** a part's corners must not lie just below its own ground point: the game takes those down to its foundation (1.2 m), so it is counted from its lowest
   ground. One part on another ends a hair below it, or it is hollow to fly into. A part made whole may be lower than 2 m, and as large as another.
 - **Level ground under one:** the elevation grid smears a terrace out over what is beside it. The landmarks name their level ground (`LANDMARK_GROUND` in `washingtonLandmarks.ts`; `Levelled` in `terrain.ts`),
-  and every place's terrain file is built with it.
+  and every place's terrain file is built with it, and the world's tiles of zoom 14 and 15 (`levelled.ts` has all of it).
 - **Starts:** no runway, so full-size airplanes start flying over the Potomac; the Tourer on floats on the river; the others on lawns
   and at the foot of the Lincoln Memorial (core `starts.ts`).
 - **Sun:** at ten in the morning, by the place's own `sunHour` (8 to 16; every other map has noon): the Lincoln Memorial looks east, and at noon its front
@@ -276,6 +276,19 @@ lighthouse and the walls of the warden's burnt house), `alcatrazWaterTower`, `al
 USGS's scan of 2023 (`CA_SanFrancisco_1_B23`); windows, cornices and bracing are drawn by eye. The library of Tiltshift has no Alcatraz. Where they stand: geodata `place/alcatraz.ts`, which also takes out the scan's
 cellhouse. Barracks, workshops and powerhouse stay the scan's, the small houses the open map's. Start there: `alcatraz` in core `starts.ts`, on the parade ground.
 
+## The Golden Gate's ends
+
+The bridge (`goldenGateBridge`) ends at its pylons; what joins it to US 101 are models of the library too, since 2026-12-31. The library of Tiltshift has only the bridge and Fort Point.
+
+- **The two viaducts** are rows of `LIBRARY_BRIDGES` in the bridge's own axes: `goldenGateSouthApproach` (224 m, curving to the plaza; with it the overpass of US 101 south of the plaza, which the heights fill in)
+  and `goldenGateNorthApproach` (506 m: the anchorage, the viaduct and a last 80 m on a bank between walls, as the game's ground lies up to 5 m under the road there). They take the place of all the scan had of both.
+- **The plaza** (`goldenGateTollPlaza`: canopy, booths, offices, Round House and the road itself) and **the visitors' buildings** on the lower plaza (`goldenGateWelcomeCenter`) stand on the ground: geodata
+  `place/tollPlaza.ts`, which also takes out the scan's and the open map's buildings there. The road is a slab 15 to 70 cm over the ground, near by only: from further off the photo has it. No barrier stands in the middle of the bridge or its viaducts, as one does in truth: aircraft start there.
+- **Where the road meets the ground,** at US 101 and on the north bank, `banks` of those rows level it to the road's height: the heights stood half a metre under it at one, and over its east edge at the other. A `spot` in core `cityModels.ts` must hold each such place at z14 or finer: the world's ground is otherwise drawn and flown at z13, with a height each 30 m, which misses a bank of 12 m.
+- **To do:** the lanes' dashes on the bridge itself, which has the yellow line only: as plates of 12 triangles each they cost 6,700, half of what the bridge has near by.
+- **Measured** from the USGS's scan of 2023 (`CA_SanFrancisco_1_B23`): lines, heights, outlines, roofs. **By eye,** from photos not in the repo: colours, windows, booths, signs, lamps, the viaducts' legs and bracing.
+- **Triangles,** near by and far away: south 5,260 and 288, north 9,064 and 456, plaza 5,856 and 424, visitors' buildings 516 and 120.
+
 ## Hoover Dam
 
 Built 2026-12-31 (43 s), not published: `pnpm places build hoover-dam`, settings in `place-settings/hoover-dam.json`; scenes `damFromAir`, `damFace`, `damCarPark` and `damFlight` of `pnpm bench`, with `--map hoover-dam`.
@@ -299,7 +312,12 @@ and the shadow at its foot, up to 60 m out, but not a longer one, and where all 
 
 - **Where:** Microsoft's [Planetary Computer](https://planetarycomputer.microsoft.com/dataset/naip) serves each NAIP year as map tiles, free and without a key.
   The USGS's own image service has them too, but answered with errors or after 20 to 60 s.
-- **How:** POST a search to `https://planetarycomputer.microsoft.com/api/data/v1/mosaic/register`; it answers with a `searchid`:
+- **How:** a source in `defaultSources.ts` says which flight it is in its address, `.../mosaic/{naip:az-2019}/tiles/...` (`us-az-naip-2019` is the pattern). The service wants a saved
+  search there, and ends each after a day, so geodata registers it when a photo is needed (`place/savedSearch.ts`), keeps its id in the build cache (`photo-searches/`) and registers it
+  anew shortly before its end or when it is refused (HTTP 410). Nothing to do by hand. If that fails, it says so once and waits 10 minutes.
+- **A photo that fell back:** while a source does not answer, the next one (the basemap) is used. `pnpm places build` then ends the step with how many photos lack which source: build again.
+  The server logs each, and does not keep it, so it is made again the next time it is asked for.
+- **To look at a year first,** POST its search to `https://planetarycomputer.microsoft.com/api/data/v1/mosaic/register`; it answers with a `searchid`:
 
   ```json
   {"filter-lang":"cql2-json","collections":["naip"],"filter":{"op":"and","args":[
@@ -309,17 +327,16 @@ and the shadow at its foot, up to 60 m out, but not a longer one, and where all 
   ```
 
   Its tiles are `.../mosaic/<searchid>/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.jpg?collection=naip&assets=image&asset_bidx=image%7C1,2,3`. Open a few at
-  zoom 13 to 15 for each year, then add the chosen one to `defaultSources.ts` (`us-az-naip-2019` is the pattern), name it in the place's `imagerySourceId`, and
+  zoom 13 to 15 for each year, then add the chosen one to `defaultSources.ts`, name it in the place's `imagerySourceId`, and
   give its box in `onDemandTiles.ts`, or the streamed ground round the place comes from the other flight.
-- **Across a state line,** where each state was flown in another year: put both pairs of year and state in one search, under `"op":"or"`, with
-  `"sortby":[{"field":"naip:year","direction":"asc"}]` beside the filter. The first in that order lies on top, the other goes on where it ends (Monument Valley: Utah 2011, then Arizona 2017).
+- **Across a state line,** where each state was flown in another year: name both, `{naip:ut-2011,az-2017}`: the first lies on top, the other goes on
+  where it ends (Monument Valley). They go from the oldest to the newest year, or the other way, as the search can only be sorted by year.
 - **Sharper than the basemap:** `us-naip` has no more than 1.9 m a pixel (its last own zoom is 16, drawn in 512 px tiles from z15 on); the flights themselves have 0.6 m.
   For a place that one flies close to, find the basemap's own flight here, so that no edge shows where it changes (San Francisco: 2020), and use it past z15 only
   (`onDemandTiles.ts`, `SF_BBOX`). In a city, such a place is a `spot` of it in core `cityModels.ts`: where, how far round, and the finest zoom.
   Keep it small: each sharp tile in view is a draw of its own. A ring of 2.5 km at z15 round the whole Golden Gate took the kPad on High from 48.8 to 44.2 fps and 100 MB more;
   0.9 km round the toll plaza alone costs nothing looking north and 1.7 fps and 20 MB looking down at it (2026-12-31). Measure with a scene that looks at the spot (`tollPlaza`).
 - **Slow:** 2 to 8 s a tile, one at a time, so a first build takes a quarter of an hour or more; tiles are kept in the shared cache, and later builds take them from there.
-- **A search may expire:** then register it again; the id is part of the source's address.
 - **Terms: fit for trying, not settled for publishing.** NAIP itself is public domain. The service's [terms](https://planetarycomputer.microsoft.com/terms) (of
   January 2023, read 2026-12-29) say nothing about keeping or passing on tiles made from such data, neither allowing nor forbidding it. They do say: "Previews are provided solely for
   evaluation and testing", "not meant for production use (though such use is not prohibited)", and that Microsoft may "change or discontinue Previews" without notice. They also

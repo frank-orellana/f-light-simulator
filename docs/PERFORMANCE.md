@@ -90,6 +90,8 @@ from before (by date). Its own geodata server makes the missing ones (`PORT=8799
 If one tile server gives each side its own tiles (`--against`), it must not tell the sides by port: the bench
 takes other ports when 4318 or 4319 is busy. Compare the page the port serves with `.perf/builds/*/index.html`
 (`here-*` is after), and trust the run only if `k tris` differs where the tiles do.
+Two reasons why it may not: a geodata server whose port is taken goes on at another (its first line says which), and a
+device keeps the tiles it fetched for 10 minutes (`max-age=600`), so wait that long between before and after.
 
 To compare two builds of a place, serve each from a folder of its own (`F_LIGHT_PLACES`) with the same world tiles in it and
 `GEODATA_ON_DEMAND_TILES=0`. Else the server makes missing photos meanwhile, and where their source does not answer each waits 25 s
@@ -121,7 +123,7 @@ Babylon's version. It needs a computer with a GPU and Playwright's Chromium
 
 Options: `--preset high`, `--only flight,ground` (a scene of another map, such as `crissyField`, brings its `--map` along), `--aircraft tourer`, `--season autumn` (a lower
 sun, so longer shadows), `--throttle 4` (the CPU slowed this many times), `--runs 3` (of each
-build, with `--against`), `--size 360x594`, `--no-streamed`, `--tree-set` and `--tree-near` (other trees: "Tree sets on trial"). `--software` draws with the processor: `work` then
+build, with `--against`; with `--on` once if not asked), `--size 360x594`, `--no-streamed`, `--tree-set` and `--tree-near` (other trees: "Tree sets on trial"). `--software` draws with the processor: `work` then
 shows what pixels cost, as on a phone with a slow GPU (with `--throttle 1`).
 
 **Regression checks** cover draw calls (median, and the
@@ -558,14 +560,34 @@ kPad over Boston, Medium: 31 -> 58 fps, frames over 100 ms 35 -> 0.
   the next frame (city models, buildings, trees, ground, decoding a city's tiles). OpenStreetMap buildings are
   built in 25 cells on High and Ultra too.
 - The shadow maps are drawn anew once a second at most, not for each piece built.
-- The queue's time a frame grows with what waits (up to 8 ms). **Look whether the scenery keeps up**: with a
-  fixed 2 ms, long frames fell but 287 jobs waited at the end of the flight.
+- **The queue runs last in the frame, in the time left of it** (`createFrameRoom` in `render/buildQueue.ts`): at most 8 ms, more
+  the more jobs wait; at least 1 ms, or a busy frame after another would build nothing. A device that has under 1 ms free on average
+  is late whatever is built: it takes 2-8 ms as before, and so does any device with more than 120 jobs waiting.
+- **What arrives together is work too**: ten ground photos of 512 px came at once, 2-3 ms each on the page. Photos are read in a
+  worker (`render/photoWorker.ts`) and sent to the GPU as jobs of the queue; the water's pictures are painted a part at a time.
+- **Look whether the scenery keeps up**: with a fixed 2 ms, long frames fell but 287 jobs waited at the end of the flight. Compare how long
+  each kind of job waits for its start, not how many wait: new kinds of job raise that number by themselves.
 - **Loops belong in functions of their own, not right in the generator**: there the same loop takes 2x as long
   in Chrome and 3-5x in Firefox.
 - **Nothing is built twice** (`Footing` in `render/buildQueue.ts`): each finer ground tile used to rebuild all
   houses, trees and taxiways on it. All of Boston stands about 9 s sooner on the Blackview.
 - Single frames of 100-180 ms while a tile is built are what is left. The Satellite freezes for 1 to 1.5 s now
   and then with the script idle, in older builds too: look at a run's longest frames before its average.
+
+The last three changes to this (main 90f0f82f to 84af45be), Quest 3, VR, High, `pnpm bench --vr --against`, in turns; three runs each at the Mall, two at Boston:
+
+| | fps | Late frames/s | Script, median | Script p95 | Frame to frame p95 |
+|---|---|---|---|---|---|
+| `mallFlight`, before | 62-63 | 16-21 | 8.3-8.5 ms | 16.0-16.3 ms | 29-30 ms |
+| `mallFlight`, after | 62-63 | 15-17 | 9.8-9.9 ms | 13.6-13.9 ms | 23-25 ms |
+| `bostonFlight`, before | 64-66 | 11-12 | 7.9-8.3 ms | 14.6-14.9 ms | 24-25 ms |
+| `bostonFlight`, after | 66-67 | 10 | 9.0-9.1 ms | 11.4-11.5 ms | 22 ms |
+
+- The median rises because more frames build, each less: 520 of 900 at the Mall, 270 before. Without the queue's time a frame's script
+  is the same within 0.3 ms. Most late frames are not the streaming's: with all loaded, the same flight still has 85 to 120 of 900 over 20 ms.
+- The price is a later start. S21 on High, one run each: city parts 48 -> 105 ms, building cells 129 -> 387 ms (medians), ground the same.
+  Blackview on Low, one run each: city parts 687 -> 572, building cells 1297 -> 1607, none left at the end.
+  `mallFlight` moves 3 m a frame, 200 m/s in VR, and at its end all is there in the headset's picture, before and after alike.
 
 ### Draws and batches
 
@@ -577,7 +599,9 @@ Blackview; garbage collection hardly shows. In VR each draw used to be sent once
 - The aircraft's still parts are merged at load into one mesh per material and layer (`render/stillParts.ts`);
   moving parts, parts a lesson highlights and the FPV camera stay separate. A merged part is drawn whole when
   any of it is on screen.
-- A tile of houses (walls, gables, roofs) is one mesh (`houses.ts`), the streamed world's too.
+- A tile of houses (walls, gables, roofs) is one mesh (`houses.ts`), the streamed world's too. A map's own are a batch in shared buffers as
+  those are (since 2027-01-01): before, they were half of what the cameras looked through at Marshfield and Norwood ("What the script spends
+  in the woods").
 - **Batches** (`render/batch.ts`, `render/pool.ts`): the city's meshes and the ground bind their material once,
   and pieces that share buffers go in one call. Batches look through all their meshes in one loop.
 - **By the box, not the ball**: tell Babylon (`cullingStrategy`); the box leaves out up to a third of the triangles.
@@ -589,6 +613,28 @@ Blackview; garbage collection hardly shows. In VR each draw used to be sent once
   buffer code. Trees write no instance buffers per frame.
 - Training meshes (paths, zones, gates) are made at the first marker or part callout and kept after a lesson until
   a quality change: start a fresh session for comparisons.
+
+### What the script spends in the woods
+
+Marshfield, High, Satellite, 2026-12-31, before and after the three changes below: two pairs, one run each side, first pair / second pair:
+
+| | script in `work` | work | cpu, middle | culling | draws | k tris | fps |
+|---|---|---|---|---|---|---|---|
+| woods | 6.11 -> 4.55 / 6.12 -> 5.32 ms | 21.9 -> 20.3 / 21.8 -> 21.2 | 12.9 -> 11.6 / 13.4 -> 12.1 | 2.6 -> 1.9 / 2.7 -> 2.0 | 125 -> 95 | 258.2 -> 258.2 | 52.8 -> 52.1 / 51.6 -> 51.9 |
+| flight | 5.23 -> 4.50 / 5.11 -> 5.65 ms | 16.2 -> 15.3 / 16.3 -> 17.2 | 7.1 -> 6.8 / 7.1 -> 6.9 | 1.1 -> 0.9 / 1.2 -> 0.9 | 89 -> 79 | 222.9 -> 221.8 | 60 -> 60 / 60 -> 59.8 |
+
+- **In flight no gain in script is shown**: the first pair's did not repeat. Only culling and draws went down both times.
+- **The frame rate in the woods did not move**: the GPU alone takes 15 ms there, so what is left to win is pixels, not script.
+- The picture stayed: of 1.44 million pixels in 18 pictures, at most 43 differ both times, scattered (the stats panel and build number left out).
+- **The map's own houses were in no batch**: 33 draws that bound one material again and again, 78 of 151 meshes looked through (Norwood: 21
+  draws, 151 -> 74 looked through). Look at `pnpm prof SCENE`'s list of meshes first: a name with a large count is such a case.
+- **The list of what cameras look through** was made anew every 10 m of flight, through all 2,700 meshes of the scene. Now only when a mesh
+  that no batch draws showed, hid, came or went, or one in the list was given to a batch (`watchMeshes`, `meshLists.ts`).
+- **Vue**: setting a reactive value to what it is already costs about 1 us, and some 25 readouts are written each frame (`updateStatus`, `ui/live.ts`).
+- What is left on the Pavilion, of 2.9 ms: the main view's draws 1.3 (38 meshes, none over 0.14), culling 0.4, the aircraft's own shadow map 0.37, the
+  game's frame 0.27, garbage collection 0.2. All materials there are frozen but the boundary's and the far mountains' shaders.
+- Left alone: the airfield's aprons, taxiways, lines, signs and lights (0.2 ms; each has a material of its own, so a batch would save three binds); the aircraft's shadow map when its
+  shadow is out of sight (the test has to allow 40 m round the sunlight's line, and from on board the eye is inside that).
 
 ### Trees: batched, or by WebGL of our own
 
@@ -1430,6 +1476,19 @@ the GPU at 8.2 to 11.9 ms. Slowest are the views that move or have the most scri
 
 The geodata server was away for a moment at the Mall's Monument or Capitol. Measured again the same evening (8415b8dc, with the change to soft edges): Monument
 69 fps, 10.4 ms, Capitol 70 fps, 9.9 ms, Georgetown 70 fps, 11.5 ms, flight 63 fps, 9.8 ms, with 17 late frames a second.
+
+**An ordinary frame over the Mall** (`mallFlight` flown again with all loaded, Quest 3, High, main 885c67d8, 2026-12-31): 8.7 ms of script on average
+and 10.3 ms of GPU at 545-640 MHz. Marshfield's woods: 8.0 ms and 10.3-11.3 ms.
+
+- **Script over 12 ms makes the next frame late.** Under 10 ms 4-7 % of the frames are followed by one over 20 ms, at 12-13 ms 36 %, from 14 ms on 83 % and
+  more. So what comes now and then counts more than what each frame costs.
+- Script, ms (profiler on, frames that build nothing; the parts overlap): drawing 4.3, choosing meshes 1.6, render targets 0.7, `field.update` 0.5, `App.vue` 0.6.
+  The browser's native work comes on top: 3.6.
+- Drawing, by kind: buildings 0.9 (one batch), streets 0.44 (10.7 meshes), ground photos 0.37, aprons, lines and taxiways 0.41 (4.9 meshes), ground 0.29.
+- Making the mesh lists anew (`field.ts`, `getActiveMeshCandidates`) takes 1.7 ms, in 273 of 902 frames; in 214 of those the list came out the same.
+- GPU: 1.3 ms with nothing drawn. No kind of mesh is worth more than about 1 ms: what is left out uncovers what was behind it, and the headset lowers the clock
+  to stay near 77 % busy. Read the time with its clock.
+- Standing still with all loaded it shows 67-69 fps, not 72, and 72-73 with nothing drawn. Why is not known yet.
 
 ### Tried and left out
 

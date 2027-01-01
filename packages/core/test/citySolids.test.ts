@@ -133,3 +133,9 @@ test('where the city\'s model stands the map\'s own box is not solid; it is agai
   assert.ok(city.empty);
   assert.deepEqual([is.heightAt(300, 300), at(is, [318, 5, 300]).surface], [12, 'concrete']);
 });
+
+test('a slab that runs in under the ground: what rolls there is on the ground, not down on the slab', () => {
+  const { is } = world({ buildings: [block(0.5, 0.5, [400, 2, 4.9, 10], true)] }); // its top is 0.1 m under the ground
+  assert.deepEqual(at(is, [400, -0.15, 500], [400, -0.05, 500]), { depth: 0.15, normal: [0, 1, 0], surface: 'grass' });
+  assert.equal(is.heightAt(400, 500), 0);
+});

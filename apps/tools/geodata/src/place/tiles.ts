@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { keepFile, keptFile } from '../keepFile.ts';
 import { BUILD_CACHE } from '../paths.ts';
+import { fetchPhotoTile } from './savedSearch.ts';
 
 export const TILE = 256;
 const EARTH = 6378137; // Web Mercator's sphere, metres
@@ -48,15 +49,14 @@ export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export async function tile(cacheKey: string, url: string, z: number, x: number, y: number) {
   const file = join(BUILD_CACHE, 'tiles', cacheKey, String(z), String(y), `${x}`);
   if (network.noCache || !existsSync(file)) {
-    const address = tileAddress(url, z, x, y);
     if (network.offline) throw new Error(`offline, and not cached: ${cacheKey} ${z}/${x}/${y}`);
     let response: Response | undefined;
     for (let attempt = 0; attempt < 4; attempt++) {
-      response = await fetch(address, { headers: { 'User-Agent': UA } });
-      if (response.ok || response.status === 404) break;
+      response = await fetchPhotoTile(cacheKey, url, (of) => tileAddress(of, z, x, y), { headers: { 'User-Agent': UA } });
+      if (response.ok || response.status === 404 || response.status === 410) break;
       await sleep(2000 * (attempt + 1));
     }
-    if (!response?.ok) throw new Error(`${response?.status} for ${address}`);
+    if (!response?.ok) throw new Error(`${response?.status} for ${tileAddress(url, z, x, y)}`);
     keepFile(file, Buffer.from(await response.arrayBuffer()));
     await sleep(50);
   }

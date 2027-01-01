@@ -22,14 +22,17 @@ import { drawRuns, isPooled } from './pool';
 import { choosesItself, redraw, shadowNear } from './aircraftShade';
 
 const batched = new WeakSet<AbstractMesh>();
+let times = 0;
+/** Another number whenever a mesh was given to a batch: it is then left out of what the cameras look through (field.ts). */
+export const timesBatched = () => times;
 /** Whether no camera needs to look through it, as a batch draws it. */
 export const isBatched = (mesh: AbstractMesh) => batched.has(mesh);
 /** The same for one that a batch of another kind draws (treeBatch.ts), or only the shadow maps (worldTrees.ts): Babylon looks at each hidden mesh too, each frame. */
-export const setBatched = (mesh: AbstractMesh) => { batched.add(mesh); };
+export const setBatched = (mesh: AbstractMesh) => { batched.add(mesh); times++; };
 
 /** What there is to a mesh of a batch besides its place. */
 export interface Hooks {
-  /** Puts in `out` which of its indices to draw for this camera, or of another mesh's; else all its first part's. */
+  /** Puts in `out` which of its indices to draw for this camera, or of another mesh's; else all its first part's. None: a count of 0. */
   pick?(camera: Camera, out: { start: number; count: number; mesh: Mesh }): void;
   /** What of the shader's is its own, set just before it is drawn. */
   bind?(effect: Effect): void;
@@ -191,6 +194,7 @@ class Host extends Mesh {
       run.start = sub.indexStart;
       run.count = sub.indexCount;
       if (camera) hooks?.pick?.(camera, run);
+      if (!run.count) continue;
       const { mesh } = run, { geometry } = mesh;
       hooks?.bind?.(effect);
       if (geometry && fillMode === Material.TriangleFillMode && isPooled(geometry)) {
@@ -263,7 +267,7 @@ export function createBatch(name: string, scene: Scene, { shadow = true, last = 
       if (!plain) start(mesh);
       if (!all.hooks.has(mesh)) mesh.onDisposeObservable.addOnce(() => { all.delete(mesh); });
       all.set(mesh, hooks);
-      batched.add(mesh);
+      setBatched(mesh);
     },
     /** Out of this one, to be added to another. */
     remove(mesh: Mesh) { all.delete(mesh); },

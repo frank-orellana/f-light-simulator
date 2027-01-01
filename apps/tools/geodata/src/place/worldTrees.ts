@@ -11,10 +11,12 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import sharp from 'sharp';
+import { inRing } from '@f-light/core/math';
 import { joinTrees, listedBlocker, listedTrees } from './cityTrees.ts';
 import { EsaWorldCoverSampler } from './esaWorldCover.ts';
 import type { Stand } from './features.ts';
 import { ForestTypes } from './forestTypes.ts';
+import { bridgeOutlines } from './libraryBridges.ts';
 import { ESA_WORLDCOVER_FOREST } from './recipes.ts';
 import {
   cityOf, decodeWorldTrees, encodeWorldTrees, isOwnWorldTrees, isWorldTrees, random, tileBounds, tileName, tileRect, WORLD_TREE_ZOOM, worldTreeTilesAround,
@@ -24,6 +26,13 @@ import { tileTreesOffWalls } from './steep.ts';
 import { cached } from './tiles.ts';
 import { clearTileTrees, tileClearings } from './treeClearings.ts';
 import { treesOffWater } from './waterTiles.ts';
+
+/** The trees that do not stand under one of the library's bridges, where they would grow through its road. */
+export function treesOffBridges(tile: TileKey, trees: WorldTree[]): WorldTree[] {
+  const { west, south } = tileBounds(tile), [wide, high] = tileSizeMeters(tile);
+  const rings = bridgeOutlines({ lat: south, lon: west }).filter((ring) => [wide, high].every((size, k) => ring.some((p) => p[k] > 0) && ring.some((p) => p[k] < size)));
+  return rings.length ? trees.filter(({ u, v }) => !rings.some((ring) => inRing(ring, u * wide, v * high))) : trees;
+}
 
 /** Trees made from land cover, off what they cannot stand on, and in cities that list their trees, those. */
 async function standingTrees(tile: TileKey, made: WorldTree[], spacing: number) {
@@ -35,7 +44,7 @@ async function standingTrees(tile: TileKey, made: WorldTree[], spacing: number) 
     const joined = joinTrees(trees, (t) => [t.u * wide, t.v * high], listed, spacing, (x, z) => x < 0 || z < 0 || x >= wide || z >= high || blocked(x / wide * extent, (1 - z / high) * extent));
     trees = [...joined.made, ...joined.listed.map(({ x, z, height, kind }) => ({ u: x / wide, v: z / high, height, kind }))];
   }
-  return tileTreesOffWalls(tile, await treesOffWater(tile, trees));
+  return tileTreesOffWalls(tile, await treesOffWater(tile, treesOffBridges(tile, trees)));
 }
 
 /** Default tree spacing on world tiles, m (sparser than close-in 9 m POI forests). */

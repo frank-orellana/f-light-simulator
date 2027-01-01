@@ -57,12 +57,14 @@ const LISTED: Record<string, readonly Listed[]> = {
     local('overValley', -3500, -2800, 65, 'air'), local('visitorCentre', -1486, -1913, 79), local('johnFordPoint', 555, -5203, 8),
   ],
   'hoover-dam': [
-    local('overLakeMead', 1810, 1725, 226, 'air'), local('lakeMead', 740, 680, 42, 'water'), local('damCarPark', 380, -50, 299), local('powerhouseRoof', 18, 17, 46, 'hover'),
+    local('overLakeMead', 1810, 1725, 226, 'air'), local('lakeMead', 740, 680, 42, 'water'), local('damCarPark', 380, -50, 299), local('powerhouseRoof', 18, 17, 226, 'hover'),
   ],
 };
 /** Where a kind usually starts on a map, one of its named places, when that is not the spot the map itself has for it (place.json). */
 const USUAL: Record<string, Partial<Record<StartKind, string>>> = {
+  town: { airplane: 'mainRunway' }, // the map's start is on the RC strip, 160 m long
   ksfo: { drone: 'crissyField', rcAirplane: 'crissyField', rcHelicopter: 'crissyField' }, // by the Golden Gate: the airport is 20 km from it
+  'hoover-dam': { helicopter: 'damCarPark' }, // its own spot is the airplane's, 300 m under where that flies: a steep slope, where it crashed again and again
 };
 /** The ids of every listed place, for the game's texts. */
 export const LISTED_STARTS = [...new Set(Object.values(LISTED).flatMap((l) => l.map((s) => s.id)))];

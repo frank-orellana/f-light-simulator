@@ -12,8 +12,14 @@ import { under13 } from './under13';
 
 export const signsInByBrowser = inAndroidApp || !!desktop();
 
+/** A browser that keeps nothing for this page refuses even to name it (all cookies blocked, in another site's page): nothing is kept then. */
+const storage = () => { try { return localStorage; } catch { return undefined; } };
 const flow = signInFlow({
-  storage: localStorage,
+  storage: {
+    getItem: (key) => storage()?.getItem(key) ?? null,
+    setItem: (key, value) => { storage()?.setItem(key, value); },
+    removeItem: (key) => { storage()?.removeItem(key); },
+  },
   open: async (start) => {
     const app = desktop();
     return app ? app.signIn.open(start) : openSignIn(async (id) => atComputer(appSignInUrl(import.meta.env.VITE_API_URL!, id, start)));

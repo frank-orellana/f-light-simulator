@@ -40,8 +40,7 @@ import {
 import {
   defaultDetailZone, imageryForSource, regionalDefaultsFor, resolveImageryRings, type RingOverrides,
 } from './place/recipes.ts';
-import { HOOVER_GROUND } from './place/hooverDam.ts';
-import { LANDMARK_GROUND } from './place/washingtonLandmarks.ts';
+import { levelledGround } from './place/levelled.ts';
 import { checkFlyingArea, closeGround, flattenFor, resolveSpots, roundAll, runwayAxes } from './place/plan.ts';
 import {
   DEFAULT_WORLD_KM, findSettings, saveSettings, settingsFromManifest, slugFor, type AreaBox, type PlaceSettings,
@@ -51,7 +50,7 @@ import { writePlacesIndex } from './place/placesIndex.ts';
 import { buildTerrain, TERRAIN_HALF } from './place/terrain.ts';
 import { isTileAddress, network, TILE } from './place/tiles.ts';
 import { planAreas } from './place/sharpAreas.ts';
-import { bakeSingleImageryTile, resolveSourcesById, bakeWorldImagery, resolveWorldImagerySources } from './place/worldImagery.ts';
+import { bakeSingleImageryTile, FellBack, resolveSourcesById, bakeWorldImagery, resolveWorldImagerySources } from './place/worldImagery.ts';
 import { bakeSingleTerrainTile, bakeWorldTiles } from './place/worldTerrain.ts';
 import { bakeWorldTrees } from './place/worldTrees.ts';
 import { help } from '../../../../scripts/help.ts';
@@ -420,6 +419,8 @@ const markStep = (label: string) => {
 };
 
 const photoCredits = new Set<string>();
+/** The ground tiles that it asks for stay with the others: in the folder of --out, often the web app's own, they would be files of nobody. */
+const cleanPhoto = cleanerFor(db, PLACES_DIR);
 if (stepAsked('ground')) {
   const tileDir = join(outDir, 'tiles');
   if (plan.photos.length && source) {
@@ -437,10 +438,13 @@ if (stepAsked('ground')) {
     // Stage beside the place, so a missing source tile cannot publish a partial package.
     const stage = join(placesDir, '.' + place.slug + '-tiles');
     rmSync(stage, { recursive: true, force: true });
+    const fellBack = new FellBack();
     try {
       for (const t of plan.photos) {
-        const bytes = await bakeSingleImageryTile(t, cascade, { used: photoCredits, requireComplete: true, pixels: plan.photoPixels.get(tileName(t)), clean: cleanerFor(db, placesDir) });
+        const lacking = new Set<string>();
+        const bytes = await bakeSingleImageryTile(t, cascade, { used: photoCredits, lacking, requireComplete: true, pixels: plan.photoPixels.get(tileName(t)), clean: cleanPhoto });
         if (!bytes) throw new Error(`Missing ${source.id} tile ${tileName(t)}`);
+        fellBack.add(lacking);
         write(join(stage, 'imagery', tileName(t) + '.jpg'), bytes);
       }
       for (const t of plan.terrain) write(join(stage, 'terrain', tileName(t) + '.bin'), await bakeSingleTerrainTile(t));
@@ -449,6 +453,7 @@ if (stepAsked('ground')) {
     } finally {
       rmSync(stage, { recursive: true, force: true });
     }
+    fellBack.tell(place.slug);
   } else if (existsSync(tileDir)) rmSync(tileDir, { recursive: true, force: true });
 }
 if (imageryPlan && doStep('ground')) {
@@ -458,7 +463,7 @@ if (imageryPlan && doStep('ground')) {
   if (!isTileAddress(tiles)) throw new Error(`${imageryPlan.sourceId}: no {z}/{x}/{y} tile URL in the sources table`);
   for (const ring of imageryPlan.rings) {
     await buildImage(origin, { file: `${ring.name}.jpg`, half: ring.half, pixels: ring.pixels, centre: ringCentre(ring.centre) },
-      { cacheKey: imageryPlan.sourceId, tiles, maxZoom: imageryPlan.maxZoom }, outDir, cleanerFor(db, placesDir));
+      { cacheKey: imageryPlan.sourceId, tiles, maxZoom: imageryPlan.maxZoom }, outDir, cleanPhoto);
   }
 }
 // What the settings no longer ask for goes: photo rings with no photos chosen, scenery turned off.
@@ -483,7 +488,7 @@ if (doStep('terrain')) {
   markStep('Terrain');
   const file = join(outDir, FEATURE_FILES.water), water: WaterGrid | undefined = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined;
   // OpenStreetMap's (it has outlines) stays out of the ground (docs/DECISIONS.md).
-  await buildTerrain(origin, flatten, axes, water?.outlines ? undefined : water, outDir, 'terrain.bin', [...LANDMARK_GROUND, ...HOOVER_GROUND]);
+  await buildTerrain(origin, flatten, axes, water?.outlines ? undefined : water, outDir, 'terrain.bin', levelledGround());
 }
 if (doStep('mountains')) {
   markStep('Mountains');

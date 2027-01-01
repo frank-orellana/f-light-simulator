@@ -1,7 +1,11 @@
-import type { Page } from 'playwright';
+import type { Frame, Page } from 'playwright';
+
+/** The game in a window of its own, or in a frame of another page (framed.ts). */
+type Game = Page | Frame;
+const pageOf = (game: Game) => ('page' in game ? game.page() : game);
 
 /** Start from a fresh profile with English menus in any Playwright window: over once the flight's loading screen has gone. */
-export async function flyFromWelcome(page: Page, onMenu?: () => Promise<void>) {
+export async function flyFromWelcome(page: Game, onMenu?: () => Promise<void>) {
   // A new player: the welcome screen, then the start menu on the flight modes.
   // It moves on by itself after ten seconds, on a slow computer even in the middle of the click.
   const go = page.locator('button.continue');
@@ -22,7 +26,7 @@ const MOVED = 5; // in the player's unit, metres or feet
 const STEP_MS = 30_000; // a computer with no GPU draws a few pictures a second, each at most 0.1 s of flight
 
 /** Fails unless the game's canvas is on screen with a picture in it, not one flat colour. */
-export async function checkPicture(page: Page) {
+export async function checkPicture(page: Game) {
   if (await page.locator('.graphics-error').isVisible()) throw new Error('the 3D view could not be drawn (graphics error shown)');
   const canvas = page.locator('canvas').first(); // the game's; the radio's screen has one too
   if (!(await canvas.isVisible())) throw new Error('no canvas on the page');
@@ -46,11 +50,12 @@ export async function checkPicture(page: Page) {
 }
 
 /** Holds the throttle key, and fails unless the aircraft gets away from where it stood, as the flight data tells. */
-export async function checkFlight(page: Page) {
+export async function checkFlight(page: Game) {
   const distance = page.locator('.osd .flightData dt', { hasText: 'Distance' }).locator('xpath=following-sibling::dd[1]');
   const read = async () => parseFloat(await distance.innerText());
   const from = await read(), until = Date.now() + STEP_MS;
-  await page.keyboard.down('KeyW');
+  const { keyboard } = pageOf(page);
+  await keyboard.down('KeyW');
   try {
     let now = from;
     while (!(Math.abs(now - from) >= MOVED)) {
@@ -58,5 +63,5 @@ export async function checkFlight(page: Page) {
       await page.waitForTimeout(100);
       now = await read();
     }
-  } finally { await page.keyboard.up('KeyW'); }
+  } finally { await keyboard.up('KeyW'); }
 }

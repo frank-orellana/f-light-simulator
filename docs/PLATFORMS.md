@@ -60,13 +60,22 @@ There are two ways, and they need different things:
 
 Proposed order: itch.io by the first way, as it needs no change to our security. The second when a site asks for it.
 
-What a frame may change. These are expected from how browsers work, and none is tried yet:
+**A copy fits itch.io.** 2026-12-31: 499 files of 1,000, 51.2 MB of 500, the largest 4.1 MB of 200, and it works from a folder of any address.
+
+What a frame changes, tried 2026-12-31 in Playwright's Chromium, Firefox and WebKit, without a real controller, headset, phone or itch.io itself:
+`pnpm smoke framed [--browser firefox]`, in CI by Actions, *In a frame*. It plays the built game in a page of another address.
 
 | Feature | In a frame |
 | --- | --- |
-| Controllers, full screen, VR, the screen kept on | Work only if the other site's frame allows each one |
-| Keys and the mouse wheel | Nothing arrives before the player clicks into the game, and the page around it may scroll |
-| Saves | Kept apart from those on our own site, and some browsers clear them or refuse them |
-| Sign-in | Our cookie counts as another site's and may be blocked. Google refuses frames. So it opens in a tab of its own |
-| Usage reports and the privacy notice | The same as on our site. The notice's link must work from there |
-| Small frame | The game's phone layout may appear on a computer |
+| Controllers | Chromium and WebKit let the game ask for them even in a frame that allows nothing. A browser may refuse: the game then has none, and flies |
+| Full screen, the screen kept on | Work only if the frame allows them. Without that the game flies on; it does not say that full screen is refused. Firefox allows it, but on CI's screen without a window manager it never came: try it by hand |
+| VR | Refused by Chromium unless the frame allows it; the game handles that. Playwright has no headset to try more |
+| Keys | None arrive before the player clicks into the game, or after a click beside it. Before that the arrows scroll the page around |
+| Mouse wheel | Reaches the game without a click. In flight the page around stays where it is |
+| Saves, kept maps, recordings | Work, and are there when the page is opened again. Refused, the game flies and keeps nothing |
+| Sign-in | Our cookie is not kept in any of the three. Google refuses frames. So it opens in a tab of its own, which a frame may do |
+| Small frame | 960 x 540 and 800 x 600 show the computer layout; 640 x 480 and below show the phone's. Fly is in sight down to 480 x 320 |
+| Our own address | Refused by all three, as `securityHeaders.ts` asks today |
+| Usage reports and the privacy notice | Not tried. The same as on our site; the notice's link must work from there |
+
+A frame for the game allows `fullscreen; gamepad; xr-spatial-tracking; screen-wake-lock; autoplay`.

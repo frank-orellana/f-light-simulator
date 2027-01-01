@@ -10,6 +10,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { COARSE_ZOOMS, elevation, groundRange } from './elevation.ts';
+import { levelledIn } from './levelled.ts';
 import { levelSamples, waterLevel, waterWeights } from './levelWater.ts';
 import {
   decodeTerrain, encodeTerrain, flattenToMesh, TILE_K, tileBounds, tileName, tileRect, tilesAround, WORLD_TILES,
@@ -19,6 +20,9 @@ import { mercatorPixel } from './tiles.ts';
 
 /** How far the mesh may stray from the ground, as a share of the samples' spacing. */
 const TOLERANCE = 1 / 16;
+
+/** How far it may stray from ground levelled by hand, m: a road goes on to it. */
+const LEVELLED_TOLERANCE = 0.1;
 
 /** The tiles cameras within the square radius m around the origin may draw, and their parents. */
 export function tilesNear(origin: GeoPoint, radius: number) {
@@ -64,16 +68,20 @@ function every(heights: Float32Array, size: number, step: number) {
 async function bake(tile: TileKey, tolerance: number) {
   const { west, east, south, north } = tileBounds(tile);
   const size = 2 ** TILE_K + 1, heights = new Float32Array(size * size), level = new Uint8Array(size * size);
+  const byHand = new Set<number>(), levelled = levelledIn(tile, tileWidth(tile) / (size - 1));
   // All at once, so what has to be downloaded is asked for together.
   await Promise.all(Array.from(heights, async (_, n) => {
     const i = n % size, j = (n - i) / size;
     const lat = south + (north - south) * j / (size - 1), lon = west + (east - west) * i / (size - 1);
     const water = await waterLevel(lat, lon, tile.z);
     if (water !== undefined) level[n] = 1;
-    heights[n] = water ?? Math.max(0, await elevation(tile.z, ...mercatorPixel(lat, lon, tile.z)));
+    const ground = water ?? Math.max(0, await elevation(tile.z, ...mercatorPixel(lat, lon, tile.z)));
+    heights[n] = levelled?.(lat, lon, ground) ?? ground;
+    if (Math.abs(heights[n] - ground) > 0.01) byHand.add(n);
   }));
   levelSamples(heights, size).forEach((is, n) => { level[n] |= is; });
   const weights = waterWeights(level, tolerance);
+  for (const n of byHand) weights[n] = Math.max(weights[n], tolerance / LEVELLED_TOLERANCE);
   // The fewest samples that still hold the ground.
   let step = size - 1;
   while (step > 1 && coarseError(heights, size, step, weights) > tolerance) step /= 2;
