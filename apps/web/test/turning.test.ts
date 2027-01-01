@@ -40,9 +40,11 @@ test('it waits for frames in time, but not for long', () => {
   turning.step(1000, true);
   busy = false;
   const at = (now: number) => turning.step(now, true);
-  for (const now of [1100, 1117, 1134, 1234, 1251, 1268, 1285, 1302, 1319]) assert.equal(at(now), 0, String(now)); // late again at 1234
-  at(1336);
-  assert.ok(at(1353) > 0);
+  for (const now of [1100, 1117, 1134, 1234, 1251, 1268, 1285]) assert.equal(at(now), 0, String(now)); // late again at 1234
+  assert.ok(turning.calming());
+  at(1302);
+  assert.ok(!turning.calming());
+  assert.ok(at(1319) > 0);
   const slow = createTurning(() => busy);
   busy = true;
   slow.step(1000, true);

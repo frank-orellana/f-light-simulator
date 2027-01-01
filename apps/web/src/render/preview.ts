@@ -103,6 +103,7 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
       camera.alpha -= by;
       dirty = true;
     }
+    if (turning.calming()) dirty = true;
     if (!dirty) return;
     scene.render();
     // Shaders and textures get ready over several frames, drawing nothing till then: draw again till they are.
