@@ -38,3 +38,28 @@ test('says nothing of a clock, nor of a component meant to be live', async () =>
   assert.deepEqual(await watch(10), []);
   assert.deepEqual(await watch(60, { live: true }), []);
 });
+
+test('says nothing of settings changed one after another, each answered by a render; but still names what also renders every frame', async () => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'window'), page = new EventTarget();
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: page });
+  try {
+    for (const frames of [0, 3]) {
+      let t = 0;
+      const graphics = ref(0), clock = ref(0), reports: RenderReport[] = [];
+      const app = createApp(defineComponent({ name: 'SettingsScreen', render: () => h('p', graphics.value + clock.value) }));
+      installRenderGuard(app, { now: () => t, report: (r) => { reports.push(r); } });
+      app.mount(node('root'));
+      // The 37 controls of its three tabs and the tabs themselves, one each 60 ms: 16 or 17 a second for 2.4 s.
+      for (let i = 0; i < 40; i++) {
+        t += 60;
+        page.dispatchEvent(new Event(i % 3 ? 'click' : 'input'));
+        graphics.value++;
+        await nextTick();
+        await new Promise((next) => { setTimeout(next); });
+        for (let k = 0; k < frames; k++) { clock.value++; await nextTick(); }
+      }
+      app.unmount();
+      assert.equal(reports.length, frames ? 1 : 0, `${frames} more renders each time: ${JSON.stringify(reports)}`);
+    }
+  } finally { if (before) Object.defineProperty(globalThis, 'window', before); else Reflect.deleteProperty(globalThis, 'window'); }
+});

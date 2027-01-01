@@ -29,7 +29,11 @@ export function installRenderGuard(app: App, { now = () => performance.now(), re
   const reports: RenderReport[] = globalThis.__renderReports = [];
   // Dragging a slider or a window's edge renders with every movement, as it should.
   let held = false;
+  // So is what is pressed or changed answered: by what renders before the browser's next task. Forty settings changed one after
+  // another by the try that plays them (e2e/screens.ts) took, on a slow moment of GitHub's, just long enough to look like no rest.
+  let answering = false;
   if (typeof window !== 'undefined') {
+    for (const done of ['click', 'input', 'change', 'keydown']) window.addEventListener(done, () => { answering = true; setTimeout(() => { answering = false; }); }, true);
     window.addEventListener('pointerdown', () => { held = true; }, true);
     for (const end of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(end, () => { held = false; }, true);
   }
@@ -49,6 +53,7 @@ export function installRenderGuard(app: App, { now = () => performance.now(), re
       if (count?.busy && e.key !== undefined) count.cause = String(e.key); // only while it is under suspicion
     },
     updated(this: ComponentPublicInstance) {
+      if (answering) return;
       const t = now();
       let count = counts.get(this.$);
       if (!count) counts.set(this.$, count = { from: t, renders: 0, busy: 0 });
