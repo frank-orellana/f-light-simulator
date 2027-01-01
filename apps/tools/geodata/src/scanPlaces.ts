@@ -5,11 +5,11 @@
 //   ... --top 40 --box 38.86,-77.06,38.9,-77.0                so many lines; only tiles that meet south,west,north,east
 //   ... --kind hole,hangs --lanes 3                           only these kinds; tiles at once
 // Both: --places DIR, other tiles than the live ones: a folder, or the name of a trial (pnpm places trial).
-// The scan: of a city the one in place/cityScans.ts, or a newer public one that has all of the place; anywhere else in America the newest.
+// The scan: of a city the one in place/cityScans.ts, or a newer public one that has the place; anywhere else in America the newest.
 // Kinds: missing (the scan has a building), extra (the scan has bare ground), height, hole and no deck (of a bridge), deck (off its height), lies (flat
 // on the water or ground under the scan's), step, hangs (touches nothing), ground. "Maybe changed since": the scan or the model is older than that.
 // Nothing under about 6 m across or 3 m high counts. Trees, cars, cranes and ships do not. rank is heavy: pnpm job run NAME --heavy -- pnpm places scan rank ...
-// A tile takes half a minute the first time (its scan is fetched, and only a grid of it kept), then seconds, and nothing while neither has changed.
+// A tile takes half a minute to a minute the first time (its scan is fetched, and only a grid of it kept), then 10 s, and nothing while neither has changed.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';

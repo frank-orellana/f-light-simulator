@@ -154,6 +154,9 @@ pnpm job run scan-dc --heavy -- pnpm places scan rank washington --lanes 4   # t
   map or the city's model knows and an older scan does not (or the other way round); it counts a quarter.
 - **What is kept:** of each tile the scan as a grid of 1 m (about 10 MB, in the build cache under `scan-seen`) and its faults, which are
   used again until the tile, the scan or the rules change. Lists and pictures go to `data/scans-compared/`.
+- **On another computer** (a city keeps four cores busy for 10 to 40 minutes): send it `tiles/{city,buildings,water,piers,terrain}` and the maps'
+  `place.json` from the live places folder (600 MB), and `scan-seen` from the build cache where a city was ranked before; then
+  `--places THAT_FOLDER` and `F_LIGHT_BUILD_CACHE`.
 - **What it cannot see:** anything under trees; what is narrower than 6 m (piers, footbridges, masts); walls, windows and colours; a map's
   own finer ground (it looks at the world tiles); and, where a city's buildings were made from the same scan
   (San Francisco), what the finder of roofs misses in both.
