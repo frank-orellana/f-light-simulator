@@ -287,7 +287,7 @@ The bridge (`goldenGateBridge`) ends at its pylons; what joins it to US 101 are 
 - **Where the road meets the ground,** at US 101 and on the north bank, `banks` of those rows level it to the road's height: the heights stood half a metre under it at one, and over its east edge at the other.
 - **To do:** the lanes' dashes on the bridge itself, which has the yellow line only: as plates of 12 triangles each they cost 6,700, half of what the bridge has near by.
 - **Measured** from the USGS's scan of 2023 (`CA_SanFrancisco_1_B23`): lines, heights, outlines, roofs. **By eye,** from photos not in the repo: colours, windows, booths, signs, lamps, the viaducts' legs and bracing.
-- **Triangles,** near by and far away: south 5,260 and 288, north 9,064 and 456, plaza 5,856 and 304, visitors' buildings 516 and 120.
+- **Triangles,** near by and far away: south 5,260 and 288, north 9,064 and 456, plaza 5,856 and 424, visitors' buildings 516 and 120.
 
 ## Hoover Dam
 
