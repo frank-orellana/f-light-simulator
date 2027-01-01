@@ -12,6 +12,7 @@ import type { Plane } from '@babylonjs/core/Maths/math.plane';
 import { Matrix, type Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { Node } from '@babylonjs/core/node';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { setBatched } from './batch';
@@ -82,8 +83,8 @@ class TreeHost extends Mesh {
   private readonly seen = new Map<Camera | null, Seen>();
   private readonly order: ReturnType<typeof createTreeOrder>;
   /** What each camera sees, tree by tree (treeGather.ts): a headset's cameras and those that skip tiles have none, they draw the tiles. */
-  private readonly gathers = new Map<Camera, ReturnType<typeof createTreeGather>>();
-  private readonly gathered = new Map<Camera, readonly Gathered[]>();
+  private readonly gathers = new Map<Node, ReturnType<typeof createTreeGather>>();
+  private readonly gathered = new Map<Node, readonly Gathered[]>();
   /** A tile all nearer than near or farther than far has no pixel to show, m, squared. */
   private readonly near: number;
   private readonly far: number;
@@ -123,17 +124,19 @@ class TreeHost extends Mesh {
       || Math.min(x0, x1) ** 2 + Math.min(y0, y1) ** 2 + Math.min(z0, z1) ** 2 < this.near;
   }
 
+  private readonly letGo = (camera: Node) => {
+    this.gathers.get(camera)?.dispose();
+    this.gathers.delete(camera);
+    this.gathered.delete(camera);
+    camera.onDisposeObservable.removeCallback(this.letGo); // it outlives a map, and would keep this one's trees
+  };
   /** The trees a camera sees, if it is one they are gathered for and there are not too many. */
   private gather(camera: Camera, planes: Plane[]) {
     if (skips.has(camera) || camera.isRigCamera || camera.rigCameras.length) return undefined;
     let gather = this.gathers.get(camera);
     if (!gather) {
       this.gathers.set(camera, gather = createTreeGather(this.name, this, Math.sqrt(this.near), Math.sqrt(this.far), REACH));
-      camera.onDisposeObservable.addOnce(() => {
-        this.gathers.get(camera)?.dispose();
-        this.gathers.delete(camera);
-        this.gathered.delete(camera);
-      });
+      camera.onDisposeObservable.add(this.letGo);
     }
     return gather.of(this.shown, camera.globalPosition, planes);
   }
@@ -185,8 +188,7 @@ class TreeHost extends Mesh {
   }
 
   override dispose(...how: Parameters<Mesh['dispose']>) {
-    for (const gather of this.gathers.values()) gather.dispose();
-    this.gathers.clear();
+    for (const camera of [...this.gathers.keys()]) this.letGo(camera);
     super.dispose(...how);
   }
 

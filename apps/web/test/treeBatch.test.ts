@@ -252,3 +252,21 @@ test('With the eye still, one tile hidden and another shown in its place are bot
   assert.deepEqual(sent(), [5]);
   scene.dispose();
 });
+
+test('What was gathered goes with the trees or with the camera, and a camera that stays keeps nothing of them', () => {
+  const { scene, camera, batches, gathered, sent } = hovering(3, 5), other = new FreeCamera('other', Vector3.Zero(), scene);
+  other.setTarget(new Vector3(0, 0, 1));
+  other.getViewMatrix(true);
+  sent();
+  const geometries = scene.geometries.length, observers = camera.onDisposeObservable.observers.length;
+  sent(other);
+  assert.equal(gathered().length, 2, 'one a camera');
+  other.dispose();
+  assert.equal(gathered().length, 1);
+  assert.equal(scene.geometries.length, geometries);
+  batches.dispose();
+  assert.equal(gathered().length, 0);
+  assert.ok(scene.geometries.length < geometries);
+  assert.equal(camera.onDisposeObservable.observers.filter((o) => !o._willBeUnregistered).length, observers - 1);
+  scene.dispose();
+});
