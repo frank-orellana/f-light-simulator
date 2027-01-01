@@ -40,12 +40,8 @@ Known issues, to deal with later:
                     same way. Then the ground, a block at a time, and the houses, a tile at a time (`Houses` is per tile already).
                   - What to keep: solid meshes are drawn in the order they came into the scene (PERFORMANCE.md, Loading, 4), so the order must stay the same; the
                     loading screen must wait for the pieces (`sceneryWaits`); a map left halfway must take its pieces with it.
-            - [ ] The menu's aircraft stands still too long: Boston on High 9 s in Firefox, 6 in Chrome (PERFORMANCE.md, "What it gives"; HP Pavilion,
-              2026-12-31). To turn sooner: the streamed world's photos one a frame and decoded off the page in Firefox too, then not
-              waited for (3 s); the low model and cabin (`setAircraft`, 266 ms) and `buildField` (317 ms) in pieces; the trees' pictures not decoded on the page
-              (up to 1.1 s with all others).
-            - [ ] Firefox decodes a worker's `createImageBitmap` on the page. `img.decode()` does not, and letting go of the picture right after the
-              upload (`removeAttribute('src')`) left no long frame in flight in a trial (4 visits). For `readPhoto` in `photoTexture.ts`.
+            - [ ] The menu's aircraft stands still for 4.4 s in Firefox at Boston on High, 3.1 in Chrome (PERFORMANCE.md, Loading; HP Pavilion,
+              2026-12-31); wanted: 4 and 3, and no frame over 50 ms after. Left: fewer shaders, and the field's own asked for at the start (`standIns.ts`).
             - [ ] Smaller tree pictures: `billboards.png` is 1.7 MB; KTX2, below.
       - [ ] The woods on Medium and High, slow on nearly every device (HP Pavilion 30 fps, S21 Ultra
         on High 10-15; Quest 3 flat 90 and 76 on 2026-12-23): on Medium, mostly the near trees' leaf
