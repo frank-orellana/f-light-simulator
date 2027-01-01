@@ -31,6 +31,7 @@ const GROUPS: Record<string, Group> = {
     'match-photos': { does: "gives one flight's photo another's colours, in numbers: FIRST SECOND --box south,north,west,east", file: 'src/matchPhotos.ts', in: GEODATA },
     streets: { does: 'the streets of all built maps and world tiles again, the rest as it is: [--check] [--offline]', file: 'src/remakeStreets.ts', in: GEODATA },
     trees: { does: 'counts the trees on streets and buildings: [SLUG ...] [--reach=km]', file: 'src/measureTrees.ts', in: GEODATA },
+    drafts: { does: 'the built maps to the Test store, for test builds only: [SLUG ...] (none: every map that has a draft)', file: 'src/draftMaps.ts', in: GEODATA },
     bundle: { does: 'what a build packs, and its size: --target android [--dist FOLDER]', file: 'scripts/places-bundle.ts' },
     load: { does: "the world's airports to where the API searches them: [--env staging] [--folder DIR]", file: 'scripts/loadPlaces.ts', in: SERVER },
   },
@@ -43,6 +44,8 @@ const GROUPS: Record<string, Group> = {
     virtual: { does: 'plays the controller screens with the Pico plugged in: [guided unplug ...] [--browser firefox]', file: 'apps/tools/virtual-controller/src/play.ts' },
   },
   'test-site': {
+    checkpoint: { does: 'all of it for testers: API, game, drafts of the maps, flights on the site, four apps: [--yes] [--maps=kbos] [--fly=kbos] [--no-apps]', file: 'scripts/checkpoint.ts' },
+    fly: { does: 'flies maps on the test site, with pictures: SLUG ... [--site URL] [--out FOLDER]', file: 'apps/web/e2e/flySite.ts' },
     'deploy-api': { does: 'the API to our test server: [--fresh] [--places]', file: 'apps/server/scripts/nodeDeploy.ts' },
     'deploy-web': { does: 'the landing page and the web game: [--dry-run] [--yes] [--host=NAME]', file: 'scripts/webTestDeploy.ts' },
     backup: { does: "the test server's database to this computer", file: 'apps/server/scripts/testDatabase.ts', first: ['backup'] },

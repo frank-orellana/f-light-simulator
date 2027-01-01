@@ -199,6 +199,9 @@ async function putPacks(store: ReleaseStore, listed: string, tiles: readonly Fli
   return { folder: to, added, missing };
 }
 
+/** The maps that test builds get another version of than players, or that only they get. */
+export const draftedMaps = async (store: ReleaseStore) => (await openDrafts(store)).places.map((p) => p.slug);
+
 export async function playerState(store: ReleaseStore, slug: string): Promise<PlayerState> {
   const clean = cleanSlug(slug), opened = await open(store, clean);
   const draft = (await openDrafts(store)).places.find((p) => p.slug === clean);

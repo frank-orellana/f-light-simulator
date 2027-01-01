@@ -72,6 +72,9 @@ into the root `package.json`. `pnpm check` fails on a root command that the dash
 | Delete a player's account, as when a parent says that the player is under 13 | `pnpm accounts delete <email or handle>` shows it; again with `--yes` deletes it for good (`--from test`: another server) |
 | Copy the production database here | `pnpm db:pull` (`--local`: the local `wrangler dev` one) |
 | Put the world's airports where the API searches them | `pnpm places load` (`--env staging`: a deployed one, `--folder DIR`: files; apps/server/README.md) |
+| A checkpoint for testers: API, game, drafts of the maps, flights on the site, four apps | `pnpm test-site checkpoint` says what it would do, `--yes` does it ([ORCHESTRATOR.md](ORCHESTRATOR.md), Checkpoint) |
+| Fly maps on the test site, with pictures | `pnpm test-site fly kbos hoover-dam` |
+| Give test builds the maps as built here (drafts) | `pnpm places drafts [SLUG ...]` |
 | Put the API on our test server | `pnpm test-site deploy-api` (`--fresh`: with an empty database; `--places`: the airports too; apps/server/README.md) |
 | Copy the test server's database here, or put a copy back | `pnpm test-site backup`; `pnpm test-site restore FILE` (apps/server/README.md, Backups of the test server's database) |
 | Publish our test site: the landing page, and the web game at `/play/` | `pnpm test-site deploy-web`, after the API (`--dry-run`: all but publishing; apps/server/README.md, The test site) |

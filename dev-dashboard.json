@@ -216,20 +216,23 @@
       "examples": ["ground", "needle-atlas"]
     },
     "test-site": {
-      "summary": "Our test server and test site: deploys the API and the web game, and copies the database here or back.",
-      "details": "`deploy-api` first, then `deploy-web` (https://f-light-test.frank-orellana.com; needs `wrangler login`, and a terminal or --yes). The server is named in ~/.f-light/test-server.json. `backup` copies its database to ~/.f-light/backups/api-test while the API runs: it can hold e-mail addresses, never put it in the repo. `restore FILE` puts one back and asks you to type restore: run that one in a terminal.",
+      "summary": "Our test server and test site: a whole checkpoint for testers, or one part: the API, the web game, flights on the site, the database here or back.",
+      "details": "`checkpoint` does all of it, with the maps' drafts and the four test apps; without --yes it only says what it would do. By hand: `deploy-api` first, then `deploy-web` (https://f-light-test.frank-orellana.com; needs `wrangler login`, and a terminal or --yes). The server is named in ~/.f-light/test-server.json. `backup` copies its database to ~/.f-light/backups/api-test while the API runs: it can hold e-mail addresses, never put it in the repo. `restore FILE` puts one back and asks you to type restore: run that one in a terminal.",
       "category": "data",
       "runnable": true,
       "supportsArgs": true,
       "params": [
-        { "name": "<deploy-api | deploy-web | backup | restore FILE>", "description": "What to do. Blank lists them, and changes nothing.", "examples": ["deploy-api", "deploy-web --dry-run", "backup"] },
+        { "name": "<checkpoint | fly SLUG ... | deploy-api | deploy-web | backup | restore FILE>", "description": "What to do. Blank lists them, and changes nothing.", "examples": ["checkpoint", "fly kbos", "deploy-api", "deploy-web --dry-run", "backup"] },
+        { "name": "--maps=<slugs>", "description": "checkpoint: only these maps' drafts; none: no drafts." },
+        { "name": "--fly=<slugs>", "description": "checkpoint: the maps to fly on the site afterwards." },
+        { "name": "--no-apps", "description": "checkpoint: without the Android and Windows apps." },
         { "name": "--fresh", "description": "deploy-api: deletes the test server's database and starts with an empty one." },
         { "name": "--places", "description": "deploy-api: the world's airports too, when they changed. Needs Geodata." },
         { "name": "--dry-run", "description": "deploy-web: builds and checks it, publishes nothing." },
         { "name": "--host=<name>", "description": "deploy-web: another name." },
-        { "name": "--yes", "description": "deploy-web: without a terminal: the name is free, or already this site's." }
+        { "name": "--yes", "description": "checkpoint: do it. deploy-web: without a terminal: the name is free, or already this site's." }
       ],
-      "examples": ["deploy-web --dry-run", "backup"]
+      "examples": ["checkpoint", "deploy-web --dry-run", "backup"]
     },
     "controllers": {
       "summary": "The controller database: what is left to check, shipping it, names from SDL, and a play-through with a real USB controller.",

@@ -93,11 +93,10 @@ stop or move what of ours heats the computer, and tell Frank if it stays so.
 5. New code for maps, models or tiles changes nothing that is already built: rebuild it, then restart geodata through the dashboard (AGENTS.md, Tools).
 
 ### Checkpoint: the test site, four test apps, maps as drafts
-1. Copy 0 clean on the commit, main's full check green on exactly that commit, 6 GB of memory free, nothing else heavy running.
-2. Server or `packages/core` changed: `pnpm test-site backup`, then `pnpm test-site deploy-api`.
-3. `bash ~/.f-light/orchestrator-tools/checkpoint.sh SHA` in the background: waits for the check, puts the game online, builds the four apps; about 22 minutes. Don't pull in copy 0 meanwhile.
-4. Maps rebuilt since: `~/.f-light/orchestrator-tools/draftall.mjs SLUG...`, one after another.
-5. Fly Boston, the Hoover Dam and the other big maps on the test site and look at the pictures; then the status file, and tell Frank.
+1. Copy 0 clean on main's newest commit, nothing else heavy running. `pnpm test-site checkpoint` says what it would do.
+2. `pnpm job run checkpoint --heavy -- pnpm test-site checkpoint --yes`, in the background: main's full check green on exactly that commit, backup and API when the server or core changed,
+   the game, then at once the drafts with six maps flown, and the four apps; about 25 minutes. Don't pull in copy 0 meanwhile.
+3. Look at the one sheet it names; then the status file, and tell Frank. A failed part again by itself: `pnpm places drafts SLUG`, `pnpm test-site fly SLUG`, `pnpm android --test`.
 
 ### Maps or tiles, rebuilt and swapped
 Never over the live ones: `pnpm places trial NAME start`, then `build` or `tiles`, pictures from `serve`, `compare`; after the merge `swap`
@@ -111,8 +110,7 @@ In `~/.f-light/`, so they outlive a session; its scratchpad may not. Give each w
 | `orchestrator.md` | what is open now; short. Older text goes to `orchestrator-log/` |
 | `~/.f-light/orchestrator-tools/ffcp.mjs` | writes for_frank.md in the .claude folder of copy 0, Frank's status file, from `~/.f-light/orchestrator-tools/status/ff_new.md` (asks, sections), `~/.f-light/orchestrator-tools/status/ff_stand.md` (the test build) and `~/.f-light/orchestrator-tools/status/ff_work.md` (the table). Edit those, not the result. It stops if Frank wrote a line `> Frank:` in it |
 | `~/.f-light/orchestrator-tools/questawake.sh` | keeps the Quest awake over Wi-Fi; ends after five minutes without an answer: tell Frank |
-| `~/.f-light/orchestrator-tools/checkpoint.sh`, `~/.f-light/orchestrator-tools/draftall.mjs` | above |
-| `~/.f-light/orchestrator-tools/zz-cp3.ts`, `~/.f-light/orchestrator-tools/sheet.mjs` | flies maps on the test site (put it into `apps/web/e2e/` for the run, then remove it); many pictures on one sheet |
+| `~/.f-light/orchestrator-tools/sheet.mjs` | many pictures on one sheet |
 | `~/.f-light/orchestrator-tools/cost2.mjs SINCE [UNTIL]` | what each kind of work cost in tokens (times in UTC); `baseline/` has the morning of 1 January 2027 to compare with |
 
 They are to become commands of the repo.
