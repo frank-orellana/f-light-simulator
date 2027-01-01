@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "id": "nationalGalleryEast",
+  "category": "buildings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "marble": { "colour": "#e3d2c6", "rough": 0.9 },
+    "terrace": { "colour": "#b9ada3", "rough": 0.9 },
+    "glass": { "colour": "#46525a", "rough": 0.25 },
+    "skyGlass": { "colour": "#9fb2ba", "rough": 0.25 }
+  },
+  "parts": [
+    { "id": "towers", "shape": "group", "detail": "high", "parts": [
+      { "id": "towerNorthWest", "shape": "plate", "at": [0, 16.2, 0], "pitch": 1.5708, "outline": [[-58.4, -41.9], [-58.4, -23.5], [-33.5, -15.1], [-33.4, -33.4]], "thickness": 32.4, "material": "marble", "solid": true },
+      { "id": "towerSouthWest", "shape": "plate", "at": [0, 16.2, 0], "pitch": 1.5708, "outline": [[-58.4, 13.1], [-58.4, 31.5], [-32.3, 21.6], [-32.4, 3.4]], "thickness": 32.4, "material": "marble", "solid": true },
+      { "id": "towerNorthEast", "shape": "plate", "at": [0, 16.2, 0], "pitch": 1.5708, "outline": [[44.7, -6.7], [18.7, -15.6], [-7, -6], [19.5, 3]], "thickness": 32.4, "material": "marble", "solid": true },
+      { "id": "blade", "shape": "plate", "at": [0, 16.15, 0], "pitch": 1.5708, "outline": [[-57.7, 39.7], [-32.4, 39.7], [36.2, 14.5], [37.4, 31.6], [58.4, 38], [57.7, -2.7]], "thickness": 32.3, "material": "marble", "solid": true },
+      { "id": "roofNorthWest", "shape": "plate", "at": [0, 32.46, 0], "pitch": 1.5708, "outline": [[-57.651, -41.094], [-57.651, -23.799], [-34.245, -15.902], [-34.151, -33.105]], "thickness": 0.12, "material": "terrace" },
+      { "id": "roofSouthWest", "shape": "plate", "at": [0, 32.46, 0], "pitch": 1.5708, "outline": [[-57.618, 13.358], [-57.618, 30.654], [-33.084, 21.348], [-33.178, 4.24]], "thickness": 0.12, "material": "terrace" },
+      { "id": "roofNorthEast", "shape": "plate", "at": [0, 32.46, 0], "pitch": 1.5708, "outline": [[43.157, -6.678], [18.716, -15.043], [-5.441, -6.019], [19.468, 2.441]], "thickness": 0.12, "material": "terrace" }
+    ] },
+    { "id": "between", "shape": "group", "detail": "high", "parts": [
+      { "id": "beamWest", "shape": "plate", "at": [0, 13.25, 0], "pitch": 1.5708, "outline": [[-58.4, -23.5], [-58.4, 13.1], [-32.4, 3.4], [-33.5, -15.1]], "thickness": 9.3, "material": "marble", "solid": true },
+      { "id": "hallWest", "shape": "plate", "at": [0, 4.3, 0], "pitch": 1.5708, "outline": [[-47.5, -19.9], [-47.5, 9.1], [-32.4, 3.4], [-33.5, -15.1]], "thickness": 8.6, "material": "glass", "solid": true },
+      { "id": "wallNorth", "shape": "plate", "at": [0, 8.95, 0], "pitch": 1.5708, "outline": [[-33.4, -33.4], [-33.5, -15.1], [-7, -6], [18.7, -15.6]], "thickness": 17.9, "material": "marble", "solid": true },
+      { "id": "windowNorth", "shape": "plate", "at": [0, 5.75, 0], "pitch": 1.5708, "outline": [[-28.3, -31.66], [-28.3, -31.2], [9.5, -18.3], [9.5, -18.76]], "thickness": 6.5, "material": "glass" },
+      { "id": "terraceNorth", "shape": "plate", "at": [0, 17.95, 0], "pitch": 1.5708, "outline": [[-31.832, -32.13], [-31.924, -15.294], [-7.544, -6.922], [16.1, -15.754]], "thickness": 0.1, "material": "terrace" },
+      { "id": "terraceWest", "shape": "plate", "at": [0, 17.95, 0], "pitch": 1.5708, "outline": [[-57.636, -22.422], [-57.636, 11.982], [-33.197, 2.865], [-34.23, -14.525]], "thickness": 0.1, "material": "terrace" },
+      { "id": "atrium", "shape": "plate", "at": [0, 9.3, 0], "pitch": 1.5708, "outline": [[-33.5, -15.1], [-32.4, 3.4], [-32.3, 30.4], [31.3, 7], [19.5, 3], [-7, -6]], "thickness": 18.6, "material": "glass", "solid": true },
+      { "id": "skylight1", "shape": "cylinder", "at": [-27.3, 20.4, -22.4], "heading": -1.571, "radius": 5.4, "topRadius": 0, "height": 3.7, "sides": 3, "material": "skyGlass" },
+      { "id": "skylight2", "shape": "cylinder", "at": [-27.3, 20.4, -14.2], "heading": 1.571, "radius": 5.4, "topRadius": 0, "height": 3.7, "sides": 3, "material": "skyGlass" },
+      { "id": "skylight3", "shape": "cylinder", "at": [-27.3, 20.4, -6], "heading": -1.571, "radius": 5.4, "topRadius": 0, "height": 3.7, "sides": 3, "material": "skyGlass" },
+      { "id": "skylight4", "shape": "cylinder", "at": [-27.3, 20.4, 2.2], "heading": 1.571, "radius": 5.4, "topRadius": 0, "height": 3.7, "sides": 3, "material": "skyGlass" },
+      { "id": "skylight5", "shape": "cylinder", "at": [-27.3, 20.4, 10.4], "heading": -1.571, "radius": 5.4, "topRadius": 0, "height": 3.7, "sides": 3, "material": "skyGlass" },
+      { "id": "skylight6", "shape": "cylinder", "at": [-16.9, 20.4, -18.6], "heading": 1.571, "radius": 5.4, "topRadius": 0, "height": 3.7, "sides": 3, "material": "skyGlass" },
+      { "id": "skylight7", "shape": "cylinder", "at": [-16.9, 20.4, -10.4], "heading": -1.571, "radius": 5.4, "topRadius": 0, "height": 3.7, "sides": 3, "material": "skyGlass" },
+      { "id": "skylight8", "shape": "cylinder", "at": [-16.9, 20.4, -2.2], "heading": 1.571, "radius": 5.4, "topRadius": 0, "height": 3.7, "sides": 3, "material": "skyGlass" },
+      { "id": "skylight9", "shape": "cylinder", "at": [-16.9, 20.4, 6], "heading": -1.571, "radius": 5.4, "topRadius": 0, "height": 3.7, "sides": 3, "material": "skyGlass" },
+      { "id": "skylight10", "shape": "cylinder", "at": [-6.5, 20.4, -14.8], "heading": 1.571, "radius": 5.4, "topRadius": 0, "height": 3.7, "sides": 3, "material": "skyGlass" },
+      { "id": "skylight11", "shape": "cylinder", "at": [-6.5, 20.4, -6.6], "heading": -1.571, "radius": 5.4, "topRadius": 0, "height": 3.7, "sides": 3, "material": "skyGlass" },
+      { "id": "skylight12", "shape": "cylinder", "at": [-6.5, 20.4, 1.6], "heading": 1.571, "radius": 5.4, "topRadius": 0, "height": 3.7, "sides": 3, "material": "skyGlass" },
+      { "id": "skylight13", "shape": "cylinder", "at": [3.9, 20.4, -11], "heading": -1.571, "radius": 5.4, "topRadius": 0, "height": 3.7, "sides": 3, "material": "skyGlass" },
+      { "id": "skylight14", "shape": "cylinder", "at": [3.9, 20.4, -2.8], "heading": 1.571, "radius": 5.4, "topRadius": 0, "height": 3.7, "sides": 3, "material": "skyGlass" },
+      { "id": "skylight15", "shape": "cylinder", "at": [14.3, 20.4, -7.2], "heading": -1.571, "radius": 5.4, "topRadius": 0, "height": 3.7, "sides": 3, "material": "skyGlass" }
+    ] },
+    { "id": "study", "shape": "group", "detail": "high", "parts": [
+      { "id": "behind", "shape": "plate", "at": [0, 11.75, 0], "pitch": 1.5708, "outline": [[-30, 38.7], [40, 38.7], [37.4, 31.6], [36.2, 14.5]], "thickness": 23.5, "material": "glass", "solid": true },
+      { "id": "foot", "shape": "plate", "at": [0, 2.75, 0], "pitch": 1.5708, "outline": [[-32.4, 39.7], [41, 39.7], [37.4, 31.6], [36.2, 14.5]], "thickness": 5.5, "material": "marble", "solid": true },
+      { "id": "ledge", "shape": "plate", "at": [0, 21.3, 0], "pitch": 1.5708, "outline": [[-32.4, 39.9], [41, 39.9], [37.4, 31.6], [36.2, 14.5]], "thickness": 5.4, "material": "marble", "solid": true },
+      { "id": "wallWest", "shape": "plate", "at": [0, 12.05, 0], "pitch": 1.5708, "outline": [[-32.4, 39.7], [-19, 39.7], [-19, 34.9]], "thickness": 13.1, "material": "marble", "solid": true },
+      { "id": "wallMiddle", "shape": "plate", "at": [0, 19.25, 0], "pitch": 1.5708, "outline": [[6.8, 39.7], [15.6, 39.7], [19.5, 34.6], [19.7, 31.5], [6.7, 27.4]], "thickness": 27.5, "material": "marble", "solid": true },
+      { "id": "wallEast", "shape": "plate", "at": [0, 16.5, 0], "pitch": 1.5708, "outline": [[15.6, 39.7], [41, 39.7], [27.8, 34.7]], "thickness": 33, "material": "marble", "solid": true },
+      { "id": "upper", "shape": "plate", "at": [0, 26.1, 0], "pitch": 1.5708, "outline": [[-23.5, 36.45], [-23.4, 38.4], [36.3, 16.5], [36.2, 14.5]], "thickness": 4.2, "material": "marble", "solid": true },
+      { "id": "upperWindow", "shape": "plate", "at": [0, 26.1, 0], "pitch": 1.5708, "outline": [[-16, 35.69], [-16, 35.9], [4, 28.53], [4, 28.35]], "thickness": 2.2, "material": "glass" },
+      { "id": "terrace", "shape": "plate", "at": [0, 24.05, 0], "pitch": 1.5708, "outline": [[-22, 39.3], [5.5, 39.3], [5.5, 28.3]], "thickness": 0.1, "material": "terrace" }
+    ] },
+    { "id": "pyramids", "shape": "group", "detail": "high", "parts": [
+      { "id": "pyramid1", "shape": "cylinder", "at": [-77, 1.87, -6], "heading": 0, "radius": 3.4, "topRadius": 0, "height": 3.74, "sides": 3, "material": "skyGlass", "solid": true },
+      { "id": "pyramid2", "shape": "cylinder", "at": [-84, 2.53, -1], "heading": 1.1, "radius": 4.6, "topRadius": 0, "height": 5.06, "sides": 3, "material": "skyGlass", "solid": true },
+      { "id": "pyramid3", "shape": "cylinder", "at": [-76.5, 1.43, 2.5], "heading": 2.2, "radius": 2.6, "topRadius": 0, "height": 2.86, "sides": 3, "material": "skyGlass", "solid": true },
+      { "id": "pyramid4", "shape": "cylinder", "at": [-90, 1.76, 5], "heading": 3.3, "radius": 3.2, "topRadius": 0, "height": 3.52, "sides": 3, "material": "skyGlass", "solid": true },
+      { "id": "pyramid5", "shape": "cylinder", "at": [-82, 2.09, 9], "heading": 4.4, "radius": 3.8, "topRadius": 0, "height": 4.18, "sides": 3, "material": "skyGlass", "solid": true },
+      { "id": "pyramid6", "shape": "cylinder", "at": [-74.5, 1.32, 10], "heading": 5.5, "radius": 2.4, "topRadius": 0, "height": 2.64, "sides": 3, "material": "skyGlass", "solid": true },
+      { "id": "pyramid7", "shape": "cylinder", "at": [-88, 1.43, 13], "heading": 6.6, "radius": 2.6, "topRadius": 0, "height": 2.86, "sides": 3, "material": "skyGlass", "solid": true }
+    ] },
+    { "id": "far", "shape": "group", "detail": "low", "parts": [
+      { "id": "towerNorthWest", "shape": "plate", "at": [0, 16.2, 0], "pitch": 1.5708, "outline": [[-58.4, -41.9], [-58.4, -23.5], [-33.5, -15.1], [-33.4, -33.4]], "thickness": 32.4, "material": "marble", "solid": true },
+      { "id": "towerSouthWest", "shape": "plate", "at": [0, 16.2, 0], "pitch": 1.5708, "outline": [[-58.4, 13.1], [-58.4, 31.5], [-32.3, 21.6], [-32.4, 3.4]], "thickness": 32.4, "material": "marble", "solid": true },
+      { "id": "towerNorthEast", "shape": "plate", "at": [0, 16.2, 0], "pitch": 1.5708, "outline": [[44.7, -6.7], [18.7, -15.6], [-7, -6], [19.5, 3]], "thickness": 32.4, "material": "marble", "solid": true },
+      { "id": "blade", "shape": "plate", "at": [0, 16.15, 0], "pitch": 1.5708, "outline": [[-57.7, 39.7], [-32.4, 39.7], [36.2, 14.5], [37.4, 31.6], [58.4, 38], [57.7, -2.7]], "thickness": 32.3, "material": "marble", "solid": true },
+      { "id": "wallNorth", "shape": "plate", "at": [0, 9, 0], "pitch": 1.5708, "outline": [[-33.4, -33.4], [-33.5, -15.1], [-7, -6], [18.7, -15.6]], "thickness": 18, "material": "marble", "solid": true },
+      { "id": "beamWest", "shape": "plate", "at": [0, 13.3, 0], "pitch": 1.5708, "outline": [[-58.4, -23.5], [-58.4, 13.1], [-32.4, 3.4], [-33.5, -15.1]], "thickness": 9.4, "material": "marble", "solid": true },
+      { "id": "hallWest", "shape": "plate", "at": [0, 4.3, 0], "pitch": 1.5708, "outline": [[-47.5, -19.9], [-47.5, 9.1], [-32.4, 3.4], [-33.5, -15.1]], "thickness": 8.6, "material": "glass", "solid": true },
+      { "id": "atrium", "shape": "plate", "at": [0, 10.5, 0], "pitch": 1.5708, "outline": [[-33.5, -15.1], [-32.4, 3.4], [-32.3, 30.4], [31.3, 7], [19.5, 3], [-7, -6]], "thickness": 21, "material": "skyGlass", "solid": true },
+      { "id": "ledge", "shape": "plate", "at": [0, 12, 0], "pitch": 1.5708, "outline": [[-32.4, 39.9], [41, 39.9], [37.4, 31.6], [36.2, 14.5]], "thickness": 24, "material": "marble", "solid": true },
+      { "id": "window", "shape": "plate", "at": [0, 12.05, 0], "pitch": 1.5708, "outline": [[-19, 40], [-19, 39.85], [6.8, 39.85], [6.8, 40]], "thickness": 13.1, "material": "glass" },
+      { "id": "wallMiddle", "shape": "plate", "at": [0, 28.5, 0], "pitch": 1.5708, "outline": [[6.8, 39.7], [41, 39.7], [27.8, 34.7], [19.7, 31.5], [6.7, 27.4]], "thickness": 9, "material": "marble", "solid": true }
+    ] }
+  ]
+}

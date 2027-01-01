@@ -71,10 +71,21 @@
     "publisher": "Tiltshift contributors",
     "licence": "MIT (the models); CC BY 4.0 (Open Data DC, which they are adapted from); public domain (USGS)",
     "attribution": "© 2026 Tiltshift contributors; adapted from Open Data DC (Office of the Chief Technology Officer, Office of Planning), CC BY 4.0, supplied without warranty; USGS 3D Elevation Program",
-    "coverage": "Landmarks of Washington: natural-history, smithsonian-castle, national-gallery-west, african-american-history, air-and-space, american-history, american-indian, arts-and-industries, commerce-building, freer-gallery, hirshhorn, holocaust-museum, library-of-congress, old-post-office, reagan-building, supreme-court, treasury",
+    "coverage": "Landmarks of Washington: smithsonian-castle, national-gallery-west, african-american-history, air-and-space, american-history, american-indian, arts-and-industries, commerce-building, freer-gallery, hirshhorn, holocaust-museum, library-of-congress, old-post-office, reagan-building, supreme-court, treasury",
     "acquired": "2026-12-31",
     "transformations": "As it came but packed (apps/tools/asset-pipeline/models/imported/tiltshift); in the tiles its own ground and what nobody sees left out, colours paler and lighter, undersides added, moved by up to 2 m, reduced to 400 triangles for far away",
     "assets": ["tiles/city over Washington"]
+  },
+  {
+    "id": "washington-3d-buildings-2013-museums",
+    "url": "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Facility_and_Structure/MapServer/3",
+    "publisher": "DC Office of Planning and CyberCity 3D, by Open Data DC",
+    "licence": "CC BY 4.0",
+    "attribution": "Open Data DC, DC Office of Planning and CyberCity 3D",
+    "coverage": "Three buildings on the National Mall: 3D_77885, 3D_76392 and 3D_77939",
+    "acquired": "2027-01-01",
+    "transformations": "Plans and heights measured in the city's model and the USGS laser scan of 2014 (public domain); models built by hand to them. Photos were looked at for the fronts and are not in the repo",
+    "assets": ["models naturalHistoryMuseum, nationalArchives and nationalGalleryEast"]
   },
   {
     "id": "tiltshift-boston",

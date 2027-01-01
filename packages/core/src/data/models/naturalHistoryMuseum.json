@@ -1,0 +1,231 @@
+{
+  "version": 1,
+  "id": "naturalHistoryMuseum",
+  "category": "buildings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "granite": { "colour": "#e9e4d8", "rough": 0.9 },
+    "base": { "colour": "#cfc6b6", "rough": 0.9 },
+    "shade": { "colour": "#7a766e", "rough": 0.9 },
+    "glass": { "colour": "#3b444c", "rough": 0.25 },
+    "farGlass": { "colour": "#8f908c", "rough": 0.5 },
+    "skyGlass": { "colour": "#8d9aa2", "rough": 0.3 },
+    "bronze": { "colour": "#77766c", "rough": 0.5 },
+    "slate": { "colour": "#6b7075", "rough": 0.8 },
+    "paleRoof": { "colour": "#cbbfa8", "rough": 0.9 },
+    "tile": { "colour": "#94804f", "rough": 0.6 }
+  },
+  "parts": [
+    { "id": "frontWings", "shape": "group", "detail": "high", "parts": [
+      { "id": "body", "shape": "box", "at": [50.55, 12.6, 0.65], "size": [67.1, 25.2, 35.1], "material": "granite", "mirror": "x", "solid": true },
+      { "id": "foot", "shape": "box", "at": [50.95, 3.25, 0.75], "size": [67.9, 6.5, 36.7], "material": "base", "mirror": "x", "solid": true },
+      { "id": "roof", "shape": "loft", "at": [50.65, 0, 0], "pitch": 1.5708, "sections": [{ "z": 25.2, "width": 67.3, "height": 35.7, "y": -0.75, "round": 0 }, { "z": 27.5, "width": 63.3, "height": 28.1, "y": -0.55, "round": 0 }, { "z": 27.8, "width": 55, "height": 10, "y": 0, "round": 0 }], "material": "slate", "mirror": "x", "solid": true },
+      { "id": "skylight", "shape": "box", "at": [47.5, 28.4, -0.2], "size": [47, 1.6, 8.8], "material": "slate", "mirror": "x", "solid": true },
+      { "id": "skylightPane", "shape": "box", "at": [47.5, 29.275, -0.2], "size": [45, 0.15, 6.8], "material": "skyGlass", "mirror": "x" }
+    ] },
+    { "id": "frontRight", "shape": "group", "at": [19.3, 0, 19], "heading": 0, "detail": "high", "parts": [
+      { "id": "glazing", "shape": "box", "at": [31.625, 12.9, -0.75], "size": [63.25, 11.4, 0.3], "material": "glass" },
+      { "id": "pier", "shape": "box", "at": [0, 12.9, -0.4], "size": [2.6, 11.4, 0.8], "material": "granite", "repeat": { "count": 12, "step": [5.75, 0, 0] } },
+      { "id": "spandrel", "shape": "box", "at": [31.625, 13, -0.575], "size": [63.25, 1.2, 0.25], "material": "bronze" },
+      { "id": "sill", "shape": "box", "at": [31.625, 6.85, -0.175], "size": [66.25, 0.7, 1.25], "material": "granite" },
+      { "id": "band", "shape": "box", "at": [31.625, 19.25, -0.35], "size": [66.25, 1.3, 0.9], "material": "granite" },
+      { "id": "ledge", "shape": "box", "at": [31.625, 20.25, 0.05], "size": [66.65, 0.7, 1.7], "material": "granite" },
+      { "id": "attic", "shape": "box", "at": [31.625, 22.55, -0.45], "size": [66.25, 3.9, 0.7], "material": "granite" },
+      { "id": "atticWindow", "shape": "box", "at": [1.95, 22.5, -0.1], "size": [1.15, 2.4, 0.2], "material": "glass", "repeat": { "count": 11, "step": [5.75, 0, 0] } },
+      { "id": "atticWindow2", "shape": "box", "at": [3.8, 22.5, -0.1], "size": [1.15, 2.4, 0.2], "material": "glass", "repeat": { "count": 11, "step": [5.75, 0, 0] } },
+      { "id": "cornice", "shape": "box", "at": [31.625, 24.85, -0.15], "size": [67.05, 0.7, 1.3], "material": "granite" },
+      { "id": "baseWindow", "shape": "box", "at": [2.875, 3.1, 0.225], "size": [2.2, 3, 0.25], "material": "glass", "repeat": { "count": 11, "step": [5.75, 0, 0] } }
+    ] },
+    { "id": "frontLeft", "shape": "group", "at": [-82.55, 0, 19], "heading": 0, "detail": "high", "parts": [
+      { "id": "glazing", "shape": "box", "at": [31.625, 12.9, -0.75], "size": [63.25, 11.4, 0.3], "material": "glass" },
+      { "id": "pier", "shape": "box", "at": [0, 12.9, -0.4], "size": [2.6, 11.4, 0.8], "material": "granite", "repeat": { "count": 12, "step": [5.75, 0, 0] } },
+      { "id": "spandrel", "shape": "box", "at": [31.625, 13, -0.575], "size": [63.25, 1.2, 0.25], "material": "bronze" },
+      { "id": "sill", "shape": "box", "at": [31.625, 6.85, -0.175], "size": [66.25, 0.7, 1.25], "material": "granite" },
+      { "id": "band", "shape": "box", "at": [31.625, 19.25, -0.35], "size": [66.25, 1.3, 0.9], "material": "granite" },
+      { "id": "ledge", "shape": "box", "at": [31.625, 20.25, 0.05], "size": [66.65, 0.7, 1.7], "material": "granite" },
+      { "id": "attic", "shape": "box", "at": [31.625, 22.55, -0.45], "size": [66.25, 3.9, 0.7], "material": "granite" },
+      { "id": "atticWindow", "shape": "box", "at": [1.95, 22.5, -0.1], "size": [1.15, 2.4, 0.2], "material": "glass", "repeat": { "count": 11, "step": [5.75, 0, 0] } },
+      { "id": "atticWindow2", "shape": "box", "at": [3.8, 22.5, -0.1], "size": [1.15, 2.4, 0.2], "material": "glass", "repeat": { "count": 11, "step": [5.75, 0, 0] } },
+      { "id": "cornice", "shape": "box", "at": [31.625, 24.85, -0.15], "size": [67.05, 0.7, 1.3], "material": "granite" },
+      { "id": "baseWindow", "shape": "box", "at": [2.875, 3.1, 0.225], "size": [2.2, 3, 0.25], "material": "glass", "repeat": { "count": 11, "step": [5.75, 0, 0] } }
+    ] },
+    { "id": "endRight", "shape": "group", "at": [84.9, 0, 15.4], "heading": 1.5707963267948966, "detail": "high", "parts": [
+      { "id": "glazing", "shape": "box", "at": [14.375, 12.9, -0.75], "size": [28.75, 11.4, 0.3], "material": "glass" },
+      { "id": "pier", "shape": "box", "at": [0, 12.9, -0.4], "size": [2.6, 11.4, 0.8], "material": "granite", "repeat": { "count": 6, "step": [5.75, 0, 0] } },
+      { "id": "spandrel", "shape": "box", "at": [14.375, 13, -0.575], "size": [28.75, 1.2, 0.25], "material": "bronze" },
+      { "id": "sill", "shape": "box", "at": [14.375, 6.85, -0.175], "size": [31.75, 0.7, 1.25], "material": "granite" },
+      { "id": "band", "shape": "box", "at": [14.375, 19.25, -0.35], "size": [31.75, 1.3, 0.9], "material": "granite" },
+      { "id": "ledge", "shape": "box", "at": [14.375, 20.25, 0.05], "size": [32.15, 0.7, 1.7], "material": "granite" },
+      { "id": "attic", "shape": "box", "at": [14.375, 22.55, -0.45], "size": [31.75, 3.9, 0.7], "material": "granite" },
+      { "id": "atticWindow", "shape": "box", "at": [1.95, 22.5, -0.1], "size": [1.15, 2.4, 0.2], "material": "glass", "repeat": { "count": 5, "step": [5.75, 0, 0] } },
+      { "id": "atticWindow2", "shape": "box", "at": [3.8, 22.5, -0.1], "size": [1.15, 2.4, 0.2], "material": "glass", "repeat": { "count": 5, "step": [5.75, 0, 0] } },
+      { "id": "cornice", "shape": "box", "at": [14.375, 24.85, -0.15], "size": [32.55, 0.7, 1.3], "material": "granite" },
+      { "id": "baseWindow", "shape": "box", "at": [2.875, 3.1, 0.225], "size": [2.2, 3, 0.25], "material": "glass", "repeat": { "count": 5, "step": [5.75, 0, 0] } }
+    ] },
+    { "id": "endLeft", "shape": "group", "at": [-84.9, 0, -13.35], "heading": -1.5707963267948966, "detail": "high", "parts": [
+      { "id": "glazing", "shape": "box", "at": [14.375, 12.9, -0.75], "size": [28.75, 11.4, 0.3], "material": "glass" },
+      { "id": "pier", "shape": "box", "at": [0, 12.9, -0.4], "size": [2.6, 11.4, 0.8], "material": "granite", "repeat": { "count": 6, "step": [5.75, 0, 0] } },
+      { "id": "spandrel", "shape": "box", "at": [14.375, 13, -0.575], "size": [28.75, 1.2, 0.25], "material": "bronze" },
+      { "id": "sill", "shape": "box", "at": [14.375, 6.85, -0.175], "size": [31.75, 0.7, 1.25], "material": "granite" },
+      { "id": "band", "shape": "box", "at": [14.375, 19.25, -0.35], "size": [31.75, 1.3, 0.9], "material": "granite" },
+      { "id": "ledge", "shape": "box", "at": [14.375, 20.25, 0.05], "size": [32.15, 0.7, 1.7], "material": "granite" },
+      { "id": "attic", "shape": "box", "at": [14.375, 22.55, -0.45], "size": [31.75, 3.9, 0.7], "material": "granite" },
+      { "id": "atticWindow", "shape": "box", "at": [1.95, 22.5, -0.1], "size": [1.15, 2.4, 0.2], "material": "glass", "repeat": { "count": 5, "step": [5.75, 0, 0] } },
+      { "id": "atticWindow2", "shape": "box", "at": [3.8, 22.5, -0.1], "size": [1.15, 2.4, 0.2], "material": "glass", "repeat": { "count": 5, "step": [5.75, 0, 0] } },
+      { "id": "cornice", "shape": "box", "at": [14.375, 24.85, -0.15], "size": [32.55, 0.7, 1.3], "material": "granite" },
+      { "id": "baseWindow", "shape": "box", "at": [2.875, 3.1, 0.225], "size": [2.2, 3, 0.25], "material": "glass", "repeat": { "count": 5, "step": [5.75, 0, 0] } }
+    ] },
+    { "id": "rotunda", "shape": "group", "detail": "high", "parts": [
+      { "id": "block", "shape": "plate", "at": [0, 16.3, 0], "pitch": 1.5708, "outline": [[-17.8, 12], [-13, 17], [13, 17], [17.8, 12], [17.8, -13], [13, -18.3], [-13, -18.3], [-17.8, -13]], "thickness": 32.6, "material": "granite", "solid": true },
+      { "id": "blockCornice", "shape": "plate", "at": [0, 32.2, 0], "pitch": 1.5708, "outline": [[-18.3, 12.2], [-13.2, 17.5], [13.2, 17.5], [18.3, 12.2], [18.3, -13.2], [13.2, -18.8], [-13.2, -18.8], [-18.3, -13.2]], "thickness": 1, "material": "granite" },
+      { "id": "longGable", "shape": "plate", "at": [0, 0, 3.65], "outline": [[-12.8, 0], [12.8, 0], [12.8, 31.9], [0, 37], [-12.8, 31.9]], "thickness": 43.1, "material": "granite", "solid": true },
+      { "id": "crossGable", "shape": "group", "at": [0, 0, 0], "heading": 1.5707963267948966, "parts": [
+        { "id": "gable", "shape": "plate", "at": [0, 0, 0], "outline": [[-11, 0], [11, 0], [11, 32.4], [0, 37], [-11, 32.4]], "thickness": 37, "material": "granite", "solid": true },
+        { "id": "rakeRight", "shape": "box", "at": [5.5, 34.884, 18.65], "roll": 0.396, "size": [12.523, 0.8, 0.7], "material": "granite", "mirror": "x" },
+        { "id": "rakeLeft", "shape": "box", "at": [5.5, 34.884, -18.65], "roll": 0.396, "size": [12.523, 0.8, 0.7], "material": "granite", "mirror": "x" }
+      ] },
+      { "id": "rakeFront", "shape": "box", "at": [6.4, 34.684, 25.45], "roll": 0.379, "size": [14.379, 0.9, 0.9], "material": "granite", "mirror": "x" },
+      { "id": "rakeBack", "shape": "box", "at": [6.4, 34.684, -18.1], "roll": 0.379, "size": [14.379, 0.9, 0.8], "material": "granite", "mirror": "x" },
+      { "id": "windowFront", "shape": "group", "parts": [
+        { "id": "lunette", "shape": "plate", "at": [0, 0, 25.26], "outline": [[5.6, 25.9], [5.409, 27.349], [4.85, 28.7], [3.96, 29.86], [2.8, 30.75], [1.449, 31.309], [0, 31.5], [-1.449, 31.309], [-2.8, 30.75], [-3.96, 29.86], [-4.85, 28.7], [-5.409, 27.349], [-5.6, 25.9]], "thickness": 0.12, "material": "glass" },
+        { "id": "lunetteArch", "shape": "plate", "at": [0, 0, 25.375], "outline": [[6.5, 25.9], [6.279, 27.582], [5.629, 29.15], [4.596, 30.496], [3.25, 31.529], [1.682, 32.179], [0, 32.4], [-1.682, 32.179], [-3.25, 31.529], [-4.596, 30.496], [-5.629, 29.15], [-6.279, 27.582], [-6.5, 25.9], [-5.6, 25.9], [-5.409, 27.349], [-4.85, 28.7], [-3.96, 29.86], [-2.8, 30.75], [-1.449, 31.309], [0, 31.5], [1.449, 31.309], [2.8, 30.75], [3.96, 29.86], [4.85, 28.7], [5.409, 27.349], [5.6, 25.9]], "thickness": 0.35, "material": "granite" },
+        { "id": "lunetteBar", "shape": "box", "at": [1.905, 28.532, 25.35], "size": [0.45, 5.264, 0.3], "material": "granite", "mirror": "x" },
+        { "id": "lunetteSill", "shape": "box", "at": [0, 25.6, 25.45], "size": [13.2, 0.6, 0.5], "material": "granite" }
+      ] },
+      { "id": "windowRight", "shape": "group", "at": [0, 0, 0], "heading": 1.5707963267948966, "parts": [
+        { "id": "lunette", "shape": "plate", "at": [0, 0, 18.56], "outline": [[3.7, 30], [3.574, 30.958], [3.204, 31.85], [2.616, 32.616], [1.85, 33.204], [0.958, 33.574], [0, 33.7], [-0.958, 33.574], [-1.85, 33.204], [-2.616, 32.616], [-3.204, 31.85], [-3.574, 30.958], [-3.7, 30]], "thickness": 0.12, "material": "glass" },
+        { "id": "lunetteArch", "shape": "plate", "at": [0, 0, 18.675], "outline": [[4.6, 30], [4.443, 31.191], [3.984, 32.3], [3.253, 33.253], [2.3, 33.984], [1.191, 34.443], [0, 34.6], [-1.191, 34.443], [-2.3, 33.984], [-3.253, 33.253], [-3.984, 32.3], [-4.443, 31.191], [-4.6, 30], [-3.7, 30], [-3.574, 30.958], [-3.204, 31.85], [-2.616, 32.616], [-1.85, 33.204], [-0.958, 33.574], [0, 33.7], [0.958, 33.574], [1.85, 33.204], [2.616, 32.616], [3.204, 31.85], [3.574, 30.958], [3.7, 30]], "thickness": 0.35, "material": "granite" },
+        { "id": "lunetteBar", "shape": "box", "at": [1.335, 31.739, 18.65], "size": [0.45, 3.478, 0.3], "material": "granite", "mirror": "x" },
+        { "id": "lunetteSill", "shape": "box", "at": [0, 29.7, 18.75], "size": [9.4, 0.6, 0.5], "material": "granite" }
+      ] },
+      { "id": "windowLeft", "shape": "group", "at": [0, 0, 0], "heading": -1.5707963267948966, "parts": [
+        { "id": "lunette", "shape": "plate", "at": [0, 0, 18.56], "outline": [[3.7, 30], [3.574, 30.958], [3.204, 31.85], [2.616, 32.616], [1.85, 33.204], [0.958, 33.574], [0, 33.7], [-0.958, 33.574], [-1.85, 33.204], [-2.616, 32.616], [-3.204, 31.85], [-3.574, 30.958], [-3.7, 30]], "thickness": 0.12, "material": "glass" },
+        { "id": "lunetteArch", "shape": "plate", "at": [0, 0, 18.675], "outline": [[4.6, 30], [4.443, 31.191], [3.984, 32.3], [3.253, 33.253], [2.3, 33.984], [1.191, 34.443], [0, 34.6], [-1.191, 34.443], [-2.3, 33.984], [-3.253, 33.253], [-3.984, 32.3], [-4.443, 31.191], [-4.6, 30], [-3.7, 30], [-3.574, 30.958], [-3.204, 31.85], [-2.616, 32.616], [-1.85, 33.204], [-0.958, 33.574], [0, 33.7], [0.958, 33.574], [1.85, 33.204], [2.616, 32.616], [3.204, 31.85], [3.574, 30.958], [3.7, 30]], "thickness": 0.35, "material": "granite" },
+        { "id": "lunetteBar", "shape": "box", "at": [1.335, 31.739, 18.65], "size": [0.45, 3.478, 0.3], "material": "granite", "mirror": "x" },
+        { "id": "lunetteSill", "shape": "box", "at": [0, 29.7, 18.75], "size": [9.4, 0.6, 0.5], "material": "granite" }
+      ] },
+      { "id": "windowBack", "shape": "group", "at": [0, 0, 0], "heading": 3.141592653589793, "parts": [
+        { "id": "lunette", "shape": "plate", "at": [0, 0, 17.96], "outline": [[3.7, 30.3], [3.574, 31.258], [3.204, 32.15], [2.616, 32.916], [1.85, 33.504], [0.958, 33.874], [0, 34], [-0.958, 33.874], [-1.85, 33.504], [-2.616, 32.916], [-3.204, 32.15], [-3.574, 31.258], [-3.7, 30.3]], "thickness": 0.12, "material": "glass" },
+        { "id": "lunetteArch", "shape": "plate", "at": [0, 0, 18.075], "outline": [[4.6, 30.3], [4.443, 31.491], [3.984, 32.6], [3.253, 33.553], [2.3, 34.284], [1.191, 34.743], [0, 34.9], [-1.191, 34.743], [-2.3, 34.284], [-3.253, 33.553], [-3.984, 32.6], [-4.443, 31.491], [-4.6, 30.3], [-3.7, 30.3], [-3.574, 31.258], [-3.204, 32.15], [-2.616, 32.916], [-1.85, 33.504], [-0.958, 33.874], [0, 34], [0.958, 33.874], [1.85, 33.504], [2.616, 32.916], [3.204, 32.15], [3.574, 31.258], [3.7, 30.3]], "thickness": 0.35, "material": "granite" },
+        { "id": "lunetteBar", "shape": "box", "at": [1.335, 32.039, 18.05], "size": [0.45, 3.478, 0.3], "material": "granite", "mirror": "x" },
+        { "id": "lunetteSill", "shape": "box", "at": [0, 30, 18.15], "size": [9.4, 0.6, 0.5], "material": "granite" }
+      ] },
+      { "id": "domeStone", "shape": "lathe", "profile": [[0, 30], [13.5, 30], [13.5, 37.6], [13.9, 37.9], [13.9, 38.6], [13.1, 38.8], [13.1, 40.6], [12.6, 40.8], [12.3, 42.2], [11.9, 42.4], [11.5, 43.6], [11, 43.8], [0, 44]], "sides": 32, "material": "granite", "solid": true },
+      { "id": "domeTile", "shape": "lathe", "profile": [[0, 43.7], [10.95, 43.7], [10.2, 45.4], [8.8, 47.1], [7, 48.6], [4.8, 49.8], [2.4, 50.5], [0, 50.7]], "sides": 32, "material": "tile", "solid": true },
+      { "id": "domeCap", "shape": "cylinder", "at": [0, 50.8, 0], "radius": 1.3, "height": 0.7, "sides": 12, "material": "tile" }
+    ] },
+    { "id": "portico", "shape": "group", "detail": "high", "parts": [
+      { "id": "floor", "shape": "box", "at": [0, 4.7, 24.2], "size": [30, 9.4, 12.4], "material": "granite", "solid": true },
+      { "id": "doors", "shape": "box", "at": [0, 14.5, 25.275], "size": [18.8, 10.2, 0.15], "material": "shade" },
+      { "id": "doorPier", "shape": "box", "at": [-5.2, 14.5, 25.45], "size": [1.1, 10.2, 0.5], "material": "granite", "repeat": { "count": 3, "step": [5.2, 0, 0] } },
+      { "id": "wallEnd", "shape": "box", "at": [11.5, 15.3, 25.7], "size": [2.6, 11.8, 1.2], "material": "granite", "mirror": "x", "solid": true },
+      { "id": "column", "shape": "cylinder", "at": [-11, 14.75, 28.9], "radius": 0.82, "topRadius": 0.7, "height": 9.7, "sides": 14, "material": "granite", "repeat": { "count": 6, "step": [4.4, 0, 0] }, "solid": true },
+      { "id": "columnFoot", "shape": "box", "at": [-11, 9.65, 28.9], "size": [2.1, 0.5, 2.1], "material": "granite", "repeat": { "count": 6, "step": [4.4, 0, 0] } },
+      { "id": "capital", "shape": "cylinder", "at": [-11, 20.4, 28.9], "radius": 0.72, "topRadius": 1.2, "height": 1.6, "sides": 8, "material": "granite", "repeat": { "count": 6, "step": [4.4, 0, 0] } },
+      { "id": "architrave", "shape": "box", "at": [0, 22, 27.55], "size": [25.8, 1.6, 4.9], "material": "granite", "solid": true },
+      { "id": "porticoCornice", "shape": "box", "at": [0, 23.5, 27.9], "size": [27.2, 1.4, 5.6], "material": "granite", "solid": true },
+      { "id": "step1", "shape": "box", "at": [0, 4.49, 30.925], "size": [30, 8.98, 1.05], "material": "granite", "solid": true },
+      { "id": "step2", "shape": "box", "at": [0, 4.28, 31.975], "size": [30, 8.56, 1.05], "material": "granite", "solid": true },
+      { "id": "step3", "shape": "box", "at": [0, 4.07, 33.025], "size": [30, 8.14, 1.05], "material": "granite", "solid": true },
+      { "id": "step4", "shape": "box", "at": [0, 3.86, 34.075], "size": [30, 7.72, 1.05], "material": "granite", "solid": true },
+      { "id": "step5", "shape": "box", "at": [0, 3.65, 35.125], "size": [30, 7.3, 1.05], "material": "granite", "solid": true },
+      { "id": "step6", "shape": "box", "at": [0, 3.44, 36.175], "size": [30, 6.88, 1.05], "material": "granite", "solid": true },
+      { "id": "step7", "shape": "box", "at": [0, 3.23, 37.225], "size": [30, 6.46, 1.05], "material": "granite", "solid": true },
+      { "id": "step8", "shape": "box", "at": [0, 3.02, 38.275], "size": [30, 6.04, 1.05], "material": "granite", "solid": true },
+      { "id": "step9", "shape": "box", "at": [0, 2.81, 39.325], "size": [30, 5.62, 1.05], "material": "granite", "solid": true },
+      { "id": "step10", "shape": "box", "at": [0, 2.6, 40.375], "size": [30, 5.2, 1.05], "material": "granite", "solid": true },
+      { "id": "step11", "shape": "box", "at": [0, 2.39, 41.425], "size": [30, 4.78, 1.05], "material": "granite", "solid": true },
+      { "id": "step12", "shape": "box", "at": [0, 2.18, 42.475], "size": [30, 4.36, 1.05], "material": "granite", "solid": true },
+      { "id": "cheek", "shape": "box", "at": [16.75, 4.3, 31.2], "size": [3.5, 8.6, 24.4], "material": "granite", "mirror": "x", "solid": true }
+    ] },
+    { "id": "back", "shape": "group", "detail": "high", "parts": [
+      { "id": "hall", "shape": "box", "at": [0, 12.6, -48.3], "size": [35.2, 25.2, 62.6], "material": "granite", "solid": true },
+      { "id": "hallRoof", "shape": "loft", "at": [0, 0, 0], "pitch": 1.5708, "sections": [{ "z": 25.2, "width": 35.6, "height": 62.8, "y": 48.4, "round": 0 }, { "z": 27.4, "width": 28, "height": 59, "y": 46.5, "round": 0 }, { "z": 27.8, "width": 12, "height": 55, "y": 44.5, "round": 0 }], "material": "slate", "solid": true },
+      { "id": "hallSkylight", "shape": "box", "at": [0, 28.45, -47.4], "size": [9.2, 1.9, 46.8], "material": "slate", "solid": true },
+      { "id": "range", "shape": "box", "at": [46.15, 12.6, -66.2], "size": [58.3, 25.2, 16], "material": "granite", "mirror": "x", "solid": true },
+      { "id": "rangeRoof", "shape": "loft", "at": [46.25, 0, 0], "pitch": 1.5708, "sections": [{ "z": 25.2, "width": 58.5, "height": 16.5, "y": 66.25, "round": 0 }, { "z": 26.5, "width": 49.6, "height": 1, "y": 66.1, "round": 0 }], "material": "slate", "mirror": "x", "solid": true },
+      { "id": "sideRange", "shape": "box", "at": [66.75, 12.6, -37.1], "size": [17.1, 25.2, 42.2], "material": "granite", "mirror": "x", "solid": true },
+      { "id": "sideRoof", "shape": "loft", "at": [66.75, 0, 0], "pitch": 1.5708, "sections": [{ "z": 25.2, "width": 17.5, "height": 42.5, "y": 37.25, "round": 0 }, { "z": 26.5, "width": 1, "height": 42.5, "y": 37.25, "round": 0 }], "material": "slate", "mirror": "x", "solid": true },
+      { "id": "court", "shape": "box", "at": [37.65, 13.9, -37.3], "size": [41.3, 27.8, 41.6], "material": "granite", "mirror": "x", "solid": true },
+      { "id": "courtRoof", "shape": "loft", "at": [38.15, 0, 0], "pitch": 1.5708, "sections": [{ "z": 27.8, "width": 39.3, "height": 39.6, "y": 37.8, "round": 0 }, { "z": 30, "width": 23.5, "height": 22.5, "y": 38.25, "round": 0 }], "material": "paleRoof", "mirror": "x", "solid": true }
+    ] },
+    { "id": "backRight", "shape": "group", "at": [72.4, 0, -75], "heading": 3.141592653589793, "detail": "high", "parts": [
+      { "id": "glazing", "shape": "box", "at": [25.875, 12.9, -0.75], "size": [51.75, 11.4, 0.3], "material": "glass" },
+      { "id": "pier", "shape": "box", "at": [0, 12.9, -0.4], "size": [2.6, 11.4, 0.8], "material": "granite", "repeat": { "count": 10, "step": [5.75, 0, 0] } },
+      { "id": "spandrel", "shape": "box", "at": [25.875, 13, -0.575], "size": [51.75, 1.2, 0.25], "material": "bronze" },
+      { "id": "sill", "shape": "box", "at": [25.875, 6.85, -0.175], "size": [54.75, 0.7, 1.25], "material": "granite" },
+      { "id": "band", "shape": "box", "at": [25.875, 19.25, -0.35], "size": [54.75, 1.3, 0.9], "material": "granite" },
+      { "id": "ledge", "shape": "box", "at": [25.875, 20.25, 0.05], "size": [55.15, 0.7, 1.7], "material": "granite" },
+      { "id": "attic", "shape": "box", "at": [25.875, 22.55, -0.45], "size": [54.75, 3.9, 0.7], "material": "granite" },
+      { "id": "atticWindow", "shape": "box", "at": [1.95, 22.5, -0.1], "size": [1.15, 2.4, 0.2], "material": "glass", "repeat": { "count": 9, "step": [5.75, 0, 0] } },
+      { "id": "atticWindow2", "shape": "box", "at": [3.8, 22.5, -0.1], "size": [1.15, 2.4, 0.2], "material": "glass", "repeat": { "count": 9, "step": [5.75, 0, 0] } },
+      { "id": "cornice", "shape": "box", "at": [25.875, 24.85, -0.15], "size": [55.55, 0.7, 1.3], "material": "granite" },
+      { "id": "baseWindow", "shape": "box", "at": [2.875, 3.1, 0.225], "size": [2.2, 3, 0.25], "material": "glass", "repeat": { "count": 9, "step": [5.75, 0, 0] } }
+    ] },
+    { "id": "backLeft", "shape": "group", "at": [-20.65, 0, -75], "heading": 3.141592653589793, "detail": "high", "parts": [
+      { "id": "glazing", "shape": "box", "at": [25.875, 12.9, -0.75], "size": [51.75, 11.4, 0.3], "material": "glass" },
+      { "id": "pier", "shape": "box", "at": [0, 12.9, -0.4], "size": [2.6, 11.4, 0.8], "material": "granite", "repeat": { "count": 10, "step": [5.75, 0, 0] } },
+      { "id": "spandrel", "shape": "box", "at": [25.875, 13, -0.575], "size": [51.75, 1.2, 0.25], "material": "bronze" },
+      { "id": "sill", "shape": "box", "at": [25.875, 6.85, -0.175], "size": [54.75, 0.7, 1.25], "material": "granite" },
+      { "id": "band", "shape": "box", "at": [25.875, 19.25, -0.35], "size": [54.75, 1.3, 0.9], "material": "granite" },
+      { "id": "ledge", "shape": "box", "at": [25.875, 20.25, 0.05], "size": [55.15, 0.7, 1.7], "material": "granite" },
+      { "id": "attic", "shape": "box", "at": [25.875, 22.55, -0.45], "size": [54.75, 3.9, 0.7], "material": "granite" },
+      { "id": "atticWindow", "shape": "box", "at": [1.95, 22.5, -0.1], "size": [1.15, 2.4, 0.2], "material": "glass", "repeat": { "count": 9, "step": [5.75, 0, 0] } },
+      { "id": "atticWindow2", "shape": "box", "at": [3.8, 22.5, -0.1], "size": [1.15, 2.4, 0.2], "material": "glass", "repeat": { "count": 9, "step": [5.75, 0, 0] } },
+      { "id": "cornice", "shape": "box", "at": [25.875, 24.85, -0.15], "size": [55.55, 0.7, 1.3], "material": "granite" },
+      { "id": "baseWindow", "shape": "box", "at": [2.875, 3.1, 0.225], "size": [2.2, 3, 0.25], "material": "glass", "repeat": { "count": 9, "step": [5.75, 0, 0] } }
+    ] },
+    { "id": "hallEnd", "shape": "group", "at": [14.4, 0, -80.4], "heading": 3.141592653589793, "detail": "high", "parts": [
+      { "id": "glazing", "shape": "box", "at": [14.375, 12.9, -0.75], "size": [28.75, 11.4, 0.3], "material": "glass" },
+      { "id": "pier", "shape": "box", "at": [0, 12.9, -0.4], "size": [2.6, 11.4, 0.8], "material": "granite", "repeat": { "count": 6, "step": [5.75, 0, 0] } },
+      { "id": "spandrel", "shape": "box", "at": [14.375, 13, -0.575], "size": [28.75, 1.2, 0.25], "material": "bronze" },
+      { "id": "sill", "shape": "box", "at": [14.375, 6.85, -0.175], "size": [31.75, 0.7, 1.25], "material": "granite" },
+      { "id": "band", "shape": "box", "at": [14.375, 19.25, -0.35], "size": [31.75, 1.3, 0.9], "material": "granite" },
+      { "id": "ledge", "shape": "box", "at": [14.375, 20.25, 0.05], "size": [32.15, 0.7, 1.7], "material": "granite" },
+      { "id": "attic", "shape": "box", "at": [14.375, 22.55, -0.45], "size": [31.75, 3.9, 0.7], "material": "granite" },
+      { "id": "atticWindow", "shape": "box", "at": [1.95, 22.5, -0.1], "size": [1.15, 2.4, 0.2], "material": "glass", "repeat": { "count": 5, "step": [5.75, 0, 0] } },
+      { "id": "atticWindow2", "shape": "box", "at": [3.8, 22.5, -0.1], "size": [1.15, 2.4, 0.2], "material": "glass", "repeat": { "count": 5, "step": [5.75, 0, 0] } },
+      { "id": "cornice", "shape": "box", "at": [14.375, 24.85, -0.15], "size": [32.55, 0.7, 1.3], "material": "granite" },
+      { "id": "baseWindow", "shape": "box", "at": [2.875, 3.1, 0.225], "size": [2.2, 3, 0.25], "material": "glass", "repeat": { "count": 5, "step": [5.75, 0, 0] } }
+    ] },
+    { "id": "newWings", "shape": "group", "detail": "high", "parts": [
+      { "id": "lower", "shape": "box", "at": [105.75, 10.5, -37.3], "size": [60.9, 21, 54.8], "material": "granite", "mirror": "x", "solid": true },
+      { "id": "lowerRoof", "shape": "box", "at": [106.1, 21.25, -37.3], "size": [61.6, 0.5, 56.2], "material": "granite", "mirror": "x", "solid": true },
+      { "id": "upper", "shape": "box", "at": [102.95, 23.4, -37.3], "size": [55.3, 3.8, 42.6], "material": "granite", "mirror": "x", "solid": true },
+      { "id": "third", "shape": "box", "at": [99.75, 26.35, -37.1], "size": [48.9, 2.1, 31], "material": "paleRoof", "mirror": "x", "solid": true },
+      { "id": "plant", "shape": "box", "at": [97.9, 28.7, -37.8], "size": [45.2, 2.6, 26.4], "material": "paleRoof", "mirror": "x", "solid": true },
+      { "id": "upperWindow", "shape": "box", "at": [78.8, 23.3, -15.95], "size": [1.6, 1.8, 0.2], "material": "glass", "repeat": { "count": 9, "step": [6.2, 0, 0] }, "mirror": "x" },
+      { "id": "upperWindow2", "shape": "box", "at": [130.61, 23.3, -54.2], "size": [0.22, 1.8, 1.6], "material": "glass", "repeat": { "count": 7, "step": [0, 0, 5.8] }, "mirror": "x" },
+      { "id": "strip", "shape": "box", "at": [88.5, 12.7, -9.825], "size": [2.6, 12.2, 0.25], "material": "glass", "repeat": { "count": 9, "step": [5.3, 0, 0] }, "mirror": "x" },
+      { "id": "stripLow", "shape": "box", "at": [88.5, 2.9, -9.825], "size": [2.6, 2.6, 0.25], "material": "glass", "repeat": { "count": 9, "step": [5.3, 0, 0] }, "mirror": "x" },
+      { "id": "stripBack", "shape": "box", "at": [80, 12.7, -64.775], "size": [2.6, 12.2, 0.25], "material": "glass", "repeat": { "count": 11, "step": [5.3, 0, 0] }, "mirror": "x" },
+      { "id": "stripBackLow", "shape": "box", "at": [80, 2.9, -64.775], "size": [2.6, 2.6, 0.25], "material": "glass", "repeat": { "count": 11, "step": [5.3, 0, 0] }, "mirror": "x" },
+      { "id": "stripEnd", "shape": "box", "at": [136.275, 12.7, -60.4], "size": [0.25, 12.2, 3.6], "material": "glass", "repeat": { "count": 8, "step": [0, 0, 6.65] }, "mirror": "x" },
+      { "id": "stripEndLow", "shape": "box", "at": [136.275, 2.9, -60.4], "size": [0.25, 2.6, 3.6], "material": "glass", "repeat": { "count": 8, "step": [0, 0, 6.65] }, "mirror": "x" },
+      { "id": "course", "shape": "box", "at": [105.9, 5.3, -37.3], "size": [61.2, 0.6, 55.4], "material": "granite", "mirror": "x" }
+    ] },
+    { "id": "far", "shape": "group", "detail": "low", "parts": [
+      { "id": "wings", "shape": "box", "at": [0, 12.6, 0.75], "size": [169.8, 25.2, 36.5], "material": "granite", "solid": true },
+      { "id": "wingsRoof", "shape": "loft", "at": [0, 0, 0], "pitch": 1.5708, "sections": [{ "z": 25.2, "width": 169, "height": 35.7, "y": -0.75, "round": 0 }, { "z": 28.4, "width": 154, "height": 18, "y": 0, "round": 0 }], "material": "slate", "solid": true },
+      { "id": "longGable", "shape": "plate", "at": [0, 0, 3.65], "outline": [[-12.8, 0], [12.8, 0], [12.8, 31.9], [0, 37], [-12.8, 31.9]], "thickness": 43.1, "material": "granite", "solid": true },
+      { "id": "crossGable", "shape": "group", "at": [0, 0, 0], "heading": 1.5707963267948966, "parts": [
+        { "id": "gable", "shape": "plate", "at": [0, 0, 0], "outline": [[-11, 0], [11, 0], [11, 32.4], [0, 37], [-11, 32.4]], "thickness": 37, "material": "granite", "solid": true }
+      ] },
+      { "id": "portico", "shape": "box", "at": [0, 16.8, 27.55], "size": [26, 14.8, 4.9], "material": "shade" },
+      { "id": "porticoTop", "shape": "box", "at": [0, 22.75, 27.85], "size": [27.2, 3.1, 5.7], "material": "granite" },
+      { "id": "stairs", "shape": "box", "at": [0, 4.7, 26], "size": [30, 9.4, 16], "material": "granite" },
+      { "id": "domeStone", "shape": "cylinder", "at": [0, 37, 0], "radius": 13.4, "topRadius": 11.6, "height": 13.6, "sides": 32, "material": "granite", "solid": true },
+      { "id": "domeTile", "shape": "lathe", "profile": [[0, 43.5], [11.2, 43.5], [9.6, 46.6], [6, 49.4], [0, 50.7]], "sides": 16, "material": "tile", "solid": true },
+      { "id": "back", "shape": "box", "at": [0, 12.6, -45.75], "size": [150.6, 25.2, 57.5], "material": "granite", "solid": true },
+      { "id": "hall", "shape": "box", "at": [0, 14, -48.5], "size": [35.2, 28, 63], "material": "granite", "solid": true },
+      { "id": "court", "shape": "box", "at": [38.15, 26.75, -37.5], "size": [39.3, 5.5, 39], "material": "paleRoof", "mirror": "x", "solid": true },
+      { "id": "lower", "shape": "box", "at": [105.9, 10.65, -37.3], "size": [61.2, 21.3, 55.4], "material": "granite", "mirror": "x", "solid": true },
+      { "id": "upper", "shape": "box", "at": [102.95, 23.3, -37.3], "size": [55.3, 4, 42.6], "material": "granite", "mirror": "x", "solid": true },
+      { "id": "plant", "shape": "box", "at": [98.4, 27.45, -37.5], "size": [46.2, 4.3, 27], "material": "paleRoof", "mirror": "x", "solid": true },
+      { "id": "windows", "shape": "box", "at": [51, 12.9, 19.075], "size": [64, 11.4, 0.15], "material": "farGlass", "mirror": "x" },
+      { "id": "wingWindows", "shape": "box", "at": [110.5, 12.7, -9.525], "size": [49, 12.2, 0.15], "material": "farGlass", "mirror": "x" },
+      { "id": "endWindows", "shape": "box", "at": [136.575, 12.7, -37.5], "size": [0.15, 12.2, 51], "material": "farGlass", "mirror": "x" }
+    ] }
+  ]
+}

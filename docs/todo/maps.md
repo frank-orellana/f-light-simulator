@@ -40,8 +40,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Later: a better statue of Lincoln. The one of shapes stays for now (Frank, 2026-12-30): fine from the air, coarse from near. Face, hands and folds need a mesh of a
             few thousand triangles, our own or a scan (only one from outside needs a licence that allows it), and geodata handing the mesh's pieces to
             `modelMeshes` (without them a mesh part comes out as its box).
-      - [ ] The Castle and the museums look like offices: shapes of their own, and walls that differ (big buildings with no record of their colour all get
-            nearly the same pale grey, `cityWalls.ts`). The most work of these.
       - [ ] Hide the drawn streets where the photo is sharp: they lie over it as patches, their dashes beside the photo's. Where the photo is poor it would be a blur.
       - [ ] Frank decides: walls in the shade are dark, on every map alike (Boston too; it is the light, not the Mall's data). A brighter `groundColor` in
             `sun.ts` (0.5 -> 0.9) would take them from 0.32 to about 0.40, by calculation; it changes all maps.

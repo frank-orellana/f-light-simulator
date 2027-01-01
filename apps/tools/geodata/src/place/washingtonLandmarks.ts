@@ -58,6 +58,19 @@ const LANDMARKS = {
     roofs: { granite: [218, 213, 203], paving: [196, 190, 179] }, clears: [[-49, -62], [76, -62], [76, 62], [-49, 62]],
     ground: level(...POOL, [alongPool(0, 24.2, 32, 5), alongPool(0, -24.2, 32, 5), alongPool(-22, 0, 19, 5), alongPool(-26, 13, 14, 5), alongPool(-26, -13, 14, 5), alongPool(-31, 0, 14, 3), alongPool(16, 0, 18, 10)]),
   },
+  // The three below are measured from the city's own model, whose roofs are within 0.3 m of the scan. Their fronts look at the Mall, but for the East Building's plan, which is as it lies.
+  // From the lowest ground, behind it: in front the lawn is banked up to the portico.
+  naturalHistoryMuseum: {
+    place: point(38.891001, -77.025973, -61, 79), at: [61, -79], heading: Math.PI - 0.92 * Math.PI / 180, lot: 1, lots: [77885],
+    roofs: { granite: [214, 209, 197], base: [196, 188, 172] },
+  },
+  // From the pavement of Constitution Avenue, at the foot of its stairs.
+  nationalArchives: { place: point(38.892822, -77.022938, 0, -62), at: [0, 62], heading: Math.PI, lot: 1, lots: [76392], roofs: { limestone: [218, 208, 188] } },
+  // The open map has a house where its small pyramids are.
+  nationalGalleryEast: {
+    place: point(38.891303, -77.016555, 0, -45), at: [0, 45], lot: 1, lots: [77939],
+    roofs: { marble: [205, 190, 179] }, clears: [[-97, -13], [-66, -13], [-66, 21], [-97, 21]],
+  },
 } satisfies Record<string, Landmark>;
 type Name = keyof typeof LANDMARKS;
 const names = Object.keys(LANDMARKS) as Name[], entries: readonly [Name, Landmark][] = names.map((name) => [name, LANDMARKS[name]]);

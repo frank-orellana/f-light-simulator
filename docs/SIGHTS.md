@@ -173,6 +173,10 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm places build 
   grass, fence to house (`featureAreas.treeless`); trees still hide the Oval Office from the garden.
 - **The World War II Memorial** (12,800 and 180): 56 pillars with wreaths, the ramps, two pavilions with eagles, the Freedom Wall between its waterfalls, the entrance from 17th Street.
   The height of its flagpoles, 24 m, is a guess. The settings keep trees off it (`featureAreas.treeless`).
+- **The museums:** the Castle, Air and Space, American History, the National Gallery's West Building, the Hirshhorn, African American History, Arts and Industries and others are
+  the Tiltshift library's (SOURCES.md, "A landmark into a city"). Made by hand, as the library's are wrong in shape: **Natural History** (its dome 27 m wide, not 42, and 15 m farther south;
+  brown tile on stepped stone, slate roofs), the **National Archives** (columns on all four sides under a block without windows) and the **National Gallery's East Building** (bare marble, sharp towers,
+  glass pyramids in the plaza). Known faults of the library's Castle: its highest tower is 4 m too low, its end wings some metres too high.
 - **Water:** OpenStreetMap's outlines (`waterSource` in the settings), which lie within a metre of the photo's pools; the game draws the shore
   where they are. The hydrography of the USGS, in cells of 5 m, left a soft edge and a strip of the photo's green water. Ponds and fountains narrower than 8 m stay the photo's.
 - **Parts made by hand:** a part's corners must not lie just below its own ground point: the game takes those down to its foundation (1.2 m), so it is counted from its lowest

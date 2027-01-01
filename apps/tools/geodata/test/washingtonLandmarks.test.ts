@@ -167,3 +167,35 @@ test('the World War II Memorial: light enough, 56 pillars, and one flies in betw
   }
   assert.ok(solid(-43.3, 2.8, 0) && !solid(-42, 2.8, 0), 'the Freedom Wall');
 });
+
+/** Solid or not at a place counted from a landmark's own point, m. */
+const around = async (name: Parameters<typeof landmark>[0]) => solids(landmark(name));
+
+test('the Natural History museum: its dome as wide and as high as the scan has it, its portico open', async () => {
+  const parts = landmark('naturalHistoryMuseum'), at = await around('naturalHistoryMuseum'), a = 0.92 * Math.PI / 180;
+  // East and north of the dome's middle along the building's own walls; up from the lawn, 3 m over the sea.
+  const solid = (east: number, up: number, north: number) => at(east * Math.cos(a) - north * Math.sin(a) + 61, up, east * Math.sin(a) + north * Math.cos(a) - 79);
+  const [near, far] = triangles(parts);
+  assert.ok(near < 10_000 && far < 450, `${near} near by, ${far} far away`);
+  assert.ok(Math.abs(Math.max(...parts.flatMap((p) => p.solid.points.map((q) => q[1]))) - 51) < 0.5);
+  for (const s of [-1, 1]) assert.ok(solid(13 * s, 38, 0) && !solid(14.5 * s, 38, 0) && solid(0, 38, 13 * s) && !solid(0, 41, 14.5 * s), 'the dome, 27 m wide');
+  for (let i = 0; i < 6; i++) assert.ok(solid(4.4 * i - 11, 15, -28.9), `the portico's column ${i}`);
+  for (let north = -40; north < -26; north += 0.25) assert.ok(!solid(0, 17, north), `in between two columns, ${north} m north`);
+  assert.ok(solid(50, 20, 0) && solid(-50, 20, 0) && solid(40, 25, 40) && solid(110, 15, 40) && !solid(50, 35, 0) && !solid(100, 15, -5), 'the wings, and the air over and beside them');
+});
+
+test('the National Archives: columns with air behind them on every side', async () => {
+  const at = await around('nationalArchives'), solid = (east: number, up: number, north: number) => at(east, up, north + 62), [near, far] = triangles(landmark('nationalArchives'));
+  assert.ok(near < 9000 && far < 450, `${near} near by, ${far} far away`);
+  for (const north of [-41.7, 41.8]) for (let i = 0; i < 8; i++) assert.ok(solid(3.714 * i - 13, 15, north), `column ${i}, ${north} m north`);
+  for (const s of [-1, 1]) assert.ok(solid(54.1 * s, 15, 18.3) && !solid(54.1 * s, 15, 16.45) && solid(48 * s, 15, 0) && !solid(20.6 * s, 15, -34.4) && solid(18.75 * s, 15, -34.4), 'the sides\' columns');
+  assert.ok(solid(0, 45, 0) && !solid(41, 45, 0) && !solid(0, 50, 0) && !solid(0, 34, -35), 'the block on top, in two steps');
+});
+
+test('the National Gallery\'s East Building: sharp towers, a way in under the beam between them', async () => {
+  const at = await around('nationalGalleryEast'), solid = (east: number, up: number, north: number) => at(east, up, north + 45), [near, far] = triangles(landmark('nationalGalleryEast'));
+  assert.ok(near < 1000 && far < 250, `${near} near by, ${far} far away`);
+  assert.ok(solid(-46, 30, 29) && solid(-46, 30, -17) && solid(19, 30, 6) && solid(0, 30, -23) && solid(50, 30, -20), 'the towers and the blade');
+  for (let east = -66; east < -48.5; east += 0.25) assert.ok(!solid(east, 5, 5), `the way in, ${east} m east`);
+  assert.ok(solid(-50, 13, 5) && !solid(-50, 25, 5) && !solid(-20, 27, 0), 'the beam, and the air over it and over the hall');
+});

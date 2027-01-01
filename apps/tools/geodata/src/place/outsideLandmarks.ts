@@ -24,7 +24,6 @@ export interface OutsideLandmark extends Pick<Placing, 'sea' | 'turn'> {
 
 export const LANDMARKS: Partial<Record<CityId, readonly OutsideLandmark[]>> = {
   washington: [
-    { id: 'washington-dc/natural-history', sea: 5.2 }, // its dome is 15 m too far north and too wide
     { id: 'washington-dc/smithsonian-castle', sea: 9.5 }, // its towers differ, its highest is 4 m too low
     { id: 'washington-dc/national-gallery-west', sea: 3.6 },
     { id: 'washington-dc/african-american-history', sea: 4, level: true }, // 29,000 triangles, but newer than the city's model, which has nothing there

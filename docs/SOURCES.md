@@ -64,8 +64,8 @@ than its line, build it in the model editor instead.
 
 A bare wall may be the library's own: the Library of Congress's annex on its east side is a box without windows there.
 
-Measured and left out, with the reason: Union Station (roofs 3.3 m off, windows of its wings over each other in the library too), National
-Archives (roofs 6.5 m), National Gallery East (3.8 m), Eisenhower Office Building (top 7.4 m too low), Museum of the Bible (5.6 m too high), Botanic Garden
+Measured and left out, with the reason (a middle difference within 2.5 m can hide a wrong dome: look at `--pictures` too): Union Station (roofs 3.3 m off, windows of its wings over each other in the library too), National
+Archives (roofs 6.5 m), National Gallery East (3.8 m) and Natural History (its dome 15 m too wide and too far north), which are our own now, Eisenhower Office Building (top 7.4 m too low), Museum of the Bible (5.6 m too high), Botanic Garden
 (8.9 m too high), Kennedy Center (outline 71 %), National Cathedral (40 %), Renwick Gallery (the city has it in one with its neighbours), Pentagon (outline 67 %;
 ours is from the scan); in Boston Prudential Tower (top 18 m too low), 200 Clarendon (13 m), TD Garden (7 m), Old North Church (outline 45 %), Stata Center (69 %).
 
