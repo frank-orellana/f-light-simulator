@@ -149,7 +149,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       for 9 % more triangles): African American History museum 64 (behind its lattice, with few ways of sight open), Boston City Hall 47,
       Supreme Court 32, American Indian museum 10, the others 0 to 7.
       `check-bridges` warns of another kind: a roof's edge, a cornice or a terrace that has a top and no underside in the model, so the air under it
-      is solid, mostly within 1 m of the wall: 40 on the Mall and 28 in Boston, most of it at the State House (415 m² of edges). At Fenway Park
+      is solid, mostly within 1 m of the wall: 35 on the Mall (219 m², 315 before) and 36 in Boston (322 m², 511 before), most of it at the State House (214 m² of edges, 403 before). At Fenway Park
       five are farther than 2 m from a wall (some 50 m², under the stands).
 - [ ] Steep walls, what is left: a shadow longer than 60 m from a wall's foot stays (geodata `photoWalls.ts`); upright rock has no thin layers, as neither the photo from above nor the heights show them; and Monument Valley south of 37.0 (the Mittens, Merrick Butte) waits for the USGS's 1 m heights of Arizona there.
 - [ ] Distant mountains seen from close by, far from the field, hang in the air with a sharp end: Lake Tahoe, 31 km north of ktvl's runway, looking north-east (`render/farMountains.ts`: a sector's edge, and its foot faded).
