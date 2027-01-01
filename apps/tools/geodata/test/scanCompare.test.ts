@@ -77,6 +77,13 @@ describe('our tiles against a scan', () => {
     assert.deepEqual(found(), ['step']);
   });
 
+  it('takes no close wood for a building', () => {
+    const { solid, scan, each, found } = field();
+    solid(HOUSE, 40);
+    each(HOUSE, (o) => { scan.above[o] = 4; scan.through[o] = o % 2 ? 3 : 1; });
+    assert.deepEqual(found(), []);
+  });
+
   it('takes no tree, mast or ship for a building', () => {
     const { solid, scan, ours, each, found } = field();
     each([20, 20, 32, 32], (o) => { scan.high[o] = 22; scan.top[o] = o % 3 ? 15 + (o * 7) % 6 : NaN; scan.above[o] = 4; scan.through[o] = 3; });

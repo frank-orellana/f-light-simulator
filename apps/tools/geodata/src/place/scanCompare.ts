@@ -104,7 +104,7 @@ export function compare(scan: Seen, ours: Ours, { scanYear, modelYear }: { scanY
   const beside = near(mask((o) => top[o] === top[o]), 1), gap = wide(mask((o) => {
     const y = stands[o] === stands[o] ? stands[o] : scan.hits[o] ? ground[o] : NaN;
     return !beside[o] && y - land[o] > L.tall && [1, W, W + 1, W - 1].some((d) => ends(o, d, y) && ends(o, -d, y));
-  }), L.half - 1);
+  }), L.half);
   add('hole', gap, (o) => land[o] - (stands[o] === stands[o] ? stands[o] : ground[o]), 4 * L.half ** 2);
   const kindOf = (cells: number[]) => {
     const deck = share(cells, (o) => scan.marks[o] & MARK.deck), edge = cells.filter((o) => byDeck[o]), level = middleOf(edge.map((o) => stands[o])), our = middleOf(edge.flatMap((o) => ourNear(o)));
@@ -123,6 +123,8 @@ export function compare(scan: Seen, ours: Ours, { scanYear, modelYear }: { scanY
     if (share(cells, (o) => gap[o]) > 0.3) return undefined;
     if (kindOf(cells) !== kind || (kind === 'missing' && share(cells, (o) => ours.wet[o] || scan.marks[o] & MARK.water) > 0.5)) return undefined;
     if (kind === 'no deck') return bridges;
+    // Close woods look flat from above, but light gets through about half of them, and a quarter at most at a roof's edges.
+    if (kind === 'missing' && cells.reduce((m, o) => m + scan.through[o] / Math.max(1, scan.above[o]), 0) / cells.length > 0.35) return undefined;
     // The scan saw it; the open map, newer, doesn't know it: it may be gone.
     return kind === 'missing' && scanYear && share(cells, (o) => ours.mapped[o] === ours.mapped[o]) < 0.2 ? { changed: 'not on today\'s open map' } : {};
   });
