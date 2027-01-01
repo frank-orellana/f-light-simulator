@@ -42,6 +42,17 @@ export function createSun(scene: Scene) {
   const near = createAircraftShade(scene), plane = new Vector3();
   scene.onAfterActiveMeshesEvaluationObservable.add(() => { if (generator) generator.wanted = !!shade || near.update(plane, sun.direction); });
 
+  // Its shadow map gone, what was drawn with it still is, by the shader it had, until the one without is made: lit, and
+  // with no map, or that shader reads whatever picture another material left in the map's place, a WebGL error.
+  const bind = sun.transferTexturesToEffect.bind(sun);
+  sun.transferTexturesToEffect = (effect, index) => {
+    if (!generator) {
+      effect.setDepthStencilTexture(`shadowTexture${index}`, null);
+      sun._uniformBuffer.updateFloat4('shadowsInfo', 1, 1, 1, 0, index); // as dark as in the light
+    }
+    return bind(effect, index);
+  };
+
   function makeGenerator(next: ShadowDetail) {
     generator?.dispose();
     generator = undefined;
