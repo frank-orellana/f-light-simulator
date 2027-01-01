@@ -59,7 +59,7 @@ test('no arm switch: it arms on its own 3 s after a reset, and a landing disarms
   run(q, { throttle: 0.6 }, 1);
   assert.ok(!q.state.onGround);
   run(q, { throttle: 0.2 }, 6);
-  run(q, {}, 2);
+  run(q, {}, 4); // it tumbles, and turns itself back over
   assert.ok(q.state.onGround && q.motorOutputs.every((o) => o === 0), 'landed, throttle down: disarmed');
   run(q, {}, AUTO_ARM_SECONDS + 1);
   assert.ok(q.motorOutputs.every((o) => o === 0), 'once per reset: it stays disarmed');
