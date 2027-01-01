@@ -66,6 +66,7 @@ import { createGoggles } from './goggles';
 import { createAmbientOcclusion } from './ambientOcclusion';
 import { createFxaa } from './fxaa';
 import { compileBeside } from './shaderFences';
+import { shareShaders } from './sameShaders';
 import { createShadersAhead } from './shadersAhead';
 import { buildHeli, type HeliModel } from './heli';
 import { buildLowModel, type LowModel } from './lowModel';
@@ -298,6 +299,7 @@ export function startRenderer(
     useLargeWorldRendering: true, alpha: false, loseContextOnDispose: true, doNotHandleContextLost: !!onLost, powerPreference: 'high-performance',
   });
   compileBeside(engine);
+  shareShaders(engine);
   const onContextLost = (event: Event) => {
     event.preventDefault(); // else it never comes back
     engine.stopRenderLoop(); // at once: the game may have VR to leave before it stops this view
