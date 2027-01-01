@@ -12,7 +12,7 @@
 // All of it is worked out for the z14 tile, or keyed to a place in the world: the same at every zoom, no edge between tiles.
 import { decodeLayers, fetchCachedOpenFreeMapPbf } from './openFreeMapBuildings.ts';
 import { kept } from './kept.ts';
-import { coloursRound, distance, fill, mapLines, mapShapes, meets, metresOf, noise, SIDE, smooth, SQUARE, stroke, type MapLine, type Ring } from './photoMask.ts';
+import { byHome, coloursRound, distance, fill, mapLines, mapShapes, meets, metresOf, patch, pattern, SIDE, smooth, SQUARE, stroke, UNITS, type MapLine, type RawPhoto, type Ring } from './photoMask.ts';
 import type { TileKey } from './simCore.ts';
 import { TILE } from './tiles.ts';
 
@@ -26,8 +26,8 @@ export const AIRFIELD_NOTE = ` airfields ${VERSION}`;
 const RUNWAY = 9, TAXIWAY = 4;
 /** The ground is read from the photo one zoom finer than the home tile, so many cells a side, and so many past its edge. */
 const CELLS = TILE * 2, PAST = 48;
-/** The pattern is as large as this, in parts of a z14 tile, 0.6 to 1.2 m each: its sizes, how each is turned, and how much it counts. */
-const UNITS = 2048, SIZES = [[61, 0.52, 0.32], [19, 1.31, 0.3], [5.3, 2.24, 0.5], [2.1, 0.93, 0.45]] as const;
+/** The pattern's sizes, how each is turned, and how much it counts (photoMask.ts). */
+const SIZES = [[61, 0.52, 0.32], [19, 1.31, 0.3], [5.3, 2.24, 0.5], [2.1, 0.93, 0.45]] as const;
 /** So much darker than the ground round it (a share), or greener (green less red), is as wet as can be. */
 const DARKER = 0.1, GREENER_BY = 7;
 /** How much the photo and the pattern count, and from where to where it turns green. */
@@ -49,7 +49,6 @@ const GREEN = [0.05, 0.12] as const, EARTH = [19, 27] as const, PALE = [178, 195
 /** What is so much of the light round it is a ditch, a wood or a shadow, or a marking. */
 const DARK = [0.6, 0.78] as const, BRIGHT = [1.18, 1.35] as const;
 
-type RawPhoto = (z: number, x: number, y: number) => Promise<Buffer | undefined>;
 /** What the map has on a z14 tile, in 0..1 of it, y from the north. */
 export interface AirfieldMap {
   metres: number;
@@ -85,21 +84,6 @@ const world = kept(128, airfieldMap);
 
 /** Whether a photo tile (z12 or finer) is one that an airfield changes. */
 export const hasAirfields = (tile: TileKey, maps: AirfieldMaps = world) => meets(tile, HOME, async (home) => (await maps(home))?.fields);
-
-/** An uneven value, -1..1, that changes over size, at a place in the world: in no direction more than in another. */
-function patch(x: number, y: number, size: number, turn: number) {
-  const c = Math.cos(turn) / size, s = Math.sin(turn) / size, u = x * c - y * s, v = x * s + y * c;
-  const i = Math.floor(u), j = Math.floor(v), a = smooth(0, 1, u - i), b = smooth(0, 1, v - j);
-  return ((noise(i, j) * (1 - a) + noise(i + 1, j) * a) * (1 - b) + (noise(i, j + 1) * (1 - a) + noise(i + 1, j + 1) * a) * b) * 2 - 1;
-}
-/** How green it is where the photo says nothing, -1..1, at a place in the world (in UNITS), in a photo whose pixels are so large: a spot smaller than a pixel would be speckle. */
-function pattern(x: number, y: number, pixel: number) {
-  // Bent, or the largest size would show its squares.
-  const bx = x + patch(x, y, 37, 0.9) * 9, by = y + patch(x + 911, y - 377, 37, 0.2) * 9;
-  let sum = 0;
-  for (const [size, turn, part] of SIZES) if (size > pixel / 2) sum += patch(bx, by, size, turn) * part * smooth(0.5, 1.5, size / pixel);
-  return sum;
-}
 
 /** What the photo shows of a tile's ground, rows from the north: red, green and blue of each cell, and whether it is grass by the map (1), or paving (2). */
 interface Ground { rgb: Uint8Array; what: Uint8Array }
@@ -200,7 +184,7 @@ export function airfieldPainter(photo: RawPhoto, maps: AirfieldMaps = world) {
       const kind = smooth(...STRAW, hue) * (1 - smooth(...GREEN, (o[1] - o[0]) / Math.max(1, light))) * (1 - smooth(...EARTH, o[0] - o[1])) * (1 - smooth(...PALE, light));
       if (kind <= 0) continue;
       const [r, g, b] = [rgb[to], rgb[to + 1], rgb[to + 2]], here = Math.max(1, (r + g + b) / 3), times = here / light;
-      const X = (home.x + u) * UNITS, Y = (home.y + v) * UNITS, uneven = pattern(X, Y, UNITS / cells), edges = uneven * 0.66, ragged = patch(X, Y, 4.1, 0.6);
+      const X = (home.x + u) * UNITS, Y = (home.y + v) * UNITS, uneven = pattern(X, Y, UNITS / cells, SIZES), edges = uneven * 0.66, ragged = patch(X, Y, 4.1, 0.6);
       const { paving, known, wet } = at14(u, v);
       const worn = smooth(...WORN, paving + ragged * 1.5 + edges * 2);
       const share = kind * (1 - smooth(...MOWN, known + edges * 25)) * smooth(...GREY, strawOf(r, g, b) / hue) * smooth(...DARK, times) * (1 - smooth(...BRIGHT, times)) * (1 - smooth(...GREEN, (g - r) / here)) * (1 - smooth(8, 18, r - g - Math.max(4, o[0] - o[1])))
@@ -215,9 +199,5 @@ export function airfieldPainter(photo: RawPhoto, maps: AirfieldMaps = world) {
       }
     }
   }
-  return async (rgb: Buffer, z: number, x: number, y: number) => {
-    if (z >= HOME) return part(rgb, z, x, y, { z: HOME, x: x >> (z - HOME), y: y >> (z - HOME) }, 0, 0, TILE);
-    const many = 2 ** (HOME - z), size = TILE / many;
-    for (let j = 0; j < many; j++) for (let i = 0; i < many; i++) await part(rgb, z, x, y, { z: HOME, x: x * many + i, y: y * many + j }, i * size, j * size, size);
-  };
+  return byHome(HOME, part);
 }

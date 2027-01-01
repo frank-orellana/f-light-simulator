@@ -1,5 +1,5 @@
-// What the rules for the aerial photo (cleanPhoto.ts, photoLawns.ts) share: shapes of the map as cells of a tile, how
-// far a cell is from them, and the photo's colours evened out over some 50 m, the same on both sides of a tile's edge.
+// What the rules for the aerial photo (cleanPhoto.ts, photoLawns.ts, photoYards.ts, photoAirfields.ts) share: shapes of the map
+// as cells of a tile, how far a cell is from them, uneven patterns, and the photo's colours evened out over some 50 m, the same on both sides of a tile's edge.
 import { decodeMvtGeometryRings, type decodeLayers } from './openFreeMapBuildings.ts';
 import { tileBounds, type TileKey } from './simCore.ts';
 import { TILE } from './tiles.ts';
@@ -18,6 +18,26 @@ export const smooth = (from: number, to: number, v: number) => { const t = Math.
 
 /** 0..1, the same each time for a pixel of the world. */
 export const noise = (x: number, y: number) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32; };
+
+/** An uneven value, -1..1, that changes over size, at a place in the world: in no direction more than in another. */
+export function patch(x: number, y: number, size: number, turn: number) {
+  const c = Math.cos(turn) / size, s = Math.sin(turn) / size, u = x * c - y * s, v = x * s + y * c;
+  const i = Math.floor(u), j = Math.floor(v), a = smooth(0, 1, u - i), b = smooth(0, 1, v - j);
+  return ((noise(i, j) * (1 - a) + noise(i + 1, j) * a) * (1 - b) + (noise(i, j + 1) * (1 - a) + noise(i + 1, j + 1) * a) * b) * 2 - 1;
+}
+/** Patterns are as large as this, in parts of a z14 tile, 0.6 to 1.2 m each. */
+export const UNITS = 2048;
+/**
+ * An uneven pattern of several sizes, -1..1, at a place in the world (in UNITS), in a photo whose pixels are so large: a spot smaller than a pixel would be
+ * speckle. sizes: of each, how it is turned, and how much it counts.
+ */
+export function pattern(x: number, y: number, pixel: number, sizes: readonly (readonly [number, number, number])[]) {
+  // Bent, or the largest size would show its squares.
+  const bx = x + patch(x, y, 37, 0.9) * 9, by = y + patch(x + 911, y - 377, 37, 0.2) * 9;
+  let sum = 0;
+  for (const [size, turn, part] of sizes) if (size > pixel / 2) sum += patch(bx, by, size, turn) * part * smooth(0.5, 1.5, size / pixel);
+  return sum;
+}
 
 /** How wide a tile is, m. */
 export function metresOf(tile: TileKey) {
@@ -140,3 +160,37 @@ export async function coloursRound(tile: TileKey, of: (tile: TileKey) => Promise
   }
   return (x, y, k) => between(out, side, x * SIDE + EDGE, y * SIDE + EDGE, k);
 }
+
+export type RawPhoto = (z: number, x: number, y: number) => Promise<Buffer | undefined>;
+/**
+ * The ground's own colour for each square of a z14 tile and how much there is of it, as coloursRound takes it, from the photo one zoom finer.
+ * cells: the ground's, 2 TILE a side, rows from the south; wanted: whether a colour there is one of it.
+ */
+export async function groundColours(photo: RawPhoto, home: TileKey, cells: Uint8Array, wanted?: (r: number, g: number, b: number) => boolean): Promise<Float32Array> {
+  const out = new Float32Array(SIDE * SIDE * 4), n = TILE * 2, size = SQUARE * 2;
+  const parts = await Promise.all([0, 1, 2, 3].map((k) => photo(home.z + 1, home.x * 2 + k % 2, home.y * 2 + (k >> 1))));
+  for (let y = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++) {
+    const found: [number, number, number, number][] = [];
+    for (let j = y * size; j < (y + 1) * size; j++) for (let i = x * size; i < (x + 1) * size; i++) {
+      if (!cells[(n - 1 - j) * n + i]) continue;
+      const part = parts[(j >= TILE ? 2 : 0) + (i >= TILE ? 1 : 0)], at = (j % TILE * TILE + i % TILE) * 3;
+      if (part && (!wanted || wanted(part[at], part[at + 1], part[at + 2]))) found.push([part[at], part[at + 1], part[at + 2], part[at] + part[at + 1] + part[at + 2]]);
+    }
+    // Not its trees' shadows, nor what is bright on it.
+    const middle = found.map((p) => p[3]).sort((a, b) => a - b)[found.length >> 1], to = (y * SIDE + x) * 4;
+    for (const p of found) if (p[3] > middle * 0.75 && p[3] < middle * 1.2) {
+      for (let k = 0; k < 3; k++) out[to + k] += p[k] / 4;
+      out[to + 3] += 1 / 4;
+    }
+  }
+  return out;
+}
+
+/** Works on a part of a photo, 256 x 256 RGB: size pixels from (px, py) on, which lie on the z14 tile home. */
+export type PaintPart = (rgb: Buffer, z: number, x: number, y: number, home: TileKey, px: number, py: number, size: number) => Promise<void>;
+/** That for a photo tile of any zoom: once for each tile of zoom home that it covers, or the one that it is on. */
+export const byHome = (zoom: number, part: PaintPart) => async (rgb: Buffer, z: number, x: number, y: number) => {
+  if (z >= zoom) return part(rgb, z, x, y, { z: zoom, x: x >> (z - zoom), y: y >> (z - zoom) }, 0, 0, TILE);
+  const many = 2 ** (zoom - z), size = TILE / many;
+  for (let j = 0; j < many; j++) for (let i = 0; i < many; i++) await part(rgb, z, x, y, { z: zoom, x: x * many + i, y: y * many + j }, i * size, j * size, size);
+};

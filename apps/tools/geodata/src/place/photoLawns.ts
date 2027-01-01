@@ -12,7 +12,7 @@
 // The colour of the lawn round a place is worked out once per z14 tile and read by every zoom, so no edge shows.
 import { decodeLayers, fetchCachedOpenFreeMapPbf } from './openFreeMapBuildings.ts';
 import { kept } from './kept.ts';
-import { coloursRound, distance, fill, mapLines, mapShapes, meets, metresOf, noise, SIDE, smooth, SQUARE, stroke, type MapLine, type Ring, type Window } from './photoMask.ts';
+import { byHome, coloursRound, distance, fill, groundColours, mapLines, mapShapes, meets, metresOf, noise, SIDE, smooth, stroke, type MapLine, type RawPhoto, type Ring, type Window } from './photoMask.ts';
 import type { TileKey } from './simCore.ts';
 import { TILE } from './tiles.ts';
 import { ROAD_HALF_M } from './treeClearings.ts';
@@ -49,7 +49,6 @@ const RED = [14, 26] as const, TAN = 16;
 /** The mean light of ground too pale for a lawn, from and wholly. */
 const PALE = [155, 180] as const;
 
-type RawPhoto = (z: number, x: number, y: number) => Promise<Buffer | undefined>;
 /** What the map has on a z14 tile, in 0..1 of it, y from the north. */
 export interface LawnMap {
   metres: number;
@@ -103,28 +102,10 @@ function cellsOf(map: LawnMap, w: Window) {
   return { lawn, path };
 }
 
-/** The lawns' own colour for each square of a tile and how much there is of it (photoMask.ts), from the photo one zoom finer. */
+/** The lawns' own colour for each square of a tile and how much there is of it (photoMask.ts). */
 async function sums(photo: RawPhoto, maps: LawnMaps, home: TileKey): Promise<Float32Array> {
-  const out = new Float32Array(SIDE * SIDE * 4), map = await maps(home);
-  if (!map) return out;
-  const n = TILE * 2, cells = cellsOf(map, { n, x: 0, y: 0, cells: n });
-  if (!cells) return out;
-  const parts = await Promise.all([0, 1, 2, 3].map((k) => photo(HOME + 1, home.x * 2 + k % 2, home.y * 2 + (k >> 1)))), size = SQUARE * 2;
-  for (let y = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++) {
-    const found: [number, number, number, number][] = [];
-    for (let j = y * size; j < (y + 1) * size; j++) for (let i = x * size; i < (x + 1) * size; i++) {
-      if (!cells.lawn[(n - 1 - j) * n + i]) continue;
-      const part = parts[(j >= TILE ? 2 : 0) + (i >= TILE ? 1 : 0)], at = (j % TILE * TILE + i % TILE) * 3;
-      if (part) found.push([part[at], part[at + 1], part[at + 2], part[at] + part[at + 1] + part[at + 2]]);
-    }
-    // Not its trees' shadows, nor what is bright on it.
-    const middle = found.map((p) => p[3]).sort((a, b) => a - b)[found.length >> 1], to = (y * SIDE + x) * 4;
-    for (const p of found) if (p[3] > middle * 0.75 && p[3] < middle * 1.2) {
-      for (let k = 0; k < 3; k++) out[to + k] += p[k] / 4;
-      out[to + 3] += 1 / 4;
-    }
-  }
-  return out;
+  const map = await maps(home), n = TILE * 2, cells = map && cellsOf(map, { n, x: 0, y: 0, cells: n });
+  return cells ? groundColours(photo, home, cells.lawn) : new Float32Array(SIDE * SIDE * 4);
 }
 
 /** An uneven value, 0..1, that changes over some cells: size of them. */
@@ -167,9 +148,5 @@ export function lawnPainter(photo: RawPhoto, maps: LawnMaps = world) {
       }
     }
   }
-  return async (rgb: Buffer, z: number, x: number, y: number) => {
-    if (z >= HOME) return part(rgb, z, x, y, { z: HOME, x: x >> (z - HOME), y: y >> (z - HOME) }, 0, 0, TILE);
-    const many = 2 ** (HOME - z), size = TILE / many;
-    for (let j = 0; j < many; j++) for (let i = 0; i < many; i++) await part(rgb, z, x, y, { z: HOME, x: x * many + i, y: y * many + j }, i * size, j * size, size);
-  };
+  return byHome(HOME, part);
 }
