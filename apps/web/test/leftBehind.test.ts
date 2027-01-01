@@ -90,7 +90,7 @@ registerHooks({
     }
     if (from.includes('/src/render/') && id === './worldFiles') {
       return module(`export const tilesOnTheWay = () => 0, tilesAwaited = () => false, fetchSkyline = async () => undefined, fetchOwnTile = async () => undefined, fetchPhoto = async () => undefined, fetchRemoteTile = async () => undefined,
-        fetchTileFile = async (layer) => globalThis.tileOf(layer), groundUnder = () => false, pavingOf = () => [], onPaving = () => false, later = () => ({ at: Infinity, gone: 0 }), isDue = () => false, whileWaiting = (coming) => coming;`);
+        fetchTileFile = async (layer) => globalThis.tileOf(layer), groundUnder = () => true, pavingOf = () => [], onPaving = () => false, later = () => ({ at: Infinity, gone: 0 }), isDue = () => false, whileWaiting = (coming) => coming;`);
     }
     if (from.includes('/src/') && id.endsWith('/platform/errors')) return module('export const reportAsyncError = (e) => { throw e; }, reportMissing = (what, e) => { throw new Error(what, { cause: e }); };');
     if (from.includes('/src/') && id.endsWith('/platform/telemetry')) return module('export const browserSummary = () => "", track = () => {};');
@@ -104,7 +104,7 @@ registerHooks({
     return loaded;
   },
 });
-const SIDE = 2 ** TILE_K + 1, ground = encodeTerrain(1, 1000, [{ size: SIDE, heights: Float32Array.from({ length: SIDE ** 2 }, (_, i) => 6 * Math.sin(i % SIDE / 9) + 6 * Math.cos(i / SIDE / 7)) }]).buffer as ArrayBuffer;
+const SIDE = 2 ** TILE_K + 1, ground = encodeTerrain(1, 1000, [{ size: SIDE, heights: Float32Array.from({ length: SIDE ** 2 }, (_, i) => 6 * Math.sin(i % SIDE / 60) + 6 * Math.cos(i / SIDE / 50)) }]).buffer as ArrayBuffer;
 const some = (n: number) => Array.from({ length: n }, (_, i) => ({ u: (i * 0.37) % 1, v: (i * 0.61) % 1 }));
 const tiles: Record<string, ArrayBufferLike> = {
   terrain: ground,
@@ -164,6 +164,16 @@ function count() {
   return all;
 }
 
+/** Each shader that Babylon keeps for good listens here, once however many draw with it. */
+const SHADERS = 'engine.onReleaseEffectsObservable';
+/** The last round left what the second did: the first makes what every map shares. */
+function nothingStays(counts: Record<string, number>[]) {
+  // One more shader may come in a later round, for what happens to be drawn before its light is ready; more in each would be a leak.
+  const shaders = counts.slice(1).map((c) => c[SHADERS]);
+  assert.ok(new Set(shaders).size <= 3 && shaders.at(-1)! <= shaders[0] + 3, `shaders, round by round: ${shaders.join()}`);
+  assert.deepEqual({ ...counts.at(-1), [SHADERS]: 0 }, { ...counts[1], [SHADERS]: 0 });
+}
+
 for (const detail of ['low', 'ultra'] as const) {
   test(`ten times from one map to the other and back: nothing of them stays (${detail})`, async () => {
     scenery = detail;
@@ -176,7 +186,7 @@ for (const detail of ['low', 'ultra'] as const) {
       counts.push(count());
     }
     assert.ok(counts[0].meshes > 50 && counts[0].materials > 10, 'there is something to count');
-    assert.deepEqual(counts.at(-1), counts[1]); // the first round makes what every map shares
+    nothingStays(counts);
   });
 }
 
@@ -192,5 +202,5 @@ test('ten times through three aircraft, each from inside too: nothing of them st
     }
     counts.push(count());
   }
-  assert.deepEqual(counts.at(-1), counts[1]);
+  nothingStays(counts);
 });

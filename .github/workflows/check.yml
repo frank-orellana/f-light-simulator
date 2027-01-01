@@ -20,10 +20,14 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  # Lint, types and tests, which need no browser: what they find is known in some three minutes.
+  # Lint and types on one machine, tests on another; they need no browser, so what they find is known first.
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        only: [code, tests]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The pnpm version comes from packageManager in package.json.
@@ -33,7 +37,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check
+      - run: pnpm check --only ${{ matrix.only }}
 
   # The game itself, which takes the longest: its screens are shared among machines, each run on one of them
   # (apps/web/e2e/parts.ts), and the first also builds the game and flies it.

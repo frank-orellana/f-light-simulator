@@ -22,7 +22,7 @@ import { help } from '../../../scripts/help.ts';
 import { devServer, launch, root, withoutWorld } from './game.ts';
 import { geodata, geodataApi, geodataServer } from './geodata.ts';
 import { partOf } from './parts.ts';
-import { controlsCard, lostContext, lostContextVr, remembered, dPad, FAILS_AS, failedFlight, bugDrafts, bugReport, menuAgainFlat, menuAgainVr, vrQuestionLate, vrQuestionStarting, flightRecording, goggles, starts, modelEditor, secondThumb, settings, silentServer, guided, powerInputs, setup, trackBuilder } from './screens.ts';
+import { controlsCard, lostContext, lostContextVr, remembered, dPad, FAILS_AS, failedFlight, bugDrafts, bugReport, menuAgainFlat, menuAgainVr, vrQuestionLate, vrQuestionStarting, flightRecording, goggles, starts, modelEditor, modelPictures, secondThumb, settings, silentServer, guided, powerInputs, setup, trackBuilder } from './screens.ts';
 
 help(import.meta.url);
 const { positionals, values: args } = parseArgs({
@@ -47,6 +47,7 @@ const CHROMIUM_ONLY = /\bVR\b|second thumb/;
 /** The tools' pages: whose server, where, and what is done there. */
 const TOOLS = {
   'tool track builder': { of: 'builder', at: '', play: trackBuilder },
+  'tool model pictures': { of: 'builder', at: '?model', play: modelPictures },
   'tool model editor': { of: 'builder', at: '?model', play: modelEditor },
   'tool geodata': { of: 'geodata', at: '', play: geodata },
 } as const;

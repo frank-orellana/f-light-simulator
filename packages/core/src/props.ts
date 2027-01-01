@@ -583,8 +583,10 @@ function heightsAt(triangles: readonly Triangle[], x: number, z: number): number
 }
 
 /** The heights of the ribbon itself above x, z, as drawn, highest first: for the builder and the tests. */
-export const roadSurfaceAt = (piece: RoadPiece, kind: PropKind | undefined, x: number, z: number): number[] =>
-  heightsAt(ribbonTriangles(roadSurface(piece, kind)), x, z);
+export function roadSurfaceAt(piece: RoadPiece, kind?: PropKind): (x: number, z: number) => number[] {
+  const triangles = ribbonTriangles(roadSurface(piece, kind));
+  return (x, z) => heightsAt(triangles, x, z);
+}
 
 /**
  * A road's collision boxes. Each stretch is cut into pieces, and each piece gets the box that

@@ -104,6 +104,8 @@ into the root `package.json`. `pnpm check` fails on a root command that the dash
 - **Lint:** the changed files and all whose types come from them, so a function made async is still caught where it is called.
 - **Not twice:** a step that passed here on the same files is not run again (`node_modules/.cache/f-light/check.json`; `--full` ignores
   it). So `pnpm ship` right after `pnpm check` has little left to do, unless the pull brought something in.
+- **Quick the second time:** tsc keeps what it found beside each tsconfig (`*.tsbuildinfo`, not in git), and Node what it made of each source
+  (`node_modules/.cache/f-light/compiled`). GitHub starts with neither, so there every type is worked out anew.
 - **The full check on GitHub:** `pnpm check --github` (`scripts/checkOnGitHub.ts`) checks the commit you are on there, in some 6 minutes, and runs here only what needs
   a graphics card (`pnpm renders`, 1 minute). It is the usual way (Frank, 2026-12-31): the computer stays cool and free for maps, pictures and
   benchmarks. Several branches may be checked at once. `pnpm check --full` does it all here.
