@@ -90,11 +90,11 @@ registerHooks({
     }
     if (from.includes('/src/render/') && id === './worldFiles') {
       return module(`export const tilesOnTheWay = () => 0, tilesAwaited = () => false, fetchSkyline = async () => undefined, fetchOwnTile = async () => undefined, fetchPhoto = async () => undefined, fetchRemoteTile = async () => undefined,
-        fetchTileFile = async (layer) => globalThis.tileOf(layer), groundUnder = () => false, pavingOf = () => [], onPaving = () => false;`);
+        fetchTileFile = async (layer) => globalThis.tileOf(layer), groundUnder = () => false, pavingOf = () => [], onPaving = () => false, later = () => ({ at: Infinity, gone: 0 }), isDue = () => false, whileWaiting = (coming) => coming;`);
     }
     if (from.includes('/src/') && id.endsWith('/platform/errors')) return module('export const reportAsyncError = (e) => { throw e; }, reportMissing = (what, e) => { throw new Error(what, { cause: e }); };');
     if (from.includes('/src/') && id.endsWith('/platform/telemetry')) return module('export const browserSummary = () => "", track = () => {};');
-    if (from.includes('/src/') && id.endsWith('/platform/placeFiles')) return module('export const placeFetch = (url) => fetch(url);');
+    if (from.includes('/src/') && id.endsWith('/platform/placeFiles')) return module('export const placeFetch = (url) => fetch(url), askPlace = placeFetch;');
     if (/^@babylonjs\/.*(?<!\.js)$/.test(id)) return next(`${id}.js`, context);
     return next(/^\.{1,2}\/.*(?<!\.\w+)$/.test(id) ? `${id}.ts` : id, context);
   },
