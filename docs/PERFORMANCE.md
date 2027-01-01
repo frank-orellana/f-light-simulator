@@ -1890,6 +1890,9 @@ So the order matters (`startScene` and `menuLoading` in `App.vue`):
    (`mapAhead.ts`, `aheadFiles.ts`), into the places' own store or the browser's cache. None is unpacked, read or drawn, and there is no second 3D view:
    the menu is a canvas with a turning aircraft. Another map chosen drops what is left of the last one's. On a connection that saves data it does not happen.
    A file that the menu gave up on is asked for again by the flight.
+   At the same time, whatever the connection, the code that only a flight asks for (`flightCode.ts`: Babylon's shaders, the workers; 18 kB): after Fly
+   no code is downloaded, so neither a bad line nor a deploy meanwhile keeps a flight from starting. Playthrough's `screen flight code` fails on
+   a file asked for later: add it there.
 3. At Fly the menu's aircraft stops, and the flight's view is made (`startFlight`, App.vue), once; the next flights have it already, and the map
    stays built, not drawn, while the menu is up. A map's own ground and every tile of ground are worked out in a worker (`groundMaker.ts`),
    during which the page makes the view and asks for shaders.
@@ -1901,9 +1904,10 @@ So the order matters (`startScene` and `menuLoading` in `App.vue`):
    (`shadersReady`). Ground comes first, then the rest, then the photos, and the trees' pictures last (`pictureTurn`): Firefox has the page wait with a
    large upload until the shaders asked for before are made. Far parts of a city whose skyline already stands there are not waited for (`addFar`), and take their turn with the rest
    once one flies: as the last of all a headset had Boston's only after 28 s.
-   Who goes into VR meanwhile sees the headset's own loading view until the first picture, which waits until all of it is there: drawn before, the
-   Mall had black trees (their pictures wait in `pictureTurn`, taken for there) and no city for 7 s. Babylon must not even ask for the headset's
-   picture meanwhile, or that is shown black instead (`leaveLoadingView` in `multiview.ts`).
+   Who goes into VR meanwhile sees a board of ours that says so (`createVrLoading` in `xrPanels.ts`) until the first picture, which waits until all
+   of it is there: drawn before, the Mall had black trees (their pictures wait in `pictureTurn`, taken for there) and no city for 7 s. With nothing
+   drawn a headset shows black, not its own loading view (Quest 3, 2027-01-01). For the board to stand still the build queue's turns are short there
+   (`COVERED` in `buildQueue.ts`): 45 frames a second on a PC, not 15, for some 1 s more of waiting.
    Jobs of one kind are done oldest first: Babylon draws solid meshes in the order they came into
    the scene, so an order of building stays for the whole flight (newest first loaded no sooner and made the Quest 3 miss
    3 to 4.5 % of its frames instead of 1 %). Once a z9 tile or photo has come, all finer ones on the way down are asked

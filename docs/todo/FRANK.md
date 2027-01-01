@@ -38,7 +38,7 @@ In one session, in this order. Details: [platforms.md](platforms.md), "Quest 3 i
       it is 1 to 2.5 s faster)? Is all that is near there when it goes, and does the far city come in unnoticed a few seconds later?
       Your choice: leave it so, or build the map behind the menu again (Fly after 1 to 2 s, but the aircraft stands still for the first
       3 to 5 s). Between them: start to build when the last step before Fly is opened. The aircraft turns everywhere: no device needed it still.
-      In VR the headset's own loading view stays 2 to 4 s (Mall) longer than before. Also yours: leave it, enter VR only once the map is ready, or a "loading" board of ours there.
+      In VR a board "Loading the map…" on a dark ground stands before you until the map is whole: about 4 s on the Mall, 2 in Boston (before: 0.5 s of black). Also yours: leave it so, or enter VR only once the map is ready.
 - [ ] The Ground view on a screen: the radio below is your 3D model too, its sticks moving with yours and the video on its screen (phone, tablet and computer).
       Its antennas are left out, as they stood before the aircraft. Now smaller and leaning back.
       Move it with a finger or the mouse, size it with two fingers or the wheel, double tap or click to put it back: good size and tilt to start with?

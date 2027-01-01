@@ -11,7 +11,7 @@ import type { WebXRInput } from '@babylonjs/core/XR/webXRInput';
 import type { Scene } from '@babylonjs/core/scene';
 import type { XrRemote } from '../input/xrRead';
 import { giveHeadStart } from './headStart';
-import { drawEyesTogether, leaveLoadingView } from './multiview';
+import { drawEyesTogether } from './multiview';
 import { createXrBoard } from './xrBoard';
 
 /** Refresh rate asked of the headset, Hz. */
@@ -39,11 +39,11 @@ export async function canEnterVr(): Promise<boolean> {
  * under the view shows remotes(session) each frame (the controller manager's check).
  * space: 'local-floor' puts the floor at the camera's feet;
  * 'local' starts the head at the camera's eyes, standing or seated (the game, which then
- * seats the camera itself: Renderer.setVr). While waits() the headset keeps its loading view.
+ * seats the camera itself: Renderer.setVr).
  */
 export async function enterVr(
   scene: Scene, remotes: ((session: XRSession) => XrRemote[]) | null, onEnd: () => void, onFrame?: (remotes: XrRemote[]) => void,
-  space: 'local' | 'local-floor' = 'local-floor', waits?: () => boolean,
+  space: 'local' | 'local-floor' = 'local-floor',
 ): Promise<{ session: XRSession; camera: WebXRCamera; sessionManager: WebXRSessionManager; input: WebXRInput; exit(): Promise<void> }> {
   const output = WebXRManagedOutputCanvasOptions.GetDefaults(scene.getEngine());
   output.canvasOptions = { ...output.canvasOptions, framebufferScaleFactor: VR_PIXELS };
@@ -53,7 +53,6 @@ export async function enterVr(
     disableNearInteraction: true, disableHandTracking: true,
   });
   drawEyesTogether(scene.getEngine(), xr.baseExperience.featuresManager, VR_PIXELS);
-  if (waits) leaveLoadingView(scene, xr.baseExperience.sessionManager, waits);
   const from = scene.activeCamera;
   try {
     await xr.baseExperience.enterXRAsync('immersive-vr', space, xr.renderTarget); // left out, Babylon makes one without VR_PIXELS

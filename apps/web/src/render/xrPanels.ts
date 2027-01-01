@@ -15,7 +15,7 @@
 import type { Ray } from '@babylonjs/core/Culling/ray';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
@@ -29,6 +29,7 @@ import { drawDroneOsd, type DroneOsdFrame } from '../ui/osd/droneOsd';
 import { drawRemotes, drawRemotesSheet, drawSticks, type RemoteHand, type RemotePart, type RemoteView } from './xrRemotesDrawing';
 import { createRemotePicture, type PictureBox } from './xrRemotePicture';
 import type { FlightRow } from '../ui/osd/flightRows';
+import { renderScene } from './frames';
 import { createRadioModel } from './radioModel';
 import { drawTelemetry, type VrRadio } from './xrRadio';
 import { followHeading, followPoint, turned, turnTo, type Heading } from './xrFollow';
@@ -287,6 +288,33 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): strin
   }
   if (line) lines.push(line);
   return lines;
+}
+
+/** While a map is built: this far ahead of where the player looked on entering VR, at eye height, m at full size; and round it nothing but this colour. */
+const LOADING_AHEAD = 1.5, LOADING_ROUND = new Color4(0.05, 0.08, 0.12, 1);
+/** A board with these words, all there is to see while the scene is not whole: draw() in place of renderScene. */
+export function createVrLoading(scene: Scene, seat: TransformNode, words: string) {
+  const { mesh, texture, ctx, w, h, dispose } = board(scene, 'vr-loading', 0.8, 0.2, 1024, seat);
+  backdrop(ctx, w, h);
+  Object.assign(ctx, { fillStyle: WHITE, textAlign: 'center', textBaseline: 'middle' });
+  fitText(ctx, words, w / 2, h / 2, w - 80, 84);
+  texture.update();
+  mesh.setEnabled(false);
+  const only = { data: [mesh], length: 1 };
+  return {
+    draw(scale: number) {
+      const { clearColor, getActiveMeshCandidates, renderTargetsEnabled } = scene;
+      mesh.position.set(0, 0, LOADING_AHEAD * scale);
+      mesh.scaling.setAll(scale);
+      mesh.setEnabled(true);
+      Object.assign(scene, { clearColor: LOADING_ROUND, getActiveMeshCandidates: () => only, renderTargetsEnabled: false }); // no shadows either
+      try { renderScene(scene); } finally {
+        Object.assign(scene, { clearColor, getActiveMeshCandidates, renderTargetsEnabled });
+        mesh.setEnabled(false);
+      }
+    },
+    dispose,
+  };
 }
 
 /**

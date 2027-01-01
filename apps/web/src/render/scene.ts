@@ -55,7 +55,7 @@ import { createDistanceRings, ringsAsked } from '../dev/distanceRings';
 import { focusAsked, treeCover } from '../dev/treeSet';
 import { createRadioScreen, type RadioOnPage } from './radioScreen';
 import { VR_FOVEATION } from './xr';
-import { VR_NEAR, createXrPanels, type VrPanelsFrame, type XrPanels } from './xrPanels';
+import { VR_NEAR, createVrLoading, createXrPanels, type VrPanelsFrame, type XrPanels } from './xrPanels';
 import { buildCabin, type Cabin } from './cabin';
 import { createCockpitCover, type Hidden } from './cockpitCover';
 import { createTreeFocus, type Curve } from './treeFocus';
@@ -140,7 +140,7 @@ export interface Renderer {
    * Immersive VR (xr.ts): the headset's camera, seated for the view each frame (cameras.ts,
    * seat), or null when VR ends. Chase is drawn as ground; no radio screen.
    */
-  setVr(xr: { camera: WebXRCamera; sessionManager: WebXRSessionManager; input: WebXRInput } | null): void;
+  setVr(xr: { camera: WebXRCamera; sessionManager: WebXRSessionManager; input: WebXRInput } | null, loading?: string): void;
   /** In VR: the head back to the seat, facing straight ahead (Reset view). */
   recentreVr(): void;
   /** In VR: the readouts, alert and menu to show (xrPanels.ts), from the next frame drawn. */
@@ -204,8 +204,6 @@ export interface Renderer {
   setCovered(on: boolean): void;
   /** Whether scenery round the camera is still on its way or being built. */
   sceneryWaits(): boolean;
-  /** Under a loading screen, whether a headset gets no picture in the next frame: scenery is still to come. */
-  vrWaits(): boolean;
   /** Whether all there is can be drawn, its shaders made; of the aircraft its low detail, if the full model is not in yet. */
   sceneryReady(): boolean;
   stop(): void;
@@ -624,6 +622,7 @@ export function startRenderer(
   let vrRecentre = false;
   const vrSeat = new TransformNode('vr-seat', scene);
   let vrPanels: XrPanels | null = null;
+  let vrLoading: ReturnType<typeof createVrLoading> | null = null;
   let vrPanelsFrame: VrPanelsFrame = { rows: [] };
   let vrInput: WebXRInput | null = null;
   let vrPointed: number | null = null;
@@ -804,7 +803,7 @@ export function startRenderer(
   const cost: FrameCost = { cpu: 0, sim: 0, scenery: 0, draws: 0, triangles: 0 };
 
   let lastFrame = performance.now();
-  let drawing = true, covered = false, vrWaits = false, lastAsked = -Infinity;
+  let drawing = true, covered = false, lastAsked = -Infinity;
   /** Under a loading screen, while the map is built, nothing is drawn, and so often its shaders are asked for, to be made meanwhile, ms. */
   const UNSEEN = 500;
   /** Then builds go on between the frames, one turn after the other: in the frames, what workers have read and worked out waited for 2 s to be heard. */
@@ -813,7 +812,7 @@ export function startRenderer(
   function buildUnseen() {
     unseen = undefined;
     if (!covered || !drawing || stopped) return;
-    builds.run(true);
+    builds.run(true, undefined, vr ? 'headset' : 'screen');
     if (buildsNeeded()) unseen = setTimeout(buildUnseen);
   }
   drawFrames(scene, () => {
@@ -974,13 +973,15 @@ export function startRenderer(
     const given = covered && picturesKept() && !!fieldMap && !tilesAwaited() && !buildsNeeded();
     if (given) keepPictures(false); // in this frame they are on their way, and sceneryWaits does not know yet
     // Also under a loading screen, while tiles are still to come: for the shaders that only a picture asks for, the shadows' and the batches'.
-    // A headset has no such screen and shows its own until the first picture: that waits until all is there (said a frame ahead: leaveLoadingView).
-    if (!covered || !(vr ? vrWaits : buildsNeeded())) renderScene(scene);
-    else if (now - lastAsked > UNSEEN) {
-      lastAsked = now;
-      shadersReady(scene);
+    // A headset does not show that screen: until all is there it has a board that says so (createVrLoading).
+    if (!covered || !(vr ? given || sceneryWaits() : buildsNeeded())) renderScene(scene);
+    else {
+      vrLoading?.draw(vrSession!.worldScalingFactor);
+      if (now - lastAsked > UNSEEN) {
+        lastAsked = now;
+        shadersReady(scene);
+      }
     }
-    vrWaits = covered && (given || sceneryWaits());
     // Last, in what is left of the frame: it shows in the next one.
     const drawn = performance.now();
     const on = vr ? 'headset' : 'screen';
@@ -1063,7 +1064,7 @@ export function startRenderer(
     setLook(to) {
       look = to;
     },
-    setVr(xr) {
+    setVr(xr, loading = '') {
       vr = xr?.camera ?? null;
       vrSession = xr?.sessionManager ?? null;
       vrFoveation = VR_FOVEATION;
@@ -1072,6 +1073,8 @@ export function startRenderer(
       vrRecentre = true;
       vrPanels?.dispose();
       vrPanels = xr ? createXrPanels(scene, vrSeat) : null;
+      vrLoading?.dispose();
+      vrLoading = xr ? createVrLoading(scene, vrSeat, loading) : null;
       vrGlow?.dispose();
       vrGlow = xr ? createRemoteGlow(scene) : null;
       const camera = vr;
@@ -1153,9 +1156,8 @@ export function startRenderer(
     setDrawing(on) {
       drawing = on;
     },
-    setCovered(on) { keepPictures(covered = vrWaits = on); },
+    setCovered(on) { keepPictures(covered = on); },
     sceneryWaits,
-    vrWaits: () => vrWaits,
     sceneryReady() {
       standIn?.();
       return shadersReady(scene);

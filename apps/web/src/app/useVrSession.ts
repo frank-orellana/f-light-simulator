@@ -542,9 +542,9 @@ export function useVrSession(deps: VrSessionDeps) {
         vr = null;
       };
       endVr = ended;
-      vr = await enterVr(renderer.scene, null, ended, undefined, 'local', renderer.vrWaits);
+      vr = await enterVr(renderer.scene, null, ended, undefined, 'local');
       xrSource.attach(vr.session);
-      renderer.setVr(vr);
+      renderer.setVr(vr, t.starts.loading);
       inVr.value = true;
       showVrPadTip();
       vrStickWasPad = null;

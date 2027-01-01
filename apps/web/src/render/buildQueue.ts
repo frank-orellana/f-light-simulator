@@ -8,8 +8,8 @@ import type { TerrainChunk } from '@f-light/core/terrain';
  * More the more jobs wait, up to MOST: with the least alone a slow device never caught up, and flew over bare ground.
  */
 const LEAST = 2, MOST = 8, A_JOB = 0.2;
-/** The same while a loading screen covers the view: no smooth frame is owed, only one now and then for its shaders. */
-const COVERED = 60;
+/** The same while a loading screen covers the view: no smooth frame is owed, only one now and then for its shaders. In a headset the board that says so stands still only if drawn often. */
+const COVERED = { screen: 60, headset: 12 };
 /**
  * ms of a frame left free, for what comes between two of them and the last step begun; and what one builds even with less left.
  * A headset's picture is not done with the script: the page waits for the graphics process to have drawn it too, hands
@@ -113,7 +113,7 @@ export function createBuildQueue() {
       const needs = quick.size + jobs.size + ground.size, wait = needs + far.size + last.size;
       if (!wait && !begun && !begunLast) return;
       const behind = on === 'headset' || wait > MANY ? BEHIND[on] * Math.min(1, wait / MANY) : 0, most = Math.min(MOST, Math.max(room, behind));
-      const until = start + (covered && needs + (begun ? 1 : 0) ? COVERED : Math.min(most, LEAST + A_JOB * wait));
+      const until = start + (covered && needs + (begun ? 1 : 0) ? COVERED[on] : Math.min(most, LEAST + A_JOB * wait));
       let pictures = 0;
       try {
         do {
