@@ -3,7 +3,7 @@
 import type { CityPart } from './cityTiles.ts';
 import { libraryModel, modelParts } from './libraryModel.ts';
 import { type GeoPoint, localToGeo, tileBounds, type TileKey } from './simCore.ts';
-import type { Levelled } from './terrain.ts';
+import type { Fan, Levelled } from './terrain.ts';
 
 /** The middle of the crest's arc: the model's; its front looks up the lake. */
 const MIDDLE: GeoPoint = { lat: 36.015312, lon: -114.738409, elevation: 0 }, HEADING = 46.33 * Math.PI / 180;
@@ -36,12 +36,23 @@ const bank = (zs: readonly number[], height: number) => zs.flatMap((z) => [-6, 6
 /** The ground as it is under it and round it, without the dam and its powerhouse. */
 export const HOOVER_GROUND: readonly Levelled[] = [
   ...along(151, -36, 39, LAKE, 11, 3),
-  ...FACE.flatMap(([r, from, to, height]) => along(r, from, to, RIVER + height, 5.5, 4)),
   ...[40, 22].flatMap((z) => row(-48, 48, 16).map((x) => levelAt(x, z, RIVER + 25, 12, 5))),
   ...row(-155, -5, 10).flatMap((z) => [-34, 34].map((x) => levelAt(x, z, RIVER + 5, 8, 6))),
   ...row(-60, -6, 9).flatMap((z) => [-10, 0, 10].map((x) => levelAt(x, z, RIVER, 9, 3))),
   ...bank([-357, -366, -375], 462.8), ...bank([244, 253, 262], 463.8),
 ];
+
+/** The rock behind its face. It evens out sideways over more than the ground's squares (4 m), or the edge along the dam is a saw's. */
+export const HOOVER_FACE: Fan = {
+  lat: MIDDLE.lat, lon: MIDDLE.lon, blend: 20,
+  rings: [...FACE].reverse().map(([r, from, to, height]) => ({ r, from: HEADING + from * Math.PI / 180, to: HEADING + to * Math.PI / 180, height: RIVER + height })),
+};
+
+/** The ground under the crest's ends, just under its road: the heights, 1 m apart where it is steep, have the crest itself in them, 0.3 m over ours. */
+const ends = ([from, to]: readonly [number, number]): Fan => ({
+  lat: MIDDLE.lat, lon: MIDDLE.lon, blend: 3, rings: [141, 152].map((r) => ({ r, from: HEADING + from * Math.PI / 180, to: HEADING + to * Math.PI / 180, height: RIVER + 177.8 })),
+});
+export const HOOVER_CUTS: readonly Fan[] = [HOOVER_FACE, ends([-62, -36]), ends([39, 62])];
 
 const [lat, lon] = localToGeo(MIDDLE, ...turned(0, -60)), [east, north] = turned(0, 60);
 let made: CityPart[] | undefined;

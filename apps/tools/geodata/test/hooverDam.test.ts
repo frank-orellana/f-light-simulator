@@ -4,9 +4,10 @@ import { CitySolids } from '@f-light/core/citySolids';
 import { emptyCover } from '@f-light/core/cityModels';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import type { CityPart } from '../src/place/cityTiles.ts';
-import { HOOVER_GROUND, hooverDam } from '../src/place/hooverDam.ts';
+import { HOOVER_FACE, HOOVER_GROUND, hooverDam } from '../src/place/hooverDam.ts';
 import { tileOf } from '../src/place/simCore.ts';
 import { facesOf } from '../src/place/solid.ts';
+import { cutFan } from '../src/place/terrain.ts';
 
 const HEADING = 46.33 * Math.PI / 180;
 
@@ -32,6 +33,16 @@ test('the Hoover Dam: in one tile, as high as published, and solid from its road
 
 test('the ground under the dam is the river\'s and the lake\'s, never over them by more than the face it stands behind', () => {
   assert.ok(HOOVER_GROUND.every((d) => d.height > 400 || (d.height >= 197 && d.height <= 197 + 139)));
+});
+
+test('the rock behind the face is cut in one slope that evens out into the sides', () => {
+  const at = (r: number, degrees: number, ground = 400) => { const a = HEADING + degrees * Math.PI / 180; return cutFan(HOOVER_FACE, r * Math.sin(a), r * Math.cos(a), ground); };
+  assert.ok(Math.abs(at(92, 0) - (197 + 80)) < 1e-9 && Math.abs(at(96, 0) - (197 + 85.5)) < 1e-9);
+  // Along the side it rises without a step larger than the slope itself, and past the blend the ground is the heights'.
+  let last = at(92, 42);
+  for (let d = 42; d < 56; d += 0.5) { const h = at(92, d); assert.ok(h >= last && h - last < 11, `${d}: ${h}`); last = h; }
+  assert.equal(last, 400);
+  assert.deepEqual([at(160, 0), at(92, 180), at(30, 0)], [400, 400, 400]);
 });
 
 test('the ground at the bypass\'s ends is as high as its road, 463.1 and 464 m over the sea', () => {

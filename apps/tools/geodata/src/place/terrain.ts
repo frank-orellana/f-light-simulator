@@ -145,12 +145,34 @@ export function levelChunk(
 /** Ground that is level whatever the elevation data has, as under a landmark made by hand: metres from the sea, evening out over blend, m. */
 export interface Levelled { lat: number; lon: number; height: number; radius: number; blend: number }
 
+/**
+ * Ground cut to a curved slope, as the rock behind a dam's face: rings round a place, each from one heading to another (radians from north, clockwise)
+ * at a height from the sea; even between two rings, and evening out over blend, m, past its sides. One shape and no row of discs,
+ * whose edge against the rock is a row of scallops.
+ */
+export interface Fan { lat: number; lon: number; rings: readonly { r: number; from: number; to: number; height: number }[]; blend: number }
+
+/** The ground at a point (m east and north of the fan's middle) where a fan is cut in it. */
+export function cutFan({ rings, blend }: Pick<Fan, 'rings' | 'blend'>, east: number, north: number, ground: number): number {
+  const r = Math.hypot(east, north), first = rings[0], last = rings[rings.length - 1];
+  const past = Math.max(first.r - r, r - last.r, 0);
+  if (past >= blend) return ground;
+  let n = 1;
+  while (n < rings.length - 1 && rings[n].r < r) n++;
+  const a = rings[n - 1], b = rings[n], t = Math.min(1, Math.max(0, (r - a.r) / (b.r - a.r))), mix = (k: 'from' | 'to' | 'height') => a[k] + (b[k] - a[k]) * t;
+  const middle = (mix('from') + mix('to')) / 2, off = Math.atan2(east, north) - middle;
+  const aside = Math.max(0, Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) - (mix('to') - mix('from')) / 2) * r;
+  const s = Math.min(1, Math.hypot(aside, past) / blend);
+  return mix('height') + (ground - mix('height')) * s * s * (3 - 2 * s);
+}
+
 /** Writes the terrain file at outDir/file. */
 export async function buildTerrain(
-  origin: GeoPoint, pois: readonly Poi[], runways: readonly RunwayAxes[], water: WaterGrid | undefined, outDir: string, file: string, level: readonly Levelled[] = [],
+  origin: GeoPoint, pois: readonly Poi[], runways: readonly RunwayAxes[], water: WaterGrid | undefined, outDir: string, file: string, level: readonly Levelled[] = [], fans: readonly Fan[] = [],
 ) {
   const flat = level.map(({ lat, lon, height, radius, blend }): Poi => { const [x, z] = geoToLocal(origin, lat, lon); return { name: '', x, z, radius, flatten: height - origin.elevation, blend }; })
     .filter(({ x, z }) => Math.max(Math.abs(x), Math.abs(z)) < TERRAIN_HALF + CHUNK);
+  const cuts = fans.map((fan) => ({ fan, at: geoToLocal(origin, fan.lat, fan.lon) }));
   const known = water ?? { cell: 1, reach: 0, rows: [] };
   const reach = TERRAIN_HALF;
   const chunks: TerrainChunk[] = [];
@@ -164,7 +186,9 @@ export async function buildTerrain(
       for (let i = 0; i < across; i++) {
         const x = x0 + i * spacing, z = z0 + j * spacing, [px, py] = mercatorPixel(...localToGeo(origin, x, z), zoom), wide = cell(x, z);
         // The sea (and its floor) at sea level.
-        raw[j * across + i] = applyPoiFlatten(flat, x, z, Math.max(0, await elevation(zoom, px, py, true, wide <= FINE ? wide : 0)) - origin.elevation);
+        let height = Math.max(0, await elevation(zoom, px, py, true, wide <= FINE ? wide : 0));
+        for (const { fan, at } of cuts) height = cutFan(fan, x - at[0], z - at[1], height);
+        raw[j * across + i] = applyPoiFlatten(flat, x, z, height - origin.elevation);
       }
     }
     return raw;
