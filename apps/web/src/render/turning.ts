@@ -32,6 +32,7 @@ export function createTurning(rests: () => boolean) {
     step(now: number, may: boolean): number {
       if (!may || resting(now)) {
         last = speed = 0;
+        if (!may) over = undefined; // not drawn for that under the settings
         return 0;
       }
       const dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
