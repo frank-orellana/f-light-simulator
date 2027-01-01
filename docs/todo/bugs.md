@@ -115,17 +115,12 @@ Left for later:
       - [ ] Safari: it may refuse the picture of the page; then the report has the 3D view alone. Untried.
       - [ ] Before players: decide whether players' builds record flights.
 - [ ] **Good practices:**
-      - [ ] Garbage in the flight step (`pnpm alloc`): numbers V8 boxes (16 bytes) where one is passed to a
-        call it does not inline. Node, 2026-12-29: 0.2 to 0.5 KB a step over flat ground, 0.6 to 1.3 KB
-        over the town (`--field`). What is left: the helicopters' `step`, the drives (`spin`, thrust
-        returned), and over the town `touchAt`, `heightAt` and `bumpAt`. In
-        desktop Chrome (`pnpm prof flight --capture`, High, tourer) the step makes 3.7 KB a frame, 0.9 KB a
-        step (10.1 before that work), most in `touchAt` and `insideStructure`. On the Blackview it made about
-        40 KB a frame before (`--preset low --aircraft cadet --android`), but drawing holds that phone back.
-        1. Measure the Blackview again.
-        2. To get below about 0.5 KB a step: split each aircraft's `step` into smaller
-           functions TurboFan inlines whole, or keep the busiest temporaries in a Float64Array, and
-           compare `pnpm alloc` before and after over 5 runs (medians); the behaviour tests
-           (`pnpm check`) must stay green, since nothing the game shows may change.
-        3. Then `pnpm alloc --max` at what is reached, and close this item.
-
+      - [ ] Garbage in the flight step (`pnpm alloc`): a number that is passed to a call V8 does not inline, or returned from it, or kept in a
+        variable of a module or a closure, is an object of 16 bytes. So what runs several times a step leaves its numbers in a typed array instead
+        (`heightUnder` in `map.ts`, `drive` in `propulsion.ts`, `turning` in `helicopter.ts`). Node, 2027-01-01, an aircraft at a time: 0.15 to 0.5 KB a
+        step over flat ground, 0.25 to 0.8 over the town (`--field`), 0.35 to 1.2 with gusts; at 4 steps a frame, 1 to 5 KB of a frame's 50 or so. Not worth
+        more work unless a device says so. Left, the largest first: in wind `windyWorld`'s three looks at the ground (160 bytes), an airplane's nine panels
+        (`panelForces`, 130), a quad's `rateAt` (100), the floats.
+        1. In desktop Chrome (`pnpm prof flight --capture`, High, tourer) the step made 3.7 KB a frame before this, most in `touchAt`. Measure it again, and the
+           Blackview (`--preset low --aircraft cadet --android`: about 40 KB a frame before any of this work, though drawing holds that phone back).
+        2. Then `pnpm alloc --max` at what is reached, and close this item.
