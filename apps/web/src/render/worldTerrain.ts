@@ -50,6 +50,8 @@ const EVERY = 0.5;
  */
 const KEEP = 160;
 const KEEP_IMAGERY = 200;
+/** Seconds until a photo is asked for again whose server did not answer. One it does not have is not. */
+const AGAIN = 15;
 /** Resolution of the composite worldBase texture draped under the map's own terrain. */
 const BASE_PX = 2048;
 /**
@@ -132,6 +134,8 @@ interface ImageryEntry {
   unpacking?: boolean;
   overlapsBase: boolean;
   used: number;
+  /** Missing only as the server did not answer: when to ask again (clock). */
+  again?: number;
 }
 
 /** A tile's heights, level at airports and eased into the map's own terrain. */
@@ -537,6 +541,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       .catch(() => {
         if (imagery.get(name) === entry) {
           entry.status = 'missing';
+          entry.again = clock + AGAIN;
           if (tile.z === WORLD_TILES.minZoom) requestCoarseImagery(tile);
         }
       });
@@ -801,7 +806,11 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
         for (const t of photos) {
           // Under the sea's water a coarser photo will do: a tile that is all sea asks for no fine one, and none is asked for before that is known.
           if (!coarser && t.z > WORLD_TILES.maxZoom && !loaded.get(t.name)?.land) break;
-          const img = imagery.get(t.name);
+          let img = imagery.get(t.name);
+          if (img?.again && img.again < clock) {
+            dropImagery(t.name);
+            img = undefined;
+          }
           if (img) img.used = clock;
           else ask.push([t, loadImagery]);
           if (img?.status === 'missing') {

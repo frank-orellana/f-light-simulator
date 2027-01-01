@@ -59,7 +59,7 @@ export function createStartMap(canvas: HTMLCanvasElement, map: FieldMap, tiles: 
     return createImageBitmap(await res.blob(), { resizeWidth: side, resizeHeight: side });
   });
   const tile = (name: string) => photo(name, async () => {
-    const blob = await fetchPhoto(name, map.bundledTiles, tiles);
+    const blob = await fetchPhoto(name, map.bundledTiles, tiles).catch(() => undefined);
     return blob && createImageBitmap(blob);
   });
 

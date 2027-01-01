@@ -22,6 +22,14 @@ test('the photos and water of a map looked at in the menu come from its own scen
   assert.deepEqual(asked.map((url) => url.replace(/\?.*/, '')), ['https://places.test/packs/2/imagery/9/81/197.jpg', 'https://places.test/packs/2/water/12/655/1583.bin', 'https://places.test/imagery/9/81/197.jpg']);
 });
 
+test('a photo no source has is told from one whose server did not answer, which may have it later', async () => {
+  const { fetchPhoto } = await import('../src/render/worldFiles.ts');
+  let status = 404;
+  Object.assign(globalThis, { __OWN_TILES__: [], caches: undefined, fetch: async () => { if (!status) throw new TypeError('offline'); return new Response('', { status }); } });
+  assert.equal(await fetchPhoto('17/2/2'), undefined);
+  for (status of [503, 0]) await assert.rejects(fetchPhoto('17/2/2'));
+});
+
 test('a tile Geodata makes again is asked for again, and the kept one serves without a connection; a store\'s is kept for good', async () => {
   const kept = new Map<string, Response>();
   const cache = { match: async (url: string) => kept.get(url)?.clone(), put: async (url: string, res: Response) => { kept.set(url, res); }, keys: async () => [] };

@@ -64,12 +64,12 @@ async function readFrom(url: string): Promise<Pack | undefined> {
   packs.delete(url);
   packs.set(url, pack);
   if (packs.size > AT_HAND) packs.delete(packs.keys().next().value!);
-  const tiles = await pack.catch(() => undefined);
+  const tiles = await pack.catch((err: unknown) => { packs.delete(url); throw err; });
   if (!tiles || tiles.size === 1) packs.delete(url); // asked for again; or alone in it, as a city's model of megabytes
   return tiles;
 }
 
-/** A tile from the places server (terrain/13/2466/3037.bin); undefined: it has none. of: a map other than the flown one, here and below. */
+/** A tile from the places server (terrain/13/2466/3037.bin); undefined: it has none; rejected: it did not say. of: a map other than the flown one, here and below. */
 export async function fetchRemoteTile(file: string, of?: TileSource): Promise<Response | undefined> {
   const at = await remoteTileAt(file, of);
   if (!at) return undefined;
@@ -93,7 +93,7 @@ let waiting = 0;
 /** The world's tile files on their way, photos too: what is drawn isn't all there yet. */
 export const tilesOnTheWay = () => waiting;
 
-/** The photo of a tile (13/2466/3037): the place's own (FieldMap.bundledTiles), the game's, or the places server's; undefined: there is none. */
+/** The photo of a tile (13/2466/3037): the place's own (FieldMap.bundledTiles), the game's, or the places server's; undefined: there is none; rejected: the server did not say, and may have it later. */
 export async function fetchPhoto(name: string, bundled?: FieldMap['bundledTiles'], of?: TileSource): Promise<Blob | undefined> {
   waiting++;
   try {
@@ -109,7 +109,7 @@ async function photoFile(name: string, bundled?: FieldMap['bundledTiles'], of?: 
   if (packed && isImg(packed)) return packed.blob();
   const local = await fetchOwnTile(`imagery/${name}.jpg`);
   if (isImg(local)) return local.blob();
-  const remote = await fetchRemoteTile(`imagery/${name}.jpg?v=${WORLD_PHOTO_VERSION}`, of).catch(() => undefined);
+  const remote = await fetchRemoteTile(`imagery/${name}.jpg?v=${WORLD_PHOTO_VERSION}`, of);
   return isImg(remote) ? remote.blob() : undefined;
 }
 
