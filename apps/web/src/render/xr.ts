@@ -8,8 +8,10 @@ import { WebXRManagedOutputCanvasOptions } from '@babylonjs/core/XR/webXRManaged
 import type { WebXRCamera } from '@babylonjs/core/XR/webXRCamera';
 import type { WebXRSessionManager } from '@babylonjs/core/XR/webXRSessionManager';
 import type { WebXRInput } from '@babylonjs/core/XR/webXRInput';
+import type { ThinEngine } from '@babylonjs/core/Engines/thinEngine';
 import type { Scene } from '@babylonjs/core/scene';
 import type { XrRemote } from '../input/xrRead';
+import { giveHeadStart } from './headStart';
 import { drawEyesTogether } from './multiview';
 import { createXrBoard } from './xrBoard';
 
@@ -66,9 +68,11 @@ export async function enterVr(
   // High, missing 90 Hz), and fewer pixels towards the lenses' edges, where they blur anyway.
   if (session.supportedFrameRates?.includes(VR_FRAME_RATE)) session.updateTargetFrameRate?.(VR_FRAME_RATE).catch(() => {});
   xr.baseExperience.sessionManager.fixedFoveation = VR_FOVEATION;
+  const endHeadStart = giveHeadStart(scene.getEngine() as ThinEngine);
   const board = remotes && createXrBoard(scene, camera, () => remotes(session), onFrame);
   session.addEventListener('end', () => {
     board?.dispose();
+    endHeadStart();
     // Babylon hands each eye's camera the scene's render targets (the kept shadows, the radio's screen) and disposes of them with it: they are still the scene's.
     for (const eye of camera.rigCameras) eye.customRenderTargets.length = 0;
     xr.dispose();
