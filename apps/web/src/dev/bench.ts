@@ -19,116 +19,10 @@ import { slicesUnderWay } from '../render/slices';
 import { tilesOnTheWay } from '../render/worldFiles';
 import type { enterVr as enterHeadset } from '../render/xr';
 import { benchAircraft, benchPreset } from './benchProfile';
+import { mapOfScenes, scenesOf, type Scene } from './benchScenes';
 
-/** Looking at a spot on the map from away metres off and up above it; sun: where the sun is. */
-interface Still { at: [number, number]; away: number; up: number; sun: 'ahead' | 'behind' | 'left' | 'right' }
-/** The camera moves from one place to another by the same step each frame, looking ahead and down. */
-interface Flight { from: [number, number]; to: [number, number]; up: number; frames: number }
-/** The camera at a place, looking at another: x, y (up), z; fov: how much it sees from top to bottom, degrees. */
-interface Look { eye: [number, number, number]; look: [number, number, number]; fov?: number }
-/** From behind the aircraft where it starts and above it, both m, looking over it: for a map nobody chose a view of. */
-interface Start { behind: number; above: number }
-type Scene = { view: View } | Still | Flight | Look | Start;
-
-// Marshfield's densest spots, counted within 80 m: 54 houses; 240 trees; 24 houses and 90 trees.
-const HOUSES: [number, number] = [950, 700];
-const WOODS: [number, number] = [700, -250];
-const HOUSES_IN_WOODS: [number, number] = [-75, 925];
-const MARSHFIELD: Record<string, Scene> = {
-  chase: { view: 'chase' },
-  ground: { view: 'ground' }, // with the radio's screen: two cameras
-  cockpit: { view: 'cockpit' },
-  houses: { at: HOUSES, away: 60, up: 35, sun: 'ahead' },
-  housesInWoods: { at: HOUSES_IN_WOODS, away: 60, up: 40, sun: 'ahead' },
-  sunBehind: { at: HOUSES_IN_WOODS, away: 60, up: 40, sun: 'behind' },
-  woods: { at: WOODS, away: 70, up: 30, sun: 'left' },
-  inWoods: { eye: [730, 1.8, -230], look: [640, 4, -260] }, // among the trunks: leaves over one another all round
-  overview: { at: [0, 600], away: 500, up: 350, sun: 'ahead' },
-  flight: { from: [-75, -200], to: [-75, 1200], up: 40, frames: 700 },
-};
-/** With ?map=kbos: downtown Boston, the most buildings there are, streamed from the places server on this computer. */
-const BOSTON: Record<string, Scene> = {
-  bostonHarbour: { eye: [-2950, 110, -150], look: [-4300, 50, -500] },
-  bostonDowntown: { eye: [-3600, 200, -150], look: [-4050, 0, -250] },
-  bostonStreet: { eye: [-3700, 40, -700], look: [-3860, 5, -420] },
-  bostonBackBay: { eye: [-4900, 170, -900], look: [-5150, 0, -1150] },
-  /** Low over Commonwealth Avenue, between its rows of trees: a street where a city's own list has them. */
-  bostonAvenue: { eye: [-5982, 22, -1271], look: [-5240, 8, -982] },
-  bostonTerminals: { eye: [-560, 30, 640], look: [-760, 5, 480] },
-  /** The city's three great bridges, each whole and near. */
-  tobinBridge: { eye: [-3066, 90, 2676], look: [-3276, 45, 2612] },
-  zakimBridge: { eye: [-5147, 110, 681], look: [-4682, 45, 642] },
-  longfellowBridge: { eye: [-5971, 70, -391], look: [-5686, 10, -159] },
-  bostonFlight: { from: [-3000, -300], to: [-5600, -1200], up: 220, frames: 900 },
-};
-/** With ?map=ksfo: San Francisco, out of its laser scan: the airport, and downtown and the two bridges 20 km from it. */
-const SAN_FRANCISCO: Record<string, Scene> = {
-  sanFranciscoTerminals: { eye: [-700, 45, -900], look: [-1050, 10, -350] },
-  sanFranciscoAirport: { eye: [-300, 260, -1200], look: [-1050, 0, -350] },
-  sanFranciscoDowntown: { eye: [-1500, 350, 18300], look: [-2150, 60, 19600] },
-  /** Over the Mission's streets, with their listed trees. */
-  sanFranciscoMission: { eye: [-4545, 95, 15500], look: [-4200, 15, 16000] },
-  goldenGate: { eye: [-9040, 95, 21950], look: [-9085, 120, 22950] },
-  /** From over the Golden Gate's south end, down to its toll plaza, whose photo is the finest there. */
-  tollPlaza: { eye: [-8930, 130, 21450], look: [-8853, 60, 20950] },
-  /** Low over the grass where drones and RC start, towards the bridge. */
-  crissyField: { eye: [-7909, 12, 20555], look: [-8400, 5, 20642] },
-  bayBridge: { eye: [200, 180, 19500], look: [-460, 70, 19640] },
-};
-/** With ?map=national-mall: Washington's Mall, seen as from the airplane's start, from the drone's, and along it. */
-const NATIONAL_MALL: Record<string, Scene> = {
-  mallFromAir: { eye: [-2000, 290, -22], look: [0, 60, 0] },
-  lincolnMemorial: { eye: [-1195, 4, -24], look: [-1290, 12, -25] },
-  mallMonument: { eye: [-700, 60, -22], look: [0, 60, 0] },
-  mallCapitol: { eye: [900, 90, 0], look: [1980, 30, 20] },
-  /** Low over the Reflecting Pool, towards Lincoln: the dearest view of the Mall, most trees and triangles. */
-  mallPool: { eye: [-560, 25, -22], look: [-1200, -5, -22] },
-  /** Over Georgetown's streets, the most trees a street has in any city. */
-  georgetown: { eye: [-2700, 90, 1600], look: [-2600, 20, 2300] },
-  /** The Potomac's two bridges, 2 and 3 km from the Monument. */
-  arlingtonBridge: { eye: [-1890, 90, -667], look: [-1757, 8, -242] },
-  keyBridge: { eye: [-2775, 90, 1080], look: [-2997, 15, 1437] },
-  /** Along the Mall from Lincoln, past the Monument: what a moving camera costs, such as shadows drawn anew. */
-  mallFlight: { from: [-1300, -70], to: [1400, -70], up: 60, frames: 900 },
-};
-/** With ?map=grand-canyon: from the South Rim's start, from the airplane's, by the river, and out over the rim. */
-const GRAND_CANYON: Record<string, Scene> = {
-  canyonRim: { eye: [-4952, -249.2, -1523], look: [-4800, -300, -1260] },
-  canyonFromAir: { eye: [1300, -82, -4300], look: [1700, -682, 0] },
-  canyonRiver: { eye: [900, -1628, 1340], look: [300, -1603, 1150] },
-  canyonFlight: { from: [1300, -4300], to: [1900, -1000], up: 100, frames: 900 },
-};
-/** With ?map=monument-valley: from the visitor centre's start, from the airplane's, close to West Mitten, and past the three buttes. */
-const MONUMENT_VALLEY: Record<string, Scene> = {
-  valleyMittens: { eye: [-1494, 165, -1914], look: [900, 200, -1450] },
-  valleyFromAir: { eye: [-3500, 520, -2800], look: [0, 250, -1200] },
-  valleyWestMitten: { eye: [60, 110, -1330], look: [0, 140, -1130] },
-  valleyFlight: { from: [-1400, -1700], to: [2200, -1700], up: 100, frames: 900 },
-};
-/** With ?map=hoover-dam: from the airplane's start, from over the river, from the car park, and down the lake over the dam. */
-const HOOVER_DAM: Record<string, Scene> = {
-  damFromAir: { eye: [1810, 300, 1725], look: [0, 0, 0] },
-  damFace: { eye: [-290, 20, -270], look: [40, -20, 40] },
-  damCarPark: { eye: [383, 49, -52], look: [60, 45, 125] },
-  damFlight: { from: [900, 870], to: [-900, -870], up: 100, frames: 900 },
-};
-/** With ?map=lszh: over Zurich airport, towards the Alps, where there are distant mountains to draw. */
-const ZURICH: Record<string, Scene> = {
-  zurichSouth: { eye: [2816, 146, 168], look: [2470, 130, -4000] },
-  zurichHigh: { eye: [2816, 1000, 168], look: [2470, 900, -4000] },
-  zurichFlight: { from: [2800, 1500], to: [2550, -1500], up: 150, frames: 900 },
-};
-/** With ?map=town: the kart circuit, where most of the model library's objects stand. It needs no places server. */
-const TOWN: Record<string, Scene> = {
-  kartPits: { eye: [-112, 5, 104], look: [-112, 1.5, 82] },
-  kartTrack: { eye: [-99, 2.2, 105], look: [-95, 0.5, 112] },
-  /** All of it at once, from the air. */
-  kartCircuit: { eye: [-170, 60, 40], look: [-95, 0, 120] },
-  /** Low over it, from the pits' side to the far corner. */
-  kartFlight: { from: [-150, 60], to: [-40, 170], up: 15, frames: 700 },
-};
 const params = new URLSearchParams(location.search);
-const SCENES = { town: TOWN,  kbos: BOSTON, ksfo: SAN_FRANCISCO, 'national-mall': NATIONAL_MALL, 'grand-canyon': GRAND_CANYON, 'monument-valley': MONUMENT_VALLEY, 'hoover-dam': HOOVER_DAM, lszh: ZURICH }[params.get('map') ?? ''] ?? MARSHFIELD;
+const SCENES = scenesOf(params.get('map'));
 const FRAMES = 240, VR_FRAMES = 720; // in VR 10 s, as the headset says how it went once a second
 const MAX_SECONDS = 15; // a scene on a slow device ends here
 /** A frame this long is the device asleep or away, not the game: the scene is done again. */
@@ -603,6 +497,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     const tell = (message: BenchMessage) => parent.postMessage(message, location.origin);
     try {
       const names = params.get('scenes')?.split(',') ?? Object.keys(SCENES), scenes: Record<string, BenchResult> = {};
+      mapOfScenes(names, params.get('map') ?? undefined); // says which is not on this map
       onMeasure = () => tell({ bench: 'measuring' });
       onContextLost(() => tell({ bench: 'failed', error: 'WebGL context lost' }));
       for (const [index, name] of names.entries()) {

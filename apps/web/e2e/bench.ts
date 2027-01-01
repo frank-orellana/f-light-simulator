@@ -48,6 +48,7 @@ import { parseArgs } from 'node:util';
 import type { Browser, Page } from 'playwright';
 import { preview, type Plugin } from 'vite';
 import type { BenchReport, BenchResult } from '../src/dev/bench.ts';
+import { mapOfScenes } from '../src/dev/benchScenes.ts';
 import { GAME_TREES } from '../src/dev/treeSet.ts';
 import { currentVersion } from '../version.ts';
 import { help } from '../../../scripts/help.ts';
@@ -78,6 +79,7 @@ const { values: args } = parseArgs({
 });
 
 knownSeason(args.season);
+if (args.only && !args.history) args.map = mapOfScenes(args.only.split(','), args.map); // --only crissyField is enough
 /** Another set of trees than the game's, as src/dev/treeSet.ts reads it. */
 const set = args['tree-set'] === GAME_TREES ? undefined : args['tree-set'];
 const trees = { ...(set && { tree_set: set }), ...(args['tree-near'] && { tree_near: args['tree-near'] }) };
