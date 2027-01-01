@@ -1106,7 +1106,9 @@ export function startRenderer(
     prepareModel,
     setMap(map, rebuild = false) {
       if (!rebuild && map === fieldMap) return placePilot(map); // built already, behind the menu or for the last flight
-      if (!rebuild && field && fieldMap && sameButObjects(map, fieldMap)) {
+      const same = !rebuild && fieldMap && sameButObjects(map, fieldMap);
+      if (same) finishField(); // half built behind the menu: gone on with, not built again for a race on it
+      if (same && field && fieldMap) {
         unsettle();
         dropBefore();
         if (map.structures !== fieldMap.structures) field.setBuildings(map.structures);
