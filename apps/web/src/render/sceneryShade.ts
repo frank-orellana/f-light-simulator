@@ -27,6 +27,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Effect } from '@babylonjs/core/Materials/effect';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
+import { showsShade } from './aircraftShade';
 import { drawRuns, isPooled } from './pool';
 import { cellsOf, drawCells, drawOnly, type TreeCell } from './treeCells';
 
@@ -230,7 +231,7 @@ class ReceiveShade extends MaterialPluginBase {
 
   override getClassName() { return 'SceneryShade'; }
   override prepareDefines(defines: Record<string, unknown>, scene: Scene, mesh: AbstractMesh) {
-    defines.SCENERY_SHADE = shades.has(scene) && mesh.receiveShadows;
+    defines.SCENERY_SHADE = shades.has(scene) && showsShade(mesh);
     defines.SCENERY_CASTS = this.casts;
     this.sent.ubo = this.sent.stamp = undefined; // the buffer may be laid out again, empty
   }
@@ -287,7 +288,7 @@ mediump float shadeAt(highp vec3 at, highp sampler2DShadow map, highp vec2 size)
 }
 #endif
 float sceneryShade(vec3 normalW) {
-#if defined(SCENERY_SHADE) && defined(SHADOWS)
+#ifdef SCENERY_SHADE
   float sceneryShade = 0.0, shadeLeft = 1.0; // the share of the wider maps
 ${TIERS.map(({ reach, step, trees }, i) => `
 ${trees ? '' : '#ifndef SCENERY_CASTS'}
@@ -317,6 +318,17 @@ ${trees ? '' : '#endif'}`).join('')}
 if (info.diffuse.g > 0.0)
 #endif
 shadow=sceneryShade(normalW)*computeShadowWithPCF3(`,
+      // What is far from the aircraft is drawn without the sun's own map (aircraftShade.ts): the same, in its light.
+      '!info=computeLighting\\([^;]*;': `$0
+#if defined(SCENERY_SHADE) && !defined(SHADOWS)
+if (info.diffuse.g > 0.0) {
+  mediump float shade = sceneryShade(normalW);
+  info.diffuse *= shade;
+#ifdef SPECULARTERM
+  info.specular *= shade;
+#endif
+}
+#endif`,
     };
   }
 }

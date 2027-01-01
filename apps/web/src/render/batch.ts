@@ -19,7 +19,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { RenderingGroup } from '@babylonjs/core/Rendering/renderingGroup';
 import type { Scene } from '@babylonjs/core/scene';
 import { drawRuns, isPooled } from './pool';
-import { choosesItself, redraw, shadowNear } from './aircraftShade';
+import { choosesItself, leaveAircraftOut, redraw, shadowNear } from './aircraftShade';
 
 const batched = new WeakSet<AbstractMesh>();
 let times = 0;
@@ -253,6 +253,7 @@ export function createBatch(name: string, scene: Scene, { shadow = true, last = 
   const start = (like: Mesh) => {
     plain = new Host(name, scene, like, all, false);
     plain.alphaIndex = alphaIndex;
+    if (shadow) leaveAircraftOut(plain);
     if (last) drawnLate(plain);
     if (!shadow) return;
     shaded = new Host(`${name} shaded`, scene, like, all, true);

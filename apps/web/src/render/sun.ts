@@ -38,9 +38,8 @@ export function createSun(scene: Scene) {
   let generator: DepthShadow | undefined;
   let shade: ReturnType<typeof createSceneryShade> | undefined;
   let listed: readonly AbstractMesh[] | undefined;
-  // Only with no shadows of the scenery's, which show on all of it.
   const near = createAircraftShade(scene), plane = new Vector3();
-  scene.onAfterActiveMeshesEvaluationObservable.add(() => { if (generator) generator.wanted = !!shade || near.update(plane, sun.direction); });
+  scene.onAfterActiveMeshesEvaluationObservable.add(() => { if (generator) generator.wanted = near.update(plane, sun.direction); });
 
   // Its shadow map gone, what was drawn with it still is, by the shader it had, until the one without is made: lit, and
   // with no map, or that shader reads whatever picture another material left in the map's place, a WebGL error.
