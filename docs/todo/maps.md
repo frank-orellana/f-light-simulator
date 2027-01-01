@@ -19,7 +19,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] The ground can shift a little when a tile turns into its children (physics stands
         on the shown tile).
 - [ ] Plymouth (PYM) and Boston Logan (BOS) as maps: world tiles are baked 10 km around each
-      (geodata: `pnpm world-terrain 41.909,-70.729 10` and `42.363,-71.006 10`, not in the bootstrap).
+      (`pnpm --filter geodata world-terrain 41.909,-70.729 10` and `42.363,-71.006 10`, not in the bootstrap).
       - [ ] Plymouth map.
       - [ ] Boston Logan map.
       - [ ] Flying between them from Marshfield: a wider worldReach (22 and 41 km away).

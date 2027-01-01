@@ -471,7 +471,7 @@ A change in the editor is on the map once its tiles are made anew.
   than that. Piers and pylons go down to about -3 m, or they end in the air over the water. Let its road end at the height where the scan's or the city's begins.
   End the strips along the deck's own end, askew if that is askew, a metre short of it, and give the asphalt the colour of the scan's road (`roof` in `scans/<name>.solids.json`), or the join shows. Where the city's model has a road
   that no scan has, at another height, `meets` says how far to move it (the Zakim's). Where it runs on to the ground, `banks` levels that to its height (the Golden Gate's approaches). No tree stands in the strips. In a scanned city remake the scan
-  (`node src/scanBuildings.ts <name>`), then the tiles, then `pnpm check-bridges <lat,lon> 2` (all in `apps/tools/geodata`).
+  (`pnpm --filter geodata scan-buildings <name>`), then the tiles, then `pnpm places check-bridges <lat,lon> 2`.
 - **A roof one goes under** (a canopy, a lamp's head) is one material all over, with a thin block on top for another: a block with `faces` of a second material becomes two open shells, and what is under
   the upper one is solid to the game, down to the ground. Bridges are exempt: their parts count together.
 - **Cheap ornaments:** a cone (`topRadius` 0) flat on a wall takes 8 triangles, a disc 24; a `tube` of 3 `sides` makes a garland; `flutes` groove a column.

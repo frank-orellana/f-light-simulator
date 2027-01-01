@@ -76,7 +76,7 @@ is not built yet is greyed out with "Later" in the UI:
         - [ ] Frank: a lawyer looks at it with the LLC's terms of use. Those and store protection (Steam)
           must not restrict these tiles (ODbL 4.7).
       - [ ] Sync status could then also compare against the remote prod R2 `index.json`.
-- [ ] Landmarks (`pnpm landmarks`, DONE.md):
+- [ ] Landmarks (`pnpm --filter geodata landmarks`, DONE.md):
       - [ ] Run it on the local index (tried on a copy of it, 2026-12-16: both sources work).
 - [ ] Production hosting: release, undo and versioned folders work on a local practice store and on
       the test store on R2 (CONTENT_RELEASES.md, Maps for players); the public one is next: an R2
@@ -141,7 +141,7 @@ is not built yet is greyed out with "Later" in the UI:
 - Boston is done: the city's own model, streamed as its own layer (`tiles/city`, `src/place/bostonModels.ts`, core
       `cityModels.ts`). Another city needs its bounds in `CITIES`, a reader
       (`CityReader`) and a line in `place/cities.ts`; Washington is the second (2026-12-25).
-- Logan is measured: `scans/logan.json` says what is where, `pnpm scan-buildings logan` makes the buildings of it from the
+- Logan is measured: `scans/logan.json` says what is where, `pnpm --filter geodata scan-buildings logan` makes the buildings of it from the
       USGS laser scan (`src/scanBuildings.ts`, `place/scannedRoofs.ts`). The plan's `added` holds what was built after the scan. Another airport under a scan needs only its own file
       there: `scans/national.json` is Reagan National's. Chicago could be tried the same way.
 - Boston's bridges that nobody surveyed are put at the height of the USGS laser scan's decks
