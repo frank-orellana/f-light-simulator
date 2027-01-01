@@ -36,8 +36,10 @@ const bank = (zs: readonly number[], height: number) => zs.flatMap((z) => [-6, 6
 /** The ground as it is under it and round it, without the dam and its powerhouse. */
 export const HOOVER_GROUND: readonly Levelled[] = [
   ...along(151, -36, 39, LAKE, 11, 3),
-  ...[40, 22].flatMap((z) => row(-48, 48, 16).map((x) => levelAt(x, z, RIVER + 25, 12, 5))),
+  // Under the powerhouse's middle. It evens out over several of the ground's squares (4 m): a wall there is a saw's edge where it meets the face.
+  ...[42, 32, 22].flatMap((z) => row(-48, 48, 16).map((x) => levelAt(x, z, RIVER + 25, 10, 18))),
   ...row(-155, -5, 10).flatMap((z) => [-34, 34].map((x) => levelAt(x, z, RIVER + 5, 8, 6))),
+  ...[-22, 22].map((x) => levelAt(x, 0, RIVER, 6, 6)), // or the rock stands before the middle's windows
   ...row(-60, -6, 9).flatMap((z) => [-10, 0, 10].map((x) => levelAt(x, z, RIVER, 9, 3))),
   ...bank([-357, -366, -375], 462.8), ...bank([244, 253, 262], 463.8),
 ];
