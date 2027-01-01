@@ -14,6 +14,7 @@ import { showUnreleased } from '@f-light/core/release';
 import { showFrameRateByDefault } from '@f-light/core/settings';
 import App from './App.vue';
 import BugReport from './ui/BugReport.vue';
+import SavedTrouble from './ui/SavedTrouble.vue';
 import { installErrorReporting } from './platform/errors';
 import { reportError } from './platform/telemetry';
 import { installRenderGuard } from './dev/renderGuard';
@@ -36,6 +37,7 @@ if (bench === 'station') {
 } else {
   startBugReports();
   if (BUG_REPORTS) createApp(BugReport).mount(document.body.appendChild(document.createElement('div')));
+  createApp(SavedTrouble).mount(document.body.appendChild(document.createElement('div')));
   const app = createApp(App);
   // The phone app sends links to other sites to the phone's browser (platform/linksOut.ts).
   if (import.meta.env.MODE === 'android') installLinksOut(reportAsyncError);

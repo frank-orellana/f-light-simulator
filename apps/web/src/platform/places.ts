@@ -6,8 +6,9 @@ import { SHOW_DRAFTS } from './devFeatures';
 import { describeError, reportMissing } from './errors';
 import { fetchAnswer } from './fetchAnswer';
 import { keptMaps } from './keptMaps';
-import { askPlace, fetchWith, NoAnswer, storedToList, usePlace } from './placeFiles';
+import { askPlace, fetchWith, NoAnswer, placesLost, storedToList, usePlace } from './placeFiles';
 import { placesBase } from './placesBase';
+import { tellSavedTrouble } from './savedTrouble';
 import { reportError } from './telemetry';
 import { withDoors, type BuildingRow } from '@f-light/core/buildings';
 import { decodeStreets } from '@f-light/core/streetFile';
@@ -34,17 +35,28 @@ const benchMap = import.meta.env.MODE === 'bench' && new URLSearchParams(locatio
 /** Maps not published yet too: a benchmark names the map it measures. */
 const drafts = SHOW_DRAFTS || benchMap;
 
+if (placesLost) tellSavedTrouble('damaged', 'places_load', 'the list of stored places');
+
 const BASIC_AIRPORTS_KEY = 'f-light:basic-airports:v1';
 const basicAirports = new Map<string, BasicAirportSpec>();
+
+/** A broken one is left out: the server is asked for it again. */
+function isUsable(item: BasicAirportSpec | null): item is BasicAirportSpec {
+  if (!item || ![item.slug, item.code, item.name].every((text) => typeof text === 'string' && text) || ![item.lat, item.lon, item.elevation_m].every(Number.isFinite) || !Array.isArray(item.runways)) return false;
+  try {
+    const { structures, start } = fieldMapFromAirport(item);
+    return start.every(Number.isFinite) && structures.every((s) => [s.x, s.z, s.width, s.length, s.heading ?? 0].every(Number.isFinite));
+  } catch {
+    return false;
+  }
+}
 
 function loadStoredBasicAirports(): void {
   if (basicAirports.size) return;
   try {
     const raw = localStorage.getItem(BASIC_AIRPORTS_KEY);
     if (!raw) return;
-    for (const item of JSON.parse(raw) as BasicAirportSpec[]) {
-      if (item?.slug && [item.lat, item.lon, item.elevation_m].every(Number.isFinite) && Array.isArray(item.runways)) basicAirports.set(item.slug, item);
-    }
+    for (const item of JSON.parse(raw) as BasicAirportSpec[]) if (isUsable(item)) basicAirports.set(item.slug, item);
   } catch {
     /* ignore storage errors */
   }
@@ -163,7 +175,7 @@ export async function remoteTileAt(path: string, of: TileSource = flownTiles): P
 let away = false;
 export const placesAway = () => away;
 const NAMES_KEY = 'f-light:places:names';
-let names: Partial<Record<string, string>> = keptObject(NAMES_KEY) ?? {};
+let names: Partial<Record<string, string>> = Object.fromEntries(Object.entries(keptObject<Record<string, unknown>>(NAMES_KEY) ?? {}).filter((of): of is [string, string] => typeof of[1] === 'string'));
 /** The name of a place the server had when it last answered. */
 export const placeNameOf = (slug: string): string | undefined => names[slug];
 function rememberNames(places: readonly PlaceIndexEntry[]) {

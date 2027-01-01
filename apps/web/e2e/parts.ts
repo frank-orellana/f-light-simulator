@@ -6,7 +6,7 @@ const SECONDS: Record<string, number> = {
   'tool model pictures': 160, 'tool model editor': 60, 'screen lost context': 125, 'screen menu again in VR': 90, 'screen menu again': 85,
   'screen bug drafts': 80, 'screen guided calibration': 50, 'screen bug report': 40, 'screen controller setup': 35, 'screen remembered': 35,
   'screen second thumb': 30, 'screen flight recording': 30, 'screen power inputs': 25, 'tool track builder': 25, 'screen VR question too late': 25,
-  'screen lost context in VR': 20, 'screen controls card': 20, 'screen VR question': 20, 'screen starts': 20, 'tool geodata': 20,
+  'screen damaged saves': 70, 'screen lost context in VR': 20, 'screen controls card': 20, 'screen VR question': 20, 'screen starts': 20, 'tool geodata': 20,
   'lesson rc-heli-controller': 30, 'lesson fpv-drone-controller': 30, 'lesson rc-heli-forward': 30, 'race marshfield-tree-pylons': 30, 'race town-karting': 25,
   'mission town-delivery': 25, 'lesson rc-plane-controller': 25, 'lesson real-plane-takeoff': 25, 'lesson real-plane-controller': 25, 'lesson real-heli-hover': 25,
   'race town-strip-loop': 25, 'lesson rc-plane-controls': 25,

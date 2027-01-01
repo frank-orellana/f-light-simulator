@@ -378,11 +378,19 @@ export function realismOf(profile: Profile): RealismPreset | 'custom' {
     .every(([key, value]) => profile[key as keyof typeof REALISM_PRESETS[RealismPreset]] === value)) ?? 'custom';
 }
 
-/** Brings a stored profile of any known version up to date; anything else gives the default. */
+/** How profiles are written now. */
+const PROFILE_VERSION = 2;
+/** Written by a newer game than this one, as after going back to an older build: what this one does not know is lost when it saves. */
+export const isNewer = (saved: unknown) => (saved as { version?: unknown } | null)?.version as number > PROFILE_VERSION;
+
+/**
+ * Brings a stored profile up to date. Each part is read by itself, whatever its version says: one that is broken, or not
+ * known here, is the default's, and the rest stays. What is no profile at all gives the default.
+ */
 export function migrateProfile(saved: unknown): Profile {
   if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return defaultProfile();
   const p = saved as { version?: unknown; mappings?: unknown };
-  if (p.version === 2) {
+  if (p.version !== 1) {
     // lookStays (one day on 2026-12-15) became lookMode 'stay'.
     const s = p as Partial<Record<keyof Profile | 'lookStays' | 'touchStickMode', unknown>>;
     const layoutsByForm = normalizeLayouts(s.layoutsByForm);
@@ -424,19 +432,16 @@ export function migrateProfile(saved: unknown): Profile {
       wind: WIND_SETTINGS.includes(s.wind as WindSetting) ? s.wind as WindSetting : DEFAULT_WIND,
     };
   }
-  if (p.version === 1) {
-    const { mappings, ...rest } = p as Record<string, unknown>;
-    const controllers: Record<string, ControllerProfile> = {};
-    if (mappings && typeof mappings === 'object' && !Array.isArray(mappings)) {
-      for (const [id, mapping] of Object.entries(mappings as Record<string, unknown>)) {
-        if (mapping && typeof mapping === 'object' && !Array.isArray(mapping)) {
-          controllers[id] = { type: 'radio', mapping: mapping };
-        }
+  const { mappings, ...rest } = p as Record<string, unknown>;
+  const controllers: Record<string, ControllerProfile> = {};
+  if (mappings && typeof mappings === 'object' && !Array.isArray(mappings)) {
+    for (const [id, mapping] of Object.entries(mappings as Record<string, unknown>)) {
+      if (mapping && typeof mapping === 'object' && !Array.isArray(mapping)) {
+        controllers[id] = { type: 'radio', mapping: mapping };
       }
     }
-    return migrateProfile({ ...rest, version: 2, controllers });
   }
-  return defaultProfile();
+  return migrateProfile({ ...rest, version: 2, controllers });
 }
 
 /**
@@ -453,6 +458,31 @@ export function lostInSaving(profile: Profile): string[] {
   const saved = JSON.parse(JSON.stringify(profile)) as Profile;
   compare(saved, migrateProfile(saved), '');
   return lost;
+}
+
+/** What the player made: of these, what is not read back was broken. Elsewhere it may be a setting from another version. */
+const MADE = /^(controllers|setups|views|progress|layoutsByForm)(\.|$)/;
+/**
+ * What of a stored profile could not be read, as paths ("controllers.cal/….mapping.roll"). Not a setting this version does not
+ * have, or one that is missing: those come and go with the versions.
+ */
+export function damagedIn(saved: unknown): string[] {
+  const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+  if (!isObject(saved)) return [''];
+  const damaged: string[] = [];
+  const compare = (was: Record<string, unknown>, is: Record<string, unknown>, path: string) => {
+    for (const [name, value] of Object.entries(was)) {
+      const at = path ? `${path}.${name}` : name;
+      if (!Object.hasOwn(is, name)) {
+        const keyedAnew = path === 'controllers' && calibrationModel(name) === name; // byModel
+        if (MADE.test(at) && !keyedAnew) damaged.push(at);
+      } else if (isObject(value) && isObject(is[name])) compare(value, is[name], at);
+      else if (JSON.stringify(value) !== JSON.stringify(is[name])) damaged.push(at);
+    }
+  };
+  const { version: _, ...parts } = saved;
+  compare(parts, migrateProfile(saved) as unknown as Record<string, unknown>, '');
+  return damaged;
 }
 
 export type CloudProfile = Omit<Profile, 'graphics' | 'flight' | 'touch' | 'osd'> & Partial<Layout>;

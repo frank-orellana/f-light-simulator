@@ -200,6 +200,12 @@ export const flight = {
   },
   /** Dev and preview builds: the last minutes flown, for a bug report. */
   fileNotSaved: 'The file could not be saved',
+  /** What is saved on this device (platform/savedTrouble.ts). */
+  savedTrouble: {
+    damaged: 'Some of what was saved on this device was damaged and is back to how it starts. The rest is as you left it.',
+    refused: 'This browser does not let the game save, or its storage is full. What you change lasts until you close the game.',
+    close: 'Close',
+  },
   bug: {
     report: 'Report a bug', tip: 'Report a bug (F9)', dismiss: 'Not now',
     alerts: { crash: 'The game stopped last time.', fatal: 'Something went wrong.' },
