@@ -51,6 +51,17 @@ test('a long job goes on over the frames, ground first, one at a time; asked for
   assert.equal(seen.at(-1), 'again');
 });
 
+test('a photo that comes while tiles of ground wait is not behind them, nor does it cut into one begun', () => {
+  const queue = createBuildQueue(), seen: string[] = [];
+  const tile = (name: string) => { queue.addGround({}, function* () { work(); yield; work(); seen.push(name); }); };
+  tile('tile 1');
+  tile('tile 2');
+  queue.run(false, 0);
+  queue.addQuick({}, () => { seen.push('photo'); });
+  for (let i = 0; i < 9; i++) queue.run(false, 0);
+  assert.deepEqual(seen, ['tile 1', 'photo', 'tile 2']);
+});
+
 test('a job that fails is not tried for ever, nor does it hold up the others', () => {
   const queue = createBuildQueue(), seen: string[] = [];
   queue.add({}, function* () { yield; throw new Error('broken'); });

@@ -390,7 +390,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   /** Hands over a photo's texture, made in a coming frame: ten photos come at once, and made then they held one for 20 to 50 ms. Rejected if it cannot be read. */
   async function withTexture(photo: Blob, isGone: () => boolean, use: (texture: Texture) => void) {
     const image = await readPhoto(photo);
-    await new Promise<void>((resolve, reject) => builds.addGround(image, () => {
+    await new Promise<void>((resolve, reject) => builds.addQuick(image, () => {
       if (isGone()) image.close();
       else try { use(photoTexture(scene, image)); } catch (err) { reject(err as Error); }
       resolve();
@@ -476,7 +476,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     const ground = base;
     if (ground) baseFlushTimer ??= setTimeout(() => {
       baseFlushTimer = undefined;
-      builds.addGround(ground, () => flushBaseTexture(ground));
+      builds.addQuick(ground, () => flushBaseTexture(ground));
     }, 60);
   }
 
@@ -775,7 +775,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       eyeX = x;
       eyeZ = z;
       if (windows.some((w) => w.ready && leaves(w))) scheduleBaseFlush();
-      if (sharp.length) builds.addGround(sharp, paintSharp);
+      if (sharp.length) builds.addQuick(sharp, paintSharp);
       // Twice a second, for hundreds of tiles: what was there the last time is not made anew (tileTree.ts).
       const wanted = tiles!.around(x, z, Math.max(0, height));
       // Each wanted tile, or the nearest loaded parent standing in for it.
@@ -830,10 +830,11 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
           }
         }
       }
-      // The coarser first: they stand in for the rest. Several wanted tiles share a parent: once each.
+      // The coarser first: they stand in for the rest. Of a level the nearest first. Several wanted tiles share a parent: once each.
       if (ask.length) {
-        ask.sort((a, b) => a[0].z - b[0].z);
-        builds.addGround(ask, asking);
+        const away = ({ rect: r }: TileNode) => Math.hypot((r.x0 + r.x1) / 2 - x, (r.z0 + r.z1) / 2 - z);
+        ask.sort(([a], [b]) => a.z - b.z || away(a) - away(b));
+        builds.addQuick(ask, asking);
       }
       // A parent standing in hides its children, so the two never overlap.
       for (const entry of toShow) {

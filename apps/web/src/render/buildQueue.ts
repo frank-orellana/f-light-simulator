@@ -47,7 +47,7 @@ export const buildsWaiting = () => waiting;
 export const buildsNeeded = () => needed;
 
 export function createBuildQueue() {
-  const jobs = new Map<object, Job>(), ground = new Map<object, Job>(), last = new Map<object, Job>();
+  const quick = new Map<object, Job>(), jobs = new Map<object, Job>(), ground = new Map<object, Job>(), last = new Map<object, Job>();
   /** The one begun and not done yet: no other starts before it ends. Of the last ones too, but that waits for all others. */
   let begun: Begun | undefined, begunLast: Begun | undefined;
   const add = (list: Map<object, Job>, key: object, job: Job) => { if (!list.has(key) && begun?.key !== key && begunLast?.key !== key) list.set(key, job); };
@@ -56,20 +56,22 @@ export function createBuildQueue() {
     add(key: object, job: Job) { add(jobs, key, job); },
     /** The same, before all of those: ground, which the rest stands on. */
     addGround(key: object, job: Job) { add(ground, key, job); },
+    /** Before the ground too: a short step each that shows at once on ground already there, as a photo does. A tile of ground takes as long as 25 of them. */
+    addQuick(key: object, job: Job) { add(quick, key, job); },
     /** After all of those, and halted while there are any: what only makes the scene lighter to draw. */
     addLast(key: object, job: Job) { add(last, key, job); },
     /** Each frame. covered: a loading screen is over the view; room: ms left of the frame (createFrameRoom), none given where it is late anyway. */
     run(covered = false, room = MOST) {
-      if (!jobs.size && !ground.size && !last.size && !begun && !begunLast) return;
-      const wait = jobs.size + ground.size, most = wait > MANY ? MOST : Math.min(MOST, Math.max(FLOOR, room));
+      if (!quick.size && !jobs.size && !ground.size && !last.size && !begun && !begunLast) return;
+      const wait = quick.size + jobs.size + ground.size, most = wait > MANY ? MOST : Math.min(MOST, Math.max(FLOOR, room));
       const until = performance.now() + (covered ? COVERED : Math.min(most, LEAST + A_JOB * wait));
       do {
-        const now: Begun | undefined = begun ?? (jobs.size || ground.size ? undefined : begunLast);
+        const now: Begun | undefined = begun ?? (quick.size || jobs.size || ground.size ? undefined : begunLast);
         if (now) {
           let done: boolean | undefined = true; // also when it throws: not tried for ever
           try { ({ done } = now.steps.next()); } finally { if (done) { if (now === begun) begun = undefined; else begunLast = undefined; } }
         } else {
-          const list = ground.size ? ground : jobs.size ? jobs : last, [next] = list;
+          const list = quick.size ? quick : ground.size ? ground : jobs.size ? jobs : last, [next] = list;
           if (!next) break;
           const [key, job] = next;
           list.delete(key);
@@ -77,7 +79,7 @@ export function createBuildQueue() {
           if (steps) { if (list === last) begunLast = { key, steps }; else begun = { key, steps }; }
         }
       } while (performance.now() < until);
-      needed = jobs.size + ground.size + (begun ? 1 : 0);
+      needed = quick.size + jobs.size + ground.size + (begun ? 1 : 0);
       waiting = needed + last.size + (begunLast ? 1 : 0);
     },
   };
