@@ -92,9 +92,14 @@ export function pngTexture(scene: Scene, url: string, onLoad?: () => void): Text
   };
   readPng(new URL(url, location.href).href).then(async (pixels) => {
     // Taken for there while it waits, when nobody sees it: Babylon asks for no shader of a material whose picture is missing.
-    internal.isReady = picturesKept();
-    await pictureTurn();
-    internal.isReady = false;
+    // With one clear pixel: the card takes a texture that has none for black, and warns.
+    if (picturesKept() && wanted()) {
+      const gl = engine._gl;
+      engine._bindTextureDirectly(gl.TEXTURE_2D, internal, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      internal.isReady = true;
+      await pictureTurn(() => { internal.isReady = false; });
+    }
     if (wanted()) await inSlices(upload(engine, internal, pixels, wanted), () => !wanted());
     done();
     if (!wanted()) return;

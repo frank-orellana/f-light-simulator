@@ -73,8 +73,9 @@ export const picturesKept = () => keeping;
 /**
  * For a large picture to be given to the GPU: under a loading screen once the rest is built, else at once. Firefox has the page wait
  * until the graphics process comes to it, and that has the shaders to make first: 1.7 s at Boston, in which the page can build.
+ * now: done at once as its turn comes, before anything more is drawn.
  */
-export const pictureTurn = () => new Promise<void>((go) => { if (keeping) kept.push(go); else go(); });
+export const pictureTurn = (now: () => void) => new Promise<void>((go) => { const turn = () => { now(); go(); }; if (keeping) kept.push(turn); else turn(); });
 
 export function createBuildQueue() {
   const quick = new Map<object, Job>(), jobs = new Map<object, Job>(), ground = new Map<object, Job>(), last = new Map<object, Job>(), far = new Map<object, Job>();

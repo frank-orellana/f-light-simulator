@@ -38,7 +38,7 @@ import { createBoundary } from './boundary';
 import { buildField, inFront, type Field } from './field';
 import { setSteadyTrees } from './softEdges';
 import { createSun } from './sun';
-import { buildsNeeded, createBuildQueue, createFrameRoom, keepPictures } from './buildQueue';
+import { buildsNeeded, createBuildQueue, createFrameRoom, keepPictures, picturesKept } from './buildQueue';
 import { slicesUnderWay } from './slices';
 import { tilesAwaited } from './worldFiles';
 import { createFarMountains } from './farMountains';
@@ -969,10 +969,11 @@ export function startRenderer(
     const wholePicture = !vr && graphics.goggles === 'off' ? (freeCamActive && freeCam) || main.camera : undefined;
     fxaa.update(graphics.antialias === 'fxaa' ? wholePicture : undefined);
     occlusion.update(graphics.scenery === 'ultra' ? wholePicture : undefined);
-    if (covered && fieldMap && !tilesAwaited() && !buildsNeeded()) keepPictures(false);
+    const given = covered && picturesKept() && !!fieldMap && !tilesAwaited() && !buildsNeeded();
+    if (given) keepPictures(false); // in this frame they are on their way, and sceneryWaits does not know yet
     // Also under a loading screen, while tiles are still to come: for the shaders that only a picture asks for, the shadows' and the batches'.
     // A headset has no such screen and shows its own until the first picture: that waits until all is there.
-    if (!covered || !(vr ? sceneryWaits() : buildsNeeded())) renderScene(scene);
+    if (!covered || !(vr ? given || sceneryWaits() : buildsNeeded())) renderScene(scene);
     else if (now - lastAsked > UNSEEN) {
       lastAsked = now;
       shadersReady(scene);
