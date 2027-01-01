@@ -37,6 +37,8 @@ export interface WorldBaseTexture {
 /** A square of finer photos that goes with the camera. */
 export interface GroundWindow { texture: Texture; x: number; z: number; half: number; ready: boolean }
 
+/** The close-up pattern fades out from where the picture is read this coarse, m a pixel, to 1.4 times that: half a metre is some 350 m ahead from 60 m up on a tablet. */
+const PATTERN_END = 0.5;
 /** Photos drawn at most; a map with fewer repeats its last. */
 const LAYERS = 3;
 
@@ -172,7 +174,10 @@ vec3 groundColour(vec3 world, vec3 fromEye, vec3 up, vec3 eye) {
   if (steep > 0.0) colour *= 1.0 + wallPattern(world, up, across, down) * steep;
 #else
   vec2 nearAt = turnedBy(world.xz, ${NEAR_SIZE.toFixed(1)}), broadAt = turnedBy(world.xz, ${BROAD_SIZE.toFixed(1)}); // before the branch: the slopes across the picture need them of every pixel
-  if (wet < 1.0) colour = patternedGround(colour, nearAt, broadAt, world, up, (1.0 - wet) * upright(up, level));
+  // Only until a pixel covers so much ground that the pattern no longer shows (PATTERN_END). A wall's is larger: it has no end.
+  vec2 over = dFdx(fromEye.xz), along = dFdy(fromEye.xz);
+  float shown = (1.0 - wet) * upright(up, level * clamp(2.0 - max(dot(over, over), dot(along, along)) * detailEnd, 0.0, 1.0));
+  if (shown > 0.0) colour = patternedGround(colour, nearAt, broadAt, world, up, shown);
 #endif
   if (wet > 0.01) colour = shadeWater(colour, world, eye, wet);
   return colour;
@@ -234,6 +239,7 @@ class PhotoGround extends MaterialPluginBase {
         { name: 'origin', size: 3, type: 'vec3' },
         { name: 'worldReach', size: 1, type: 'float' },
         { name: 'detailOn', size: 1, type: 'float' },
+        { name: 'detailEnd', size: 1, type: 'float' },
       ],
       fragment: `#ifdef PHOTO_GROUND
 uniform vec4 square0;
@@ -246,6 +252,7 @@ uniform vec4 sea;
 uniform vec3 origin;
 uniform float worldReach;
 uniform float detailOn;
+uniform float detailEnd;
 #endif`,
     };
   }
@@ -268,6 +275,8 @@ uniform float detailOn;
     ubo.updateVector4('sea', this.sea);
     ubo.updateVector3('origin', scene.floatingOriginOffset);
     ubo.updateFloat('detailOn', this.detail.isReady() ? 1 : 0);
+    // Seen at a slant, a pixel is read in so many parts along its length.
+    ubo.updateFloat('detailEnd', 1 / (PATTERN_END * this.detail.anisotropicFilteringLevel) ** 2);
     ubo.setTexture('groundDetail', this.detail);
     if (this.worldBase) {
       ubo.setTexture('worldBase', this.worldBase.texture);
