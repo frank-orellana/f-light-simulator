@@ -46,14 +46,11 @@ Known issues, to deal with later:
         clusters. The most important one for VR.
       - [ ] S21 Ultra, Firefox, High: slower since 2026-12-15 (chase 55, then 46 fps), not from
         heat. The trees drawn near to far? Try without `setRenderingOrder` (`scene.ts`).
-      - [ ] Texture memory: 150 MB on Low, 280 on High. A map's own photos are packed as they load
+      - [ ] Texture memory: 110 to 390 MB on Low by map (San Francisco and the Hoover Dam most; Blackview, 2026-12-31), 280 on High. A map's own photos are packed as they load
         (PERFORMANCE.md, Ground photos). Left: the world's windows and base picture, painted as one flies, and the trees' pictures.
-      - [ ] Does memory grow with each map loaded in one tab? On the kPad (4 GB, Chrome, 2026-12-31) a tab that had loaded map after map for some 50 minutes
-        loaded slower and slower (frames of 1.5 to 2.3 s), then Android killed its page, at 1.3 GB; a fresh tab has 750 to 1,100 MB. Not the scene: ten maps
-        in turns leave no mesh, material, texture, buffer or listener behind (`apps/web/test/leftBehind.test.ts`; the real places too, in Node, 2027-01-01).
-        The last maps are kept on purpose, by the device's memory (`platform/keptMaps.ts`). Left, on the kPad: load the same few maps in turns, 10 times in
-        one tab, and note after each the page's memory (`adb shell ps -A -o NAME,RSS`) and the heap. If the first grows and not the second, it is the
-        browser's own: pictures it has decoded, or the graphics driver.
+      - [ ] On a slow phone the ground can still be without photos 20 s after the loading screen, by the queue's length for a minute (Blackview, Low, Grand Canyon, 2026-12-31). All of them
+        are there and decoded within 10 s, then some 200 of them wait in the build queue (`addGround`) behind the ground's tiles, of which it builds 3 to 4
+        a second. A photo is one short step: let photos go before the tiles that come after the first ones, or take one between two tiles.
       - [ ] Garbage on High, `pnpm prof --capture` on the PC, 2026-12-29: 53 KB a frame standing still (`ground`), about 71 in
         flight. Every collection is a stutter in VR. Left in flight: new mesh copies for the trees that come near (`make` and
         `copyOf` in `tiles.ts`, 15), Babylon's own drawing, the frame in App.vue (10, with the flight step's 3.5), `worldTerrain.ts` (3).

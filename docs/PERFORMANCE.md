@@ -98,9 +98,8 @@ To compare two builds of a place, serve each from a folder of its own (`F_LIGHT_
 and holds up the others: the bench gives up after 90 s and measures a scene still being built (`settled: false` in its result). What the folder lacks stays missing:
 tree tiles of other rules than today's (core `WORLD_TREE_RULES`) leave no forest beyond the place's own, and photo tiles not made yet leave grey, blurred patches.
 
-On a phone, check that the page drew the whole screen: rows with `!` in `--history` did not. Playwright's
-`connectOverCDP` pins a page to its size before full screen; open it with an Android link
-(`am start -a android.intent.action.VIEW -d URL`), use plain DevTools, and start it with a real key press.
+On a phone, check that the page drew the whole screen: rows with `!` in `--history` did not. `pnpm bench --on` sees to
+it (Chrome's bars, below); a script of your own must too.
 
 ## `pnpm bench`: the regression test
 
@@ -204,8 +203,9 @@ repo on this computer sees the same results. Another computer has its own; copy 
 - **What is deleted.** The newest 10 runs of each device, browser, screen, preset and `map` stay, 1,000
   files at most, and the last thousand or two of stutter reports, and 100 profiler captures. Builds stay in each copy's
   `apps/web/.perf/builds` while in use; one whose run was stopped goes when the next one starts.
-- **Do not start a device by script through the browser's debugger** and trust its full screen: the
-  bars stayed on three devices on 2026-12-23. Tap Start by hand or with `adb shell input tap`.
+- **Chrome's bars stay while Playwright is attached**, though the page says it is in full screen, also after a tap: for each page
+  Playwright turns on focus emulation, and no other session can turn it off. So let go of the browser, tap with `adb shell input tap`,
+  then attach again: full screen stays (`press` in `e2e/usb.ts`). Plain DevTools commands do no harm.
 
 Columns: `cpu` is script for a whole frame, of which `sim` the simulation, `scenery` choosing
 and loading what is near, `culling` Babylon evaluating active meshes across cameras. `KB/frame` is
@@ -406,6 +406,22 @@ How to compare on a device:
 
 Every run is in `pnpm bench --history`, by device and commit. These are the latest to compare against.
 Targets: DECISIONS.md, Rendering and performance, Target device.
+
+**Every built map on the Blackview**, Low, full screen (720 × 360), 31 December 2026, on e4d38634. Work: ms to draw a frame, over the map's scenes;
+loaded: until the first scene is whole, a busy computer serving it.
+
+| | fps, middle scene | Slowest scene, fps (19 of 20 frames within, ms) | Work, ms | Triangles, k | Textures, MB | Loaded, s |
+|---|---|---|---|---|---|---|
+| San Francisco `ksfo` | 61 | `sanFranciscoTerminals` 54 (24) | 20-39 | 48-122 | 221-394 | 100 |
+| Boston `kbos` | 60 | `bostonFlight` 47 (37) | 32-54 | 79-191 | 265-340 | 93 |
+| National Mall | 60 | `mallFlight` 50 (31) | 30-45 | 66-128 | 110-220 | 64 |
+| Grand Canyon | 56 | `canyonFlight` 46 (41) | 31-44 | 255-393 | 304-370 | 80 |
+| Monument Valley | 61 | `valleyFlight` 49 (38) | 20-27 | 50-81 | 284-302 | 51 |
+| Hoover Dam | 61 | `damFlight` 45 (42) | 32-47 | 158-199 | 278-386 | 73 |
+| Zurich `lszh` | 60 | `zurichFlight` 55 (25) | 23-36 | 34-80 | 228-233 | 93 |
+| Marshfield | 56 | `woods` 36 (42), `ground` 41 (38) | 25-64 | 29-84 | 179-186 | 53 |
+
+Nothing is under 30 fps. But for Marshfield's woods, whose trees take 35 of 64 ms, and San Francisco's terminals, a map's slowest scene is the flight, as scenery streams in.
 
 **Boston** (`/boston`, with Logan, the bridges and the skyline), full screen, fps in the harbour / downtown /
 on the flight, 24 December 2026. S21 Ultra: 9cccaa7d, Low b64fc893; kPad and Blackview: c8ed36ca, High 9cccaa7d; S25
@@ -1469,6 +1485,32 @@ frame) it holds frames up by 80 ms or more: with the dev app's frame rate box 54
 hidden, the average alike. So the box changes once a second (some 40). At 100 % resolution instead of 150 % 1-4 were left, and
 17 -> 27-29 fps (26 December), so Ultra is 100 % on phones and tablets (`withPreset`). The dev and test apps are equally fast on the same airport with the box hidden. Compare them
 on the same airport: each keeps its own.
+
+### Memory from map to map
+
+`pnpm bench --serve` in one window, `pnpm smoke maps SERIAL http://127.0.0.1:PORT` in another: a USB phone goes from map to
+map in one tab through the game's menu, and each start gives the memory of the page and of Chrome's GPU process as Android
+counts them, the page's objects and arrays after a collection, and what the scene and WebGL hold (`e2e/mapMemory.ts`).
+`--shots FOLDER` keeps a picture of each start, `--fly 30` flies on each map.
+
+The Blackview (4 GB), Low, San Francisco, Boston, the Mall and the Grand Canyon in turns, 12 starts, MB, 31 December 2026:
+
+| | Page | GPU process | Objects | Arrays, lap by lap |
+|---|---|---|---|---|
+| San Francisco | 500-580 | 550-590 | 54-184 | 75, 135, 138 |
+| Boston | 400-680 | 590-730 | 87-114 | 92, 138, 138 |
+| National Mall | 580-840 | 590-600 | 172-272 | 161, 203, 205 |
+| Grand Canyon | 510-710 | 400-650 | 58-63 | 128, 131, 133 |
+
+- The first lap is lower because the last maps are kept (`platform/keptMaps.ts`, two on such a phone). After it, it stays level.
+- **Look at the arrays first.** The page's total goes up and down by 200 MB with when Chrome collects, and hid a growth of 30 MB a lap: the
+  ground of every map left, held by a list of trees waiting to be put in order that was no longer emptied. A scene's own lists and
+  listeners (`test/leftBehind.test.ts`) do not show what a closure holds.
+- **A heap snapshot finds the holder:** two of them a lap apart, then the ArrayBuffers that only the second has, and who holds them. Follow a
+  WeakMap's entry from its key only, or the path shown leads the wrong way.
+- **A whole game in a frame** (the bench and the station, `dev/benchRunner.ts`) lets go of all it had when the frame is removed: no document,
+  worker, context or listener stays, 1 MB of objects, no arrays (16 games in turns, Marshfield without streamed scenery, Chromium on the PC).
+  Chrome keeps some 190 MB for itself after 7 or 8 games, and no more after.
 
 ### Phones that slow down as they get warm
 
