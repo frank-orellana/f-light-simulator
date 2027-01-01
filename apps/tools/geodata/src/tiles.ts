@@ -3,6 +3,7 @@
 import { deflateRawSync } from 'node:zlib';
 import { UA } from './paths.ts';
 import { boxesIntersect, pointInBBoxes } from './sources.ts';
+import { fetchPhotoTile } from './place/savedSearch.ts';
 import { tileAddress } from './place/tiles.ts';
 import type { BBox, TileSource } from './sources.ts';
 
@@ -123,7 +124,7 @@ export async function getTile(
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 20000);
     try {
-      const r = await fetch(tileUrl(s, z, x, y), {
+      const r = await fetchPhotoTile(s.id, s.url, (url) => tileUrl({ ...s, url }, z, x, y), {
         headers: { 'User-Agent': UA, Accept: 'image/*' },
         signal: ctl.signal,
       });

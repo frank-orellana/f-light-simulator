@@ -31,7 +31,7 @@
 //                                 --note "no normal map", with any run or --serve, is shown there
 //   pnpm bench --servers          the benchmark servers running now, and the commit each serves
 // Options: --preset low,medium,high (all; with --against: high), --aircraft tourer,
-// --throttle 4 (the CPU slowed this many times, nearer to a phone), --runs 3 (--against: 4 of each, in turns first and second),
+// --throttle 4 (the CPU slowed this many times, nearer to a phone), --runs 3 (--against: 4 of each, in turns first and second; with --on 1),
 // --map kbos, ksfo, national-mall, grand-canyon, monument-valley, hoover-dam or lszh (downtown Boston, San Francisco, Washington's Mall, the Grand Canyon, Monument Valley, the Hoover Dam, Zurich and the Alps, the scenery from the geodata server on this computer),
 // --only flight,ground (scenes), --season summer (or autumn: a lower sun, longer shadows),
 // --tree-set library-models (another set of trees than the game's: docs/TREES.md; also with --on), --tree-near 0 (how many of
@@ -192,8 +192,8 @@ async function onDevices(devices: string[], targets: { url: string; note?: strin
   const failed = (await Promise.all(devices.map(async (device) => {
     const wrong: string[] = [], onUsb = usb.includes(device);
     const measureAll = async () => {
-      // In VR as often as asked, as nobody waits beside it: in turns, so its heat falls on both builds.
-      const order = Array.from({ length: args.vr ? Number(args.runs ?? 1) : 1 }, (_, i) => inTurn(targets, i)).flat();
+      // As often as asked, once if not: in turns, so its heat falls on both builds.
+      const order = Array.from({ length: Number(args.runs ?? 1) }, (_, i) => inTurn(targets, i)).flat();
       for (const { url, note } of order) {
         for (const [second, asked] of queries.entries()) {
           const id = randomUUID().slice(0, 8), from = thisCopy();

@@ -4,7 +4,7 @@ export const flight: typeof enFlight = {
   title: 'f-light simulator',
   vrEmulator: { legend: 'Visor emulado · arrastra: mirar · clic: gatillo · botón derecho: agarre · Esc: pausa · teclas: volar' },
   treeTrial: { title: 'Árboles', game: 'Juego', focusOak: 'Enfocar roble', focusPine: 'Enfocar pino' },
-  noController: 'No se detecta el radio. Mueve un stick o acciona un interruptor.',
+  noController: 'No se detecta la radio. Mueve un stick o acciona un interruptor.',
   returnToField: (seconds: number) => `Vuelve a la zona de vuelo en ${seconds}…`,
   stall: 'PÉRDIDA',
   rotorWarnings: { lowRpm: 'RPM DE ROTOR BAJAS', lowRpmHold: 'RPM DE ROTOR BAJAS: CORTE DE MOTOR ACTIVADO', lowG: 'G BAJA', vortexRing: 'ANILLO DE VÓRTICES', highRpm: 'RPM DE ROTOR ALTAS' },

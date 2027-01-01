@@ -207,6 +207,7 @@ export async function getOrBakeWorldTile(
     try {
       let out: Buffer | Uint8Array | undefined;
       let detail = '';
+      const lacking = new Set<string>();
       if (kind === 'terrain') {
         out = tile.z < WORLD_TILES.minZoom
           ? await bakeCoarseTerrainTile(tile)
@@ -219,7 +220,9 @@ export async function getOrBakeWorldTile(
           pixels: tile.z >= sources[0].maxZoom ? 256 : 512,
           quality: tile.z <= 6 ? 78 : 80,
           clean: cleanerFor(db, placesDir),
+          lacking,
         });
+        if (lacking.size) console.warn(`[on-demand] ${kind}/${name}.${ext}: ${[...lacking].join(', ')} did not answer, ${out ? 'so it is from the next source, and not kept' : 'none made'}`);
         detail = sources[0].id;
       } else if (kind === 'trees') {
         out = await bakeSingleEsaTreeTile(tile, esaSampler, ESA_WORLDCOVER_FOREST);
@@ -248,6 +251,7 @@ export async function getOrBakeWorldTile(
       }
       if (!out) return null;
       const buf = Buffer.isBuffer(out) ? out : Buffer.from(out.buffer, out.byteOffset, out.byteLength);
+      if (lacking.size) return buf; // made again the next time, from the right source
       keepFile(file, buf);
       console.log(`[on-demand] baked ${kind}/${name}.${ext} (${(buf.length / 1024).toFixed(1)} KB, ${detail})`);
       return buf;

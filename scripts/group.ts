@@ -14,6 +14,7 @@ const GROUPS: Record<string, Group> = {
     preview: { does: 'the running preview and its API, in a browser: [port] [--browser firefox] [--headed]', file: 'apps/web/e2e/smoke.ts', first: ['--preview'] },
     android: { does: 'an installed Android app, on a device: SERIAL [--test | --dev]', file: 'apps/web/e2e/android.ts' },
     desktop: { does: 'the desktop app: [executable [--test | --dev]] [--offline=kdca,lszh] [--shots=FOLDER]', file: 'apps/desktop/smoke.ts' },
+    framed: { does: "the built game in a frame of another site's page: [--browser firefox] [--headed]", file: 'apps/web/e2e/framed.ts' },
   },
   desktop: {
     open: { does: 'builds the game and opens it in Electron: [--no-build] [--controllers]', file: 'apps/desktop/open.ts' },

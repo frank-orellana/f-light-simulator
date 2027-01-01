@@ -72,8 +72,7 @@ Known issues, to deal with later:
 ## Housekeeping (2026-12-19 audit)
 
 - [ ] **Frame pacing, GC pressure & Vue churn:**
-      - [ ] Freeze static `StandardMaterial`s in `vegetation.ts` (the VR boards': done 2027-01-01). In
-        `worldTerrain.ts` the photo tiles at the local ground's edge are still decoded twice: an
+      - [ ] In `worldTerrain.ts` the photo tiles at the local ground's edge are still decoded twice: an
         image for its canvas and a texture for their own mesh (the rest: done 2026-12-23).
 - [ ] **Checks, dev tools, single-format rule & docs hygiene:**
       - [ ] Decide & clean up pre-launch legacy profile/settings/rates shims
