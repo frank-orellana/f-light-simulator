@@ -95,7 +95,7 @@ What stands in the way, by piece of work:
   (`place/cities.ts`) and its bounds in core `CITIES`. Boston's is 180 lines, Washington's 50, Switzerland's 110.
 - **Bridges** come from a scan too (`place/scannedDecks.ts`, a plan with `bridges`): the decks that it marks (17) or, where it marks
   none, the highest points inside an open map's outlines of bridges (`unmarked`, `outlines`). There the cars are among the points, and
-  what stands close together would be a lump on the deck: the road is looked for twice (`clearDecks`). Two plans that meet: a marked scan leaves out the other's
+  what stands close together would be a lump on the deck: the road is looked for twice (`clearDecks`), the second time in all the points over the ground and the water, so also those seen through a truss, without the few that are lower than what is round them (girders' feet, gaps between ties). A truss itself is a model over the scan's deck (`longBridgeSwingSpan`). Two plans that meet: a marked scan leaves out the other's
   outlines and the strips along them (`leaveOut`). Undersides and piers are made by
   rule. A bridge with arches, towers or cables is a model of the library, and the scan and the city's own model leave out its part
   ([MODELS.md](MODELS.md), "A model as a building of a map"). A good scan shows towers, cables and arches from the side and the front, to be read off to a few dm
@@ -108,8 +108,8 @@ What stands in the way, by piece of work:
   counts as an underside, and gaps up to 5 cm between undersides as none, but not inside something closed: a roof over the point and an underside below it.) So every bridge of a source gets what it lacks when a
   tile is made (`otherSides`, `place/decks.ts`), and `check-bridges` asks the game's own code (core `CitySolids`) under each m² of deck:
   "solid air", or "no top" for a deck that one falls through, with its place and heights; and "leg ends" for a pier or tower of a bridge at the sea's height that stops
-  2 m or more over the ground or the water (10 m tall or more, 3 m² or more; no deck, and no beam between two legs). Room under 2 m, piers, abutments and what stands
-  between walls are no faults. A landmark's parts, which have one place in the tile, count as one: all are looked under, and only what one sees out of is air.
+  2 m or more over the ground or the water (10 m tall or more, 3 m² or more; no deck, and no beam between two legs). The legs of Boston's bridges go on down by 5 m as the tile is made (`legsDown`), as the city's model ends some over our ground. Room under 2 m, piers, abutments and what stands
+  between walls are no faults, nor is the edge of a plate whose side leans in by a hair, nor a brace that ends inside a closed post. A landmark's parts, which have one place in the tile, count as one: all are looked under, and only what one sees out of is air.
   `build-place` and `city-tiles` end with it. The terrain tiles must be in the
   same data folder: without them the ground counts as 0 m, and legs that stand on land are reported. It only warns: a fault is the source's, a map with one is better
   than none, and some may be false alarms.

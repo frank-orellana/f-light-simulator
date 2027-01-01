@@ -44,6 +44,7 @@ export const es: Readonly<Record<string, string>> = {
   alcatrazGuardTower: 'Torre de vigilancia de Alcatraz',
   alcatrazChimney: 'Chimenea de Alcatraz',
   tillmanBridge: 'Puente O\'Callaghan-Tillman',
+  longBridgeSwingSpan: 'Tramo giratorio del Long Bridge',
   // Bridges
   coveredBridge: 'Puente cubierto', footbridge: 'Pasarela', pier: 'Muelle', ropeBridge: 'Puente de cuerda', stoneBridge: 'Puente de piedra',
   suspensionBridge: 'Puente colgante', trussBridge: 'Puente de celosía', woodenBridge: 'Puente de madera',

@@ -68,6 +68,8 @@ const LIBRARY_BRIDGES: readonly LibraryBridge[] = [
   },
   { model: 'arlingtonMemorialBridge', city: 'washington', lat: 38.887324, lon: -77.055552, heading: 65.12, instead: [{ line: along(-327, 327), half: 16 }] },
   { model: 'keyBridge', city: 'washington', lat: 38.902441, lon: -77.069838, heading: 19.97, instead: [{ line: along(-264.5, 264.5), half: 16 }] },
+  // Over the scan's deck, which is the road in it: the truss of the railway's swing span, whose top the scan has as a roof (scannedDecks.ts).
+  { model: 'longBridgeSwingSpan', city: 'washington', lat: 38.873543, lon: -77.039513, heading: 33.97, instead: [] },
   { model: 'tillmanBridge', city: 'hooverdam', lat: 36.012523, lon: -114.741349, heading: 120.17, instead: [{ line: along(-348, 243), half: 14 }] },
 ];
 
@@ -80,7 +82,7 @@ export function* libraryBridges(city: CityId, tile: TileKey): Generator<CityPart
   for (const bridge of LIBRARY_BRIDGES) {
     if (bridge.city !== city) continue;
     const { lat, lon, heading, model, instead } = bridge, place = { lat, lon, elevation: 0 };
-    const reach = BESIDE + Math.max(...instead.flatMap(({ line }) => line.map(([x, z]) => Math.hypot(x, z))));
+    const reach = BESIDE + Math.max(0, ...instead.flatMap(({ line }) => line.map(([x, z]) => Math.hypot(x, z))));
     const [west, south] = geoToLocal(place, b.south, b.west), [east, north] = geoToLocal(place, b.north, b.east);
     if (west > reach || east < -reach || south > reach || north < -reach) continue;
     let parts = made.get(model);
