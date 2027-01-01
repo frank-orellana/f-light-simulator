@@ -20,6 +20,8 @@
 // A lock held by someone else is refused, unless it has run out or --force is given. Locking
 // again with the same NAME extends it.
 //
+// A device connected by cable and over Wi-Fi has two names in adb; a lock on either holds both.
+//
 // Locking turns a phone or tablet to landscape, as the game is played: a wide page forced onto a
 // phone held upright is only half painted. Unlocking (or the next command after the lock ran
 // out) puts its rotation settings back. --portrait leaves it as it is.
@@ -61,6 +63,31 @@ function connected() {
   }
 }
 
+const ids = new Map();
+/** The device's own serial number: over Wi-Fi adb names it by its address instead. */
+function deviceOf(serial) {
+  if (!/[:.]/.test(serial)) return serial;
+  if (!ids.has(serial)) {
+    let id = '';
+    try {
+      id = execFileSync('adb', ['-s', serial, 'shell', 'getprop', 'ro.serialno'], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    } catch { /* away: known by its address only */ }
+    ids.set(serial, id || serial);
+  }
+  return ids.get(serial);
+}
+/** The name this device is locked under, and its lock: this name first, then its other one. */
+function holding(locks, serial) {
+  if (locks[serial]) return [serial, locks[serial]];
+  const id = deviceOf(serial);
+  return Object.entries(locks).find(([name, l]) => (l.device ?? deviceOf(name)) === id) ?? [];
+}
+/** Who holds it, for a list. */
+function holder(locks, serial) {
+  const [name, held] = holding(locks, serial);
+  return held ? describe(held) + (name === serial ? '' : ` (as ${name})`) : 'free';
+}
+
 /** Our app asks for the screen's fastest mode; Chrome holds a page at 60 on the S21 Ultra. */
 const FAST_APP = 'com.flightsimulator.flight.dev';
 const FAST_SETTINGS = [['secure', 'refresh_rate_mode', '1'], ['global', 'low_power', '0'], ['global', 'low_power_sticky', '0']];
@@ -87,7 +114,7 @@ const ask = (socket, method, params) => new Promise((done, fail) => {
 
 async function fast(serial, target) {
   if (!serial) throw new Error('pnpm devices fast SERIAL [PORT|URL]: which device?');
-  if (readLocks()[serial]?.by !== by) throw new Error(`Take it first: pnpm devices lock ${serial} --why "..."`);
+  if (holding(readLocks(), serial)[1]?.by !== by) throw new Error(`Take it first: pnpm devices lock ${serial} --why "..."`);
   const shell = (...a) => adb('-s', serial, 'shell', ...a);
   if (!shell(`pm list packages ${FAST_APP}`)) throw new Error(`${serial} does not have the dev app (${FAST_APP}).`);
   shell('input', 'keyevent', 'KEYCODE_WAKEUP');
@@ -159,7 +186,8 @@ function readTurned() {
 function turn(serial) {
   if (/vr/.test(adb('-s', serial, 'shell', 'getprop', 'ro.build.characteristics')) || /Quest/.test(adb('-s', serial, 'shell', 'getprop', 'ro.product.model'))) return;
   const turned = readTurned();
-  if (turned[serial]?.auto === undefined) {
+  // Already turned under its other name: what stands there now is ours, not its own.
+  if (!Object.entries(turned).some(([name, was]) => was.auto !== undefined && deviceOf(name) === deviceOf(serial))) {
     turned[serial] = { ...turned[serial], auto: setting(serial, 'accelerometer_rotation'), rotation: setting(serial, 'user_rotation') };
   }
   writeFileSync(TURNED, JSON.stringify(turned, null, 2) + '\n'); // first: a stopped run can then still be undone
@@ -179,7 +207,7 @@ function turnBack(locks) {
   const turned = readTurned(), here = new Set(connected().map(([serial]) => serial));
   let changed = false;
   for (const [serial, was] of Object.entries(turned)) {
-    if (locks[serial] || !here.has(serial)) continue;
+    if (!here.has(serial) || holding(locks, serial)[1]) continue;
     try {
       slow(serial, was);
       if (was.auto !== undefined) {
@@ -209,8 +237,7 @@ function link(serialWanted) {
     }
     const model = adb('-s', serial, 'shell', 'getprop', 'ro.product.model');
     for (const port of PORTS) adb('-s', serial, 'reverse', `tcp:${port}`, `tcp:${port}`);
-    const lock = locks[serial];
-    console.log(`${serial} (${model}): localhost ${PORTS.join(', ')} linked; ${lock ? describe(lock) : 'free'}`);
+    console.log(`${serial} (${model}): localhost ${PORTS.join(', ')} linked; ${holder(locks, serial)}`);
   }
   if (failed) process.exit(1);
 }
@@ -223,7 +250,7 @@ function status() {
   if (serials.size === 0) return console.log('No device connected, none locked.');
   for (const serial of serials) {
     const state = devices.find(([s]) => s === serial)?.[1] ?? 'not connected';
-    console.log(`${serial} [${state}]: ${locks[serial] ? describe(locks[serial]) : 'free'}`);
+    console.log(`${serial} [${state}]: ${holder(locks, serial)}`);
   }
 }
 
@@ -231,11 +258,12 @@ function lock(serial) {
   if (!serial) throw new Error('pnpm devices lock SERIAL: which device? (pnpm devices status lists them)');
   const ms = parseLength(length ?? DEFAULT_FOR);
   withLocks((locks) => {
-    const held = locks[serial];
+    const [name, held] = holding(locks, serial);
     if (held && held.by !== by && !force) {
-      throw new Held(`${serial} is ${describe(held)}. Wait, ask, or take it with --force.`);
+      throw new Held(`${serial} is ${holder(locks, serial)}. Wait, ask, or take it with --force.`);
     }
-    locks[serial] = newLock(by, why, ms, held);
+    if (name !== serial) delete locks[name]; // one lock a device, under the name last asked for
+    locks[serial] = { ...newLock(by, why, ms, held), device: deviceOf(serial) };
     if (!portrait) turn(serial);
     console.log(`${serial} locked by ${by} for ${Math.round(ms / 60_000)} min. Release it with: pnpm devices unlock ${serial}`);
   });
@@ -244,15 +272,15 @@ function lock(serial) {
 function unlock(serial) {
   if (!serial) throw new Error('pnpm devices unlock SERIAL: which device?');
   withLocks((locks) => {
-    const held = locks[serial];
+    const [name, held] = holding(locks, serial);
     if (!held) {
       turnBack(locks);
       return console.log(`${serial} was free.`);
     }
     if (held.by !== by && !force) {
-      throw new Held(`${serial} is ${describe(held)}, not yours (${by}). Use --force to release it anyway.`);
+      throw new Held(`${serial} is ${holder(locks, serial)}, not yours (${by}). Use --force to release it anyway.`);
     }
-    delete locks[serial];
+    delete locks[name];
     turnBack(locks);
     console.log(`${serial} released.`);
   });
