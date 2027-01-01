@@ -45,3 +45,13 @@ test('the ground has its shadows before the aircraft is there', () => {
   assert.equal(shader([]), before);
   assert.deepEqual(scene.meshes, [ground], 'nothing of its own in the scene');
 });
+
+test('the shadow map covers the aircraft alone, however far it is from the map\'s middle', () => {
+  const scene = new Scene(new NullEngine()), sun = createSun(scene), at = new Vector3(3000, 5, -2000);
+  const wing = MeshBuilder.CreateBox('wing', {}, scene);
+  wing.position.copyFrom(at);
+  wing.computeWorldMatrix(true);
+  sun.update('aircraft', false, [wing], at, undefined, at, () => 0);
+  const light = scene.lights.find((l) => l.name === 'sun')!, list = light.getShadowGenerator()!.getShadowMap()!.renderList!;
+  for (const mesh of list) assert.ok(Vector3.Distance(mesh.getBoundingInfo().boundingBox.centerWorld, at) < 1, mesh.name);
+});
