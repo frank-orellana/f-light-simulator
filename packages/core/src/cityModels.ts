@@ -193,20 +193,27 @@ export function* decodingCityTile(buffer: ArrayBuffer | Uint8Array): Generator<v
   const words = new Uint16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 1), signed = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 1);
   const u8 = () => view.getUint8(at++);
   const u16 = () => { at += 2; return words[(at >> 1) - 1]; };
+  // Past the end a word is no number, and a building of thousands of them was made all the same.
+  const need = (more: number) => { if (at + more > bytes.byteLength) throw new Error('FLCM: cut off'); };
   const count = u16();
   const cover = bytes.slice(at, at + COVER_BYTES);
   at += COVER_BYTES;
   const buildings: CityBuilding[] = [];
   const read = () => {
+    need(BUILDING_BYTES);
     const u = u16() / 65535, v = u16() / 65535, tall = u16() / 10, facade = FACADES[u8()] ?? 'plain', sea = u8() === 1;
     const wall = [u8(), u8(), u8()] as const, roof = [u8(), u8(), u8()] as const;
     const corners = u16(), faceCount = u16(), large = u16(), own = u16();
+    need(6 * corners + 6 * faceCount);
     const points = new Float32Array(corners * 3);
     for (let i = 0; i < points.length; i++, at += 2) points[i] = signed[at >> 1] * UNIT;
     const faces: CityFace[] = [];
     for (let f = 0; f < faceCount; f++) {
-      const size = u16() * 3, start = u16() * ALONG, length = u16() * ALONG;
-      faces.push({ corners: words.subarray(at >> 1, (at >> 1) + size), start, length });
+      need(6);
+      const size = u16() * 3, start = u16() * ALONG, length = u16() * ALONG, from = at >> 1;
+      need(2 * size);
+      for (let i = from; i < from + size; i++) if (words[i] >= corners) throw new Error('FLCM: a face without its corner');
+      faces.push({ corners: words.subarray(from, from + size), start, length });
       at += 2 * size;
     }
     buildings.push({ u, v, tall, facade, sea, wall, roof, points, faces, large, own });

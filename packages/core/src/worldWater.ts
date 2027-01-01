@@ -61,7 +61,7 @@ export function decodeWorldWater(buffer: ArrayBuffer): WaterTile {
     for (let k = 1, end = 0; k < n; k++) {
       const from = end + take();
       end = from + take();
-      if (end > WATER_SIDE) throw new Error('water tile: past its side');
+      if (end > WATER_SIDE || end === from) throw new Error('water tile: a run past its side, or of nothing');
       runs.push(from, end);
     }
     before = start;

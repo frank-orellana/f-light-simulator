@@ -101,6 +101,7 @@ export function decodeMountains(buffer: ArrayBuffer): FarMountains {
   if (bytes.length !== 12 + parts * 8 + count * 6 + corners * 2) throw new Error('mountain file: wrong size');
   let at = 12;
   const sectors = Array.from({ length: parts }, (_, i) => ({ start: view.getFloat32(at + i * 8, true), width: view.getFloat32(at + i * 8 + 4, true) }));
+  if (!sectors.every(({ start, width }) => Math.abs(start) <= 720 && width > 0 && width <= 360)) throw new Error('mountain file: a damaged sector');
   at += parts * 8;
   const columns = new Uint16Array(count), rows = new Uint16Array(count), heights = new Int16Array(count), triangles = new Uint16Array(corners);
   for (let i = 0; i < count; i++, at += 6) {

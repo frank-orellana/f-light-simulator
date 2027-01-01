@@ -30,12 +30,20 @@ export function writePack(tiles: ReadonlyMap<string, Uint8Array>): Uint8Array<Ar
   return pack;
 }
 
+/** What a pack says is in it: each tile's name and length. */
+function indexOf(text: string): [string, number][] {
+  let index: unknown;
+  try { index = JSON.parse(text); } catch { /* as below */ }
+  if (!Array.isArray(index) || !index.every((of) => Array.isArray(of) && typeof of[0] === 'string' && Number.isInteger(of[1]) && of[1] >= 0)) throw new Error('A pack of tiles with a damaged index');
+  return index as [string, number][];
+}
+
 /** A pack's tiles by name, as views of it. */
 export function readPack(pack: Uint8Array<ArrayBuffer>): Map<string, Uint8Array<ArrayBuffer>> {
   const head = new DataView(pack.buffer, pack.byteOffset, pack.byteLength);
   if (pack.length < 8 || head.getUint32(0, true) !== MAGIC) throw new Error('Not a pack of tiles');
   let at = 8 + head.getUint32(4, true);
-  const index = JSON.parse(Array.from(pack.subarray(8, at), (c) => String.fromCharCode(c)).join('')) as [string, number][];
+  const index = indexOf(Array.from(pack.subarray(8, at), (c) => String.fromCharCode(c)).join(''));
   const tiles = new Map(index.map(([name, length]) => [name, pack.subarray(at, at += length)]));
   if (at !== pack.length) throw new Error('A pack of tiles is cut short');
   return tiles;

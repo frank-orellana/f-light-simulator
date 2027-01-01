@@ -31,6 +31,8 @@ const HEADER_BYTES = 28;
 const LINE_BYTES = 6;
 const POINT_BYTES = 4;
 const BRIDGE = 1;
+/** Farther than any map's origin is from its own files', m. */
+const FAR = 1e7;
 
 /** The file for these streets. Throws on a point more than 3276.7 m from the origin along an axis. */
 export function encodeStreets(origin: { x: number; z: number }, streets: readonly Street[]): Uint8Array {
@@ -63,7 +65,7 @@ export function encodeStreets(origin: { x: number; z: number }, streets: readonl
   return bytes;
 }
 
-/** Reads a street file; throws on a wrong magic, another version, an unknown class or a cut-off file. */
+/** Reads a street file; throws on a wrong magic, another version, an unknown class or a damaged file. */
 export function decodeStreets(buffer: ArrayBuffer | ArrayBufferView): Street[] {
   const bytes = buffer instanceof ArrayBuffer ? new Uint8Array(buffer) : new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
   if (bytes.byteLength < 4 || MAGIC.some((b, i) => bytes[i] !== b)) throw new Error('street file: bad magic');
@@ -72,6 +74,7 @@ export function decodeStreets(buffer: ArrayBuffer | ArrayBufferView): Street[] {
   const version = view.getUint16(4, true);
   if (version !== STREET_FILE_VERSION) throw new Error(`street file: unsupported version ${version}`);
   const x0 = view.getFloat64(8, true), z0 = view.getFloat64(16, true), count = view.getUint32(24, true);
+  if (!(Math.abs(x0) < FAR && Math.abs(z0) < FAR)) throw new Error('street file: damaged origin');
   const streets: Street[] = [];
   let at = HEADER_BYTES;
   for (let i = 0; i < count; i++) {
@@ -79,6 +82,7 @@ export function decodeStreets(buffer: ArrayBuffer | ArrayBufferView): Street[] {
     const kind = STREET_KINDS[view.getUint8(at)], bridge = view.getUint8(at + 1) & BRIDGE;
     const width_m = view.getUint16(at + 2, true) / 10, n = view.getUint16(at + 4, true);
     if (!kind) throw new Error(`street file: street ${i} of an unknown class`);
+    if (!width_m || n < 2) throw new Error(`street file: street ${i} damaged`);
     at += LINE_BYTES;
     if (at + n * POINT_BYTES > bytes.byteLength) throw new Error('street file: truncated');
     const points: [number, number][] = [];
