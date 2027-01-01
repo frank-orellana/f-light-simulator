@@ -113,7 +113,7 @@ before building further.
       - [ ] Store page assets (capsules, screenshots, trailer).
 - [ ] Packaging (tool, OSes and distribution as decided in DECISIONS.md):
       - [P] Build per OS from one script: Windows has `pnpm desktop build` (electron-builder,
-            an NSIS installer and a portable exe, built in CI; `desktop build --test` and `desktop build --dev` beside it; TOOLS.md, Windows downloads). Linux next, below; macOS later.
+            an NSIS installer and a portable exe, built in CI; `desktop build --test` and `desktop build --dev` beside it; TOOLS.md, Windows downloads). Linux has the same command (an AppImage), what is left of it is below; macOS later.
       - [ ] App icon: for now the game's favicon: `apps/desktop/icon.ico` for Windows (made from it by
             `asset-pipeline/brand/windowsIcon.ts`), and its goggles alone as the Android adaptive icon (`mipmap-anydpi-v26`) and
             opening screen (`values/styles.xml`) (Frank, 2026-12-23: "see how it goes"). Revisit
@@ -122,7 +122,6 @@ before building further.
             certificate; waits for the LLC and its accounts). The Microsoft Store's MSIX package
             needs none: the Store signs it.
       - [ ] Linux, with Windows one of the first two systems (Frank, 2026-12-28; DECISIONS.md, Desktop):
-            - [ ] An AppImage from the same script and electron-builder config, built and smoke-tested in CI.
             - [ ] Try it on the Satellite laptop, which runs Linux: start, a free flight, a controller, sound, full screen, saves.
             - [ ] Controllers in Electron on Linux: which ids and layouts they report.
             - [ ] Sign-in through the system's browser and back by the app's address: Linux registers it another way than Windows.
