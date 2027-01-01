@@ -147,6 +147,7 @@ async function settle() {
 
 /** All that the scene, its engine and the page keep a list of, and how many listen to each. */
 function count() {
+  draw!(performance.now()); // Babylon lets go of a shader given up since the last frame as the next one ends (drawWrapper.js)
   const { scene } = view, engine = scene.getEngine() as unknown as { buffers: number; getLoadedTexturesCache(): unknown[] };
   const all: Record<string, number> = { buffers: engine.buffers, texturesOnGpu: engine.getLoadedTexturesCache().length };
   for (const [name, list] of Object.entries(scene)) if (Array.isArray(list) && !name.startsWith('_')) all[name] = list.length;
