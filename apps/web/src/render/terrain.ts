@@ -24,11 +24,11 @@ export interface TerrainPart extends GroundPart { top: number }
 
 /**
  * Its meshes, and what of each to draw for a camera: with every map's own ground exact however far away,
- * it was a third of what the kPad drew (docs/PERFORMANCE.md). All in a few buffers, so a few draws.
+ * it was a third of what the kPad drew (docs/PERFORMANCE.md). All in a few buffers, so a few draws. A step each.
  */
-export function terrainMeshes(scene: Scene, terrain: Terrain, material: Material, builds?: BuildQueue): { mesh: Mesh; part: TerrainPart; pick: Hooks['pick'] }[] {
-  const pool = createGroundPool(scene);
-  return (ready.get(terrain) ?? terrainBlocks(terrain)).map((block, i) => {
+export function* terrainMeshes(scene: Scene, terrain: Terrain, material: Material, builds?: BuildQueue): Generator<void, { mesh: Mesh; part: TerrainPart; pick: Hooks['pick'] }[]> {
+  const pool = createGroundPool(scene), made: { mesh: Mesh; part: TerrainPart; pick: Hooks['pick'] }[] = [];
+  const add = (block: TerrainBlock, i: number) => {
     const mesh = pool.mesh(`terrain${i}`, material, block.x, block.z, block);
     const keep = (_: Mesh, far: FarPart) => {
       const kept = pool.mesh(`terrain${i} far`, material, block.x, block.z, far), [{ indexStart }] = kept.subMeshes;
@@ -38,6 +38,11 @@ export function terrainMeshes(scene: Scene, terrain: Terrain, material: Material
     };
     const { minimumWorld: low, maximumWorld: high } = mesh.getBoundingInfo().boundingBox;
     const part = { ...block, x0: low.x, z0: low.z, x1: high.x, z1: high.z, top: high.y };
-    return { mesh, part, pick: pickFar(mesh, FAR_BY[FAR_BY.length - 1], builds, () => farBlock(terrain, i), keep) };
-  });
+    made.push({ mesh, part, pick: pickFar(mesh, FAR_BY[FAR_BY.length - 1], builds, () => farBlock(terrain, i), keep) });
+  };
+  for (const [i, block] of (ready.get(terrain) ?? terrainBlocks(terrain)).entries()) {
+    add(block, i);
+    yield;
+  }
+  return made;
 }
