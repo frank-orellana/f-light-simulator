@@ -396,13 +396,26 @@ export function startRenderer(
   function takeField() {
     const half = unfinished;
     unfinished = undefined;
-    if (half) field = atOnce(half);
+    if (half) try { field = atOnce(half); } catch (e) { reportAsyncError(e); }
     const made = field;
     field = undefined;
     return made;
   }
+  /** The map that could not be built: asked for again it is built at once, so that who asks is told. */
+  let failed: string | undefined;
+  function dropMap(map?: FieldMap) {
+    unfinished = fieldMap = undefined;
+    failed = map?.id;
+  }
+  /** What is left of it, now. */
+  function finishField(map = fieldMap) {
+    if (!unfinished) return;
+    let made: Field;
+    try { made = atOnce(unfinished); } catch (e) { dropMap(map); throw e; }
+    putField(made);
+  }
   function putField(made: Field) {
-    unfinished = undefined;
+    unfinished = failed = undefined;
     field = made;
     if (world.coversOrigin) field.showFallbackGround(false);
     field.setSeason(season); // it may have turned meanwhile
@@ -435,11 +448,16 @@ export function startRenderer(
     previewMarkers?.setMap(map);
     rings?.setMap(map);
     const steps = unfinished = buildField(scene, map, paint, scenery, season, world.water, world.baseTexture, skipTrees, builds);
-    if (drawing) putField(atOnce(steps));
+    if (drawing || failed === map.id) finishField(map);
     else builds.addFirst(steps, function* () {
       while (steps === unfinished) { // not when another map was asked for
-        const { done, value } = steps.next();
-        if (done) return putField(value);
+        try {
+          const { done, value } = steps.next();
+          if (done) return putField(value);
+        } catch (e) {
+          dropMap(map);
+          return reportAsyncError(e);
+        }
         yield;
       }
     });
@@ -1215,7 +1233,7 @@ export function startRenderer(
       drawing = on;
       if (!on) return;
       // What is not done yet, now: it is seen.
-      if (unfinished) putField(atOnce(unfinished));
+      try { finishField(); } catch (e) { reportAsyncError(e); }
       if (cabinSteps && current) putCabin(atOnce(cabinSteps), current);
       if (current && !worn && !low) {
         standIn(current);
