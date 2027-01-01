@@ -262,6 +262,7 @@ function radioBoard(scene: Scene, parent: TransformNode) {
   const w = RADIO_SCREEN_PX, h = Math.round(w * 0.06 / 0.108);
   const texture = new DynamicTexture('vr-radio-screen', { width: w, height: h }, scene, true);
   texture.anisotropicFilteringLevel = 8; // seen tilted
+  texture.update(); // blank, as a board's
   const screen = { ctx: texture.getContext() as unknown as CanvasRenderingContext2D, texture, w, h };
   const { meshes, pose, dispose } = createRadioModel(scene, node, texture);
   for (const part of meshes) part.renderingGroupId = PANEL_GROUP;
