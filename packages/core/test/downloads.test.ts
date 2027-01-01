@@ -30,6 +30,14 @@ test('sums by kind, and the seconds with something on its way counted once', () 
   assert.deepEqual(sums.totals(), { seconds: 5.5, kinds: { code: { files: 4, bytes: 3000 }, later: { files: 1, bytes: 1000 } }, firstByte: 31, unsized: 1 });
 });
 
+test('a file that ended before it began, as Chrome has it of a worker\'s script, takes no time off', () => {
+  const sums = createDownloads();
+  sums.network({ url: 'https://a.test/worker.js', start: 9000, end: 3000, bytes: 1000 });
+  assert.equal(sums.totals().seconds, 0);
+  sums.network({ url: 'https://a.test/x.js', start: 9500, end: 10_500, bytes: 1000 });
+  assert.equal(sums.totals().seconds, 1);
+});
+
 test('what was kept, failed and was asked for again; take() starts over but knows what had failed', () => {
   const sums = createDownloads(), url = 'https://a.test/near.jpg';
   sums.cached(500);
