@@ -1267,6 +1267,9 @@ the ground's tiles in the queue -> before them, nearest first, their painter's s
 Near: within 3 km, the streamed photos, not the map's own, which Boston's and San Francisco's airports have from the start. What is left there is not the
 queue's: the page waits for the GPU for 1 to 7 s at a time (the two 4096 px photos, shaders) and asks for no tile meanwhile.
 
+With the scene made ready behind the menu and the world's files asked for at low priority, one run each, before -> after (1 January 2027): Grand Canyon near
+2.8 -> 1.0, 9 of 10 photos 16.7 -> 14.7; Boston 8.7 -> 1.8 and 16.3 -> 8.8. A limit of two photos a frame, however long the frame, had made that 28.1 and 18.0.
+
 ### Ultra's ambient occlusion from the depth drawn (26 December 2026)
 
 Babylon's SSAO2 draws the scene a second time for its depth and normals, then works at full size. `render/ambientOcclusion.ts` reads the depth the
@@ -1743,17 +1746,17 @@ The 20 s from the first moment the player sees it, Fly pressed 1.5 s after the m
   bounds it has. A map's trees at once: 433-717 ms in one frame with the CPU 4× slower, gone.
 
 What it gives (`pnpm bench --first`, High, HP Pavilion with Radeon graphics, cold, 4 runs a side with both builds in turns, medians,
-2026-12-31), before -> after:
+2027-01-01), before -> after:
 
 | | Boston, Firefox | Boston, Chromium | Marshfield, Firefox | Marshfield, Chromium |
 |---|---|---|---|---|
-| The aircraft stands still first, until s after it shows | 0 -> 5.1 | 0 -> 3.2 | 0 -> 4.5 | 0 -> 2.8 |
-| While it turns, frames over 50 ms | 31 -> 0 | 18 -> 1 | 27 -> 2 | 15 -> 0 |
-| ... the longest, ms (the worst run) | 967 -> 67 | 383 -> 67 | 1133 -> 167 | 433 -> 50 |
-| Menu, first 10 s: time lost to late frames, s | 5.5 -> 3.5 | 2.4 -> 1.5 | 5.4 -> 3.6 | 1.9 -> 1.0 |
-| Fly until playable, s | 3.9 -> 1.3 | 3.2 -> 1.4 | 2.2 -> 1.4 | 2.5 -> 1.4 |
-| The flight's first 30 s: longest frame, ms (the worst run) | 67 -> 50 | 50 -> 17 | 33 -> 33 | 17 -> 17 |
-| The aircraft shows, s after the page opens | 1.6 -> 1.8 | 1.5 -> 2.1 | 1.6 -> 1.6 | 1.5 -> 1.5 |
+| The aircraft stands still first, until s after it shows | 0 -> 5.3 | 0 -> 3.3 | 0 -> 5.4 | 0 -> 3.3 |
+| While it turns, frames over 50 ms | 28 -> 1 | 23 -> 1 | 27 -> 4 | 20 -> 0 |
+| ... the longest, ms (the worst run) | 1117 -> 83 | 400 -> 100 | 1200 -> 200 | 567 -> 33 |
+| Menu, first 10 s: time lost to late frames, s | 5.1 -> 4.2 | 3.1 -> 1.9 | 5.5 -> 4.5 | 2.4 -> 1.4 |
+| Fly until playable, s | 4.3 -> 1.4 | 3.9 -> 1.6 | 2.5 -> 1.5 | 2.3 -> 1.5 |
+| The flight's first 30 s: longest frame, ms (the worst run) | 50 -> 67 | 50 -> 33 | 67 -> 33 | 33 -> 33 |
+| The aircraft shows, s after the page opens | 1.5 -> 1.5 | 2.1 -> 1.6 | 1.7 -> 1.7 | 1.8 -> 1.7 |
 
 It is drawn for a moment before it turns (`calming`, `turning.ts`): a canvas's first picture after a rest waits for all that Firefox's
 graphics process still has to do, up to 250 ms. What is left there is its one thread for shaders: Boston's 40 take 3 s of it on a faster PC.
