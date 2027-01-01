@@ -11,6 +11,7 @@ import { parseArgs } from 'node:util';
 import { brotliCompressSync, constants } from 'node:zlib';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
+import { help } from '../../../../scripts/help.ts';
 import { PLACES_DIR } from './paths.ts';
 import { CITY_SOURCES } from './place/cities.ts';
 import { localPlace, type CityPart } from './place/cityTiles.ts';
@@ -20,6 +21,8 @@ import { fileOf, landmarkLine, packedOf, LOW, MOST, standing } from './place/out
 import { readOutside } from './place/outsideMesh.ts';
 import { cityOf, geoToLocal, tileName, tileOf, WORLD_BUILDING_ZOOM, type CityId, type GeoPoint } from './place/simCore.ts';
 import { facesOf, heights } from './place/solid.ts';
+
+help(import.meta.url);
 
 /** What a model has to be like to be taken: of both outlines the share in common, the roofs' middle distance from the scan's and the difference of the highest, m, and its triangles near by. */
 const ACCEPT = { outline: 0.75, roofs: 2.5, top: 5, triangles: 25_000 };
