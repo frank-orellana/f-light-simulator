@@ -599,7 +599,9 @@ Blackview; garbage collection hardly shows. In VR each draw used to be sent once
 - The aircraft's still parts are merged at load into one mesh per material and layer (`render/stillParts.ts`);
   moving parts, parts a lesson highlights and the FPV camera stay separate. A merged part is drawn whole when
   any of it is on screen.
-- A tile of houses (walls, gables, roofs) is one mesh (`houses.ts`), the streamed world's too.
+- A tile of houses (walls, gables, roofs) is one mesh (`houses.ts`), the streamed world's too. A map's own are a batch in shared buffers as
+  those are (since 2027-01-01): before, they were half of what the cameras looked through at Marshfield and Norwood ("What the script spends
+  in the woods").
 - **Batches** (`render/batch.ts`, `render/pool.ts`): the city's meshes and the ground bind their material once,
   and pieces that share buffers go in one call. Batches look through all their meshes in one loop.
 - **By the box, not the ball**: tell Babylon (`cullingStrategy`); the box leaves out up to a third of the triangles.
@@ -611,6 +613,26 @@ Blackview; garbage collection hardly shows. In VR each draw used to be sent once
   buffer code. Trees write no instance buffers per frame.
 - Training meshes (paths, zones, gates) are made at the first marker or part callout and kept after a lesson until
   a quality change: start a fresh session for comparisons.
+
+### What the script spends in the woods
+
+Marshfield's `woods`, High, 2027-01-01. Satellite, before and after the three changes below, in turns, one run each:
+
+| | script in `work` | work | culling | draws | k tris | KB/frame | fps |
+|---|---|---|---|---|---|---|---|
+| woods | 6.11 -> 4.55 ms | 21.9 -> 20.3 | 2.6 -> 1.9 | 125 -> 95 | 258.2 -> 258.2 | 71 -> 63 | 52.8 -> 52.1 |
+| flight | 5.23 -> 4.50 ms | 16.2 -> 15.3 | 1.1 -> 0.9 | 89 -> 79 | 222.9 -> 221.8 | 103 -> 96 | 60 -> 60 |
+
+- **The frame rate in the woods did not move**: the GPU alone takes 15 ms there, so what is left to win is pixels, not script.
+- **The map's own houses were in no batch**: 33 draws that bound one material again and again, 78 of 151 meshes looked through (Norwood: 21
+  draws, 151 -> 74 looked through). Look at `pnpm prof SCENE`'s list of meshes first: a name with a large count is such a case.
+- **The list of what cameras look through** was made anew every 10 m of flight, through all 2,700 meshes of the scene. Now only when a tile
+  showed or hid, a mesh came or went, or one was given to a batch (`timesBatched`).
+- **Vue**: setting a reactive value to what it is already costs about 1 us, and some 25 readouts are written each frame (`updateStatus`, `ui/live.ts`).
+- What is left on the Pavilion, of 2.9 ms: the main view's draws 1.3 (38 meshes, none over 0.14), culling 0.4, the aircraft's own shadow map 0.37, the
+  game's frame 0.27, garbage collection 0.2. All materials there are frozen but the boundary's and the far mountains' shaders.
+- Left alone: the airfield's aprons, taxiways, lines, signs and lights (0.2 ms; each has a material of its own, so a batch would save three binds); the aircraft's shadow map when its
+  shadow is out of sight (the test has to allow 40 m round the sunlight's line, and from on board the eye is inside that).
 
 ### Trees: batched, or by WebGL of our own
 
