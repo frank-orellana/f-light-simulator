@@ -139,3 +139,38 @@ test('a slab that runs in under the ground: what rolls there is on the ground, n
   assert.deepEqual(at(is, [400, -0.15, 500], [400, -0.05, 500]), { depth: 0.15, normal: [0, 1, 0], surface: 'grass' });
   assert.equal(is.heightAt(400, 500), 0);
 });
+
+/** Even numbers in 0..1, the same each run (mulberry32). */
+function dice(seed: number) {
+  return () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ seed >>> 15, seed | 1);
+    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+test('what is solid among hundreds of leaning bars and slabs is as it was when every face was asked', () => {
+  // Bars of a bridge in three parts and of a building, turned and leaning any way, from hair-thin to 9 m: with upright sides, tiny
+  // faces and sides that lean by a hair. The numbers are of citySolids.ts on 2027-01-01, before its faces had lists by place.
+  const R = dice(4), bars = (n: number, sea: boolean, u: number): CityBuilding => {
+    const points: number[] = [], faces: CityBuilding['faces'] = [];
+    for (let i = 0; i < n; i++) {
+      const at = points.length / 3, c = [R() * 30 - 15, R() * 14, R() * 30 - 15], half = [0, 1, 2].map(() => 10 ** (R() * 2.6 - 1.8) * (R() < 0.1 ? 1e-3 : 1)), lean = [0, 1e-9, 1e-4, 0.03, 0.4][Math.floor(R() * 5)] * (R() - 0.5), turn = R() < 0.3 ? 0 : R() * 2 - 1, t = Math.sqrt(1 - turn * turn);
+      for (const [x, y, z] of [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1], [-1, 1, -1], [1, 1, -1], [1, 1, 1], [-1, 1, 1]]) {
+        const a = x * half[0] + lean * y * half[1], b = y * half[1] - lean * x * half[0], d = z * half[2];
+        points.push(c[0] + a * t + d * turn, c[1] + b, c[2] - a * turn + d * t);
+      }
+      for (const [p, q, r, s] of [[4, 7, 6, 5], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0], [0, 1, 2, 3]]) faces.push({ corners: [at + p, at + r, at + q, at + p, at + s, at + r], start: 0, length: 0 });
+    }
+    return { ...block(u, 0.5, [1, 0, 30, 1], sea), points, faces, large: faces.length, own: faces.length };
+  };
+  const { city } = world({ buildings: [bars(90, true, 0.5), bars(40, true, 0.502), bars(2, true, 0.498), bars(60, false, 0.54)] });
+  let solid = 0, deep = 0, up = 0, roofs = 0;
+  const out = { depth: 0, normal: [0, 0, 0] as Vec3 };
+  for (let i = 0; i < 30_000; i++) {
+    const p: Vec3 = [480 + R() * 80, R() * 18 - 2, 480 + R() * 40], from: Vec3 = [p[0] + R() - 0.5, p[1] + R() - 0.5, p[2] + R() - 0.5];
+    if (city.wayOut(p, out, () => 0, 0, i % 2 ? from : undefined)) { solid++; deep += out.depth; up += out.normal[1]; }
+    roofs += Math.max(-10, city.topAt(p[0], p[2], () => 0, 0, i % 3 ? p[1] : Infinity));
+  }
+  assert.deepEqual([solid, deep.toFixed(6), up.toFixed(6), roofs.toFixed(4)], [655, '394.897366', '15.302103', '-232480.3754']);
+});
