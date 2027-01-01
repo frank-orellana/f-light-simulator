@@ -259,8 +259,14 @@ function* meshData(list: readonly Placed[], x0: number, z0: number, range: Range
       ny /= size;
       nz /= size;
       const roof = ny > ROOF, wall = Math.abs(ny) <= ROOF, flat = Math.hypot(nx, nz) || 1, tx = nz / flat, tz = -nx / flat;
-      let from = Infinity;
-      for (let i = 0; i < c.length; i++) from = Math.min(from, tx * p[3 * c[i]] + tz * p[3 * c[i] + 2]);
+      let from = Infinity, to = -Infinity;
+      for (let i = 0; i < c.length; i++) {
+        const along = tx * p[3 * c[i]] + tz * p[3 * c[i] + 2];
+        from = Math.min(from, along);
+        to = Math.max(to, along);
+      }
+      // The concrete of a wall by itself goes on from where it stands, or each pier of a row would have the same stains.
+      if (b.facade === 'concrete' && to - from > length - 0.1) from = 0;
       for (let i = 0; i < c.length; i++) {
         const q = c[i];
         // A corner the face has already is not used twice.
@@ -276,7 +282,7 @@ function* meshData(list: readonly Placed[], x0: number, z0: number, range: Range
         normals[4 * n + 2] = Math.round(nz * 127);
         colours.set(roof ? b.roof : b.wall, 4 * n);
         colours[4 * n + 3] = roof ? 0 : 255;
-        wallCorner(start + tx * px + tz * pz - from, py, length, b.tall, wall ? b.facade : 'plain', walls, 4 * n);
+        wallCorner(start + tx * px + tz * pz - from, py, length, b.tall, wall || b.facade === 'concrete' ? b.facade : 'plain', walls, 4 * n);
         n++;
       }
       ways.push(wayOf(nx, ny, nz));

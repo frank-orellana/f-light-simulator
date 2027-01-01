@@ -29,8 +29,10 @@ interface Look {
   /** How much of the sky its glass mirrors, seen straight on. */
   mirror: number;
 }
+const PLAIN: Look = { floor: 3, bay: 3, margin: 0, window: [0, 0, 0, 0], frame: 0, light: 0, course: 0, joint: 0, mirror: 0 };
 const LOOKS: Record<Facade, Look> = {
-  plain: { floor: 3, bay: 3, margin: 0, window: [0, 0, 0, 0], frame: 0, light: 0, course: 0, joint: 0, mirror: 0 },
+  plain: PLAIN,
+  concrete: PLAIN, // its grain: concrete.ts
   // A wooden house: sash windows with white frames, on boards.
   boards: { floor: 2.8, bay: 2.9, margin: 0.5, window: [0.34, 0.66, 0.3, 0.8], frame: 0.12, light: 0.85, course: 0.13, joint: 0.12, mirror: 0.08 },
   // Row houses, flats and older offices: tall windows with stone round them.
@@ -47,21 +49,30 @@ const LOOKS: Record<Facade, Look> = {
   strips: { floor: 3.9, bay: 1.6, margin: 0.2, window: [0.03, 0.97, 0.34, 0.86], frame: 0, light: 0, course: 0, joint: 0, mirror: 0.35 },
 };
 
+/** The kinds with a picture of their own: concrete is drawn as plain. */
+const DRAWN: readonly Facade[] = FACADES.filter((f) => f !== 'concrete');
+
+/** How many windows a wall of none has, and one of concrete, which its shader tells it by. */
+const NO_WINDOWS = -1000;
+export const CONCRETE_WALL = -2000;
+/** How far along itself a corner of such a wall is, in its numbers: 6 cm each. */
+export const CONCRETE_UNITS = 16;
+
 /** A window and a floor in the corners' numbers: a few centimetres each. */
 export const WALL_UNITS = 64;
 const short = (n: number) => Math.min(32767, Math.max(-32768, Math.round(n)));
 /**
  * Where a corner is on its wall, along it (m) and up from the ground, as the shader has it: in windows and
  * floors (WALL_UNITS), then how many windows the wall has (fewer than none: too short), its floors and kind.
- * Written into out, from at: asked for every corner of a city.
+ * One of concrete has metres in place of windows (CONCRETE_UNITS). Written into out, from at: asked for every corner of a city.
  */
 export function wallCorner(along: number, up: number, length: number, tall: number, facade: Facade, out = new Int16Array(4), at = 0) {
   const { floor, bay, margin } = LOOKS[facade], room = length - 2 * margin;
   const windows = Math.max(1, Math.floor(room / bay + 0.3)), floors = Math.min(4095, Math.max(1, Math.floor(tall / floor + 0.3)));
-  out[at] = short((along - margin) * windows / Math.max(room, 0.5) * WALL_UNITS);
+  out[at] = facade === 'concrete' ? short(along * CONCRETE_UNITS) : short((along - margin) * windows / Math.max(room, 0.5) * WALL_UNITS);
   out[at + 1] = short(up * floors / Math.max(tall, 0.1) * WALL_UNITS);
-  out[at + 2] = facade === 'plain' || room < 1.2 ? -1000 : windows;
-  out[at + 3] = floors * 8 + FACADES.indexOf(facade);
+  out[at + 2] = facade === 'concrete' ? CONCRETE_WALL : facade === 'plain' || room < 1.2 ? NO_WINDOWS : windows;
+  out[at + 3] = floors * 8 + Math.max(0, DRAWN.indexOf(facade));
   return out;
 }
 
@@ -69,6 +80,7 @@ export type Colour = readonly [number, number, number];
 /** Colours a wall of each kind has. */
 const COLOURS: Record<Facade, readonly Colour[]> = {
   plain: [[0.76, 0.78, 0.8]],
+  concrete: [[0.74, 0.72, 0.68]],
   boards: [[0.92, 0.92, 0.9], [0.75, 0.76, 0.75], [0.85, 0.8, 0.68], [0.68, 0.76, 0.82], [0.9, 0.84, 0.6], [0.78, 0.72, 0.66]],
   brick: [[0.56, 0.31, 0.25], [0.62, 0.38, 0.3], [0.5, 0.33, 0.28], [0.68, 0.47, 0.37], [0.74, 0.64, 0.52], [0.7, 0.67, 0.61]],
   office: [[0.8, 0.77, 0.7], [0.72, 0.72, 0.71], [0.66, 0.63, 0.58], [0.84, 0.82, 0.78]],
@@ -113,9 +125,9 @@ const cover = (low: number, high: number) => Array.from({ length: SIZE }, (_, i)
 
 /** A picture for each kind, one bay and one floor of it: glass; the frame, by how light it is; what the glass mirrors; the shade of its joints from afar. */
 export function wallPictures() {
-  const data = new Uint8Array(FACADES.length * SIZE * SIZE * 4);
+  const data = new Uint8Array(DRAWN.length * SIZE * SIZE * 4);
   let at = 0;
-  for (const kind of FACADES) {
+  for (const kind of DRAWN) {
     const { floor, bay, window: [from, to, sill, top], frame, light, course, joint, mirror } = LOOKS[kind];
     const across = cover(from, to), up = cover(sill, top);
     const wide = cover(from - frame / bay, to + frame / bay), high = cover(sill - frame / floor, top + frame / floor);
@@ -133,7 +145,7 @@ export function wallPictures() {
 }
 
 /** The kinds with courses, near enough to see them: how many a floor has, and how much darker the joints are. */
-const COURSES = FACADES.flatMap((f, i) => {
+const COURSES = DRAWN.flatMap((f, i) => {
   const { floor, course, joint } = LOOKS[f];
   return course ? [`if (kind == ${i}) courses = vec2(${Math.round(floor / course).toFixed(1)}, ${joint.toFixed(3)});`] : [];
 }).join('\n  ');
@@ -143,7 +155,7 @@ class Walls extends MaterialPluginBase {
   private readonly pictures: RawTexture2DArray;
   constructor(material: Material) {
     super(material, 'Walls', 215, { WALLS: false });
-    const p = this.pictures = new RawTexture2DArray(wallPictures(), SIZE, SIZE, FACADES.length, Constants.TEXTUREFORMAT_RGBA, material.getScene(), true, false, Constants.TEXTURE_TRILINEAR_SAMPLINGMODE);
+    const p = this.pictures = new RawTexture2DArray(wallPictures(), SIZE, SIZE, DRAWN.length, Constants.TEXTUREFORMAT_RGBA, material.getScene(), true, false, Constants.TEXTURE_TRILINEAR_SAMPLINGMODE);
     p.name = 'walls';
     p.wrapU = p.wrapV = Constants.TEXTURE_WRAP_ADDRESSMODE;
     p.anisotropicFilteringLevel = 4;

@@ -1428,13 +1428,14 @@ with each version of the shader, so a run repeats to about 0.3 ms; at 1.7 times 
 - Blackview, Low, at 16 times its pixels: +1.9 ms for the detail as first made, so about 0.1 at its own.
 
 On a slope steeper than 46° both read the same two pictures from the side and by height instead of from above (`patternedGround`): as many reads, no streaks down the rock, on every preset.
-Concrete close up (`concrete.ts`: plain greyish walls, High and Ultra, to 800 m) reads that picture twice more; none on weak phone and tablet chips.
+Concrete close up (`concrete.ts`: walls that a city's tile says are of concrete, High and Ultra, to 800 m) reads that picture twice more; none on weak phone and tablet chips.
 Both together at the Hoover Dam, this PC's RTX 2060, High, 2560x1440, ms of the graphics card a frame (timer queries, 31 December; two runs agree to 0.01):
 
 | | damFromAir | damFace | the dam from the river | only concrete in view | Boston, downtown and street |
 |---|---|---|---|---|---|
 | before -> after | 1.11 -> 1.17 | 1.28 -> 1.41 | 1.33 -> 1.52 | 0.99 -> 1.34 | 1.67 -> 1.69, 1.57 -> 1.59 |
 
+Concrete with sparse streaks (1 January, the same PC and size) costs the same: dam from the river 1.53 before and after, by the Nevada edge 1.45 and 1.46. Its streaks are sums, not a read: two hashes as `wallChance` for them took 0.06 more.
 Not measured on phones, tablets, headsets or the laptops.
 
 On a wall on Ultra (`steepness` in `groundMaterial.ts`: from 41° on, wholly from 57°) the pattern is blended softly round its corners and finer

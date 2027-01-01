@@ -12,7 +12,7 @@ registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/
 const { roofLine } = await import('@f-light/core/roofs');
 const { Houses } = await import('../src/render/houses.ts');
 const { paintOf, wholeAt } = await import('../src/render/buildingPaint.ts');
-const { facadeOf, wallLot, wallCorner, wallPictures, WALL_UNITS } = await import('../src/render/facades.ts');
+const { facadeOf, wallLot, CONCRETE_UNITS, CONCRETE_WALL, wallCorner, wallPictures, WALL_UNITS } = await import('../src/render/facades.ts');
 
 test('a tile of houses is one mesh, its faces out, its roofs marked', () => {
   const scene = new Scene(new NullEngine()), tile = new Houses(250, 250);
@@ -149,6 +149,14 @@ test('a building more in the middle of the map\'s list changes no other\'s colou
 test('a wall too short for windows, and a roof, have none', () => {
   assert.ok(wallCorner(0, 0, 1.5, 9, 'office')[2] < 0);
   assert.ok(wallCorner(0, 0, 40, 9, 'plain')[2] < 0);
+});
+
+test('a wall of concrete has no windows, is told from a plain one and says how far along it is', () => {
+  const at = (along: number) => wallCorner(along, 4, 40, 9, 'concrete');
+  assert.equal(at(3)[2], CONCRETE_WALL);
+  assert.ok(wallCorner(3, 4, 40, 9, 'plain')[2] > CONCRETE_WALL / 2 - 1);
+  assert.equal(at(3)[3] % 8, 0); // the picture of a plain wall
+  assert.equal(at(5)[0] - at(3)[0], 2 * CONCRETE_UNITS);
 });
 
 test('a kind\'s picture has as much glass as its window is large', () => {

@@ -458,7 +458,9 @@ the place where it stands (`Standing`: the ground it is counted from, metres eas
 A change in the editor is on the map once its tiles are made anew.
 
 - **Colours only:** a city's tiles have no pictures, and a `mesh` part would come out as the box round it.
-- **Windows by name:** `facades` in `Standing` gives a material a facade the game draws (`strips` of offices, `glass`), as Logan's control tower has (`loganTower.ts`). The rest stay plain walls.
+- **Windows by name:** `facades` in `Standing` gives a material a facade the game draws (`strips` of offices, `glass`), as Logan's control tower has (`loganTower.ts`). The rest stay plain walls,
+  clean at any distance: right for dressed stone and painted steel. A material named `concrete` is poured concrete, with grain, stains and the lines between its lifts close up
+  (`render/concrete.ts`); `facades` makes another material so, as the dam's powerhouse.
 - **The ground is at height 0:** what starts within 5 cm of it goes down into a slope; what is higher, as a pool, stays where it is.
 - **Hidden faces are dropped** as the tile is made (`hidden.ts`), so build of whole blocks and let them touch or go into each other; a gap of 1 cm between two shows both their ends.
 - **Make full what nobody gets into:** a hidden block in each closed room, a wedge under stairs (group `inside` in the Capitol, the White House and the Lincoln Memorial). Else one flies about in there, and its inner faces are drawn.

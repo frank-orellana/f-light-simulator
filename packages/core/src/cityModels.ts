@@ -18,8 +18,9 @@ import { geoToLocal, type Area, type GeoPoint } from './map.ts';
 import { MAX_TERRAIN_ZOOM, type DetailZone, type TileKey } from './worldTiles.ts';
 import { tileBounds } from './worldTiles.ts';
 
-/** The kinds of wall the game can draw (its facades.ts has each one's look). In files by place in this list. */
-export const FACADES = ['plain', 'boards', 'brick', 'office', 'glass', 'hall', 'decks', 'strips'] as const;
+/** The kinds of wall the game can draw (its facades.ts has each one's look). In files by place in this list. concrete: poured, with no windows, such as a dam or a bridge's piers;
+ * plain: all else without windows, dressed stone and painted steel too. */
+export const FACADES = ['plain', 'boards', 'brick', 'office', 'glass', 'hall', 'decks', 'strips', 'concrete'] as const;
 export type Facade = (typeof FACADES)[number];
 
 export type CityId = 'boston' | 'washington' | 'zurich' | 'sanfrancisco' | 'hooverdam';

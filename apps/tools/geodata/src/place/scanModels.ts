@@ -54,7 +54,7 @@ export const scanned = (city: ScannedCity): CityReader => async function* (tile)
   }
 };
 
-const CONCRETE: Look = { facade: 'plain', wall: [172, 170, 164], roof: [124, 123, 120] };
+const CONCRETE: Look = { facade: 'concrete', wall: [172, 170, 164], roof: [124, 123, 120] };
 /** The side of the blocks that a tile's raised roads are cut into, m, and how far over its edge they are looked at. */
 const DECK_BLOCK = 300, DECK_OVER = 60;
 /** Raised when raised roads are found otherwise. */
