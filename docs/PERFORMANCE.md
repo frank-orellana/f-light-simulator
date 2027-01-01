@@ -1157,6 +1157,7 @@ without it a roof draws back from its walls by up to 20 cm all round, 50 m² of 
 triangle goes where it makes most pixels right in pictures from eight sides: of the outline, the colour, and of what stands metres before the rest, or
 a dome lost its drum before a roof of the same stone. For 9 % more triangles the outline is wrong by 0.9 % of the picture instead of 4.1 %, the colours
 by 2.8 % instead of 4.3 %. It takes 0.1 to 12 s a model. `WORTH.pixels` sets how many triangles there are: 22 gives 9,260 for the 27 (8,466 before), 20 gives 9,500.
+Rows of large dark openings (`PANE`) add 540 to that, 364 of them Harvard Stadium's arches, which were a plain wall from 950 m: 0.05 fps if all were in sight at once.
 
 **Near by, on High** (the Satellite, a quiet laptop) the landmarks' own triangles cost 0.9 ms of work at the museums and 1.1 ms in downtown Boston, the flights
 nothing: triangles, as all in sight stands within 1400 m, where its far shape takes over. They are in a few parts of a tile (an eighth of it each way), so **a part with over

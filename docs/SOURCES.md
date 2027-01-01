@@ -46,21 +46,23 @@ it is read: `place/outsideMesh.ts`):
 
 **It is taken when** its outline has 75 % in common with the scan's or the city's own, the roofs' middle difference is at most 2.5 m, its
 highest is within 5 m, it has at most 25,000 triangles near by, and it stands in the stead of a building of the city's. Then a look: an
-error in its shape stays, noted in its line; a model of our own that is as good stays too. An exception says why in its line. Seen from far
-it has at most some 750 triangles (`farShape.ts`: 340 on average). Over 25,000 near by are only the African American History museum (29,000: its lattice is what one
+error in its shape stays, noted in its line (one corner that leaves a hole can be put right there: `mend`, where it is and its height); a model of our own that is as good stays too. An exception says why in its line. Seen from far
+it has at most some 770 triangles (`farShape.ts`: 360 on average). Over 25,000 near by are only the African American History museum (29,000: its lattice is what one
 sees of it), Fenway Park (39,700) and Harvard Stadium (25,700). Together no more than 100,000 near by in one tile (2 km): the city's own have 60,000 to 230,000
 there. The first 27 have 11,400 near by (5,300 of them farther than 400 m on Medium), 340 far away and 180 kB each on average; the fullest tile has 65,000 more than before.
 
 What is done to every model, never to one: its own ground is left out (lawns, paths, paving: our photo shows them), and what stood on it, a statue,
-goes down to ours; what nobody sees is left out, and so are lines on its faces narrower than 15 cm, straight or bent over a ridge (a roof's seams, a
-window's bars), which flicker from afar; steps that our ground covers are lifted out of it, and those it brings to about one height become one; its colours are made paler and lighter for our light;
+goes down to ours; what nobody sees is left out, and so are lines on its faces narrower than 15 cm, straight, bent over a ridge or along the bend between two walls (a roof's seams, its ribs as tubes, a
+window's bars, panels' joints), which flicker from afar; steps that our ground covers are lifted out of it, and those it brings to about one height become one; its colours are made paler and lighter for our light;
 its pieces up to 4 m long (windows' frames, brackets, balusters: over half of its
 triangles) are small parts, which show from near only (400 m on Medium, never on Low), and a longer piece, a column too, shows from as far as the walls, in as few faces as come within
 20 cm of the model's own and 1 % of its length, so a dome stays round, and with its open edges where they were, or the roof would show gaps along the walls; undersides are added where air is below, so that one can fly under it (`check-bridges` looks under all its parts); its walls go on down into a slope; no
-tree stands under it or in what it encloses, a yard or a stadium's field (`treeClearings.ts`: build the area's trees again too). From far (`farShape.ts`) its small
-windows are closed, and each piece is as fine as the picture from 1 km, drawn from eight sides, is the better for: what stands against the sky
+tree stands under it, within a metre of it or in what it encloses, a yard or a stadium's field (`treeClearings.ts`: build the area's trees again too). From far (`farShape.ts`) its small
+windows are closed, rows of large dark openings (12 m² and more each: a stadium's arches) stay as flat panes of two triangles, and each piece is as fine as the picture from 1 km, drawn from eight sides, is the better for: what stands against the sky
 within 40 cm, so domes stay round and walls straight. If a model needs more
 than its line, build it in the model editor instead.
+
+A bare wall may be the library's own: the Library of Congress's annex on its east side is a box without windows there.
 
 Measured and left out, with the reason: Union Station (roofs 3.3 m off, windows of its wings over each other in the library too), National
 Archives (roofs 6.5 m), National Gallery East (3.8 m), Eisenhower Office Building (top 7.4 m too low), Museum of the Bible (5.6 m too high), Botanic Garden

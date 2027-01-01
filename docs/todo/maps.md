@@ -150,6 +150,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       `check-bridges` warns of another kind: a roof's edge, a cornice or a terrace that has a top and no underside in the model, so the air under it
       is solid, mostly within 1 m of the wall: 35 on the Mall (219 m², 315 before) and 36 in Boston (322 m², 511 before), most of it at the State House (214 m² of edges, 403 before). At Fenway Park
       five are farther than 2 m from a wall (some 50 m², under the stands).
+      The undersides that `ceilings` adds under a pitched roof slope as the roof does, so they come through a level ceiling below it: dark
+      patches under the Supreme Court's portico, behind the capitals. One over such a ceiling should lie level, on it.
 - [ ] Steep walls, what is left: a shadow longer than 60 m from a wall's foot stays (geodata `photoWalls.ts`); upright rock has no thin layers, as neither the photo from above nor the heights show them; and Monument Valley south of 37.0 (the Mittens, Merrick Butte) waits for the USGS's 1 m heights of Arizona there.
 - [ ] Distant mountains seen from close by, far from the field, hang in the air with a sharp end: Lake Tahoe, 31 km north of ktvl's runway, looking north-east (`render/farMountains.ts`: a sector's edge, and its foot faded).
 - [ ] Free the photo tiles' textures once the windows round the camera are painted (`letGo` in `render/worldTerrain.ts` keeps those): some 40 MB (29 tiles of 1.4 MB, computed, not measured). Painting a window again then decodes its tiles again.
