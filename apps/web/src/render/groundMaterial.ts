@@ -15,8 +15,10 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { GroundImage } from '@f-light/core/map';
 import { HAZE_FROM_EYE } from './haze';
 import { DETAIL_SHADER, detailTexture } from './groundDetail';
+import { photoTexture, readPhoto } from './photoTexture';
 import { setBack } from './groundOffset';
 import { packPhoto } from './packPhoto';
+import { placeFetch } from '../platform/placeFiles';
 import type { WorldWater } from './worldWater';
 
 /** The ground's colours beyond the photos, here and on the world's terrain. */
@@ -298,12 +300,7 @@ export function groundMaterial(
   // Push local ground behind buildings (0), runways (+2..+12), taxiways (+18/+24), and aprons (+30),
   // while staying ahead of world terrain (+42), so neither ground nor aprons bleed through walls.
   setBack(material, 2.5, 36);
-  const loaded = images.map((image) => {
-    const t: Texture = new Texture(image.file, scene, { onLoad: () => packPhoto(scene, t) });
-    t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE;
-    t.anisotropicFilteringLevel = 8; // sharp when looked at low across the ground
-    return t;
-  });
+  const loaded = images.map(() => new Texture(null, scene)); // empty until each photo is in
   const textures: Texture[] = [], squares: Vector4[] = [];
   for (let i = 0; i < LAYERS; i++) {
     if (images.length) {
@@ -330,7 +327,33 @@ export function groundMaterial(
     worldBase,
   );
   material.freeze(); // its own settings never change, and the plugins' are bound all the same, once a frame and camera
+  let gone = false;
+  /** Takes in the photo i, now and again once the graphics were lost and came back: nothing keeps it beside the graphics card. */
+  const take = async (i: number) => {
+    const wait = {}, { file } = images[i];
+    scene.addPendingData(wait); // the loading screen stays until it is in
+    try {
+      const res = await placeFetch(file);
+      if (!res.ok) throw new Error(`${res.status} ${file}`);
+      const image = await readPhoto(await res.blob());
+      if (gone || scene.isDisposed) return image.close();
+      const before = loaded[i], photo = photoTexture(scene, image);
+      loaded[i] = photo;
+      textures.forEach((t, n) => { if (t === before) textures[n] = photo; });
+      before.dispose();
+      packPhoto(scene, photo);
+    } catch (err) {
+      if (!gone) console.warn('A photo of the ground is missing', err);
+    } finally {
+      scene.removePendingData(wait);
+    }
+  };
+  const takeAll = () => images.forEach((_, i) => { void take(i); });
+  takeAll();
+  const again = scene.getEngine().onContextRestoredObservable.add(takeAll);
   material.onDisposeObservable.add(() => {
+    gone = true;
+    scene.getEngine().onContextRestoredObservable.remove(again);
     for (const t of loaded) t.dispose();
   });
   return material;
