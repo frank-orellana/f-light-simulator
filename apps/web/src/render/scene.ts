@@ -69,6 +69,7 @@ import { createFxaa } from './fxaa';
 import { compileBeside } from './shaderFences';
 import { shareShaders } from './sameShaders';
 import { createShadersAhead } from './shadersAhead';
+import { askStandIn } from './standIns';
 import { buildHeli, type HeliModel } from './heli';
 import { buildLowModel, type LowModel } from './lowModel';
 import { createRemoteGlow } from './xrGlow';
@@ -862,6 +863,7 @@ export function startRenderer(
   let packing = false, between = false;
   /** Some of what the flight needs, while it is not drawn. */
   function makeReady() {
+    if (!readied) askStandIn(scene); // one at a time: what is built next to it goes on
     // Half built, they would be asked for shaders that they do not keep.
     const shaders = unfinished || cabinSteps ? 'waits' : shadersAhead(readied ? AHEAD_MS : AHEAD_STILL, !field), all = shaders === 'ready';
     // The world round it in the time that is left: the menu's aircraft waits for the shaders, not for that.

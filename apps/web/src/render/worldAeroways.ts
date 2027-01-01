@@ -35,9 +35,10 @@ import { createShapes, GroundTriangles, joined, Laid, layShapes, slabTop, type G
 import { createParkedAirliners } from './parkedAirliners';
 import { ribbonOf } from './ribbon';
 import { receiveShade } from './sceneryShade';
-import type { createWorldPiers } from './worldPiers';
+import { standInFor } from './standIns';
 import { createTaxiwaySigns, signSolids } from './taxiwaySigns';
 import { fetchTileFile, groundUnder, isDue, later, type Asked } from './worldFiles';
+import type { createWorldPiers } from './worldPiers';
 
 /** Seconds between checking wanted aeroway tiles around the camera. */
 const EVERY = 0.5;
@@ -282,6 +283,8 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
   receiveShade(lineMat, false);
   noShine(lineMat);
   lineMat.freeze();
+  standInFor(scene, apronMat, { uvs: true, shadows: true });
+  standInFor(scene, taxiMat, { shadows: true });
 
   const parked = createParkedAirliners(scene, builds);
   const signs = createTaxiwaySigns(scene);

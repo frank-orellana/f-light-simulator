@@ -19,6 +19,7 @@ import type { ShapeAnswer } from './airlinerWorker';
 import type { BuildQueue } from './buildQueue';
 import { noShine } from './noShine';
 import { receiveShade } from './sceneryShade';
+import { standInFor } from './standIns';
 import { whileWaiting } from './worldFiles';
 
 /** How far each is drawn in full (0: never), as a low model, and at all, m. */
@@ -55,7 +56,12 @@ attribute vec3 paint;
 
 export function createParkedAirliners(scene: Scene, builds: BuildQueue) {
   const tiles = new Map<string, readonly ParkedAirliner[]>(), made = new Map<AirlinerKind, Mesh>();
-  let material: StandardMaterial | undefined;
+  const material = new StandardMaterial('parkedAirliners', scene);
+  material.specularColor = Color3.Black();
+  noShine(material);
+  new Paint(material);
+  receiveShade(material, true);
+  standInFor(scene, material, { colours: true, copies: true, shadows: true });
   let scenery: SceneryDetail = 'medium', enabled = true, stale = false, version = 0, casting = '';
   let atX = Infinity, atZ = Infinity;
   const one = new Vector3(1, 1, 1), turn = new Quaternion(), place = new Vector3(), matrix = new Matrix(), scale = new Vector3(), colour = new Color3();
@@ -106,13 +112,6 @@ export function createParkedAirliners(scene: Scene, builds: BuildQueue) {
   }
 
   function meshOf(kind: AirlinerKind, shape: AirlinerShape): Mesh {
-    if (!material) {
-      material = new StandardMaterial('parkedAirliners', scene);
-      material.specularColor = Color3.Black();
-      noShine(material);
-      new Paint(material);
-      receiveShade(material, true);
-    }
     const mesh = new Mesh(`parkedAirliners:${kind}`, scene);
     Object.assign(new VertexData(), shape).applyToMesh(mesh);
     mesh.material = material;
@@ -188,7 +187,7 @@ export function createParkedAirliners(scene: Scene, builds: BuildQueue) {
       worker?.terminate();
       for (const done of coming.values()) done();
       for (const mesh of made.values()) mesh.dispose();
-      material?.dispose();
+      material.dispose();
     },
   };
 }

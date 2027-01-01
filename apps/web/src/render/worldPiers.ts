@@ -14,6 +14,7 @@ import { decodeWorldPiers, pierBoxes, WORLD_PIERS_VERSION, WORLD_PIER_ZOOM, worl
 import { createBatch } from './batch';
 import { Footing, type BuildQueue } from './buildQueue';
 import { receiveShade } from './sceneryShade';
+import { standInFor } from './standIns';
 import { fetchTileFile, groundUnder, isDue, later, type Asked } from './worldFiles';
 
 /** Seconds between looking which tiles are wanted; tiles kept; built again where the ground moved more than this, m. */
@@ -104,6 +105,7 @@ export function createWorldPiers(scene: Scene, builds: BuildQueue) {
   material.zOffset = 2.5;
   material.zOffsetUnits = 36;
   material.freeze();
+  for (const shadows of [true, false]) standInFor(scene, material, { colours: true, shadows });
   const batch = createBatch('worldPiers', scene);
   const loaded = new Map<string, TileEntry>();
   let map: FieldMap | undefined, terrainSkip = 0, scenery: SceneryDetail = 'high', enabled = true, wait = 0, clock = 0, eyeX = 0, eyeZ = 0, version = 0;
