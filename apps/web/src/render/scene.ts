@@ -39,7 +39,7 @@ import { buildField, inFront, type Field } from './field';
 import { setSteadyTrees } from './softEdges';
 import { createSun } from './sun';
 import { buildsNeeded, createBuildQueue, createFrameRoom } from './buildQueue';
-import { atOnce, slicesUnderWay } from './slices';
+import { atOnce, betweenFrames, slicesUnderWay } from './slices';
 import { tilesOnTheWay } from './worldFiles';
 import { createFarMountains } from './farMountains';
 import { createWorldTerrain } from './worldTerrain';
@@ -270,8 +270,8 @@ export function countBuffers(scene: Scene): number {
 let pilotOf: FieldMap | undefined;
 
 const sceneryOnTheWay = () => !!(tilesOnTheWay() || buildsNeeded() || slicesUnderWay());
-/** Behind the menu: ms a frame for the shaders, while the menu's aircraft stands still and once it turns, and how often all must be ready: a tile that is in may ask for the next. */
-const AHEAD_STILL = 24, AHEAD_MS = 2, SETTLED = 2;
+/** Behind the menu: ms at a time for the shaders, while the menu's aircraft stands still and once it turns, and how often all must be ready: a tile that is in may ask for the next. */
+const AHEAD_STILL = 6, AHEAD_MS = 2, WORTH = 2, SETTLED = 2;
 
 export function startRenderer(
   canvas: HTMLCanvasElement,
@@ -322,7 +322,6 @@ export function startRenderer(
     });
   });
   const scene = new Scene(engine);
-  preparePacking(scene);
   scene.skipPointerMovePicking = true; // nothing in the scene is picked with the pointer
   // What is cut out (the trees) from near to far: they overlap many deep, and what is behind a
   // tree already drawn is skipped. Babylon's own order is by material.
@@ -847,6 +846,16 @@ export function startRenderer(
   let readied = false;
   let shadersAhead = createShadersAhead(scene);
   const unsettle = () => { settled = 0; readied = false; shadersAhead = createShadersAhead(scene); };
+  let packing = false, between = false;
+  /** Some of what the flight needs, while it is not drawn. */
+  function makeReady() {
+    builds.run(readied ? undefined : 'menu');
+    // Half built, they would be asked for shaders that they do not keep.
+    const all = !unfinished && !cabinSteps && shadersAhead(readied ? AHEAD_MS : AHEAD_STILL, !field);
+    readied ||= all;
+    if (sceneryOnTheWay()) settled = 0;
+    else if (all) settled++;
+  }
   engine.runRenderLoop(() => {
     const graphics = getGraphics();
     const now = performance.now();
@@ -1001,13 +1010,20 @@ export function startRenderer(
     fxaa.update(graphics.antialias === 'fxaa' ? wholePicture : undefined);
     occlusion.update(graphics.scenery === 'ultra' ? wholePicture : undefined);
     if (!drawing) {
-      // Not drawn where nobody sees it: only made ready.
-      builds.run(readied ? undefined : 'menu');
-      // Half built, they would be asked for shaders that they do not keep.
-      const all = !unfinished && !cabinSteps && shadersAhead(readied ? AHEAD_MS : AHEAD_STILL, !field);
-      readied ||= all;
-      if (sceneryOnTheWay()) settled = 0;
-      else if (all) settled++;
+      // Not drawn where nobody sees it: only made ready. Not before the first frame's questions about the canvas, which would wait for it.
+      if (!packing) preparePacking(scene);
+      packing = true;
+      if (readied) makeReady();
+      else if (!between) {
+        between = true;
+        betweenFrames(() => {
+          between = false; // also when it throws: on from the next frame
+          if (drawing || readied || stopped) return false;
+          const from = performance.now();
+          makeReady();
+          return between = performance.now() - from >= WORTH; // else it waits for something: the next frame is soon enough
+        });
+      }
       return;
     }
     scene.render();
