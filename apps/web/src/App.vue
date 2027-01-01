@@ -1252,6 +1252,8 @@ function startRendering(): Renderer | undefined {
     reportError({ level: 'fatal', code: 'webgl_unavailable', message: describeError(e), source: 'renderer' });
     return undefined;
   }
+  // What the scene holds, for pnpm smoke maps (e2e/mapMemory.ts).
+  if (import.meta.env.MODE === 'bench') Object.assign(globalThis, { __scene: () => renderer?.scene });
   if (look) renderer.setAircraft(look);
   renderer.setSolid(solidAt, (x, z, below) => session.sim.world.heightAt(x, z, below));
   renderer.setWind((point) => session.sim.world.air(point, session.sim.time).wind);

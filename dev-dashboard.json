@@ -239,17 +239,19 @@
     },
     "smoke": {
       "summary": "A quick automatic flight in the preview, an Android app, the desktop app or another site's page, to know that it works.",
-      "details": "`preview`: the running preview and local API, in a Playwright browser. `android SERIAL`: the installed app on an unlocked device: Fly, WebGL 2, sticks, audio, Back. `desktop`: Electron with a temporary profile, with the local API running; or a packaged app. `framed`: the last web build in a frame of another address, and what the browser lets it do there.",
+      "details": "`preview`: the running preview and local API, in a Playwright browser. `android SERIAL`: the installed app on an unlocked device: Fly, WebGL 2, sticks, audio, Back. `desktop`: Electron with a temporary profile, with the local API running; or a packaged app. `framed`: the last web build in a frame of another address, and what the browser lets it do there. `maps SERIAL ADDRESS`: no test but a measurement, whether a phone's memory grows from map to map in one tab, on a build that `pnpm bench --serve` serves.",
       "category": "quality",
       "runnable": true,
       "supportsArgs": true,
       "params": [
-        { "name": "<preview | android SERIAL | desktop [executable] | framed>", "description": "What to try. Blank lists them.", "examples": ["preview", "preview 4174", "android R5CR123456A", "desktop"] },
+        { "name": "<preview | android SERIAL | desktop [executable] | framed | maps SERIAL ADDRESS>", "description": "What to try. Blank lists them.", "examples": ["preview", "preview 4174", "android R5CR123456A", "desktop"] },
         { "name": "--browser", "description": "preview, framed: chromium, firefox or webkit.", "default": "chromium", "example": "firefox" },
         { "name": "--headed", "description": "preview, framed: a visible window. Firefox needs this for software WebGL." },
         { "name": "--test | --dev", "description": "android, desktop: it is the test or the dev app." },
         { "name": "--offline=kdca,lszh", "description": "desktop, test or dev app: the first map, flown online, flies again without a connection; the second is refused. Some 2 min." },
-        { "name": "--shots=<folder>", "description": "desktop, with --offline: pictures." }
+        { "name": "--shots=<folder>", "description": "desktop, with --offline, and maps: pictures." },
+        { "name": "--starts", "description": "maps: how many starts.", "default": "12" },
+        { "name": "--fly", "description": "maps: seconds at full throttle on each map, which streams more.", "default": "0" }
       ],
       "examples": ["preview", "desktop"]
     },
