@@ -53,3 +53,15 @@ test('it waits for frames in time, but not for long', () => {
   assert.equal(steps[6], 0);
   assert.ok(steps[9] > 0);
 });
+
+test('covered or held while it waits for frames in time, it is not drawn for that', () => {
+  let busy = true;
+  const turning = createTurning(() => busy);
+  turning.step(1000, true);
+  busy = false;
+  turning.step(1017, true);
+  assert.ok(turning.calming());
+  turning.step(1034, false);
+  assert.ok(!turning.calming());
+  assert.ok(turned(turning, 1050, 1000).at(-1)! > 0);
+});
