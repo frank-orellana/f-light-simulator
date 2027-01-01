@@ -193,13 +193,25 @@ function byModel(controllers: unknown): Record<string, ControllerProfile> {
   for (const [id, c] of Object.entries(controllers as Record<string, unknown>)) {
     if (!c || typeof c !== 'object' || Array.isArray(c)) continue;
     const key = calibrationModel(id) === id ? controllerKey(id) : id;
-    out[key] = withValidMode(c as ControllerProfile);
+    out[key] = withValidParts(c as ControllerProfile);
   }
   return out;
 }
-/** Drops a stored mode that isn't one (it then reads as Mode 2). */
-function withValidMode({ mode, ...c }: ControllerProfile): ControllerProfile {
-  return isStickMode(mode) ? { ...c, mode } : c;
+/**
+ * Drops what a saved controller holds that isn't what it should be: a mode (it then reads as Mode 2), a type, a name, and each
+ * binding that a controller file would be refused for. One such binding gave a control that is no number, or stopped the game
+ * each frame as it was read; without it the control is not set up, and the rest of the controller flies.
+ */
+function withValidParts(saved: ControllerProfile): ControllerProfile {
+  const c = { ...saved }, { mapping } = c;
+  if (!isStickMode(c.mode)) delete c.mode;
+  if (!CONTROLLER_TYPES.includes(c.type)) delete (c as Partial<ControllerProfile>).type;
+  for (const key of ['name', 'product'] as const) if (typeof c[key] !== 'string') delete c[key];
+  if (!Array.isArray(c.none)) delete c.none;
+  if (!readMadeOn(c.madeOn)) delete c.madeOn;
+  if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping)) delete c.mapping;
+  else c.mapping = Object.fromEntries(Object.entries(mapping).filter(([, b]) => isBinding(b)));
+  return c;
 }
 
 /** The pilot's mode; 0.3 development builds saved it as touchStickMode. */
