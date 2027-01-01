@@ -99,13 +99,16 @@ test('under a loading screen a frame builds much more; what only makes it lighte
 });
 
 test('a frame builds only as long as it stays in time for the screen, where it can be in time at all', () => {
-  const headset = createFrameRoom(), slow = createFrameRoom();
+  const screen = createFrameRoom(), headset = createFrameRoom(), slow = createFrameRoom();
   for (let i = 0; i < 1000; i++) {
-    headset(13.9, 8);
+    screen(13.9, 8);
+    headset(13.9, 5, 'headset');
     slow(30, 30);
   }
-  assert.ok(Math.abs(headset(13.9, 8)! - 1.9) < 0.1, 'what is left of its 13.9 ms, but a little');
-  assert.ok(headset(13.9, 13)! < 0, 'none after a frame that did much else already');
+  assert.ok(Math.abs(screen(13.9, 8)! - 1.9) < 0.1, 'what is left of its 13.9 ms, but a little');
+  assert.ok(Math.abs(headset(13.9, 5, 'headset')! - 1.9) < 0.1, 'less in a headset, whose picture takes more of the frame after the script');
+  assert.equal(screen(13.9, 13), 1, 'the least after a frame that did much else already');
+  assert.equal(headset(13.9, 9, 'headset'), 0.5);
   assert.equal(slow(30, 30), undefined);
 });
 

@@ -10,10 +10,14 @@ import type { TerrainChunk } from '@f-light/core/terrain';
 const LEAST = 2, MOST = 8, A_JOB = 0.2;
 /** The same while a loading screen covers the view: no smooth frame is owed, only one now and then for its shaders. */
 const COVERED = 100;
-/** ms of a frame left free: for what comes between two of them, and the last step begun. */
-const SPARE = 4;
-/** ms a frame builds even with less left; and with more jobs than MANY waiting it may be late: the scenery is far behind. */
-const FLOOR = 1, MANY = 120;
+/**
+ * ms of a frame left free, for what comes between two of them and the last step begun; and what one builds even with less left.
+ * A headset's picture is not done with the script: the page waits for the graphics process to have drawn it too, hands
+ * it over and is let go by the headset before the next may begin, all in the same frame.
+ */
+const SPARE = { screen: 4, headset: 7 }, FLOOR = { screen: 1, headset: 0.5 };
+/** With more jobs than these waiting a frame may be late: the scenery is far behind. */
+const MANY = 120;
 
 /**
  * How long a frame may build and still be in time for the screen, asked once all else in it is done. Built without
@@ -23,10 +27,10 @@ export function createFrameRoom() {
   /** ms from frame to frame, near the shortest of late, and what one spends on average without building. */
   let every = 1000 / 60, usual = 0;
   /** dt: ms since the last frame; spent: of this one so far. undefined: it is late whatever is built, as on a slow device. */
-  return (dt: number, spent: number): number | undefined => {
+  return (dt: number, spent: number, on: keyof typeof SPARE = 'screen'): number | undefined => {
     every += (Math.min(dt, 50) - every) * (dt < every ? 0.05 : 0.01);
     usual += (spent - usual) * 0.05;
-    return every - usual < FLOOR ? undefined : every - spent - SPARE;
+    return every - usual < 1 ? undefined : Math.max(FLOOR[on], every - spent - SPARE[on]);
   };
 }
 
@@ -63,7 +67,7 @@ export function createBuildQueue() {
     /** Each frame. covered: a loading screen is over the view; room: ms left of the frame (createFrameRoom), none given where it is late anyway. */
     run(covered = false, room = MOST) {
       if (!quick.size && !jobs.size && !ground.size && !last.size && !begun && !begunLast) return;
-      const wait = quick.size + jobs.size + ground.size, most = wait > MANY ? MOST : Math.min(MOST, Math.max(FLOOR, room));
+      const wait = quick.size + jobs.size + ground.size, most = wait > MANY ? MOST : Math.min(MOST, room);
       const until = performance.now() + (covered ? COVERED : Math.min(most, LEAST + A_JOB * wait));
       do {
         const now: Begun | undefined = begun ?? (quick.size || jobs.size || ground.size ? undefined : begunLast);
