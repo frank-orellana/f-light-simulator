@@ -560,14 +560,34 @@ kPad over Boston, Medium: 31 -> 58 fps, frames over 100 ms 35 -> 0.
   the next frame (city models, buildings, trees, ground, decoding a city's tiles). OpenStreetMap buildings are
   built in 25 cells on High and Ultra too.
 - The shadow maps are drawn anew once a second at most, not for each piece built.
-- The queue's time a frame grows with what waits (up to 8 ms). **Look whether the scenery keeps up**: with a
-  fixed 2 ms, long frames fell but 287 jobs waited at the end of the flight.
+- **The queue runs last in the frame, in the time left of it** (`createFrameRoom` in `render/buildQueue.ts`): at most 8 ms, more
+  the more jobs wait; at least 1 ms, or a busy frame after another would build nothing. A device that has under 1 ms free on average
+  is late whatever is built: it takes 2-8 ms as before, and so does any device with more than 120 jobs waiting.
+- **What arrives together is work too**: ten ground photos of 512 px came at once, 2-3 ms each on the page. Photos are read in a
+  worker (`render/photoWorker.ts`) and sent to the GPU as jobs of the queue; the water's pictures are painted a part at a time.
+- **Look whether the scenery keeps up**: with a fixed 2 ms, long frames fell but 287 jobs waited at the end of the flight. Compare how long
+  each kind of job waits for its start, not how many wait: new kinds of job raise that number by themselves.
 - **Loops belong in functions of their own, not right in the generator**: there the same loop takes 2x as long
   in Chrome and 3-5x in Firefox.
 - **Nothing is built twice** (`Footing` in `render/buildQueue.ts`): each finer ground tile used to rebuild all
   houses, trees and taxiways on it. All of Boston stands about 9 s sooner on the Blackview.
 - Single frames of 100-180 ms while a tile is built are what is left. The Satellite freezes for 1 to 1.5 s now
   and then with the script idle, in older builds too: look at a run's longest frames before its average.
+
+The last three changes to this (main 90f0f82f to 84af45be), Quest 3, VR, High, `pnpm bench --vr --against`, in turns; three runs each at the Mall, two at Boston:
+
+| | fps | Late frames/s | Script, median | Script p95 | Frame to frame p95 |
+|---|---|---|---|---|---|
+| `mallFlight`, before | 62-63 | 16-21 | 8.3-8.5 ms | 16.0-16.3 ms | 29-30 ms |
+| `mallFlight`, after | 62-63 | 15-17 | 9.8-9.9 ms | 13.6-13.9 ms | 23-25 ms |
+| `bostonFlight`, before | 64-66 | 11-12 | 7.9-8.3 ms | 14.6-14.9 ms | 24-25 ms |
+| `bostonFlight`, after | 66-67 | 10 | 9.0-9.1 ms | 11.4-11.5 ms | 22 ms |
+
+- The median rises because more frames build, each less: 520 of 900 at the Mall, 270 before. Without the queue's time a frame's script
+  is the same within 0.3 ms. Most late frames are not the streaming's: with all loaded, the same flight still has 85 to 120 of 900 over 20 ms.
+- The price is a later start. S21 on High, one run each: city parts 48 -> 105 ms, building cells 129 -> 387 ms (medians), ground the same.
+  Blackview on Low, one run each: city parts 687 -> 572, building cells 1297 -> 1607, none left at the end.
+  `mallFlight` moves 3 m a frame, 200 m/s in VR, and at its end all is there in the headset's picture, before and after alike.
 
 ### Draws and batches
 
