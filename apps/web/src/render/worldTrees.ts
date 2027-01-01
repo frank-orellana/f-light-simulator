@@ -108,7 +108,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
   }).catch((e: unknown) => { if (!disposed && !scene.isDisposed) reportMissing('far trees', e); });
 
   function disposeTemplate() {
-    batches.dispose();
+    batches.clear();
     template?.quad.dispose(false, false);
     template?.material.dispose(false, false); // keep impostors textures alive across scenery changes
     template = undefined;
@@ -380,6 +380,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
       disposed = true;
       for (const name of [...loaded.keys()]) drop(name);
       disposeTemplate();
+      batches.dispose();
       casterTemplates?.dispose();
       casterTemplates = undefined;
       impostors?.impostor.dispose();
