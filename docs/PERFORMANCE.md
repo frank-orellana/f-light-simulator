@@ -1952,6 +1952,9 @@ The laptop: 2 runs, Radeon integrated, Chromium at 3440 × 1440, Firefox at 1920
 
 So no device needs a still aircraft in the menu. Who stays there long waits longer after Fly than when the map was built meanwhile: the price of a menu that is only a menu.
 The menu downloads 64 MB for Boston and 18 MB for Marshfield (the map's own 56 and 9), all in after some 4 s here.
+With the map's files kept from a visit before (one run, Boston, main 70e106ad / now): Firefox 4.9 / 7.9 s after 10 s, 10.5 / 8.0 after 1.5; Chromium 3.5 / 6.2 and 6.5 / 5.3.
+A map looked at for less than 0.5 s downloads nothing; for 0.9 s on a fast line 5 to 11 MB, and no file more is begun once it is left. On a line of 4 Mbit/s, Fly after 2 s, main / now:
+Marshfield 23.9 / 19.0 s, Boston 29.7 / 27.6 (one run each, the server on the same PC).
 
 **What makes the first seconds stutter** (`pnpm bench --first --why`, RTX 2060, 3440 × 1440, 2026-12-30), and so what to keep to:
 
