@@ -103,6 +103,8 @@ into the root `package.json`. `pnpm check` fails on a root command that the dash
 - **Everything** when core's sources, the lockfile, the root package.json, a tsconfig, the lint rules, ambient types or the check itself changed; and always
   with `--full` and on GitHub.
 - **Lint:** the changed files and all whose types come from them, so a function made async is still caught where it is called.
+- **The documents:** in AGENTS.md and docs/ (not docs/others) every link, heading, file and `pnpm` command has to be there (`scripts/docs.ts`, 0.2 s). Write
+  a file by the end of its path, and a command of one package with it: `pnpm --filter geodata world-terrain`.
 - **Not twice:** a step that passed here on the same files is not run again (`node_modules/.cache/f-light/check.json`; `--full` ignores
   it). So `pnpm ship` right after `pnpm check` has little left to do, unless the pull brought something in.
 - **Quick the second time:** tsc keeps what it found beside each tsconfig (`*.tsbuildinfo`, not in git), and Node what it made of each source

@@ -163,13 +163,13 @@ the aircraft approaches, and some POIs ship with the app.
    Baked by the same importer and served from our host (Cloudflare R2 behind
    a CDN), never from the data providers.
    *Built:* core `worldTiles.ts` (tiles about square on the ground, axis-aligned in a map's frame;
-   `tilesAround` picks them by a quadtree). `pnpm world-terrain <ICAO | lat,lon> [km] [--out=dir]`
-   (geodata) bakes every tile a camera within that radius may draw into
+   `tilesAround` picks them by a quadtree). `pnpm --filter geodata world-terrain <ICAO | lat,lon> [km] [--out=dir]`
+   bakes every tile a camera within that radius may draw into
    `apps/web/public/tiles/terrain` (not in git; 216 tiles, about 5 MB, for the 10 km square round
    Marshfield): zoom 9 to 13 (a sample every 28 m), drawn to 12 km.
    - *False peaks:* the source's zooms 9 to 11 have spikes and pits up to kilometres high that zoom 12 lacks, so each of
      their pixels is kept within the zoom 12 ground there (geodata `place/elevation.ts`; a zoom 9 tile reads some 64
-     tiles of zoom 12, kept in the download cache). `pnpm world-terrain --check` (in `apps/tools/geodata`) lists the baked tiles that stand over 40 m
+     tiles of zoom 12, kept in the download cache). `pnpm --filter geodata world-terrain --check` lists the baked tiles that stand over 40 m
      off that ground, `--check --fix` bakes just those again; `--out=dir` for another folder than `data/places/tiles/terrain`.
    - *Anywhere unbaked:* `WORLD_TILES.minZoom` stays `9`; `worldTerrain.ts` falls back to
      `COARSE_ZOOMS = [6, 3]`: it fetches the enclosing `z6` (server) or `z3` (bundled) chunk and
@@ -250,7 +250,7 @@ the aircraft approaches, and some POIs ship with the app.
      250 m (`EDGE_BLEND`), and the physics stands on the eased tiles. A tile turning into its
      children can still shift the ground slightly.
    - The views following the aircraft may fly as far as world terrain is baked
-     (`FieldMap.worldReach`, 10 km at Marshfield, baked by `pnpm world-terrain KGHG`), and over
+     (`FieldMap.worldReach`, 10 km at Marshfield, baked by `pnpm --filter geodata world-terrain KGHG`), and over
      the whole of the city the map lies in, where it has one of its own (`cityArea`); the RC
      view keeps its line-of-sight limit.
 4. **POI packages.** A POI is fine terrain plus close-in imagery, trees and structures

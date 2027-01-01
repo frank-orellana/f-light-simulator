@@ -9,7 +9,7 @@ from airports: [SIGHTS.md](SIGHTS.md).
 
 The measure for the others.
 
-- **Airport:** a laser scan of 15 points a m² (2021) in which buildings are marked; `pnpm scan-buildings logan` makes the
+- **Airport:** a laser scan of 15 points a m² (2021) in which buildings are marked; `pnpm --filter geodata scan-buildings logan` makes the
   terminals of it.
 - **City:** its own open model of every building and bridge, with real roofs, in the public domain; `bostonModels.ts` reads
   it, `cityTiles.ts` puts it in the tiles.

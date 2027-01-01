@@ -51,6 +51,7 @@ const EVERY = [
   // As `pnpm lint`, each project by itself: its types are its own anyway, and together they took longer than all else.
   ...LINTED_PROJECTS.map((folder) => [`lint: ${folder.split('/').pop()}`, `${ESLINT} "${folder}/src/**/*.{ts,vue}"`, folder]),
   ['unused code', 'pnpm knip'],
+  ['docs', 'node scripts/docs.ts'],
   ['types: web', 'pnpm --filter @f-light/web exec vue-tsc --noEmit', 'apps/web'],
   // Its tests and browser tools, with Node's types (apps/web/tsconfig.test.json).
   ['types: web tests', 'pnpm --filter @f-light/web exec tsc --noEmit -p tsconfig.test.json', 'apps/web'],
@@ -58,7 +59,7 @@ const EVERY = [
   ...PROJECTS.map(([name, folder]) => [`tests: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} test`, folder]),
   ['types: virtual-controller', 'pnpm --filter virtual-controller build', 'apps/tools/virtual-controller'], // played by hand: it needs its Pico
   ['types: scripts', 'pnpm exec tsc --noEmit -p scripts/tsconfig.json', 'scripts'],
-  ['tests: scripts', 'node --test scripts/scope.test.ts scripts/commands.test.ts scripts/controllerDefaults.test.ts scripts/appBuild.test.ts scripts/webTest.test.ts scripts/turn.test.ts scripts/doneItems.test.ts scripts/landing.test.ts', 'scripts'],
+  ['tests: scripts', 'node --test scripts/scope.test.ts scripts/commands.test.ts scripts/controllerDefaults.test.ts scripts/appBuild.test.ts scripts/webTest.test.ts scripts/turn.test.ts scripts/doneItems.test.ts scripts/landing.test.ts scripts/docs.test.ts', 'scripts'],
   ['tests: lessons', 'node --import ./scripts/lessons/register.mjs --test scripts/lessons.test.ts', 'scripts'],
   // The web app's types and build are above; its tests are scans of its sources and profile
   // sync's run through Vite's module loader, with no browser.
@@ -122,9 +123,10 @@ function plan() {
       // Past this the list no longer fits a command line.
       if (own.length <= MOST_LINTED) command = `${ESLINT} ${own.map((file) => `"${file}"`).join(' ')}`;
     }
-    return [{ step: [name, command], mark: `${process.version} ${scope.mark(project)}` }];
+    // The documents each time: a file that is gone is a fault in them too, and it is over at once.
+    return [{ step: [name, command], mark: name === 'docs' ? undefined : `${process.version} ${scope.mark(project)}` }];
   });
-  const left = steps.filter(({ step, mark }) => passedBefore[step[0]] !== mark);
+  const left = steps.filter(({ step, mark }) => !mark || passedBefore[step[0]] !== mark);
   if (left.length < steps.length) console.log(`Passed already on the same files: ${steps.filter((s) => !left.includes(s)).map(({ step }) => step[0]).join(', ')}`);
   return left;
 }

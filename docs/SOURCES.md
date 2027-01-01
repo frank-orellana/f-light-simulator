@@ -11,11 +11,11 @@ are open ([tiltshift-maps/tiltshift](https://github.com/tiltshift-maps/tiltshift
 
 | Want | Look in |
 | --- | --- |
-| Is there a model? | `catalog/models.json`: `city`, `name`, place (WGS84), `file.triangles`. New York 807, San Francisco 354, Washington 260, Austin 240, Boston 201 |
-| What was it made from? | `catalog/sources.json` (joined by the model's id), `links.json` |
-| Which data is there for a city? | `catalog/datasets.json`: `city`, `name`, `url`, `terms`, `termsUrl`, `use` |
-| How was it built? | `repo/cities/<city>/`: the recipe, with dimensions and the sources they came from |
-| How do they fetch and join data? | `repo/docs/sources.md`, `repo/compiler/sources.py`, `dc_sources.py` |
+| Is there a model? | `data/tiltshift/catalog/models.json`: `city`, `name`, place (WGS84), `file.triangles`. New York 807, San Francisco 354, Washington 260, Austin 240, Boston 201 |
+| What was it made from? | `data/tiltshift/catalog/sources.json` (joined by the model's id), `links.json` |
+| Which data is there for a city? | `data/tiltshift/catalog/datasets.json`: `city`, `name`, `url`, `terms`, `termsUrl`, `use` |
+| How was it built? | `data/tiltshift/repo/cities/<city>/`: the recipe, with dimensions and the sources they came from |
+| How do they fetch and join data? | `data/tiltshift/repo/docs/sources.md`, `repo/compiler/sources.py`, `dc_sources.py` |
 | Look at it | `index.html`, or bring the `.glb` into the model editor |
 
 - **Axes:** metres, x east, y up, **z south** (ours is north: turn z round, and the triangles' winding with it).
