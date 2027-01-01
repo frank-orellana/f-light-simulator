@@ -8,9 +8,11 @@ export interface Point { x: number; y: number }
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 const upright = (width: number, height: number) => height >= width;
 
+/** The least width in a low window (a phone on its side in a browser that keeps its bars), px: in less the texts of its OSD lie over one another. */
+const READABLE = 105;
 /** The screen's width at 100 %, px, in a window of this size. */
 export const usualWidth = (width: number, height: number) =>
-  (upright(width, height) ? Math.min(150, width * 0.28, height * 0.14) : Math.min(170, width * 0.22, height * 0.27));
+  (upright(width, height) ? Math.min(150, width * 0.28, height * 0.14) : Math.min(170, width * 0.22, Math.max(READABLE, height * 0.27)));
 
 /** How much of the radio shows under its screen by default, in screen widths: less where the sticks need the room. */
 const under = (width: number, height: number) => (upright(width, height) ? 0.12 : height <= 500 ? 0.3 : 0.6);

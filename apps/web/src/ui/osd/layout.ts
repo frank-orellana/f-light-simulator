@@ -76,6 +76,8 @@ export const useCompact = () => useMedia('((orientation: portrait) and (max-widt
 export const COMPACT_FLAPS: Record<Orientation, OsdPlacement> = { landscape: { x: 1, y: 0.12 }, portrait: { x: 1, y: 0.56 } };
 /** On its side in a browser that keeps its bars: as high as it goes, beside the help button, or the right stick would cover it. */
 export const SHORT_FLAPS: OsdPlacement = { x: 0.93, y: 0 };
+/** The flight data there: beside the left stick, which reaches up to the buttons, from the bottom up. The sticks are as wide as the height they take. */
+export const shortData = (scale: number) => ({ left: 'calc(var(--sticks-space, 0px) + 12px)', top: 'auto', bottom: '0', transform: `scale(${scale})`, transformOrigin: '0 100%' });
 export const useShort = () => useMedia('(orientation: landscape) and (max-height: 340px)');
 
 export function useMedia(media: string) {
