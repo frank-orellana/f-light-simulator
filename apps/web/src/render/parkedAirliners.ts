@@ -87,6 +87,9 @@ export function createParkedAirliners(scene: Scene, builds: BuildQueue) {
   }
 
   function withoutWorker() {
+    // What is asked for later starts another: this one would not answer.
+    worker?.terminate();
+    worker = undefined;
     for (const kind of coming.keys()) make(kind, () => airlinerShape(kind));
   }
 
