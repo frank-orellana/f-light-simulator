@@ -342,13 +342,13 @@ export function groundMaterial(
       textures.forEach((t, n) => { if (t === before) textures[n] = photo; });
       before.dispose();
       packPhoto(scene, photo);
-    } catch (err) {
-      if (!gone) console.warn('A photo of the ground is missing', err);
     } finally {
       scene.removePendingData(wait);
     }
   };
-  const takeAll = () => images.forEach((_, i) => { void take(i); });
+  const takeAll = () => images.forEach((_, i) => {
+    take(i).catch((err: unknown) => { if (!gone) console.warn('A photo of the ground is missing', err); });
+  });
   takeAll();
   const again = scene.getEngine().onContextRestoredObservable.add(takeAll);
   material.onDisposeObservable.add(() => {
