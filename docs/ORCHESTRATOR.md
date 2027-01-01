@@ -59,6 +59,8 @@ Your task names this section; where the two differ, the task wins. AGENTS.md hol
   (a trial: geodata's README, "A trial beside the live maps"). Push your branch and don't merge it, unless the task says so.
 - **Never wait longer than 4 minutes at a time.** Your cache lasts 5: after that your whole conversation is paid for again, some 400,000 weighted tokens
   (on 1 January 2027 31 % of four hours' use, 40 waits). When nothing but a job of over an hour is left, report and end; the orchestrator reads its result.
+- **One wait per message, and nothing beside it.** Several `sleep`s or waits in one message run one after another: five of 174 s took 14 minutes, and two workers' caches
+  expired 14 times in 90 minutes that way (1 January 2027). Wait with `pnpm job wait`.
 - **Long commands:** `pnpm job run NAME [--heavy] -- COMMAND` in the background, then `pnpm job wait NAME` with a 240 s timeout ([TOOLS.md](TOOLS.md), "Several agents
   on one computer"); exit 3 means that it still runs. Several steps in one job, so that there is one wait. `--heavy` for baking, benchmarks and full checks: it doesn't start while
   the computer is hot. At most 4 lanes of a bake while others work.

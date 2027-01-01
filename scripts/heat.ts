@@ -18,7 +18,7 @@ export interface HeatSettings {
 export const DEFAULTS: HeatSettings = {
   everySeconds: 2,
   limits: [{ seconds: 60, degrees: 95 }, { seconds: 300, degrees: 92 }, { seconds: 600, degrees: 85 }],
-  resumeAt: 65,
+  resumeAt: 70,
   resumeSeconds: 10,
   keepDays: 60,
 };

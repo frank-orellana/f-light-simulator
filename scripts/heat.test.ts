@@ -17,13 +17,13 @@ function feed(averages: Averages, from: number, seconds: number, processor: numb
   return events;
 }
 
-test('each average has its own limit, and it is cool again at 65', () => {
+test('each average has its own limit, and it is cool again at 70', () => {
   const quick = new Averages();
   assert.deepEqual(feed(quick, 0, 60, 70), []);
   assert.deepEqual(feed(quick, 60, 30, 99), []);
   assert.equal(feed(quick, 90, 60, 99).length, 1);
   assert.match(quick.why, /^processor: 1 min average 9[5-9].*limit 95$/);
-  assert.deepEqual(feed(quick, 150, 120, 70), []);
+  assert.deepEqual(feed(quick, 150, 120, 75), []);
   assert.deepEqual(feed(quick, 270, 20, 60), ['cool 4']);
   const middle = new Averages();
   assert.deepEqual(feed(middle, 0, 200, 93), []);
