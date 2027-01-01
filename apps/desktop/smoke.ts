@@ -119,7 +119,8 @@ try {
         window[action]();
       }, action);
       const muted = action === 'hide' || action === 'minimize';
-      await page.waitForFunction((hidden) => document.hidden === hidden && document.visibilityState === (hidden ? 'hidden' : 'visible'), muted, { timeout: 5000 });
+      // By a timer: a hidden page gets no frames, and the usual wait looks once a frame.
+      await page.waitForFunction((hidden) => document.hidden === hidden && document.visibilityState === (hidden ? 'hidden' : 'visible'), muted, { timeout: 5000, polling: 100 });
       const deadline = Date.now() + 5000;
       while (await game.evaluate(window => window.webContents.isAudioMuted()) !== muted) {
         if (Date.now() > deadline) throw new Error('Unexpected audio state after ' + action);
