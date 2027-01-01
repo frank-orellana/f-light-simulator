@@ -1497,6 +1497,7 @@ High and Ultra only. The three maps (`render/sceneryShade.ts`) are kept, and eac
 moves on, the nearest every 60 m. Babylon now does its per-mesh work for the first of each group alike (`SceneryShadow`), and
 the rest follow with all still bound: the frame that draws the 3000 m map over Boston 19.7 -> 6.6 ms longer than others
 (PC, CPU 4x slower). Same picture. Satellite, Boston flight on High: 44-45 -> 46-47 fps.
+In VR the largest is drawn in strips over four frames ("In flight", under "Why standing still was not 72").
 
 ### Text over the picture, on a phone whose GPU is late
 
@@ -1621,7 +1622,8 @@ the script (8 ms); then the page waits in `GetGpuFenceHandle` until Chromium's G
 16 KB never fill their list; then handing the picture over and the next frame's start (about 2 ms). That is 13.5 ms of the 13.9 there are, and each frame with a little more
 script ran late, until one was missed: 4 a second. It was not the GPU (shrinking the picture to 8 × 8 pixels changed nothing), nor the headset (with nothing drawn 72, and again under 72
 once an empty loop made the script as long).
-- **The cure**: `render/headStart.ts` has the list handed over twice on the way, after 42 and 77 % of the draws, so the GPU process works beside the script. The picture is the same.
+- **The cure**: `render/headStart.ts` has the list handed over twice on the way, after 15 and 85 % of the picture's own draws (shadow maps do not count), so the GPU process works beside
+  the script. While that process is still busy, Chromium hands over only a list that is half full, so the second place has to fill it that far. The picture is the same.
 - Not in the middle of the picture: `gl.flush()` every 20 draws cost the GPU 3 ms and one fence 2 ms, as each makes it begin the picture's pass again. A flush before
   the picture, after the shadow maps, costs nothing and wins about half. A query wins nothing.
 - It rests on Chromium's list being 1 MB and handed over by itself at a sixteenth. Should frames of 14 ms come back after an update of the headset's browser, look there first.
@@ -1639,8 +1641,31 @@ once an empty loop made the script as long).
 
 - To see it again: trace the browser over devtools (`Tracing.start` on the browser's own session, categories `toplevel`, `gpu`, `xr`) and look at
   `OnFrame`, `ExecuteRAFCallbacks` and `GetGpuFenceHandle` on `CrRendererMain`, and `CommandBuffer::Flush` on `CrGpuMain`.
-- **In flight** it is not 72 yet: about 9 % of the frames come late. Three in four of those took over 12 ms themselves, script and wait together, mostly as
-  scenery is built; for the rest no cause is known.
+#### In flight
+
+A flight's frame has about 2 ms to spare, and the graphics chip (10 ms) is not what it lacks. So 1 to 3 ms more in any one place costs a frame. What the late ones had in common (Mall):
+
+| What | Cost in VR | Now |
+|---|---|---|
+| Ground photos decoded | 364 a flight, most twice, several at once on all cores: 25-35 % of the frames around them late | A window takes none finer than it shows (`WINDOWS` in `worldTerrain.ts`), decoded once it is near; one at a time, four while more than 8 wait |
+| Files fetched by the page | 170 a flight, eight turns of 0.3-1 ms each between frames | A worker fetches, keeps and reads them (`platform/fileWorker.ts`): one message each. The desktop app's `flight://` stays on the page |
+| Builds | The frame's room did not know what comes after the script; 8 ms in every frame with over 120 jobs waiting | `SPARE`, `FLOOR` and `BEHIND` for a headset in `buildQueue.ts` |
+| The 4096 px shadow map | 300 draws more in one frame: 24-48 % of those late, now 5 % | In four strips over four frames, into a second map shown once it is whole (48 MB, VR only); what it draws is looked up the frame before |
+| Looking up which tiles and buildings are wanted | 0.6-0.9 ms 120 times a flight; 1.4-4.7 ms twice a second | Only when a photo changes the choice; a few tiles a frame |
+
+| Quest 3, High, before -> after, in turns (1 January 2027) | fps (of 72) | late frames a second | slowest twentieth of frames, ms |
+|---|---|---|---|
+| Mall, flight, four runs each | 67, 67, 66, 66 -> 70, 70, 71, 70 | 11, 10, 12, 12 -> 7, 5, 6, 5 | 23 -> 19 |
+| Boston, flight, two runs each | 69, 70 -> 72, 71 | 8, 7 -> 3, 4 | 21 -> 17 |
+| Boston: avenue, Zakim, Longfellow | 71, 70, 72 -> 73, 73, 72 | 4, 5, 2 -> 0, 1, 0 | 18, 19, 18 -> 17, 17, 17 |
+| Mall: Monument, Capitol; Boston: street | 72 -> 72 | 0 to 1 -> 0 to 1 | 17 -> 17 |
+
+- **The method**: trace a flight and take the frames whose start comes over 20 ms after the last. For each kind of event (a build, a decode, a fetch, a shadow map)
+  compare the share of late frames around it with the share of all; what lies far above is a cause. Then look at the main thread between one `ExecuteRAFCallbacks` and the
+  next: work there is in no script time. Fly the same flight again with all loaded: what is then gone was streaming.
+- Two equal flights differ by up to 1 % of their frames, and one second of some flights loses 30 for no cause in the page: two runs at least.
+- What is left: frames in which everything takes longer at once (other threads, garbage collection of 4 ms about twice a second), and builds the first time over a place.
+- The aircraft's own shadow map less often: no gain shown.
 
 ### Tried and left out
 
