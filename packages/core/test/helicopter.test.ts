@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  availablePower, Helicopter, hoverPower, SPOOL_UP, trimRotor, type HeliSpec,
+  availablePower, Helicopter, hoverPower, rotorLoads, SPOOL_UP, trimRotor, type HeliSpec,
 } from '../src/helicopter.ts';
 import { PISTON_TRAINER, SPORT_450 } from '../src/helicopters.ts';
 import { ASSIST_LEVELS } from '../src/assist.ts';
@@ -241,6 +241,18 @@ test('piston helicopter stays finite at low rotor RPM, high forward speed, and t
   const s = heli.state;
   for (const v of [...s.position, ...s.velocity, ...s.orientation, ...s.rates, s.parts!.discPitch!, s.parts!.discRoll!]) {
     assert.ok(Number.isFinite(v), `non-finite value ${v}`);
+  }
+});
+
+test('a rotor slowed or stopped in fast air drags as flat plates at most, by the square of the speed', () => {
+  for (const spec of [PISTON_TRAINER, SPORT_450]) {
+    const { rotor: b } = spec, blades = b.blades * b.chord * b.radius; // m²
+    for (const share of [0, 0.02, 0.1, 0.3]) for (const air of [5, 20, 40, 80]) for (const pitch of [-0.2, 0, 0.2]) {
+      const { torque } = rotorLoads(b, share * b.rpm * 2 * Math.PI / 60, pitch, 0, air, 0, 1.225, { thrust: 0, torque: 0, loading: 0, stalled: 0 });
+      const speed = Math.hypot(air, share * b.rpm * 2 * Math.PI / 60 * b.radius, 1);
+      const plates = 0.5 * 1.225 * speed * speed * 1.3 * blades * b.radius; // all of them at the tip, square to the air
+      assert.ok(Math.abs(torque) < 2 * plates, `${b.rpm} rpm rotor at ${share * 100} %, ${air} m/s: ${torque} N·m`);
+    }
   }
 });
 
