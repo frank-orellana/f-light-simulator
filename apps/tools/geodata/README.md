@@ -39,7 +39,7 @@ pnpm landmarks gnis MA RI                        # GNIS Domestic Names by state 
 # 4. Build a place for f-light-simulator (docs/POI_MANIFEST.md) into data/places/<slug>/
 pnpm places build plymouth          # a place by slug or airport code, from place-settings/<slug>.json
 pnpm places build KPYM              # a new airport gets a settings file, all on Default
-pnpm places build KGHG --offline    # only what is cached in data/cache/build
+pnpm places build KGHG --offline    # only what is cached in data/cache/build; fails where one piece is not (new 1 m heights, after a change of the ground): then once without it
 pnpm world-terrain KGHG            # shared world terrain tiles around it
 pnpm world-terrain --check --fix   # finds baked tiles with false peaks or holes, and bakes those again
 pnpm scan-buildings logan          # an airport's buildings from a public laser scan: scans/logan.json -> logan.solids.json (in Git)
