@@ -6,12 +6,54 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { _electron, type ElectronApplication } from 'playwright';
+import type { BrowserWindow } from 'electron';
+import { _electron, type ElectronApplication, type JSHandle, type Page } from 'playwright';
 import { checkFlight, checkPicture, flyFromWelcome } from '../web/e2e/freeFlight.ts';
 import { offlineMaps } from './offlineMaps.ts';
 import { help } from '../../scripts/help.ts';
 
 help(import.meta.url);
+
+/**
+ * Minimised in flight: the flight is paused, and the 3D view and the menu's aircraft are no longer drawn, while the frames in which the
+ * controllers are read go on. (Not the reads: the game leaves the controllers alone in an automated browser.) Back, it is drawn again.
+ */
+async function checkHidden(page: Page, game: JSHandle<BrowserWindow>) {
+  await page.evaluate(() => {
+    const counts = { draws: 0, frames: 0, told: 0, last: '' }, gl = WebGL2RenderingContext.prototype;
+    for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'] as const) {
+      const draw = gl[name] as (...args: unknown[]) => void;
+      (gl as unknown as Record<string, unknown>)[name] = function (this: unknown, ...args: unknown[]) {
+        counts.draws++;
+        if (document.hidden) counts.last = new Error().stack ?? '';
+        draw.apply(this, args);
+      };
+    }
+    const frame = () => { counts.frames++; requestAnimationFrame(frame); };
+    frame();
+    document.addEventListener('visibilitychange', () => { counts.told++; });
+    Object.assign(globalThis, { counts });
+  });
+  /** What is counted from now over two seconds. */
+  const count = () => page.evaluate(async () => {
+    const { counts } = globalThis as unknown as { counts: { draws: number; frames: number; told: number; last: string } }, from = { ...counts };
+    await new Promise((later) => setTimeout(later, 2000));
+    return { ...counts, draws: counts.draws - from.draws, frames: counts.frames - from.frames };
+  });
+  const shown = await count();
+  await game.evaluate((window) => { window.minimize(); });
+  await page.waitForFunction(() => document.hidden, undefined, { timeout: 5000 });
+  await page.getByRole('button', { name: /^Resume/ }).waitFor(); // the menu: paused
+  await page.waitForTimeout(1000);
+  const hidden = await count();
+  await game.evaluate((window) => { window.restore(); });
+  await page.waitForFunction(() => !document.hidden, undefined, { timeout: 5000 });
+  console.log(`In 2 s: ${shown.draws} draws in ${shown.frames} frames in flight, ${hidden.draws} in ${hidden.frames} minimised.`);
+  // Scenery that is still being built goes on, with a draw a frame into its own textures.
+  if (!hidden.frames || hidden.draws / hidden.frames > shown.draws / shown.frames / 10 || hidden.told !== 1) throw new Error(`The window draws while minimised, or its frames stop. ${hidden.last}`);
+  await page.evaluate((before) => { Object.assign(globalThis, { before }); }, await page.evaluate(() => (globalThis as unknown as { counts: { draws: number } }).counts.draws));
+  await page.waitForFunction(() => { const { counts, before } = globalThis as unknown as { counts: { draws: number }; before: number }; return counts.draws > before; });
+}
 
 const profile = mkdtempSync(join(tmpdir(), 'f-light-desktop-'));
 const executablePath = process.argv[2], offline = !!executablePath && !process.argv.includes('--test') && !process.argv.includes('--dev');
@@ -70,11 +112,13 @@ try {
     await checkPicture(page);
     await checkFlight(page);
     const game = await electron.browserWindow(page);
+    await checkHidden(page, game);
     for (const action of ['hide', 'showInactive', 'minimize', 'restore'] as const) {
       await game.evaluate((window, action) => {
         window[action]();
       }, action);
       const muted = action === 'hide' || action === 'minimize';
+      await page.waitForFunction((hidden) => document.hidden === hidden && document.visibilityState === (hidden ? 'hidden' : 'visible'), muted, { timeout: 5000 });
       const deadline = Date.now() + 5000;
       while (await game.evaluate(window => window.webContents.isAudioMuted()) !== muted) {
         if (Date.now() > deadline) throw new Error('Unexpected audio state after ' + action);

@@ -43,12 +43,12 @@ test('batches keep a known runtime and drop an unknown one', () => {
 test('the desktop preload API is read only in its known shape', async () => {
   const { desktopBridgeFrom } = await import('../src/runtime.ts');
   const does = async () => {};
-  const session = { load: does, save: does, clear: does }, signIn = { open: does, onReturn: does };
-  assert.deepEqual(desktopBridgeFrom({ version: 1, steam: true, session, signIn }), { version: 1, steam: true, session, signIn });
-  assert.deepEqual(desktopBridgeFrom({ version: 1, steam: false, session, signIn, extra: 1 }), { version: 1, steam: false, session, signIn });
+  const session = { load: does, save: does, clear: does }, signIn = { open: does, onReturn: does }, window = { onHidden: does };
+  assert.deepEqual(desktopBridgeFrom({ version: 1, steam: true, session, signIn, window }), { version: 1, steam: true, session, signIn, window });
+  assert.deepEqual(desktopBridgeFrom({ version: 1, steam: false, session, signIn, window, extra: 1 }), { version: 1, steam: false, session, signIn, window });
   for (const v of [
-    undefined, null, 'steam', { version: 2, steam: true, session, signIn }, { version: 1, steam: 'yes', session, signIn },
-    { steam: true, session, signIn }, { version: 1, steam: true }, { version: 1, steam: true, session: { ...session, load: 1 }, signIn },
+    undefined, null, 'steam', { version: 2, steam: true, session, signIn, window }, { version: 1, steam: 'yes', session, signIn, window }, { version: 1, steam: true, session, signIn },
+    { steam: true, session, signIn, window }, { version: 1, steam: true }, { version: 1, steam: true, session: { ...session, load: 1 }, signIn, window },
   ])
     assert.equal(desktopBridgeFrom(v), undefined);
 });

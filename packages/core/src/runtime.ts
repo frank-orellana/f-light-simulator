@@ -48,6 +48,10 @@ export interface DesktopBridge {
     /** Hears each address the browser comes back with, one that opened the app included. */
     onReturn(heard: (url: string) => void): void;
   };
+  window: {
+    /** Hears each time the window is minimised or hidden (true), and is back (false). */
+    onHidden(heard: (hidden: boolean) => void): void;
+  };
 }
 
 const hasFunctions = (value: unknown, names: readonly string[]) =>
@@ -58,7 +62,7 @@ export function desktopBridgeFrom(value: unknown): DesktopBridge | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
   const v = value as Record<string, unknown>;
   if (v.version !== 1 || typeof v.steam !== 'boolean') return undefined;
-  if (!hasFunctions(v.session, ['load', 'save', 'clear']) || !hasFunctions(v.signIn, ['open', 'onReturn'])) return undefined;
-  const { session, signIn } = value as DesktopBridge;
-  return { version: 1, steam: v.steam, session, signIn };
+  if (!hasFunctions(v.session, ['load', 'save', 'clear']) || !hasFunctions(v.signIn, ['open', 'onReturn']) || !hasFunctions(v.window, ['onHidden'])) return undefined;
+  const { session, signIn, window } = value as DesktopBridge;
+  return { version: 1, steam: v.steam, session, signIn, window };
 }

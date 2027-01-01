@@ -19,4 +19,8 @@ contextBridge.exposeInMainWorld('fLightDesktop', Object.freeze({
       void take();
     },
   }),
+  window: Object.freeze({
+    /** Hears each time the window is minimised or hidden (true), and is back (false). */
+    onHidden: (/** @type {(hidden: boolean) => void} */ heard) => { ipcRenderer.on('window:hidden', (_, hidden) => { heard(hidden === true); }); },
+  }),
 }));

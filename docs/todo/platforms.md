@@ -25,17 +25,14 @@ platforms it affects. Sound and full screen on the keyboard are in [Screen and s
 - [ ] Turning the screen in the iOS app (none yet): `screen.orientation.lock` never works on
       iPhone; give it a plugin like the Android app's (`ScreenTurnPlugin.java`), or a fixed
       orientation in its settings. *iOS app.*
-- [ ] Hidden window in Electron: with background throttling off, `document.hidden` stays false, so
-      the game keeps drawing while minimised, and the frame report and telemetry sent on
-      `visibilitychange` wait until quit. Send hidden and shown from the preload API and treat them
-      as `document.hidden` (keep reading the controllers). *Electron.*
 - [ ] Keep the screen on in the apps while flying with a controller: the game asks for the Screen
       Wake Lock (`platform/wakeLock.ts`, browsers done). Check that Android's WebView keeps the
       screen on with it (the kPad, 2+ minutes with a gamepad), else the app's own plugin sets
       `FLAG_KEEP_SCREEN_ON` while flying. *Android and iOS apps.*
-- [ ] Saving a file (controller file, account data export; `<a download>` with a blob URL):
-      Android's WebView ignores it, so use Capacitor's Filesystem and Share in the apps. Check the
-      save dialog in Electron and downloads on Quest and iOS Safari. *Apps, Electron, Quest, iOS.*
+- [ ] Saving a file (controller file, account data export): in the Android app done since 2026-12-26
+      (`PhonePlugin.java` puts it in Downloads, no permission asked); see on the phone that it opens
+      from there. Check the save dialog in Electron and downloads on Quest and iOS Safari; an iOS app
+      needs a way of its own (`<a download>` is ignored there too). *Android, Electron, Quest, iOS.*
 - [ ] Opening a file (controller import, `<input type="file">`): check the picker in the Android
       and iOS apps, Electron and Quest. *Apps, Electron, Quest.*
 - [ ] Saves in the apps: iOS can clear an app's WebView storage, so keep the profile with

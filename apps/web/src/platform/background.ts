@@ -1,7 +1,7 @@
 // The game sent to the background: another tab or app, the screen turned off. The page stops
 // there, so the flight is paused under the menu rather than carried on from where it was on
 // return. The Android app's activity can pause without the page being hidden: Capacitor's
-// pause event counts too. (The desktop app is never hidden: todo/platforms.md, Electron.)
+// pause event counts too. The desktop app's window counts as the page (desktop.ts, followWindow).
 import { reportAsyncError } from './errors';
 
 /** Calls away() each time the game goes to the background; returns its stop. */
