@@ -127,12 +127,11 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Monument Valley (SIGHTS.md, "Monument Valley"), before it is published:
       - [ ] Its photos (Utah 2011, Arizona 2017) from the USGS or AWS, as for the Grand Canyon.
 - [ ] Hoover Dam (SIGHTS.md, "Hoover Dam"), before it is published:
-      - [ ] Still soft or plain up close: the photo on the steep slopes by the dam's ends, the brown visitor centre, the asphalt on the crest.
-      - [ ] Small teeth left: low on the dam's Arizona edge, and along the ledges and the road's edge by the car park (the finer ground on steep parts).
       - [ ] Compare heights as for Monument Valley.
       - [ ] Measure it on phones. On Frank's PC it costs about what Boston does.
       - [ ] It loads slowly: 32 s on High and 84 s on Ultra in `pnpm bench` (processor 4x slower), its tiles already made. Washington took 60 s on High.
       - [ ] The spillways as shapes.
+      - [ ] The visitor centre's entrance building (stepped bronze glass) and the car park's decks on Nevada's side as shapes; rock that stands in points between the pilasters at the crest's Nevada end.
       - [ ] Its photos from the USGS or AWS, as for the Grand Canyon.
 - [ ] Landmarks as models of the library, so that they are edited in the model editor (Frank, 2026-12-30). What is designed by hand becomes a model; what is computed from a city's data or scans
       (ordinary buildings, bridges and terminals) stays computed; race gates, training markers and cockpit gauges stay in code. Compare pictures and triangles before each one is replaced. In this order:

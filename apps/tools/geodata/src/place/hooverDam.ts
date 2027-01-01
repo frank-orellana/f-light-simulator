@@ -63,6 +63,6 @@ export async function* hooverDam(tile: TileKey): AsyncGenerator<CityPart> {
   const b = tileBounds(tile);
   if (lat < b.south || lat >= b.north || lon < b.west || lon >= b.east) return;
   yield* made ??= modelParts(libraryModel('hooverDam'), {
-    place: { lat, lon, elevation: 0 }, at: [east, north], heading: HEADING, lot: 1, facades: { powerhouse: 'concrete', walk: 'concrete' }, clears: [[-70, -165], [70, -165], [70, 60], [135, 60], [90, 135], [0, 155], [-90, 135], [-150, 0], [-100, -20], [-70, 40]],
+    place: { lat, lon, elevation: 0 }, at: [east, north], heading: HEADING, lot: 1, facades: { powerhouse: 'concrete', walk: 'concrete', visitor: 'concrete', visitorGlass: 'glass' }, clears: [[-70, -165], [70, -165], [70, 60], [135, 60], [90, 135], [0, 155], [-90, 135], [-150, 0], [-100, -20], [-70, 40]],
   });
 }

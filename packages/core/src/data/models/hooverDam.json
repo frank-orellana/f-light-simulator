@@ -7,9 +7,11 @@
   "materials": {
     "concrete": { "colour": "#cfc3ad", "rough": 0.95 },
     "walk": { "colour": "#ddd4c2", "rough": 0.95 },
-    "road": { "colour": "#55534f", "rough": 0.95 },
+    "road": { "colour": "#63615c", "rough": 0.95 },
+    "line": { "colour": "#c9a23c", "rough": 0.9 },
     "powerhouse": { "colour": "#d9cfbb", "rough": 0.9 },
-    "visitor": { "colour": "#b98f6c", "rough": 0.9 },
+    "visitor": { "colour": "#bd9a80", "rough": 0.9 },
+    "visitorGlass": { "colour": "#a9745a", "rough": 0.3 },
     "roof": { "colour": "#8c8577", "rough": 0.7 },
     "glass": { "colour": "#2f3a40", "rough": 0.3 },
     "bronze": { "colour": "#5a4a35", "rough": 0.5, "metal": 0.5 },
@@ -19,6 +21,8 @@
     { "id": "near", "shape": "group", "detail": "high", "parts": [
       { "id": "dam", "shape": "lathe", "profile": [[51, 0], [152.3, 0], [152.3, 178.7], [138.6, 178.7], [136.3, 166], [134.3, 158], [132.3, 153], [128.3, 144], [122.3, 132], [112.3, 119], [92.3, 91], [72.3, 63], [52.3, 41]], "arc": [-1.0821, 1.0821], "sides": 48, "material": "concrete", "solid": true },
       { "id": "road", "shape": "lathe", "profile": [[141.4, 178.6], [149.6, 178.6], [149.6, 179], [141.4, 179]], "arc": [-1.0821, 1.0821], "sides": 48, "material": "road" },
+      { "id": "middleLines", "shape": "lathe", "profile": [[145.29, 178.9], [145.44, 178.9], [145.44, 179.03], [145.29, 179.03]], "arc": [-1.0821, 1.0821], "sides": 24, "material": "line" },
+      { "id": "middleLines2", "shape": "lathe", "profile": [[145.56, 178.9], [145.71, 178.9], [145.71, 179.03], [145.56, 179.03]], "arc": [-1.0821, 1.0821], "sides": 24, "material": "line" },
       { "id": "upstreamWalk", "shape": "lathe", "profile": [[149.6, 178.6], [152.3, 178.6], [152.3, 180.3], [151.8, 180.3], [151.8, 179.2], [149.6, 179.2]], "arc": [-1.0821, 1.0821], "sides": 48, "material": "walk" },
       { "id": "downstreamWalk", "shape": "lathe", "profile": [[138.6, 178.6], [141.4, 178.6], [141.4, 179.2], [139.1, 179.2], [139.1, 180.3], [138.6, 180.3]], "arc": [-1.0821, 1.0821], "sides": 48, "material": "walk" },
       { "id": "pilaster0", "shape": "group", "at": [0, 0, 137.6], "heading": 0, "parts": [
@@ -138,8 +142,12 @@
       { "id": "transformers", "shape": "box", "at": [-34.5, 12.2, -150], "size": [4, 4.4, 5.5], "material": "steel", "repeat": { "count": 9, "step": [0, 0, 16] }, "mirror": "x" },
       { "id": "roofVents", "shape": "box", "at": [-52, 33.9, -150], "size": [4, 1.8, 6], "material": "concrete", "repeat": { "count": 13, "step": [0, 0, 12] }, "mirror": "x" },
       { "id": "visitorCentre", "shape": "cylinder", "at": [-119, 174, 3], "radius": 16, "height": 24, "sides": 24, "material": "visitor", "solid": true },
-      { "id": "visitorTower", "shape": "cylinder", "at": [-126, 178, 28], "radius": 6, "height": 34, "sides": 8, "material": "visitor", "solid": true },
-      { "id": "visitorGlass", "shape": "cylinder", "at": [-126, 192, 28], "radius": 6.12, "height": 5, "sides": 8, "material": "glass" }
+      { "id": "visitorParapet", "shape": "lathe", "at": [-119, 0, 3], "profile": [[15.5, 185.9], [16.2, 185.9], [16.2, 187.1], [15.5, 187.1]], "sides": 24, "material": "visitor" },
+      { "id": "visitorTerrace", "shape": "cylinder", "at": [-119, 186.05, 3], "radius": 15.5, "height": 0.1, "sides": 24, "material": "roof" },
+      { "id": "visitorWindows", "shape": "lathe", "at": [-119, 0, 3], "profile": [[15.5, 177.5], [16.1, 177.5], [16.1, 181.4], [15.5, 181.4]], "arc": [1.309, 3.1416], "sides": 7, "material": "visitorGlass" },
+      { "id": "visitorTower", "shape": "cylinder", "at": [-126, 171.25, 28], "radius": 6, "height": 20.5, "sides": 8, "material": "visitor", "solid": true },
+      { "id": "visitorGlass", "shape": "cylinder", "at": [-126, 187.75, 28], "radius": 6, "height": 12.5, "sides": 8, "material": "visitorGlass", "solid": true },
+      { "id": "visitorCap", "shape": "cylinder", "at": [-126, 194.5, 28], "radius": 6.25, "height": 1, "sides": 8, "material": "visitor", "solid": true }
     ] },
     { "id": "far", "shape": "group", "detail": "low", "parts": [
       { "id": "dam", "shape": "lathe", "profile": [[51, 0], [152.3, 0], [152.3, 179.2], [138.6, 179.2], [134.3, 158], [122.3, 132], [112.3, 119], [52.3, 41]], "arc": [-1.0821, 1.0821], "sides": 16, "material": "concrete", "solid": true },
@@ -169,7 +177,8 @@
       { "id": "wing", "shape": "box", "at": [-52.5, 12.5, -79], "size": [29, 41, 162], "material": "powerhouse", "mirror": "x", "solid": true },
       { "id": "deck", "shape": "box", "at": [-30, 1, -79], "size": [16, 18, 162], "material": "concrete", "mirror": "x", "solid": true },
       { "id": "visitorCentre", "shape": "cylinder", "at": [-119, 174, 3], "radius": 16, "height": 24, "sides": 8, "material": "visitor", "solid": true },
-      { "id": "visitorTower", "shape": "cylinder", "at": [-126, 178, 28], "radius": 6, "height": 34, "sides": 8, "material": "visitor", "solid": true }
+      { "id": "visitorTower", "shape": "cylinder", "at": [-126, 171.25, 28], "radius": 6, "height": 20.5, "sides": 8, "material": "visitor", "solid": true },
+      { "id": "visitorGlass", "shape": "cylinder", "at": [-126, 188.25, 28], "radius": 6, "height": 13.5, "sides": 8, "material": "visitorGlass", "solid": true }
     ] }
   ]
 }
