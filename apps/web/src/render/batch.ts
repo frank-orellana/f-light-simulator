@@ -29,7 +29,7 @@ export const setBatched = (mesh: AbstractMesh) => { batched.add(mesh); };
 
 /** What there is to a mesh of a batch besides its place. */
 export interface Hooks {
-  /** Puts in `out` which of its indices to draw for this camera, or of another mesh's; else all its first part's. */
+  /** Puts in `out` which of its indices to draw for this camera, or of another mesh's; else all its first part's. None: a count of 0. */
   pick?(camera: Camera, out: { start: number; count: number; mesh: Mesh }): void;
   /** What of the shader's is its own, set just before it is drawn. */
   bind?(effect: Effect): void;
@@ -191,6 +191,7 @@ class Host extends Mesh {
       run.start = sub.indexStart;
       run.count = sub.indexCount;
       if (camera) hooks?.pick?.(camera, run);
+      if (!run.count) continue;
       const { mesh } = run, { geometry } = mesh;
       hooks?.bind?.(effect);
       if (geometry && fillMode === Material.TriangleFillMode && isPooled(geometry)) {
