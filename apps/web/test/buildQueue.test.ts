@@ -125,8 +125,17 @@ test('far behind, a screen\'s frame builds on though it is late for it; a headse
   const spent = (jobs: number, on: 'screen' | 'headset') => {
     const queue = createBuildQueue(), start = now;
     for (let i = 0; i < jobs; i++) queue.add({}, function* () { for (;;) { now += 0.1; yield; } });
-    queue.run(false, 0.5, on);
+    queue.run(undefined, 0.5, on);
     return Math.round(now - start);
   };
   assert.deepEqual([spent(130, 'screen'), spent(60, 'screen'), spent(130, 'headset'), spent(60, 'headset')], [8, 1, 4, 2]);
+});
+
+test('what the place itself is comes before the ground round it', () => {
+  const queue = createBuildQueue(), done: string[] = [];
+  queue.add({}, () => { done.push('trees'); });
+  queue.addGround({}, () => { done.push('ground'); });
+  queue.addFirst({}, function* () { done.push('field'); yield; done.push('field built'); });
+  queue.run('loading');
+  assert.deepEqual(done, ['field', 'field built', 'ground', 'trees']);
 });
