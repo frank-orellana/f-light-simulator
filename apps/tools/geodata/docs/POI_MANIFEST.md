@@ -64,7 +64,7 @@ The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its
 | `terrain` | `{file, format: 'FLTR', sourceId}` |
 | `mountains` | optional `{file, format: 'FLMT', sourceId, photo, photoSourceId}`: absent where the skyline 12 to 120 km out is flat (docs/TERRAIN.md, "Distant mountains") |
 | `skyline` | optional `{file, format: 'FLWP', sourceId}`: absent where no city model with tall buildings is within 7 km (docs/TERRAIN.md, "Skylines") |
-| `features` | `{trees?, buildings?, water?, streets?}`, each `{file, sourceId}`; `streets` also has `format: 'FLST'` (core `streetFile.ts`: a class, a width and a line in dm per street, no tunnels); `trees` also has `format: 'FLTE'` (core `treeFile.ts`: species and a seed per tree, sorted by 125 m tiles with an index) |
+| `features` | `{trees?, buildings?, water?, streets?}`, each `{file, sourceId}`; `streets` also has `format: 'FLST'` (core `streetFile.ts`: a class, a width and a line in dm per street, whether it is on a bridge and whether it is unpaved, no tunnels); `trees` also has `format: 'FLTE'` (core `treeFile.ts`: species and a seed per tree, sorted by 125 m tiles with an index) |
 | `landmarks[]` | `{id, name, kind, lat, lon, x, z, size_m, sourceId}` from the `landmarks` table within `bounds`; rows of one kind under nearly the same name within 500 m are one (Wikidata's kept: `src/landmarks/merge.ts`) |
 | `worldReach_m` | how far around the origin world terrain tiles should be baked, and an aircraft may fly; the game adds the map's own city (core `cityModels.ts`) |
 | `detailZones[]` | optional `{name?, x, z, radius_m, maxZoom}`: circles where world tiles stream past z13 |

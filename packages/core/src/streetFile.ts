@@ -7,7 +7,7 @@
 //     0  'FLST' (4 ASCII)            4  version, Uint16 = 1       6  zero, Uint16
 //     8  origin x, Float64 (m)       16 origin z, Float64 (m)     24 line count, Uint32
 //   Lines, one after the other:
-//     class: Uint8 (into STREET_KINDS), flags: Uint8 (1 = on a bridge), width: Uint16 (dm), points: Uint16
+//     class: Uint8 (into STREET_KINDS), flags: Uint8 (bits: 1 = on a bridge, 2 = unpaved), width: Uint16 (dm), points: Uint16
 //     points: x, z Int16 each (dm from the origin)
 /** What a street is, as OpenMapTiles classes it. */
 export const STREET_KINDS = [
@@ -22,6 +22,8 @@ export interface Street {
   points: [number, number][];
   /** It stands above the ground (or the water) here. */
   bridge?: true;
+  /** Dirt, gravel or sand, as the map says; one that it says nothing of is paved. */
+  unpaved?: true;
 }
 
 export const STREET_FILE_VERSION = 1;
@@ -30,7 +32,7 @@ const MAGIC = [0x46, 0x4c, 0x53, 0x54]; // 'FLST'
 const HEADER_BYTES = 28;
 const LINE_BYTES = 6;
 const POINT_BYTES = 4;
-const BRIDGE = 1;
+const BRIDGE = 1, UNPAVED = 2;
 /** Farther than any map's origin is from its own files', m. */
 const FAR = 1e7;
 
@@ -50,7 +52,7 @@ export function encodeStreets(origin: { x: number; z: number }, streets: readonl
     if (!(width > 0 && width <= 65535)) throw new Error(`street file: street ${i} width ${s.width_m}`);
     if (s.points.length < 2 || s.points.length > 65535) throw new Error(`street file: street ${i} has ${s.points.length} points`);
     view.setUint8(at, kind);
-    view.setUint8(at + 1, s.bridge ? BRIDGE : 0);
+    view.setUint8(at + 1, (s.bridge ? BRIDGE : 0) | (s.unpaved ? UNPAVED : 0));
     view.setUint16(at + 2, width, true);
     view.setUint16(at + 4, s.points.length, true);
     at += LINE_BYTES;
@@ -79,7 +81,7 @@ export function decodeStreets(buffer: ArrayBuffer | ArrayBufferView): Street[] {
   let at = HEADER_BYTES;
   for (let i = 0; i < count; i++) {
     if (at + LINE_BYTES > bytes.byteLength) throw new Error('street file: truncated');
-    const kind = STREET_KINDS[view.getUint8(at)], bridge = view.getUint8(at + 1) & BRIDGE;
+    const kind = STREET_KINDS[view.getUint8(at)], flags = view.getUint8(at + 1);
     const width_m = view.getUint16(at + 2, true) / 10, n = view.getUint16(at + 4, true);
     if (!kind) throw new Error(`street file: street ${i} of an unknown class`);
     if (!width_m || n < 2) throw new Error(`street file: street ${i} damaged`);
@@ -87,7 +89,7 @@ export function decodeStreets(buffer: ArrayBuffer | ArrayBufferView): Street[] {
     if (at + n * POINT_BYTES > bytes.byteLength) throw new Error('street file: truncated');
     const points: [number, number][] = [];
     for (let k = 0; k < n; k++, at += POINT_BYTES) points.push([x0 + view.getInt16(at, true) / 10, z0 + view.getInt16(at + 2, true) / 10]);
-    streets.push({ kind, width_m, points, ...(bridge ? { bridge: true as const } : {}) });
+    streets.push({ kind, width_m, points, ...(flags & BRIDGE ? { bridge: true as const } : {}), ...(flags & UNPAVED ? { unpaved: true as const } : {}) });
   }
   return streets;
 }

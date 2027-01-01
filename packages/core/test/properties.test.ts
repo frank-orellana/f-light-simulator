@@ -74,10 +74,11 @@ test('a street file reads back its streets, points within the stored rounding', 
     width_m: fc.double({ min: 0.1, max: 6000, noNaN: true }),
     points: fc.array(fc.tuple(offset, offset), { minLength: 2, maxLength: 12 }),
     bridge: fc.option(fc.constant(true as const), { nil: undefined }),
+    unpaved: fc.option(fc.constant(true as const), { nil: undefined }),
   });
   await fc.assert(fc.property(origin, fc.array(street, { maxLength: 20 }), (o, given) => {
-    const streets: Street[] = given.map(({ bridge, points, ...s }) => ({
-      ...s, points: points.map(([dx, dz]) => [o.x + dx, o.z + dz] as [number, number]), ...(bridge ? { bridge } : {}),
+    const streets: Street[] = given.map(({ bridge, unpaved, points, ...s }) => ({
+      ...s, points: points.map(([dx, dz]) => [o.x + dx, o.z + dz] as [number, number]), ...(bridge ? { bridge } : {}), ...(unpaved ? { unpaved } : {}),
     }));
     const bytes = encodeStreets(o, streets);
     const read = decodeStreets(bytes);
@@ -86,6 +87,7 @@ test('a street file reads back its streets, points within the stored rounding', 
       const g = streets[i];
       assert.equal(s.kind, g.kind);
       assert.equal(s.bridge, g.bridge);
+      assert.equal(s.unpaved, g.unpaved);
       assert.ok(Math.abs(s.width_m - g.width_m) <= 0.051);
       assert.equal(s.points.length, g.points.length);
       s.points.forEach(([x, z], k) => assert.ok(Math.abs(x - g.points[k][0]) <= 0.051 && Math.abs(z - g.points[k][1]) <= 0.051));

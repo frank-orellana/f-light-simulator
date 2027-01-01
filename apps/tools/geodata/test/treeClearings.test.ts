@@ -51,6 +51,13 @@ test('streetsIn: a street over two tiles is whole and there once, a railway is n
   assert.ok(near.every((s) => s.points.every(([x]) => Math.abs(x - r.x1) <= 100.001)), 'cut at the square');
 });
 
+test('a street is unpaved only where the map says so', () => {
+  const road = (unpaved: boolean) => ({ line: [[0, 2048], [4096, 2048]] as [number, number][], half: 10, paved: 8, drawn: 4, kind: 'minor', bridge: unpaved, unpaved });
+  const tiles = [{ tile, clearings: { extent: 4096, buildings: [], green: [], water: [], roads: [road(false), road(true)] } }];
+  const r = tileRect(origin, tile), streets = streetsIn(origin, tiles, { x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2, half: 3000 });
+  assert.deepEqual(streets.map(({ bridge, unpaved }) => [bridge, unpaved]), [[undefined, undefined], [true, true]]);
+});
+
 test('the server keeps street tiles of today\'s format only', async () => {
   const { isValidDynamicTile, keptWorldTile } = await import('../src/place/onDemandTiles.ts');
   const { encodeStreetTile } = await import('../src/place/simCore.ts');

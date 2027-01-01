@@ -5,12 +5,15 @@ import { clipLine, decodeStreets, encodeStreets, type Street } from '../src/stre
 const streets: Street[] = [
   { kind: 'motorway', width_m: 14, points: [[4000, -100], [4100.5, -99.9], [4200, 3000]], bridge: true },
   { kind: 'service', width_m: 4.5, points: [[3990, 12.3], [3991, 12.4]] },
+  { kind: 'minor', width_m: 7.5, points: [[3990, 20], [3991, 30]], unpaved: true },
+  { kind: 'minor', width_m: 7.5, points: [[3991, 30], [3995, 40]], bridge: true, unpaved: true },
 ];
 
 test('a street file gives back its streets, counted from an origin far from the map\'s', () => {
   const read = decodeStreets(encodeStreets({ x: 4000, z: 0 }, streets));
-  assert.deepEqual(read.map(({ kind, width_m, bridge }) => ({ kind, width_m, bridge })), [
-    { kind: 'motorway', width_m: 14, bridge: true }, { kind: 'service', width_m: 4.5, bridge: undefined }]);
+  assert.deepEqual(read.map(({ kind, width_m, bridge, unpaved }) => ({ kind, width_m, bridge, unpaved })), [
+    { kind: 'motorway', width_m: 14, bridge: true, unpaved: undefined }, { kind: 'service', width_m: 4.5, bridge: undefined, unpaved: undefined },
+    { kind: 'minor', width_m: 7.5, bridge: undefined, unpaved: true }, { kind: 'minor', width_m: 7.5, bridge: true, unpaved: true }]);
   read.forEach((s, i) => s.points.forEach(([x, z], k) => {
     assert.ok(Math.abs(x - streets[i].points[k][0]) < 0.051 && Math.abs(z - streets[i].points[k][1]) < 0.051);
   }));

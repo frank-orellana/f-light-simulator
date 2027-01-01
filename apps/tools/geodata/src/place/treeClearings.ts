@@ -31,7 +31,7 @@ const STREET_WIDTH_M: Record<StreetKind, number> = {
 export const isWater = ({ type, tags }: { type: number; tags: ReadonlyMap<string, unknown> }) =>
   type === 3 && tags.get('brunnel') !== 'tunnel' && tags.get('intermittent') !== 1 && tags.get('class') !== 'swimming_pool';
 
-export interface TileRoad { line: [number, number][]; half: number; paved: number; /** Half as wide as it is drawn. */ drawn: number; kind: string; bridge: boolean }
+export interface TileRoad { line: [number, number][]; half: number; paved: number; /** Half as wide as it is drawn. */ drawn: number; kind: string; bridge: boolean; /** OpenStreetMap says so; one without a surface there is taken as paved. */ unpaved: boolean }
 export interface TileClearings extends TreeClearings { roads: TileRoad[] }
 
 
@@ -67,7 +67,7 @@ async function load(tile: TileKey): Promise<TileClearings> {
     const kind = String(f.tags.get('class')), wide = ROAD_HALF_M[kind], over = f.tags.get('brunnel');
     if (f.type !== 2 || !wide || over === 'tunnel') return [];
     return decodeMvtGeometryRings(f.geom).map((line) => ({
-      line, half: wide.half / metresPerUnit, paved: wide.paved / metresPerUnit, drawn: (isStreet(kind) ? STREET_WIDTH_M[kind] / 2 : wide.paved) / metresPerUnit, kind, bridge: over === 'bridge',
+      line, half: wide.half / metresPerUnit, paved: wide.paved / metresPerUnit, drawn: (isStreet(kind) ? STREET_WIDTH_M[kind] / 2 : wide.paved) / metresPerUnit, kind, bridge: over === 'bridge', unpaved: f.tags.get('surface') === 'unpaved',
     }));
   });
   return { extent, buildings: [...areas('building'), ...landmarkPlots(tile, extent)], roads, green: areas('landcover', GREEN), water: (layers.get('water')?.features ?? []).filter(isWater).map((f) => decodeMvtGeometryRings(f.geom)) };
@@ -95,10 +95,10 @@ export function streetsIn(origin: GeoPoint, tiles: Awaited<ReturnType<typeof squ
   return tiles.flatMap(({ tile, clearings }) => {
     const r = tileRect(origin, tile), w = (r.x1 - r.x0) / clearings.extent, h = (r.z1 - r.z0) / clearings.extent;
     const inside = { x0: Math.max(r.x0, x - half), z0: Math.max(r.z0, z - half), x1: Math.min(r.x1, x + half), z1: Math.min(r.z1, z + half) };
-    return clearings.roads.flatMap(({ line, kind, bridge }) => {
+    return clearings.roads.flatMap(({ line, kind, bridge, unpaved }) => {
       if (!isStreet(kind)) return []; // a railway
       return clipLine(line.map(([px, py]) => [r.x0 + px * w, r.z1 - py * h] as const), inside)
-        .map((points): Street => ({ kind, width_m: STREET_WIDTH_M[kind], points, ...(bridge ? { bridge: true as const } : {}) }));
+        .map((points): Street => ({ kind, width_m: STREET_WIDTH_M[kind], points, ...(bridge ? { bridge: true as const } : {}), ...(unpaved ? { unpaved: true as const } : {}) }));
     });
   });
 }
