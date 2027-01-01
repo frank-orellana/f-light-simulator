@@ -59,6 +59,7 @@ import { buildCabin, type Cabin } from './cabin';
 import { createCockpitCover, type Hidden } from './cockpitCover';
 import { createTreeFocus, type Curve } from './treeFocus';
 import { drawInOwnDepth, drawOwnParts } from './ownDepth';
+import { preparePacking } from './packPhoto';
 import { isMovingPart, moveParts, PROP_DISC, type MovingModel } from './movingParts';
 import { mergeStillParts } from './stillParts';
 import { createGhost } from './ghost';
@@ -323,6 +324,7 @@ export function startRenderer(
     });
   });
   const scene = new Scene(engine);
+  preparePacking(scene);
   scene.skipPointerMovePicking = true; // nothing in the scene is picked with the pointer
   // What is cut out (the trees) from near to far: they overlap many deep, and what is behind a
   // tree already drawn is skipped. Babylon's own order is by material.
