@@ -2,19 +2,10 @@
   "version": 1,
   "id": "longBridgeSwingSpan",
   "category": "buildings",
-  "source": {
-    "origin": "own",
-    "licence": "own"
-  },
+  "source": { "origin": "own", "licence": "own" },
   "materials": {
-    "steel": {
-      "colour": "#6b6259",
-      "rough": 0.8
-    },
-    "stone": {
-      "colour": "#a39d90",
-      "rough": 0.95
-    }
+    "steel": { "colour": "#6b6259", "rough": 0.8 },
+    "stone": { "colour": "#a39d90", "rough": 0.95 }
   },
   "parts": [
     { "id": "near", "shape": "group", "detail": "high", "parts": [
@@ -23,9 +14,9 @@
       { "id": "riseChord", "shape": "box", "at": [4.9, 18.85, 9.95], "pitch": 1.3946, "size": [0.5, 7.41, 0.5], "material": "steel", "mirror": "xz", "solid": true },
       { "id": "highChord", "shape": "box", "at": [4.9, 19.5, 0], "size": [0.5, 0.55, 13.6], "material": "steel", "mirror": "x", "solid": true },
       { "id": "endPost", "shape": "box", "at": [4.9, 12.7, 37.45], "pitch": 0.5732, "size": [0.5, 13.09, 0.5], "material": "steel", "mirror": "xz", "solid": true },
-      { "id": "post", "shape": "box", "at": [4.9, 12.7, 34], "size": [0.32, 11, 0.4], "repeat": { "count": 4, "step": [0, 0, -6.8] }, "material": "steel", "mirror": "xz", "solid": true },
+      { "id": "post", "shape": "box", "at": [4.9, 12.7, 34], "size": [0.32, 11, 0.4], "material": "steel", "repeat": { "count": 4, "step": [0, 0, -6.8] }, "mirror": "xz", "solid": true },
       { "id": "middlePost", "shape": "box", "at": [4.9, 13.35, 6.8], "size": [0.45, 12.3, 0.5], "material": "steel", "mirror": "xz", "solid": true },
-      { "id": "brace", "shape": "box", "at": [4.9, 12.7, 30.6], "pitch": -0.5537, "size": [0.3, 12.93, 0.3], "material": "steel", "mirror": "xz", "solid": true, "repeat": { "count": 3, "step": [0, 0, -6.8] } },
+      { "id": "brace", "shape": "box", "at": [4.9, 12.7, 30.6], "pitch": -0.5537, "size": [0.3, 12.93, 0.3], "material": "steel", "repeat": { "count": 3, "step": [0, 0, -6.8] }, "mirror": "xz", "solid": true },
       { "id": "steepBrace", "shape": "box", "at": [4.9, 12.7, 10.2], "pitch": -0.5537, "size": [0.3, 12.93, 0.3], "material": "steel", "mirror": "xz", "solid": true },
       { "id": "middleBrace", "shape": "box", "at": [4.9, 13.35, 3.4], "pitch": -0.505, "size": [0.35, 14.05, 0.35], "material": "steel", "mirror": "xz", "solid": true },
       { "id": "tie", "shape": "box", "at": [0, 18.2, 34], "size": [9.8, 0.4, 0.4], "material": "steel", "repeat": { "count": 4, "step": [0, 0, -6.8] }, "mirror": "z", "solid": true },
@@ -38,7 +29,7 @@
       { "id": "farLow", "shape": "box", "at": [4.9, 7.2, 0], "size": [0.5, 1.5, 82.4], "material": "steel", "mirror": "x", "solid": true },
       { "id": "farTop", "shape": "box", "at": [4.9, 18.5, 0], "size": [0.6, 0.8, 68], "material": "steel", "mirror": "x", "solid": true },
       { "id": "farEnd", "shape": "box", "at": [4.9, 12.7, 37.45], "pitch": 0.5732, "size": [0.6, 13.09, 0.6], "material": "steel", "mirror": "xz", "solid": true },
-      { "id": "farPost", "shape": "box", "at": [4.9, 12.7, 6.8], "size": [0.6, 11, 0.6], "repeat": { "count": 3, "step": [0, 0, 13.6] }, "material": "steel", "mirror": "xz", "solid": true },
+      { "id": "farPost", "shape": "box", "at": [4.9, 12.7, 6.8], "size": [0.6, 11, 0.6], "material": "steel", "repeat": { "count": 3, "step": [0, 0, 13.6] }, "mirror": "xz", "solid": true },
       { "id": "farPlatform", "shape": "box", "at": [0, 19.6, 0], "size": [10.4, 0.3, 12], "material": "steel" },
       { "id": "farPier", "shape": "box", "at": [0, 1, 0], "size": [9, 9.7, 9], "material": "stone" }
     ] }
