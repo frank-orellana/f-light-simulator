@@ -44,6 +44,24 @@ test('Babylon is given one of each group of casters alike, not all', () => {
   for (const list of lists) assert.deepEqual(list, ['a', 'c']);
 });
 
+test('in VR the large map is drawn anew in strips, in a map that is shown once it is whole', async () => {
+  const engine = new NullEngine(), scene = new Scene(engine), box = MeshBuilder.CreateBox('a', {}, scene), strips: number[][] = [];
+  box.material = new StandardMaterial('m', scene);
+  Object.assign(engine, { enableScissor: (...at: number[]) => { strips.push(at); }, disableScissor: () => {} });
+  new FreeCamera('camera', new Vector3(0, 2, -5), scene);
+  const shade = createSceneryShade(scene, new DirectionalLight('sun', new Vector3(-1, -2, 1), scene), false), maps = () => scene.textures.length;
+  let now = 0;
+  const fly = async (x: number, frames: number, inParts: boolean) => { for (let i = 0; i < frames; i++) { shade.update(() => ({ trees: [box], buildings: [] }), 1, new Vector3(x, 0, 0), () => 0, inParts, now += 14); scene.render(); await new Promise((r) => setTimeout(r)); } };
+  await fly(0, 10, true);
+  assert.deepEqual([strips.length, maps()], [0, 3], 'the first whole: there is none to show meanwhile');
+  await fly(130, 10, true);
+  assert.deepEqual([strips, maps()], [[0, 128, 256, 384].map((from) => [0, from, 512, 128]), 4]);
+  await fly(1000, 10, true);
+  assert.equal(strips.length, 4, 'after a jump at once');
+  await fly(1000, 1, false);
+  assert.equal(maps(), 3, 'the second is let go of outside VR');
+});
+
 test('turning the shadows on takes no light from a mesh: Babylon would not draw it until its new shader is made', () => {
   const scene = new Scene(new NullEngine()), sun = new DirectionalLight('sun', new Vector3(-1, -2, 1), scene);
   const ground = MeshBuilder.CreateBox('ground', {}, scene);

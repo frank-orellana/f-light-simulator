@@ -928,7 +928,7 @@ export function startRenderer(
       field?.update(eye, plane.position, vr ?? main.camera, curve, hidden);
     }
     const sceneryEnd = performance.now();
-    sun.update(graphics.shadows, graphics.scenery === 'ultra', shadowCasters, plane.position, sceneryCasters(), (freeCamActive && freeCam ? freeCam : main.camera).globalPosition, raceGround);
+    sun.update(graphics.shadows, graphics.scenery === 'ultra', shadowCasters, plane.position, sceneryCasters(), (freeCamActive && freeCam ? freeCam : main.camera).globalPosition, raceGround, !!vr);
     if (cabin && !freeCamActive && getView() === 'cockpit') cabin.update(state, dt);
     moving?.update(state);
     low?.update(state);

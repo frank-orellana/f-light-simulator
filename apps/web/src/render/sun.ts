@@ -79,11 +79,11 @@ export function createSun(scene: Scene) {
      * Each frame, once the scenery near the eye is shown: the shadows asked for (sharp: from
      * larger maps near the eye, on Ultra), of the
      * aircraft's meshes (a new list when they change), with the aircraft at this place, and of
-     * the scenery round the eye (see sceneryShade.ts) on this ground.
+     * the scenery round the eye (see sceneryShade.ts) on this ground, its large map in parts or at once.
      */
     update(
       next: ShadowDetail, sharp: boolean, aircraft: readonly AbstractMesh[], at: Vector3,
-      scenery: { casters(): Casters; version: number } | undefined, eye: Vector3, ground: (x: number, z: number) => number,
+      scenery: { casters(): Casters; version: number } | undefined, eye: Vector3, ground: (x: number, z: number) => number, inParts = false,
     ) {
       if (next !== detail || sharp !== sharper) {
         detail = next;
@@ -103,7 +103,7 @@ export function createSun(scene: Scene) {
       plane.copyFrom(at);
       const towards = sun.direction; // no new vector each frame
       sun.position.set(at.x - towards.x * BEFORE, at.y - towards.y * BEFORE, at.z - towards.z * BEFORE);
-      if (scenery) shade?.update(scenery.casters, scenery.version, eye, ground);
+      if (scenery) shade?.update(scenery.casters, scenery.version, eye, ground, inParts);
     },
   };
 }
