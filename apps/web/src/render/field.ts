@@ -43,8 +43,9 @@ import { disposeTrees, loadTreeFile, loadTrees, plantTrees, type Planted } from 
 import type { TreeBox } from './worldTrees';
 import { createMapObjects, paintedMesh } from './mapObjects';
 import { buildRunwayOverlay } from './runwayOverlay';
-import { createTreeBatches } from './treeBatch';
+import { createTreeBatches, isSkipped } from './treeBatch';
 import { createBatch, isBatched, isDrawnLate } from './batch';
+import { createPool } from './pool';
 import type { BuildQueue } from './buildQueue';
 import { slabTop, type GroundPart } from './onGround';
 import { createStreets } from './streets';
@@ -97,7 +98,7 @@ const FLAT_ROOF = [0.38, 0.37, 0.36] as const;
  * have in the physics, all of one material. Each stands from just below the ground to its top,
  * where the physics puts its surface; a pitched roof rises from its top (eaves) to its ridge.
  * photo: the ground's material when it shows aerial photos, which then show on paving too.
- * Houses are in tiles that show within reach; hangars and large flat buildings show from anywhere.
+ * Houses are in tiles that show within reach; hangars and large flat buildings show from anywhere. walled: both, for a batch.
  */
 function buildStructures(scene: Scene, structures: readonly Structure[], paint: Paint, reach: number, scenery: SceneryDetail, photo?: Material) {
   const tinted = houseMaterial(paint('tinted', 1, 1, 1)); // coloured per house
@@ -176,6 +177,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
   const meshes: Mesh[] = [...overlays];
   const buildings: Mesh[] = [];
   const houses: Mesh[] = []; // the tiles among them
+  const pool = createPool(scene);
   const used = new Set<Material>();
   for (const [name, material] of Object.entries(parts)) {
     const matrices = placed[name];
@@ -193,19 +195,17 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
     buildings.push(mesh);
   }
   for (const [key, tile] of tiles) {
-    const mesh = tile.mesh(`houses@${key}`, scene, tinted);
-    if (reach !== Infinity) mesh.addLODLevel(reach + TILE * 0.71, null);
-    houses.push(mesh);
+    houses.push(tile.mesh(`houses@${key}`, scene, tinted, pool));
   }
-  if (large) buildings.push(large.mesh('buildings', scene, tinted));
-  meshes.push(...houses, ...(large ? buildings.slice(-1) : []));
-  buildings.push(...houses);
-  if (!houses.length && !large) tinted.dispose();
+  const walled = large ? [...houses, large.mesh('buildings', scene, tinted, pool)] : houses;
+  meshes.push(...walled);
+  buildings.push(...walled);
+  if (!walled.length) tinted.dispose();
   // Materials not on this map.
   for (const material of Object.values(parts)) {
     if (!used.has(material) && material !== photo) material.dispose();
   }
-  return { all: meshes, buildings, houses, runways: overlays, slabs };
+  return { all: meshes, buildings, houses, walled, runways: overlays, slabs };
 }
 
 const onTerrain = keptMaps.store<Promise<FieldMap>>();
@@ -450,6 +450,18 @@ export function buildField(
     }
   }
   finish(meshes, new Set(builtStructures.buildings.map((m) => m.material)));
+  /** The map's own houses and large buildings, once they are finished: drawn as the world's are (worldBuildings.ts). */
+  function batchWalled() {
+    const batch = createBatch('houses', scene), tiles = new Set(builtStructures.houses), far = (reach + TILE * 0.71) ** 2;
+    for (const mesh of builtStructures.walled) {
+      const { centerWorld: middle } = mesh.getBoundingInfo().boundingSphere;
+      batch.add(mesh, tiles.has(mesh) ? { pick: (camera, out) => {
+        if (Vector3.DistanceSquared(middle, camera.globalPosition) > far || isSkipped(camera, mesh)) out.count = 0;
+      } } : {});
+    }
+    return batch;
+  }
+  let walled = batchWalled();
   const ground = createBatch('terrain', scene, { last: true });
   for (const { mesh, pick } of blocks) ground.add(mesh, { pick });
   function setObjects(objects: FieldMap['objects']) {
@@ -461,13 +473,14 @@ export function buildField(
   setObjects(map.objects);
   function setBuildings(structures: FieldMap['structures']) {
     const old = new Set<AbstractMesh>(builtStructures.buildings);
+    walled.dispose();
     for (const mesh of builtStructures.buildings) { reaches.delete(mesh); boxes.delete(mesh); isHouse.delete(mesh); }
     meshes.splice(0, meshes.length, ...meshes.filter((m) => !old.has(m)));
     for (const material of new Set(builtStructures.buildings.map((m) => m.material))) material?.dispose(true, true);
     for (const mesh of old) mesh.dispose();
     // The paving stays as it is.
-    const { buildings: made, houses } = buildStructures(scene, withoutCity(map, structures).map((s) => (isBuildingKind(s.kind) ? s : { ...s, removed: true })), paint, reach, scenery, photo);
-    builtStructures = { ...builtStructures, buildings: made, houses };
+    const { buildings: made, houses, walled: batched } = buildStructures(scene, withoutCity(map, structures).map((s) => (isBuildingKind(s.kind) ? s : { ...s, removed: true })), paint, reach, scenery, photo);
+    builtStructures = { ...builtStructures, buildings: made, houses, walled: batched };
     for (const mesh of houses) {
       isHouse.add(mesh);
       if (reach !== Infinity) reaches.set(mesh, reach + TILE * 0.71);
@@ -475,6 +488,7 @@ export function buildField(
     for (const mesh of made) mesh.setEnabled(buildingsShown);
     meshes.push(...made);
     finish(made, new Set(made.map((m) => m.material)));
+    walled = batchWalled();
     version = ++versions;
     stale = true;
     lastEye.x = Infinity; // the tiles in reach, at the next update
@@ -585,6 +599,7 @@ export function buildField(
       const materials = new Set([...meshes.map((m) => m.material), ...authored.materials]);
       for (const m of nearest?.materials ?? []) materials.add(m);
       ground.dispose();
+      walled.dispose();
       treeBatches.dispose();
       for (const mesh of [...meshes, ...authored.meshes]) mesh.dispose();
       nearest?.dispose();

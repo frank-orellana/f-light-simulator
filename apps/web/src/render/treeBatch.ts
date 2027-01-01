@@ -23,6 +23,8 @@ import { createTreeOrder, REACH } from './treeOrder';
 /** Cameras that leave out tiles they could see: the radio's (radioScreen.ts). */
 const skips = new WeakMap<Camera, (mesh: AbstractMesh, eye: Vector3) => boolean>();
 export const skipTiles = (camera: Camera, skip: (mesh: AbstractMesh, eye: Vector3) => boolean) => { skips.set(camera, skip); };
+/** Whether this camera leaves it out: for tiles that another batch draws (field.ts). */
+export const isSkipped = (camera: Camera, mesh: AbstractMesh) => !!skips.get(camera)?.(mesh, camera.globalPosition);
 
 /**
  * m that a tile may be out of its material's range (distanceFade.ts) and still be drawn: a headset's eyes stand
