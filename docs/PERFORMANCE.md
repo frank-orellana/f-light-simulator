@@ -1946,6 +1946,15 @@ session is waited for 2 s. Chrome (PC) gives the context back after a first cras
 soon after: then only a reload helps, and it does. Checks: `pnpm playthrough "lost context"` (also in VR), `pnpm lost-context`
 (`--crash`: a real loss; `--on SERIAL`: in a flight on a phone, with `--sleep` its screen off for a minute).
 
+**A frame that throws** (`render/frames.ts`; draw every scene with its `drawFrames` and `renderScene`, not with `engine.runRenderLoop`): Babylon
+asks for the next frame only after this one returned, so an error used to stop the picture for good. Now it goes to the browser's `reportError`,
+as if nobody had caught it (telemetry's `uncaught`, the console, the tests' page errors), once for each place it comes from (the last four calls), and the next frame comes;
+in VR too, and when what threw was a listener round the drawing. Cut off in the middle of a shadow map, the scene gets its camera, matrices
+and render target back. A step of the flight that threw is skipped, not flown again, and what was left of its frame is flown with the next one (0.4 s at most).
+After 3 s in which every frame failed the view is made anew, as after a lost context (out of VR as well); the second time the flight stands still, the player is told
+to reload, and telemetry has a `fatal` `frames_failed`. The guard costs less than can be measured (under 0.1 µs a frame).
+Check: `pnpm playthrough "frames throw"`.
+
 The preview (`preview.ts`) and the flight (`scene.ts`) are two engines with a WebGL context each, so
 a model is still parsed and compiled twice.
 

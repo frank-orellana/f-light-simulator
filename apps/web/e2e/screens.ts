@@ -1268,6 +1268,67 @@ export const lostContext = Object.assign(async (page: Page, note: Note) => {
   if (after.buffers < before.buffers * 0.8 || after.textures < before.textures * 0.8) note(`lost context: not all is drawn again: ${JSON.stringify({ before, after })}`);
 }, { before: async (page: Page) => { for (const script of [countGraphics, hearSound, keepPreset]) await page.addInitScript(script); } });
 
+/** What the game's picture is made to fail with (failFrames). */
+export const MADE_TO_FAIL = 'made to fail by the playthrough';
+type Fails = typeof globalThis & { __fail: 'not' | 'once' | 'this view' | 'always'; __drawn: number };
+/** In the page: what draws in the game's picture throws as __fail says; __drawn: what did not. Not its clearing, which the emulated headset does too. */
+function failFrames(message: string) {
+  const page = globalThis as Fails, gl = WebGL2RenderingContext.prototype, game = new WeakSet<WebGL2RenderingContext>(), failed = new WeakSet<WebGL2RenderingContext>();
+  page.__fail = 'not';
+  page.__drawn = 0;
+  const look = (context: WebGL2RenderingContext) => {
+    if ((context.canvas as HTMLCanvasElement).matches?.('#app > canvas')) game.add(context); // the emulated headset moves it elsewhere
+    if (!game.has(context)) return;
+    const how = page.__fail;
+    if (how === 'once' || how === 'this view') page.__fail = 'not';
+    if (how === 'this view') failed.add(context);
+    if (how === 'once' || how === 'always' || failed.has(context)) throw new Error(message);
+    page.__drawn++;
+  };
+  const { drawElements, drawElementsInstanced } = gl;
+  gl.drawElements = function (...how) { look(this); drawElements.apply(this, how); };
+  gl.drawElementsInstanced = function (...how) { look(this); drawElementsInstanced.apply(this, how); };
+}
+/** Frames that throw: one (the next is drawn), all of a view (another is made, out of VR too), all (the player is told). Told as page errors, but not each. */
+async function framesThrow(page: Page, note: Note, vr: boolean) {
+  const errors: string[] = [], told = page.locator('.graphics-error'), loading = page.locator('.race-loading');
+  page.on('pageerror', (err) => { if (err.message.includes(MADE_TO_FAIL)) errors.push(err.message); });
+  page.on('console', (m) => { if (m.text().includes(MADE_TO_FAIL) && /source\W+frames/.test(m.text())) note('the report says it came from what caught it, not from where it was thrown'); });
+  const fail = (how: Fails['__fail']) => page.evaluate((to) => { (globalThis as Fails).__fail = to; }, how);
+  const drawn = () => page.evaluate(() => (globalThis as Fails).__drawn);
+  const goesOn = async (when: string) => {
+    const before = await drawn();
+    await page.waitForFunction((n) => (globalThis as Fails).__drawn > n + 5, before, { timeout: SLOW }).catch(() => note(`${when}: no frame is drawn any more`));
+    if (await told.count()) note(`${when}: told to reload though it draws`);
+  };
+  await page.locator('button.fly').first().click();
+  await page.locator('button.fly').waitFor({ state: 'detached' });
+  await loading.waitFor({ state: 'detached' });
+  await page.evaluate(() => { (globalThis as { __old?: unknown }).__old = document.querySelector('#app > canvas'); });
+  if (vr) {
+    await page.locator('.immersive').click();
+    await page.waitForTimeout(3500); // the session, and the remotes' models
+  }
+  await goesOn('before any fails');
+  await fail('once');
+  await page.waitForTimeout(1000);
+  await goesOn('one frame failed');
+  if (!errors.length) note('one frame failed: no page error tells of it');
+  if (vr && await page.locator('.vr-enter').count()) note('one frame failed: out of VR');
+  await fail('this view');
+  await page.waitForFunction(() => ![null, (globalThis as { __old?: unknown }).__old].includes(document.querySelector('#app > canvas')), undefined, { timeout: SLOW })
+    .catch(() => note('all frames of a view failed: no other view is made'));
+  await loading.waitFor({ state: 'detached', timeout: 2 * SLOW });
+  await goesOn('a new view after all failed');
+  if (vr) await page.locator('.vr-enter').waitFor({ timeout: SLOW }).catch(() => note('a new view after all failed: the game still takes itself to be in VR'));
+  await fail('always');
+  await told.waitFor({ timeout: SLOW }).catch(() => note('all frames fail again: the player is not told'));
+  if (errors.length > 6) note(`${errors.length} page errors for one fault: one a frame?`);
+}
+const failing = (page: Page) => page.addInitScript(failFrames, MADE_TO_FAIL);
+export const framesThrowFlat = Object.assign((page: Page, note: Note) => framesThrow(page, note, false), { before: failing });
+export const framesThrowVr = Object.assign((page: Page, note: Note) => framesThrow(page, note, true), { before: failing, at: '?xr=1' });
+
 /** The graphics stay as they start: lowered by the game in the middle, as on GitHub's slow computers, it holds less at the end. */
 function keepPreset() {
   const profile = JSON.parse(localStorage.getItem('f-light.profile')!) as { graphics: { autoPreset: boolean } };

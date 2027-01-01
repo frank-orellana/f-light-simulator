@@ -108,6 +108,7 @@ Every view drawn is a camera pass, and the radio screen is a second one, so scen
   a job in `render/buildQueue.ts`. One of more than a few ms is a generator that yields every ms or so,
   with its loops in functions of their own, and puts what it made in the scene at the end, whole.
 - **Static is frozen:** freeze world matrices of scenery and materials that never change.
+- **Frames:** a scene is drawn with `drawFrames` (`render/frames.ts`), so that an error in one frame does not stop the picture for good.
 - **No garbage per frame:** reuse vectors and viewports in the render loop.
 - **Before adding detail:** textures packed as they load (`render/packPhoto.ts`), level of detail, and a view distance
   with fog to hide the cut.
