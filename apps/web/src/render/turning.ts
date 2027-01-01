@@ -5,13 +5,24 @@
 const SPIN = 0.25, EASE = 0.8;
 /** ms it stands still for that at the most: a map that hangs is no reason to stand for ever. */
 const LONGEST_REST = 15_000;
+/** The last of that work is still on the GPU then: it waits for so many frames in a row that took no longer than that, ms, and no longer in all. */
+const CALM = 3, IN_TIME = 34, LONGEST_CALMING = 700;
 
 /** rests: whether something goes on that would hold its frames. */
 export function createTurning(rests: () => boolean) {
-  let last = 0, speed = 0, since: number | undefined;
+  let last = 0, speed = 0, since: number | undefined, before = 0, calm = 0, over: number | undefined;
   const resting = (now: number) => {
-    if (!rests()) { since = undefined; return false; }
-    return now - (since ??= now) < LONGEST_REST;
+    const took = now - before;
+    before = now;
+    if (rests()) {
+      over = undefined;
+      return now - (since ??= now) < LONGEST_REST;
+    }
+    if (since === undefined || (over === undefined && now - since >= LONGEST_REST)) { since = undefined; return false; } // it turns already
+    if (over === undefined) { over = now; calm = 0; } else calm = took > IN_TIME ? 0 : calm + 1;
+    if (calm < CALM && now - over < LONGEST_CALMING) return true;
+    since = over = undefined;
+    return false;
   };
   return {
     /** How far to turn it in this frame, rad; may: nothing else keeps it still, such as the player's hand. */
