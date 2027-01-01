@@ -1436,10 +1436,15 @@ Boston and the Mall, 1.5 downtown San Francisco, where a frame is mostly two ref
   of the pixels (15 % right above one, from 2 m), which nobody sees side by side. kPad, High, 2000x1200, two runs each in turns: Boston 19.2 and 19.3 -> 21.4 and 21.6 fps, Mall 19.1 and 19.1 -> 20.3 and 20.3, its flight 16.3 -> 17.1.
 - Tried for the same, and no gain or a loss: a loop over the maps, the nearest tested first, the blend only in its band, a straight blend. The map chosen first and looked in alone, without a blend: 1 to 2 ms, not taken.
   One map for a whole draw: the ground's pieces are 1 km wide and almost never in one.
+- **The close-up pattern of a map's own ground ends nowhere, as on the world's tiles it does: tried, and not worth it.** It averages out late: the fine layer still has 1 to 2 % of the light at 0.65 m a pixel, the broad one at
+  3 m. Ended at 100 m from the eye it saves 4 to 5 ms and the grass is plainly gone; at 300 m still seen from 150 m up. Ended by a pixel's size (0.5 m), which shows in no picture from 40, 80 and 150 m, it
+  wins next to nothing since the skirts are told by the corners: Mall 20.9 and 21.0 -> 21.2 and 21.2 fps, its flight 17.8 and 17.9 -> 17.8 (branch `perf/ground-pattern`).
+- Medium (1000x600), before all of this and after: Mall 58.8 and 59.1 -> 59.0 and 58.2 fps, its flight 40.6 and 46.0 -> 46.2 and 47.4; Boston 55.9 and 56.5 -> 53.9 and 55.8, its flight 51.8 and 51.8 -> 52.5 and 53.3.
+  No gain beyond the scatter: it has no kept shadows.
 - Ground beyond every kept map drawn without them: not built. All the ground but the two pieces under the aircraft's shadow without them, more than that could
   ever leave out, won 0.3 ms of 44.5 at most (`canyonFromAir`, Ultra, Satellite, two runs each, 22.3 and 22.5 -> 22.6 and 22.7 fps).
 
-**What the kept shadows cost** before that, with the other changes and the shorter pattern of the ground in:
+**What the kept shadows cost** before that, with the other changes, and a pattern on the ground that ended at 100 m:
 
 | kPad, High, 2000x864, 1 January | on | off |
 |---|---|---|
