@@ -39,7 +39,7 @@ import { buildField, inFront, type Field } from './field';
 import { setSteadyTrees } from './softEdges';
 import { createSun } from './sun';
 import { buildsNeeded, createBuildQueue, createFrameRoom } from './buildQueue';
-import { slicesUnderWay } from './slices';
+import { atOnce, slicesUnderWay } from './slices';
 import { tilesAwaited } from './worldFiles';
 import { createFarMountains } from './farMountains';
 import { createWorldTerrain } from './worldTerrain';
@@ -386,6 +386,25 @@ export function startRenderer(
   const sharpen = () => { for (const texture of scene.textures) sharpenOne(texture); };
   // Once whoever makes it has set its own level.
   scene.onNewTextureAddedObservable.add((texture) => { queueMicrotask(() => sharpenOne(texture)); });
+  /** The map's scenery being built, a little a frame: only behind the menu, where nobody sees that it is not there yet. */
+  let unfinished: Generator<void, Field> | undefined;
+  /** What is built of it cannot be taken away, only the whole. */
+  function takeField() {
+    const half = unfinished;
+    unfinished = undefined;
+    if (half) field = atOnce(half);
+    const made = field;
+    field = undefined;
+    return made;
+  }
+  function putField(made: Field) {
+    unfinished = undefined;
+    field = made;
+    if (world.coversOrigin) field.showFallbackGround(false);
+    field.setSeason(season); // it may have turned meanwhile
+    applyDebugLayers();
+    settled = 0;
+  }
   /** The map's scenery as it was before its detail changed: in sight until the new one can be drawn, which waits for its shaders and trees. */
   let before: { drop(): void; until: number } | undefined;
   function dropBefore() {
@@ -393,9 +412,9 @@ export function startRenderer(
     before = undefined;
   }
   function setMap(map: FieldMap, keep = false) {
-    const old = field, aids = airfieldAids, drop = () => { old?.dispose(); aids?.dispose(); };
+    const seen = !unfinished, old = takeField(), aids = airfieldAids, drop = () => { old?.dispose(); aids?.dispose(); };
     if (!keep) dropBefore();
-    if (keep && !before) before = { drop, until: performance.now() + KEPT_MS };
+    if (keep && seen && !before) before = { drop, until: performance.now() + KEPT_MS };
     else drop(); // changed again before it could be drawn: what is in sight stays
     unsettle(); // also when its detail changed behind the menu
     ({ scenery, season } = getGraphics());
@@ -409,9 +428,16 @@ export function startRenderer(
     worldAeroways.setMap(map, scenery);
     previewMarkers?.setMap(map);
     rings?.setMap(map);
-    field = buildField(scene, map, paint, scenery, season, world.water, world.baseTexture, (box) => worldTrees.setSkip(box), builds);
+    const steps = unfinished = buildField(scene, map, paint, scenery, season, world.water, world.baseTexture, (box) => worldTrees.setSkip(box), builds);
+    if (drawing) putField(atOnce(steps));
+    else builds.addGround(steps, function* () {
+      while (steps === unfinished) { // not when another map was asked for
+        const { done, value } = steps.next();
+        if (done) return putField(value);
+        yield;
+      }
+    });
     airfieldAids = createAirfieldAids(scene, map, scenery);
-    if (world.coversOrigin) field.showFallbackGround(false);
     fieldMap = map;
     sun.place(map, season);
     if (map !== pilotOf) placePilot(map);
@@ -445,6 +471,7 @@ export function startRenderer(
   let low: LowModel | undefined; // until the full model can be drawn
   let heli: HeliModel | undefined;
   let worn: LoadedModel['container'] | undefined; // the full model, as it was loaded
+  let cabinSteps: Generator<void, Cabin> | undefined; // being built, a little a frame, behind the menu
   let shownLook = ''; // the aircraft shown (or loading), to keep it when asked for again
   function setAircraft(look: AirplaneLook) {
     training?.clearHighlight();
@@ -455,6 +482,8 @@ export function startRenderer(
     shownLook = key;
     current = look;
     const load = ++loads; // also when this one has no model: the last one's may still be on its way
+    cabinSteps?.return(undefined as never);
+    cabinSteps = undefined;
     for (const child of plane.getChildMeshes()) {
       if (!shared.has(child.material as StandardMaterial)) child.material?.dispose();
       child.dispose();
@@ -467,20 +496,44 @@ export function startRenderer(
     worn?.dispose(); // or the scene keeps it, with all its shapes, for as long as the page is open
     cockpit = cabin = moving = low = heli = worn = undefined;
     if (look.heli) heli = buildHeli(scene, plane, look.heli);
-    const file = flyableModel(look.model);
-    if (file) low = buildLowModel(scene, plane, file, !heli);
-    if (heli && low) heli.wear(low.rotors);
+    if (drawing) standIn(look);
     if (look.cockpit.cabin) {
-      cabin = buildCabin(scene, plane, look.cockpit.width, COCKPIT_LAYER, !!heli, look.cockpit.panelX);
-      cabin.node.position.set(...look.cockpit.eye);
-    } else if (!look.quad && !heli && !low?.cockpit) {
-      cockpit = buildCockpit(look.cockpit.width);
-      cockpit.position.set(...look.cockpit.eye);
+      const steps = cabinSteps = buildCabin(scene, plane, look.cockpit.width, COCKPIT_LAYER, !!heli, look.cockpit.panelX);
+      if (drawing) putCabin(atOnce(steps), look);
+      else builds.add(steps, function* () {
+        while (steps === cabinSteps) { // not when another aircraft was picked
+          const { done, value } = steps.next();
+          if (done) return putCabin(value, look);
+          yield;
+        }
+      });
     }
-    drawOwnParts(scene, ownDepth(look) ? plane.getChildMeshes() : []);
+    ownParts();
     loadModel(look.model, load).catch(reportAsyncError);
     shadowCasters = undefined;
     cover?.changed();
+  }
+
+  const ownParts = () => drawOwnParts(scene, current && ownDepth(current) ? plane.getChildMeshes() : []);
+  function putCabin(made: Cabin, look: AirplaneLook) {
+    cabinSteps = undefined;
+    cabin = made;
+    cabin.node.position.set(...look.cockpit.eye);
+    ownParts();
+    cover?.changed();
+  }
+  /** What shows until the aircraft's model does. Behind the menu it is not made: the model is mostly there before Fly. */
+  function standIn(look: AirplaneLook) {
+    const file = flyableModel(look.model);
+    if (file) low = buildLowModel(scene, plane, file, !heli);
+    if (heli && low) heli.wear(low.rotors);
+    if (!low?.cockpit) plainCockpit(look);
+  }
+  /** A cockpit for an aircraft with none of its own. */
+  function plainCockpit(look: AirplaneLook) {
+    if (look.cockpit.cabin || look.quad || heli || cockpit) return;
+    cockpit = buildCockpit(look.cockpit.width);
+    cockpit.position.set(...look.cockpit.eye);
   }
 
   const ghost = createGhost(scene, plane, (mesh) => mesh.name === PROP_DISC);
@@ -556,7 +609,7 @@ export function startRenderer(
     if (model.meshes.some((m) => m.layerMask === COCKPIT_LAYER)) {
       cockpit?.dispose();
       cockpit = undefined;
-    }
+    } else if (current) plainCockpit(current);
     // The rest, one draw per material and layer; the parts found by name stay apart.
     mergeStillParts(plane, model.meshes, ({ name }) => isMovingPart(name) || HIGHLIGHTED_PARTS.has(name) || FPV_CAMERA.includes(name));
     training?.clearHighlight();
@@ -837,7 +890,7 @@ export function startRenderer(
     const state = onFrame(dt);
     if (stopped) return; // by the game, in onFrame: too slow, it changes to a preset with other antialiasing, in a new view
     const simEnd = performance.now();
-    if (before && (now > before.until || (field?.whole && scene.isReady()))) dropBefore();
+    if (before && (now > before.until || (field?.whole && (drawing ? scene.isReady() : settled >= SETTLED)))) dropBefore();
     if (!drawing && settled >= SETTLED) return;
     const { position, orientation } = state;
 
@@ -958,7 +1011,8 @@ export function startRenderer(
     if (!drawing) {
       // Not drawn where nobody sees it: only made ready.
       builds.run(readied ? undefined : 'menu');
-      const all = shadersAhead(readied ? AHEAD_MS : AHEAD_STILL, !field || !!(buildsNeeded() || slicesUnderWay()));
+      // Half built, they would be asked for shaders that they do not keep.
+      const all = !unfinished && !cabinSteps && shadersAhead(readied ? AHEAD_MS : AHEAD_STILL, !field || !!(buildsNeeded() || slicesUnderWay()));
       readied ||= all;
       if (sceneryOnTheWay()) settled = 0;
       else if (all) settled++;
@@ -1133,11 +1187,21 @@ export function startRenderer(
     },
     setDrawing(on) {
       drawing = on;
+      if (!on) return;
+      // What is not done yet, now: it is seen.
+      if (unfinished) putField(atOnce(unfinished));
+      if (cabinSteps && current) putCabin(atOnce(cabinSteps), current);
+      if (current && !worn && !low) {
+        standIn(current);
+        ownParts();
+        shadowCasters = undefined;
+        cover?.changed();
+      }
     },
     setCovered(on) { covered = on; },
     readying: () => !drawing && !readied,
     // The scene last: it asks every mesh.
-    sceneryWaits: () => sceneryOnTheWay() || !scene.isReady(),
+    sceneryWaits: () => !!unfinished || !!cabinSteps || sceneryOnTheWay() || !scene.isReady(),
     stop() {
       window.removeEventListener('resize', resize);
       canvas.removeEventListener('webglcontextlost', onContextLost);
