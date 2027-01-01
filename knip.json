@@ -21,7 +21,7 @@
       "entry": ["brand/windowsIcon.ts"]
     },
     "apps/tools/geodata": {
-      "entry": ["src/laneWork.ts", "src/matchPhotos.ts"]
+      "entry": ["src/laneWork.ts", "src/matchPhotos.ts", "src/remakeStreets.ts"]
     }
   },
   "ignoreBinaries": ["adb"],
