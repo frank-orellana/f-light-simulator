@@ -462,7 +462,8 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
   /** Whether the way up out of a solid ends under the ground, as where a bridge's slab runs into it: the ground is what it touches then. */
   const buried = (p: Vec3, out: Touch) => {
     if (out.normal[1] < 0.7) return false;
-    const h = height(p[0], p[2]);
+    heightUnder(map, p);
+    const h = heightFound[0];
     return h > p[1] + out.depth / out.normal[1] && !inTunnel(p[0], p[1], p[2], h);
   };
   return {
