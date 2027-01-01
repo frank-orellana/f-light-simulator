@@ -5,45 +5,33 @@
 //   pnpm workers --hours 48
 //   pnpm workers --usage    what each conversation cost, the orchestrator's and older sessions' too: steps, summaries, context size
 // Both show the copies of the repo (and worktrees) each worker works or worked in, the most used first.
-import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync } from 'node:fs';
+//   pnpm workers --cost [--since T] [--until T]   what all conversations cost by kind of work, and the expired caches (cost.ts);
+//                           without --since the last --hours. T: 2027-01-01T10:00:00Z, "2027-01-01 05:00" or 05:00 (this computer's time)
+//     --save NAME           keeps the report in ~/.f-light/cost/NAME.json
+//     --compare NAME        this period against a saved one, first in figures that do not grow with the amount of work
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join, relative, sep } from 'node:path';
 import { parseArgs } from 'node:util';
+import { compare, COST, linesOf, measure, parse, show, stepsOf, timeOf, weighted, type Block, type Line, type Report, type Step } from './cost.ts';
 import { help } from './help.ts';
 
 help(import.meta.url);
 
 const { values: args } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== '--'),
-  options: { watch: { type: 'boolean' }, usage: { type: 'boolean' }, hours: { type: 'string', default: '12' } },
+  options: {
+    watch: { type: 'boolean' }, usage: { type: 'boolean' }, hours: { type: 'string', default: '12' },
+    cost: { type: 'boolean' }, since: { type: 'string' }, until: { type: 'string' }, save: { type: 'string' }, compare: { type: 'string' },
+  },
 });
 const PROJECTS = join(homedir(), '.claude', 'projects');
 /** No word for this long, in minutes: stuck, stopped with its session, or in one long command. */
 const QUIET_MIN = 15;
 const EVERY_MS = 5000;
 
-interface Step { type: string; name?: string; text?: string; input?: Record<string, unknown> }
-interface Line {
-  type: string; subtype?: string; timestamp?: string; effort?: string;
-  message?: { id?: string; model?: string; content?: Step[]; usage?: { input_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number; output_tokens?: number } };
-}
 interface Meta { description?: string; model?: string; finished?: boolean }
-
-const parse = <T>(text: string): T | null => { try { return JSON.parse(text) as T; } catch { return null; } }; // its last line may be half written
-/** The lines of a log, a part at a time: a long session's is larger than the longest string Node can hold (512 MB). */
-function* linesOf(log: string): Generator<string> {
-  const file = openSync(log, 'r'), part = Buffer.allocUnsafe(16 * 1024 * 1024);
-  let rest: Buffer[] = [];
-  try {
-    for (let read; (read = readSync(file, part)) > 0;) {
-      const end = part.lastIndexOf(10, read - 1);
-      if (end < 0) { rest.push(Buffer.from(part.subarray(0, read))); continue; }
-      yield* Buffer.concat([...rest, part.subarray(0, end)]).toString('utf8').split('\n');
-      rest = [Buffer.from(part.subarray(end + 1, read))];
-    }
-    yield Buffer.concat(rest).toString('utf8');
-  } finally { closeSync(file); }
-}
 
 /** A copy of the repo or a worktree in a path; not the data folders that stand beside the worktrees. */
 const COPY = /(?:flight-simulator|\.\.)[\\/]+(cadet-env-\w+|bench-old-trees|bridge-review|f-light-wt[\\/]+(?!data|places)[\w-]+)/g;
@@ -53,7 +41,7 @@ const GOES = /(?:\bcd|-C|\w=)\s*["']?([^\s"';]+)/g;
 const VISIT = 0.1;
 
 /** The copies a worker went to, the most used first. Its log always gives the orchestrator's folder as its own, so its commands tell. */
-function copiesOf(steps: Step[]): string[] {
+function copiesOf(steps: Block[]): string[] {
   const times = new Map<string, number>();
   for (const { input } of steps) {
     const command = String(input?.command ?? '');
@@ -70,7 +58,7 @@ const minutes = (ms: number) => Math.round(ms / 60_000);
 const ago = (ms: number) => (minutes(ms) < 60 ? `${minutes(ms)} min` : `${(ms / 3_600_000).toFixed(1)} h`);
 const short = (text: string, most = 110) => { const line = text.replace(/\s+/g, ' ').trim(); return line.length > most ? `${line.slice(0, most - 1)}…` : line; };
 
-function said(step: Step | undefined): string {
+function said(step: Block | undefined): string {
   if (!step) return '';
   if (step.type === 'text') return `says: ${short(step.text ?? '')}`;
   if (step.type !== 'tool_use') return 'thinking';
@@ -100,9 +88,6 @@ function worker(log: string, now: number) {
   };
 }
 
-/** Prices in units of one input token: written to the cache for an hour 2, read from it 0.1, an answer 5. The same for every model,
- *  so a row compares ways of working, not models. */
-const COST = { write: 2, read: 0.1, output: 5 };
 /** Shorter conversations say nothing about the cost of a step. */
 const FEWEST_STEPS = 15;
 
@@ -125,7 +110,7 @@ function usage(): string {
       .map((u) => ({ input: u.input_tokens ?? 0, write: u.cache_creation_input_tokens ?? 0, read: u.cache_read_input_tokens ?? 0, output: u.output_tokens ?? 0 }));
     if (steps.length < FEWEST_STEPS) return [];
     const sizes = steps.map((s) => s.input + s.write + s.read).sort((a, b) => a - b);
-    const cost = steps.reduce((sum, s) => sum + s.input + s.write * COST.write + s.read * COST.read + s.output * COST.output, 0);
+    const cost = steps.reduce((sum, s) => sum + weighted({ input_tokens: s.input, cache_creation_input_tokens: s.write, cache_read_input_tokens: s.read, output_tokens: s.output }), 0);
     const written = steps.reduce((sum, s) => sum + s.write * COST.write, 0);
     const start = own[0].timestamp ?? '';
     return [{ start, row: {
@@ -140,6 +125,43 @@ function usage(): string {
   return 'Cost in thousands of input tokens: written to the cache 2, read from it 0.1, an answer 5. Not the price of the model.';
 }
 
+/** Commits of the period on main, merges not counted; null where git cannot tell. */
+function commitsOnMain(since: number, until: number): number | null {
+  const git = (...a: string[]) => execFileSync('git', a, { cwd: import.meta.dirname, encoding: 'utf8', timeout: 20_000, stdio: ['ignore', 'pipe', 'ignore'] });
+  try { git('fetch', '-q', 'origin', 'main'); } catch { /* without a network: as last fetched */ }
+  try {
+    return Number(git('rev-list', '--count', '--no-merges', `--since=${new Date(since).toISOString()}`, `--until=${new Date(until).toISOString()}`, 'origin/main'));
+  } catch { return null; }
+}
+
+const REPORTS = join(homedir(), '.f-light', 'cost');
+const reportFile = (name: string) => {
+  if (!/^[\w.-]+$/.test(name)) throw new Error(`A report's name is letters, digits, dots and dashes, not "${name}".`);
+  return join(REPORTS, `${name}.json`);
+};
+
+function cost(): string {
+  const until = args.until ? timeOf(args.until) : Date.now();
+  const since = args.since ? timeOf(args.since) : until - Number(args.hours) * 3_600_000;
+  // Read first: a mistyped name should not cost the reading of every log.
+  const before = args.compare ? JSON.parse(readFileSync(reportFile(args.compare), 'utf8')) as Report : undefined;
+  const saved = args.save ? reportFile(args.save) : undefined;
+  const seen = new Set<string>(), steps: Step[] = [];
+  for (const project of readdirSync(PROJECTS).filter((p) => p.includes('flight-simulator'))) {
+    for (const name of readdirSync(join(PROJECTS, project), { recursive: true }).map(String).sort()) {
+      const log = join(PROJECTS, project, name);
+      if (!name.endsWith('.jsonl') || statSync(log).mtimeMs < since) continue;
+      steps.push(...stepsOf(linesOf(log), name.includes('subagents') ? 'worker' : 'session', log, seen));
+    }
+  }
+  const report = measure(steps, since, until, commitsOnMain(since, until));
+  if (saved) {
+    mkdirSync(REPORTS, { recursive: true });
+    writeFileSync(saved, `${JSON.stringify(report, null, 2)}\n`);
+  }
+  return [before ? compare(before, report, args.compare!) : show(report), ...(saved ? [`Saved: ${saved}`] : [])].join('\n');
+}
+
 function look(): string {
   const now = Date.now(), since = now - Number(args.hours) * 3_600_000;
   const logs = readdirSync(PROJECTS).filter((p) => p.includes('flight-simulator')).flatMap((project) => readdirSync(join(PROJECTS, project), { withFileTypes: true })
@@ -151,7 +173,8 @@ function look(): string {
   return list.length ? list.map((w) => w.text).join('\n') : `No workers in the last ${args.hours} hours.`;
 }
 
-if (args.usage) console.log(usage());
+if (args.cost) console.log(cost());
+else if (args.usage) console.log(usage());
 else if (!args.watch) console.log(look());
 else for (;;) {
   console.clear();

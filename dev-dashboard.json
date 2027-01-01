@@ -134,9 +134,14 @@
       "params": [
         { "name": "--hours", "description": "How far back to look (12)." },
         { "name": "--watch", "description": "Look again every 5 seconds, until stopped." },
-        { "name": "--usage", "description": "What each conversation cost instead, sessions too: steps, summaries, size, cost a step." }
+        { "name": "--usage", "description": "What each conversation cost instead, sessions too: steps, summaries, size, cost a step." },
+        { "name": "--cost", "description": "What all conversations cost instead, by kind of work, with expired caches and figures per step, hour and merged commit." },
+        { "name": "--since", "description": "With --cost: from when, as 2027-01-01T10:00:00Z, \"2027-01-01 05:00\" or 05:00; without it the last --hours." },
+        { "name": "--until", "description": "With --cost: to when (now)." },
+        { "name": "--save", "description": "With --cost: keeps the report in ~/.f-light/cost/NAME.json." },
+        { "name": "--compare", "description": "With --cost: this period against a saved report." }
       ],
-      "examples": ["", "--hours 48", "--usage --hours 400"]
+      "examples": ["", "--hours 48", "--usage --hours 400", "--cost --since 05:00", "--cost --hours 4 --compare before-2027-01-01"]
     },
     "load": {
       "summary": "What slows the computer now: processor, memory, and the programs using them most, with the copy of the repo each belongs to.",

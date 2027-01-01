@@ -383,6 +383,14 @@ The PC ran out of memory about 20 times from 2026-12-19 to 26, with several heav
   is the board's own sensor, the only one Windows gives without administrator rights; the processor's limit is 95 °C.
 - **What each worker does:** `pnpm workers` (`--watch`), and in which copies of the repo, from the logs of the agents the orchestrator started (ORCHESTRATOR.md).
 - **What each conversation cost:** `pnpm workers --usage --hours 400`: steps, summaries, size and cost a step, sessions and workers.
+- **What the work cost, by kind, and whether a change made it cheaper:** `pnpm workers --cost --since 05:00 [--until 09:00]`
+  (or `--hours 4`; times are this computer's, or UTC with a `Z`) adds up every conversation's answers: waiting and reading logs,
+  devices, pictures, bakes, checks and so on, and the caches that expired. `--save NAME` keeps the report in `~/.f-light/cost/`;
+  `--compare NAME` sets this period beside it, first in figures that do not grow with the amount of work (shares of all tokens,
+  weighted tokens per worker step, per worker hour and per merged commit, expired caches per worker hour, looks per job).
+  `pnpm job` and `pnpm devices starts` are kinds of their own and count as waiting and as devices there. The baseline before
+  these two: `before-2027-01-01` (2027-01-01, 05:00 to 09:00 ET): `pnpm workers --cost --hours 4 --compare before-2027-01-01`.
+  A kind is guessed from a step's calls, and a worker's hours leave out pauses of over an hour.
 
 ## Browser test tools
 
