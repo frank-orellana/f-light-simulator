@@ -70,10 +70,11 @@ which needs nobody there and no lock (Frank, 2026-12-28). The Pavilion also work
 [todo/FRANK.md](todo/FRANK.md) when Frank should try it.
 
 ### When the computer is hot
-Keep the dashboard's "Heat watch" running (docs/TOOLS.md, "When it is hot") and listen to its events with one background command that ends
-at the next one, started again after each:
-`f=~/.f-light/heat/events.log; n=$(wc -l < $f); until [ $(wc -l < $f) -gt $n ]; do sleep 5; done; tail -n 1 $f`. At HOT start no heavy work and tell the
-workers that run some without `pnpm job --heavy`; at COOL go on.
+Keep the dashboard's "Heat watch" running (docs/TOOLS.md, "When it is hot"). `pnpm job --heavy` follows its events by itself: the next step waits
+until it is cool. Give heavy work only that way, then a short pause needs nobody. Listen only for a long one, with one background
+command that ends when it has been hot for 10 minutes on end (waking at each event costs a turn of the session, several an hour):
+`f=~/.f-light/heat/now.json; h=0; while [ $h -lt 20 ]; do grep -q '"hot":true' $f && h=$((h+1)) || h=0; sleep 30; done`. Then look at `pnpm load`,
+stop or move what of ours heats the computer, and tell Frank if it stays so.
 
 ### Merging a worker's branch
 1. Main has not moved: push the reviewed commit itself, `git push origin SHA:main`, then `git pull --ff-only` in copy 0 and delete the remote branch.
