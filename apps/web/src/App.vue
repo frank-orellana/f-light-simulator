@@ -59,6 +59,7 @@ import { reportError, setTelemetryEnabled, track } from './platform/telemetry';
 import { crashCrumb, describeError } from './platform/errors';
 import { debug } from './platform/debug';
 import { ControlWatch } from '@f-light/core/controlWatch';
+import { loadFlightCode } from './render/flightCode';
 import { nextView, startRenderer, VIEWS, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { treeShape } from '@f-light/core/trees';
 import {  loadTreeFile } from './render/field';
@@ -1312,6 +1313,7 @@ const loadMenuMap = () => {
 };
 function menuLoading(on: boolean) {
   menuAircraftIn ||= !on;
+  if (!on) loadFlightCode().catch(reportAsyncError);
   loadMenuMap();
 }
 watch(() => drawnGraphics.value.scenery, loadMenuMap);

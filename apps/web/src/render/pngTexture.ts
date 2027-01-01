@@ -8,6 +8,7 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Pixels } from './png';
 import { picturesKept, pictureTurn } from './buildQueue';
+import { takeWorker } from './flightCode';
 import { inSlices } from './slices';
 
 /** No pixels: why not. */
@@ -18,28 +19,23 @@ const ROWS = 128;
 
 let worker: Worker | undefined;
 const asked = new Map<string, { resolve(pixels: Pixels): void; reject(why: Error): void }[]>();
-function rest() {
-  if (asked.size) return;
-  worker?.terminate();
-  worker = undefined;
-}
 function readPng(url: string): Promise<Pixels> {
   return new Promise((resolve, reject) => {
     const waiting = asked.get(url);
     if (waiting) return void waiting.push({ resolve, reject });
     if (!worker) {
-      worker = new Worker(new URL('./pngWorker.ts', import.meta.url), { type: 'module' });
+      worker = takeWorker('png');
       worker.onmessage = ({ data: { url: of, pixels, failed } }: MessageEvent<PngAnswer>) => {
         const all = asked.get(of) ?? [];
         asked.delete(of);
         for (const one of all) if (pixels) one.resolve(pixels); else one.reject(new Error(failed));
-        rest();
       };
       worker.onerror = () => {
         const all = [...asked.values()].flat();
         asked.clear();
         for (const one of all) one.reject(new Error('no worker'));
-        rest();
+        worker?.terminate();
+        worker = undefined; // the next picture starts another
       };
     }
     asked.set(url, [{ resolve, reject }]);

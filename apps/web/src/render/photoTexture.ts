@@ -6,6 +6,7 @@ import type { ThinEngine } from '@babylonjs/core/Engines/thinEngine';
 import { InternalTexture, InternalTextureSource } from '@babylonjs/core/Materials/Textures/internalTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Scene } from '@babylonjs/core/scene';
+import { takeWorker } from './flightCode';
 
 export interface PhotoTask { id: number; photo: Blob; options: ImageBitmapOptions }
 /** No image: it could not be read there. */
@@ -45,7 +46,7 @@ export const readPhoto = (photo: Blob): Promise<DecodedPhoto> => (beside ? asFra
 /** Made on the page, Chrome turns it over there: 1 to 2 ms of a headset's for each of 512 pixels. */
 function byWorker(photo: Blob): Promise<ImageBitmap> {
   if (last >= 0 && !worker) try {
-    worker = new Worker(new URL('./photoWorker.ts', import.meta.url), { type: 'module' });
+    worker = takeWorker('photo');
     worker.onerror = without;
     worker.onmessage = ({ data: { id, image } }: MessageEvent<PhotoAnswer>) => {
       const one = asked.get(id);

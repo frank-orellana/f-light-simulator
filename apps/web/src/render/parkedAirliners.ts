@@ -17,6 +17,7 @@ import { reportAsyncError } from '../platform/errors';
 import { airlinerShape, DIM, type AirlinerKind, type AirlinerShape } from './airlinerShape';
 import type { ShapeAnswer } from './airlinerWorker';
 import type { BuildQueue } from './buildQueue';
+import { takeWorker } from './flightCode';
 import { noShine } from './noShine';
 import { receiveShade } from './sceneryShade';
 import { standInFor } from './standIns';
@@ -86,7 +87,7 @@ export function createParkedAirliners(scene: Scene, builds: BuildQueue) {
   }
 
   function startWorker() {
-    const one = new Worker(new URL('./airlinerWorker.ts', import.meta.url), { type: 'module' });
+    const one = takeWorker('airliner');
     one.onerror = withoutWorker;
     one.onmessage = ({ data: { kind, shape } }: MessageEvent<ShapeAnswer>) => { make(kind, () => shape); };
     return one;
@@ -107,7 +108,6 @@ export function createParkedAirliners(scene: Scene, builds: BuildQueue) {
       made.set(kind, meshOf(kind, shapeOf()));
       stale = true;
       done();
-      if (!coming.size) { worker?.terminate(); worker = undefined; }
     });
   }
 

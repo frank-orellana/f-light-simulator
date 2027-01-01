@@ -4,11 +4,12 @@
 // cannot be loaded: the player is told, and the menu still works.
 import { TRACKS } from '@f-light/core/race/tracks';
 import { testTrackHash } from '@f-light/core/editor/testRun';
-import type { Profile } from '@f-light/core/profile';
+import { defaultProfile, type Profile } from '@f-light/core/profile';
+import { withPreset, type GraphicsPreset } from '@f-light/core/settings';
 import { parseFlightRecording, RECORDING_STRIDE } from '@f-light/core/flightRecording';
 import { encodeWorldWater, WATER_SIDE } from '@f-light/core/worldWater';
 import { readFileSync } from 'node:fs';
-import type { Locator, Page, Route } from 'playwright';
+import type { Locator, Page, Request, Route } from 'playwright';
 
 /** The longest wait for the page to answer: GitHub builds the scenery with no graphics card, which holds it. */
 export const SLOW = process.env.CI ? 60_000 : 15_000;
@@ -499,6 +500,29 @@ export async function failedFlight(page: Page, note: Note) {
   await fly.click();
   await page.locator('button.fly').waitFor({ state: 'detached', timeout: SLOW }).catch(() => note('no flight starts after one that failed'));
 }
+
+/** A flight's code is all there once the menu has been up for a moment (flightCode.ts): after Fly no file of it is asked for. */
+const flightCode = (preset: GraphicsPreset) => Object.assign(async (page: Page, note: Note) => {
+  let asked = Date.now();
+  const late = new Set<string>();
+  const code = (request: Request) => { if (/\.[jt]s(\?|$)/.test(request.url())) { asked = Date.now(); if (flying) late.add(new URL(request.url()).pathname.split('/').pop()!); } };
+  let flying = false;
+  page.on('request', code);
+  await page.locator('.stage .drag').waitFor({ timeout: SLOW });
+  do await page.waitForTimeout(500); while (Date.now() - asked < 3000);
+  flying = true;
+  await page.locator('button.fly').first().click();
+  await page.locator('button.fly').waitFor({ state: 'detached', timeout: SLOW });
+  await page.locator('.race-loading').waitFor({ state: 'detached', timeout: SLOW });
+  for (let i = 0; i < 5; i++) { await page.keyboard.press('v'); await page.waitForTimeout(600); } // every view
+  if (late.size) note(`flight code, ${preset}: asked for only after Fly, and not loaded by flightCode.ts: ${[...late].join(', ')}`);
+}, {
+  before: (page: Page) => page.addInitScript((graphics) => {
+    const profile = JSON.parse(localStorage.getItem('f-light.profile')!);
+    localStorage.setItem('f-light.profile', JSON.stringify({ ...profile, graphics }));
+  }, withPreset(defaultProfile().graphics, preset, false)),
+});
+export const flightCodeLow = flightCode('low'), flightCodeUltra = flightCode('ultra');
 
 /** The places index each silent-server page holds back until let go. */
 const heldIndex = new WeakMap<Page, () => Promise<void>>();

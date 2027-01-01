@@ -2,6 +2,7 @@
 import { decodeTerrain, type Terrain } from '@f-light/core/terrain';
 import { terrainBlocks, type TerrainBlock } from '@f-light/core/terrainMesh';
 import { tileGround, type TileGround, type TileShape } from '@f-light/core/tileGround';
+import { takeWorker } from './flightCode';
 
 /** A world's tile, or a map's own terrain file. */
 export interface GroundTask { tile?: TileShape; terrain?: ArrayBuffer }
@@ -27,7 +28,7 @@ function without() {
 }
 function make(task: GroundTask): Promise<GroundAnswer> {
   if (last >= 0 && !worker) try {
-    worker = new Worker(new URL('./groundWorker.ts', import.meta.url), { type: 'module' });
+    worker = takeWorker('ground');
     worker.onerror = without;
     worker.onmessage = ({ data: { id, answer } }: MessageEvent<{ id: number; answer?: GroundAnswer }>) => {
       const one = asked.get(id);
