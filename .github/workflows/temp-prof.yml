@@ -1,0 +1,18 @@
+name: temp-prof
+on: { push: { branches: [perf/page-garbage] } }
+jobs:
+  prof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [ground, flight]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @f-light/web exec playwright install chromium
+      - run: pnpm prof ${{ matrix.scene }} --seconds 30 --top 60

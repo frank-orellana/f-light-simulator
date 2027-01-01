@@ -74,7 +74,7 @@ export const withoutWorld = (page: Page, url: string) =>
  * A page with the flight loaded and globalThis.__bench ready. broken rejects on a page error:
  * one can stop the game's frames, and whoever waits for them.
  */
-export async function openGame(browser: Browser, url: string, { size = { width: 1600, height: 900 }, world, ...options }: OpenOptions, tab?: Page) {
+export async function openGame(browser: Browser, url: string, { size = { width: 384, height: 216 }, world, ...options }: OpenOptions, tab?: Page) {
   const page: Page = tab ?? await browser.newPage({ locale: 'en-US', viewport: size });
   page.setDefaultTimeout(LOAD_MS);
   const broken = new Promise<never>((_, reject) => {

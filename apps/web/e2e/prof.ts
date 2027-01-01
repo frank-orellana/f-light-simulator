@@ -128,10 +128,16 @@ async function cpu(cdp: CDPSession, wait: () => Promise<number>) {
 
 async function garbage(cdp: CDPSession, wait: () => Promise<number>) {
   await cdp.send('HeapProfiler.enable');
+  const t0 = performance.now();
   await cdp.send('HeapProfiler.startSampling', { samplingInterval: 2048, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true });
   const frames = await wait();
   const { profile } = await cdp.send('HeapProfiler.stopSampling');
   save('allocations.heapprofile', profile);
+  console.log('FRAMES', frames, 'in', performance.now() - t0, 'ms');
+  const ways = new Map<string, number>();
+  const go = (n: typeof profile.head, path: string[]) => { const here = [nameOf(n.callFrame), ...path].slice(0, 7); if (n.selfSize) add(ways, here.join(' < '), n.selfSize / 1024); for (const c of n.children) go(c, here); };
+  go(profile.head, []);
+  console.log('## WAYS\n' + [...ways].sort((a, b) => b[1] - a[1]).slice(0, 110).map(([w, v]) => (v / frames).toFixed(2) + ' ' + w.replace(/@babylonjs\/core/g, 'B')).join('\n'));
   const { own, withCalls } = total(profile.head, (n) => n.callFrame, (n) => n.selfSize / 1024, (n) => n.children);
   show('Garbage', 'KB', frames, own, withCalls);
 }
