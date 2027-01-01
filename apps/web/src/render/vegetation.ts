@@ -46,6 +46,7 @@ import { coverByAlpha, defineSoft, freezeSoft, SOFT_FROM, softEdges } from './so
 import { treeDissolve, treeFolder, treeMargin, treeReach, treeSharp, treesNear } from '../dev/treeSet';
 import { nearestTrees, pixelsOf, type DrawnTree, type NearestTrees } from './nearestTrees';
 import { packPhoto } from './packPhoto';
+import { pngTexture } from './pngTexture';
 import { Copies, tiled } from './tiles';
 import { inSlices } from './slices';
 
@@ -139,7 +140,7 @@ function treesInfo(folder: string) {
 
 /** One of a set's own pictures, packed once it has loaded; not one of normals, whose light gets blotchy by it. */
 function picture(scene: Scene, folder: string, file: string, pack = true) {
-  const t: Texture = new Texture(`${folder}/${file}`, scene, { onLoad: pack ? () => packPhoto(scene, t) : null });
+  const t: Texture = pngTexture(scene, `${folder}/${file}`, pack ? () => packPhoto(scene, t) : undefined);
   t.hasAlpha = true;
   t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE; // a view must not take in its neighbour's
   return t;
