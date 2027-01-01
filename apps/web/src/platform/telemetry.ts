@@ -89,14 +89,14 @@ function checkFlights() {
 
 /**
  * Sends one batch; false when it surely did not go. While the page stays, one that finds no server is held again; as it
- * goes, only sendBeacon still sends, which does not say.
+ * goes, only sendBeacon still sends, which does not say. It throws on the desktop app's own address (app:), whose page stays when hidden.
  */
 function send(held: HeldBatch, id: string) {
   const batch: TelemetryBatch = { v: TELEMETRY_VERSION, installId: id, ...held };
   const url = `${API}/v1/events`;
   const body = new Blob([JSON.stringify(batch)], { type: 'text/plain' });
   let accepted = navigator.onLine !== false;
-  if (accepted && document.hidden) accepted = navigator.sendBeacon?.(url, body) ?? false;
+  if (accepted && document.hidden && /^https?:/.test(new URL(url, location.href).protocol)) accepted = navigator.sendBeacon?.(url, body) ?? false;
   // no-cors: the answer is not read, only whether there was one.
   else if (accepted) fetch(url, { method: 'POST', body, mode: 'no-cors', keepalive: true }).catch(() => {
     debugLog('telemetry: no answer, held', { url });
