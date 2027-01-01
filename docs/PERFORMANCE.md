@@ -596,14 +596,16 @@ Blackview; garbage collection hardly shows. In VR each draw used to be sent once
 
 ### What the script spends in the woods
 
-Marshfield's `woods`, High, 2027-01-01. Satellite, before and after the three changes below, in turns, one run each:
+Marshfield, High, Satellite, 2026-12-31, before and after the three changes below: two pairs, one run each side, first pair / second pair:
 
-| | script in `work` | work | culling | draws | k tris | KB/frame | fps |
+| | script in `work` | work | cpu, middle | culling | draws | k tris | fps |
 |---|---|---|---|---|---|---|---|
-| woods | 6.11 -> 4.55 ms | 21.9 -> 20.3 | 2.6 -> 1.9 | 125 -> 95 | 258.2 -> 258.2 | 71 -> 63 | 52.8 -> 52.1 |
-| flight | 5.23 -> 4.50 ms | 16.2 -> 15.3 | 1.1 -> 0.9 | 89 -> 79 | 222.9 -> 221.8 | 103 -> 96 | 60 -> 60 |
+| woods | 6.11 -> 4.55 / 6.12 -> 5.32 ms | 21.9 -> 20.3 / 21.8 -> 21.2 | 12.9 -> 11.6 / 13.4 -> 12.1 | 2.6 -> 1.9 / 2.7 -> 2.0 | 125 -> 95 | 258.2 -> 258.2 | 52.8 -> 52.1 / 51.6 -> 51.9 |
+| flight | 5.23 -> 4.50 / 5.11 -> 5.65 ms | 16.2 -> 15.3 / 16.3 -> 17.2 | 7.1 -> 6.8 / 7.1 -> 6.9 | 1.1 -> 0.9 / 1.2 -> 0.9 | 89 -> 79 | 222.9 -> 221.8 | 60 -> 60 / 60 -> 59.8 |
 
+- **In flight no gain in script is shown**: the first pair's did not repeat. Only culling and draws went down both times.
 - **The frame rate in the woods did not move**: the GPU alone takes 15 ms there, so what is left to win is pixels, not script.
+- The picture stayed: of 1.44 million pixels in 18 pictures, at most 43 differ both times, scattered (the stats panel and build number left out).
 - **The map's own houses were in no batch**: 33 draws that bound one material again and again, 78 of 151 meshes looked through (Norwood: 21
   draws, 151 -> 74 looked through). Look at `pnpm prof SCENE`'s list of meshes first: a name with a large count is such a case.
 - **The list of what cameras look through** was made anew every 10 m of flight, through all 2,700 meshes of the scene. Now only when a tile
