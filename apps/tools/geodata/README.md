@@ -232,6 +232,25 @@ computer's shared build cache is not used and every source is downloaded again, 
 F_LIGHT_PLACES=D:/staging/before/places F_LIGHT_DATA=D:/staging/before F_LIGHT_BUILD_CACHE=D:/dev/flight-simulator/cache/geodata pnpm places city-tiles KBOS 2
 ```
 
+## A trial beside the live maps
+
+`pnpm places trial NAME start` copies the live places (1.3 GB, under a minute); all else happens in the copy until `swap`:
+
+```bash
+pnpm places trial yards start
+pnpm places trial yards build kbos kdca --only=ground,terrain   # two at once; fails if one fails; a log for each map
+pnpm places trial yards tiles city 14/4686/6267                 # these anew; without addresses: those made by older rules
+pnpm places trial yards serve --port=8791                       # then GEODATA_PORT=8791 pnpm shot ...
+pnpm places trial yards compare                                 # files and MB changed by kind, steps in the ground
+pnpm places trial yards swap                                    # into the live maps; `undo` takes it back
+pnpm places trial yards drop
+```
+
+- `swap` refuses when a file it would replace was changed in the live maps meanwhile. What was there goes to `place-backups/NAME-DATE`.
+- "Older rules" are known only for tiles with a version in their code (imagery, city, trees; not terrain).
+- In `~/.f-light-sim/settings.json`, `places` names the live folder, so that any copy of the repo can try its code on it, and `placeWork` the
+  folder for `trials/` and `place-backups/`. Without them: this copy's own places, and `data/place-work`.
+
 ## One build cache for every copy
 
 Copies of the repo on one computer can share the place builder's cache, so that each source tile is

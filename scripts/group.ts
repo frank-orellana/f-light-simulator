@@ -24,6 +24,7 @@ const GROUPS: Record<string, Group> = {
   places: {
     build: { does: 'a map from its settings: SLUG or airport code [--only=skyline] [--offline]', file: 'src/buildPlace.ts', in: GEODATA },
     rebuild: { does: 'many maps again: --outdated, --world, --sync', file: 'src/rebuildPlaces.ts', in: GEODATA },
+    trial: { does: 'a change of maps or tiles, tried beside the live ones, then swapped in: [NAME start | build | tiles | serve | compare | swap | undo | drop]', file: 'src/trialPlaces.ts', in: GEODATA },
     'city-tiles': { does: 'the city tiles around maps', file: 'src/cityTiles.ts', in: GEODATA },
     'check-bridges': { does: 'faults under the bridges of built city tiles: [ICAO [km]]', file: 'src/checkBridges.ts', in: GEODATA },
     'check-seams': { does: "steps between the chunks of built maps' own ground: [SLUG ...]", file: 'src/checkSeams.ts', in: GEODATA },

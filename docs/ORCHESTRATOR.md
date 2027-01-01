@@ -91,10 +91,9 @@ stop or move what of ours heats the computer, and tell Frank if it stays so.
 4. Maps rebuilt since: `~/.f-light/orchestrator-tools/draftall.mjs SLUG...`, one after another.
 5. Fly Boston, the Hoover Dam and the other big maps on the test site and look at the pictures; then the status file, and tell Frank.
 
-### Tiles of a landmark or a city, rebuilt and swapped
-Build them into a folder of their own (`F_LIGHT_PLACES=D:/dev/flight-simulator/NAME-try`), never over the live ones, with the terrain and water tiles around them
-copied beside: `~/.f-light/orchestrator-tools/stage4.mjs` is the pattern, with its copy and tile numbers to change. Look at pictures from a geodata server on that folder. After the merge: the live tiles
-to `D:/dev/flight-simulator/place-backups/NAME`, the new ones in, geodata restarted, and the map's draft again at the next checkpoint.
+### Maps or tiles, rebuilt and swapped
+Never over the live ones: `pnpm places trial NAME start`, then `build` or `tiles`, pictures from `serve`, `compare`; after the merge `swap`
+(`apps/tools/geodata/README.md`, "A trial beside the live maps"). The maps it names need a draft at the next checkpoint. One trial for several changes saves a round of builds.
 
 ## The orchestrator's own files, on the PC only
 In `~/.f-light/`, so they outlive a session; its scratchpad may not. Give each worker a folder of its own in the scratchpad, or they overwrite each other's files.
@@ -104,7 +103,7 @@ In `~/.f-light/`, so they outlive a session; its scratchpad may not. Give each w
 | `orchestrator.md` | what is open now; short. Older text goes to `orchestrator-log/` |
 | `~/.f-light/orchestrator-tools/ffcp.mjs` | writes for_frank.md in the .claude folder of copy 0, Frank's status file, from `~/.f-light/orchestrator-tools/status/ff_new.md` (asks, sections), `~/.f-light/orchestrator-tools/status/ff_stand.md` (the test build) and `~/.f-light/orchestrator-tools/status/ff_work.md` (the table). Edit those, not the result. It stops if Frank wrote a line `> Frank:` in it |
 | `~/.f-light/orchestrator-tools/questawake.sh` | keeps the Quest awake over Wi-Fi; ends after five minutes without an answer: tell Frank |
-| `~/.f-light/orchestrator-tools/checkpoint.sh`, `~/.f-light/orchestrator-tools/draftall.mjs`, `~/.f-light/orchestrator-tools/stage4.mjs` | above |
+| `~/.f-light/orchestrator-tools/checkpoint.sh`, `~/.f-light/orchestrator-tools/draftall.mjs` | above |
 | `~/.f-light/orchestrator-tools/zz-cp3.ts`, `~/.f-light/orchestrator-tools/sheet.mjs` | flies maps on the test site (put it into `apps/web/e2e/` for the run, then remove it); many pictures on one sheet |
 | `~/.f-light/orchestrator-tools/cost2.mjs SINCE [UNTIL]` | what each kind of work cost in tokens (times in UTC); `baseline/` has the morning of 1 January 2027 to compare with |
 

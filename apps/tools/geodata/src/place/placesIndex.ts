@@ -1,7 +1,8 @@
 // places/index.json: every built place under a places folder, as f-light-simulator reads them.
 // Written after each build (buildPlace.ts) and when a place is archived (server.ts).
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { keepFile, keptFile } from '../keepFile.ts';
 import { INDEX_SCHEMA, type PlaceIndex, type PlaceManifest } from './manifest.ts';
 
 /** A place's line in an index; `size` is that of its place.json. */
@@ -17,7 +18,8 @@ export const indexEntry = (m: PlaceManifest, folder: string, size: number): Plac
  * (previews.ts: the app's own index does, that of the builds does not) stay named. */
 export function writePlacesIndex(placesDir: string): number {
   const file = join(placesDir, 'index.json');
-  const old = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as PlaceIndex).places : [];
+  // Whole or not at all: two maps may be built at once (trialPlaces.ts).
+  const before = keptFile(file), old = before ? (JSON.parse(before.toString()) as PlaceIndex).places : [];
   const index: PlaceIndex = { schema: INDEX_SCHEMA, generated: new Date().toISOString(), places: [] };
   for (const d of readdirSync(placesDir, { withFileTypes: true })) {
     const path = join(placesDir, d.name, 'place.json');
@@ -27,6 +29,6 @@ export function writePlacesIndex(placesDir: string): number {
     index.places.push({ ...indexEntry(m, d.name, statSync(path).size), ...(preview && { preview }) });
   }
   index.places.sort((a, b) => (a.id < b.id ? -1 : 1));
-  writeFileSync(file, JSON.stringify(index, null, 2) + '\n');
+  keepFile(file, JSON.stringify(index, null, 2) + '\n');
   return index.places.length;
 }
