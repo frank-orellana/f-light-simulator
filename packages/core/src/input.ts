@@ -484,7 +484,10 @@ export function readRaw(pad: {
   axes: readonly number[];
   buttons: readonly { value: number }[];
 }): number[] {
-  return [...pad.axes, ...pad.buttons.map((b) => b.value)];
+  const { axes, buttons } = pad, n = axes.length, raw = new Array<number>(n + buttons.length);
+  for (let i = 0; i < n; i++) raw[i] = axes[i];
+  for (let i = 0; i < buttons.length; i++) raw[n + i] = buttons[i].value;
+  return raw;
 }
 
 export function updateRanges(ranges: Range[], raw: number[]): Range[] {
@@ -741,10 +744,18 @@ type StepState = NonNullable<SwitchSteps[AuxName]>;
 /** One button per position (Binding.each), as a position counted from 0 over total: the last
  *  pressed; without kept state, the one held. */
 function readEach(raw: number[], each: number[], total: number, s: StepState | undefined): number {
-  const now = each.map((ch) => pressed(raw, ch));
-  if (!s) return Math.min(Math.max(now.lastIndexOf(true), 0), total - 1);
-  now.forEach((on, i) => { if (on && !s.held?.[i]) s.position = i; });
-  s.held = now;
+  if (!s) {
+    let last = 0;
+    for (let i = 0; i < each.length; i++) if (pressed(raw, each[i])) last = i;
+    return Math.min(last, total - 1);
+  }
+  const held = (s.held ??= []);
+  for (let i = 0; i < each.length; i++) {
+    const on = pressed(raw, each[i]);
+    if (on && !held[i]) s.position = i;
+    held[i] = on;
+  }
+  held.length = each.length;
   return Math.min(s.position, total - 1);
 }
 
@@ -797,10 +808,7 @@ const saysNothingYet = (name: AuxName, b: Binding | undefined, steps: SwitchStep
  * press: with several controllers, each one's own place in the round would hide some steps.
  */
 export function flownControls(raw: number[], m: Mapping, steps: SwitchSteps): Controls {
-  const c = readControls(raw, m, steps);
-  if (c.aux) for (const name of AUX_NAMES) if (saysNothingYet(name, m[name], steps)) delete c.aux[name];
-  if (c.aux?.view !== undefined) c.aux.view = steps.view?.stepped ? 1 : 0;
-  return c;
+  return read(raw, m, steps, true);
 }
 
 /** The aircraft was put back at its start: what buttons stepped starts again too. The flight mode stays, and
@@ -817,36 +825,43 @@ export function setStep(steps: SwitchSteps, m: Mapping, name: AuxName, position:
 /** steps: kept by the caller between reads, so a stepping switch moves on each press;
  *  without it such a switch reads as held. */
 export function readControls(raw: number[], m: Mapping, steps?: SwitchSteps): Controls {
-  const sticks = {
+  return read(raw, m, steps, false);
+}
+
+/** readControls, or flownControls where flown. Every frame for each controller, so it makes nothing but what it returns. */
+function read(raw: number[], m: Mapping, steps: SwitchSteps | undefined, flown: boolean): Controls {
+  const controls: Controls = {
     roll: m.roll ? readCentred(raw, m.roll) : 0, // not bound: neutral, for keys or touch to cover
     pitch: m.pitch ? readCentred(raw, m.pitch) : 0,
     yaw: m.yaw ? readCentred(raw, m.yaw) : 0,
     throttle: m.throttle ? readPower(raw, m.throttle) : 0,
   };
-  const aux: Partial<Record<AuxName, number>> = {};
   for (const name of AUX_NAMES) {
     const b = m[name];
     if (!b) continue;
-    const spec = AUX_CONTROLS[name];
-    const lever = spec.kind !== 'switch';
-    // A lever stepped by buttons (flaps a notch per press) reads as its notch over the last.
-    const notches = lever ? auxSteps(name) : 0;
-    if (lever && isCentredAux(name)) { aux[name] = readCentred(raw, b); continue; }
-    if (lever && !(notches && (b.each || (b.step && steps)))) { aux[name] = readThrottle(raw, b); continue; }
-    const extra = name === 'flightMode' && b.easy ? 1 : 0; // Easy, before the first position
-    const total = (lever ? notches : spec.positions) + extra;
-    const scale = (position: number) => (lever ? position / (notches - 1) : position - extra);
-    if (name === 'view' && steps) aux[name] = readCycle(raw, b, total, steps, name);
-    else if (b.each && b.none !== undefined) aux[name] = scale(readEachHeld(raw, b.each, b.none, total));
-    else if (b.each) {
-      const s = steps ? (steps[name] ??= { down: false, position: 0 }) : undefined;
-      aux[name] = scale(readEach(raw, b.each, total, s));
-    } else if (b.step && steps) {
-      const s = (steps[name] ??= { down: readThrottle(raw, b) > 0.5, back: false, position: 0 });
-      aux[name] = scale(readStep(raw, b, total, s));
-    } else aux[name] = readSwitch(raw, b, (spec as { positions: number }).positions);
+    const aux = (controls.aux ??= {}), v = readAux(raw, name, b, steps);
+    if (!flown || !steps) aux[name] = v;
+    else if (!saysNothingYet(name, b, steps)) aux[name] = name === 'view' ? (steps.view?.stepped ? 1 : 0) : v;
   }
-  return Object.keys(aux).length ? { ...sticks, aux } : sticks;
+  return controls;
+}
+
+function readAux(raw: number[], name: AuxName, b: Binding, steps: SwitchSteps | undefined): number {
+  const spec = AUX_CONTROLS[name];
+  const lever = spec.kind !== 'switch';
+  // A lever stepped by buttons (flaps a notch per press) reads as its notch over the last.
+  const notches = lever ? auxSteps(name) : 0;
+  if (lever && isCentredAux(name)) return readCentred(raw, b);
+  if (lever && !(notches && (b.each || (b.step && steps)))) return readThrottle(raw, b);
+  const extra = name === 'flightMode' && b.easy ? 1 : 0; // Easy, before the first position
+  const total = (lever ? notches : spec.positions) + extra;
+  let position: number;
+  if (name === 'view' && steps) return readCycle(raw, b, total, steps, name);
+  if (b.each && b.none !== undefined) position = readEachHeld(raw, b.each, b.none, total);
+  else if (b.each) position = readEach(raw, b.each, total, steps && (steps[name] ??= { down: false, position: 0 }));
+  else if (b.step && steps) position = readStep(raw, b, total, steps[name] ??= { down: readThrottle(raw, b) > 0.5, back: false, position: 0 });
+  else return readSwitch(raw, b, (spec as { positions: number }).positions);
+  return lever ? position / (notches - 1) : position - extra;
 }
 
 /** A self-centring stick rests inside its travel, or one direction is lost. A worn one can rest far

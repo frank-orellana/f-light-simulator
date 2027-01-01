@@ -5,7 +5,7 @@
 import { computed, ref, shallowRef, watchEffect, type Ref } from 'vue';
 import { controllerKey, describeController, type ControllerInfo } from '@f-light/core/controllerInfo';
 import {
-  AUX_NAMES, CONTROL_NAMES, DigitalSticks, flownControls, InputArbiter, isNudgePair, LeverNudge, NEUTRAL, rampsLikeKeys,
+  AUX_NAMES, CONTROL_NAMES, copyMapping, DigitalSticks, flownControls, InputArbiter, isNudgePair, LeverNudge, NEUTRAL, rampsLikeKeys,
   readRaw, readThrottle, resetSteps, setStep,
   type AuxName, type ControlName, type Controls, type SourceReading, type SwitchSteps,
 } from '@f-light/core/input';
@@ -64,6 +64,11 @@ export function useGamepad(
     return known?.flies ? { ...known.profile, ...(saved?.name && { name: saved.name }) } : saved;
   };
   const mappingOf = (p: ConnectedPad) => mappingInMode(configOf(p), profile.value.stickMode);
+  /** Each one's mapping, by Gamepad.index, made again only when a controller or its setup changes: they are read every frame. */
+  const flownMappings = computed(() => new Map(pads.value.map((p) => {
+    const m = mappingOf(p);
+    return [p.index, m && copyMapping(m)] as const; // plain, and every part of it watched
+  })));
   const nameOf = (p: ConnectedPad) => {
     const known = knownOf(p);
     return configOf(p)?.name ?? (known && !known.template ? knownModelName(known.match) : defaultControllerName(p.info, p.key, p.index, configOf(p)?.type));
@@ -156,7 +161,7 @@ export function useGamepad(
         if (!p) continue;
         const values = readRaw(g);
         if (p === pad.value) shown = values;
-        const m = mappingOf(p);
+        const m = flownMappings.value.get(p.index);
         if (!steps.has(g.index)) {
           const bound = new Set<ControlName>();
           steps.set(g.index, {});
@@ -204,7 +209,7 @@ export function useGamepad(
     /** The game moves a switch itself: the buttons that step it go on from there. */
     setSwitch(name, value) {
       for (const p of pads.value) {
-        const m = mappingOf(p), s = steps.get(p.index);
+        const m = flownMappings.value.get(p.index), s = steps.get(p.index);
         if (m && s) setStep(s, m, name, value);
       }
     },
