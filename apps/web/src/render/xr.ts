@@ -8,7 +8,6 @@ import { WebXRManagedOutputCanvasOptions } from '@babylonjs/core/XR/webXRManaged
 import type { WebXRCamera } from '@babylonjs/core/XR/webXRCamera';
 import type { WebXRSessionManager } from '@babylonjs/core/XR/webXRSessionManager';
 import type { WebXRInput } from '@babylonjs/core/XR/webXRInput';
-import type { ThinEngine } from '@babylonjs/core/Engines/thinEngine';
 import type { Scene } from '@babylonjs/core/scene';
 import type { XrRemote } from '../input/xrRead';
 import { giveHeadStart } from './headStart';
