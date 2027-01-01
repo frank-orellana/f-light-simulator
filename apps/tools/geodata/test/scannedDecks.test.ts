@@ -81,8 +81,18 @@ test('a queue of cars beside a balustrade leaves the road level', () => {
     for (const j of [22, 23, 26, 27, 30, 31]) if (i % 7 < 5) g.top[j * W + i] = 13.5;
     if (i % 5 === 0) g.top[20 * W + i] = 0; // the water beside them
   }
-  clearDecks(g.top, W, H, inside, true);
+  clearDecks(g.top, W, H, inside, g);
   for (let i = 290; i < 370; i++) for (let j = 20; j < 36; j++) assert.ok(Math.abs(g.top[j * W + i] - 12) < 0.1, `${i}, ${j}: ${g.top[j * W + i]}`);
+});
+
+test('girders\' feet at the edge, and a truss through which the road is seen, leave the road level', () => {
+  const g = bridge(), inside = mark([[[20, 20], [480, 20], [480, 36], [20, 36]]], W, H);
+  for (let i = 270; i < 290; i += 4) for (const j of [20, 35]) g.top[j * W + i] = 10.6;
+  // A truss 80 m long: its top, the road between its bars, a little of the water, and the house in its middle.
+  for (let i = 300; i < 380; i++) for (let j = 20; j < 36; j++) g.top[j * W + i] = (i + j) % 3 ? 20 : (i * 7 + j) % 23 ? 12 : 0;
+  for (let i = 330; i < 345; i++) for (let j = 20; j < 34; j++) g.top[j * W + i] = 16;
+  clearDecks(g.top, W, H, inside, g);
+  for (let i = 260; i < 400; i++) for (let j = 20; j < 36; j++) assert.ok(Math.abs(g.top[j * W + i] - 12) < 0.1, `${i}, ${j}: ${g.top[j * W + i]}`);
 });
 
 test('another plan\'s bridge is left out with the strips along its outline, and a deck that goes on from it stays', () => {

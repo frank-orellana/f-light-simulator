@@ -154,13 +154,21 @@ export function deckParts(grid: ScanGrid, { piers, lower = [] }: { piers?: reado
   return parts;
 }
 
+/** What is this much lower than all but a share of what is round it, m, is no road: a gap between ties, a girder's foot at the edge. */
+const SPECK = { under: 0.5, share: 1 / 6 };
+/** What is less than this over the ground or the water near it is that, seen past a deck's edge, m; the side of the blocks in which the lowest ground is looked for. */
+const LOW = { over: 2, block: 20 };
+/** Smaller than this, and with road lower by UNDER_ROAD on all sides, it stands on the road: a machine house in a truss, a sign, m². */
+const HOUSE = 300;
+
 /**
  * Decks from what a scan has inside the outlines of bridges, where it does not mark them: without the
  * specks of water beside them (near: m) and what stands on them, narrower than twice `wide` (cars, lamps, trusses).
- * mixed: the scan marks no decks, so the cars are among its points. Taking off the specks makes one block of cars that
- * stand near each other, too wide to go: the road is then looked for again in the points themselves, less those under it.
+ * ground: given where the scan marks no decks, so that cars and trusses are among its points. Taking off the specks makes one block of cars that
+ * stand near each other, and of a truss a roof, too wide to go: the road is then looked for again in the points themselves, those seen
+ * through a truss too, less the ground and the water under it and the gaps in it.
  */
-export function clearDecks(top: Float32Array, W: number, H: number, inside: Uint8Array, mixed = false, near = 3, wide = 6) {
+export function clearDecks(top: Float32Array, W: number, H: number, inside: Uint8Array, ground?: Pick<ScanGrid, 'sum' | 'hits'>, near = 3, wide = 6) {
   const pass = (from: Float32Array, step: number, r: number, best: (a: number, b: number) => number) => {
     const to = new Float32Array(from.length).fill(NaN);
     for (let o = 0; o < from.length; o++) {
@@ -172,7 +180,58 @@ export function clearDecks(top: Float32Array, W: number, H: number, inside: Uint
   };
   const both = (from: Float32Array, r: number, best: (a: number, b: number) => number) => pass(pass(from, 1, r, best), W, r, best);
   const clear = (from: Float32Array) => both(both(from, wide, Math.min), wide, Math.max), deck = clear(both(both(top, near, Math.max), near, Math.min));
-  top.set(mixed ? clear(top.map((y, o) => (y < deck[o] - UNDER_ROAD ? NaN : y))) : deck);
+  if (!ground) { top.set(deck); return; }
+  const low = lowest(ground, W, H), road = top.map((y, o) => (y < deck[o] - UNDER_ROAD && !(y > low(o) + LOW.over) ? NaN : y));
+  top.set(withoutHouses(clear(withoutSpecks(road, W, H, wide)), W, H));
+}
+
+/** The lowest ground or water near a cell; NaN where there is none. */
+function lowest({ sum, hits }: Pick<ScanGrid, 'sum' | 'hits'>, W: number, H: number): (o: number) => number {
+  const w = Math.ceil(W / LOW.block), h = Math.ceil(H / LOW.block), lows = new Float32Array(w * h).fill(Infinity);
+  const blockOf = (o: number) => [Math.floor(o % W / LOW.block), Math.floor(Math.floor(o / W) / LOW.block)];
+  hits.forEach((n, o) => { if (n) { const [i, j] = blockOf(o), b = j * w + i; lows[b] = Math.min(lows[b], sum[o] / n); } });
+  return (o) => {
+    const [i, j] = blockOf(o);
+    let low = Infinity;
+    for (let b = Math.max(0, j - 1); b <= Math.min(h - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(w - 1, i + 1); a++) low = Math.min(low, lows[b * w + a]);
+    return low < Infinity ? low : NaN;
+  };
+}
+
+/** Heights without the few that are lower than what is round them: one would lower all of the road near it. */
+function withoutSpecks(from: Float32Array, W: number, H: number, r: number): Float32Array {
+  return from.map((y, o) => {
+    if (Number.isNaN(y)) return y;
+    const x = o % W, z = Math.floor(o / W);
+    let all = 0, lower = 0;
+    for (let b = Math.max(0, z - r); b <= Math.min(H - 1, z + r); b++) for (let a = Math.max(0, x - r); a <= Math.min(W - 1, x + r); a++) {
+      const v = from[b * W + a];
+      if (v === v) { all++; if (v <= y + SPECK.under) lower++; }
+    }
+    return lower < all * SPECK.share ? NaN : y;
+  });
+}
+
+/** What stands on the road and is too wide to go as a car does takes the road's height beside it. */
+function withoutHouses(deck: Float32Array, W: number, H: number): Float32Array {
+  const seen = new Uint8Array(deck.length);
+  for (let first = 0; first < deck.length; first++) {
+    if (seen[first] || Number.isNaN(deck[first])) continue;
+    const cells = [first], rim: number[] = [];
+    let higher = false;
+    seen[first] = 1;
+    for (let n = 0; n < cells.length; n++) {
+      const o = cells[n], x = o % W, z = Math.floor(o / W);
+      for (const [q, is] of [[o - 1, x > 0], [o + 1, x < W - 1], [o - W, z > 0], [o + W, z < H - 1]] as const) {
+        if (!is || Number.isNaN(deck[q])) continue;
+        if (Math.abs(deck[q] - deck[o]) <= UNDER_ROAD) { if (!seen[q]) { seen[q] = 1; cells.push(q); } } else if (deck[q] < deck[o]) rim.push(deck[q]); else higher = true;
+      }
+    }
+    if (higher || !rim.length || cells.length > HOUSE) continue;
+    const road = rim.sort((a, b) => a - b)[rim.length >> 1];
+    for (const o of cells) deck[o] = road;
+  }
+  return deck;
 }
 
 /** Takes a scan's decks out of the outlines of another plan's bridges, with the strips left along them, narrower than `least` cells: a deck is a little wider than its outline. */

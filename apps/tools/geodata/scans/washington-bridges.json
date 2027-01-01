@@ -21,6 +21,7 @@
  "zones": [],
  "bridges": {
   "outlines": "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Transportation_WebMercator/MapServer/9/query?where=FEATURECODE%20IN%20(1500,1501,1523)%20AND%20GLOBALID%3C%3E'%7B569E6219-3EFB-4BC3-8137-E6AC725B0AAB%7D'&geometry=-77.075,38.8665,-76.985,38.909&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&outFields=OBJECTID&f=geojson",
-  "unmarked": true
+  "unmarked": true,
+  "piers": [[-289, 2255], [-271, 2283], [-252, 2310], [-234, 2338], [-215, 2365], [-197, 2392], [-178, 2420], [-133, 2488], [-114, 2515], [-96, 2542], [-77, 2570], [-59, 2597], [-40, 2625], [-22, 2652], [-4, 2679], [15, 2707], [33, 2734], [52, 2761], [70, 2789], [89, 2816], [107, 2843]]
  }
 }
