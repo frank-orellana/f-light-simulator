@@ -58,8 +58,6 @@ made by a script, and trees modelled by hand in Blender. Their code is gone too 
       - [ ] Frank looks at the game's new trees, near and far.
       - [ ] Low on the kPad is dearer than today's over the woods (58 frames, not 60): fewer near models there, or cheaper pictures.
       - [ ] Frank looks at Medium, High and Ultra with models only where the pictures run out of pixels, as on Low (`?tree_sharp=1`), beside them as they are (to 500 m).
-      - [ ] Low in flight on the Blackview is still some 3 frames slower than with the old trees (51.4 against 54.7; PERFORMANCE.md, "What the near trees
-            cost"): what is left is Babylon's work for the 2 or 3 materials of the near models. One material for all their leaves would take one away.
       - [ ] Frank to choose, only if Low needs more over the woods than it has now: two quads a tree for three, or the crown from above only at steeper
             angles (PERFORMANCE.md, "What the trees' pictures cost on Low").
       - [ ] Frank flies the shape that the models fill (TREES.md, "Where the models go") and settles its numbers; then perhaps "Fill from" as a function of height.
@@ -74,7 +72,6 @@ made by a script, and trees modelled by hand in Blender. Their code is gone too 
 - [ ] A coarser model for the far ones of the nearest trees *(maybe; only if the Quest is still slower at Ultra near a runway)*. From a runway all
       models stand beyond 200 m, 34 to 75 px tall, with about 1,070 triangles each at Ultra. Medium's (2.4 times fewer) would save 57k to 110k
       of 375k to 496k triangles, for 130 to 370 KB more to load, up to 10 more draws, and a change of shape that could show.
-- [ ] Measure 64 near trees on Medium with a tree set on the Blackview (its Low, the kPad and Satellite done: PERFORMANCE.md, "What the near trees cost").
 - [ ] Distant trees still sparkle a little in VR with "Steady distant trees" on, though much better than before
       (Frank, Quest 3, 2026-12-25). For when the trees are improved; causes and what was done: PERFORMANCE.md,
       "Distant trees that flicker".

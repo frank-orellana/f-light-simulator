@@ -191,7 +191,7 @@ Sizes on 2026-12-25: test 137.2 MB, of which Boston's scenery is 142 MB (its 3D 
 The test app is saved as `.cache/android/f-light-test.apk`; `pnpm smoke android SERIAL --test` tests it.
 
 The APK requires Android 11 (API 30) or newer. Use the kPad for minimum-version tests.
-Use the BV4900Pro only with the browser (`pnpm bench --on BV4900ProUS0007641 --preset low`).
+Use the BV4900Pro only with the browser (`pnpm bench --on BV4900ProUS0007641 --preset low`), for stress and regression tests, not as a target (DECISIONS.md, Target device).
 
 Run `pnpm android` with JDK 21, Android SDK platform 37 (`sdkmanager
 "platforms;android-37.0"`), build-tools 36.0.0 and platform-tools. Set `JAVA_HOME` and `ANDROID_HOME` and put adb on PATH.

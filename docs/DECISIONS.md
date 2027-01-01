@@ -385,7 +385,8 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **Small faults of the new trees left as they are** (agent, 2026-12-30): leaf cards seen edge-on from close above (TREES.md, "Known problems"), and
   far pictures made smaller on a device that takes at most 4,096 px, where the change does not show (TREES.md, "Tree sets").
 - **Target device: the kPad** (Frank, 2026-12-26): 60 fps on Low, 40 to 60 on Medium. The Blackview BV4900 Pro
-  is no longer the Low target. Both stay for stress tests and debugging, on High or Ultra too where it helps.
+  is not the low bar for phones (Frank, 2027-01-01): it is for stress and regression tests only. No work is done to make the
+  game playable on it; what is slow there alone stays slow. Both may run High or Ultra too where it helps to find a fault.
   Follow ARCHITECTURE.md "Performance"; anything that trades looks for speed joins the graphics presets.
 - **Distant mountains only where there are any to see** (Frank, 2026-12-28), on High and Ultra: very coarse, with a
   low-resolution photo. One rule at the build decides, from the skyline's angle, not a list of places (Zurich and El
