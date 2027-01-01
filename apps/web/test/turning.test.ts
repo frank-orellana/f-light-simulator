@@ -17,8 +17,8 @@ test('it stands still while the flight is made ready, then turns, slowly at firs
   busy = false;
   const steps = turned(turning, 4000, 2000);
   assert.equal(steps[0], 0);
-  assert.ok(steps[2] > 0 && steps[2] < steps[60] / 5);
-  assert.ok(Math.abs(steps[60] * 60 - 0.25) < 1e-6);
+  assert.ok(steps[5] > 0 && steps[5] < steps[70] / 5);
+  assert.ok(Math.abs(steps[70] * 60 - 0.25) < 1e-6);
 });
 
 test('it turns in the end though the flight never gets ready', () => {
@@ -32,4 +32,22 @@ test('held, it stands still, and a frame that took long turns it no more than a 
   assert.ok(turned(turning, 1000, 500, false).every((step) => step === 0));
   turned(turning, 2000, 2000);
   assert.ok(turning.step(9000, true) <= 0.025 + 1e-9);
+});
+
+test('it waits for frames in time, but not for long', () => {
+  let busy = true;
+  const turning = createTurning(() => busy);
+  turning.step(1000, true);
+  busy = false;
+  const at = (now: number) => turning.step(now, true);
+  for (const now of [1100, 1117, 1134, 1234, 1251, 1268]) assert.equal(at(now), 0, String(now)); // late again at 1234
+  at(1285);
+  assert.ok(at(1302) > 0);
+  const slow = createTurning(() => busy);
+  busy = true;
+  slow.step(1000, true);
+  busy = false;
+  const steps = Array.from({ length: 12 }, (_, i) => slow.step(1100 + 100 * i, true));
+  assert.equal(steps[6], 0);
+  assert.ok(steps[9] > 0);
 });
