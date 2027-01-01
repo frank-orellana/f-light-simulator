@@ -120,6 +120,13 @@ test('with no runway a full-size airplane starts flying, and nothing else does',
   assert.equal(usualStart(TOWN_AIRFIELD, 'airplane')?.spawn, undefined);
 });
 
+test('in the town a full-size airplane starts on the main runway, RC airplanes on their strip', () => {
+  const at = usualStart(TOWN_AIRFIELD, 'airplane')!;
+  assert.ok(startPoints(TOWN_AIRFIELD, 'airplane').some((p) => p.x === at.position[0] && p.z === at.position[2]), 'a place with room for it');
+  assert.equal(at.spawn, undefined);
+  assert.equal(usualStart(TOWN_AIRFIELD, 'rcAirplane'), undefined); // the map's own start
+});
+
 test('at the Grand Canyon a full-size airplane starts flying over the rim, all else on the ground', () => {
   const canyon: FieldMap = { ...MALL, id: 'grand-canyon', origin: { lat: 36.088, lon: -112.1, elevation: 2400 } };
   assert.deepEqual(startPoints(canyon, 'airplane').map((p) => p.id), ['overRim']);
