@@ -1748,17 +1748,23 @@ the browser offers `OCULUS_multiview`; elsewhere each eye is drawn as before.
 - The GPU's counters, with nothing to install or restart: `adb shell ovrgpuprofiler -m` lists them, `-r"33,14"` prints fragments
   and texture bytes a second.
 
-**The other maps in VR on High** (Quest 3, main at 3a760eab, before the change to soft edges above, one run, 2026-12-31): 65 to 73 fps everywhere,
-the GPU at 8.2 to 11.9 ms. Slowest are the views that move or have the most script and draws.
+**The other maps in VR on High** hold 72 fps, standing and in flight (Quest 3, 2026-12-31 to 2027-01-01, one run on ea71a8ce and one on c8050817; the Mall and Boston: "In flight"). Two numbers are the two
+runs; draws and triangles are of the second, GPU ms at the clock the headset chose (456-640 MHz).
 
-| Map | fps, scene by scene | Slowest |
-|---|---|---|
-| `hoover-dam` | from the air 73, face 72, car park 73, flight 68 | flight: 9.1 ms, 8 late frames a second |
-| `kbos` | harbour 73, downtown 72, street 72, Back Bay 71, avenue 67, terminals 69, Tobin 69, Zakim 67, Longfellow 67, flight 68 | avenue, Zakim, Longfellow: 8.3-8.4 ms of script |
-| `national-mall` | from the air 71, Lincoln 72, Monument 68, Capitol 71, pool 72, Georgetown 72, Arlington 73, Key Bridge 72, flight 65 | flight: 10.1 ms, 12 late frames a second. Georgetown is the GPU's heaviest: 11.9 ms, 92 % busy |
+| Map | fps | Late frames a second | GPU, ms | Draws | k triangles |
+|---|---|---|---|---|---|
+| `ksfo`: terminals, airport, downtown, Mission, Golden Gate, toll plaza, Crissy Field, Bay Bridge | 71-73 | toll plaza 2, 2; terminals 1, 0; the rest 0 | 4.8-10.3 | 48-144 | 141-351 |
+| its flight, downtown (`sanFranciscoFlight`) | 72, 72 | 2, 1 | 8.8, 9.0 | 92 | 215 |
+| `hoover-dam`: from the air, face, car park | 72-73 | 0 | 7.7-8.8 | 93-95 | 257-329 |
+| its flight | 72, 72 | 2, 1 | 9.4, 8.8 | 84 | 314 |
+| `grand-canyon`: rim, from the air, river | 72-73 | 0 | 8.0-10.3 | 39-98 | 368-718 |
+| its flight | 73, 72 | 1, 4 | 9.6, 9.6 | 44 | 454 |
+| `monument-valley`: Mittens, from the air, West Mitten | 72-73 | 0 | 6.2-7.7 | 62-86 | 128-186 |
+| its flight | 72, 73 | 2, 0 | 6.4, 5.9 | 48 | 114 |
+| `marshfield`: houses, houses in the woods, woods, in the woods, overview | 72-73 | 0 | 9.9-11.3 | 108-132 | 286-355 |
+| its flight | 72, 72 | 3, 2 | 9.5, 9.1 | 73 | 274 |
 
-The geodata server was away for a moment at the Mall's Monument or Capitol. Measured again the same evening (8415b8dc, with the change to soft edges): Monument
-69 fps, 10.4 ms, Capitol 70 fps, 9.9 ms, Georgetown 70 fps, 11.5 ms, flight 63 fps, 9.8 ms, with 17 late frames a second.
+The least to spare has the view from inside Marshfield's woods: the GPU 89 % busy.
 
 **An ordinary frame over the Mall** (`mallFlight` flown again with all loaded, Quest 3, High, main 885c67d8, 2026-12-31): 8.7 ms of script on average
 and 10.3 ms of GPU at 545-640 MHz. Marshfield's woods: 8.0 ms and 10.3-11.3 ms.
