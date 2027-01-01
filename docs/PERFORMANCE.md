@@ -1771,7 +1771,7 @@ graphics process still has to do, up to 250 ms. What is left there is its one th
     - Direct3D's compiler is slow over loops and lists indexed by what is not known: the photos' packing shader (`packPhoto.ts`) works on four pixels at
       a time, 1.2 -> 0.7 s. Its two rounds of refining take 0.45 s of that; without them photos have 3 % more error, trees' alpha 12 %.
     - Two material plugins with the same priority go in by which was made first, and each order is a shader of its own.
-      Every plugin has its own number.
+      No two on one material may have the same number.
 - **A picture given to WebGL as an image is decoded there and then**, on the page's own thread: 200 ms for each of a map's two photos.
   A new photo goes through `readPhoto()` and `photoTexture()` (`photoTexture.ts`), not `new Texture(url)`: a worker asks for it, and Chrome decodes it there. Firefox
   decodes a worker's `createImageBitmap` on the page: there it is an `ImageDecoder`'s `VideoFrame`, whose upload costs the page nothing but the

@@ -42,6 +42,8 @@ Known issues, to deal with later:
                     loading screen must wait for the pieces (`sceneryWaits`); a map left halfway must take its pieces with it.
             - [ ] The menu's aircraft stands still for 5.1 s in Firefox at Boston on High, 3.2 in Chrome (PERFORMANCE.md, Loading; HP Pavilion,
               2026-12-31); wanted: 4 and 3, and no frame over 50 ms after. Left: fewer shaders, and the field's own asked for at the start (`standIns.ts`).
+            - [ ] Making ready behind the menu is spread over eight flags in `scene.ts` (`readied`, `settled`, `between`, `packing`, `unfinished`, `cabinSteps`,
+              `covered`, `drawing`), and two faults came from that: one small module for it, with a test.
             - [ ] Smaller tree pictures: `billboards.png` is 1.7 MB; KTX2, below.
       - [ ] The woods on Medium and High, slow on nearly every device (HP Pavilion 30 fps, S21 Ultra
         on High 10-15; Quest 3 flat 90 and 76 on 2026-12-23): on Medium, mostly the near trees' leaf
