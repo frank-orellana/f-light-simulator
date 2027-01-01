@@ -1371,6 +1371,9 @@ Boston and the Mall, 1.5 downtown San Francisco, where a frame is mostly two ref
 - The corners hand on where a pixel is in the kept maps (`relate` in `sceneryShade.ts`), and a map's ground without photos of its own reads its sharpest photo first and no more if that
   covers the rest (`windowUnder` in `groundMaterial.ts`): 1.5 ms at the Monument, 0.6 over the Mall, one scene each.
 
+Nearly the same picture: a map's own ground has its close-up pattern only as far as the world's tiles have theirs ("Ground detail"), 5 ms at the Monument. On this tablet the
+ground past 100 m is a little smoother from some 40 m up; elsewhere it ends at 1 km.
+
 **What the kept shadows cost**, with these changes and the shorter pattern of the ground in:
 
 | kPad, High, 2000x864, 1 January | on | off |
@@ -1467,8 +1470,8 @@ second over Zurich, two runs without and two with them, in the order without, wi
 The close-up pattern on photo ground (`groundDetail.ts`) costs 0.6-3 ms a frame on the S21 Ultra and kPad at slant
 filtering 2×, the setting on every preset (8× cost the S21 3.7 ms); Ultra raises it to 16×. Under 0.3 ms in VR. What its parts cost is below.
 
-The world's tiles, past a map's own ground, have it too (`detailWorld`): whole to 500 m, gone at 1 km, and a tile wholly past that skips it by one
-answer for the tile. On weak phone and tablet chips (core `isWeakMobileGpu`) it is whole to 50 m and gone at 100 m. S21 Ultra, High, 31 December, one run
+It is whole to 500 m and gone at 1 km, but on steep rock, which has it however far. The world's tiles, past a map's own ground, have it too (`detailWorld`), and a tile
+wholly past that skips it by one answer for the tile. On weak phone and tablet chips (core `isWeakMobileGpu`) it is whole to 50 m and gone at 100 m. S21 Ultra, High, 31 December, one run
 each: `work` at `crissyField` and `goldenGate` 17.7 ms before, 17.6 with it, both at the screen's 120 fps.
 
 What the world's tiles' detail costs the kPad (Mali-G52) on High at `crissyField`, ms a frame more than without it (31 December). One page drew it in turns

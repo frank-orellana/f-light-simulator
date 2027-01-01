@@ -5,6 +5,7 @@
 // photos line up across meshes. Ground at sea level is sea, as on the world's terrain
 // (worldTerrain.ts). A standard material whose colour comes from a plugin, so the
 // scene's sun, sky and shadows light it like everything else.
+import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
@@ -14,7 +15,7 @@ import { Vector4 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import type { GroundImage } from '@f-light/core/map';
 import { HAZE_FROM_EYE } from './haze';
-import { DETAIL_SHADER, detailTexture } from './groundDetail';
+import { DETAIL_SHADER, detailFade, detailTexture, STEEP } from './groundDetail';
 import { setBack } from './groundOffset';
 import { packPhoto } from './packPhoto';
 import type { WorldWater } from './worldWater';
@@ -40,7 +41,7 @@ export interface GroundWindow { texture: Texture; x: number; z: number; half: nu
 /** Photos drawn at most; a map with fewer repeats its last. */
 const LAYERS = 3;
 
-const definitions = /* glsl */ `
+const definitions = (engine: AbstractEngine) => /* glsl */ `
 #ifdef PHOTO_GROUND
 uniform sampler2D photo0;
 uniform sampler2D photo1;
@@ -131,6 +132,13 @@ vec3 groundBase(vec3 world) {
   return base;
 }
 
+// Not the skirts between pieces of terrain (terrain.ts): seen through a joint, upright, they
+// would show the pattern sharp among its averaged neighbours, as a dotted line.
+float isLevel(vec3 across, vec3 down) {
+  vec3 face = cross(across, down);
+  return step(0.2 * length(face), abs(face.y));
+}
+
 vec3 groundColour(vec3 world, vec3 up, vec3 eye) {
 #ifdef TILE_WINDOWS
   // Some windows extend past the available tiles: alpha shows the coarser ground there. Where the sharpest covers all,
@@ -158,17 +166,19 @@ vec3 groundColour(vec3 world, vec3 up, vec3 eye) {
   colour = photoLayer(colour, photo2, square2, world.xz, top);
 #endif
   float wet = waterMask(world);
-  // Not on the skirts between pieces of terrain (terrain.ts): seen through a joint, upright, they
-  // would show the pattern sharp among its averaged neighbours, as a dotted line.
-  vec3 across = dFdx(world), down = dFdy(world), face = cross(across, down);
-  float level = step(0.2 * length(face), abs(face.y));
+  // Only near, as on the world's own tiles: past that it has averaged out, and was half of what the ground cost a tablet.
+  vec3 away = world - eye;
+  float near = ${detailFade(engine, 'dot(away, away)')};
 #ifdef STEEP_ROCK
   // By the normal, so that a skirt goes with the wall it hangs from. A made edge is upright, the terrain never.
   float steep = steepness(up) * (1.0 - wet) * step(0.02, up.y);
-  colour = detailedPhoto(colour, world.xz, (1.0 - wet) * level * (1.0 - steep));
+  vec3 across = dFdx(world), down = dFdy(world);
+  if (near > 0.0) colour = detailedPhoto(colour, world.xz, (1.0 - wet) * isLevel(across, down) * (1.0 - steep) * near);
   if (steep > 0.0) colour *= 1.0 + wallPattern(world, up, across, down) * steep;
 #else
-  colour = detailedGround(colour, world, up, (1.0 - wet) * upright(up, level));
+  // Rock too steep to lie on is seen from far away, and its pattern is larger.
+  if (up.y < ${STEEP.toFixed(2)}) colour = detailedGround(colour, world, up, 1.0 - wet);
+  else if (near > 0.0) colour = detailedGround(colour, world, up, (1.0 - wet) * isLevel(dFdx(world), dFdy(world)) * near);
 #endif
   if (wet > 0.01) colour = shadeWater(colour, world, eye, wet);
   return colour;
@@ -276,7 +286,7 @@ uniform float detailOn;
     if (shaderType !== 'fragment') return null;
     return {
       ...HAZE_FROM_EYE,
-      CUSTOM_FRAGMENT_DEFINITIONS: definitions,
+      CUSTOM_FRAGMENT_DEFINITIONS: definitions(this._material.getScene().getEngine()),
       CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `
 #ifdef PHOTO_GROUND
   // Shader positions are relative to the floating origin (scene.ts); the photos are placed

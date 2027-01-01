@@ -25,7 +25,8 @@ const NEAR_SIZE = 2.6, BROAD_SIZE = 13;
 const turnOf = (size: number) => size * 1.7;
 /** The same two on rock too steep to be seen from above (its normal points up less than STEEP: from 46 degrees), laid along it and by height, drawn out sideways
  *  as rock lies in layers, and larger: walls are seen from further away. All repeat within WALL_REPEAT. */
-const STEEP = 0.7, WALL_NEAR = 5.2, WALL_BROAD = 26, WALL_REPEAT = 52;
+export const STEEP = 0.7;
+const WALL_NEAR = 5.2, WALL_BROAD = 26, WALL_REPEAT = 52;
 
 const textures = new WeakMap<Scene, Texture>();
 /** The scene's one copy, kept as long as the scene: every field uses it. */
@@ -70,8 +71,6 @@ vec3 detailedPhoto(vec3 colour, vec2 at, float amount) {
 // Where on a wall a point is, by the side it faces most. The pattern is read once for walls and level ground alike, so a wall costs
 // no more; where one goes over into the other, or a wall turns a corner, the jump blurs it away for a pixel or two, and no edge shows.
 vec2 onWall(vec3 at, vec3 up) { return (abs(up.x) > abs(up.z) ? at.zy : at.xy) * vec2(0.5, 1.0); }
-// How much of it shows: none on a skirt below level ground (level: 0), which stands upright, and all on a wall, however upright, and what hangs from it.
-float upright(vec3 up, float level) { return up.y < ${STEEP.toFixed(2)} ? 1.0 : level; }
 vec2 turnedBy(vec2 at, float size) {
   float turn = size * 1.7, c = cos(turn), s = sin(turn);
   return vec2(at.x * c - at.y * s, at.x * s + at.y * c) / size;
@@ -189,7 +188,7 @@ export function detailGround(material: StandardMaterial, scenery: SceneryDetail,
 }
 
 /**
- * The world's ground keeps its whole detail this far from the eye and has none past the end, m: no edge shows where a tile
+ * Level ground keeps its whole detail this far from the eye and has none past the end, m: no edge shows where a tile
  * goes without. Nearer on a weak tablet's or phone's chip, which has under a millisecond to spare for all of it on High.
  */
 const REACH = { whole: 500, end: 1000 }, REACH_WEAK = { whole: 50, end: 100 };
@@ -199,6 +198,8 @@ function reachOf(engine: AbstractEngine) {
   if (!reach) reaches.set(engine, reach = isWeakMobileGpu((engine as Engine).getGlInfo?.().renderer) ? REACH_WEAK : REACH);
   return reach;
 }
+/** GLSL: how much of the detail is left at a distance, from its square; none: not above 0. */
+export const detailFade = (engine: AbstractEngine, square: string) => fade(reachOf(engine)).replace('far', square);
 /** GLSL: 1 up to the first distance, 0 from the second, by the distance's square, which needs no root. */
 const fade = ({ whole, end }: typeof REACH) => `clamp(${(end ** 2 / (end ** 2 - whole ** 2)).toFixed(6)} - far * ${(1 / (end ** 2 - whole ** 2)).toExponential(6)}, 0.0, 1.0)`;
 
