@@ -18,6 +18,7 @@ import type { SceneryDetail } from '@f-light/core/settings';
 import type { StandSize } from '@f-light/core/worldAeroways';
 import { noShine } from './noShine';
 import { receiveShade } from './sceneryShade';
+import { standInFor } from './standIns';
 
 /** How far each is drawn in full (0: never), as a low model, and at all, m. */
 const REACH: Record<SceneryDetail, { full: number; low: number; far: number }> = {
@@ -57,7 +58,12 @@ attribute vec3 paint;
 
 export function createParkedAirliners(scene: Scene) {
   const tiles = new Map<string, readonly ParkedAirliner[]>(), made = new Map<string, Mesh>();
-  let material: StandardMaterial | undefined;
+  const material = new StandardMaterial('parkedAirliners', scene);
+  material.specularColor = Color3.Black();
+  noShine(material);
+  new Paint(material);
+  receiveShade(material, true);
+  standInFor(scene, material, { colours: true, copies: true, shadows: true });
   let scenery: SceneryDetail = 'medium', enabled = true, stale = false, version = 0, casting = '';
   let atX = Infinity, atZ = Infinity;
   const one = new Vector3(1, 1, 1), turn = new Quaternion(), place = new Vector3(), matrix = new Matrix(), scale = new Vector3(), colour = new Color3();
@@ -66,13 +72,6 @@ export function createParkedAirliners(scene: Scene) {
     const key = far ? 'far' : `${size} ${detail}`;
     let mesh = made.get(key);
     if (mesh) return mesh;
-    if (!material) {
-      material = new StandardMaterial('parkedAirliners', scene);
-      material.specularColor = Color3.Black();
-      noShine(material);
-      new Paint(material);
-      receiveShade(material, true);
-    }
     const model = airlinerModel(size), painted = paintedMaterial(model), positions: number[] = [], normals: number[] = [], colors: number[] = [], indices: number[] = [];
     // A square-edged body will do far off.
     const plain = () => ({ ...model, parts: model.parts.filter((p) => FAR_PARTS.includes(p.id))
@@ -146,7 +145,7 @@ export function createParkedAirliners(scene: Scene) {
     },
     dispose() {
       for (const mesh of made.values()) mesh.dispose();
-      material?.dispose();
+      material.dispose();
     },
   };
 }

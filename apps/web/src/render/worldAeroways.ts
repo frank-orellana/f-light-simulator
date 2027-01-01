@@ -35,6 +35,7 @@ import { createShapes, GroundTriangles, Laid, layShapes, type GroundPart, type O
 import { createParkedAirliners } from './parkedAirliners';
 import { ribbonOf } from './ribbon';
 import { receiveShade } from './sceneryShade';
+import { standInFor } from './standIns';
 import { createTaxiwaySigns, signSolids } from './taxiwaySigns';
 import { fetchTileFile, groundUnder } from './worldFiles';
 
@@ -278,6 +279,8 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
   receiveShade(lineMat, false);
   noShine(lineMat);
   lineMat.freeze();
+  standInFor(scene, apronMat, { uvs: true, shadows: true });
+  standInFor(scene, taxiMat, { shadows: true });
 
   const parked = createParkedAirliners(scene);
   const signs = createTaxiwaySigns(scene);
