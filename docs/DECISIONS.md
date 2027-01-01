@@ -456,7 +456,7 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **The internal controllers app is rewritten from scratch** (Frank, 2026-12-28), in a new folder, with new designs. The old app is
   frozen until then: CONTROLLER_SETUP.md. The players' setup in the game is good as it is: it changes only to repair a fault.
 - **Spanish: "mando" is the device, "control" what it moves** (2026-12-31). Gamepads, radios and headset controllers
-  are a "mando"; a "control" is a flight control, such as the rudder. Only the names of an airplane's own controls in its cockpit and checklists stay "mandos".
+  are a "mando"; a "control" is a flight control, such as the rudder. Only the names of an airplane's own controls in its cockpit and checklists stay "mandos". A yoke is a "yugo".
 - **Controller-first menus.** Every screen works with a gamepad alone (consoles, TVs, Steam
   Deck); touch and mouse are extras.
 - **Power on a stick that springs back starts at half with the stick let go** (Frank, 2026-12-24, after

@@ -288,8 +288,8 @@ export const flight: typeof enFlight = {
   welcome: {
     headline: 'Este juego funciona mejor con un mando conectado',
     headlineTouch: 'Vuela con la pantalla táctil, o conecta un mando o radio para sentirlo mejor',
-    works: 'Funciona con mandos, radios RC, cuernos de vuelo y joysticks.',
-    kinds: { gamepad: 'Mando', radio: 'Radio RC', yoke: 'Cuerno', stick: 'Joystick' },
+    works: 'Funciona con mandos, radios RC, yugos de vuelo y joysticks.',
+    kinds: { gamepad: 'Mando', radio: 'Radio RC', yoke: 'Yugo', stick: 'Joystick' },
     connected: (name: string) => `${name} conectado, aún sin configurar`,
     ready: (name: string) => `${name} conectado y configurado`,
     setUp: 'Configurar el mando',

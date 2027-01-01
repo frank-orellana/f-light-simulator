@@ -219,8 +219,8 @@ export const training = {
       },
       yoke: {
         yaw: (dir: string) => `Pedales de timón ${dir}`,
-        pitch: (dir: string) => `Cuernos ${dir}`,
-        roll: (dir: string) => `Gira los cuernos ${dir}`,
+        pitch: (dir: string) => `Yugo ${dir}`,
+        roll: (dir: string) => `Gira el yugo ${dir}`,
         throttle: (dir: string) => `Palanca de gas ${dir}`,
       },
       wheel: {
