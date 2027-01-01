@@ -10,6 +10,9 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AirportList } from '@f-light/core/placeSearch';
 import { CURRENT, FILES_FORMAT, placeFileNames, placeFiles, type CurrentPlaces } from '../src/stores/places.ts';
+import { help } from '../../../scripts/help.ts';
+
+help(import.meta.url);
 
 const [option, value, ...more] = process.argv.slice(2);
 if (more.length || (option && !(option === '--folder' && value) && !(option === '--env' && ['staging', 'production'].includes(value)))) {

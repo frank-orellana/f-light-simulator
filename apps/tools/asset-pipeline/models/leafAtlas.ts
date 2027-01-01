@@ -9,6 +9,9 @@
  * It prints the `crops` for the foliage part and how much of each is leaf.
  */
 import sharp, { type Sharp } from 'sharp';
+import { help } from '../../../../scripts/help.ts';
+
+help(import.meta.url);
 
 const SIZE = 512, BORDER = 5, BLEED = 8, PAD = 2;
 /** At least this much alpha counts as leaf; less than CLEAR counts as nothing. */

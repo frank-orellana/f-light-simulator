@@ -11,6 +11,9 @@ import { openIndex } from './db.ts';
 import { PLACES_DIR } from './paths.ts';
 import { getOrBakeWorldTile, keptWorldTile } from './place/onDemandTiles.ts';
 import { tileName } from './place/simCore.ts';
+import { help } from '../../../../scripts/help.ts';
+
+help(import.meta.url);
 
 /** Processes at once: each needs a core and up to 1 GB of memory. */
 const LANES = 3;

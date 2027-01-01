@@ -10,6 +10,9 @@ import { buildingsOf, compact, packed } from './place/scannedBlocks.ts';
 import { clearDecks, deckParts, leaveOut } from './place/scannedDecks.ts';
 import { triangulate } from './place/triangulate.ts';
 import { PASSENGER_BRIDGE, type ScannedBuilding, type ScanPlan } from './place/scanned.ts';
+import { help } from '../../../../scripts/help.ts';
+
+help(import.meta.url);
 
 const name = process.argv[2];
 if (!name) throw new Error('usage: scan-buildings <name of a file in scans/>');

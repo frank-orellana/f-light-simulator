@@ -33,6 +33,9 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { copyRoot, describe, fail, Held, lockFile, newLock, parseLength, ROOT, takeOption } from './locks.mjs';
+import { help } from './help.ts';
+
+help(import.meta.url);
 
 /** The game (dev, preview), the API, geodata, and the controller manager (its VR check needs localhost on the Quest). */
 const PORTS = [5173, 4173, 8787, 8790, 5181];

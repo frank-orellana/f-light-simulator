@@ -3,6 +3,9 @@
 // Keeps slow builds visible without printing the size of every Babylon chunk.
 import { build, preview } from 'vite';
 import { devFeaturesOf } from './devFeatures.ts';
+import { help } from '../../scripts/help.ts';
+
+help(import.meta.url);
 
 const asked = process.argv.slice(2);
 if (asked.length) process.env.F_LIGHT_DEV_FEATURES = devFeaturesOf(asked).join();

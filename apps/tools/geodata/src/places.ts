@@ -3,6 +3,9 @@
 //   pnpm places marshfield          by name or city
 //   pnpm places 42.1 -70.67 30      within 30 km of a point (default 20)
 import { openIndex } from './db.ts';
+import { help } from '../../../../scripts/help.ts';
+
+help(import.meta.url);
 
 interface Airport {
   site_no: string;

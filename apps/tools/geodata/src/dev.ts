@@ -9,6 +9,9 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { readdirSync, statSync, watch } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { help } from '../../../../scripts/help.ts';
+
+help(import.meta.url);
 
 const SRC = fileURLToPath(new URL('.', import.meta.url));
 const isServerFile = (name: string) => /\.(ts|json)$/.test(name) && !/^ui[\\/]/.test(name);

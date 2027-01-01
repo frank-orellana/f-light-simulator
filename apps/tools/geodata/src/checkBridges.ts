@@ -13,6 +13,9 @@ import { bostonBridgeModels } from './place/bostonModels.ts';
 import { checkDecks, type DeckCheck, type DeckFault } from './place/deckCheck.ts';
 import { scannedBuildings, solidOf } from './place/scanned.ts';
 import { cityOf, geoToLocal, tileName, tileOf, WORLD_BUILDING_ZOOM, type TileKey } from './place/simCore.ts';
+import { help } from '../../../../scripts/help.ts';
+
+help(import.meta.url);
 
 /** Processes at once: each needs a core and up to 1 GB of memory. */
 const LANES = 3;

@@ -6,6 +6,9 @@ import { mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { help } from '../../../scripts/help.ts';
+
+help(import.meta.url);
 
 const serverDir = fileURLToPath(new URL('..', import.meta.url));
 const where = process.argv.includes('--local') ? '--local' : '--remote';

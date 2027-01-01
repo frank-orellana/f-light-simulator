@@ -12,6 +12,9 @@ import { BUILDER_VERSION } from './place/manifest.ts';
 import { syncPlaceToWeb } from './place/sync.ts';
 import { ensureSettings } from './placesApi.ts';
 import { loadBuiltPlaces } from './poi.ts';
+import { help } from '../../../../scripts/help.ts';
+
+help(import.meta.url);
 
 const args = process.argv.slice(2);
 const onlyOutdated = args.includes('--outdated');

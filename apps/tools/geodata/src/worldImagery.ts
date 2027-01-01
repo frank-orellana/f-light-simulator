@@ -11,6 +11,9 @@ import { regionalDefaultsFor } from './place/recipes.ts';
 import { placeLocation } from './place/settings.ts';
 import { network } from './place/tiles.ts';
 import { bakeWorldImagery, resolveWorldImagerySources } from './place/worldImagery.ts';
+import { help } from '../../../../scripts/help.ts';
+
+help(import.meta.url);
 
 const args = process.argv.slice(2);
 const flag = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);

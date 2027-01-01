@@ -13,6 +13,9 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { copyRoot, describe, fail, Held, lockFile, newLock, parseLength, takeOption } from './locks.mjs';
+import { help } from './help.ts';
+
+help(import.meta.url);
 
 /** A day's work; a stopped agent's copy is free again by the next. */
 const DEFAULT_FOR = '8h';

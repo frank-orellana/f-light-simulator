@@ -4,6 +4,9 @@
 // Run it again after the sources or the airports change (pnpm seed, pnpm airports).
 import { openIndex } from './db.ts';
 import { imageryForAirport, indexImageryCoverage } from './imageryCoverage.ts';
+import { help } from '../../../../scripts/help.ts';
+
+help(import.meta.url);
 
 const db = openIndex();
 const written = indexImageryCoverage(db);

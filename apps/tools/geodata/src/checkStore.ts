@@ -3,6 +3,9 @@
 import { cacheControlOf, StoreConflict } from './place/releaseStore.ts';
 import { r2Settings, R2_FILE } from './place/r2Store.ts';
 import { addressOf, isStoreId, STORES } from './place/stores.ts';
+import { help } from '../../../../scripts/help.ts';
+
+help(import.meta.url);
 
 const id = process.argv[2] ?? 'test';
 if (!isStoreId(id) || id === 'practice') throw new Error(`no such online store: ${id}`);

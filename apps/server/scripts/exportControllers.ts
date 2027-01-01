@@ -6,6 +6,9 @@
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { validateDb } from '@f-light/core/controllers/db';
+import { help } from '../../../scripts/help.ts';
+
+help(import.meta.url);
 
 const base = process.env.CONTROLLERS_FROM ?? `http://127.0.0.1:${process.env.API_PORT ?? 8787}`;
 const out = fileURLToPath(new URL('../../../packages/core/src/data/controllers/shipped.json', import.meta.url));
