@@ -190,7 +190,7 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
   roofs, the monuments too), and its photo of 2025, 8 cm, which also has the airport's east half. Round it the national photo.
 - **Not used:** the city's 3D buildings of 2024 are only outlines pulled up to one height (the Capitol has no dome). What was
   built after 2013 comes from OpenStreetMap, as anywhere: the game draws it where the city's model has nothing. Where the model still has a lower building,
-  that one stays: SOURCES.md, "What would beat what we have", counts them; those of 2024 would do for these.
+  that one stays: `us-dc-roofs-2024` in defaultSources.ts counts them; those of 2024 would do for these.
 - **Licence:** scan and national photo public domain; the model and the city's photo CC BY 4.0, credited in the game.
 - **Sights:** the Mall, the Capitol, the monuments and museums; the river approach.
 - **Bridges, the Pentagon and Rosslyn** (2026-12-25): `scans/pentagon.json`, `rosslyn.json` (large buildings only: `least`), and

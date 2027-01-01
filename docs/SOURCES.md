@@ -3,6 +3,30 @@
 **For agents:** read this before you build a bridge, a landmark, a building or a new area (asked by Frank, 2026-12-31).
 Look in the Tiltshift library first: for a model, and above all for the data its models were made from.
 
+## Start here: which data, by layer
+
+**The list is `apps/tools/geodata/src/defaultSources.ts`**: every source by layer (`kind`), how far we are with it (`state`: used, tried,
+candidate, rejected), its licence with the page that says so, how to fetch a box, and what it would fix. Look there before you search, and add
+what you find there, not here. `node -e` over it, or Geodata's Sources page, lists a layer. What came into the game has its record in
+`provenance.json` (below). Best next source by layer, as read and sampled on 2027-01-01 (ids of the list):
+
+| Layer | Washington | Boston | San Francisco | Elsewhere in America |
+| --- | --- | --- | --- | --- |
+| Bridge decks | `us-3dep-decks-va-2022` for Virginia; `us-dc-bridges` (used) | `us-3dep-decks-ma-2021` where the city's model has none | `us-3dep-decks-sf-2023` (used) | The newest scan, if it marks class 17; widths from `us-dot-nbi` |
+| Roofs, buildings | `us-dc-roofs-2024` for what changed | `us-ma-cambridge-3d` (licence open) | No new data: the finder's rule (below); outlines south of the city from `us-fema-usa-structures` | `us-fema-usa-structures`; New York `us-ny-3d-2014` (licence open) |
+| Streets | `us-dc-roadway-subblock` | `us-ma-massdot-road-inventory` (licence open) | None looked for | The open map, in its own layer |
+| Car parks, lawns, woods | `us-chesapeake-lulc-2024` | `us-ma-ccap-2016` (used) | None free of terms found | `us-noaa-ccap-1m`: its terms are the owner's to accept |
+| Salt marsh | `us-chesapeake-lulc-2024` | `us-ma-massdep-wetlands` | `us-fws-nwi` | `us-fws-nwi` |
+| Walls | `us-dc-assessor-walls` (used) | The assessor's (used) | `us-ca-sanfrancisco-construction-type` | `us-usace-nsi` (licence open) |
+
+No source of wall colours or photos that we may use was found; none was searched for in depth. The open map (ODbL) stays in its own layers (DECISIONS.md).
+
+**Why things are missing** (`pnpm places scan`, checked at the places themselves on 2027-01-01):
+- Washington's 20 missing decks all lie outside our two bridge plans, and nothing else gives it decks. Boston's come from the city's model only.
+- San Francisco's missing buildings are dropped by our own roof finder (`unmarkedRoofs.ts`), not by outlines, years or heights: a roof with machinery
+  on it fails `share` (made for parked planes) or `rough`. With `share: 0, rough: 0.8` it finds at 17 of the 26 what it loses now. Try it for false
+  roofs (trees, containers, planes) before it goes in. Two more lie in a zone the airport's plan leaves out. Five it finds already, yet the map lacks them: cause not known.
+
 ## The Tiltshift library
 
 `D:\dev\flight-simulator\data\tiltshift\` on Frank's PC: 2,156 landmarks as `.glb` and the sources of each. Its code and models
@@ -75,24 +99,7 @@ Follow them past the one model: a city's data serves the whole city, and a count
 the pipeline can fetch for any area (geodata, `CITIES` in core and `place/cities.ts`) to work by hand for one building. Used already:
 Boston's 3D model of June 2026, Washington's of 2013, America's laser scans and aerial photos, and the trees of Boston, Washington and San Francisco
 (TREES.md, "Cities' own trees"), and what the assessors of Boston and Washington say of walls and
-San Francisco of years (AIRPORTS.md, "Walls"). San Francisco's `construction_type` (`wv5m-vpq2`: steel, concrete, brick, wood) is not used yet.
-
-### What would beat what we have
-
-Read at the publishers on 2026-12-31, the best first. New York also lists its trees (`hn5i-inap`, no licence named) and Austin (`wrik-xasw`, public domain, 2020).
-
-| Data | What it would give | Licence | Size, work |
-| --- | --- | --- | --- |
-| Washington: roofs of 2023 with heights from the scan of March 2024 (`BldgPly_3D_2024`, ArcGIS item `e402982650f04bc0aee600f2ab058427`) | What was built or taken down since our model of 2013. Of 497 buildings over 20 m (and 300 m²) recorded since 2017, 62 are missing in it and 126 stand much too low: Navy Yard, the Wharf, NoMa. In the centre 53 of 3,039 are gone. Flat roofs, so only for what changed | CC BY 4.0 | Asked for by tile; small: `multipatch.ts` and the city reader are there |
-| New York: 3-D Building Model (2014), and `BUILDING` (outlines with `height_roof` and `construction_year`, daily) for what is newer | Manhattan and both airports' surroundings | None named; the city's law (AIRPORTS.md, 7). Ask before a release | CityGML, 0.9 GB zipped; medium: `cityGml.ts` reads Zurich's; speed is the open question |
-| Toronto: 3D Massing 2026 | A whole city with its island airport, blocks in steps, not real roofs | Open Government Licence - Toronto: commercial use, with credit | 254 MB; medium: multipatch inside a shapefile. Not opened yet |
-| Google Open Buildings 2.5D Temporal (2016 to 2023) | Heights for the open map's buildings that have none, in Latin America, Africa, South and South-East Asia. 4 m sharp: no shapes | CC BY 4.0 or ODbL, as we choose | GeoTIFF tiles; medium |
-| Bridge decks: New York's scan of 2017 (NOAA 9306) | Its bridges, with New York only. Boston's and San Francisco's come from scans already | Not read | With New York |
-| Street lights: Washington (77,936, with pole heights), Boston (74,000, of 2016 or before) | Lamps at night; the game has no night. San Francisco publishes none | CC BY 4.0; PDDL | Small |
-| Massachusetts: building structures | Outlines without heights, where the open map has them already. Leave out those marked as traced from Google | Its page refuses programs: not read | Little to gain |
-| Massachusetts: property tax parcels | Year, use and style by parcel, for walls round Boston; Boston has its own records. No wall material, share not measured | The map service states no licence: not clear, don't ship it yet | Medium |
-
-Nothing better was found for San Francisco: its outlines (2010) and the scan of 2023, which marks no buildings, are what we use.
+San Francisco of years (AIRPORTS.md, "Walls").
 
 ## Licences and the record
 
