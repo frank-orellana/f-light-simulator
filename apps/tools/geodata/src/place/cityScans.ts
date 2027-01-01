@@ -24,6 +24,9 @@ export const CITY_SCANS: Partial<Record<CityId, CityScan>> = {
   sanfrancisco: { scan: [`${USGS}CA_SanFrancisco_1_B23/`, `${USGS}CA_CaliforniaGaps_3_B23/`, `${USGS}CA_AlamedaCo_2_2021/`], unmarked: true, origin: { lat: 37.75, lon: -122.44, elevation: 0 }, model: 2023 },
 };
 
+/** Where two passes of the plane overlap, this scan gives the other's points marks of its own: USGS's old 17 and 18, which elsewhere are bridges and noise. */
+export const overlaps = (scan: string) => scan.includes('Sandy_NCR_2014');
+
 /** The year a scan was flown, as its name says: NCR_2014_LAS_2015, or B23 for the year it was ordered in. */
 export function yearOf(scan: string): number | undefined {
   const name = projectOf(scan), year = /(?:^|_)((?:19|20)\d\d)(?=_|$)/.exec(name)?.[1] ?? (/_[A-Z](\d\d)$/.exec(name)?.[1] ?? '').replace(/^(?=\d)/, '20');
@@ -44,10 +47,11 @@ const inRing = (ring: Ring, lon: number, lat: number) => {
   return is;
 };
 
-/** The scan to hold a box against: the newest that has all of it (an outline is rough: nine places of the box are asked), else the city's own. Several are read together. */
-export async function scanOf(box: Bounds, city?: CityId): Promise<{ scan: readonly string[]; year?: number } | undefined> {
+export interface Flown { scan: readonly string[]; year?: number }
+/** The scans to hold a box against, the best first: the newer ones that have all of it by their outlines (rough, and some have gaps: nine places are asked), then the city's own. Those of one are read together. */
+export async function scansOf(box: Bounds, city?: CityId): Promise<Flown[]> {
   const at = [0, 0.5, 1].flatMap((u) => [0, 0.5, 1].map((v) => [box.west + u * (box.east - box.west), box.south + v * (box.north - box.south)] as const));
   const has = (await usgsOutlines()).filter((o) => at.every(([lon, lat]) => o.rings.some(([outer, ...holes]) => inRing(outer, lon, lat) && !holes.some((h) => inRing(h, lon, lat))))).sort((a, b) => b.year - a.year);
-  const own = city && CITY_SCANS[city]?.scan;
-  return has[0] && has[0].year > (own ? yearOf(own[0])! : 0) ? { scan: [has[0].url], year: has[0].year } : own && { scan: own, year: yearOf(own[0]) };
+  const own = city && CITY_SCANS[city]?.scan, since = own ? yearOf(own[0])! : 0;
+  return [...has.filter((o) => o.year > since).map((o) => ({ scan: [o.url], year: o.year })), ...own ? [{ scan: own, year: since }] : []];
 }

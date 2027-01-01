@@ -81,7 +81,7 @@ function boxSum(from: ArrayLike<number>, W: number, H: number, r: number): Float
   return out;
 }
 /** The square of how far each cell is from the nearest one that is `to` (in cells), no further than `far`. */
-function within(is: Uint8Array, to: 0 | 1, W: number, H: number, far: number): Uint8Array {
+export function within(is: Uint8Array, to: 0 | 1, W: number, H: number, far: number): Uint8Array {
   // Whether there is one within `far`: along the rows first, then round by the columns.
   const along = new Uint16Array(W * H).fill(65535), out = new Uint8Array(W * H), r = Math.floor(far);
   for (let j = 0; j < H; j++) {

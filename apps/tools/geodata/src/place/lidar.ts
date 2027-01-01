@@ -29,9 +29,11 @@ type Ring = (readonly [number, number])[];
 /** A scan's name, which is its folder in the build cache. */
 export const projectOf = (scan: string) => scan.replace(/\/(items)?$/, '').split('/').pop()!;
 
+/** One for the process: each takes memory and listens for its end. */
+let reader: ReturnType<typeof createLazPerf> | undefined;
 /** Each point of some scans round some boxes, sixteen pieces at a time. at: a place on its scan's map, in degrees. */
 export async function eachPoint(scans: readonly string[], boxes: readonly Bounds[], detail: Detail, got: (point: ReturnType<Points['next']>, at: Points['at']) => void) {
-  const laz = await createLazPerf(), pieces = (await Promise.all(scans.map((s) => scanPieces(s, projectOf(s), boxes, detail)))).flat();
+  const laz = await (reader ??= createLazPerf()), pieces = (await Promise.all(scans.map((s) => scanPieces(s, projectOf(s), boxes, detail)))).flat();
   let next = 0;
   await Promise.all(Array.from({ length: 16 }, async () => {
     while (next < pieces.length) {
