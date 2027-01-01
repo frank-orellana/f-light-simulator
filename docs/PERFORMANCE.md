@@ -1382,8 +1382,14 @@ Boston and the Mall, 1.5 downtown San Francisco, where a frame is mostly two ref
 - What is far from the aircraft is drawn without the aircraft's shadow map on High and Ultra too (`showsShade` in `aircraftShade.ts`): 2 to 4 ms in Boston and San Francisco, under 1 over the Mall.
 - The corners hand on where a pixel is in the kept maps (`relate` in `sceneryShade.ts`), and a map's ground without photos of its own reads its sharpest photo first and no more if that
   covers the rest (`windowUnder` in `groundMaterial.ts`): 1.5 ms at the Monument, 0.6 over the Mall, one scene each.
+- **Reading the kept maps is what they cost, not drawing them**: with every look gone and the maps still drawn, as much was saved as with them off. Of some 10 ms over the Mall and 14 downtown Boston, 5 and
+  7 to 8 were the choosing among the maps and the blend between them, the rest the looks with their weights; the maps' memory nothing (all looks at one spot cost the same). A weak GPU now looks four times
+  without weights in the nearest map and twice in the wider ones (`SCENERY_QUICK` in `sceneryShade.ts`); every other GPU as before. Shadows' edges differ by a few steps of 255 in 1 to 2 %
+  of the pixels (15 % right above one, from 2 m), which nobody sees side by side. kPad, High, 2000x1200, two runs each in turns: Boston 19.2 and 19.3 -> 21.4 and 21.6 fps, Mall 19.1 and 19.1 -> 20.3 and 20.3, its flight 16.3 -> 17.1.
+- Tried for the same, and no gain or a loss: a loop over the maps, the nearest tested first, the blend only in its band, a straight blend. The map chosen first and looked in alone, without a blend: 1 to 2 ms, not taken.
+  One map for a whole draw: the ground's pieces are 1 km wide and almost never in one.
 
-**What the kept shadows cost**, with these changes and the shorter pattern of the ground in:
+**What the kept shadows cost** before that, with the other changes and the shorter pattern of the ground in:
 
 | kPad, High, 2000x864, 1 January | on | off |
 |---|---|---|
@@ -1394,8 +1400,7 @@ Boston and the Mall, 1.5 downtown San Francisco, where a frame is mostly two ref
 | flight over Boston, two runs | 25.1 and 23.3 fps | 33.3 and 33.6 |
 | flight over the Mall, two runs | 20.2 and 20.3 | 25.4 and 25.0 |
 
-Left, and not done: the windows (7 ms; fewer looks worse), the water (6.5 over the Potomac), the trees' pixels, and the rest of the kept shadows: one look
-in the map for four saves 2 ms, with harder edges.
+Left, and not done: the windows (7 ms; fewer looks worse), the water (6.5 over the Potomac), the trees' pixels, and the rest of the kept shadows.
 
 ### What held the kPad back at San Francisco's airport: the ground's triangles (26 December 2026)
 
