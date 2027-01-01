@@ -32,6 +32,8 @@ const MANY = 120, BEHIND = { screen: MOST, headset: 4 };
  */
 export const PICTURE = 'picture';
 const PICTURES = 2;
+/** One more for each so many ms since the frame before, up to MANY_PICTURES: two of a slow phone's long frames left photos that were in waiting for 20 s. */
+const A_PICTURE = 8, MANY_PICTURES = 12;
 
 /**
  * How long a frame may build and still be in time for the screen, asked once all else in it is done. Built without
@@ -68,6 +70,8 @@ export function createBuildQueue() {
   const first = new Map<object, Job>(), quick = new Map<object, Job>(), jobs = new Map<object, Job>(), ground = new Map<object, Job>(), last = new Map<object, Job>();
   /** The one begun and not done yet: no other starts before it ends. Of the last ones too, but that waits for all others. */
   let begun: Begun | undefined, begunLast: Begun | undefined;
+  /** When a frame last came by. */
+  let ran = performance.now();
   const add = (list: Map<object, Job>, key: object, job: Job) => { if (!list.has(key) && begun?.key !== key && begunLast?.key !== key) list.set(key, job); };
   return {
     /** Runs the job in a coming frame; one per key (its tile) waits, or is under way, at a time. */
@@ -82,9 +86,11 @@ export function createBuildQueue() {
     addLast(key: object, job: Job) { add(last, key, job); },
     /** Each frame. under: what is over the view; room: ms left of the frame (createFrameRoom), none given where it is late anyway; on: what shows it. */
     run(under?: keyof typeof UNSEEN, room = MOST, on: keyof typeof BEHIND = 'screen') {
+      const start = performance.now(), mayGive = Math.max(PICTURES, Math.min(MANY_PICTURES, Math.floor((start - ran) / A_PICTURE)));
+      ran = start;
       if (!first.size && !quick.size && !jobs.size && !ground.size && !last.size && !begun && !begunLast) return;
       const wait = first.size + quick.size + jobs.size + ground.size, behind = on === 'headset' || wait > MANY ? BEHIND[on] * Math.min(1, wait / MANY) : 0, most = Math.min(MOST, Math.max(room, behind));
-      const until = performance.now() + (under ? UNSEEN[under] : Math.min(most, LEAST + A_JOB * wait));
+      const until = start + (under ? UNSEEN[under] : Math.min(most, LEAST + A_JOB * wait));
       let pictures = 0;
       do {
         const now: Begun | undefined = begun ?? (first.size || quick.size || jobs.size || ground.size ? undefined : begunLast);
@@ -92,7 +98,7 @@ export function createBuildQueue() {
           let done: boolean | undefined = true; // also when it throws: not tried for ever
           try { ({ done } = now.steps.next()); } finally { if (done) { if (now === begun) begun = undefined; else begunLast = undefined; } }
         } else {
-          const list = first.size ? first : quick.size && (under || pictures < PICTURES) ? quick : ground.size ? ground : jobs.size ? jobs : quick.size ? undefined : last;
+          const list = first.size ? first : quick.size && (under || pictures < mayGive) ? quick : ground.size ? ground : jobs.size ? jobs : quick.size ? undefined : last;
           const [next] = list ?? [];
           if (!list || !next) break;
           const [key, job] = next;

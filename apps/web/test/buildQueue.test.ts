@@ -140,20 +140,37 @@ test('what the place itself is comes before the ground round it', () => {
   assert.deepEqual(done, ['field', 'field built', 'ground', 'trees']);
 });
 
-test('a frame that is seen gives the GPU two pictures, one that is not all of them', () => {
-  const give = () => { let given = 0; const queue = createBuildQueue(); for (let i = 0; i < 5; i++) queue.addQuick({}, () => { given++; return PICTURE; }); return { queue, given: () => given }; };
+test('a frame that is seen gives the GPU two pictures, more after a long one, and one that is not seen all of them', (t) => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const give = () => { let given = 0; const queue = createBuildQueue(); for (let i = 0; i < 20; i++) queue.addQuick({}, () => { given++; return PICTURE; }); return { queue, given: () => given }; };
   const seen = give(), unseen = give();
   seen.queue.run();
   assert.equal(seen.given(), 2);
+  now += 16;
   seen.queue.run();
   assert.equal(seen.given(), 4);
+  now += 48;
+  seen.queue.run();
+  assert.equal(seen.given(), 10, 'as a slow phone has them');
   unseen.queue.run('loading');
-  assert.equal(unseen.given(), 5);
+  assert.equal(unseen.given(), 20);
+  // Time without work is no long frame.
+  const idle = createBuildQueue();
+  now += 1000;
+  idle.run();
+  now += 16;
+  let given = 0;
+  for (let i = 0; i < 9; i++) idle.addQuick({}, () => { given++; return PICTURE; });
+  idle.run();
+  assert.equal(given, 2);
 });
 
-test('pictures over the two do not keep the ground, or end what is light to draw half-way', () => {
+test('pictures over the two do not keep the ground, or end what is light to draw half-way', (t) => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
   const queue = createBuildQueue(), done: string[] = [];
-  queue.addLast({}, function* () { for (let i = 0; i < 3; i++) { const end = performance.now() + 10; while (performance.now() < end); yield; } done.push('last'); });
+  queue.addLast({}, function* () { for (let i = 0; i < 3; i++) { now += 10; yield; } done.push('last'); });
   queue.run();
   queue.addLast({}, () => { done.push('other'); });
   for (let i = 0; i < 3; i++) queue.addQuick({}, () => { done.push('picture'); return PICTURE; });
