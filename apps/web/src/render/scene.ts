@@ -870,7 +870,7 @@ export function startRenderer(
     // Covered: a flight behind the settings whose view was made anew. No aircraft turns there, and the flight waits for all of it.
     if (readied || covered || unfinished || cabinSteps) builds.run(readied && !covered ? undefined : 'menu', TURNING_ROOM);
     readied ||= all;
-    if (sceneryOnTheWay()) settled = 0;
+    if (sceneryOnTheWay() || !field?.whole) settled = 0; // its trees and streets come last, and only while this goes on
     else if (all) settled++;
   }
   engine.runRenderLoop(() => {
