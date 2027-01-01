@@ -5,7 +5,7 @@ import { MeshoptSimplifier } from 'meshoptimizer';
 import { emptyCover } from '@f-light/core/cityModels';
 import { CitySolids } from '@f-light/core/citySolids';
 import { geoToLocal } from '../src/place/simCore.ts';
-import { closedRows, fileOf, LANDMARKS } from '../src/place/outsideLandmarks.ts';
+import { closedRows, fileOf, LANDMARKS, mended } from '../src/place/outsideLandmarks.ts';
 import { outsideParts, readOutside, type OutsideFace } from '../src/place/outsideMesh.ts';
 import { facesOf } from '../src/place/solid.ts';
 
@@ -114,6 +114,21 @@ test('a seam bent over a ridge is left out as a straight one is', () => {
   const seam = [quad([0, 12.05, -10], [0, 16.05, 0], [0.1, 16.05, 0], [0.1, 12.05, -10], GRASS), quad([0, 16.05, 0], [0, 12.05, 10], [0.1, 12.05, 10], [0.1, 16.05, 0], GRASS)].flat();
   const count = (faces: OutsideFace[]) => partsOf(faces).reduce((n, p) => n + p.solid.triangles.length, 0);
   assert.equal(count([...house, ...seam]), count(house));
+});
+
+test('a rib that is an open tube is left out, and a seam down the bend between two walls', () => {
+  const house = box([-10, 0, -10], [10, 12, 10], STONE, ROOF), count = (faces: OutsideFace[]) => partsOf(faces).reduce((n, p) => n + p.solid.triangles.length, 0);
+  // Over the ridge of a roof, its cross-section 6 cm each way, its ends open.
+  const half = (z: number) => box([2, 12, 0], [2.06, 12.06, 1], GRASS, GRASS, true).filter(({ p }) => p.some((q) => q[2] !== p[0][2])).map((f) => ({ ...f, p: f.p.map(([x, y, t]) => [x, y + 4 * (1 - t), z * t]) as unknown as OutsideFace['p'] }));
+  const gable = [...house, ...quad([-10, 12, -10], [-10, 16, 0], [10, 16, 0], [10, 12, -10], ROOF), ...quad([-10, 16, 0], [-10, 12, 10], [10, 12, 10], [10, 16, 0], ROOF)];
+  assert.equal(count([...gable, ...half(-10), ...half(10)]), count(gable));
+  const bend = quad([10, 1, 10.03], [10.03, 1, 10], [10.03, 11, 10], [10, 11, 10.03], GRASS);
+  assert.equal(count([...house, ...bend]), count(house));
+});
+
+test('a corner that the file has at a wrong height is mended by its line', () => {
+  const [flat] = quad([0, 5, 0], [0, 5, 9], [9, 5, 9], [9, 5, 0], ROOF);
+  assert.deepEqual(mended([flat], { mend: [[9, 5, 9, 8]] })[0].p.map((q) => q[1]), flat.p.map((q) => (q[0] === 9 && q[2] === 9 ? 8 : 5)));
 });
 
 test('a statue on a lawn that is left out stands on our ground, a flag in the air stays there', () => {

@@ -18,6 +18,8 @@ export interface OutsideLandmark extends Pick<Placing, 'sea' | 'turn'> {
   shift?: readonly [east: number, north: number];
   /** Our ground is level at its own: the data still have the pit it was built in. */
   level?: true;
+  /** Corners that its file has at a wrong height, all there are in that place, and the right one: m, x east, y up, z north of its own middle. */
+  mend?: readonly (readonly [x: number, y: number, z: number, right: number])[];
 }
 
 export const LANDMARKS: Partial<Record<CityId, readonly OutsideLandmark[]>> = {
@@ -37,7 +39,7 @@ export const LANDMARKS: Partial<Record<CityId, readonly OutsideLandmark[]>> = {
     { id: 'washington-dc/library-of-congress', sea: 28.9 },
     { id: 'washington-dc/old-post-office', sea: 4.2 },
     { id: 'washington-dc/reagan-building', sea: 4.8 },
-    { id: 'washington-dc/supreme-court', sea: 28 },
+    { id: 'washington-dc/supreme-court', sea: 28, mend: [[-45, 21.42, 0, 26.23], [45, 21.42, 0, 26.23]] }, // its porticoes' ridges fell 5 m at the house, their ribs did not
     { id: 'washington-dc/treasury', sea: 11.1 },
   ],
   boston: [
@@ -58,6 +60,13 @@ export const LANDMARKS: Partial<Record<CityId, readonly OutsideLandmark[]>> = {
 export const packedOf = (id: string) => new URL(`../../../asset-pipeline/models/imported/tiltshift/${id}.glb.br`, import.meta.url);
 export const fileOf = (id: string) => brotliDecompressSync(readFileSync(packedOf(id)));
 
+/** Its faces, mended where its line says so. */
+export function mended(faces: readonly OutsideFace[], { mend = [] }: Pick<OutsideLandmark, 'mend'>): readonly OutsideFace[] {
+  if (!mend.length) return faces;
+  const right = (q: OutsideFace['p'][number]) => mend.find(([x, y, z]) => Math.hypot(x - q[0], y - q[1], z - q[2]) < 0.01)?.[3] ?? q[1];
+  return faces.map((f) => ({ ...f, p: f.p.map((q) => [q[0], right(q), q[2]]) as unknown as OutsideFace['p'] }));
+}
+
 /** Its own ground's side of a cell, m, and how much of a building has to stand in it to be the same one. */
 const CELL = 1;
 export const MOST = 0.5;
@@ -72,7 +81,7 @@ export async function standing(l: OutsideLandmark, read = fileOf): Promise<Stand
   const { lat, lon } = near.location, [east, north] = l.shift ?? [0, 0];
   const at = { lat: lat + north / 110990, lon: lon + east / (111320 * Math.cos(lat * Math.PI / 180)), elevation: 0 };
   const [ground] = await Promise.all([l.level ? () => l.sea : groundRound(at, near.faces), MeshoptSimplifier.ready]);
-  const { parts, down } = outsideParts(near.faces, far.faces, { ...l, at, ground, lot: numberOf(l.id) }), centre = parts[0].centre;
+  const { parts, down } = outsideParts(mended(near.faces, l), mended(far.faces, l), { ...l, at, ground, lot: numberOf(l.id) }), centre = parts[0].centre;
   const grid = roofs(parts, centre);
   const top = (p: GeoPoint) => { const [x, z] = geoToLocal(centre, p.lat, p.lon); return grid.at(x, z); };
   const covers = (part: CityPart) => {
