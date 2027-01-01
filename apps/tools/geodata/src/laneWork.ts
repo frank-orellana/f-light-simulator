@@ -2,14 +2,14 @@
 import { openIndex } from './db.ts';
 import type { Answer, Work } from './lanes.ts';
 import { PLACES_DIR } from './paths.ts';
-import { getOrBakeWorldTile } from './place/onDemandTiles.ts';
+import { getOrBakeWorldTile, tileToRelease } from './place/onDemandTiles.ts';
 import { releaseToPlayers, undoRelease, uploadDraft, withdraw, withdrawDraft, type TileSource } from './place/playerRelease.ts';
 import type { ReleaseStore } from './place/releaseStore.ts';
 import { STORES } from './place/stores.ts';
 import { statusOf } from './statusOf.ts';
 
 const db = openIndex();
-const source: TileSource = ({ kind, tile }) => getOrBakeWorldTile(db, kind, tile, PLACES_DIR);
+const source: TileSource = ({ kind, tile }) => tileToRelease(db, kind, tile, PLACES_DIR);
 const CHANGES = {
   release: (store: ReleaseStore, slug: string) => releaseToPlayers(store, slug, source),
   draft: (store: ReleaseStore, slug: string) => uploadDraft(store, slug, source),

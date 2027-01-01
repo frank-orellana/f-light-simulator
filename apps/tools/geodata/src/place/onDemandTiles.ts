@@ -25,6 +25,7 @@ import { bakeCoarseTerrainTile } from './worldGlobal.ts';
 import { bakeSingleImageryTile, compositeSubTile, isPhotoToday, resolveSourcesById, type PhotoLookup, type WorldImagerySource } from './worldImagery.ts';
 import { bakeStreetTile } from './treeClearings.ts';
 import { bakePierTile } from './pierTiles.ts';
+import { SyncError } from './sync.ts';
 import { bakeWaterTile } from './waterTiles.ts';
 import { bakeSingleTerrainTile } from './worldTerrain.ts';
 import { bakeSingleEsaTreeTile } from './worldTrees.ts';
@@ -79,7 +80,10 @@ class Semaphore {
   }
 }
 
-const inFlight = new Map<string, Promise<Buffer | null>>();
+/** silent: the sources that could not answer, so that the photo is from the next one, or there is none. */
+interface Made { data: Buffer | null; silent: string[] }
+const inFlight = new Map<string, Promise<Made>>();
+const none = (data: Buffer | null = null): Made => ({ data, silent: [] });
 const limiters: Record<DynamicTileKind, Semaphore> = {
   terrain: new Semaphore(4),
   imagery: new Semaphore(4),
@@ -184,18 +188,25 @@ export function cleanerFor(db: DatabaseSync, placesDir: string): PhotoCleaner {
  * Returns the requested world tile from disk cache if present, or bakes it on demand,
  * writes it atomically to `placesDir/tiles/<kind>/<z>/<x>/<y>.<ext>`, and returns its bytes.
  */
-export async function getOrBakeWorldTile(
-  db: DatabaseSync,
-  kind: DynamicTileKind,
-  tile: TileKey,
-  placesDir: string,
-): Promise<Buffer | null> {
-  if (!isValidDynamicTile(kind, tile)) return null;
+export const getOrBakeWorldTile = async (db: DatabaseSync, kind: DynamicTileKind, tile: TileKey, placesDir: string): Promise<Buffer | null> =>
+  (await make(db, kind, tile, placesDir)).data;
+
+/** The same tile for a release, which goes to players and stays there: refused while its photo's source does not answer, instead of another source's in its place. */
+export async function tileToRelease(db: DatabaseSync, kind: DynamicTileKind, tile: TileKey, placesDir: string): Promise<Buffer | null> {
+  const { data, silent } = await make(db, kind, tile, placesDir);
+  if (silent.length) {
+    throw new SyncError(502, `Not released: ${silent.join(', ')} did not answer for the photo ${tileName(tile)}, and another source's would have gone in its place. Players keep what they have. Release again once the source answers.`);
+  }
+  return data;
+}
+
+async function make(db: DatabaseSync, kind: DynamicTileKind, tile: TileKey, placesDir: string): Promise<Made> {
+  if (!isValidDynamicTile(kind, tile)) return none();
   const ext = kind === 'imagery' ? 'jpg' : 'bin';
   const name = tileName(tile);
   const file = join(placesDir, 'tiles', kind, `${name}.${ext}`);
   const kept = await keptWorldTile(kind, file);
-  if (kept) return kept;
+  if (kept) return none(kept);
 
   const key = `${kind}/${name}`;
   const pending = inFlight.get(key);
@@ -203,7 +214,7 @@ export async function getOrBakeWorldTile(
 
   const task = limiters[kind].run(async () => {
     const kept = await keptWorldTile(kind, file);
-    if (kept) return kept;
+    if (kept) return none(kept);
     try {
       let out: Buffer | Uint8Array | undefined;
       let detail = '';
@@ -215,7 +226,7 @@ export async function getOrBakeWorldTile(
         detail = 'terrarium';
       } else if (kind === 'imagery') {
         const sources = imagerySourcesForTile(db, tile).filter(s => tile.z <= MAX_TERRAIN_ZOOM || tile.z <= s.maxZoom);
-        if (!sources.length) return null;
+        if (!sources.length) return none();
         out = await bakeSingleImageryTile(tile, sources, {
           pixels: tile.z >= sources[0].maxZoom ? 256 : 512,
           quality: tile.z <= 6 ? 78 : 80,
@@ -241,7 +252,7 @@ export async function getOrBakeWorldTile(
         detail = 'world-openfreemap-piers';
       } else if (kind === 'city') {
         const city = cityOf(tile);
-        if (!city) return null;
+        if (!city) return none();
         const { read, photos, source } = CITY_SOURCES[city];
         out = await bakeCityTile(tile, read, resolveSourcesById(db, photos));
         detail = source;
@@ -249,15 +260,15 @@ export async function getOrBakeWorldTile(
         out = await bakeSingleOpenFreeMapAerowayTile(tile);
         detail = 'world-openfreemap-aeroways';
       }
-      if (!out) return null;
+      if (!out) return { data: null, silent: [...lacking] };
       const buf = Buffer.isBuffer(out) ? out : Buffer.from(out.buffer, out.byteOffset, out.byteLength);
-      if (lacking.size) return buf; // made again the next time, from the right source
+      if (lacking.size) return { data: buf, silent: [...lacking] }; // made again the next time, from the right source
       keepFile(file, buf);
       console.log(`[on-demand] baked ${kind}/${name}.${ext} (${(buf.length / 1024).toFixed(1)} KB, ${detail})`);
-      return buf;
+      return none(buf);
     } catch (err) {
       console.warn(`[on-demand] failed ${kind}/${name}.${ext}:`, err instanceof Error ? err.message : err);
-      return kind === 'trees' && existsSync(file) ? readFileSync(file) : null; // the old trees rather than none
+      return none(kind === 'trees' && existsSync(file) ? readFileSync(file) : null); // the old trees rather than none
     }
   }).finally(() => {
     inFlight.delete(key);

@@ -282,7 +282,8 @@ for the LLC's account and domain: the address is built into each version of the 
 - Streamed buildings, taxiways and trees (cleared from roads and houses) are made with OpenStreetMap
   (Frank, 2026-12-24: use them). `packs/LICENCE.txt` (`place/osmLicence.ts`) goes to the store before
   any tile: the credit, the ODbL, and that anyone may reuse those tiles. A tile with no source, or that could not
-  be built, is left out: the panel says how many.
+  be built, is left out: the panel says how many. A photo whose own source does not answer stops the release
+  instead (`tileToRelease`), as a coarser source's would go in its place: what was made is kept, so release again when it answers.
 - A city's own 3D model (`city`; on the Test store: Boston's, Washington's and Zurich's) goes with the maps in reach of it. A new city needs, before its first
   release: its source and licence in `osmLicence.ts` and in the list of maps' credits (`MapDataCredit.vue`).
 - To fly it: `VITE_PLACES_BASE_URL` for the game's dev server, `places-dev/practice` or the test address.

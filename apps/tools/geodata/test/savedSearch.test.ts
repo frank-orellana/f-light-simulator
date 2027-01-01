@@ -10,7 +10,7 @@ const folder = mkdtempSync(join(tmpdir(), 'saved-search-'));
 process.env.F_LIGHT_BUILD_CACHE = join(folder, 'cache');
 process.env.F_LIGHT_DATA = join(folder, 'data');
 const { bakeSingleImageryTile, resolveSourcesById } = await import('../src/place/worldImagery.ts');
-const { getOrBakeWorldTile } = await import('../src/place/onDemandTiles.ts');
+const { getOrBakeWorldTile, tileToRelease } = await import('../src/place/onDemandTiles.ts');
 const { openIndex, upsertSources } = await import('../src/db.ts');
 const { DEFAULT_SOURCES } = await import('../src/defaultSources.ts');
 
@@ -87,6 +87,19 @@ test('no registration: said once, not tried again and again, and a photo from th
   late += HOURS;
   assert.ok(await getOrBakeWorldTile(db, 'imagery', tile, places));
   assert.equal(existsSync(file), true);
+});
+
+test('a release stops at a photo whose source does not answer, and takes it once it does', async () => {
+  late += 25 * HOURS;
+  down = true;
+  const places = join(folder, 'places'), village = { z: 15, x: 6182, y: 12861 }, near = { z: 17, x: 24725, y: 51431 };
+  for (const tile of [village, near]) { // one the next source has, one none has
+    await assert.rejects(tileToRelease(db, 'imagery', tile, places), (e: Error & { code?: number }) => e.code === 502 && /^Not released: us-az-naip-2019 did not answer/.test(e.message));
+  }
+  assert.ok(await getOrBakeWorldTile(db, 'imagery', village, places), 'the game still gets one');
+  down = false;
+  late += HOURS;
+  for (const tile of [village, near]) assert.ok(await tileToRelease(db, 'imagery', tile, places));
 });
 
 test('a photo that could not be made comes as soon as there is a search, whoever registered it', async () => {
