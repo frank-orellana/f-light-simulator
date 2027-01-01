@@ -675,7 +675,7 @@
         },
         {
           "name": "--season <name>",
-          "description": "Season: summer or autumn.",
+          "description": "Season: summer or autumn; with --views both: summer,autumn.",
           "default": "summer"
         },
         {
@@ -687,6 +687,26 @@
           "name": "--size <WxH>",
           "description": "Output image resolution in pixels.",
           "default": "1280x720"
+        },
+        {
+          "name": "--views <file.json>",
+          "description": "Takes each view of the list before and after a change and compares them in numbers. The list: { \"kbos\": [\"bostonBackBay\", { \"name\": \"yards\", \"at\": [950, 700], \"changes\": true }] }."
+        },
+        {
+          "name": "--before <side>",
+          "description": "With --views: a places server's port, a copy of the repo beside this one, or copy:port. Default: this copy with the live maps."
+        },
+        {
+          "name": "--after <side>",
+          "description": "With --views: the other side, such as 8791 (a trial of maps). Without it only the pictures of now are kept."
+        },
+        {
+          "name": "--same",
+          "description": "With --views: fails when any view differs (over 0.1 % of the pixels, or a single change over 0.03 %)."
+        },
+        {
+          "name": "--ask <question>",
+          "description": "Answers in words about the picture, or about each view that changed, by a short-lived Claude; also for picture files."
         },
         {
           "name": "--ui",

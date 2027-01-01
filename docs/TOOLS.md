@@ -43,6 +43,8 @@ into the root `package.json`. `pnpm check` fails on a root command that the dash
 | Push what I committed | `pnpm ship`: pulls, checks the two together, pushes |
 | Put a reviewed branch on main, and hear whether main is green | `pnpm ship BRANCH --watch`, in the background ("Pushing") |
 | See how something looks | `pnpm shot cockpit`, `pnpm shot --at 950,700`: a picture from anywhere, without the menus |
+| Know what a change did to the picture, without loading pictures | `pnpm shot --views views.json --after 8791 [--same] [--ask "..."]` ("Pictures", below) |
+| Ask something about a picture that exists | `pnpm shot a.png --ask "Do any trees float?"`: the answer in words |
 | Take the pictures of the maps in the menu anew, or one map's | `pnpm map-previews`, `pnpm map-previews kbos`: no place is built or released for it ([more](CONTENT_RELEASES.md#pictures-of-the-maps)) |
 | Know if the game survives a lost graphics context (a phone that slept) | `pnpm playthrough "lost context"`: in the menu, loading, in flight, paused, in VR; `pnpm lost-context --map kbos`: pictures, and what the scene holds before and after; `--crash`: Chrome's GPU process crashes, a real loss; `--on SERIAL`: in a flight on a USB phone, and `--sleep`: its screen off for a minute (last: a phone with a PIN stays locked; `--home` instead puts the game behind the home screen) |
 | Know if the game goes on after an error in a frame | `pnpm playthrough "frames throw"`: one frame, all of a view, all for good; on the screen and in VR (PERFORMANCE.md, "A frame that throws") |
@@ -432,6 +434,27 @@ The smoke test also takes `--browser firefox` or `--browser webkit` after a
 (`--eye=x,y,z --look=x,y,z`; the `=` is needed when the first number is negative). `--aircraft`, `--preset`, `--season`, `--map`, `--size`,
 `--tree-set` and `--tree-near` (TREES.md, "Tree sets") change the rest; `--ui` keeps the buttons. With `--at`, the camera looks into the sun, so shadows fall
 towards it and show; `--sun behind` hides most of them behind what casts them.
+
+### Pictures compared, and questions about them
+A picture that an agent opens stays in its context and is paid for again at every later step: about 30k tokens in a worker's life, 14 to 22 % of
+all that workers cost (30 December to 1 January). So let numbers decide first, then words, and open one yourself only when neither settles it.
+
+1. **Numbers:** `pnpm shot --views views.json --before SIDE --after SIDE` takes every view twice and compares. A side is a places server's port (a trial of
+   maps), a copy of the repo beside this one (`cadet-env-2`), or both (`cadet-env-2:8791`). It prints each view's share of changed pixels, its largest single change and where
+   that is, and which way the colours went. The same version twice gives up to 0.05 %, far from the start too. Without `--after` it keeps the pictures of now; later `--after` with the same `--out` compares with them.
+2. **What is allowed** depends on the change, and the command fails (exit 1) when it isn't so:
+
+   | Change | Say | Rule |
+   | --- | --- | --- |
+   | Faster, or the code put differently | `--same` | no view differs |
+   | A fix in one place | `"changes": true` at its views, and some views elsewhere without it | those differ, the others don't |
+   | The look of everything (light, lawns) | nothing | no limit: read the numbers, then ask |
+
+   The same is: up to 0.1 % of the pixels, and no single change over 0.03 % (some 16 x 16 pixels of 1280 x 720: 6 m at 300 m). The share alone would let a whole house go missing.
+3. **Words:** `--ask "Is anything new a fault?"` shows each view that changed (the six that changed most) to a short-lived reader of its own, whole and its largest change from near, and prints
+   its answer: 5k to 10k tokens, none of them a picture's in your context. `pnpm shot a.png b.png --ask "..."` asks about files, `pnpm shot woods --ask "..."` about a view taken now.
+   Ask one plain question, about a close view: three planted faults were all found from near, but on a whole sheet a floating building was missed by every model tried.
+   A reader says what is there, not whether it is beautiful: for that, look at one sheet. What it cost is kept in `~/.f-light/picture-questions.jsonl`.
 
 `--map` (also of `pnpm bench` and `pnpm prof`) takes its places from the geodata server on 8790, and stops when that has no such
 map. For a place built only in another copy, start that copy's server (`PORT=8791 node src/server.ts` in its `apps/tools/geodata`)

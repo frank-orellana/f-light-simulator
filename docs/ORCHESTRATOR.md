@@ -63,7 +63,7 @@ comes back, and the worker ends with its topic.
   worker while it is fresh (SendMessage); anything else to a new one.
 
 ## After it
-Read the diff, not only the answer. Look at the pictures of anything drawn. What changes loading or drawing is measured on the
+Read the diff, not only the answer. Of anything drawn, ask for `pnpm shot --views` with its limits and `--ask` (TOOLS.md, "Pictures compared"), and open one sheet yourself, not every picture. What changes loading or drawing is measured on the
 devices **before** the push, against the build before it: the Quest, and the S21 Ultra at 120 fps (`pnpm devices fast`,
 [PERFORMANCE.md](PERFORMANCE.md)), and the laptop that stands idle: `pnpm bench --on satellite --against origin/main`,
 which needs nobody there and no lock (Frank, 2026-12-28). The Pavilion also works for others: measure there (`--on pavilion`) only while nobody holds its copy (`pnpm copies`). Name them in the worker's task. Then update `~/.f-light/orchestrator.md`, and
