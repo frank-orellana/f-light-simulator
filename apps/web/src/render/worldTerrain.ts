@@ -407,11 +407,13 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     }).catch(() => { if (!isGone()) dropImagery(name); });
   }
 
+  /** Whether a window there is now shows a tile's photo. */
+  const inWindow = (tile: TileKey) => [...windows, ...sharp].some((w) => tile.z <= w.zoom && placeIn(w, tile));
   /** Photos that are only painted leave the graphics card, but those in the windows: these are painted again as the camera goes. */
   function letGo() {
     for (const entry of imagery.values()) {
       if (!entry.file || !entry.texture || base?.fresh.includes(entry.tile)) continue;
-      if ([...windows, ...sharp].some((w) => entry.tile.z <= w.zoom && placeIn(w, entry.tile))) continue;
+      if (inWindow(entry.tile)) continue;
       entry.texture.dispose();
       entry.texture = undefined;
     }
@@ -514,6 +516,11 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
         }
         entry.arrived = true;
         wait = 0; // immediately descend to finer child imagery tiles
+        if (insideLocal(r) && !(base && inBase(tile.z)) && !inWindow(tile)) { // only painted, and not yet: as those let go of
+          entry.file = blob;
+          entry.status = 'ok';
+          return;
+        }
         try {
           await withTexture(blob, () => map !== forMap || imagery.get(name) !== entry, (texture) => {
             entry.texture = texture;
