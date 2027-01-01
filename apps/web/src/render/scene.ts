@@ -40,7 +40,7 @@ import { setSteadyTrees } from './softEdges';
 import { createSun } from './sun';
 import { buildsNeeded, createBuildQueue, createFrameRoom } from './buildQueue';
 import { slicesUnderWay } from './slices';
-import { tilesOnTheWay } from './worldFiles';
+import { tilesAwaited } from './worldFiles';
 import { createFarMountains } from './farMountains';
 import { createWorldTerrain } from './worldTerrain';
 import { createWorldTrees } from './worldTrees';
@@ -1117,7 +1117,7 @@ export function startRenderer(
     },
     setCovered(on) { covered = on; },
     // The scene last: it asks every mesh.
-    sceneryWaits: () => !!(tilesOnTheWay() || buildsNeeded() || slicesUnderWay()) || !scene.isReady(),
+    sceneryWaits: () => !!(tilesAwaited() || buildsNeeded() || slicesUnderWay()) || !scene.isReady(),
     stop() {
       window.removeEventListener('resize', resize);
       canvas.removeEventListener('webglcontextlost', onContextLost);

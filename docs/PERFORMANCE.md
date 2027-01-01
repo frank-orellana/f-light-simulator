@@ -1637,6 +1637,11 @@ So the order matters (`startScene` and `menuLoading` in `App.vue`):
    3 to 4.5 % of its frames instead of 1 %). Once a z9 tile or photo has come, all finer ones on the way down are asked
    for at once (`worldTerrain.ts`): level by level the Mall's photos took 5.3 s, now 2.4 s. The loading screen, High,
    1920 × 947, before -> after: National Mall 6.1 -> 5.4 s, Boston 4.5 -> 4.1 s, Marshfield 2.6 -> 2.5 s.
+   A tile that is answered, with a 404 or an error too, is done; one not answered yet is waited for. Players are never asked to wait for
+   one that does not exist: the list of packs says what there is. Geodata on a developer's computer looks for seconds for each photo it
+   has not made yet, a few at a time, so after a place is built anew its first flight waits for them: 11.7 s at the Grand Canyon, 5.5 s
+   and less once they are made. Fine photos (past zoom 15) alone are therefore waited for only while something comes, 3 s at most
+   without (`tilesAwaited` in `worldFiles.ts`). A photo whose server did not answer is asked for again after 15 s, but not one it said it does not have.
 
 Another graphics preset in a flight builds the map's own scenery anew, with new shaders, and what has no shader yet is
 not drawn. So that the ground does not go for a moment (0.1 to 0.4 s on a PC):

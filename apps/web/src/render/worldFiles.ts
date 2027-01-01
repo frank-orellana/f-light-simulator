@@ -1,7 +1,7 @@
 // What the streamed world layers (worldTerrain, worldTrees, worldBuildings, worldAeroways) share:
 // fetching their tile files, whether the ground is in under a tile, and the paving they keep off.
 import type { FieldMap, Structure } from '@f-light/core/map';
-import { tileRect, WORLD_PHOTO_VERSION, type TileKey } from '@f-light/core/worldTiles';
+import { MAX_TERRAIN_ZOOM, tileRect, WORLD_PHOTO_VERSION, type TileKey } from '@f-light/core/worldTiles';
 import { readPack, tileIn } from '@f-light/core/tilePacks';
 import { reportMissing } from '../platform/errors';
 import { answered, countKept, fetching } from '../platform/downloads.ts';
@@ -56,11 +56,23 @@ async function fetchKept(url: string): Promise<Response> {
   return res;
 }
 
+/** Tiles being read, and when the last one was in, ms; 0: none yet. */
+let reading = 0, lastCame = 0;
+async function read<T>(body: Promise<T>): Promise<T> {
+  reading++;
+  try {
+    return await body;
+  } finally {
+    reading--;
+    lastCame = performance.now();
+  }
+}
+
 type Pack = Map<string, Uint8Array<ArrayBuffer>>;
 /** The packs read last, the newest at the end: a pack's tiles are asked for one after the other. */
 const packs = new Map<string, Promise<Pack | undefined>>(), AT_HAND = 24;
 async function readFrom(url: string): Promise<Pack | undefined> {
-  const pack = packs.get(url) ?? fetchKept(url).then(async (res) => (isTile(res) ? readPack(new Uint8Array(await res.arrayBuffer())) : undefined));
+  const pack = packs.get(url) ?? fetchKept(url).then(async (res) => (isTile(res) ? readPack(new Uint8Array(await read(res.arrayBuffer()))) : undefined));
   packs.delete(url);
   packs.set(url, pack);
   if (packs.size > AT_HAND) packs.delete(packs.keys().next().value!);
@@ -89,17 +101,30 @@ export async function fetchOwnTile(file: string): Promise<Response | undefined> 
   return area && x >= area[0] && x <= area[1] && y >= area[2] && y <= area[3] ? fetch(`tiles/${file}`).catch(() => undefined) : undefined;
 }
 
-let waiting = 0;
+/** A photo past the finest heights (imagery/17/…): a coarser one stands in for it. */
+const isFine = (file: string) => file.startsWith('imagery/') && parseInt(file.slice(8), 10) > MAX_TERRAIN_ZOOM;
+/** Of those waited for, the fine photos, and since when there are any, ms. */
+let waiting = 0, fine = 0, fineSince = 0;
 /** The world's tile files on their way, photos too: what is drawn isn't all there yet. */
 export const tilesOnTheWay = () => waiting;
+const SILENCE_MS = 3000;
+/**
+ * Whether the loading screen waits for tiles: not for fine photos alone once nothing came for SILENCE_MS, as there may be none.
+ * What comes slowly is waited for, and a server that has given nothing yet.
+ */
+export const tilesAwaited = (now = performance.now()) => waiting > fine || (fine > 0 && (reading > 0 || !lastCame || now - Math.max(lastCame, fineSince) < SILENCE_MS));
 
 /** The photo of a tile (13/2466/3037): the place's own (FieldMap.bundledTiles), the game's, or the places server's; undefined: there is none; rejected: the server did not say, and may have it later. */
 export async function fetchPhoto(name: string, bundled?: FieldMap['bundledTiles'], of?: TileSource): Promise<Blob | undefined> {
+  const counts = isFine(`imagery/${name}`) ? 1 : 0;
   waiting++;
+  if (counts && !fine) fineSince = performance.now();
+  fine += counts;
   try {
     return await photoFile(name, bundled, of);
   } finally {
     waiting--;
+    fine -= counts;
   }
 }
 
@@ -110,7 +135,7 @@ async function photoFile(name: string, bundled?: FieldMap['bundledTiles'], of?: 
   const local = await fetchOwnTile(`imagery/${name}.jpg`);
   if (isImg(local)) return local.blob();
   const remote = await fetchRemoteTile(`imagery/${name}.jpg?v=${WORLD_PHOTO_VERSION}`, of);
-  return isImg(remote) ? remote.blob() : undefined;
+  return isImg(remote) ? read(remote.blob()) : undefined;
 }
 
 /**
@@ -130,7 +155,7 @@ async function tileFile(file: string, of?: TileSource): Promise<ArrayBuffer | un
   const local = await fetchOwnTile(file);
   if (local && isTile(local)) return local.arrayBuffer();
   const remote = await fetchRemoteTile(file, of).catch(() => undefined);
-  return remote && isTile(remote) ? remote.arrayBuffer() : undefined;
+  return remote && isTile(remote) ? read(remote.arrayBuffer()) : undefined;
 }
 
 /** A place's skyline (FieldMap.skyline): its city tiles, by name (city/14/4957/6058.bin); undefined: it can't be read. */

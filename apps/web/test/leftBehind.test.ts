@@ -89,7 +89,7 @@ registerHooks({
         }`);
     }
     if (from.includes('/src/render/') && id === './worldFiles') {
-      return module(`export const tilesOnTheWay = () => 0, fetchSkyline = async () => undefined, fetchOwnTile = async () => undefined, fetchPhoto = async () => undefined, fetchRemoteTile = async () => undefined,
+      return module(`export const tilesOnTheWay = () => 0, tilesAwaited = () => false, fetchSkyline = async () => undefined, fetchOwnTile = async () => undefined, fetchPhoto = async () => undefined, fetchRemoteTile = async () => undefined,
         fetchTileFile = async (layer) => globalThis.tileOf(layer), groundUnder = () => false, pavingOf = () => [], onPaving = () => false;`);
     }
     if (from.includes('/src/') && id.endsWith('/platform/errors')) return module('export const reportAsyncError = (e) => { throw e; }, reportMissing = (what, e) => { throw new Error(what, { cause: e }); };');

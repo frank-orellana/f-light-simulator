@@ -22,6 +22,36 @@ test('the photos and water of a map looked at in the menu come from its own scen
   assert.deepEqual(asked.map((url) => url.replace(/\?.*/, '')), ['https://places.test/packs/2/imagery/9/81/197.jpg', 'https://places.test/packs/2/water/12/655/1583.bin', 'https://places.test/imagery/9/81/197.jpg']);
 });
 
+test('the loading screen waits for what comes, however slowly, but not for fine photos that there may not be', async () => {
+  const { fetchPhoto, fetchTileFile, tilesAwaited, tilesOnTheWay } = await import('../src/render/worldFiles.ts');
+  const answers = new Map<string, (res: Response) => void>();
+  Object.assign(globalThis, { __OWN_TILES__: [], caches: undefined, fetch: (url: string) => new Promise((done) => { answers.set(/(\w+\/\d+\/\d+)\//.exec(url)![1], done); }) });
+  const image = (body: BodyInit | null) => new Response(body, { headers: { 'content-type': 'image/jpeg' } });
+  const later = () => performance.now() + 4000, turn = () => new Promise((r) => setTimeout(r));
+  const coarse = fetchPhoto('15/1/1'), slow = fetchPhoto('16/1/1'), absent = fetchPhoto('17/1/1');
+  await turn();
+  assert.ok(tilesAwaited(later()), 'a photo nothing stands in for');
+  answers.get('imagery/15/1')!(image('photo'));
+  assert.ok(await coarse);
+  let end!: () => void;
+  answers.get('imagery/16/1')!(image(new ReadableStream({ start(body) { end = () => { body.close(); }; } })));
+  await turn();
+  assert.ok(tilesAwaited(later()), 'one is being read');
+  end();
+  assert.ok(await slow);
+  assert.ok(tilesAwaited(), 'one has just come');
+  assert.ok(!tilesAwaited(later()), 'nothing comes any more');
+  assert.equal(tilesOnTheWay(), 1, 'though one is asked for');
+  const ground = fetchTileFile('terrain', '15/1/1');
+  await turn();
+  assert.ok(tilesAwaited(later()), 'the ground is missing');
+  answers.get('terrain/15/1')!(new Response('', { status: 404 }));
+  assert.equal(await ground, undefined);
+  answers.get('imagery/17/1')!(new Response('', { status: 404 }));
+  assert.equal(await absent, undefined);
+  assert.ok(!tilesAwaited(), 'one that there is not is no longer waited for');
+});
+
 test('a photo no source has is told from one whose server did not answer, which may have it later', async () => {
   const { fetchPhoto } = await import('../src/render/worldFiles.ts');
   let status = 404;

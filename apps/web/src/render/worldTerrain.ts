@@ -36,7 +36,7 @@ import { photoChain } from './photoChain';
 import { createWorldWater } from './worldWater';
 import { placeFetch } from '../platform/placeFiles';
 import { isTile } from './isTile';
-import { fetchOwnTile, fetchPhoto, fetchRemoteTile } from './worldFiles';
+import { fetchPhoto, fetchTileFile } from './worldFiles';
 import { createBatch, type Hooks } from './batch';
 import { fillGround, pickFar } from './farGround';
 import type { BuildQueue } from './buildQueue';
@@ -324,11 +324,9 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   async function fetchTerrainTile(name: string): Promise<ArrayBuffer> {
     const packed = map?.bundledTiles && await bundled(`tiles/terrain/${name}.bin`);
     if (packed && isTile(packed)) return packed.arrayBuffer();
-    const local = await fetchOwnTile(`terrain/${name}.bin`);
-    if (local && isTile(local)) return local.arrayBuffer();
-    const remote = await fetchRemoteTile(`terrain/${name}.bin`);
-    if (remote && isTile(remote)) return remote.arrayBuffer();
-    throw new Error(String(local?.status ?? 404));
+    const file = await fetchTileFile('terrain', name);
+    if (file) return file;
+    throw new Error(`No ground ${name}`);
   }
 
   const fetchImageryBlob = (name: string) => fetchPhoto(name, map?.bundledTiles);
