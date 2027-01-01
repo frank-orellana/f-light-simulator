@@ -5,7 +5,7 @@ import { createLazPerf } from 'laz-perf';
 import { keepFile } from '../keepFile.ts';
 import { BUILD_CACHE } from '../paths.ts';
 import type { ScanPlan } from './scanned.ts';
-import { scanPieces } from './scanPieces.ts';
+import { scanPieces, type Bounds, type Detail, type Points } from './scanPieces.ts';
 import { geoToLocal } from './simCore.ts';
 import { cached } from './tiles.ts';
 import { findRoofs, RULES } from './unmarkedRoofs.ts';
@@ -22,8 +22,25 @@ export interface ScanGrid {
   latAt: (z: number) => number; lonAt: (x: number) => number;
 }
 /** The scan's own marks. */
-const GROUND = 2, BUILDING = 6, NOISE = [7, 18], WATER = 9, BRIDGE_DECK = 17, NOT_BUILT = [...NOISE, WATER, BRIDGE_DECK, 20];
+export const GROUND = 2, BUILDING = 6, NOISE: readonly number[] = [7, 18], WATER = 9, BRIDGE_DECK = 17;
+const NOT_BUILT = [...NOISE, WATER, BRIDGE_DECK, 20];
 type Ring = (readonly [number, number])[];
+
+/** A scan's name, which is its folder in the build cache. */
+export const projectOf = (scan: string) => scan.replace(/\/(items)?$/, '').split('/').pop()!;
+
+/** Each point of some scans round some boxes, sixteen pieces at a time. at: a place on its scan's map, in degrees. */
+export async function eachPoint(scans: readonly string[], boxes: readonly Bounds[], detail: Detail, got: (point: ReturnType<Points['next']>, at: Points['at']) => void) {
+  const laz = await createLazPerf(), pieces = (await Promise.all(scans.map((s) => scanPieces(s, projectOf(s), boxes, detail)))).flat();
+  let next = 0;
+  await Promise.all(Array.from({ length: 16 }, async () => {
+    while (next < pieces.length) {
+      const points = await pieces[next++](laz);
+      for (let k = points.count; k > 0; k--) got(points.next(), points.at);
+      points.free();
+    }
+  }));
+}
 
 /** Marks a grid's cells whose middle is in one of the outlines, in cells. */
 export function mark(outlines: readonly Ring[], W: number, H: number): Uint8Array {
@@ -44,7 +61,7 @@ export function mark(outlines: readonly Ring[], W: number, H: number): Uint8Arra
  */
 export async function readScan(plan: ScanPlan, keep = true): Promise<ScanGrid> {
   const { origin, area, bridges } = plan, cell = bridges ? 1 : 0.5, W = (area.east - area.west) / cell, H = (area.north - area.south) / cell, n = W * H;
-  const scans = [plan.scan].flat(), projectOf = (scan: string) => scan.replace(/\/(items)?$/, '').split('/').pop()!, project = projectOf(scans[0]);
+  const scans = [plan.scan].flat(), project = projectOf(scans[0]);
   const from = { ...origin, elevation: 0 }, reach = geoToLocal(from, origin.lat + 0.01, origin.lon + 0.01);
   const lonAt = (x: number) => origin.lon + x / reach[0] * 0.01, latAt = (z: number) => origin.lat + z / reach[1] * 0.01;
   const grid: ScanGrid = { width: W, height: H, cell, top: new Float32Array(n).fill(NaN), sum: new Float32Array(n), hits: new Uint16Array(n), latAt, lonAt };
@@ -76,27 +93,19 @@ export async function readScan(plan: ScanPlan, keep = true): Promise<ScanGrid> {
     const x = r.map((p) => p[0] * cell + area.west), z = r.map((p) => p[1] * cell + area.south);
     return around(Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z));
   }) : [around(area.west, area.south, area.east, area.north)];
-  const laz = await createLazPerf(), pieces = (await Promise.all(scans.map((s) => scanPieces(s, projectOf(s), boxes, { depth: plan.depth, spacing: plan.spacing, keep })))).flat(), wanted = bridges ? BRIDGE_DECK : BUILDING;
-  let next = 0;
-  const work = async () => {
-    while (next < pieces.length) {
-      const points = await pieces[next++](laz);
-      for (let k = points.count; k > 0; k--) {
-        const { x: mapX, y: mapY, height: y, kind, last } = points.next(), low = kind === GROUND || (bridges && kind === WATER);
-        if (unmarked ? NOISE.includes(kind) : loose ? NOT_BUILT.includes(kind) : kind !== wanted && !low) continue;
-        if (plan.below && y > plan.below) continue;
-        const [x, z] = geoToLocal(from, ...points.at(mapX, mapY)), i = Math.floor((x - area.west) / cell), j = Math.floor((z - area.south) / cell);
-        if (i < 0 || j < 0 || i >= W || j >= H) continue;
-        const o = j * W + i;
-        if (low) { sum[o] += y; hits[o]++; }
-        if (loose && !low && loose.above[o] < 255) { loose.above[o]++; if (!last) loose.through[o]++; }
-        if (loose && !last) continue; // a leaf, a wire or a roof's edge, with something below it
-        if ((unmarked ? inside![o] : !low) && !(top[o] >= y)) top[o] = y;
-      }
-      points.free();
-    }
-  };
-  await Promise.all(Array.from({ length: 16 }, work));
+  const wanted = bridges ? BRIDGE_DECK : BUILDING;
+  await eachPoint(scans, boxes, { depth: plan.depth, spacing: plan.spacing, keep }, ({ x: mapX, y: mapY, height: y, kind, last }, at) => {
+    const low = kind === GROUND || (bridges && kind === WATER);
+    if (unmarked ? NOISE.includes(kind) : loose ? NOT_BUILT.includes(kind) : kind !== wanted && !low) return;
+    if (plan.below && y > plan.below) return;
+    const [x, z] = geoToLocal(from, ...at(mapX, mapY)), i = Math.floor((x - area.west) / cell), j = Math.floor((z - area.south) / cell);
+    if (i < 0 || j < 0 || i >= W || j >= H) return;
+    const o = j * W + i;
+    if (low) { sum[o] += y; hits[o]++; }
+    if (loose && !low && loose.above[o] < 255) { loose.above[o]++; if (!last) loose.through[o]++; }
+    if (loose && !last) return; // a leaf, a wire or a roof's edge, with something below it
+    if ((unmarked ? inside![o] : !low) && !(top[o] >= y)) top[o] = y;
+  });
   if (keep) keepFile(file, Buffer.concat([top, sum, hits, ...loose ? [loose.above, loose.through] : []].map((a) => Buffer.from(a.buffer))));
   return done();
 }

@@ -1,6 +1,7 @@
 // The airport's buildings as they are, where a public laser scan covers it: the box and the roof of each
 // from the scan's points on it (roofFit.ts), and the paint of its roof from the photo. What the points
 // say too little of keeps the size its outline gave it.
+import { USGS } from './cityScans.ts';
 import { createLazPerf } from 'laz-perf';
 import type { Box, Footprint, Part } from './footprints.ts';
 import { fitRoofs, type RoofFit } from './roofFit.ts';
@@ -25,7 +26,6 @@ export type AirportBuilding = Footprint & { id: number; kind: BuildingKind; look
 
 /** The sources row of the scan. */
 export const LIDAR_SOURCE_ID = 'us-3dep-lidar-ept';
-const USGS = 'https://s3-us-west-2.amazonaws.com/usgs-lidar-public/';
 const median = (list: number[]) => list.sort((a, b) => a - b)[list.length >> 1];
 const around = (box: Box, reach: number) => Math.hypot(box.width, box.length) / 2 + reach;
 

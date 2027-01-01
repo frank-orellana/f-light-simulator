@@ -14,23 +14,19 @@ import sharp from 'sharp';
 import { help } from '../../../../scripts/help.ts';
 import { PLACES_DIR } from './paths.ts';
 import { CITY_SOURCES } from './place/cities.ts';
+import { CITY_SCANS } from './place/cityScans.ts';
 import { localPlace, type CityPart } from './place/cityTiles.ts';
 import { landOf } from './place/deckCheck.ts';
 import { readScan } from './place/lidar.ts';
 import { fileOf, landmarkLine, packedOf, LOW, MOST, standing } from './place/outsideLandmarks.ts';
 import { readOutside } from './place/outsideMesh.ts';
-import { cityOf, geoToLocal, tileName, tileOf, WORLD_BUILDING_ZOOM, type CityId, type GeoPoint } from './place/simCore.ts';
+import { cityOf, geoToLocal, tileName, tileOf, WORLD_BUILDING_ZOOM } from './place/simCore.ts';
 import { facesOf, heights } from './place/solid.ts';
 
 help(import.meta.url);
 
 /** What a model has to be like to be taken: of both outlines the share in common, the roofs' middle distance from the scan's and the difference of the highest, m, and its triangles near by. */
 const ACCEPT = { outline: 0.75, roofs: 2.5, top: 5, triangles: 25_000 };
-/** The laser scan of each city, and whether it marks its buildings; origin: areas are counted from there. */
-const SCANS: Partial<Record<CityId, { scan: string; unmarked?: true; origin: GeoPoint }>> = {
-  washington: { scan: 'https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_MD_VA_Sandy_NCR_2014_LAS_2015/', unmarked: true, origin: { lat: 38.89, lon: -77.03, elevation: 0 } },
-  boston: { scan: 'https://s3-us-west-2.amazonaws.com/usgs-lidar-public/MA_CentralEastern_1_2021/', origin: { lat: 42.35, lon: -71.07, elevation: 0 } },
-};
 /** Looked at this far round it, so far off its place, and the scan's roofs this far from it are its own, m. */
 const ROUND = 30, OFF = 6, NEAR = 6;
 
@@ -49,14 +45,14 @@ console.log(`\nFor the list (${lines.length} of ${ids.length}):\n${lines.join('\
 async function measure(id: string) {
   const { faces, location } = readOutside(read(id));
   if (!location) throw new Error('its file names no place');
-  const place = { ...location, elevation: 0 }, tile = tileOf(place.lat, place.lon, WORLD_BUILDING_ZOOM), city = cityOf(tile), known = city && SCANS[city];
+  const place = { ...location, elevation: 0 }, tile = tileOf(place.lat, place.lon, WORLD_BUILDING_ZOOM), city = cityOf(tile), known = city && CITY_SCANS[city];
   if (!known) throw new Error('no scan known there');
-  const { origin, ...how } = known;
+  const { origin, scan: from, unmarked } = known;
 
   // Everything over cells of 1 m, from the south-west of a square round it.
   const [cx, cz] = geoToLocal(origin, place.lat, place.lon).map(Math.round), reach = faces.reduce((n, { p }) => p.reduce((k, [x, , z]) => Math.max(k, Math.abs(x), Math.abs(z)), n), 0);
   const side = Math.ceil(reach + ROUND), wide = 2 * side, middleOf = { ...localPlace(origin, cx, cz), elevation: 0 }, [ox, oz] = geoToLocal(middleOf, place.lat, place.lon);
-  const scan = await readScan({ name: id, credit: '', origin, area: { west: cx - side, south: cz - side, east: cx + side, north: cz + side }, ...how, rest: { name: '' }, zones: [] });
+  const scan = await readScan({ name: id, credit: '', origin, area: { west: cx - side, south: cz - side, east: cx + side, north: cz + side }, scan: from, unmarked, rest: { name: '' }, zones: [] });
   // The highest within a metre: the scan's points lie farther apart than its cells.
   const roof: Top = new Float32Array(wide * wide).fill(NaN);
   for (let j = 0; j < scan.height; j++) for (let i = 0; i < scan.width; i++) {

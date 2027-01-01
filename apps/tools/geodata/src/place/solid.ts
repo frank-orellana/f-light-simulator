@@ -214,14 +214,14 @@ function levelled(points: Point[], triangles: number[][], foot: number): Solid {
   const made = roofSolid({ width, height, cell, roof: heights(triangles.map((t) => t.map((i) => points[i])), x0, z0, width, height, cell), detail: FAR }, triangulate);
   return { triangles: made.triangles, points: made.points.map(([x, y, z]): Point => [x + x0, y < 0 ? -foot : y, z + z0]) };
 }
-/** The highest of these triangles over each cell's middle; NaN: none. */
+/** The highest of these triangles over each cell's middle; NaN: none. What is past the grid's edge is left out. */
 export function heights(triangles: readonly (readonly Point[])[], x0: number, z0: number, width: number, height: number, cell: number): Float32Array {
   const top = new Float32Array(width * height).fill(NaN);
   for (const [a, b, c] of triangles) {
     const det = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
     if (Math.abs(det) < 1e-6) continue; // a wall
-    const from = (k: 0 | 2, o: number) => Math.floor((Math.min(a[k], b[k], c[k]) - o) / cell), to = (k: 0 | 2, o: number) => Math.floor((Math.max(a[k], b[k], c[k]) - o) / cell);
-    for (let j = from(2, z0); j <= to(2, z0); j++) for (let i = from(0, x0); i <= to(0, x0); i++) {
+    const from = (k: 0 | 2, o: number) => Math.max(0, Math.floor((Math.min(a[k], b[k], c[k]) - o) / cell)), to = (k: 0 | 2, o: number, most: number) => Math.min(most - 1, Math.floor((Math.max(a[k], b[k], c[k]) - o) / cell));
+    for (let j = from(2, z0); j <= to(2, z0, height); j++) for (let i = from(0, x0); i <= to(0, x0, width); i++) {
       const x = x0 + (i + 0.5) * cell - c[0], z = z0 + (j + 0.5) * cell - c[2];
       const u = ((b[2] - c[2]) * x + (c[0] - b[0]) * z) / det, v = ((c[2] - a[2]) * x + (a[0] - c[0]) * z) / det;
       if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;
