@@ -275,10 +275,11 @@ if (runs.some((r) => r.kind !== 'tool')) {
  * On CI, a run whose page could not load a file is played once more, alone on a fresh page: GitHub's shared
  * computers now and then lose a module (Firefox, Babylon's shaders from the dev server). Wrong twice fails, with
  * both tries' problems; right the second time passes, and the first try's problems are still printed, as
- * warnings. Anything else that goes wrong fails at once: a control read late may be the game's own fault, and
+ * warnings. So with a file that took over 30 s (load_stuck): some of those computers are half as fast as the
+ * others (the smoke test takes 47 s there, not 25). Anything else that goes wrong fails at once: a control read late may be the game's own fault, and
  * players would meet it too.
  */
-const LOST_FILE = /Loading failed for the module|(loading|fetch) dynamically imported module|Importing a module script failed|Unable to compile effect/i;
+const LOST_FILE = /Loading failed for the module|(loading|fetch) dynamically imported module|Importing a module script failed|Unable to compile effect|load_stuck.*waits for its files/i;
 const flaky = new Map<string, Set<string>>();
 const failedOnce = (r: Run) => [...problems.values()].some((names) => names.has(r.name));
 async function playAgain() {
