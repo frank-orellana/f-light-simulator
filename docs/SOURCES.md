@@ -41,7 +41,7 @@ it is read: `place/outsideMesh.ts`):
 1. `pnpm --filter geodata measure-landmark washington-dc/hirshhorn --library D:/dev/flight-simulator/data/tiltshift/glb --take` (any number of
    ids, about 10 s each). It puts the model against the laser scan and against the city's own, says what it costs, and why not if not.
    The city's tiles have to be built there. `--pictures DIR`: its heights beside the scan's.
-2. Put the line it prints into `LANDMARKS`. Build the tile again (`city-tiles`), and look at it from 150 m, before and after.
+2. Put the line it prints into `LANDMARKS`. Build the tile again (`city-tiles`), and look at it from 300 m, before and after.
 3. Add it to the city's record in `provenance.json`. Its `sources.json` may name a dataset that the others don't have: read its terms.
 
 **It is taken when** its outline has 75 % in common with the scan's or the city's own, the roofs' middle difference is at most 2.5 m, its

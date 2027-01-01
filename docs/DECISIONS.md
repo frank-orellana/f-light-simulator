@@ -194,6 +194,10 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 
 ### Decided
 
+- **Scenery is finished when it looks right from 300 m** (2027-01-01, Frank), until the beta. What only shows from nearer goes on the list for after it
+  (todo/maps.md), however easy it seems. Faults are looked for with a command that ranks them over a whole city, and put right in batches with one rebuild; work on
+  a single place only for the landmarks that Frank chooses.
+
 - **Where a free flight starts** (2026-12-26, Frank). Each map has named places, each offered to the
   aircraft there is room for; RC aircraft also start anywhere on the map. Nothing starts on water but
   an aircraft that floats. Full-size helicopters anywhere: still open. On a map without a runway, a
