@@ -8,12 +8,12 @@ import { ShaderStore } from '@babylonjs/core/Engines/shaderStore.js';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import type { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
 import { Scene } from '@babylonjs/core/scene.js';
 
 registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/\w+$/.test(id) ? `${id}.ts` : id, context) });
-const { createSceneryShade } = await import('../src/render/sceneryShade.ts');
+const { createSceneryShade, relate } = await import('../src/render/sceneryShade.ts');
 
 test('hidden casters are hidden again, also when asking for the map binds it', () => {
   const scene = new Scene(new NullEngine()), tree = MeshBuilder.CreateBox('caster', {}, scene);
@@ -80,4 +80,19 @@ test('the shadow shader has no function that takes an array: Chrome 160 on Andro
   assert.match(shader, /float computeShadowWithPCF3\(/, 'what draws our shadows is there');
   assert.doesNotMatch(shader, /^float \w+\([^)]*\[/m);
   assert.equal(shader.match(/^#if/gm)?.length, shader.match(/^#endif/gm)?.length, 'and every #if ends');
+});
+
+test('a place in one map tells where it is in the others', () => {
+  const sun = new Vector3(-1, -2, 1).normalize(), map = (reach: number, x: number, y: number, z: number) => (
+    Matrix.LookAtLH(new Vector3(x, y, z), new Vector3(x, y, z).add(sun), Vector3.Up()).multiply(Matrix.OrthoLH(2 * reach, 2 * reach, 0, 2 * (reach + 400))));
+  const matrices = [map(300, 50, 700, -40), map(1250, -60, 1600, 30), map(3000, 400, 3300, -200)], at = new Vector3(120, 15, -80);
+  for (const first of [0, 1]) { // the nearest may not be drawn yet
+    const place = new Matrix(), parts = matrices.map(() => new Float64Array(6));
+    relate({ tiers: matrices.map((matrix, i) => (i < first ? {} : { matrix })), matrices, place, parts });
+    const known = Vector3.TransformCoordinates(at, place).asArray();
+    matrices.slice(first).forEach((matrix, i) => {
+      const part = parts[i + first], right = Vector3.TransformCoordinates(at, matrix).asArray();
+      right.forEach((v, k) => { assert.ok(Math.abs(known[k] * part[k] + part[k + 3] - v) < 1e-5); });
+    });
+  }
 });

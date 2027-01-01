@@ -208,12 +208,31 @@ interface Shades {
   tiers: Shade[];
   origin: Vector3;
   matrices: Matrix[];
+  /** Where a place is in the nearest map there is; and from there to each map's: three factors, three to add. */
+  place: Matrix;
+  parts: Float64Array[];
   /** Another number whenever the matrices change; undefined: to be worked out again. */
   stamp: number | undefined;
 }
 /** Each scene's, while it has them. */
 const shades = new WeakMap<Scene, Shades>();
 let stamps = 0;
+
+/**
+ * The maps are seen from one sun, so a place in one tells that in the others: what is left to do for each map in a pixel.
+ * Where the sun has moved and they are drawn again, one a frame, those still to come are off for that long.
+ */
+export function relate({ tiers, matrices, place, parts }: Pick<Shades, 'matrices' | 'place' | 'parts'> & { tiers: readonly { matrix?: Matrix }[] }) {
+  const first = tiers.findIndex(({ matrix }) => matrix);
+  if (first < 0) return;
+  const from = place.copyFrom(matrices[first]).m, size = (m: ArrayLike<number>, k: number) => Math.hypot(m[k], m[k + 4], m[k + 8]);
+  matrices.forEach(({ m }, i) => {
+    for (let k = 0; k < 3; k++) {
+      const scale = parts[i][k] = size(m, k) / size(from, k);
+      parts[i][k + 3] = m[k + 12] - scale * from[k + 12];
+    }
+  });
+}
 
 /** Multiplies the scenery's shade into the sun's other shadow (the aircraft's). */
 class ReceiveShade extends MaterialPluginBase {
@@ -237,12 +256,12 @@ class ReceiveShade extends MaterialPluginBase {
   }
   override getSamplers(samplers: string[]) { samplers.push(...SAMPLERS); }
   override getUniforms() {
-    return {
-      ubo: TIERS.flatMap((_, i) => [{ name: `shadeMatrix${i}`, size: 16, type: 'mat4' }, { name: `shadeSize${i}`, size: 2, type: 'vec2' }]),
-      fragment: `#ifdef SCENERY_SHADE
-${TIERS.map((_, i) => `uniform mat4 shadeMatrix${i};\nuniform vec2 shadeSize${i};`).join('\n')}
-#endif`,
-    };
+    const ubo = [
+      { name: 'shadePlace', size: 16, type: 'mat4' },
+      ...TIERS.flatMap((_, i) => [{ name: `shadeScale${i}`, size: 3, type: 'vec3' }, { name: `shadeFrom${i}`, size: 3, type: 'vec3' }, { name: `shadeSize${i}`, size: 2, type: 'vec2' }]),
+    ];
+    const declared = `#ifdef SCENERY_SHADE\n${ubo.map(({ name, type }) => `uniform ${type} ${name};`).join('\n')}\n#endif`;
+    return { ubo, vertex: declared, fragment: declared };
   }
   // Hard: for frozen materials too, as the matrices follow the floating origin. Called for every
   // mesh drawn: what is the same for all is worked out, and sent to the material's buffer, once.
@@ -256,25 +275,52 @@ ${TIERS.map((_, i) => `uniform mat4 shadeMatrix${i};\nuniform vec2 shadeSize${i}
         Matrix.TranslationToRef(x, y, z, now.matrices[i]);
         if (matrix) now.matrices[i].multiplyToRef(matrix, now.matrices[i]);
       });
+      relate(now);
       now.stamp = ++stamps;
     }
     const send = !ubo.useUbo || !now || this.sent.ubo !== ubo || this.sent.stamp !== now.stamp;
     if (send) { this.sent.ubo = ubo; this.sent.stamp = now?.stamp; }
+    if (send && now) ubo.updateMatrix('shadePlace', now.place);
     for (let i = 0; i < TIERS.length; i++) {
       // None: just gone; until its new shader is ready, the old one is still drawn with.
       const shade = now?.tiers[i];
       if (send) {
-        if (shade?.matrix) ubo.updateMatrix(`shadeMatrix${i}`, now!.matrices[i]);
+        if (shade?.matrix) {
+          const p = now!.parts[i];
+          ubo.updateFloat3(`shadeScale${i}`, p[0], p[1], p[2]);
+          ubo.updateFloat3(`shadeFrom${i}`, p[3], p[4], p[5]);
+        }
         ubo.updateFloat2(`shadeSize${i}`, shade?.matrix ? shade.size : 0, shade ? 1 / shade.size : 0);
       }
       subMesh.effect?.setDepthStencilTexture(SAMPLERS[i], shade?.map ?? null);
     }
   }
   override getCustomCode(shaderType: string): Record<string, string> | null {
-    if (shaderType !== 'fragment') return null;
+    // Where a pixel is in the maps, and for what casts which way is off its surface there: handed on by the corners, as
+    // both go straight from one to the next. Worked out in each pixel, map by map, it cost a tablet more than the looks.
+    if (shaderType === 'vertex') return {
+      CUSTOM_VERTEX_DEFINITIONS: `
+#ifdef SCENERY_SHADE
+varying highp vec3 vShadeAt;
+#ifdef SCENERY_CASTS
+varying highp vec3 vShadeOff;
+#endif
+#endif`,
+      CUSTOM_VERTEX_MAIN_END: `
+#ifdef SCENERY_SHADE
+vShadeAt = (shadePlace * vec4(vPositionW, 1.0)).xyz;
+#ifdef SCENERY_CASTS
+vShadeOff = mat3(shadePlace) * normalize(vNormalW);
+#endif
+#endif`,
+    };
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `
 #ifdef SCENERY_SHADE
+varying highp vec3 vShadeAt;
+#ifdef SCENERY_CASTS
+varying highp vec3 vShadeOff;
+#endif
 ${TIERS.map((_, i) => `uniform highp sampler2DShadow shadeMap${i};`).join('\n')}
 // How much of the sun gets there: Babylon's computeShadowWithPCF3, four looks weighed over 3 x 3 pixels, without
 // what a map seen from the sun has no need of, and with half precision for all but the places.
@@ -287,26 +333,26 @@ mediump float shadeAt(highp vec3 at, highp sampler2DShadow map, highp vec2 size)
   return dot(lit, vec4(w0.x, w1.x, w0.x, w1.x) * vec4(w0.yy, w1.yy)) / 16.0;
 }
 #endif
-float sceneryShade(vec3 normalW) {
+mediump float sceneryShade() {
 #ifdef SCENERY_SHADE
-  float sceneryShade = 0.0, shadeLeft = 1.0; // the share of the wider maps
+  mediump float lit = 0.0, left = 1.0; // the share of the wider maps
 ${TIERS.map(({ reach, step, trees }, i) => `
 ${trees ? '' : '#ifndef SCENERY_CASTS'}
-  if (shadeLeft > 0.0 && shadeSize${i}.x > 0.0) {
-    vec3 from = vPositionW;
+  if (left > 0.0 && shadeSize${i}.x > 0.0) {
+    highp vec3 at = vShadeAt;
 #ifdef SCENERY_CASTS
-    from += normalW * ${(OFF * 2 * reach).toFixed(1)} * shadeSize${i}.y;
+    at += vShadeOff * ${(OFF * 2 * reach).toFixed(1)} * shadeSize${i}.y;
 #endif
-    vec4 at = shadeMatrix${i} * vec4(from, 1.0);
-    float edge = max(abs(at.x), abs(at.y));
+    at = at * shadeScale${i} + shadeFrom${i};
+    mediump float edge = max(abs(at.x), abs(at.y));
     if (edge < 1.0) {
-      float share = shadeLeft * (1.0 - smoothstep(${(1 - step / reach).toFixed(3)}, 1.0, edge));
-      sceneryShade += share * shadeAt(at.xyz, shadeMap${i}, shadeSize${i});
-      shadeLeft -= share;
+      mediump float share = left * (1.0 - smoothstep(${(1 - step / reach).toFixed(3)}, 1.0, edge));
+      lit += share * shadeAt(at, shadeMap${i}, shadeSize${i});
+      left -= share;
     }
   }
 ${trees ? '' : '#endif'}`).join('')}
-  return sceneryShade + shadeLeft;
+  return lit + left;
 #else
   return 1.0;
 #endif
@@ -317,12 +363,12 @@ ${trees ? '' : '#endif'}`).join('')}
 #ifndef SPECULARTERM
 if (info.diffuse.g > 0.0)
 #endif
-shadow=sceneryShade(normalW)*computeShadowWithPCF3(`,
+shadow=sceneryShade()*computeShadowWithPCF3(`,
       // What is far from the aircraft is drawn without the sun's own map (aircraftShade.ts): the same, in its light.
       '!info=computeLighting\\([^;]*;': `$0
 #if defined(SCENERY_SHADE) && !defined(SHADOWS)
 if (info.diffuse.g > 0.0) {
-  mediump float shade = sceneryShade(normalW);
+  mediump float shade = sceneryShade();
   info.diffuse *= shade;
 #ifdef SPECULARTERM
   info.specular *= shade;
@@ -508,7 +554,8 @@ export function createSceneryShade(scene: Scene, sun: DirectionalLight, sharp: b
   const tiers = TIERS.map((tier, i) => createTier(scene, sun, !sharp ? tier
     : i === 0 ? { ...tier, size: 2 * tier.size } : i === last ? { ...tier, trees: true } : tier));
   shades.set(scene, {
-    tiers: tiers.map((tier) => tier.shade), origin: new Vector3(), matrices: tiers.map(() => new Matrix()), stamp: undefined,
+    tiers: tiers.map((tier) => tier.shade), origin: new Vector3(), matrices: tiers.map(() => new Matrix()),
+    place: new Matrix(), parts: tiers.map(() => new Float64Array(6)), stamp: undefined,
   });
   let known: Known | undefined, knownAt = 0;
   return {
