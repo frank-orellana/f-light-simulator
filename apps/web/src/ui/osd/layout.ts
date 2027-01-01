@@ -45,6 +45,14 @@ export const placementOf = (osd: OsdSettings, category: AircraftCategory, orient
  * reaches the bottom there, so it is lifted by the height the sticks take (none without them).
  */
 export const RACE_LIFT = { top: 'calc(100% - var(--sticks-space, 0px))' };
+/**
+ * The flight data's default place in landscape (BASE), but never lower than just above the left stick, which reaches
+ * nearly half the height on a phone. Its bottom edge is placed: 0.7 of its own height (the 70%) below 30 % from the top.
+ */
+export const dataAboveStick = (scale: number) => ({
+  left: '0', top: 'auto', bottom: '70%',
+  transform: `translateY(min(${70 * scale}%, 70dvh - 7px - var(--sticks-space, 0px)))${scale === 1 ? '' : ` scale(${scale})`}`, transformOrigin: '0 100%',
+});
 /** On a low screen (a phone on its side, a small tablet) the flight data is there: the race info goes to the top right, narrow, beside the help button or the flaps' (px they take). */
 export const useLow = () => useMedia('(orientation: landscape) and (max-height: 640px)');
 export const lowRace = (taken: number, scale: number) => ({
