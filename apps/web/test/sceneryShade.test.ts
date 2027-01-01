@@ -90,13 +90,14 @@ test('a place in one map tells where it is in the others', () => {
     Matrix.LookAtLH(new Vector3(x, y, z), new Vector3(x, y, z).add(sun), Vector3.Up()).multiply(Matrix.OrthoLH(2 * reach, 2 * reach, 0, 2 * (reach + 400))));
   const matrices = [map(300, 50, 700, -40), map(1250, -60, 1600, 30), map(3000, 400, 3300, -200)], at = new Vector3(120, 15, -80);
   for (const first of [0, 1]) { // the nearest may not be drawn yet
-    const place = new Matrix(), parts = matrices.map(() => new Float64Array(6));
-    relate({ tiers: matrices.map((matrix, i) => (i < first ? {} : { matrix })), matrices, place, parts });
-    const known = Vector3.TransformCoordinates(at, place).asArray();
+    const place = new Matrix(), from = matrices.map(() => new Vector3());
+    relate({ tiers: matrices.map((matrix, i) => (i < first ? {} : { matrix })), matrices, place, from });
+    const known = Vector3.TransformCoordinates(at, place);
     matrices.slice(first).forEach((matrix, i) => {
-      const part = parts[i + first], right = Vector3.TransformCoordinates(at, matrix).asArray();
-      right.forEach((v, k) => { assert.ok(Math.abs(known[k] * part[k] + part[k + 3] - v) < 1e-5); });
+      const reach = [300, 1250, 3000][i + first], found = known.multiplyByFloats(1 / reach, 1 / reach, 1 / (reach + 400)).add(from[i + first]);
+      assert.ok(found.subtract(Vector3.TransformCoordinates(at, matrix)).length() < 1e-5);
     });
+    if (first) assert.ok(from[0].x > 1e5, 'one not drawn yet has nothing in it');
   }
 });
 
