@@ -32,7 +32,7 @@ import { setBack } from './groundOffset';
 import { receiveShade, type Casters } from './sceneryShade';
 import { inSlices } from './slices';
 import { prepareTerrain, terrainMeshes } from './terrain';
-import { createMeshLists } from './meshLists';
+import { createMeshLists, watchMeshes } from './meshLists';
 import type { Hidden } from './cockpitCover';
 import type { Curve } from './treeFocus';
 import { paintOf, wholeAt } from './buildingPaint';
@@ -44,7 +44,7 @@ import type { TreeBox } from './worldTrees';
 import { createMapObjects, paintedMesh } from './mapObjects';
 import { buildRunwayOverlay } from './runwayOverlay';
 import { createTreeBatches, isSkipped } from './treeBatch';
-import { createBatch, isBatched, isDrawnLate, timesBatched } from './batch';
+import { createBatch, isBatched, isDrawnLate } from './batch';
 import { createPool } from './pool';
 import type { BuildQueue } from './buildQueue';
 import { slabTop, type GroundPart } from './onGround';
@@ -398,16 +398,17 @@ export function buildField(
   // What the scene looks through for each camera every frame: every mesh but the tiles
   // out of reach. Babylon does some work for every candidate, disabled or not, before it
   // skips it: thousands of tiles cost milliseconds a frame on a phone.
-  const lists = createMeshLists();
-  let stale = true, batchedThen = -1;
+  const lists = createMeshLists(), watch = watchMeshes(scene, lists);
+  /** stale: a mesh in the lists was shown or hidden; treesStale: a tree tile was, which only its batch has to know. */
+  let stale = true, treesStale = true;
   const laidOn = [...parts, ...builtStructures.slabs];
   const streets = createStreets(scene, map, parts.length ? laidOn : parts, scenery, () => { stale = true; });
-  const added = scene.onNewMeshAddedObservable.add(() => { stale = true; });
-  const removedMesh = scene.onMeshRemovedObservable.add(() => { stale = true; });
   scene.getActiveMeshCandidates = () => {
-    if (stale || timesBatched() !== batchedThen) {
-      batchedThen = timesBatched();
+    if (treesStale) {
       treeBatches.look();
+      treesStale = false;
+    }
+    if (watch.changed() || stale) {
       let looked = scene.meshes.filter((m) => !shadowOnly.has(m) && !isBatched(m) && (!(m instanceof Mesh && (reaches.has(m) || streets?.meshes.has(m))) || m.isEnabled(false)));
       const late = looked.filter(isDrawnLate);
       if (late.length) looked = [...looked.filter((m) => !isDrawnLate(m)), ...late];
@@ -555,7 +556,11 @@ export function buildField(
       boxes.forEach((box, mesh) => {
         const away = Math.min(apart(box, eye), apart(box, aircraft));
         const shown = (box.tree ? treesShown : buildingsShown) && away <= box.far;
-        if (mesh.isEnabled(false) !== shown) { mesh.setEnabled(shown); stale = true; } // only then: making the lists goes through every mesh of the scene
+        if (mesh.isEnabled(false) !== shown) {
+          mesh.setEnabled(shown);
+          if (box.tree) treesStale = true;
+          else if (!isBatched(mesh)) stale = true; // only then: making the lists goes through every mesh of the scene
+        }
         if (box.near) mesh.isVisible = away <= dense * dense;
       });
     },
@@ -595,8 +600,7 @@ export function buildField(
     },
     dispose() {
       removed = true;
-      added.remove();
-      removedMesh.remove();
+      watch.dispose();
       scene.setDefaultCandidateProviders();
       const materials = new Set([...meshes.map((m) => m.material), ...authored.materials]);
       for (const m of nearest?.materials ?? []) materials.add(m);
