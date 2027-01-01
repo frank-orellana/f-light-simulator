@@ -5,7 +5,7 @@ import {
   AIRFOILS, coefficients, flapEffectiveness, liftSlope, type Airfoil, type AirfoilName,
 } from './aero.ts';
 import {
-  contactForces, contactResult, floatContacts, resetContactResult, stepWaterCrash, suspension, tricycleContacts, type Contact, type Suspension,
+  contactForces, limitHit, contactResult, floatContacts, resetContactResult, stepWaterCrash, suspension, tricycleContacts, type Contact, type Suspension,
 } from './contacts.ts';
 import { airborneState, movingParts, parkedState, POSE_RATE, UNPOSE_RATE, type AircraftState, type FlightModel, type SpawnOptions } from './flightModel.ts';
 import { Floats, type FloatsSpec } from './floats.ts';
@@ -489,6 +489,7 @@ export class ComponentAirplane implements FlightModel {
     const held = c.aux?.parkingBrake === 1 ? 1 : Math.min(1, Math.max(0, c.aux?.brake ?? 0));
     const brake = Math.max(held, idle ? Math.max(auto ? AUTO_BRAKE : 0, !this.realistic && c.pitch < -0.5 ? 0.8 : 0) : 0);
     const touch = contactForces(s, this.contacts, this.spring, steer, world, this.touch, brake);
+    limitHit(s, this.body, this.contacts, touch, worldForce, moment, dt);
     addScaled(worldForce, touch.force, 1);
     addScaled(moment, touch.moment, 1);
 
