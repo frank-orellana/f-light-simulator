@@ -245,7 +245,7 @@ export interface Field {
   casters(): Casters;
   /** The trees' meshes (a part and tile each); grows as trees load. */
   readonly trees: readonly Mesh[];
-  /** Whether its trees are planted too, which come last, or could not be. */
+  /** Whether its trees are planted too, or could not be, and the streets in sight painted: both come last. */
   readonly whole: boolean;
   /** Another number whenever the casters change, no two fields' the same. */
   readonly version: number;
@@ -534,7 +534,7 @@ export function buildField(
       return { trees: treesShown ? treeCasters : [], buildings: buildingsShown ? buildings() : [], treeReach, reach };
     },
     trees,
-    get whole() { return whole; },
+    get whole() { return whole && streets?.whole !== false; },
     get version() { return version; },
     ground: laidOn,
     tileBeyond: (mesh, x, z, reach) => (isTree.has(mesh) || isHouse.has(mesh) || !!streets?.meshes.has(mesh as Mesh)) && levelDistance(mesh, x, z) > reach,

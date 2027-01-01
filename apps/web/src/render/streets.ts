@@ -114,6 +114,8 @@ export function createStreets(scene: Scene, map: FieldMap, parts: readonly Terra
   const asked = new Set<string>(), arrived: Street[] = [];
   /** The one being made. */
   let begun: { square: Square; steps: Generator<undefined, void> } | undefined;
+  /** Files still on their way, and whether the squares near the eye are known. */
+  let coming = 0, looked = false;
   let shown = true, gone = false, eyeX = 0, eyeY = 0, eyeZ = 0;
 
   function add(streets: readonly Street[]) {
@@ -137,9 +139,10 @@ export function createStreets(scene: Scene, map: FieldMap, parts: readonly Terra
     const name = tileName(tile);
     if (asked.has(name)) return;
     asked.add(name);
+    coming++;
     fetchTileFile('streets', name, STREET_FILE_VERSION).then((file) => {
       if (file && !gone) for (const street of decodeStreetTile(file, tile, origin!, have)) arrived.push(street);
-    }).catch(reportAsyncError);
+    }).catch(reportAsyncError).finally(() => { coming--; });
   }
 
   function forget(square: Square) {
@@ -190,12 +193,15 @@ export function createStreets(scene: Scene, map: FieldMap, parts: readonly Terra
   return {
     /** Its squares made so far: disabled past their reach. */
     meshes: meshes as ReadonlySet<Mesh>,
+    /** Whether all that shows from where the eye is has been made. */
+    get whole() { return !shown || (looked && !coming && !arrived.length && !(begun && shows(begun.square, lastSpare)) && !wanted.some((square) => shows(square, lastSpare))); },
     /** Once the camera has moved; spare: how far it may yet go before the next time, m. */
     look({ x, y, z }: Vector3, spare: number) {
       eyeX = x;
       eyeY = y;
       eyeZ = z;
       lastSpare = spare;
+      looked = true;
       if (shown && origin) {
         const ahead = reach + AHEAD;
         if (parts.some((p) => p.x0 < x + ahead && p.x1 > x - ahead && p.z0 < z + ahead && p.z1 > z - ahead)) {
