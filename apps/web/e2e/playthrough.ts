@@ -186,6 +186,7 @@ async function play(run: Run) {
     if (run.name === 'screen failed flight' && text.includes(FAILS_AS)) return;
     if (run.name.startsWith('screen lost context') && /webgl_context_lost|CONTEXT_LOST_WEBGL|WebGL context (lost|successfully restored)/.test(text)) return; // told, as in the wild
     if (emulatorLost(text)) return;
+    if (text.includes('NS_BINDING_ABORTED') && text.includes('chrome://juggler/')) return; // Playwright's own, in Firefox: a worker's file stopped by a reload, told once the new page is in
     if (/^screen .* in VR$/.test(run.name) && text.includes('matching motion controller')) return; // the remotes' models are on the internet
     // The world's tiles are left out (withoutWorld), the graphics driver has its own remarks (Firefox counts them, and says once when it stops), and only one page at a time may fill the screen.
     if (['error', 'warning'].includes(m.type()) && !/404|Failed to load resource|GPU stall|GL Driver|JavaScript Warning: "(WebGL|WEBGL|After reporting \d+, no further warnings will be reported for this WebGL|Request for fullscreen was denied|.*bounce tracker)/.test(text)) note(run, `${m.type()}: ${text.slice(0, 260)}`);
