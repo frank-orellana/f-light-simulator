@@ -251,14 +251,18 @@ export function createBatch(name: string, scene: Scene, { shadow = true, last = 
     return made = plain!.isReady(true) && !plain!.subMeshes[0].materialDefines?.isDirty;
   };
   const start = (like: Mesh) => {
-    plain = new Host(name, scene, like, all, false);
-    plain.alphaIndex = alphaIndex;
-    if (shadow) leaveAircraftOut(plain);
-    if (last) drawnLate(plain);
-    if (!shadow) return;
-    shaded = new Host(`${name} shaded`, scene, like, all, true);
-    shaded.alphaIndex = alphaIndex;
-    if (last) drawnLate(shaded);
+    const host = (shows: boolean) => {
+      const made = new Host(shows ? `${name} shaded` : name, scene, like, all, shows);
+      made.alphaIndex = alphaIndex;
+      if (last) drawnLate(made);
+      return made;
+    };
+    // Those with the aircraft's shadow first: Babylon draws what is equally far in the order it was made. They are few, and hide
+    // much of the rest, which drawn before them was worked out for nothing: 3 ms of 42 over the Grand Canyon.
+    if (shadow) shaded = host(true);
+    plain = host(false);
+    if (!shaded) return;
+    leaveAircraftOut(plain);
     shaded.takes = (m, planes) => !ready() || shadowNear(scene, m, planes);
     plain.takes = (m, planes) => !shaded!.takes(m, planes);
     shaded.other = plain;
