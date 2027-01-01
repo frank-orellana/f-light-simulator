@@ -273,6 +273,22 @@ export function validEvent(e: unknown): e is TelemetryEvent {
   }
 }
 
+/** Where an event is not valid, for the log: what validEvent, which stops at the first fault, read last. Of a value only a number is told. */
+export function invalidField(event: object): string {
+  let field = 'type', value: unknown;
+  const watched = (of: object, path: string): object => new Proxy(of, {
+    get(target, key) {
+      const read: unknown = Reflect.get(target, key);
+      if (typeof key === 'symbol') return read;
+      field = path + key;
+      value = read;
+      return typeof read === 'object' && read ? watched(read, `${field}.`) : read;
+    },
+  });
+  validEvent(watched(event, ''));
+  return `${field} (${typeof value === 'number' ? value : typeof value})`;
+}
+
 export function validateBatch(input: unknown): Result {
   if (!isObj(input) || input.v !== TELEMETRY_VERSION) return { ok: false, error: 'version' };
   if (typeof input.installId !== 'string' || !UUID.test(input.installId)) return { ok: false, error: 'installId' };

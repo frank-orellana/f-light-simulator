@@ -1,5 +1,5 @@
 import {
-  browserSummaryOf, LIMITS, TELEMETRY_VERSION, validEvent, type ErrorLevel, type TelemetryBatch, type TelemetryEvent,
+  browserSummaryOf, invalidField, LIMITS, TELEMETRY_VERSION, validEvent, type ErrorLevel, type TelemetryBatch, type TelemetryEvent,
 } from '@f-light/core/telemetry';
 import { batchesToSend, holdEvents, parseOutbox, sortReports, type HeldBatch, type KeptReports } from '@f-light/core/telemetryOutbox';
 import { API } from './api';
@@ -177,7 +177,7 @@ export function track(event: NewEvent) {
   const { type } = e;
   if (!validEvent(e)) {
     // The server would refuse everything sent with it, errors too: only this one is dropped.
-    errorLog('telemetry: not a valid event', e);
+    errorLog(`telemetry: not a valid event: ${type}, ${invalidField(e)}`, e);
     if (type !== 'error') reportError({ level: 'warning', code: 'telemetry_event', message: 'an event the server would refuse', source: type });
     return;
   }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { controllerKey } from '../src/controllerInfo.ts';
-import { browserSummaryOf, crashReportsToBatch, layoutOf, validateBatch, BROWSER_REPORT_INSTALL, LIMITS } from '../src/telemetry.ts';
+import { browserSummaryOf, crashReportsToBatch, invalidField, layoutOf, validateBatch, BROWSER_REPORT_INSTALL, LIMITS } from '../src/telemetry.ts';
 import { defaultProfile, migrateProfile } from '../src/profile.ts';
 
 const installId = '3f2c1a9e-8b7d-4c6e-9f10-112233445566';
@@ -156,6 +156,16 @@ test('accepts downloads, alone and in a flight\'s report, keeping known fields o
     assert.equal(validateBatch(batch([{ ...load, ...bad }])).ok, false, JSON.stringify(bad));
   }
   assert.equal(validateBatch(batch([{ ...flight, downloads: { seconds: 1 } }])).ok, false);
+});
+
+test('says which field of an event is wrong, and of its value only a number', () => {
+  const downloads = { seconds: 1, kinds: { code: { files: 1, bytes: 5 } } }, load = { type: 'download', at: 5, until: 'map', first: true, seconds: 4, map: 'kbos', downloads };
+  for (const [wrong, field] of [
+    [{ downloads: { ...downloads, seconds: -1.3 } }, 'downloads.seconds (-1.3)'],
+    [{ downloads: { ...downloads, firstByte: NaN } }, 'downloads.firstByte (NaN)'],
+    [{ downloads: { ...downloads, kinds: { code: { files: 1, bytes: -2 } } } }, 'downloads.kinds.code.bytes (-2)'],
+    [{ downloads: undefined }, 'downloads (undefined)'], [{ map: 'x'.repeat(5000) }, 'map (string)'], [{ at: 'now' }, 'at (string)'],
+  ] as const) assert.equal(invalidField({ ...load, ...wrong }), field);
 });
 
 test('accepts model load times, keeping known fields only', () => {
