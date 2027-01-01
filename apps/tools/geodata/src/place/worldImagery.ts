@@ -78,6 +78,13 @@ export function resolveWorldImagerySources(
   return resolveSourcesById(db, wanted);
 }
 
+/**
+ * What was refused for good, until when: a tile's address (400), or a whole source's (410: a saved search that expired,
+ * docs/SIGHTS.md). Asked again after a while, as the source may be back; a failed download is not in it.
+ */
+const refused = new Map<string, number>(), REFUSED_FOR = 10 * 60_000;
+const isRefused = (address: string) => (refused.get(address) ?? 0) > Date.now();
+
 /** Fetches a single raw source tile file into BUILD_CACHE, returning undefined on 404/non-image. */
 async function fetchCachedTileBytes(src: WorldImagerySource, z: number, x: number, y: number): Promise<Buffer | undefined> {
   const file = join(BUILD_CACHE, 'tiles', src.id, String(z), String(y), `${x}`);
@@ -87,17 +94,20 @@ async function fetchCachedTileBytes(src: WorldImagerySource, z: number, x: numbe
   }
   if (network.offline) return undefined;
   const address = tileAddress(src.url, z, x, y);
+  if (isRefused(src.url) || isRefused(address)) return undefined;
   let response: Response | undefined;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       response = await fetch(address, { headers: { 'User-Agent': UA, Accept: 'image/*' } });
-      if (response.ok || response.status === 404 || response.status === 204) break;
+      if (response.ok || [204, 400, 404, 410].includes(response.status)) break;
     } catch {
       response = undefined;
     }
     await sleep(1000 * (attempt + 1));
   }
   if (!response?.ok) {
+    if (response?.status === 410 && !isRefused(src.url)) console.warn(`${src.id}: the source is gone (HTTP 410), not asked again for ${REFUSED_FOR / 60_000} minutes`);
+    if (response?.status === 410 || response?.status === 400) refused.set(response.status === 410 ? src.url : address, Date.now() + REFUSED_FOR);
     if (response && (response.status === 404 || response.status === 204)) {
       keepFile(file, Buffer.alloc(0)); // cache negative result to avoid repeated 404s
     }
