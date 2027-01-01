@@ -1741,27 +1741,21 @@ The 20 s from the first moment the player sees it, Fly pressed 1.5 s after the m
 - **Thin instances are frozen with `freezeStill` (`tiles.ts`)**, not `freezeWorldMatrix`: Babylon goes through every copy again for
   bounds it has. A map's trees at once: 433-717 ms in one frame with the CPU 4× slower, gone.
 
-What it gives (`pnpm bench --first`, High, Boston, HP Pavilion with Radeon graphics, 4 runs cold, 2026-12-31), before -> after:
-
-| | Firefox | Chromium |
-|---|---|---|
-| The aircraft while it turns: longest frame, ms | 967 -> 17 | 300 -> 17 |
-| ... and over 50 ms | 31 -> 0 | 36 -> 0 |
-| It stands still first, s | 0 -> 9 | 0 -> 6 |
-| Fly until playable, s | 3.9 -> 1.2 | 2.5 -> 1.4 |
-| The flight's first 30 s: longest frame, ms | 50 -> 33 | 33 -> 25 |
-
-How long it stands still, shortened since (the same laptop and preset, cold, medians of 2 to 4 runs, 2026-12-31), before -> after:
+What it gives (`pnpm bench --first`, High, HP Pavilion with Radeon graphics, cold, 4 runs a side with both builds in turns, medians,
+2026-12-31), before -> after:
 
 | | Boston, Firefox | Boston, Chromium | Marshfield, Firefox | Marshfield, Chromium |
 |---|---|---|---|---|
-| It turns from, s after it shows | 8.7 -> 4.4 | 6.3 -> 3.1 | 6.2 -> 4.4 | 4.0 -> 2.9 |
-| While it turns, frames over 50 ms | 0 -> 1 | 0 -> 1 | 1 -> 1 | 0 -> 0 |
-| ... the longest, ms (the worst run) | 18 -> 251 | 17 -> 83 | 83 -> 150 | 17 -> 50 |
-| Fly until playable, s | 1.1 -> 1.1 | 1.4 -> 1.4 | 1.2 -> 1.3 | 1.4 -> 1.4 |
+| The aircraft stands still first, until s after it shows | 0 -> 5.1 | 0 -> 3.2 | 0 -> 4.5 | 0 -> 2.8 |
+| While it turns, frames over 50 ms | 31 -> 0 | 18 -> 1 | 27 -> 2 | 15 -> 0 |
+| ... the longest, ms (the worst run) | 967 -> 67 | 383 -> 67 | 1133 -> 167 | 433 -> 50 |
+| Menu, first 10 s: time lost to late frames, s | 5.5 -> 3.5 | 2.4 -> 1.5 | 5.4 -> 3.6 | 1.9 -> 1.0 |
+| Fly until playable, s | 3.9 -> 1.3 | 3.2 -> 1.4 | 2.2 -> 1.4 | 2.5 -> 1.4 |
+| The flight's first 30 s: longest frame, ms (the worst run) | 67 -> 50 | 50 -> 17 | 33 -> 33 | 17 -> 17 |
+| The aircraft shows, s after the page opens | 1.6 -> 1.8 | 1.5 -> 2.1 | 1.6 -> 1.6 | 1.5 -> 1.5 |
 
-Those over 83 ms come in its first 0.1 s, when it hardly turns yet. What is left in Firefox is its one thread for shaders: Boston's 40
-take 3 s of it on a faster PC.
+It is drawn for a moment before it turns (`calming`, `turning.ts`): a canvas's first picture after a rest waits for all that Firefox's
+graphics process still has to do, up to 250 ms. What is left there is its one thread for shaders: Boston's 40 take 3 s of it on a faster PC.
 
 **What makes the first seconds stutter** (`pnpm bench --first --why`, RTX 2060, 3440 × 1440, 2026-12-30), and so what to keep to:
 
