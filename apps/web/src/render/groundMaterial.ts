@@ -124,7 +124,9 @@ vec3 groundBase(vec3 world) {
   return base;
 }
 
-vec3 groundColour(vec3 world, vec3 up, vec3 eye) {
+// fromEye: world from the floating origin, which is near the eye. Kilometres from the map's middle a place is known to a quarter of a
+// millimetre, as much as a pixel covers beside a small drone: how it goes across the picture is asked of this one.
+vec3 groundColour(vec3 world, vec3 fromEye, vec3 up, vec3 eye) {
 #ifdef TILE_WINDOWS
   // Some windows extend past the available tiles. Alpha reveals the coarser ground there.
   vec3 colour = groundBase(world);
@@ -150,7 +152,7 @@ vec3 groundColour(vec3 world, vec3 up, vec3 eye) {
   float wet = waterMask(world);
   // Not on the skirts between pieces of terrain (terrain.ts): seen through a joint, upright, they
   // would show the pattern sharp among its averaged neighbours, as a dotted line.
-  vec3 across = dFdx(world), down = dFdy(world), face = cross(across, down);
+  vec3 across = dFdx(fromEye), down = dFdy(fromEye), face = cross(across, down);
   float level = step(0.2 * length(face), abs(face.y));
 #ifdef STEEP_ROCK
   // By the normal, so that a skirt goes with the wall it hangs from. A made edge is upright, the terrain never.
@@ -271,7 +273,7 @@ uniform float detailOn;
 #ifdef PHOTO_GROUND
   // Shader positions are relative to the floating origin (scene.ts); the photos are placed
   // in the map's own.
-  diffuseColor = groundColour(vPositionW + origin, normalW, vEyePosition.xyz + origin);
+  diffuseColor = groundColour(vPositionW + origin, vPositionW, normalW, vEyePosition.xyz + origin);
 #endif`,
     };
   }
