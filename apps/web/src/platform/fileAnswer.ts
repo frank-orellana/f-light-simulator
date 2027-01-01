@@ -1,5 +1,6 @@
 // A file as the game keeps it: out of the browser's Cache, or fetched and put there, and read to the end. On the page or by
 // a worker (fileWorker.ts), so nothing of either here.
+import { firstAnswer, readWhole } from './flowing.ts';
 
 export interface FileTask {
   url: string;
@@ -35,16 +36,17 @@ const remade = (res: Response) => Number(/max-age=(\d+)/.exec(res.headers.get('c
 export async function getFile({ url, key, cache: name, away }: FileTask, began: (answer: Response) => Response = (answer) => answer): Promise<FileAnswer> {
   const cache = name && typeof caches !== 'undefined' ? await caches.open(name).catch(() => undefined) : undefined;
   const found = await cache?.match(key).catch(() => undefined), hit = found?.ok ? found : undefined;
-  const given = async (from: Response, kept: boolean, asked: boolean) => ({
-    status: from.status, type: from.headers.get('content-type') ?? '', size: Number(from.headers.get('content-length')) || undefined, body: await from.arrayBuffer(), kept, asked,
+  const given = async (from: Response, kept: boolean, asked: boolean, body = from.arrayBuffer()) => ({
+    status: from.status, type: from.headers.get('content-type') ?? '', size: Number(from.headers.get('content-length')) || undefined, body: await body, kept, asked,
   });
   if (hit && !remade(hit)) return given(hit, true, false);
   try {
     if (away) throw new Error('No connection: ' + url);
-    const res = began(await fetch(url));
+    const res = began(await firstAnswer(url));
     if (res.status >= 500) throw new Error(`${res.status} ${url}`); // a proxy, or the desktop app, that reaches no server
-    if (cache && res.ok) void cache.put(key, res.clone()).then(() => (++added % CHECK ? undefined : trim(cache))).catch(() => {});
-    return await given(res, false, true);
+    const body = await readWhole(url, res);
+    if (cache && res.ok) void cache.put(key, new Response(body, { status: res.status, headers: res.headers })).then(() => (++added % CHECK ? undefined : trim(cache))).catch(() => {});
+    return await given(res, false, true, Promise.resolve(body));
   } catch (err) {
     if (hit) return given(hit, true, !away);
     throw err;
