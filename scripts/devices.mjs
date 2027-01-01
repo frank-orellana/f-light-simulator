@@ -15,6 +15,7 @@
 //   pnpm devices lock SERIAL [--for 30m] [--why "VR frame rate"] [--portrait] [--by NAME] [--force]
 //   pnpm devices unlock SERIAL [--by NAME] [--force]
 //   pnpm devices browser SERIAL           the headset's browser started anew, with one empty window: see below
+//   pnpm devices starts DEVICE            the game started a few times on it, with a table of the times (--help)
 //   pnpm devices fast SERIAL [PORT|URL]   measure at the screen's full speed (120 fps on the S21 Ultra): see below
 //
 // NAME defaults to the repo copy's folder name (cadet-env-0, cadets-env-1...).
@@ -33,12 +34,18 @@
 // fast, on a device you hold: power saving off, the smooth screen on, the dev app in front; it counts the frames
 // of an empty page and fails under 110, then opens your build (served on this PC at PORT) in the app's page and
 // prints the address for Playwright's connectOverCDP. Unlocking puts the settings back and closes the app.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { copyRoot, describe, fail, Held, lockFile, newLock, parseLength, ROOT, takeOption } from './locks.mjs';
 import { help } from './help.ts';
 
+// Its own program, with its own options and --help.
+if (process.argv[2] === 'starts') {
+  const script = fileURLToPath(new URL('../apps/web/e2e/starts.ts', import.meta.url));
+  process.exit(spawnSync(process.execPath, [script, ...process.argv.slice(3)], { stdio: 'inherit' }).status ?? 1);
+}
 help(import.meta.url);
 
 /** The game (dev, preview), the API, geodata, and the controller manager (its VR check needs localhost on the Quest). */

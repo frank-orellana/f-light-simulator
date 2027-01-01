@@ -42,12 +42,10 @@
 // its nearest are models); neither is checked against the baseline,
 // --size 360x594, --software (drawn by the processor: work then shows what the pixels cost,
 // as on a phone with a slow GPU; not checked against the baseline).
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { hostname, tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { hostname } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { Browser, Page } from 'playwright';
 import { preview, type Plugin } from 'vite';
@@ -56,13 +54,13 @@ import { mapOfScenes } from '../src/dev/benchScenes.ts';
 import { GAME_TREES } from '../src/dev/treeSet.ts';
 import { currentVersion } from '../version.ts';
 import { help } from '../../../scripts/help.ts';
+import { build, builds, buildRef, made, noScenery, PLAYED } from './builds.ts';
 import { measureFirst, showFirst, type FirstTimes } from './benchFirst.ts';
 import { measureMenu, type MenuTimes } from './benchMenu.ts';
 import { showHistory, showResults, showServers } from './benchResults.ts';
 import { isSelfContained } from '@f-light/core/maps';
 import { knownSeason, launch, openGame, perf, root } from './game.ts';
 import { openPlaces } from '../placesProxy.ts';
-import { devFeaturesOf } from '../devFeatures.ts';
 import { announce, removeOldBuilds, saveResult, thisCopy } from './perfStore.ts';
 import { createStation, runOnStation, STATION_PORT, waitingPages } from './station.ts';
 import { line, median } from './table.ts';
@@ -100,19 +98,6 @@ const STREAMED = { map: 'marshfield', scenes: ['chase', 'ground', 'woods', 'flig
 const streamed = args['no-streamed'] || args.map || args.against || args.software ? []
   : STREAMED.scenes.filter((name) => args.only?.split(',').includes(name) ?? true);
 
-/** Why this computer's places server can't give a map's scenery; undefined when it can. */
-async function noScenery(map: string) {
-  if (isSelfContained(map)) return undefined;
-  const lists = await Promise.all(['index', 'drafts'].map(async (list) => {
-    const res = await fetch(`http://127.0.0.1:${process.env.GEODATA_PORT ?? 8790}/places/${list}.json`, { signal: AbortSignal.timeout(20_000) });
-    return ((await res.json()) as { places: { slug: string }[] }).places;
-  })).catch(() => undefined);
-  if (!lists) return 'The scenery\'s server does not answer: pnpm --filter geodata dev';
-  const slugs = lists.flat().map(({ slug }) => slug);
-  return slugs.includes(map) ? undefined : `The places server has no map ${map}; it has ${slugs.join(', ')}`;
-}
-
-const repo = fileURLToPath(new URL('../../..', import.meta.url));
 const baselineFile = join(root, 'e2e', 'bench-baseline.json');
 
 type Reports = Record<string, BenchReport>; // by preset
@@ -124,51 +109,6 @@ const GATED = { draws: [0.01, 2], maxDraws: [0.01, 3], triangles: [0.01, 1], sha
 type Gated = keyof typeof GATED;
 type Baseline = Record<string, Record<string, Record<Gated, number>>>;
 
-/** pnpm and npx are scripts on Windows: they need a shell, so nothing here comes from outside but the ref, checked first. */
-const run = (cwd: string, command: string, env: Record<string, string> = {}) => execFileSync(command, { cwd, shell: true, stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, ...env } });
-
-/**
- * --serve: without ?bench in the address the game is there to be played, as pnpm preview --dev: every developer feature, the
- * scenery streamed from this computer's places server, and bug reports and telemetry to its API, both through the page's own
- * server. With ?bench it has none of this (src/platform/api.ts, devFeatures.ts, placesBase.ts).
- */
-const PLAYED = { VITE_API_URL: '/api', VITE_PLACES_BASE_URL: 'places-dev', F_LIGHT_DEV_FEATURES: devFeaturesOf(['--dev']).join() };
-
-const builds = join(perf, 'builds');
-/** Other commits' files while they are built, of every copy of the repo on this computer. */
-const checkouts = join(tmpdir(), 'f-light-bench');
-const made: string[] = [];
-function build(web: string, name: string, env?: Record<string, string>) {
-  // Its process in the name: other runs here leave it alone, and the next one after it deletes it.
-  const outDir = join(builds, `${name}-${process.pid}`);
-  console.log(`Building ${name}…`);
-  run(web, `pnpm exec vite build --mode bench --logLevel error ${args.why ? '--minify false ' : ''}--emptyOutDir --outDir "${outDir}"`, env);
-  made.push(outDir);
-  return outDir;
-}
-
-/** Builds another commit, in a worktree of its own that is removed after. */
-function buildRef(ref: string) {
-  const sha = execFileSync('git', ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`], { cwd: repo, encoding: 'utf8' }).trim();
-  removeOldBuilds(checkouts); // left by a run that was stopped
-  const tree = join(checkouts, `${sha.slice(0, 7)}-${process.pid}`); // its process in the name, as build's: another copy may build the same commit now
-  execFileSync('git', ['worktree', 'add', '--detach', tree, sha], { cwd: repo, stdio: 'ignore' });
-  try {
-    if (!existsSync(join(tree, 'apps/web/src/dev/bench.ts'))) throw new Error(`${ref} is from before the benchmark: it can't be compared.`);
-    run(tree, 'pnpm install --prefer-offline --frozen-lockfile');
-    // Not in git: a phone or headset draws them, so both builds have this copy's.
-    const tiles = 'apps/web/public/tiles';
-    if (existsSync(join(repo, tiles))) cpSync(join(repo, tiles), join(tree, tiles), { recursive: true });
-    return build(join(tree, 'apps/web'), sha.slice(0, 7), args.first ? PLAYED : undefined);
-  } finally {
-    removeTree(tree);
-  }
-}
-/** Not git worktree remove: on Windows it leaves the packages' links behind, and the next run stops at them. */
-function removeTree(tree: string) {
-  rmSync(tree, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); // links are removed, not followed
-  execFileSync('git', ['worktree', 'prune'], { cwd: repo });
-}
 
 /** On this port, or the next free one: another may be serving to a device. lan: to other devices too, with the API (PLAYED). */
 async function serve(outDir: string, port: number, lan = false) {
@@ -180,7 +120,7 @@ async function serve(outDir: string, port: number, lan = false) {
 /** The address a laptop keeps open; the jobs' builds come through it (station.ts). Runs until it is stopped. */
 async function station() {
   if (await waitingPages()) throw new Error(`A station runs already, on port ${STATION_PORT}: one is enough for every copy.`);
-  const version = currentVersion(), outDir = build(root, 'station'), { handle } = createStation(version);
+  const version = currentVersion(), outDir = build(root, 'station', { minify: !args.why }), { handle } = createStation(version);
   const plugin: Plugin = { name: 'bench-station', enforce: 'pre', configurePreviewServer: (server) => { server.middlewares.use(handle); } };
   const server = await preview({ root, logLevel: 'warn', plugins: [plugin], build: { outDir }, preview: { port: STATION_PORT, strictPort: true, host: '0.0.0.0' } });
   console.log('\nOpen this on the laptop (same Wi-Fi), press the button and leave it:\n');
@@ -457,10 +397,11 @@ try {
     await first(Object.fromEntries(args.url.split(',').map((url, i) => [i ? `now ${i}` : 'now', url])), presets);
     process.exit();
   }
-  const refBuilds = (args.against?.split(',') ?? []).map((ref) => ({ ref, dir: buildRef(ref) }));
+  const how = { env: args.first ? PLAYED : undefined, minify: !args.why };
+  const refBuilds = (args.against?.split(',') ?? []).map((ref) => ({ ref, dir: buildRef(ref, how) }));
   if (refBuilds.length > 1 && !args.first) throw new Error('--against: one commit, several only with --first');
   const version = currentVersion(); // as the build stamps it
-  const here = args.serve ? build(root, 'serve', PLAYED) : args.first ? build(root, 'first', PLAYED) : build(root, 'here');
+  const here = build(root, args.serve ? 'serve' : args.first ? 'first' : 'here', { ...how, env: args.serve || args.first ? PLAYED : undefined });
   // Each copy of the repo has its own port to serve on (cadet-env-1: 4321), so the address stays as it was.
   const { url, server } = await serve(here, args.serve ? 4320 + Number(/\d+$/.exec(thisCopy().copy)?.[0] ?? 9) : Number(args.port), args.serve);
   servers.push(server);

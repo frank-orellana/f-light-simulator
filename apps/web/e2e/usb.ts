@@ -104,7 +104,8 @@ async function press(page: Page, adb: ((...args: string[]) => string) | undefine
   return again;
 }
 
-async function appPage(run: UsbRun, undo: (() => unknown)[]): Promise<Page> {
+/** The dev app's page with `run.url` in it, at the screen's full speed (scripts/devices.mjs, fast). */
+export async function appPage(run: Pick<UsbRun, 'serial' | 'url'>, undo: (() => unknown)[]): Promise<Page> {
   // Not `devices()`: this process serves the page, and cannot answer the phone while it waits for a command.
   const { stdout: said } = await promisify(execFile)(process.execPath, [devicesScript, 'fast', run.serial, run.url], { timeout: 120_000 });
   const endpoint = /connectOverCDP\('([^']+)'\)/.exec(said)?.[1];

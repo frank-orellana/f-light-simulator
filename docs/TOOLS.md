@@ -55,6 +55,7 @@ into the root `package.json`. `pnpm check` fails on a root command that the dash
 | Measure another set of trees | `pnpm bench --tree-set library-models`, here or with `--on`; `--tree-near 0`: its pictures only (TREES.md, "Tree sets") |
 | Know how long the start menu and the start of a flight take | `pnpm bench --menu`; `--against main~3` compares |
 | Know whether the menu and a flight's first seconds stutter, and why | `pnpm bench --first --preset ultra --map kbos`, in Firefox or `--browser chromium`; `--against main`; `--why`: what ran in each long frame; `--on SERIAL`: on a phone (PERFORMANCE.md, "The first seconds") |
+| Start the game a few times on a phone, the tablet or the Quest (VR too) and compare two builds | `pnpm devices starts s21 --build main --build here` ("Starts on a device" below) |
 | Find what makes it slow | `pnpm prof flight`: the functions, garbage, textures and meshes of one scene |
 | Know what the flight step allocates, per aircraft | `pnpm alloc` (`--aircraft whoop`, `--wind gusty`, `--field`, `--max 64` to fail above it; with `--field`, a run in which the aircraft crashes or lands, as heliPiston and tourer may, reads low): bytes and µs per step in Node; opt-in, too noisy for CI |
 | Measure on a phone, a tablet or a Quest on USB without touching it | `pnpm bench --on SERIAL --map national-mall --preset high` (`--against REF`: that commit first; the S21 Ultra: with `--app`); a Quest need not be worn, nor for VR (`--vr`) (PERFORMANCE.md, "On a phone or a headset") |
@@ -509,7 +510,37 @@ adb -s T102664GB21394591939 shell ip -f inet addr show wlan0   # no answer: its 
 - "disallowed connect to tcp:5300" from the Quest can take the adb server down for every device, those of other workers too. If `adb devices` then
   shows none or does not answer: `adb start-server`, and `adb connect IP:5555` for each device on Wi-Fi.
 
+### Starts on a device
+`pnpm devices starts DEVICE` (`s21`, `kpad`, `quest`, `blackview` or a serial) starts the game a few times on one device and prints a line a
+start and a table; no start loop of your own, and no reading of its logs. It locks the device and unlocks it after, also when a start fails,
+joins it over Wi-Fi where it was there before, closes the tabs of ours before each start and after the last, and puts the browser's profile
+and `adb reverse tcp:5173` back. The starts themselves: `apps/web/e2e/starts.ts`; it builds with the bench's code (`builds.ts`). For the
+fps of each scene use `pnpm bench --on`; for why a frame was long, `pnpm bench --first --why`.
+
+- `--build` (several: in turns, A B B A, 4 starts each unless `--runs` says): `here` (the default, built now), a commit or branch, another
+  copy's folder, a built folder or an address. A build is heavy: `pnpm job run NAME --heavy -- pnpm devices starts ...`, in the background.
+- `--map`, `--aircraft`, `--preset`, `--runs 3`, `--seconds 20` (of the flight), `--menu 10`, `--warm` (keeps the caches), `--app` (the S21 at 120 fps).
+- `--vr menu|flight` on the Quest (its browser is started anew before each start), and `--lost`: the pictures that lose their depth.
+- Never wrap it in `timeout`: a stopped run puts nothing back. Run it again, which does, then `pnpm devices unlock SERIAL`.
+
+Columns: medians of the starts that worked (least to most for the two times); `Fly→scene` until the headset shows the world, `Fly→flight`
+until the loading screen is gone; `late`: frames missed at the screen's usual rate; `stale`: VrApi's, from Fly to the end. Errors of the
+console and the graphics are printed below, and everything is kept in `~/.f-light/starts/`. Exit code 1 if a start failed.
+```
+> pnpm devices starts quest --vr menu --lost --build <mainT> --build <mainU> --runs 1 --seconds 15
+1/2 mainT: scene 3.99 s, flight 4.46 s, 70.2 fps, 1 over 50 ms, 0 lost
+2/2 mainU: scene 3.65 s, flight 2.63 s, 70.4 fps, 1 over 50 ms, 0 lost
+
+quest (192.168.1.243:5555), the usual map, high, cold, VR from the menu, first 15 s of the flight
+build  starts  Fly→scene s  Fly→flight s   fps  >50 ms  late  longest ms  stale  lost pictures  errors
+mainT     1/1          4.0           4.5  70.2       1    26         114     96              0       0
+mainU     1/1          3.6           2.6  70.4       1    24         167    119              0       1
+error: [.WebGL-0x...]GL ERROR :GL_INVALID_OPERATION : glDrawElements: Texture bound to texture unit 4 ...
+All of it: C:\Users\<you>\.f-light\starts\2027-01-01T14-53-55-quest.json
+```
+
 ### VR with nobody wearing it
+Starts into VR, timed: `pnpm devices starts quest --vr menu` ("Starts on a device" above).
 `pnpm bench --on SERIAL --vr --preset high --only woods,flight` does all of this (`apps/web/e2e/vr.ts`): the numbers come in
 the terminal and in `pnpm bench --history --device quest` under "VR", both eyes at each scene in `apps/web/.perf/shots/vr`: look at them, as
 a scene with half of it missing can be the faster one. `--map marshfield` streams the scenery as a player has it, `--map kbos` is Boston. A tree set in a copy inside

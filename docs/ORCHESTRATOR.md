@@ -39,6 +39,9 @@ comes back, and the worker ends with its topic.
 - **Long commands go through `pnpm job`,** not a waiting loop or log reading of the worker's own: `pnpm job run NAME [--heavy] -- COMMAND` in
   the background, then `pnpm job wait NAME` with a 240 s timeout; it returns within 4 minutes with the verdict in a few lines ([TOOLS.md](TOOLS.md),
   "Several agents on one computer"). Say so in the task. What it saves: `pnpm workers --cost --hours 4 --compare before-2027-01-01`.
+- **Starts on a device go through `pnpm devices starts`** ([TOOLS.md](TOOLS.md), "Starts on a device"), not a script of the worker's own:
+  cold starts on a phone, the tablet or the Quest (VR too), builds in turns, Fly to the flight, long frames, lost pictures and errors in one
+  table. It locks the device and tidies it up by itself.
 - **Its name** starts with the copy: "env1: helicopter cyclic step". `pnpm workers` shows it.
 - **The cheapest model that will do,** and say the level:
 
