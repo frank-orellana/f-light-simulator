@@ -42,6 +42,8 @@ import { fetchSkyline, fetchTileFile, groundUnder, isDue, later, onPaving, pavin
 
 /** Seconds between checking wanted building tiles around the camera. */
 const EVERY = 0.5;
+/** ms a frame for that. */
+const SHARE = 0.3;
 /** Maximum cached z14 building tiles, fewer with little memory (core tilesKept), before least-recently-used tiles are evicted. */
 const KEEP = 40;
 const ROOM = memoryRoom();
@@ -382,6 +384,43 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     loaded.delete(name);
   }
 
+  /** Under way: a part each frame. */
+  let choosingNow: Generator<void, void> | undefined;
+  /** Looks which tiles are wanted round the eye and what of each is shown: a tile a step, as all at once are 1 to 5 ms of a headset's frame. */
+  function* choosing() {
+    if (!map || !enabled) return;
+    const forMap = map, x = eyeX, z = eyeZ;
+    const wanted = worldBuildingTilesAround(map.origin!, x, z, PRESET[scenery].reach, WORLD_BUILDING_ZOOM), active = new Set<string>();
+    nearBy = new Set(wanted.map(tileName));
+    // A city's farther tiles, for its skyline.
+    for (const tile of worldBuildingTilesAround(map.origin!, x, z, PRESET[scenery].skyline, WORLD_BUILDING_ZOOM)) if (cityOf(tile) && !nearBy.has(tileName(tile))) wanted.push(tile);
+    for (const tile of wanted) {
+      yield;
+      if (map !== forMap) return;
+      active.add(tileName(tile));
+      want(tile, forMap);
+    }
+    for (const [name, entry] of loaded) if (!active.has(name)) show(entry, false);
+    const most = tilesKept(KEEP, ROOM, active.size);
+    if (loaded.size > most) {
+      const old = [...loaded.entries()].filter(([name]) => !active.has(name)).sort((a, b) => a[1].used - b[1].used);
+      for (const [name] of old.slice(0, loaded.size - most)) drop(name);
+    }
+  }
+  function want(tile: TileKey, forMap: FieldMap) {
+    const name = tileName(tile), entry = loaded.get(name);
+    if (!entry) {
+      if (groundUnder(forMap, terrainSkip, tile)) load(tile);
+      return;
+    }
+    entry.used = clock;
+    if (isDue(entry, clock)) load(tile, entry);
+    const isCityNew = () => !!entry.city && entry.cityMeshes?.city !== entry.city;
+    if (nearBy.has(name) && entry.status === 'ready') queueBuild(entry);
+    else if (isCityNew()) builds.add(entry, () => { if (map === forMap && loaded.get(name) === entry && isCityNew()) { buildCity(entry, ready); show(entry, enabled); } });
+    show(entry, enabled);
+  }
+
   return {
     setMap(next: FieldMap | undefined, nextScenery: SceneryDetail) {
       const sameMap = next === map;
@@ -427,41 +466,17 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     update(dt: number, x: number, z: number) {
       if (!map || !enabled) return;
       clock += dt;
-      if ((wait -= dt) > 0) return;
+      wait -= dt;
+      if (choosingNow) {
+        const until = performance.now() + SHARE;
+        do if (choosingNow.next().done) choosingNow = undefined; while (choosingNow && performance.now() < until);
+        return;
+      }
+      if (wait > 0) return;
       wait = EVERY;
       eyeX = x;
       eyeZ = z;
-      const reach = PRESET[scenery].reach;
-      const wanted = worldBuildingTilesAround(map.origin!, x, z, reach, WORLD_BUILDING_ZOOM);
-      const active = new Set<string>(), forMap = map;
-      nearBy = new Set(wanted.map(tileName));
-      // A city's farther tiles, for its skyline.
-      for (const tile of worldBuildingTilesAround(map.origin!, x, z, PRESET[scenery].skyline, WORLD_BUILDING_ZOOM)) if (cityOf(tile) && !nearBy.has(tileName(tile))) wanted.push(tile);
-      for (const tile of wanted) {
-        const name = tileName(tile);
-        active.add(name);
-        const entry = loaded.get(name);
-        if (!entry) {
-          if (groundUnder(map, terrainSkip, tile)) load(tile);
-        } else {
-          entry.used = clock;
-          if (isDue(entry, clock)) load(tile, entry);
-          const isCityNew = () => !!entry.city && entry.cityMeshes?.city !== entry.city;
-          if (nearBy.has(name) && entry.status === 'ready') queueBuild(entry);
-          else if (isCityNew()) builds.add(entry, () => { if (map === forMap && loaded.get(name) === entry && isCityNew()) { buildCity(entry, ready); show(entry, enabled); } });
-          show(entry, enabled);
-        }
-      }
-      for (const [name, entry] of loaded) {
-        if (!active.has(name)) {
-          show(entry, false);
-        }
-      }
-      const most = tilesKept(KEEP, ROOM, active.size);
-      if (loaded.size > most) {
-        const old = [...loaded.entries()].filter(([name]) => !active.has(name)).sort((a, b) => a[1].used - b[1].used);
-        for (const [name] of old.slice(0, loaded.size - most)) drop(name);
-      }
+      choosingNow = choosing();
     },
     dispose() {
       for (const name of [...loaded.keys()]) drop(name);
