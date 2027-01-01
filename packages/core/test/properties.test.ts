@@ -268,6 +268,19 @@ test('one step of a spinning body with no moment keeps its spin energy, and flie
   }));
 });
 
+test('a body tumbling fast with no moment keeps its spin energy for as long as it tumbles', async () => {
+  const inertia = fc.tuple(fc.double({ min: 0.2, max: 1, noNaN: true }), fc.double({ min: 0.2, max: 1, noNaN: true }), fc.double({ min: 0.2, max: 1, noNaN: true })).map((i): Vec3 => i);
+  const rates = fc.tuple(fc.double({ min: -150, max: 150, noNaN: true }), fc.double({ min: -150, max: 150, noNaN: true }), fc.double({ min: -150, max: 150, noNaN: true }))
+    .map((w): Vec3 => w).filter((w) => Math.hypot(...w) > 81);
+  await fc.assert(fc.property(rates, inertia, (w, I) => {
+    const s = flying([0, 0, 0], [0, 0, 0], { rates: [...w] }), energy = () => s.rates.reduce((sum, v, i) => sum + I[i] * v * v, 0), was = energy();
+    for (let i = 0; i < 240; i++) integrate(s, { mass: 1, inertia: I }, [0, 0, 0], [0, 0, 0], 1 / 240);
+    const now = energy() / was;
+    // Above the limit it is kept; slower about its light axes than the limit, the step may still add to it.
+    assert.ok(now > 0.999 && (now < 1.001 || Math.hypot(...s.rates) < 81), `its energy went to ${now} of what it was`);
+  }));
+});
+
 test('the simulation flies one fixed step per 1/240 s of frames, however the frames fall, and drops what is past its cap', async () => {
   const frame = fc.double({ min: 0, max: 0.6, noNaN: true });
   await fc.assert(fc.property(fc.array(frame, { maxLength: 60 }), (frames) => {

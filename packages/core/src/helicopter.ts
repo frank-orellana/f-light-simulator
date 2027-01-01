@@ -144,6 +144,11 @@ const solidity = (b: BladeSpec) => b.blades * b.chord / (Math.PI * b.radius);
 const discArea = (b: BladeSpec) => Math.PI * b.radius ** 2;
 /** Induced power factor: a real rotor's tip losses and uneven inflow (Leishman, typical). */
 const KAPPA = 1.15;
+/**
+ * The most a stalled blade drags: across the air it is a flat plate. Without an end to it, a rotor slowed in flight dragged by
+ * the fourth power of the speed: it stopped within a tenth of a second and threw the helicopter into a spin without limit.
+ */
+const FLAT_PLATE = 1.3; // ESTIMATE
 
 /**
  * What a rotor turns in, for loadsOf and downwashOf: its speed, rad/s, and pitch; the climb, edgewise and induced air, m/s;
@@ -180,7 +185,7 @@ function loadsOf(b: BladeSpec, out: RotorLoads) {
   const limit = b.stall * sigma;
   const over = Math.max(0, Math.abs(ct) / limit - 1);
   const thrustCoefficient = over > 0 ? Math.sign(ct) * limit : ct;
-  const cd = b.drag * (1 + 10 * over); // ESTIMATE
+  const cd = Math.min(b.drag * (1 + 10 * over), FLAT_PLATE); // ESTIMATE
   const inducedTerm = induced * thrustCoefficient > 0 ? KAPPA : 1;
   const cq = thrustCoefficient * (climb + inducedTerm * induced) / tip + sigma * cd / 8 * (1 + 4.65 * mu * mu);
   const q = density * discArea(b) * tip * tip;
