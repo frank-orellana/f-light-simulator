@@ -22,10 +22,13 @@ import { drawRuns, isPooled } from './pool';
 import { choosesItself, redraw, shadowNear } from './aircraftShade';
 
 const batched = new WeakSet<AbstractMesh>();
+let times = 0;
+/** Another number whenever a mesh was given to a batch: it is then left out of what the cameras look through (field.ts). */
+export const timesBatched = () => times;
 /** Whether no camera needs to look through it, as a batch draws it. */
 export const isBatched = (mesh: AbstractMesh) => batched.has(mesh);
 /** The same for one that a batch of another kind draws (treeBatch.ts), or only the shadow maps (worldTrees.ts): Babylon looks at each hidden mesh too, each frame. */
-export const setBatched = (mesh: AbstractMesh) => { batched.add(mesh); };
+export const setBatched = (mesh: AbstractMesh) => { batched.add(mesh); times++; };
 
 /** What there is to a mesh of a batch besides its place. */
 export interface Hooks {
@@ -264,7 +267,7 @@ export function createBatch(name: string, scene: Scene, { shadow = true, last = 
       if (!plain) start(mesh);
       if (!all.hooks.has(mesh)) mesh.onDisposeObservable.addOnce(() => { all.delete(mesh); });
       all.set(mesh, hooks);
-      batched.add(mesh);
+      setBatched(mesh);
     },
     /** Out of this one, to be added to another. */
     remove(mesh: Mesh) { all.delete(mesh); },
