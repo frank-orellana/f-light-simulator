@@ -23,7 +23,7 @@ import { devServer, launch, root, withoutWorld } from './game.ts';
 import { damagedSaves } from './damagedSaves.ts';
 import { geodata, geodataApi, geodataServer } from './geodata.ts';
 import { partOf } from './parts.ts';
-import { controlsCard, framesThrowFlat, framesThrowVr, lostContext, lostContextVr, MADE_TO_FAIL, remembered, dPad, FAILS_AS, failedFlight, flightCodeLow, flightCodeUltra, bugDrafts, bugReport, menuAgainFlat, menuAgainVr, vrQuestionLate, vrQuestionStarting, flightRecording, goggles, starts, modelEditor, modelPictures, secondThumb, settings, silentServer, guided, powerInputs, setup, trackBuilder } from './screens.ts';
+import { controlsCard, framesThrowFlat, framesThrowVr, lostContext, lostContextVr, MADE_TO_FAIL, remembered, dPad, FAILS_AS, failedFlight, flightCodeLow, flightCodeUltra, bugDrafts, bugReport, menuAgainFlat, menuAgainVr, vrQuestionLate, vrQuestionStarting, flightRecording, goggles, starts, modelEditor, modelPictures, secondThumb, settings, silentServer, SLOW, guided, powerInputs, setup, trackBuilder } from './screens.ts';
 
 help(import.meta.url);
 const { positionals, values: args } = parseArgs({
@@ -229,7 +229,8 @@ async function play(run: Run) {
     await page.locator('.race-loading').waitFor({ state: 'detached' });
     // Without its own display it is a free flight: the game flies one when it does not know the choice.
     const own = OWN[run.kind];
-    if (own) await page.locator(own).first().waitFor({ timeout: 10_000 }).catch(() => note(run, `the ${run.kind} does not start: a free flight in its place`));
+    // It is there by then, but a page that draws its first picture with the processor does not answer for some 10 s (GitHub).
+    if (own) await page.locator(own).first().waitFor({ timeout: SLOW }).catch(() => note(run, `the ${run.kind} does not start: a free flight in its place`));
     await page.waitForTimeout(700);
     if (run.kind === 'lesson') await skipThrough(page, run);
     else await fly(page);
