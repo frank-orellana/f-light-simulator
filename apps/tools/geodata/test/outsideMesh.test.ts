@@ -69,6 +69,19 @@ test('the air under a narrow overhang is not solid, though most of its roof stan
   assert.ok(solid(1, 11, 3.6) && solid(1, 5, 0), 'the roof, the house');
 });
 
+test('the underside that a pitched roof gets lies level over a level ceiling, not through it', () => {
+  // A portico before a house: a roof without an underside, its gable, a ceiling on beams, and air below.
+  const ridge: V[] = [[0, 14, 10], [0, 14, 30]], roof = [...quad([-10, 10, 10], [-10, 10, 30], ridge[1], ridge[0], ROOF), ...quad(ridge[0], ridge[1], [10, 10, 30], [10, 10, 10], ROOF)];
+  const gable: OutsideFace = { p: [[10, 10, 30], [-10, 10, 30], ridge[1]], colour: STONE }, ceiling = quad([-9.5, 9, 10], [9.5, 9, 10], [9.5, 9, 29.5], [-9.5, 9, 29.5], STONE);
+  const beams = [[[-10, 6, 10], [-9.5, 10, 30]], [[9.5, 6, 10], [10, 10, 30]], [[-10, 6, 29.5], [10, 10, 30]]].flatMap(([a, b]) => box(a as V, b as V, STONE, STONE, true));
+  const parts = partsOf([...box([-10, 0, -10], [10, 14, 10], STONE, ROOF), ...roof, gable, ...ceiling, ...beams]), solid = solidIn(parts), down = 1;
+  for (const { solid: { points, triangles } } of parts) for (const t of triangles) {
+    const [a, b, c] = t.map((i) => points[i]), ys = [a, b, c].map((q) => q[1] - down);
+    if ((b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0]) < -1e-3 && Math.max(...ys) > 8.5) assert.ok(Math.min(...ys) > 8.9, `an underside from ${Math.min(...ys)} to ${Math.max(...ys)} m`);
+  }
+  for (const x of [-8, -4, 0, 4, 8]) for (const z of [12, 20, 28]) assert.ok(!solid(x, 5, z) && !solid(x, 8.9, z), `${x}, ${z}: under the ceiling`);
+});
+
 test('a shaft open under what stands on it is solid, and a bow over a dome gets no lid in the air', () => {
   const shaft = box([-3, 0, -3], [3, 20, 3], STONE, STONE).slice(2), cap = box([-4, 20, -4], [4, 24, 4], ROOF, ROOF);
   assert.ok(solidIn(partsOf([...shaft, ...cap]))(0, 10, 0));

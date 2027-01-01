@@ -56,7 +56,7 @@ goes down to ours; what nobody sees is left out, and so are lines on its faces n
 window's bars, panels' joints), which flicker from afar; steps that our ground covers are lifted out of it, and those it brings to about one height become one; its colours are made paler and lighter for our light;
 its pieces up to 4 m long (windows' frames, brackets, balusters: over half of its
 triangles) are small parts, which show from near only (400 m on Medium, never on Low), and a longer piece, a column too, shows from as far as the walls, in as few faces as come within
-20 cm of the model's own and 1 % of its length, so a dome stays round, and with its open edges where they were, or the roof would show gaps along the walls; undersides are added where air is below, so that one can fly under it (`check-bridges` looks under all its parts); its walls go on down into a slope; no
+20 cm of the model's own and 1 % of its length, so a dome stays round, and with its open edges where they were, or the roof would show gaps along the walls; undersides are added where air is below, level on a level ceiling, so that one can fly under it (`check-bridges` looks under all its parts); its walls go on down into a slope; no
 tree stands under it, within a metre of it or in what it encloses, a yard or a stadium's field (`treeClearings.ts`: build the area's trees again too). From far (`farShape.ts`) its small
 windows are closed, rows of large dark openings (12 m² and more each: a stadium's arches) stay as flat panes of two triangles, and each piece is as fine as the picture from 1 km, drawn from eight sides, is the better for: what stands against the sky
 within 40 cm, so domes stay round and walls straight. If a model needs more

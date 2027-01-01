@@ -33,6 +33,10 @@ const GROUND = { level: 0.9, area: 40, high: 2, own: 1 };
 const LINE = { wide: 0.15, near: 0.3 };
 /** Tops are looked under in pieces no longer than this, m; and in ones down to `least` where there is air under a part of one only, or it starts not `like` as high, m. Undersides are in steps of `step`, for pieces beside each other to become one. */
 const PIECE = { most: 8, least: 4, like: 1.5, step: 0.25 };
+/** A level ceiling under a pitched roof is no higher than this over where its air is found, m: behind a beam that is lower, no way of sight goes up to it. */
+const LID = 4;
+/** How closely it is found where air starts, m. */
+const FOUND = 0.15;
 /** The library's colours are stronger and darker than our light and photos show them: so much of their colour stays, and they are lightened by this power. */
 const TONE = { colour: 0.65, light: 0.85 };
 /** What starts no higher than this over its own ground stands on it, m. */
@@ -101,7 +105,7 @@ export function outsideParts(near: readonly OutsideFace[], far: readonly Outside
   const turned = (faces: readonly OutsideFace[]) => faces.map((f): OutsideFace => ({ ...f, p: f.p.map(([x, y, z]) => [x * cos + z * sin, y, z * cos - x * sin]) as unknown as OutsideFace['p'] }));
   const over = (p: Point) => p[1] + sea - ground(p[0], p[2]);
   const all = turned(near), bare = withoutGround(all, over), stays = new Set(bare), lawns = all.filter((f) => !stays.has(f));
-  const own = overGround(withoutLines(bare), over), sight = new Sight(own.map((f) => f.p)), shown = onGround(seen(own, sight), lawns, over);
+  const own = overGround(withoutLines(bare), over), sight = new Sight(own.map((f) => f.p)), lids = byCell(own.filter((f) => isLevel(f.p)), LID), shown = onGround(seen(own, sight), lawns, over);
   // The game counts heights from its ground at one spot, and takes what is under that for foundation: the lowest there is.
   let foot: Point = [0, Infinity, 0];
   for (const { p } of shown) for (const [x, , z] of p) { const y = ground(x, z); if (y < foot[1]) foot = [x, y, z]; }
@@ -120,7 +124,7 @@ export function outsideParts(near: readonly OutsideFace[], far: readonly Outside
   for (const { look, faces } of farBlocks(few, paint)) part(look).far.push(...faces);
   let n = 0;
   return { down, parts: [...parts.values()].flatMap(({ look: { wall, roof }, blocks, far }) => {
-    const solids = blocks.length ? layered(blocks).map((faces) => solidOf([...faces, ...ceilings(faces, sight)])) : [NONE];
+    const solids = blocks.length ? layered(blocks).map((faces) => solidOf([...faces, ...ceilings(faces, sight, lids)])) : [NONE];
     return solids.map((solid, i): CityPart => ({
       solid: placed(solid), far: i ? NONE : placed(solidOf(far)), centre, lot: lot + n++, whole: true, slight: SLIGHT, foot: FOOT, look: () => ({ facade: 'plain', wall, roof }),
     }));
@@ -247,28 +251,41 @@ function simpler(faces: readonly OutsideFace[], off: number, how: 'LockBorder'[]
   return Array.from({ length: few.length / 3 }, (_, t): OutsideFace => ({ colour: faces[0].colour, p: [points[few[3 * t]], points[few[3 * t + 1]], points[few[3 * t + 2]]] }));
 }
 
-/** The undersides that a part lacks: the game takes all that is under a top for solid, down to the next underside of the same part, so where air lies there the top gets one above that air. */
-function ceilings(faces: readonly OutsideFace[], sight: Sight): OutsideFace[] {
+/** The undersides that a part lacks: the game takes all that is under a top for solid, down to the next underside of the same part, so where air lies there the top gets one above that air: as it slopes itself, or level over a level ceiling (lids: those of the whole model), which it would come through. */
+function ceilings(faces: readonly OutsideFace[], sight: Sight, lids: (q: Point) => OutsideFace[]): OutsideFace[] {
   const levels = faces.filter((f) => Math.abs(way(f.p)[1]) > LEVEL), out: OutsideFace[] = [];
   const cells = new Map<string, OutsideFace[]>(), cell = (x: number, z: number) => `${Math.floor(x / 4)},${Math.floor(z / 4)}`;
   for (const f of levels) {
     const [xs, zs] = [0, 2].map((k) => f.p.map((q) => Math.floor(q[k] / 4)));
     for (let x = Math.min(...xs); x <= Math.max(...xs); x++) for (let z = Math.min(...zs); z <= Math.max(...zs); z++) { const key = `${x},${z}`, c = cells.get(key); if (c) c.push(f); else cells.set(key, [f]); }
   }
-  // Asked piece by piece, as a roof's edge over a wall is not to hollow the house. How far under the top the air starts, 0: nowhere, NaN: not the same all over, and done.
-  const add = (p: OutsideFace['p'], f: OutsideFace, from: number) => { if (from > 0) out.push({ ...f, p: [p[0], p[2], p[1]].map((q) => [q[0], q[1] - from, q[2]]) as unknown as OutsideFace['p'] }); };
-  const under = (p: OutsideFace['p'], f: OutsideFace): number => {
+  // Asked piece by piece, as a roof's edge over a wall is not to hollow the house. From: how far under the top the air starts, 0: nowhere, NaN: not the same all over, and done. Lid: how high the level ceiling over that air is.
+  interface Under { from: number; lid?: number }
+  const add = (p: OutsideFace['p'], f: OutsideFace, { from, lid }: Under) => {
+    if (from > 0) out.push({ ...f, p: [p[0], p[2], p[1]].map((q) => [q[0], lid === undefined ? q[1] - from : Math.min(lid + PIECE.step, q[1] - THICK), q[2]]) as unknown as OutsideFace['p'] });
+  };
+  const at = (q: Point, f: OutsideFace): Under => {
+    const from = airUnder(q, f);
+    if (!from || isLevel(f.p)) return { from };
+    const air: Point = [q[0], q[1] - from, q[2]], over = lids(air).filter((o) => isOn(o.p, air, LID)).map((o) => o.p[0][1]).filter((h) => h > air[1] - FOUND && h < q[1] - THICK);
+    return over.length ? { from, lid: Math.min(...over) } : { from };
+  };
+  // Beams and coffers are one ceiling, as high as the highest of them: what is over the others is hidden.
+  const shared = (unders: readonly Under[]) => { const lids = unders.map((u) => u.lid ?? NaN), high = Math.max(...lids); return high - Math.min(...lids) < PIECE.like ? high : undefined; };
+  const under = (p: OutsideFace['p'], f: OutsideFace): Under => {
     const long = Math.max(...p.map((q, i) => Math.hypot(q[0] - p[(i + 1) % 3][0], q[2] - p[(i + 1) % 3][2])));
     if (long <= PIECE.most) {
-      const middle = [0, 1, 2].map((k) => (p[0][k] + p[1][k] + p[2][k]) / 3) as unknown as Point, from = airUnder(middle, f);
-      const like = (at: Point) => { const d = airUnder(at, f); return d > 0 === from > 0 && Math.abs(d - from) < PIECE.like; };
-      if (long <= PIECE.least || p.every((q) => like([0, 1, 2].map((k) => 0.3 * middle[k] + 0.7 * q[k]) as unknown as Point))) return from < PIECE.step ? from : Math.floor(from / PIECE.step) * PIECE.step;
+      const middle = [0, 1, 2].map((k) => (p[0][k] + p[1][k] + p[2][k]) / 3) as unknown as Point, here = at(middle, f), { from } = here;
+      const round = p.map((q) => at([0, 1, 2].map((k) => 0.3 * middle[k] + 0.7 * q[k]) as unknown as Point, f)), over = [here, ...round].filter((u) => u.lid !== undefined), lid = over.length > 1 ? shared(over) : undefined;
+      const like = (u: Under) => u.from > 0 === from > 0 && (Math.abs(u.from - from) < PIECE.like || (lid !== undefined && over.includes(u)));
+      if (long <= PIECE.least || round.every(like)) return { from: from < PIECE.step ? from : Math.floor(from / PIECE.step) * PIECE.step, lid };
     }
     const [a, b, c] = p, mids = [[a, b], [b, c], [c, a]].map(([q, r]): Point => [(q[0] + r[0]) / 2, (q[1] + r[1]) / 2, (q[2] + r[2]) / 2]);
-    const four = [[a, mids[0], mids[2]], [mids[0], b, mids[1]], [mids[2], mids[1], c], mids] as unknown as OutsideFace['p'][], from = four.map((t) => under(t, f)), least = Math.min(...from);
-    if (Math.max(...from) - least < 1 && (least > 0 || Math.max(...from) === 0)) return least;
-    four.forEach((t, i) => add(t, f, from[i]));
-    return NaN;
+    const four = [[a, mids[0], mids[2]], [mids[0], b, mids[1]], [mids[2], mids[1], c], mids] as unknown as OutsideFace['p'][], unders = four.map((t) => under(t, f)), from = unders.map((u) => u.from), least = Math.min(...from);
+    const lid = shared(unders);
+    if ((lid !== undefined || Math.max(...from) - least < 1) && (least > 0 || Math.max(...from) === 0)) return { from: least, lid };
+    four.forEach((t, i) => add(t, f, unders[i]));
+    return { from: NaN };
   };
   /** How far under a place on a top the air starts; 0: nowhere. */
   const airUnder = ([x, y, z]: Point, f: OutsideFace): number => {
@@ -280,7 +297,7 @@ function ceilings(faces: readonly OutsideFace[], sight: Sight): OutsideFace[] {
     let above = 0, d = Math.min(0.3, last);
     if (last <= 0) return 0;
     while (!airy(d)) { if (d >= last) return 0; above = d; d = Math.min(last, d + Math.min(d, 1.5)); }
-    while (d - above > 0.15) { const half = (above + d) / 2; if (airy(half)) d = half; else above = half; }
+    while (d - above > FOUND) { const half = (above + d) / 2; if (airy(half)) d = half; else above = half; }
     return Math.max(THICK, above);
   };
   for (const f of levels) if (way(f.p)[1] > 0) add(f.p, f, under(f.p, f));
@@ -310,6 +327,7 @@ const way = ([a, b, c]: readonly Point[]): Point => {
   const n = [u[2] * v[1] - u[1] * v[2], u[0] * v[2] - u[2] * v[0], u[1] * v[0] - u[0] * v[1]], size = Math.hypot(...n) || 1;
   return [n[0] / size, n[1] / size, n[2] / size];
 };
+const isLevel = (p: readonly Point[]) => Math.abs(way(p)[1]) > 0.9999;
 const areaOf = ([a, b, c]: readonly Point[]) => Math.hypot((b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
 
 /**
