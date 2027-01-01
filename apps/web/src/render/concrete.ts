@@ -70,8 +70,8 @@ if (concreteFrom.w > 0.0) {
       highp float across = at.x / ${APART.toFixed(1)} + stain.y * 0.25, own = fract(floor(across) * 0.754877);
       highp float down = at.y / ${FALL.toFixed(1)} + floor(own * ${(FALL / LIFT).toFixed(1)}) * ${(LIFT / FALL).toFixed(6)};
       float chance = fract(own * own * 91.7 + mod(floor(down), ${(REPEAT / FALL).toFixed(1)}) * 0.5698);
-      float streak = max(0.0, chance - 0.55) * 2.2 * max(0.0, 1.0 - abs(fract(across) - 0.5) * (9.0 - 7.0 * own)) * max(0.0, 1.0 - (1.0 - fract(down)) * (4.5 - 3.5 * chance));
-      amount *= grain * 0.22 + stain.x * 0.22 - (joint * 0.1 + streak * 0.14) * near;
+      float streak = max(0.0, chance - 0.6) * 2.5 * max(0.0, 1.0 - abs(fract(across) - 0.5) * (4.5 - 2.5 * own)) * max(0.0, 1.0 - (1.0 - fract(down)) * (3.4 - 2.4 * chance));
+      amount *= grain * 0.22 + stain.x * 0.22 - (joint * 0.1 + streak * 0.09) * near;
     }
     baseColor.rgb *= 1.0 + amount;
   }
