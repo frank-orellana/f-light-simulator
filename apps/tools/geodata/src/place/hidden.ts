@@ -27,24 +27,23 @@ export function withoutHidden(solids: ReadonlyMap<string, Solid>): Map<string, S
     return size < 1e-7 ? [] : [{ of, index, p, n: [n[0] / size, n[1] / size, n[2] / size] }];
   }));
   edges(solids, faces);
-  const over = columns(faces);
+  const { over, deep } = columns(faces);
   const seen = ({ n }: Face, p: Point) => {
-    const at: Point = [p[0] + OFF * n[0], p[1] + OFF * n[1], p[2] + OFF * n[2]];
-    return inside(over(at[0], at[2]), at[1]) <= 0;
+    return deep(p[0] + OFF * n[0], p[1] + OFF * n[1], p[2] + OFF * n[2]) <= 0;
   };
-  const hidden = faces.filter((f) => !f.gone && !spots(f.p).some((at) => seen(f, at)));
+  const hidden = faces.filter((f) => !f.gone && everySpot(f.p, (at) => !seen(f, at)));
   const level = hidden.filter((f) => Math.abs(f.n[1]) > LEVEL), middle = (f: Face) => f.p.reduce((s, q) => s + q[1], 0);
   for (const f of hidden) if (Math.abs(f.n[1]) <= LEVEL) f.gone = true;
   const full = (column: readonly Hit[], y: number) => inside(column, y - 1e-4) > 0;
   // Undersides from the lowest up, then tops from the highest down: a block goes as one with what it stands on.
   for (const f of level.filter((g) => g.n[1] < 0).sort((a, b) => middle(a) - middle(b))) {
-    f.gone = spots(f.p).every(([x, y, z]) => {
+    f.gone = everySpot(f.p, ([x, y, z]) => {
       const all = over(x, z), next = all.findLast((h) => h.y < y - 1e-4 && h.face.of === f.of && !h.face.gone && h.face !== f)?.y ?? -Infinity;
       return full(all, y) && all.every((h) => h.y >= y - 1e-4 || h.y <= next + 1e-4 || h.y < OFF || full(all, h.y));
     });
   }
   for (const f of level.filter((g) => g.n[1] > 0).sort((a, b) => middle(b) - middle(a))) {
-    f.gone = spots(f.p).every(([x, y, z]) => (over(x, z).find((h) => h.y > y - 1e-4 && h.face.of === f.of && !h.face.gone && h.face !== f)?.face.n[1] ?? -1) > 0);
+    f.gone = everySpot(f.p, ([x, y, z]) => (over(x, z).find((h) => h.y > y - 1e-4 && h.face.of === f.of && !h.face.gone && h.face !== f)?.face.n[1] ?? -1) > 0);
   }
   const gone = new Map([...solids.keys()].map((of) => [of, new Set(faces.filter((f) => f.gone && f.of === of).map((f) => f.index))]));
   return new Map([...solids].map(([of, { points, triangles }]) => [of, { points, triangles: triangles.filter((_, i) => !gone.get(of)!.has(i)) }]));
@@ -67,41 +66,55 @@ function edges(solids: ReadonlyMap<string, Solid>, faces: readonly Face[]) {
   }
 }
 
-/** Places all over a triangle, up to its corners. */
-function spots([a, b, c]: readonly Point[]): Point[] {
+/** Whether something holds at the places all over a triangle, up to its corners; the rest are not asked once it does not. */
+function everySpot([a, b, c]: readonly Point[], holds: (at: Point) => boolean): boolean {
   const long = Math.max(...[[a, b], [b, c], [c, a]].map(([p, q]) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]))), n = Math.min(MOST, Math.max(3, Math.ceil(long / APART)));
-  const out: Point[] = [];
   for (let i = 0; i <= n; i++) for (let j = 0; i + j <= n; j++) {
     const s = 0.01 + 0.97 * i / n, t = 0.01 + 0.97 * j / n;
     const on = (k: 0 | 1 | 2) => a[k] + s * (b[k] - a[k]) + t * (c[k] - a[k]);
-    out.push([on(0), on(1), on(2)]);
+    if (!holds([on(0), on(1), on(2)])) return false;
   }
-  return out;
+  return true;
 }
 
 interface Hit { y: number; face: Face }
 /** How many solids a height of a column is in: the tops over it less the undersides. */
 const inside = (column: readonly Hit[], y: number) => column.reduce((sum, h) => sum + (h.y > y ? Math.sign(h.face.n[1]) : 0), 0);
 
-/** The faces over and under a place, from the lowest up. */
-function columns(faces: readonly Face[]): (x: number, z: number) => Hit[] {
-  const cells = new Map<string, Face[]>(), at = (v: number) => Math.floor(v / CELL);
+/** over: the faces over and under a place, from the lowest up. deep: how many solids a point is in, as `inside` counts. */
+function columns(faces: readonly Face[]): { over: (x: number, z: number) => Hit[]; deep: (x: number, y: number, z: number) => number } {
+  const cells = new Map<number, Map<number, Face[]>>(), at = (v: number) => Math.floor(v / CELL);
   for (const f of faces) {
     if (Math.abs(f.n[1]) < 1e-6) continue;
     const xs = f.p.map((q) => q[0]), zs = f.p.map((q) => q[2]);
-    for (let i = at(Math.min(...xs)); i <= at(Math.max(...xs)); i++) for (let j = at(Math.min(...zs)); j <= at(Math.max(...zs)); j++) {
-      const list = cells.get(`${i},${j}`);
-      if (list) list.push(f); else cells.set(`${i},${j}`, [f]);
+    for (let i = at(Math.min(...xs)); i <= at(Math.max(...xs)); i++) {
+      let row = cells.get(i);
+      if (!row) cells.set(i, row = new Map());
+      for (let j = at(Math.min(...zs)); j <= at(Math.max(...zs)); j++) {
+        const list = row.get(j);
+        if (list) list.push(f); else row.set(j, [f]);
+      }
     }
   }
-  return (x0, z0) => {
+  const each = (x0: number, z0: number, take: (y: number, face: Face) => void) => {
     // Off the lines that models are drawn along: a place on two faces' common edge would be in both, or in neither.
-    const x = x0 + 1.37e-5, z = z0 + 2.11e-5, out: Hit[] = [];
-    for (const face of cells.get(`${at(x)},${at(z)}`) ?? []) {
+    const x = x0 + 1.37e-5, z = z0 + 2.11e-5;
+    for (const face of cells.get(at(x))?.get(at(z)) ?? []) {
       const [a, b, c] = face.p, det = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
       const u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / det, v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / det;
-      if (u >= 0 && v >= 0 && u + v <= 1) out.push({ y: u * a[1] + v * b[1] + (1 - u - v) * c[1], face });
+      if (u >= 0 && v >= 0 && u + v <= 1) take(u * a[1] + v * b[1] + (1 - u - v) * c[1], face);
     }
-    return out.sort((p, q) => p.y - q.y);
+  };
+  return {
+    over(x, z) {
+      const out: Hit[] = [];
+      each(x, z, (y, face) => out.push({ y, face }));
+      return out.sort((p, q) => p.y - q.y);
+    },
+    deep(x, y, z) {
+      let sum = 0;
+      each(x, z, (h, face) => { if (h > y) sum += Math.sign(face.n[1]); });
+      return sum;
+    },
   };
 }
