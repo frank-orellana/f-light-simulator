@@ -312,7 +312,12 @@ and the shadow at its foot, up to 60 m out, but not a longer one, and where all 
 
 - **Where:** Microsoft's [Planetary Computer](https://planetarycomputer.microsoft.com/dataset/naip) serves each NAIP year as map tiles, free and without a key.
   The USGS's own image service has them too, but answered with errors or after 20 to 60 s.
-- **How:** POST a search to `https://planetarycomputer.microsoft.com/api/data/v1/mosaic/register`; it answers with a `searchid`:
+- **How:** a source in `defaultSources.ts` says which flight it is in its address, `.../mosaic/{naip:az-2019}/tiles/...` (`us-az-naip-2019` is the pattern). The service wants a saved
+  search there, and ends each after a day, so geodata registers it when a photo is needed (`place/savedSearch.ts`), keeps its id in the build cache (`photo-searches/`) and registers it
+  anew shortly before its end or when it is refused (HTTP 410). Nothing to do by hand. If that fails, it says so once and waits 10 minutes.
+- **A photo that fell back:** while a source does not answer, the next one (the basemap) is used. `pnpm places build` then ends the step with how many photos lack which source: build again.
+  The server logs each, and does not keep it, so it is made again the next time it is asked for.
+- **To look at a year first,** POST its search to `https://planetarycomputer.microsoft.com/api/data/v1/mosaic/register`; it answers with a `searchid`:
 
   ```json
   {"filter-lang":"cql2-json","collections":["naip"],"filter":{"op":"and","args":[
@@ -322,17 +327,16 @@ and the shadow at its foot, up to 60 m out, but not a longer one, and where all 
   ```
 
   Its tiles are `.../mosaic/<searchid>/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.jpg?collection=naip&assets=image&asset_bidx=image%7C1,2,3`. Open a few at
-  zoom 13 to 15 for each year, then add the chosen one to `defaultSources.ts` (`us-az-naip-2019` is the pattern), name it in the place's `imagerySourceId`, and
+  zoom 13 to 15 for each year, then add the chosen one to `defaultSources.ts`, name it in the place's `imagerySourceId`, and
   give its box in `onDemandTiles.ts`, or the streamed ground round the place comes from the other flight.
-- **Across a state line,** where each state was flown in another year: put both pairs of year and state in one search, under `"op":"or"`, with
-  `"sortby":[{"field":"naip:year","direction":"asc"}]` beside the filter. The first in that order lies on top, the other goes on where it ends (Monument Valley: Utah 2011, then Arizona 2017).
+- **Across a state line,** where each state was flown in another year: name both, `{naip:ut-2011,az-2017}`: the first lies on top, the other goes on
+  where it ends (Monument Valley). They go from the oldest to the newest year, or the other way, as the search can only be sorted by year.
 - **Sharper than the basemap:** `us-naip` has no more than 1.9 m a pixel (its last own zoom is 16, drawn in 512 px tiles from z15 on); the flights themselves have 0.6 m.
   For a place that one flies close to, find the basemap's own flight here, so that no edge shows where it changes (San Francisco: 2020), and use it past z15 only
   (`onDemandTiles.ts`, `SF_BBOX`). In a city, such a place is a `spot` of it in core `cityModels.ts`: where, how far round, and the finest zoom.
   Keep it small: each sharp tile in view is a draw of its own. A ring of 2.5 km at z15 round the whole Golden Gate took the kPad on High from 48.8 to 44.2 fps and 100 MB more;
   0.9 km round the toll plaza alone costs nothing looking north and 1.7 fps and 20 MB looking down at it (2026-12-31). Measure with a scene that looks at the spot (`tollPlaza`).
 - **Slow:** 2 to 8 s a tile, one at a time, so a first build takes a quarter of an hour or more; tiles are kept in the shared cache, and later builds take them from there.
-- **A search may expire:** then register it again; the id is part of the source's address.
 - **Terms: fit for trying, not settled for publishing.** NAIP itself is public domain. The service's [terms](https://planetarycomputer.microsoft.com/terms) (of
   January 2023, read 2026-12-29) say nothing about keeping or passing on tiles made from such data, neither allowing nor forbidding it. They do say: "Previews are provided solely for
   evaluation and testing", "not meant for production use (though such use is not prohibited)", and that Microsoft may "change or discontinue Previews" without notice. They also

@@ -16,6 +16,7 @@ import { CLEAN_FROM, isClean, markClean, type PhotoCleaner, type PhotoHas } from
 import { hasAirfields } from './photoAirfields.ts';
 import { hasLawns } from './photoLawns.ts';
 import { hasWalls } from './photoWalls.ts';
+import { fetchPhotoTile, isSearched } from './savedSearch.ts';
 import { tileName, type GeoPoint, type TileKey } from './simCore.ts';
 import { isTileAddress, network, sleep, TILE, tileAddress } from './tiles.ts';
 import { tilesNear } from './worldTerrain.ts';
@@ -79,26 +80,29 @@ export function resolveWorldImagerySources(
 }
 
 /**
- * What was refused for good, until when: a tile's address (400), or a whole source's (410: a saved search that expired,
- * docs/SIGHTS.md). Asked again after a while, as the source may be back; a failed download is not in it.
+ * What was refused for good, until when: a tile's address (400), or a whole source's (410: gone). Asked again after a while, as
+ * the source may be back. A failed download is not in it, nor a source with a saved search: savedSearch.ts knows when that is back.
  */
 const refused = new Map<string, number>(), REFUSED_FOR = 10 * 60_000;
 const isRefused = (address: string) => (refused.get(address) ?? 0) > Date.now();
 
-/** Fetches a single raw source tile file into BUILD_CACHE, returning undefined on 404/non-image. */
-async function fetchCachedTileBytes(src: WorldImagerySource, z: number, x: number, y: number): Promise<Buffer | undefined> {
+/** Fetches a single raw source tile file into BUILD_CACHE, returning undefined on 404/non-image. lacking: gets the source if it may have the tile but could not give it. */
+async function fetchCachedTileBytes(src: WorldImagerySource, z: number, x: number, y: number, lacking?: Set<string>): Promise<Buffer | undefined> {
   const file = join(BUILD_CACHE, 'tiles', src.id, String(z), String(y), `${x}`);
   if (!network.noCache && existsSync(file)) {
     const cached = readFileSync(file);
     return cached.length > 0 ? cached : undefined;
   }
-  if (network.offline) return undefined;
   const address = tileAddress(src.url, z, x, y);
-  if (isRefused(src.url) || isRefused(address)) return undefined;
+  if (!network.offline && isRefused(address)) return undefined;
+  if (network.offline || isRefused(src.url)) {
+    lacking?.add(src.id);
+    return undefined;
+  }
   let response: Response | undefined;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      response = await fetch(address, { headers: { 'User-Agent': UA, Accept: 'image/*' } });
+      response = await fetchPhotoTile(src.id, src.url, (url) => tileAddress(url, z, x, y), { headers: { 'User-Agent': UA, Accept: 'image/*' } });
       if (response.ok || [204, 400, 404, 410].includes(response.status)) break;
     } catch {
       response = undefined;
@@ -106,11 +110,14 @@ async function fetchCachedTileBytes(src: WorldImagerySource, z: number, x: numbe
     await sleep(1000 * (attempt + 1));
   }
   if (!response?.ok) {
-    if (response?.status === 410 && !isRefused(src.url)) console.warn(`${src.id}: the source is gone (HTTP 410), not asked again for ${REFUSED_FOR / 60_000} minutes`);
-    if (response?.status === 410 || response?.status === 400) refused.set(response.status === 410 ? src.url : address, Date.now() + REFUSED_FOR);
+    if (response?.status === 400) refused.set(address, Date.now() + REFUSED_FOR);
+    if (response?.status === 410 && !isSearched(src.url)) {
+      if (!isRefused(src.url)) console.warn(`${src.id}: the source is gone (HTTP 410), not asked again for ${REFUSED_FOR / 60_000} minutes`);
+      refused.set(src.url, Date.now() + REFUSED_FOR);
+    }
     if (response && (response.status === 404 || response.status === 204)) {
       keepFile(file, Buffer.alloc(0)); // cache negative result to avoid repeated 404s
-    }
+    } else if (response?.status !== 400) lacking?.add(src.id);
     return undefined;
   }
   const buf = Buffer.from(await response.arrayBuffer());
@@ -124,9 +131,9 @@ async function fetchCachedTileBytes(src: WorldImagerySource, z: number, x: numbe
 }
 
 /** Fetches a 256 x 256 RGB buffer from one source at (z, x, y), cropping/upscaling if z > src.maxZoom. */
-export async function imageryPixels(src: WorldImagerySource, z: number, x: number, y: number): Promise<Buffer | undefined> {
+export async function imageryPixels(src: WorldImagerySource, z: number, x: number, y: number, lacking?: Set<string>): Promise<Buffer | undefined> {
   if (z <= src.maxZoom) {
-    const bytes = await fetchCachedTileBytes(src, z, x, y);
+    const bytes = await fetchCachedTileBytes(src, z, x, y, lacking);
     if (!bytes) return undefined;
     try {
       const { data } = await sharp(bytes).resize(TILE, TILE).removeAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -138,7 +145,7 @@ export async function imageryPixels(src: WorldImagerySource, z: number, x: numbe
   const dz = z - src.maxZoom;
   if (dz > 6) return undefined;
   const ax = x >> dz, ay = y >> dz;
-  const bytes = await fetchCachedTileBytes(src, src.maxZoom, ax, ay);
+  const bytes = await fetchCachedTileBytes(src, src.maxZoom, ax, ay, lacking);
   if (!bytes) return undefined;
   const sub = Math.max(1, TILE >> dz);
   const left = Math.min(TILE - sub, (x - (ax << dz)) * sub);
@@ -209,20 +216,21 @@ function findNoDataMask(rgb: Buffer): { mask: Uint8Array; count: number } {
   return { mask, count };
 }
 
-/** Fetches a 256 x 256 RGB tile through the source cascade, filling missing/no-data areas from fallbacks. */
+/** Fetches a 256 x 256 RGB tile through the source cascade, filling missing/no-data areas from fallbacks. lacking: gets the sources that one fell back from as they could not answer. */
 export async function compositeSubTile(
   sources: readonly WorldImagerySource[],
   z: number,
   x: number,
   y: number,
   used?: Set<string>,
+  lacking?: Set<string>,
 ): Promise<Buffer | undefined> {
   let base: Buffer | undefined;
   let missing: Uint8Array | undefined;
   let missingCount = TILE * TILE;
 
   for (const src of sources) {
-    const rgb = await imageryPixels(src, z, x, y);
+    const rgb = await imageryPixels(src, z, x, y, lacking);
     if (!rgb) continue;
     const { mask, count } = findNoDataMask(rgb);
     if (count === TILE * TILE) continue; // entirely black/no-data
@@ -295,7 +303,7 @@ async function bakeFromChildren(tile: TileKey, outDir: string): Promise<Buffer |
 export async function bakeSingleImageryTile(
   tile: TileKey,
   sources: readonly WorldImagerySource[],
-  options?: { pixels?: number; quality?: number; used?: Set<string>; requireComplete?: boolean; clean?: PhotoCleaner },
+  options?: { pixels?: number; quality?: number; used?: Set<string>; lacking?: Set<string>; requireComplete?: boolean; clean?: PhotoCleaner },
 ): Promise<Buffer | undefined> {
   let cleaned = !!options?.clean && tile.z >= CLEAN_FROM;
   const clean = async (rgb: Buffer, z: number, x: number, y: number) => {
@@ -309,7 +317,7 @@ export async function bakeSingleImageryTile(
   const quality = options?.quality ?? 80;
   const pixels = options?.pixels ?? OUT_PX;
   if (pixels <= TILE) {
-    const sub = await compositeSubTile(sources, tile.z, tile.x, tile.y, options?.used);
+    const sub = await compositeSubTile(sources, tile.z, tile.x, tile.y, options?.used, options?.lacking);
     if (!sub) return undefined;
     await clean(sub, tile.z, tile.x, tile.y);
     const jpeg = await sharp(sub, { raw: { width: TILE, height: TILE, channels: 3 } })
@@ -322,7 +330,7 @@ export async function bakeSingleImageryTile(
   let filled = 0;
   for (let dy = 0; dy < 2; dy++) {
     for (let dx = 0; dx < 2; dx++) {
-      const sub = await compositeSubTile(sources, tile.z + 1, tile.x * 2 + dx, tile.y * 2 + dy, options?.used);
+      const sub = await compositeSubTile(sources, tile.z + 1, tile.x * 2 + dx, tile.y * 2 + dy, options?.used, options?.lacking);
       if (!sub && options?.requireComplete) return undefined;
       if (!sub) continue;
       filled++;
@@ -342,10 +350,17 @@ export async function bakeSingleImageryTile(
 }
 
 /** Bakes one 512 x 512 world imagery tile, downsampling local children when all 4 exist. */
-async function bakeTile(tile: TileKey, sources: readonly WorldImagerySource[], outDir: string, clean?: PhotoCleaner): Promise<Buffer | undefined> {
+async function bakeTile(tile: TileKey, sources: readonly WorldImagerySource[], outDir: string, clean?: PhotoCleaner, lacking?: Set<string>): Promise<Buffer | undefined> {
   const fromKids = await bakeFromChildren(tile, outDir);
   if (fromKids) return fromKids;
-  return bakeSingleImageryTile(tile, sources, { clean });
+  return bakeSingleImageryTile(tile, sources, { clean, lacking });
+}
+
+/** Photos made without a source that could not answer, by its id: another's picture is in its place, which must not go unseen. */
+export class FellBack {
+  private readonly photos = new Map<string, number>();
+  add(lacking: ReadonlySet<string>) { for (const id of lacking) this.photos.set(id, (this.photos.get(id) ?? 0) + 1); }
+  tell(name: string) { for (const [id, n] of this.photos) console.warn(`${name}: ${n} photo${n === 1 ? '' : 's'} without ${id}, which did not answer: from the next source, or missing. Build again when it does.`); }
 }
 
 export interface BakeWorldImageryOptions {
@@ -375,14 +390,16 @@ export async function bakeWorldImagery(
   const tiles = tilesNear(origin, radius).sort((a, b) => b.z - a.z || a.y - b.y || a.x - b.x);
   console.log(`${name}: world imagery cascade: ${sources.map((s) => s.id).join(' → ')}`);
   let written = 0, skipped = 0, missing = 0, bytes = 0;
+  const fellBack = new FellBack();
   for (const [n, tile] of tiles.entries()) {
-    const file = join(outDir, `${tileName(tile)}.jpg`);
+    const file = join(outDir, `${tileName(tile)}.jpg`), lacking = new Set<string>();
     if (!options?.force && existsSync(file) && await isPhotoToday(readFileSync(file), tile)) {
       skipped++;
       continue;
     }
-    const jpeg = await bakeTile(tile, sources, outDir, options?.clean);
-    if (!jpeg) {
+    const jpeg = await bakeTile(tile, sources, outDir, options?.clean, lacking);
+    fellBack.add(lacking);
+    if (!jpeg || lacking.size) { // one that fell back is not kept as if it were the right one
       missing++;
       continue;
     }
@@ -396,4 +413,5 @@ export async function bakeWorldImagery(
     `\n${name}: ${tiles.length} world imagery tiles within ${radius / 1000} km, `
     + `${written} written (${(bytes / 1e6).toFixed(2)} MB), ${skipped} cached${missing ? `, ${missing} unavailable` : ''}`,
   );
+  fellBack.tell(name);
 }
