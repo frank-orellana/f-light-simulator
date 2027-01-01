@@ -973,15 +973,13 @@ export function startRenderer(
     const given = covered && picturesKept() && !!fieldMap && !tilesAwaited() && !buildsNeeded();
     if (given) keepPictures(false); // in this frame they are on their way, and sceneryWaits does not know yet
     // Also under a loading screen, while tiles are still to come: for the shaders that only a picture asks for, the shadows' and the batches'.
-    // A headset does not show that screen: until all is there it has a board that says so (createVrLoading).
     if (!covered || !(vr ? given || sceneryWaits() : buildsNeeded())) renderScene(scene);
-    else {
-      vrLoading?.draw(vrSession!.worldScalingFactor);
-      if (now - lastAsked > UNSEEN) {
-        lastAsked = now;
-        shadersReady(scene);
-      }
+    else if (now - lastAsked > UNSEEN) {
+      lastAsked = now;
+      shadersReady(scene);
     }
+    // A headset does not show that screen: it has a board that says so, drawn over that picture too. One more job can still come after it.
+    if (covered && vr) vrLoading?.draw(vrSession!.worldScalingFactor);
     // Last, in what is left of the frame: it shows in the next one.
     const drawn = performance.now();
     const on = vr ? 'headset' : 'screen';

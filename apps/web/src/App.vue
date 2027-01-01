@@ -627,8 +627,8 @@ const farStart = (usual: MapAnchor | undefined) => (usual && !usual.spawn && !on
 /**
  * A free flight starts under a loading screen, until the scenery round the start is drawn: built in view, it stutters for
  * seconds. START_WAIT seconds at most (a slow connection or device: the rest comes in flight), and SCENERY_QUIET frames
- * in a row with nothing missing, as one tile in asks for the next. Who goes into VR meanwhile waits in the headset's own
- * loading view; a flight begun in VR has none, as the last picture would stand still before the eyes.
+ * in a row with nothing missing, as one tile in asks for the next. Who goes into VR meanwhile has a board there that says so
+ * (createVrLoading); a flight begun in VR has none, as the last picture would stand still before the eyes.
  */
 const sceneryLoading = ref(false);
 const SCENERY_QUIET = 6;
