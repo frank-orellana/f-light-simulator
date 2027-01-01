@@ -8,6 +8,7 @@ import type { ThinEngine } from '@babylonjs/core/Engines/thinEngine';
 import type { InternalTexture } from '@babylonjs/core/Materials/Textures/internalTexture';
 import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Scene } from '@babylonjs/core/scene';
+import { isMade } from './shaderFences.ts';
 
 const VERTEX = `#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }`;
@@ -176,7 +177,7 @@ function packerOf(gl: WebGL2RenderingContext): Packer | null {
 function compiled(gl: WebGL2RenderingContext, packer: Packer): boolean {
   if (packer.ready) return true;
   const { program } = packer, parallel = gl.getExtension('KHR_parallel_shader_compile');
-  if (parallel && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) return false;
+  if (!(parallel ? gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR) : isMade(gl, program))) return false;
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
     if (!gl.isContextLost()) {
       console.warn('Photos stay unpacked:', (gl.getAttachedShaders(program) ?? []).map((s) => gl.getShaderInfoLog(s)).join(' '), gl.getProgramInfoLog(program));
