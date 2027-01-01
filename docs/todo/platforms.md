@@ -154,6 +154,10 @@ before building further.
 - [ ] Quest 3 immersive VR (WebXR): flies with a gamepad, a radio or the remotes. Could ship as a
       web app in the Meta store. Remaining:
       - [ ] Supported immersive flight.
+      - [ ] The first picture in VR sooner. After Fly nothing is drawn in the headset until the scenery near by and the trees' pictures
+        are in (12 s at most: `settleScenery` in `App.vue`, `sceneryWaits` in `render/scene.ts`), so that no tree is black and nothing pops up. Measured 2026-12-31 on the
+        Quest 3, from VR's first frame to the picture: the Mall 3.7 to 4.4 s, Boston 2.2 to 3.0 (before, when the map was built behind the menu: 0.7 to 1.8).
+        To try: VR begins only once the scenery is ready, or a board that says "loading" before the black (`render/xrPanels.ts` has none yet).
       - [P] Frame rate (72–90 fps): VR asks for 72 Hz with fixed foveation; an automatic preset
         steps down under 65 fps in VR, never below Medium. Both eyes in one pass since 2026-12-23
         (`render/multiview.ts`; PERFORMANCE.md, "VR: both eyes in one pass"): lessons at 72, Medium
