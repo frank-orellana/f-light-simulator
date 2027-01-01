@@ -1,3 +1,4 @@
+import './platform/refusedGamepads';
 import { keepConsole } from './platform/bugLog';
 import { BUG_REPORTS, startBugReports } from './platform/bugReport';
 import { reportAsyncError } from './platform/errors';
