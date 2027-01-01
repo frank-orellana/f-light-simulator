@@ -40,7 +40,7 @@ import { isTile } from './isTile';
 import { fetchOwnTile, fetchPhoto, fetchRemoteTile } from './worldFiles';
 import { createBatch, type Hooks } from './batch';
 import { fillGround, pickFar } from './farGround';
-import type { BuildQueue } from './buildQueue';
+import { PICTURE, type BuildQueue } from './buildQueue';
 import type { GroundPart } from './onGround';
 
 /** Seconds between choosing tiles: the camera moves little in between. */
@@ -392,9 +392,11 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   async function withTexture(photo: Blob, isGone: () => boolean, use: (texture: Texture) => void) {
     const image = await readPhoto(photo);
     await new Promise<void>((resolve, reject) => builds.addGround(image, () => {
-      if (isGone()) image.close();
+      const gone = isGone();
+      if (gone) image.close();
       else try { use(photoTexture(scene, image)); } catch (err) { reject(err as Error); }
       resolve();
+      return gone ? undefined : PICTURE;
     }));
   }
 
