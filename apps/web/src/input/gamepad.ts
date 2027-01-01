@@ -121,11 +121,7 @@ export function useGamepad(
    * An automated browser (Playwright, a headless test) sees the real controllers on the
    * desk, which would fly the aircraft and open set-up prompts: it gets none.
    */
-  let none = navigator.webdriver === true;
-  /** Another site's page around the game may not let it read controllers (docs/PLATFORMS.md): an error each time, so it asks once. */
-  const connected = () => {
-    try { return navigator.getGamepads?.(); } catch { none = true; return null; }
-  };
+  const automated = navigator.webdriver === true;
   const readings: SourceReading[] = [];
   const gamepads: Gamepad[] = [];
   const arbiter = new InputArbiter();
@@ -143,7 +139,7 @@ export function useGamepad(
     read(dt: number) {
       // Browsers only list a controller after a button or stick moves on the page.
       gamepads.length = 0;
-      const rawPads = none ? null : connected();
+      const rawPads = automated ? null : navigator.getGamepads?.();
       if (rawPads) {
         for (let i = 0; i < rawPads.length; i++) {
           const g = rawPads[i];

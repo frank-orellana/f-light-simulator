@@ -16,7 +16,7 @@ import { drawWith } from './game.ts';
 
 help(import.meta.url);
 
-const TIMEOUT_MS = 60_000;
+const TIMEOUT_MS = 60_000, STEP_MS = 180_000;
 const ENGINES = { chromium, firefox, webkit };
 const args = process.argv.slice(2), at = args.indexOf('--browser'), engine = (at < 0 ? 'chromium' : args[at + 1]) as keyof typeof ENGINES;
 if (!Object.hasOwn(ENGINES, engine)) throw new Error(`unknown --browser ${engine}: use chromium, firefox or webkit`);
@@ -60,11 +60,11 @@ const problems: string[] = [], told: [string, string][] = [];
 const tell = (what: string, how: unknown) => { told.push([what, String(how)]); console.log(`  ${what}: ${how}`); };
 
 /** Another site's page with the game in it. */
-async function open(context: BrowserContext, query: Record<string, string>) {
+async function open(context: BrowserContext, query: Record<string, string>, expected?: RegExp) {
   const page = await context.newPage(), name = JSON.stringify(query);
   page.setDefaultTimeout(TIMEOUT_MS);
   page.on('pageerror', (err) => problems.push(`${name}: page error: ${err.stack ?? err.message}`));
-  page.on('console', (msg) => { if (msg.type() === 'error' && !IGNORED.some((re) => re.test(msg.text()))) problems.push(`${name}: console error: ${msg.text()}`); });
+  page.on('console', (msg) => { if (msg.type() === 'error' && ![...IGNORED, ...(expected ? [expected] : [])].some((re) => re.test(msg.text()))) problems.push(`${name}: console error: ${msg.text()}`); });
   await page.goto(`${pageAt}?${new URLSearchParams(query)}`);
   const frame = page.frames().find((f) => f !== page.mainFrame())!;
   return { page, frame };
@@ -106,7 +106,11 @@ const step = async (name: string, run: (context: BrowserContext) => Promise<void
   const context = own ?? await newContext();
   console.log(name);
   told.push([name, '']);
-  try { await run(context); } catch (err) { problems.push(`${name}: ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`); }
+  let late: NodeJS.Timeout | undefined;
+  try {
+    await Promise.race([run(context), new Promise((_, fail) => { late = setTimeout(() => { fail(new Error(`not over after ${STEP_MS / 60_000} minutes`)); }, STEP_MS); })]);
+  } catch (err) { problems.push(`${name}: ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`); }
+  clearTimeout(late);
   for (const page of context.pages()) await page.close();
   if (!own) await context.close();
 };
@@ -187,7 +191,7 @@ try {
       Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); // else the game reads no controllers
       Navigator.prototype.getGamepads = refuse;
     });
-    const { frame } = await open(strict, {});
+    const { frame } = await open(strict, {}, /profile_(load|save)/); // it says that it could not save, and goes on
     await flyFromWelcome(frame);
     await checkPicture(frame);
     await checkFlight(frame);
