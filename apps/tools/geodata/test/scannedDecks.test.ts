@@ -102,6 +102,13 @@ test('lorries on the ground, seen in the gaps beside a deck, do not lower it', (
   for (let i = 290; i < 350; i++) for (let j = 23; j < 33; j++) assert.ok(Math.abs(g.top[j * W + i] - 12) < 0.1, `${i}, ${j}: ${g.top[j * W + i]}`);
 });
 
+test('a narrow footbridge, of which the nets at its edges show more than its deck, stays level', () => {
+  const g = bridge(), inside = mark([[[20, 26], [480, 26], [480, 30], [20, 30]]], W, H);
+  for (let i = 20; i < 480; i++) for (let j = 20; j < 36; j++) g.top[j * W + i] = j < 26 || j > 29 ? NaN : i >= 300 && i < 340 && j !== 27 ? 7.5 : 12;
+  clearDecks(g.top, W, H, inside, g);
+  for (let i = 260; i < 380; i++) for (let j = 26; j < 30; j++) assert.ok(Math.abs(g.top[j * W + i] - 12) < 0.1, `${i}, ${j}: ${g.top[j * W + i]}`);
+});
+
 test('another plan\'s bridge is left out with the strips along its outline, and a deck that goes on from it stays', () => {
   const g = bridge(), is = (i: number, j: number) => g.top[j * W + i] === g.top[j * W + i];
   leaveOut(g.top, W, H, mark([[[200, 23], [500, 23], [500, 33], [200, 33]]], W, H));

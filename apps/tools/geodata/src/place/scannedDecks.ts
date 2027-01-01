@@ -160,13 +160,15 @@ const SPECK = { under: 0.5, share: 1 / 6 };
 const LOW = { over: 5, block: 20 };
 /** Smaller than this, and with road lower by UNDER_ROAD on all sides, it stands on the road: a machine house in a truss, a sign, m². */
 const HOUSE = 300;
+/** More than this between two cells side by side is a step in a road, m. */
+const STEP = 1.2;
 
 /**
  * Decks from what a scan has inside the outlines of bridges, where it does not mark them: without the
  * specks of water beside them (near: m) and what stands on them, narrower than twice `wide` (cars, lamps, trusses).
  * ground: given where the scan marks no decks, so that cars and trusses are among its points. Taking off the specks makes one block of cars that
  * stand near each other, and of a truss a roof, too wide to go: the road is then looked for again in the points themselves, those seen
- * through a truss too, less the ground and the water under it and the gaps in it.
+ * through a truss too, less the ground and the water under it and the gaps in it. A bridge that has more steps then keeps its first look.
  */
 export function clearDecks(top: Float32Array, W: number, H: number, inside: Uint8Array, ground?: Pick<ScanGrid, 'sum' | 'hits'>, near = 3, wide = 6) {
   const pass = (from: Float32Array, step: number, r: number, best: (a: number, b: number) => number) => {
@@ -182,7 +184,29 @@ export function clearDecks(top: Float32Array, W: number, H: number, inside: Uint
   const clear = (from: Float32Array) => both(both(from, wide, Math.min), wide, Math.max), deck = clear(both(both(top, near, Math.max), near, Math.min));
   if (!ground) { top.set(deck); return; }
   const low = lowest(ground, W, H), road = top.map((y, o) => (y < deck[o] - UNDER_ROAD && !(y > low(o) + LOW.over) ? NaN : y));
-  top.set(withoutHouses(clear(withoutSpecks(road, W, H, wide)), W, H));
+  top.set(smoother(withoutHouses(clear(withoutSpecks(road, W, H, wide)), W, H), deck, low, W, H));
+}
+
+/** Of two looks at the same decks, for each bridge the one with fewer steps; `road` where they have as many. On a narrow footbridge what is at its edges outweighs its deck. One that is mostly as low as the water keeps `road`: its first look is the water. */
+function smoother(road: Float32Array, deck: Float32Array, low: (o: number) => number, W: number, H: number): Float32Array {
+  const seen = new Uint8Array(road.length), has = (o: number) => road[o] === road[o];
+  for (let first = 0; first < road.length; first++) {
+    if (seen[first] || !has(first)) continue;
+    const cells = [first];
+    let more = 0;
+    seen[first] = 1;
+    for (let n = 0; n < cells.length; n++) {
+      const o = cells[n], x = o % W, z = Math.floor(o / W);
+      for (const [q, is] of [[o + 1, x < W - 1], [o + W, z < H - 1], [o - 1, x > 0], [o - W, z > 0]] as const) {
+        if (!is || !has(q)) continue;
+        if (Math.abs(road[q] - road[o]) > STEP) more++;
+        if (Math.abs(deck[q] - deck[o]) > STEP) more--;
+        if (!seen[q]) { seen[q] = 1; cells.push(q); }
+      }
+    }
+    if (more > 0 && cells.filter((o) => deck[o] > low(o) + LOW.over).length > cells.length / 2) for (const o of cells) road[o] = deck[o];
+  }
+  return road;
 }
 
 /** The lowest ground or water near a cell; NaN where there is none. */
