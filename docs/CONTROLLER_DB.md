@@ -4,7 +4,7 @@
 > tool: `apps/tools/game-controllers`. Record shapes: "Records"; adding or checking a controller: "The
 > manager (`apps/tools/game-controllers`)" and "Seed"; into the game: "Shipping" (`pnpm
 > controllers export`); "At runtime". What the owner still has to check: "To check" (`pnpm
-> controllers checks`). Open work: todo/controllers.md.
+> controllers checks`). What each input starts as: "Default actions". Open work: todo/controllers.md.
 > Layouts and browser mappings, and why they are apart: [CONTROLLER_LAYOUTS.md](CONTROLLER_LAYOUTS.md).
 > How the game reads controllers at all: [CONTROLLERS.md](CONTROLLERS.md).
 
@@ -82,6 +82,241 @@ on a Tinyhawk 3), the Quest 3 Touch Plus remotes, and one entry for
 every Xbox-style controller in Firefox on Windows, plus the known browser issues. Every
 fact links where it was looked up. What could not be confirmed is marked `guessed` and says
 so in its notes.
+
+## Default actions
+
+What each input of a known controller starts as, and on what that rests (2026-12-31, the first audit). Sticks are in Mode 2. `+` and `−`: a button that moves
+it that way only; ~~struck out~~: listed, but another input has it. **By type** is the table in CONTROLLERS.md, Suggestions. A
+helicopter's collective, where no input has it, is the throttle stick. The list comes out of the data: `pnpm controllers defaults`
+writes it again after a change, and `scripts/controllerDefaults.test.ts` fails on an old list and on a disagreement it does not know.
+
+<!-- pnpm controllers defaults writes from here -->
+
+### In the game
+
+Of these 54 defaults, 0 are marked tested, 15 looked up and 39 a guess. Which channel each input arrives on is another matter: that was recorded on the real controllers.
+
+#### RadioMaster Pocket
+
+| Input | Starts as | Rests on |
+| --- | --- | --- |
+| Left stick (left/right) | yaw | looked up: By type |
+| Left stick (up/down) | throttle, collective | looked up: By type |
+| Right stick (left/right) | roll | looked up: By type |
+| Right stick (up/down) | pitch | looked up: By type |
+| SA | arm, gear | arm: looked up: [Oscar Liang: RadioMaster Pocket review](https://oscarliang.com/radiomaster-pocket); By type. gear: looked up: By type |
+| SB | flightMode | looked up: [Oscar Liang: RadioMaster Pocket review](https://oscarliang.com/radiomaster-pocket); By type |
+| SC | view | guess: Frank, 2026-12-24 |
+| SD | turtle, flaps | guess: Frank, 2026-12-24 |
+| SE | reset | looked up: By type |
+| S1 | nothing |  |
+
+#### Xbox One Game Controller, and every gamepad in the standard layout
+
+| Input | Starts as | Rests on |
+| --- | --- | --- |
+| Axis 1 (left stick, left/right) | yaw | guess: named so in the browser |
+| Axis 2 (left stick, up/down) | throttle | guess: named so in the browser |
+| Axis 3 (right stick, left/right) | roll | guess: named so in the browser |
+| Axis 4 (right stick, up/down) | pitch | guess: named so in the browser |
+| Button B | rescue | guess: Frank, 2026-12-22: suggested defaults, agreed |
+| Button Right Bumper | flaps + | guess: Frank, 2026-12-22: suggested defaults, agreed |
+| Left Trigger | brake | guess: Frank, 2026-12-22: suggested defaults, agreed |
+| Right Trigger | fastForward | guess: Frank, 2026-12-22: suggested defaults, agreed |
+| View | view | guess: named so in the browser |
+| Menu | menu | guess: named so in the browser |
+| D-PAD UP | lookUp | guess: named so in the browser |
+| Button A | flightMode | guess: Frank, 2026-12-22: suggested defaults, agreed |
+| Button X | gear, arm, throttleHold | guess: Frank, 2026-12-22: suggested defaults, agreed |
+| Button Y | parkingBrake | guess: Frank, 2026-12-24: suggested default |
+| D-PAD Left | lookSide | guess: Frank, 2026-12-22 |
+| D-PAD DOWN | lookUp | guess: Frank, 2026-12-22 |
+| D-PAD Right | lookSide | guess: Frank, 2026-12-22 |
+| Button Left Bumper | flaps −, turtle | guess: Frank, 2026-12-22: suggested defaults, agreed |
+| Guide Button | nothing |  |
+| Left Joystick Press | reset | guess: Frank, 2026-12-22: suggested defaults, agreed |
+| Right Joystick Press | resetView | guess: Frank, 2026-12-22: suggested defaults, agreed |
+
+#### Thrustmaster T.Flight HOTAS One
+
+| Input | Starts as | Rests on |
+| --- | --- | --- |
+| Stick (left/right) | roll | looked up: [Fly Away Simulation: default HOTAS One bindings in MSFS 2024](https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/); By type |
+| Stick (forward/back) | pitch | looked up: [Fly Away Simulation: default HOTAS One bindings in MSFS 2024](https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/); By type |
+| Twist | yaw | looked up: [Thrustmaster: HOTAS One mapping for MSFS 2024](https://thrustmaster.com/wp-content/uploads/2024/11/TFHO_Mapping_PC_MSFS24.pdf); By type |
+| Throttle | throttle, collective | throttle: looked up: [Fly Away Simulation: default HOTAS One bindings in MSFS 2024](https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/); By type. collective: looked up: By type |
+| Rocker | trim | guess: Frank, 2026-12-15: Thrustmaster's poster of the MSFS native mapping of the T.Flight HOTAS One, shared by the owner |
+| POV hat | lookSide, lookUp | guess: Frank, 2026-12-15: Thrustmaster's poster of the MSFS native mapping of the T.Flight HOTAS One, shared by the owner |
+| Button 1 (trigger) | brake | looked up: [Fly Away Simulation: default HOTAS One bindings in MSFS 2024](https://flyawaysimulation.com/ask/answers/default-tflight-hotas-one-bindings-msfs-2024/) |
+| Button F2 (2) | flightMode | guess: By type |
+| Button B1 (3) | arm | guess: By type |
+| Button B2 (4) | resetView | guess: Frank, 2026-12-15: Thrustmaster poster: MSFS native mapping of the T.Flight HOTAS One |
+| Button X (5) | nothing |  |
+| Button A (6) | parkingBrake | guess: Frank, 2026-12-15: Thrustmaster poster: MSFS native mapping of the T.Flight HOTAS One |
+| Button B (7) | gear | guess: Frank, 2026-12-15: Thrustmaster poster: MSFS native mapping of the T.Flight HOTAS One |
+| Button Y (8) | spoilers | guess: Frank, 2026-12-15: Thrustmaster poster: MSFS native mapping of the T.Flight HOTAS One |
+| VIEW | view | guess: Frank, 2026-12-15: Thrustmaster's poster of the MSFS native mapping of the T.Flight HOTAS One, shared by the owner |
+| MENU | menu | guess: CONTROLLERS.md |
+| Button B4 (10) | flaps | guess: Frank, 2026-12-15: Thrustmaster poster: MSFS native mapping of the T.Flight HOTAS One |
+| Button B3 (9) | flaps | guess: Frank, 2026-12-15: Thrustmaster poster: MSFS native mapping of the T.Flight HOTAS One |
+| Button Prev (13) | nothing |  |
+| Button Next (14) | nothing |  |
+| Button B5 (15) | nothing |  |
+
+### Looked up, in the seed only
+
+Nobody flies these yet, but for the Quest 3 remotes in developers' builds. A Switch Pro or a pair of Joy-Cons in the standard layout
+flies as the Xbox pad above; a lone Joy-Con and the Emax E8 start with nothing and are set up by hand. The seed's own Xbox-style pad is left out: the one above took its place.
+
+#### Nintendo Switch Pro Controller
+
+| Input | Starts as | Rests on |
+| --- | --- | --- |
+| Left stick (left/right) | yaw | guess: CONTROLLERS.md |
+| Left stick (up/down) | throttle, collective | guess: CONTROLLERS.md |
+| Right stick (left/right) | roll | guess: CONTROLLERS.md |
+| Right stick (up/down) | pitch | guess: CONTROLLERS.md |
+| B | flightMode | guess: CONTROLLERS.md |
+| A | rescue | guess: CONTROLLERS.md |
+| Y | gear, arm, throttleHold | gear: guess: CONTROLLERS.md; [MSFS default Xbox controller layout](https://flyawaysimulation.com/news/4965/). arm, throttleHold: guess: CONTROLLERS.md |
+| X | parkingBrake | guess: CONTROLLERS.md; [MSFS default Xbox controller layout](https://flyawaysimulation.com/news/4965/) |
+| L | flaps −, turtle | flaps: guess: CONTROLLERS.md; [MSFS default Xbox controller layout](https://flyawaysimulation.com/news/4965/). turtle: guess: CONTROLLERS.md |
+| R | flaps + | guess: CONTROLLERS.md; [MSFS default Xbox controller layout](https://flyawaysimulation.com/news/4965/) |
+| ZL | brake | guess: CONTROLLERS.md; [Aerofly FS controls manual](https://www.aerofly.com/dokuwiki/doku.php/manual:controls) |
+| ZR | fastForward | guess: CONTROLLERS.md |
+| − (minus) | view | guess: CONTROLLERS.md |
+| + (plus) | menu | guess: CONTROLLERS.md |
+| Left stick (press) | reset | guess: CONTROLLERS.md |
+| Right stick (press) | resetView | guess: CONTROLLERS.md; [Ace Combat 7 Switch default controls](https://strategywiki.org/wiki/Ace_Combat_7:_Skies_Unknown/Controls) |
+| D-pad up | lookUp + | guess: CONTROLLERS.md; [Ace Combat 7 Switch default controls](https://strategywiki.org/wiki/Ace_Combat_7:_Skies_Unknown/Controls) |
+| D-pad down | lookUp − | guess: CONTROLLERS.md; [Ace Combat 7 Switch default controls](https://strategywiki.org/wiki/Ace_Combat_7:_Skies_Unknown/Controls) |
+| D-pad left | lookSide − | guess: CONTROLLERS.md; [Ace Combat 7 Switch default controls](https://strategywiki.org/wiki/Ace_Combat_7:_Skies_Unknown/Controls) |
+| D-pad right | lookSide + | guess: CONTROLLERS.md; [Ace Combat 7 Switch default controls](https://strategywiki.org/wiki/Ace_Combat_7:_Skies_Unknown/Controls) |
+| HOME | nothing |  |
+| Capture | outsideView | guess: CONTROLLERS.md |
+
+#### Nintendo Joy-Con (L)
+
+| Input | Starts as | Rests on |
+| --- | --- | --- |
+| Stick (left/right) | roll | guess: CONTROLLERS.md; [Wikipedia: Joy-Con](https://en.wikipedia.org/wiki/Joy-Con) |
+| Stick (up/down) | pitch | guess: CONTROLLERS.md; [Wikipedia: Joy-Con](https://en.wikipedia.org/wiki/Joy-Con) |
+| Stick (press) | reset | guess: CONTROLLERS.md |
+| L | flaps, turtle | flaps: guess: CONTROLLERS.md; [Aerofly FS controls manual](https://www.aerofly.com/dokuwiki/doku.php/manual:controls). turtle: guess: CONTROLLERS.md |
+| ZL | brake | guess: CONTROLLERS.md; [MSFS default Xbox controller layout](https://flyawaysimulation.com/news/4965/) |
+| − (minus) | menu | guess: CONTROLLERS.md |
+| Capture | view | guess: CONTROLLERS.md |
+| SL | yaw − | guess: CONTROLLERS.md; [Ace Combat 7 Switch default controls](https://strategywiki.org/wiki/Ace_Combat_7:_Skies_Unknown/Controls) |
+| SR | yaw + | guess: CONTROLLERS.md; [Ace Combat 7 Switch default controls](https://strategywiki.org/wiki/Ace_Combat_7:_Skies_Unknown/Controls) |
+| Up button | gear, arm, throttleHold | guess: CONTROLLERS.md |
+| Down button | flightMode | guess: CONTROLLERS.md |
+| Left button | throttle − | guess: CONTROLLERS.md; [MSFS default Xbox controller layout](https://flyawaysimulation.com/news/4965/) |
+| Right button | throttle + | guess: CONTROLLERS.md; [MSFS default Xbox controller layout](https://flyawaysimulation.com/news/4965/) |
+
+#### Nintendo Joy-Con (R)
+
+| Input | Starts as | Rests on |
+| --- | --- | --- |
+| Stick (left/right) | roll | guess: CONTROLLERS.md; [Wikipedia: Joy-Con](https://en.wikipedia.org/wiki/Joy-Con) |
+| Stick (up/down) | pitch | guess: CONTROLLERS.md; [Wikipedia: Joy-Con](https://en.wikipedia.org/wiki/Joy-Con) |
+| Stick (press) | reset | guess: CONTROLLERS.md |
+| A | throttle − | guess: CONTROLLERS.md; [MSFS default Xbox controller layout](https://flyawaysimulation.com/news/4965/) |
+| B | gear, arm, throttleHold | guess: CONTROLLERS.md |
+| X | flightMode | guess: CONTROLLERS.md |
+| Y | throttle + | guess: CONTROLLERS.md; [MSFS default Xbox controller layout](https://flyawaysimulation.com/news/4965/) |
+| R | flaps, turtle | flaps: guess: CONTROLLERS.md; [Aerofly FS controls manual](https://www.aerofly.com/dokuwiki/doku.php/manual:controls). turtle: guess: CONTROLLERS.md |
+| ZR | brake | guess: CONTROLLERS.md; [MSFS default Xbox controller layout](https://flyawaysimulation.com/news/4965/) |
+| + (plus) | menu | guess: CONTROLLERS.md |
+| HOME | view | guess: CONTROLLERS.md |
+| SL | yaw − | guess: CONTROLLERS.md; [Ace Combat 7 Switch default controls](https://strategywiki.org/wiki/Ace_Combat_7:_Skies_Unknown/Controls) |
+| SR | yaw + | guess: CONTROLLERS.md; [Ace Combat 7 Switch default controls](https://strategywiki.org/wiki/Ace_Combat_7:_Skies_Unknown/Controls) |
+
+#### Nintendo Joy-Con (L and R together)
+
+| Input | Starts as | Rests on |
+| --- | --- | --- |
+| Left stick (left/right) | yaw | guess: CONTROLLERS.md |
+| Left stick (up/down) | throttle, collective | guess: CONTROLLERS.md |
+| Right stick (left/right) | roll | guess: CONTROLLERS.md |
+| Right stick (up/down) | pitch | guess: CONTROLLERS.md |
+| B | flightMode | guess: CONTROLLERS.md |
+| A | rescue | guess: CONTROLLERS.md |
+| Y | gear, arm, throttleHold | gear: guess: CONTROLLERS.md; [MSFS default Xbox controller layout](https://flyawaysimulation.com/news/4965/). arm, throttleHold: guess: CONTROLLERS.md |
+| X | parkingBrake | guess: CONTROLLERS.md; [MSFS default Xbox controller layout](https://flyawaysimulation.com/news/4965/) |
+| L | flaps −, turtle | flaps: guess: CONTROLLERS.md; [MSFS default Xbox controller layout](https://flyawaysimulation.com/news/4965/). turtle: guess: CONTROLLERS.md |
+| R | flaps + | guess: CONTROLLERS.md; [MSFS default Xbox controller layout](https://flyawaysimulation.com/news/4965/) |
+| ZL | brake | guess: CONTROLLERS.md; [Aerofly FS controls manual](https://www.aerofly.com/dokuwiki/doku.php/manual:controls) |
+| ZR | fastForward | guess: CONTROLLERS.md |
+| − (minus) | view | guess: CONTROLLERS.md |
+| + (plus) | menu | guess: CONTROLLERS.md |
+| Left stick (press) | reset | guess: CONTROLLERS.md |
+| Right stick (press) | resetView | guess: CONTROLLERS.md; [Ace Combat 7 Switch default controls](https://strategywiki.org/wiki/Ace_Combat_7:_Skies_Unknown/Controls) |
+| D-pad up | lookUp + | guess: CONTROLLERS.md; [Ace Combat 7 Switch default controls](https://strategywiki.org/wiki/Ace_Combat_7:_Skies_Unknown/Controls) |
+| D-pad down | lookUp − | guess: CONTROLLERS.md; [Ace Combat 7 Switch default controls](https://strategywiki.org/wiki/Ace_Combat_7:_Skies_Unknown/Controls) |
+| D-pad left | lookSide − | guess: CONTROLLERS.md; [Ace Combat 7 Switch default controls](https://strategywiki.org/wiki/Ace_Combat_7:_Skies_Unknown/Controls) |
+| D-pad right | lookSide + | guess: CONTROLLERS.md; [Ace Combat 7 Switch default controls](https://strategywiki.org/wiki/Ace_Combat_7:_Skies_Unknown/Controls) |
+| HOME | nothing |  |
+| Capture | outsideView | guess: CONTROLLERS.md |
+
+#### Emax E8
+
+| Input | Starts as | Rests on |
+| --- | --- | --- |
+| Left stick (left/right) | yaw | looked up: By type |
+| Left stick (up/down) | throttle | looked up: By type |
+| Right stick (left/right) | roll | looked up: By type |
+| Right stick (up/down) | pitch | looked up: By type |
+| AUX1 | arm | looked up: [Emax E8 manual (copy)](https://manuals.plus/emax/e8-transmitter-manual) |
+| AUX2 | flightMode | looked up: [Emax E8 manual (copy)](https://manuals.plus/emax/e8-transmitter-manual) |
+| AUX3 | nothing |  |
+| AUX4 | turtle | looked up: [Emax E8 manual (copy)](https://manuals.plus/emax/e8-transmitter-manual) |
+
+#### Meta Quest 3 Touch Plus (left)
+
+| Input | Starts as | Rests on |
+| --- | --- | --- |
+| Thumbstick (left/right) | yaw | guess: By type |
+| Thumbstick (up/down) | throttle | guess: By type |
+| Trigger | nothing |  |
+| Grip | nothing |  |
+| Thumbstick (press) | nothing |  |
+| X | flightMode | guess: By type |
+| Y | arm | guess: By type |
+| Thumbrest | nothing |  |
+| Menu | menu | guess: named so in the browser |
+
+#### Meta Quest 3 Touch Plus (right)
+
+| Input | Starts as | Rests on |
+| --- | --- | --- |
+| Thumbstick (left/right) | roll | guess: By type |
+| Thumbstick (up/down) | pitch | guess: By type |
+| Trigger | nothing |  |
+| Grip | nothing |  |
+| Thumbstick (press) | nothing |  |
+| A | view | guess: By type |
+| B | turtle | guess: By type |
+| Thumbrest | nothing |  |
+
+### Where they disagree
+
+- **RadioMaster Pocket, SC:** the game has view; the seed has flaps.
+- **RadioMaster Pocket, SD:** the game has turtle, flaps; the seed has turtle, throttleHold.
+- **Xbox-style controller, in the seed:** 16 of its 20 inputs start as something else than on every gamepad in the standard layout: A nothing, not flightMode; B view, not rescue; X gear, not gear, arm, throttleHold; Y nothing, not parkingBrake; LB throttleHold, turtle, not flaps −, turtle; RB flightMode, not flaps +; LT nothing, not brake; RT nothing, not fastForward; View reset, not view; Menu arm, not menu; Left stick (press) nothing, not reset; Right stick (press) nothing, not resetView; D-pad up nothing, not lookUp; D-pad down nothing, not lookUp; D-pad left nothing, not lookSide; D-pad right nothing, not lookSide.
+- **Flaps on a radio:** the table says 3-position switch or knob; the RadioMaster Pocket has it on SD.
+- **Throttle hold on a radio:** the table says 2-position switch; the RadioMaster Pocket has it nowhere.
+- **Change view on a radio:** the table says momentary button; the RadioMaster Pocket has it on SC.
+- **Flight mode on a gamepad:** the table says shoulder button, Press steps; the Xbox One Game Controller has it on Button A.
+- **Arm on a gamepad:** the table says Start / Menu; the Xbox One Game Controller has it on Button X.
+- **Flaps on a gamepad:** the table says d-pad up/down; the Xbox One Game Controller has it on Button Right Bumper and Button Left Bumper.
+- **Throttle hold on a gamepad:** the table says shoulder button; the Xbox One Game Controller has it on Button X.
+- **Reset on a gamepad:** the table says Back / View; the Xbox One Game Controller has it on Left Joystick Press.
+- **Change view on a gamepad:** the table says top face button; the Xbox One Game Controller has it on View.
+- **Throttle hold on a flight stick:** the table says base button; the Thrustmaster T.Flight HOTAS One has it nowhere.
+- **Reset on a flight stick:** the table says base button; the Thrustmaster T.Flight HOTAS One has it nowhere.
+- **Change view on a flight stick:** the table says hat; the Thrustmaster T.Flight HOTAS One has it on VIEW.
+
+<!-- to here -->
 
 ## Names from SDL
 
@@ -333,7 +568,7 @@ Ship marks every layout and mapping of it, and writes that controller, and no ot
 (the manager's dev server, `gameFile.ts`), which the game imports
 (`packages/core/src/controllers/shipped.ts`). The game works offline with only that file. After a
 later change the button is "Ship these changes", until the file has them (`gameIsCurrent`). A
-controller already in the file under the same name is replaced. Commit the file; players get it with
+controller already in the file under the same name is replaced. Then `pnpm controllers defaults` (Default actions). Commit both; players get it with
 the next release. `pnpm controllers export` writes every shipped controller at once.
 
 ## At runtime

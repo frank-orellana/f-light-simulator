@@ -96,6 +96,9 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       A default is the game action an input starts with. The seed (`packages/core/src/data/controllers/seed.json`)
       and the "By type" table in CONTROLLERS.md must say the same, and each default must say what it rests on:
       `tested`, `looked_up` or `guessed` (CONTROLLER_DB.md, "Seed").
+      - [ ] Frank: settle the 15 places where the defaults disagree (CONTROLLER_DB.md, Default actions, "Where they disagree"). The short of it: bring
+        the "By type" table and the game's "Usually: ..." hints to what ships; give the HOTAS One a reset and a throttle hold, and the
+        Pocket a throttle hold (its SD has flaps in their place); drop the seed's old Xbox-style pad.
       - [ ] The standard gamepad layout is the reference, as it ships: flight mode on A, flaps on the bumpers, Y the
         parking brake. "By type" still says Gamepad: flight mode on a shoulder button, flaps on d-pad up and down, gear
         on a face button. Make the table and the layout agree, and change the layout only where it is wrong.
@@ -113,8 +116,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Rudder: the default rudder input for each controller, and the suggestion (see Rudder above).
       - [ ] Defaults on guessed inputs stay marked as guesses until Record confirms them (HOTAS One in Edge or Chrome:
         12 of 22; Emax E8: all of it).
-      - [ ] Write the result as one list (controller, input, default action, source) in CONTROLLER_DB.md, so the next
-        audit starts from it.
 - [ ] Voice commands (Frank, 2026-12-26): the findings are in docs/VOICE_COMMANDS.md. Frank decides
       whether to build them; first the measurements its Performance section lists, on the kPad and in
       the desktop app.
