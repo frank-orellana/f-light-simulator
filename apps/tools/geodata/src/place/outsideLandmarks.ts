@@ -145,6 +145,8 @@ export function closedRows(faces: readonly OutsideFace[]): [x0: number, x1: numb
     if (o >= side) todo.push(o - side);
     if (o < side * (side - 1)) todo.push(o + side);
   }
+  // A wall less than half a metre into a cell covers no middle there, and a trunk has its thickness: a metre past what stands is its own too. After the yards, whose gates stay as wide.
+  top.forEach((y, o) => { if (y > TREE) for (const k of [-1, 0, 1]) for (const m of [-1, 0, 1]) open[Math.floor((Math.floor(o / (side * fine)) + k) / fine) * side + Math.floor((o % (side * fine) + m) / fine)] = 0; });
   const rows: [number, number, number][] = [];
   for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) if (!open[j * side + i]) { const from = i; while (i < side && !open[j * side + i]) i++; rows.push([(from - n) * PLOT, (i - n) * PLOT, (j - n) * PLOT]); }
   return rows;

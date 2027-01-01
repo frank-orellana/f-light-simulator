@@ -149,6 +149,9 @@ test('no tree under it or in what it encloses, but on its lawns', () => {
   const rows = closedRows([...ring, ...quad([-60, 0.2, -60], [-60, 0.2, 60], [60, 0.2, 60], [60, 0.2, -60], GRASS)]), closed = (x: number, z: number) => rows.some(([x0, x1, z0]) => x >= x0 && x < x1 && z >= z0 && z < z0 + 4);
   assert.ok(closed(0, 0) && closed(35, 0));
   assert.ok(!closed(50, 0) && !closed(0, -55));
+  // A wall that ends a hand's breadth into a cell keeps its corner too, and a metre by it.
+  const house = closedRows(box([-20.3, 0, -20.3], [20.3, 9, 20.3], STONE, ROOF)), by = (at: number) => house.some(([x0, x1, z0]) => at >= x0 && at < x1 && at >= z0 && at < z0 + 4);
+  assert.ok(by(-20.2) && by(20.2) && by(20.6) && !by(25));
 });
 
 test('far away a dome stays round, a wall straight, and windows go', () => {
