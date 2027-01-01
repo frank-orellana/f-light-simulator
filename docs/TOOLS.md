@@ -76,6 +76,7 @@ into the root `package.json`. `pnpm check` fails on a root command that the dash
 | Try other trees in the whole game, from library models or `.glb` files | `pnpm tree-set <set>`, then `?tree_set=<set>` (TREES.md, "Tree sets") |
 | List what every controller input starts as, and where that is disputed | `pnpm controllers defaults` writes it into CONTROLLER_DB.md, Default actions |
 | Name controllers from SDL's database | `pnpm controllers sdl-names` (CONTROLLER_DB.md, Names from SDL) |
+| Update what free lists say of controllers (type, maker, remapped by a browser) | `pnpm controllers facts` (CONTROLLER_DB.md, Facts from free lists) |
 | Redraw the ground's close-up detail (grass, dirt, paving) | `pnpm assets ground` |
 | Make, change, look at or delete a 3D model as an agent | The `f-light-models` MCP tools, while the track builder runs (MODELS.md, "Working with an agent"); after changing them, `pnpm --filter race-track-builder agent-trial` |
 | Rebuild the props' models from their model files | `pnpm models --files` (no Blender; the model editor does it when it saves) |

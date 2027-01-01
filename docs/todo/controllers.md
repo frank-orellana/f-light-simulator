@@ -68,28 +68,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             - [ ] Record what they send.
             - [ ] Check it against the xr-standard mapping.
       - [ ] The gaps still open in the code: CONTROLLERS.md, Gaps (2, 5 to 10).
-- [ ] More controllers from free databases (names from SDL_GameControllerDB are in: CONTROLLER_DB.md,
-      "Names from SDL"). Four more, checked 2026-12-23, licence from each file's header; none
-      imported, because each changes what the controller screens show (the controllers lane's):
-      - [ ] SDL's `src/joystick/controller_list.h` (zlib, Valve's notice in the file; the same
-        terms as the names already taken): 629 vendor:product ids with a controller type, mostly
-        Xbox 360 (194), Xbox One (195), PS3 (81), PS4 (62), PS5 (15) and Switch kinds. The most
-        useful: face-button labels (A/B or cross/circle) and which drawing to show. Can use: import
-        type by id with a script like `import-sdl-names.ts`, keep the zlib notice beside the data.
-      - [ ] Chromium's `device/gamepad/gamepad_standard_mappings_{win,linux,mac}.cc` and
-        `gamepad_id_list.cc` (BSD-3): about 38 pads remapped to the standard layout on Windows and
-        67 on Linux, out of 550 known ids. The game already reads `mapping === 'standard'` live,
-        so this only helps the controller tool guess for a pad nobody has tested in Chrome or Edge.
-        Can use: ids and which pads are remapped, with the BSD notice in the credits.
-      - [ ] Firefox's `dom/gamepad/GamepadRemapping.cpp` (MPL 2.0, with Chromium's BSD notice for
-        the parts it took): 35 pads remapped. Same use as Chromium's, for Firefox. Can use the facts
-        (ids, button order); copying its code would bring MPL's file-level terms, so don't.
-      - [ ] The USB ID list (`usb.ids`, version 2026.11.25, from the usbids GitHub mirror; its
-        maintainers give it as GPL-2.0-or-later or BSD-3, to confirm on linux-usb.org, which the
-        cloud couldn't reach): 3,427 makers with their products. Useful for a maker name on an
-        unknown device; STM's 0483:5710 "Joystick in FS Mode" (radios on OpenTX/EdgeTX firmware) is
-        there, pid.codes' 1209:4f54 is not. Can use under BSD-3: maker names only would be small;
-        product names mostly repeat SDL's.
+- [ ] Use the facts from free lists (`padFacts`, CONTROLLER_DB.md) where a screen meets a controller
+      nobody has tested: its face buttons' labels, which drawing to show, a maker for one without a name.
 - [ ] Multiplayer on one device: several controllers, split screen, up to four players
       (2026-12-18, Frank). See also Multiple simultaneous views in DECISIONS.md.
 - [ ] **Audit the default action of every input** (Frank, 2026-12-27; the layout to-dos are folded in here).

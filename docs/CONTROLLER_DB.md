@@ -335,6 +335,26 @@ SDL knows best already come with the standard layout. It lists no RC radios and 
 sticks. The browser-side projects (gamepad-api-mappings, gamepad-helper, gamepad-node) are
 tiny, stale or not usable in a web page.
 
+## Facts from free lists
+
+`facts.json` and `usb-makers.json` (`packages/core/src/data/controllers/`) hold what others found out
+about controllers nobody has tested with the game, by USB `vendor:product`. `pnpm controllers facts`
+writes them from pinned commits (`scripts/import-controller-facts.ts`), `padFacts(key)` in
+`controllers/facts.ts` looks a key up, and the terms of each list are in `facts-LICENSES.txt` beside them.
+**No screen uses them yet**, and the game does not carry them.
+
+| What | From | How many |
+| --- | --- | --- |
+| Type (Xbox 360, PS4, Switch Pro...) and with it the labels on the face buttons | SDL's `controller_list.h` (zlib) | 612 ids |
+| Pads Chrome and Edge give the standard layout themselves, by system | Chromium's `gamepad_standard_mappings_*` (BSD) | 79 |
+| The same for Firefox: only the ids, as its file is MPL | Firefox's `GamepadRemapping.cpp` | 35 |
+| Whether it talks XInput, so Windows gives it the standard layout | Chromium's `gamepad_id_list.cc` (BSD) | 550, of them 218 XInput |
+| Maker, for a device with no name | `usb.ids`, the USB ID list (BSD or GPL, at our choice) | 3,430 |
+
+The labels are an inference from the type: a maker may print others. An id listed with two types gets
+none. Left out: products' names in `usb.ids` (they mostly repeat SDL's), how each browser moves the
+buttons (the game reads the layout live), and ids that stand for pads without one.
+
 ## The manager (`apps/tools/game-controllers`)
 
 A dev app of its own, like the track builder: `pnpm --filter game-controllers dev` while the local
