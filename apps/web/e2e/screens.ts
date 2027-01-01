@@ -1119,7 +1119,8 @@ export function countGraphics() {
     for (const { gl } of contexts.values()) {
       const taker = gl.isContextLost() ? null : gl.getExtension('WEBGL_lose_context');
       taker?.loseContext();
-      if (taker) setTimeout(() => taker.restoreContext(), away);
+      // Not one whose canvas the game has taken off the page meanwhile, as the menu's aircraft after Fly: the browser warns that it may not come back.
+      if (taker) setTimeout(() => { if ((gl.canvas as HTMLCanvasElement).isConnected) taker.restoreContext(); }, away);
     }
   } });
 }
@@ -1246,9 +1247,19 @@ export const lostContext = Object.assign(async (page: Page, note: Note) => {
   await page.waitForTimeout(1000);
   for (const until = Date.now() + SLOW; !(await graphics()).live && Date.now() < until;) await page.waitForTimeout(250);
   if (!(await graphics()).live) note('lost context, in the menu: its aircraft is never drawn again');
-  await fly.first().click();
-  await loading.waitFor();
-  await lose();
+  // Taken by the page itself as the loading screen comes: on a busy computer it can be gone again before this script looks.
+  const taken = page.evaluate((limit) => new Promise<void>((done, fail) => {
+    const late = setTimeout(() => fail(new Error('no loading screen after Fly')), limit);
+    const look = new MutationObserver(() => {
+      if (!document.querySelector('.race-loading')) return;
+      look.disconnect();
+      clearTimeout(late);
+      (globalThis as unknown as { __takeGraphics: (away: number) => void }).__takeGraphics(500);
+      done();
+    });
+    look.observe(document.body, { childList: true, subtree: true });
+  }), SLOW);
+  await Promise.all([fly.first().click(), taken]);
   await fly.waitFor({ state: 'detached', timeout: SLOW });
   await drawn('while a flight loads');
   await page.evaluate(() => { Object.assign(globalThis, { __axes: [0, -1, 0, 0] }); });
