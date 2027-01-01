@@ -22,6 +22,14 @@ export function fromShadow(at: Vector3, sunlight: Vector3, x: number, y: number,
 /** Meshes that see to this themselves (batch.ts): left as they are here. */
 export const choosesItself = new WeakSet<AbstractMesh>();
 
+/** Meshes drawn without the aircraft's shadow for now, it being far from them. */
+const without = new WeakSet<AbstractMesh>();
+/** Those drawn without it for good: another of their batch shows it for them (batch.ts). */
+const never = new WeakSet<AbstractMesh>();
+export const leaveAircraftOut = (mesh: AbstractMesh) => { never.add(mesh); };
+/** Whether the scenery's shadows fall on it (sceneryShade.ts): they do where only the aircraft's is left out. */
+export const showsShade = (mesh: AbstractMesh) => mesh.receiveShadows || without.has(mesh) || never.has(mesh);
+
 /** Where the aircraft's shadow falls in a scene, while only what is near it shows it. */
 const lines = new WeakMap<Scene, { at: Vector3; sunlight: Vector3 }>();
 /** Whether a mesh is to be drawn with the aircraft's shadow, for these planes of a camera: for those a batch draws (batch.ts). */
@@ -51,8 +59,6 @@ export function redraw(mesh: AbstractMesh) {
 }
 
 export function createAircraftShade(scene: Scene) {
-  /** Those that show it when near, drawn without now. */
-  const without = new WeakSet<AbstractMesh>();
   /** Materials whose shader with the shadow is made: making it as the aircraft nears a wall would hold a frame. */
   const made = new WeakSet();
   const isMade = (mesh: AbstractMesh) => {
