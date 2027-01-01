@@ -1699,9 +1699,12 @@ So the order matters (`startScene` and `menuLoading` in `App.vue`):
 1. The start menu's aircraft, alone. It loads under the welcome and the mode screen, and the menu
    keeps every aircraft it has loaded (`turntable.ts`): choosing a map does not load it again.
 2. Once the player has picked no other for 0.5 s, or taps Fly: the 3D view, with the model of the
-   aircraft in the menu (`prepareModel` in `scene.ts`), then the scenery. Behind the menu it is made ready and not drawn: the
-   build queue takes 16 ms of a frame, the shaders are asked for a part of the meshes at a time (`shadersAhead.ts`), and
-   the menu's aircraft stands still until that is done (`readying`), then turns, slowly at first (`turning.ts`).
+   aircraft in the menu (`prepareModel` in `scene.ts`), then the scenery. Behind the menu it is made ready and not drawn,
+   between the frames too (`betweenFrames`, `slices.ts`): first the field and the aircraft (`addFirst`, `buildQueue.ts`), then all shaders
+   are asked for, some meshes at a time (`shadersAhead.ts`), and the streamed world is built while those are being made. The menu's
+   aircraft stands still until the field's shaders are there (`readying`), not for the world, then turns, slowly at first
+   (`turning.ts`), and the world gets 4 ms a frame. **A material of the streamed world needs a stand-in** (`standInFor`,
+   `standIns.ts`), which asks for its shader at the start; without one Firefox holds the turning aircraft while it is made.
 3. Fly on the map already built keeps it.
 4. A free flight then starts under a loading screen, held, until nothing round the start is missing (`sceneryWaits` in `scene.ts`:
    tiles and photos on their way, builds, shaders), 12 s at most (`settleScenery` in `App.vue`). Meanwhile the build queue
@@ -1748,8 +1751,17 @@ What it gives (`pnpm bench --first`, High, Boston, HP Pavilion with Radeon graph
 | Fly until playable, s | 3.9 -> 1.2 | 2.5 -> 1.4 |
 | The flight's first 30 s: longest frame, ms | 50 -> 33 | 33 -> 25 |
 
-What fills those 9 s in Firefox: the page is never idle. The last 3 are the streamed world's (tiles' meshes, photos decoded and handed
-over). Turning as soon as the map itself was ready, 3 s sooner, gave 33 late frames, up to 125 ms, lost 1.2 s.
+How long it stands still, shortened since (the same laptop and preset, cold, medians of 2 to 4 runs, 2026-12-31), before -> after:
+
+| | Boston, Firefox | Boston, Chromium | Marshfield, Firefox | Marshfield, Chromium |
+|---|---|---|---|---|
+| It turns from, s after it shows | 8.7 -> 4.4 | 6.3 -> 3.1 | 6.2 -> 4.4 | 4.0 -> 2.9 |
+| While it turns, frames over 50 ms | 0 -> 1 | 0 -> 1 | 1 -> 1 | 0 -> 0 |
+| ... the longest, ms (the worst run) | 18 -> 251 | 17 -> 83 | 83 -> 150 | 17 -> 50 |
+| Fly until playable, s | 1.1 -> 1.1 | 1.4 -> 1.4 | 1.2 -> 1.3 | 1.4 -> 1.4 |
+
+Those over 83 ms come in its first 0.1 s, when it hardly turns yet. What is left in Firefox is its one thread for shaders: Boston's 40
+take 3 s of it on a faster PC.
 
 **What makes the first seconds stutter** (`pnpm bench --first --why`, RTX 2060, 3440 × 1440, 2026-12-30), and so what to keep to:
 
@@ -1759,11 +1771,19 @@ over). Turning as soon as the map itself was ready, 3 s sooner, gave 33 late fra
     - A light that is one of the scene's makes room in every shader: at the end of each model Babylon's glTF loader sets
       every material's `maxSimultaneousLights` to the scene's count of lights, and all were linked again. Those that only cast the scenery's
       shadows are not the scene's now (`sceneryShade.ts`): 8 shaders fewer.
+    - Babylon leaves shadows out of a shader while nothing casts, so with no aircraft yet each was made without and then with them: a mesh that
+      is never drawn is always in the list (`sun.ts`). It writes the index buffer's width into each too, for WebGPU only (`sameShaders.ts`).
+    - Direct3D's compiler is slow over loops and lists indexed by what is not known: the photos' packing shader (`packPhoto.ts`) works on four pixels at
+      a time, 1.2 -> 0.7 s. Its two rounds of refining take 0.45 s of that; without them photos have 3 % more error, trees' alpha 12 %.
     - Two material plugins with the same priority go in by which was made first, and each order is a shader of its own.
       Every plugin has its own number.
 - **A picture given to WebGL as an image is decoded there and then**, on the page's own thread: 200 ms for each of a map's two photos.
-  A new photo goes through `readPhoto()` and `photoTexture()` (`photoTexture.ts`), not `new Texture(url)`: a worker asks for it, and Chrome decodes it there; Firefox still does so on the page. Not with
-  `img.decode()`: Firefox keeps such a picture for half a minute, and letting go of a map's two then held one frame for 50-117 ms, in flight.
+  A new photo goes through `readPhoto()` and `photoTexture()` (`photoTexture.ts`), not `new Texture(url)`: a worker asks for it, and Chrome decodes it there. Firefox
+  decodes a worker's `createImageBitmap` on the page: there it is an `ImageDecoder`'s `VideoFrame`, whose upload costs the page nothing but the
+  graphics process 5 ms, so two a frame while something is seen (`PICTURE`, `buildQueue.ts`). A picture with alpha goes through `pngTexture()`
+  (`pngTexture.ts`), read in a worker and handed over 128 rows at a time: a `VideoFrame`'s colours are multiplied by its alpha, and
+  other ways decode it on the page (27-59 ms each of the trees' -> 5-20). Not with `img.decode()`: Firefox keeps such a picture for half a minute, and letting
+  go of a map's two then held one frame for 50-117 ms, in flight.
 - **A hidden view that is drawn costs what a seen one does**: up to 100 ms a frame, most of it `scene.isReady()`, which asks every mesh.
 
 From Fly, it waits for what is left of the scenery, in the menu; a player who looks longer waits less.
