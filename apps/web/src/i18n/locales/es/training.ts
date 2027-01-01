@@ -24,14 +24,14 @@ export const training = {
         : score !== undefined ? `Completada · ${score}%`
         : 'Completada',
     rowLowScore: (best: number, pass: number) => `Mejor ${best}% · pide ${pass}%`,
-    // "Tu control" (docs/TRAINING.md): how, el control del jugador en palabras; banners, los
+    // "Tu mando" (docs/TRAINING.md): how, el mando del jugador en palabras; banners, los
     // mensajes grandes (pocas palabras); tags, las etiquetas en las partes del avión.
     how: {
       trigger: (left: boolean) => `aprieta el gatillo ${left ? 'izquierdo' : 'derecho'}`,
       stick: (left: boolean, way: HowWay) => `palanca ${left ? 'izquierda' : 'derecha'} ${HOW_WAY_ES[way]}`,
       drag: (left: boolean, way: HowWay) => `arrastra la palanca ${left ? 'izquierda' : 'derecha'} ${HOW_WAY_ES[way]}`,
       keys: (keys: string) => `pulsa ${keys}`,
-      menuRemote: 'el botón Menú del control izquierdo',
+      menuRemote: 'el botón Menú del mando izquierdo',
       menuStart: 'el botón Start',
     },
     // Junto al botón Menú en una pantalla plana, con una flecha hacia él.
@@ -41,7 +41,7 @@ export const training = {
       pause: (how: string) => `Pausa cuando quieras: ${how}`,
       good: '¡Bien!',
       flew: '¡Volaste!',
-      // Un mando que pasa al jugador, o todos.
+      // Un control que pasa al jugador, o todos.
       steerYours: 'Ahora diriges tú; la potencia se mantiene',
       powerYours: 'Ahora también la potencia es tuya',
       noseYours: 'Ahora el morro: despega',
@@ -485,7 +485,7 @@ export const training = {
       },
       'realPlaneTakeoff.levelOut': {
         prompt: 'Deja que el morro baje hasta nivelar.',
-        hint: 'Centra los mandos y déjalos ahí.',
+        hint: 'Centra los controles y déjalos ahí.',
       },
       'realPlaneTakeoff.powerBack': {
         prompt: 'Baja la potencia a unos tres cuartos.',
