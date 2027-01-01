@@ -100,25 +100,28 @@ export function createBuildQueue() {
       const behind = on === 'headset' || wait > MANY ? BEHIND[on] * Math.min(1, wait / MANY) : 0, most = Math.min(MOST, Math.max(room, behind));
       const until = start + (covered && needs + (begun ? 1 : 0) ? COVERED : Math.min(most, LEAST + A_JOB * wait));
       let pictures = 0;
-      do {
-        const now: Begun | undefined = begun ?? (quick.size || jobs.size || ground.size ? undefined : begunLast);
-        if (now) {
-          let done: boolean | undefined = true; // also when it throws: not tried for ever
-          try { ({ done } = now.steps.next()); } finally { if (done) { if (now === begun) begun = undefined; else begunLast = undefined; } }
-        } else {
-          const pictured = quick.size && (covered ? !ground.size && !jobs.size : pictures < mayGive);
-          const list = pictured ? quick : ground.size ? ground : jobs.size ? jobs : quick.size ? undefined : far.size ? far : last;
-          const [next] = list ?? [];
-          if (!list || !next) break;
-          const [key, job] = next;
-          list.delete(key);
-          const steps = job();
-          if (steps === PICTURE) pictures++;
-          else if (steps) { if (list === last || list === far) begunLast = { key, steps, far: list === far }; else begun = { key, steps }; }
-        }
-      } while (performance.now() < until);
-      needed = quick.size + jobs.size + ground.size + (begun ? 1 : 0);
-      waiting = needed + far.size + last.size + (begunLast ? 1 : 0);
+      try {
+        do {
+          const now: Begun | undefined = begun ?? (quick.size || jobs.size || ground.size ? undefined : begunLast);
+          if (now) {
+            let done: boolean | undefined = true; // also when it throws: not tried for ever
+            try { ({ done } = now.steps.next()); } finally { if (done) { if (now === begun) begun = undefined; else begunLast = undefined; } }
+          } else {
+            const pictured = quick.size && (covered ? !ground.size && !jobs.size : pictures < mayGive);
+            const list = pictured ? quick : ground.size ? ground : jobs.size ? jobs : quick.size ? undefined : far.size ? far : last;
+            const [next] = list ?? [];
+            if (!list || !next) break;
+            const [key, job] = next;
+            list.delete(key);
+            const steps = job();
+            if (steps === PICTURE) pictures++;
+            else if (steps) { if (list === last || list === far) begunLast = { key, steps, far: list === far }; else begun = { key, steps }; }
+          }
+        } while (performance.now() < until);
+      } finally { // a job that failed is not waited for
+        needed = quick.size + jobs.size + ground.size + (begun ? 1 : 0);
+        waiting = needed + far.size + last.size + (begunLast ? 1 : 0);
+      }
     },
   };
 }

@@ -189,3 +189,13 @@ test('pictures over the two do not keep the ground, or end what is light to draw
   for (let i = 0; i < 9; i++) queue.run();
   assert.deepEqual(done, ['picture', 'picture', 'ground', 'picture', 'last', 'other']);
 });
+
+test('a job that fails is not waited for, nor tried again', () => {
+  const queue = createBuildQueue();
+  let tries = 0;
+  queue.add({}, () => { tries++; throw new Error('no such tile'); });
+  assert.throws(() => queue.run(), /no such tile/);
+  assert.deepEqual([buildsNeeded(), buildsWaiting()], [0, 0]);
+  queue.run();
+  assert.equal(tries, 1);
+});
