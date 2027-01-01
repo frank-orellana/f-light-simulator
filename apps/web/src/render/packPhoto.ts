@@ -21,43 +21,44 @@ uniform sampler2D photo;
 uniform int level;
 uniform ivec2 at; // the piece's first block
 out uvec4 block;
-uvec4 bits = uvec4(0u); // an output cannot be indexed
-vec4 c[16];
+// The block's 16 pixels, a row in each vector; what they all need is worked out four at a time, and no list is indexed by
+// what is not known: Direct3D's compiler took twice as long over the loops and lists of the same sums, pixel by pixel.
+vec4 R[4], G[4], B[4], A[4], places[4];
 bool opaque = true;
 const vec4 MATTERS = vec4(1.0, 1.0, 1.0, 2.0); // squares of each one's error: an outline is seen more than a shade
 #ifdef BC7
-const int TOP = 15;
-const float SHARE[16] = float[16](0., 4., 9., 13., 17., 21., 26., 30., 34., 38., 43., 47., 51., 55., 60., 64.);
+const float TOP = 15.0;
+#define SHARE(place) floor(((place) * 64.0 + 7.5) / 15.0) // of 64, as the blocks have it
 vec4 kept(vec4 v) { // 7 bits, and a last one that all four share: always 1 for opaque ones
   vec4 odd = clamp(floor(v * 0.5), 0.0, 127.0) * 2.0 + 1.0, even = clamp(floor(v * 0.5 + 0.5), 0.0, 127.0) * 2.0;
   return opaque || dot(odd - v, odd - v) <= dot(even - v, even - v) ? odd : even;
 }
 #else
-const int TOP = 7;
-const float SHARE[8] = float[8](0., 9., 18., 27., 37., 46., 55., 64.);
+const float TOP = 7.0;
+#define SHARE(place) floor(((place) * 64.0 + 3.5) / 7.0)
 vec4 kept(vec4 v) { // with alpha there is room for 192 values: of each four from either end, not the last
   vec4 whole = clamp(floor(v + 0.5), 0.0, 255.0), low = step(whole, vec4(127.0)), from = mix(255.0 - whole, whole, low);
   return opaque ? whole : whole - step(2.5, mod(from, 4.0)) * (low * 2.0 - 1.0);
 }
 #endif
-int places[16];
+#define ROWS(DO) DO(0) DO(1) DO(2) DO(3)
 float place(vec4 a, vec4 b) { // sets places; how far off the block is, squared
-  vec4 d = b - a;
-  float along = max(dot(d * d, MATTERS), 1e-6), off = 0.0;
-  for (int i = 0; i < 16; i++) {
-    int near = clamp(int(dot((c[i] - a) * d, MATTERS) / along * float(TOP) + 0.5), 0, TOP);
-    places[i] = near;
-    vec4 e = a + d * SHARE[near] / 64.0 - c[i];
-    off += dot(e * e, MATTERS);
-  }
-  return off;
+  vec4 d = b - a, along = d * MATTERS / max(dot(d * d, MATTERS), 1e-6), off = vec4(0.0);
+#define PLACE(k) { \\
+  vec4 near = clamp(floor(((R[k] - a.r) * along.r + (G[k] - a.g) * along.g + (B[k] - a.b) * along.b + (A[k] - a.a) * along.a) * TOP + 0.5), 0.0, TOP), t = SHARE(near) / 64.0; \\
+  places[k] = near; \\
+  vec4 r = a.r + d.r * t - R[k], g = a.g + d.g * t - G[k], b = a.b + d.b * t - B[k], e = a.a + d.a * t - A[k]; \\
+  off += r * r * MATTERS.r + g * g * MATTERS.g + b * b * MATTERS.b + e * e * MATTERS.a; }
+  ROWS(PLACE)
+  return dot(off, vec4(1.0));
 }
+#ifndef BC7
+uvec4 bits = uvec4(0u); // an output cannot be indexed
 void put(int at, int size, uint value) {
   int word = at >> 5, shift = at & 31;
   bits[word] |= value << shift;
   if (shift + size > 32) bits[word + 1] |= value >> (32 - shift);
 }
-#ifndef BC7
 /** Up to five ends of a list, from one on, each 6 bits and a third of a value: those thirds are packed together in 8 bits among them. */
 void putEnds(int at, uint ends[8], int from) {
   uint third[5] = uint[5](0u, 0u, 0u, 0u, 0u);
@@ -77,35 +78,43 @@ void putEnds(int at, uint ends[8], int from) {
 #endif
 void main() {
   ivec2 corner = (at + ivec2(gl_FragCoord.xy)) * 4, last = textureSize(photo, level) - 1;
-  vec4 mean = vec4(0.0), seen = vec4(0.0);
-  for (int i = 0; i < 16; i++) {
-    c[i] = texelFetch(photo, min(corner + ivec2(i & 3, i >> 2), last), level) * 255.0;
-    seen += vec4(c[i].rgb, 1.0) * c[i].a;
-    opaque = opaque && c[i].a > 254.5;
+  const vec4 ALL = vec4(1.0);
+  float seen = 0.0, least = 255.0;
+  vec3 colour = vec3(0.0);
+#define PIXEL(x, y) texelFetch(photo, min(corner + ivec2(x, y), last), level)
+#define READ(k) { \\
+  mat4 row = transpose(mat4(PIXEL(0, k), PIXEL(1, k), PIXEL(2, k), PIXEL(3, k))) * 255.0; \\
+  R[k] = row[0]; G[k] = row[1]; B[k] = row[2]; A[k] = row[3]; \\
+  seen += dot(A[k], ALL); colour += vec3(dot(R[k], A[k]), dot(G[k], A[k]), dot(B[k], A[k])); \\
+  least = min(least, min(min(A[k].x, A[k].y), min(A[k].z, A[k].w))); }
+  ROWS(READ)
+  opaque = least > 254.5;
+  if (seen > 0.0) { // what is clear takes the colour of what is seen, and leaves the line to that
+    colour /= seen;
+#define CLEAR(k) { vec4 own = min(A[k] / 128.0, 1.0); R[k] = mix(vec4(colour.r), R[k], own); G[k] = mix(vec4(colour.g), G[k], own); B[k] = mix(vec4(colour.b), B[k], own); }
+    ROWS(CLEAR)
   }
-  for (int i = 0; i < 16; i++) { // what is clear takes the colour of what is seen, and leaves the line to that
-    if (seen.a > 0.0) c[i].rgb = mix(seen.rgb / seen.a, c[i].rgb, min(c[i].a / 128.0, 1.0));
-    mean += c[i] / 16.0;
-  }
+  vec4 mean = vec4(0.0);
+#define ADD(k) mean += vec4(dot(R[k], ALL), dot(G[k], ALL), dot(B[k], ALL), dot(A[k], ALL)) / 16.0;
+  ROWS(ADD)
   mat4 vary = mat4(0.0); // how the colours, and the alpha, vary together
-  for (int i = 0; i < 16; i++) { vec4 d = c[i] - mean; vary += outerProduct(d, d); }
+#define VARY(k) { mat4 d = mat4(R[k] - mean.r, G[k] - mean.g, B[k] - mean.b, A[k] - mean.a); vary += transpose(d) * d; }
+  ROWS(VARY)
   vec4 axis = vary[3].w > 1.0 ? vary[3] : vec4(1.0); // from the alpha's: from all alike, a crown darker than what is round it could hide it
-  for (int i = 0; i < 6; i++) {
-    axis = vary * axis;
-    axis /= max(max(max(abs(axis.x), abs(axis.y)), max(abs(axis.z), abs(axis.w))), 1e-6);
-  }
+#define TURN axis = vary * axis; axis /= max(max(max(abs(axis.x), abs(axis.y)), max(abs(axis.z), abs(axis.w))), 1e-6);
+  TURN TURN TURN TURN TURN TURN
   float len = length(axis);
   axis = len > 1e-3 ? axis / len : vec4(0.5);
-  float lo = 1e9, hi = -1e9;
-  for (int i = 0; i < 16; i++) { float t = dot(c[i] - mean, axis); lo = min(lo, t); hi = max(hi, t); }
-  vec4 a = kept(mean + axis * lo), b = kept(mean + axis * hi);
+  vec4 lows = vec4(1e9), highs = vec4(-1e9);
+#define ENDS(k) { vec4 t = (R[k] - mean.r) * axis.r + (G[k] - mean.g) * axis.g + (B[k] - mean.b) * axis.b + (A[k] - mean.a) * axis.a; lows = min(lows, t); highs = max(highs, t); }
+  ROWS(ENDS)
+  vec4 a = kept(mean + axis * min(min(lows.x, lows.y), min(lows.z, lows.w))), b = kept(mean + axis * max(max(highs.x, highs.y), max(highs.z, highs.w)));
   float off = place(a, b);
   for (int turn = 0; turn < 2; turn++) { // the ends that suit those places best
     float aa = 0.0, ab = 0.0, bb = 0.0; vec4 ac = vec4(0.0), bc = vec4(0.0);
-    for (int i = 0; i < 16; i++) {
-      float t = SHARE[places[i]] / 64.0, s = 1.0 - t;
-      aa += s * s; ab += s * t; bb += t * t; ac += s * c[i]; bc += t * c[i];
-    }
+#define SUIT(k) { vec4 t = SHARE(places[k]) / 64.0, s = 1.0 - t; aa += dot(s, s); ab += dot(s, t); bb += dot(t, t); \\
+    ac += vec4(dot(s, R[k]), dot(s, G[k]), dot(s, B[k]), dot(s, A[k])); bc += vec4(dot(t, R[k]), dot(t, G[k]), dot(t, B[k]), dot(t, A[k])); }
+    ROWS(SUIT)
     float det = aa * bb - ab * ab;
     if (det < 1e-4) break;
     vec4 a2 = kept((ac * bb - bc * ab) / det), b2 = kept((bc * aa - ac * ab) / det);
@@ -115,33 +124,30 @@ void main() {
   }
   place(a, b);
 #ifdef BC7
-  bool turned = places[0] > 7; // the first place is kept without its highest bit
+  bool turned = places[0].x > 7.0; // the first place is kept without its highest bit
 #else
   bool turned = a.x + a.y + a.z > b.x + b.y + b.z; // the darker end first, or it is read another way
 #endif
   if (turned) { vec4 t = a; a = b; b = t; }
   uvec4 ua = uvec4(a), ub = uvec4(b);
+#define KEPT(k) uvec4(turned ? TOP - places[k] : places[k])
+  uvec4 p0 = KEPT(0), p1 = KEPT(1), p2 = KEPT(2), p3 = KEPT(3);
 #ifdef BC7
-  put(0, 7, 64u); // mode 6
-  for (int i = 0; i < 4; i++) { put(7 + i * 14, 7, ua[i] >> 1); put(14 + i * 14, 7, ub[i] >> 1); }
-  put(63, 1, ua.a & 1u);
-  put(64, 1, ub.a & 1u);
+  // Mode 6: seven bits of each end's red, green, blue and alpha in turn, their last bits, then the places, of 4 bits.
+  uvec4 ha = ua >> 1, hb = ub >> 1;
+#define PLACES(p, q) (p.x | p.y << 4 | p.z << 8 | p.w << 12 | q.x << 16 | q.y << 20 | q.z << 24 | q.w << 28)
+  block = uvec4(64u | ha.r << 7 | hb.r << 14 | ha.g << 21 | hb.g << 28, hb.g >> 4 | ha.b << 3 | hb.b << 10 | ha.a << 17 | hb.a << 24 | (ua.a & 1u) << 31,
+    (ub.a & 1u) | p0.x << 1 | (PLACES(p0, p1) & ~15u), PLACES(p2, p3));
 #else
   put(0, 17, opaque ? 0x10053u : 0x18053u); // 4x4 places of 3 bits, one line, ends as plain red, green and blue, and alpha
   uint ends[8];
   for (int i = 0; i < 4; i++) { ends[i * 2] = ua[i]; ends[i * 2 + 1] = ub[i]; }
   if (opaque) for (int i = 0; i < 6; i++) put(17 + i * 8, 8, ends[i]);
   else { putEnds(17, ends, 0); putEnds(55, ends, 5); }
-#endif
-  for (int i = 0; i < 16; i++) {
-    uint p = uint(turned ? TOP - places[i] : places[i]);
-#ifdef BC7
-    put(i == 0 ? 65 : 64 + i * 4, i == 0 ? 3 : 4, p);
-#else
-    for (int bit = 0; bit < 3; bit++) put(127 - i * 3 - bit, 1, (p >> bit) & 1u); // from the end, backwards
-#endif
-  }
+  uint p[16] = uint[16](p0.x, p0.y, p0.z, p0.w, p1.x, p1.y, p1.z, p1.w, p2.x, p2.y, p2.z, p2.w, p3.x, p3.y, p3.z, p3.w);
+  for (int i = 0; i < 16; i++) for (int bit = 0; bit < 3; bit++) put(127 - i * 3 - bit, 1, (p[i] >> bit) & 1u); // from the end, backwards
   block = bits;
+#endif
 }`;
 
 /** side: a piece's, in blocks; most: the largest it may still become; over: how many in a row cost too much. asked: the card's own time for one, on its way. */
