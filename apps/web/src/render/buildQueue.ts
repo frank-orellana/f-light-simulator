@@ -16,8 +16,11 @@ const COVERED = 100;
  * it over and is let go by the headset before the next may begin, all in the same frame.
  */
 const SPARE = { screen: 4, headset: 7 }, FLOOR = { screen: 1, headset: 0.5 };
-/** With more jobs than these waiting a frame may be late: the scenery is far behind. */
-const MANY = 120;
+/**
+ * With as many jobs waiting, or more, the scenery is far behind, and a frame builds for so long even if it is late for it. In a
+ * headset every frame was, for a second at a time: it builds less, and the more the nearer it is to that.
+ */
+const MANY = 120, BEHIND = { screen: MOST, headset: 4 };
 
 /**
  * How long a frame may build and still be in time for the screen, asked once all else in it is done. Built without
@@ -64,10 +67,10 @@ export function createBuildQueue() {
     addQuick(key: object, job: Job) { add(quick, key, job); },
     /** After all of those, and halted while there are any: what only makes the scene lighter to draw. */
     addLast(key: object, job: Job) { add(last, key, job); },
-    /** Each frame. covered: a loading screen is over the view; room: ms left of the frame (createFrameRoom), none given where it is late anyway. */
-    run(covered = false, room = MOST) {
+    /** Each frame. covered: a loading screen is over the view; room: ms left of the frame (createFrameRoom), none given where it is late anyway; on: what shows it. */
+    run(covered = false, room = MOST, on: keyof typeof BEHIND = 'screen') {
       if (!quick.size && !jobs.size && !ground.size && !last.size && !begun && !begunLast) return;
-      const wait = quick.size + jobs.size + ground.size, most = wait > MANY ? MOST : Math.min(MOST, room);
+      const wait = quick.size + jobs.size + ground.size, behind = on === 'headset' || wait > MANY ? BEHIND[on] * Math.min(1, wait / MANY) : 0, most = Math.min(MOST, Math.max(room, behind));
       const until = performance.now() + (covered ? COVERED : Math.min(most, LEAST + A_JOB * wait));
       do {
         const now: Begun | undefined = begun ?? (quick.size || jobs.size || ground.size ? undefined : begunLast);

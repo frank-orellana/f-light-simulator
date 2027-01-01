@@ -118,3 +118,15 @@ test('a frame with no room still builds one step', () => {
   while (!seen.length) queue.run(false, -5);
   assert.deepEqual(seen, [0]);
 });
+
+test('far behind, a screen\'s frame builds on though it is late for it; a headset\'s less, and the more the more waits', (t) => {
+  let now = 0; // ms, a tenth each step
+  t.mock.method(performance, 'now', () => now);
+  const spent = (jobs: number, on: 'screen' | 'headset') => {
+    const queue = createBuildQueue(), start = now;
+    for (let i = 0; i < jobs; i++) queue.add({}, function* () { for (;;) { now += 0.1; yield; } });
+    queue.run(false, 0.5, on);
+    return Math.round(now - start);
+  };
+  assert.deepEqual([spent(130, 'screen'), spent(60, 'screen'), spent(130, 'headset'), spent(60, 'headset')], [8, 1, 4, 2]);
+});

@@ -950,7 +950,8 @@ export function startRenderer(
     warm ||= scene.isReady();
     // Last, in what is left of the frame: it shows in the next one.
     const drawn = performance.now();
-    builds.run(covered, frameRoom(dt * 1000, drawn - now, vr ? 'headset' : 'screen'));
+    const on = vr ? 'headset' : 'screen';
+    builds.run(covered, frameRoom(dt * 1000, drawn - now, on), on);
     const built = performance.now() - drawn;
     cost.cpu = drawn + built - now;
     cost.sim = simEnd - simStart;
