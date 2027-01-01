@@ -627,6 +627,11 @@ const farStart = (usual: MapAnchor | undefined) => (usual && !usual.spawn && !on
 const sceneryLoading = ref(false);
 const SCENERY_QUIET = 12;
 let sceneryWaited = 0, sceneryQuiet = 0;
+let builtAnew = false; // the 3D view, behind the menu (applyGraphics)
+watch(flying, (now) => {
+  if (now && builtAnew && !inVr.value) coverScenery(true);
+  if (now) builtAnew = false;
+});
 function coverScenery(on: boolean) {
   sceneryLoading.value = on;
   sceneryWaited = sceneryQuiet = 0;
@@ -1315,7 +1320,10 @@ async function applyGraphics(graphics: GraphicsSettings) {
   renderer = undefined; // asked again before the new one is up: that one takes the latest settings
   canvasKey.value++;
   await nextTick(); // the new canvas is in the page
-  startRendering();
+  if (!startRendering()) return;
+  // All of the scenery is built again, seen as a blur: under the loading screen, once the flight is back in view.
+  if (flying.value) coverScenery(true);
+  else builtAnew = true;
 }
 
 /** never: "Don't show this again" was ticked. */
