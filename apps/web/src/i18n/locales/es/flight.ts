@@ -186,6 +186,11 @@ export const flight: typeof enFlight = {
     soundUnlock: 'Haz clic, toca o pulsa una tecla para activar el sonido',
   },
   fileNotSaved: 'No se pudo guardar el archivo',
+  savedTrouble: {
+    damaged: 'Parte de lo guardado en este dispositivo estaba dañado y vuelve a como era al principio. Lo demás sigue como lo dejaste.',
+    refused: 'Este navegador no deja que el juego guarde, o su almacenamiento está lleno. Lo que cambies dura hasta que cierres el juego.',
+    close: 'Cerrar',
+  },
   bug: {
     report: 'Avisar de un fallo', tip: 'Avisar de un fallo (F9)', dismiss: 'Ahora no',
     alerts: { crash: 'El juego se detuvo la última vez.', fatal: 'Algo ha fallado.' },

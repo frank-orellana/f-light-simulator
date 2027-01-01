@@ -31,22 +31,37 @@ const keyOf = ({ slug, version }: Pick<ResolvedPlaceEntry, 'slug' | 'version'>) 
 const cacheOf = (entry: ResolvedPlaceEntry) => PREFIX + keyOf(entry);
 const canStore = () => typeof caches !== 'undefined';
 
-function readStored(): StoredPlace[] {
+/** A place of the list as it was written: it lasts for years, and may be broken. */
+function readPlace(saved: StoredPlace | null): StoredPlace | undefined {
+  const entry = saved?.entry;
+  if (!entry || ![entry.slug, entry.name, entry.manifestUrl, entry.basePath].every((text) => typeof text === 'string' && text)) return undefined;
+  if (![entry.version, entry.bytes, entry.lat ?? 0, entry.lon ?? 0].every(Number.isFinite)) return undefined;
+  return { entry, lastUsed: Number.isFinite(saved.lastUsed) ? saved.lastUsed : 0, whole: saved.whole === true, kept: saved.kept === true };
+}
+/** lost: some of the list was broken, and is left out. */
+function readStored(): { places: StoredPlace[]; lost: boolean } {
+  let text: string | null = null;
+  try { text = localStorage.getItem(META_KEY); } catch { /* not allowed */ }
+  if (text === null) return { places: [], lost: false };
   try {
-    const list = JSON.parse(localStorage.getItem(META_KEY) ?? '[]') as StoredPlace[];
-    return Array.isArray(list) ? list.filter((p) => p?.entry?.slug && p.entry.manifestUrl) : [];
+    const list = JSON.parse(text) as (StoredPlace | null)[], places = Array.isArray(list) ? list.map(readPlace).filter((p) => p !== undefined) : [];
+    return { places, lost: !Array.isArray(list) || places.length < list.length };
   } catch {
-    return [];
+    return { places: [], lost: true };
   }
 }
+const read = readStored();
+/** Some of the list of them was broken when the game started. */
+export const placesLost = read.lost;
 /** The places with files here, the last flown first. */
-export const storedPlaces = shallowRef<readonly StoredPlace[]>(readStored());
+export const storedPlaces = shallowRef<readonly StoredPlace[]>(read.places);
 function store(list: StoredPlace[]) {
   storedPlaces.value = list.sort((a, b) => b.lastUsed - a.lastUsed);
   try {
     localStorage.setItem(META_KEY, JSON.stringify(list));
   } catch { /* full or not allowed: the files are only not found again */ }
 }
+if (placesLost) store(read.places); // whole again: said once
 const others = (entry: ResolvedPlaceEntry) => storedPlaces.value.filter((p) => keyOf(p.entry) !== keyOf(entry));
 export const isKept = (slug: string) => storedPlaces.value.some((p) => p.kept && p.entry.slug === slug);
 export const isHere = (slug: string) => storedPlaces.value.some((p) => isWhole(p) && p.entry.slug === slug);

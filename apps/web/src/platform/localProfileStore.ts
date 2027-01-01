@@ -1,10 +1,10 @@
-import { defaultProfile, lostInSaving, migrateProfile, type Profile, type ProfileStore } from '@f-light/core/profile';
+import { damagedIn, defaultProfile, isNewer, lostInSaving, migrateProfile, type Profile, type ProfileStore } from '@f-light/core/profile';
 import { mergeForSave } from '@f-light/core/profileMerge';
-import { describeError } from './errors';
+import { tellSavedTrouble } from './savedTrouble';
 import { reportError } from './telemetry';
 
 const KEY = 'f-light.profile';
-/** A profile that could not be read, kept as it was: calibrations in it can still be saved by hand. */
+/** The last profile that could not be read whole, or was a newer game's, kept as it was: calibrations in it can still be saved by hand. */
 const BROKEN_KEY = 'f-light.profile.broken';
 
 // This tab's own profile as it first loaded it, then as it last saved it. Another tab (or one
@@ -16,10 +16,19 @@ let base: Profile | null = null;
 // A plain copy: the profile the game saves is a Vue reactive object, which structuredClone refuses.
 const copy = (profile: Profile): Profile => JSON.parse(JSON.stringify(profile)) as Profile;
 
-const stored = (): Profile | null => {
+/** What is stored, and what of it could not be read: all of it ('') when it is no profile. Throws when the browser does not let it be read. */
+function stored(): { profile: Profile | null; text: string | null; damaged: string[]; newer?: boolean } {
   const text = localStorage.getItem(KEY);
-  return text ? migrateProfile(JSON.parse(text)) : null;
-};
+  if (text === null) return { profile: null, text, damaged: [] };
+  let saved: unknown;
+  try { saved = JSON.parse(text); } catch { /* cut short, or no JSON at all */ }
+  const damaged = damagedIn(saved);
+  return { profile: damaged[0] === '' ? null : migrateProfile(saved), text, damaged, newer: isNewer(saved) };
+}
+/** Before the next save writes over it. */
+function setAside(text: string) {
+  try { localStorage.setItem(BROKEN_KEY, text); } catch { /* full, or not allowed */ }
+}
 
 export interface LocalProfileStore extends ProfileStore {
   save(profile: Profile, mode?: 'merge' | 'replace'): Promise<void>;
@@ -28,23 +37,23 @@ export interface LocalProfileStore extends ProfileStore {
 export const localProfileStore: LocalProfileStore = {
   async load() {
     try {
-      const profile = stored() ?? defaultProfile();
+      const { profile: found, text, damaged, newer } = stored(), profile = found ?? defaultProfile();
+      if (text !== null && (damaged.length || newer)) setAside(text);
+      if (damaged.length) {
+        tellSavedTrouble('damaged', 'profile_load', `${damaged.length} broken, in ${[...new Set(damaged.map((path) => path.split('.')[0]))].join(', ') || 'all of it'}`);
+        try { localStorage.setItem(KEY, JSON.stringify(profile)); } catch { /* full: said by the first save */ } // whole again, so that this is said once
+      }
       base ??= copy(profile);
       return profile;
     } catch (err) {
-      // A corrupt profile is replaced by defaults at the next save: set aside first.
-      try {
-        const text = localStorage.getItem(KEY);
-        if (text) localStorage.setItem(BROKEN_KEY, text);
-      } catch { /* storage blocked */ }
-      reportError({ level: 'error', code: 'profile_load', message: describeError(err) });
+      tellSavedTrouble('refused', 'profile_load', err);
       return defaultProfile();
     }
   },
   async save(profile, mode) {
     try {
       let current: Profile | null = null;
-      try { current = stored(); } catch { /* corrupt: written over, as before */ }
+      try { current = stored().profile; } catch { /* not to be read: nothing to merge with */ }
       localStorage.setItem(KEY, JSON.stringify(mergeForSave(profile, current, base, mode)));
       base = copy(profile);
       // A setting migrateProfile does not know is gone after a reload, and nothing says so.
@@ -52,7 +61,7 @@ export const localProfileStore: LocalProfileStore = {
       if (lost.length) reportError({ level: 'error', code: 'setting_not_kept', message: lost.slice(0, 10).join(', '), source: lost[0] });
     } catch (err) {
       // Storage blocked or full: settings last for this visit only.
-      reportError({ level: 'warning', code: 'profile_save', message: describeError(err) });
+      tellSavedTrouble('refused', 'profile_save', err);
     }
   },
 };
