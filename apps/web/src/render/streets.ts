@@ -24,6 +24,7 @@ import { reportAsyncError } from '../platform/errors';
 import { createBatch } from './batch';
 import { detailGround } from './groundDetail';
 import { noShine } from './noShine';
+import { LIFTS } from './onGround';
 import { createGroundPool } from './pool';
 import { receiveShade } from './sceneryShade';
 import type { Stretch } from './ribbon';
@@ -46,8 +47,6 @@ const AHEAD = 800, EARLY = 250, FORGET = 1500;
 /** The photo below shows through by the rest: its worn lanes and stains, and the light it was taken in. */
 const COVER = 0.8;
 const MAIN: ReadonlySet<StreetKind> = new Set<StreetKind>(['motorway', 'trunk', 'primary', 'secondary', 'tertiary']);
-/** Above the ground, m. */
-const LIFT = 0.02;
 /** ms a frame: no further step of a square is made after it, nor so many more lines of a tile cut up. */
 const BUDGET = 1, LINES = 20;
 /** The same where one is missing already, as at the start. */
@@ -157,7 +156,7 @@ export function createStreets(scene: Scene, map: FieldMap, parts: readonly Terra
 
   function* make(square: Square): Generator<undefined, void> {
     const ground = yield* groundUnder(parts, square.i, square.j, SIDE);
-    const { positions, normals, indices } = yield* layRibbons(square.stretches, square.x, square.z, ground, LIFT);
+    const { positions, normals, indices } = yield* layRibbons(square.stretches, square.x, square.z, ground, LIFTS.street);
     square.mesh = null;
     if (!indices.length) return;
     const mesh = square.mesh = pool.mesh(`streets@${square.x},${square.z}`, material, square.x, square.z, { positions, normals, indices });

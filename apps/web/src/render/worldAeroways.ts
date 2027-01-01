@@ -6,10 +6,11 @@
 // centre (float32-safe under floating origin), laid on the ground's own triangles (onGround.ts): a
 // large flat triangle sank into the ground between its corners, or floated over it. Positive depth bias keeps ALL ground layers behind
 // vertical buildings and aircraft (zOffset 0) so aprons never bleed through terminal walls:
-//   1. Apron concrete polygons  (zOffset +2.0, zOffsetUnits +30, +0.010 m)
-//   2. Taxiway asphalt ribbons  (zOffset +1.5, zOffsetUnits +24, +0.028 m)
-//   3. Yellow centrelines, hold-short bars & H (zOffset +1.0, zOffsetUnits +18, +0.038 m)
-// Runways (+0.5 / +2..+12) sit above centrelines; local (+2.5/+36) and world (+3/+42) terrain sit below.
+//   1. Apron concrete polygons  (zOffset +2.0, zOffsetUnits +30)
+//   2. Taxiway asphalt ribbons  (zOffset +1.5, zOffsetUnits +24)
+//   3. Yellow centrelines, hold-short bars & H (zOffset +1.0, zOffsetUnits +18)
+// Each also lies a fraction of a millimetre over the one before (onGround.ts, LIFTS).
+// Runways (+0.5 / +12) sit above centrelines; local (+2.5/+36) and world (+3/+42) terrain sit below.
 // Loaded tiles also register surface hit-testers into FieldMap.world so wheels roll smoothly
 // on asphalt/concrete and streamed trees stay clear of taxiways and aprons.
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -31,7 +32,7 @@ import {
 } from '@f-light/core/worldAeroways';
 import { noShine } from './noShine';
 import { Footing, type BuildQueue } from './buildQueue';
-import { createShapes, GroundTriangles, joined, Laid, layShapes, slabTop, type GroundPart, type OnGround, type Shapes } from './onGround';
+import { createShapes, GroundTriangles, joined, Laid, layShapes, LIFTS, slabTop, type GroundPart, type OnGround, type Shapes } from './onGround';
 import { createParkedAirliners } from './parkedAirliners';
 import { ribbonOf } from './ribbon';
 import { receiveShade } from './sceneryShade';
@@ -45,10 +46,6 @@ const EVERY = 0.5;
 const REACH = 3500;
 /** Maximum cached z14 aeroway tiles before least-recently-used tiles are evicted. */
 const KEEP = 32;
-/** Vertical offsets above ground (m): terrain < apron < taxiway pavement < centreline < runway. */
-const APRON_LIFT = 0.01;
-const TAXIWAY_LIFT = 0.028;
-const LINE_LIFT = 0.038;
 const LINE_WIDTH = 0.28;
 const APRON_TILE_M = 20;
 /** A hold-short bar: two whole lines, then two of dashes on the runway's side; each line, gap and dash, m. */
@@ -382,7 +379,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
     yield;
 
     const layers: [string, Shapes, StandardMaterial, number][] = [
-      ['Apron', shapes.apron, apronMat, APRON_LIFT], ['Pave', shapes.pave, taxiMat, TAXIWAY_LIFT], ['Line', shapes.line, lineMat, LINE_LIFT],
+      ['Apron', shapes.apron, apronMat, LIFTS.apron], ['Pave', shapes.pave, taxiMat, LIFTS.taxiway], ['Line', shapes.line, lineMat, LIFTS.line],
     ];
     const now = { tiles: () => activeMap.world?.chunksIn(r) ?? [], partsIn: groundIn, heightAt: ground };
     const done = yield* layShapes(layers.map(([, layer, , lift]) => ({ shapes: layer, lift })), cx, cz, now, triangles, laid);
@@ -393,7 +390,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
     // A pad on a pier lies on its deck alone: not on the water beside it, nor on what is under it.
     const slabs = [...new Set(decks)].flatMap((deck) => (deck ? [slabTop(deck)] : []));
     if (slabs.length) {
-      const pads = yield* layShapes([{ shapes: shapes.padApron, lift: APRON_LIFT }, { shapes: shapes.padLine, lift: LINE_LIFT }], cx, cz, { ...now, partsIn: () => slabs }, triangles, laid);
+      const pads = yield* layShapes([{ shapes: shapes.padApron, lift: LIFTS.apron }, { shapes: shapes.padLine, lift: LIFTS.line }], cx, cz, { ...now, partsIn: () => slabs }, triangles, laid);
       if (!pads) return;
       parts[0] = joined(parts[0], pads.parts[0]);
       parts[2] = joined(parts[2], pads.parts[1]);
@@ -412,7 +409,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
     if (isGone()) return;
     const airliners = entry.data.gates.filter(isTaken).map(({ stand }) => {
       const x = r.x0 + stand!.u * width, z = r.z0 + stand!.v * depth;
-      return { x, y: groundAt(x, z) + APRON_LIFT, z, heading: stand!.heading, size: stand!.size, paint: paintOf(stand!) };
+      return { x, y: groundAt(x, z) + LIFTS.apron, z, heading: stand!.heading, size: stand!.size, paint: paintOf(stand!) };
     });
     parked.set(name, airliners);
     activeMap.world?.setSolids(name, [...airliners.flatMap(airlinerSolids), ...signSolids(marks.signs, groundAt)]);

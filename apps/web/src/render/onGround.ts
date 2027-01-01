@@ -1,11 +1,18 @@
 // What is painted on the ground (streets, taxiways, aprons), laid on the ground's own triangles as they are drawn and cut
 // along their edges. Between its corners a large flat triangle sinks into the ground or floats over it, and the height
-// looked up at a place (core heightAt) is not quite the drawn one: either way the ground shows through what lies a few
-// centimetres above it. No Babylon here: tested by itself (test/onGround.test.ts, test/streetRibbons.test.ts).
+// looked up at a place (core heightAt) is not quite the drawn one: either way the ground shows through what lies just
+// above it. No Babylon here: tested by itself (test/onGround.test.ts, test/streetRibbons.test.ts).
 import type { Structure } from '@f-light/core/map';
 import type { TerrainChunk } from '@f-light/core/terrain';
 import type { TileRect } from '@f-light/core/worldTiles';
 import { Footing, same, type HeightAt } from './buildQueue.ts';
+
+/**
+ * How far what is painted on the ground lies over it, m. Only so that near by, where a step of the depth buffer is far less than
+ * the rounding of 32-bit corners (0.06 mm), each covers the one before; from some metres on their depth offsets do that (zOffset). No
+ * more: a whoop's rings are 1 cm high and stand on the ground itself, and what is painted over them hides them.
+ */
+export const LIFTS = { street: 0.0005, apron: 0.001, taxiway: 0.0015, line: 0.002 };
 
 /** A part of the ground's mesh, placed at (x, z), and the rectangle it lies in. count: only so many of its indices, the first. */
 export interface GroundPart {

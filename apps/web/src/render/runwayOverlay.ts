@@ -1,16 +1,17 @@
 // Procedural runway overlay meshes driven by Structure.runway metadata (from place.json / FAA NASR).
 // Renders crisp pavement grain, tire rubber marks, edge lines, threshold piano keys, displaced
 // threshold bars/arrows, aiming points, centreline dashes and runway numbers as a single draw call
-// per runway on top of the flattened terrain / aerial imagery.
+// per runway, 5 cm over the flattened terrain / aerial imagery, as the physics has it.
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Scene } from '@babylonjs/core/scene';
 import type { RunwayEndMeta, RunwayMarkingKind, Structure } from '@f-light/core/map';
 import { noShine } from './noShine';
+import { runwayPieces } from './runwayPieces';
 
 const TEX_W = 512;
 const TEX_H = 2048;
@@ -269,12 +270,9 @@ function paintRunwayTexture(s: Structure, ctx: CanvasRenderingContext2D): void {
   }
 }
 
-/**
- * Builds a single frozen procedural overlay mesh for a runway structure, sitting 6 mm above
- * its physical top surface so markings stay crisp over both aerial photos and plain ground.
- */
-export function buildRunwayOverlay(scene: Scene, s: Structure, index: number): Mesh {
-  const name = `runwayOverlay_${s.runway?.id ?? index}`;
+/** Builds the i-th of the map's runways as one frozen mesh: its top, as high as the physics has it, where no other lies over it. */
+export function buildRunwayOverlay(scene: Scene, runways: readonly Structure[], i: number): Mesh {
+  const s = runways[i], name = `runwayOverlay_${s.runway?.id ?? i}`;
   const tex = new DynamicTexture(`${name}_tex`, { width: TEX_W, height: TEX_H }, scene, true, Texture.TRILINEAR_SAMPLINGMODE);
   const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
   paintRunwayTexture(s, ctx);
@@ -288,15 +286,16 @@ export function buildRunwayOverlay(scene: Scene, s: Structure, index: number): M
   mat.specularColor = Color3.Black();
   // Positive depth bias keeps runways behind buildings and aircraft wheels (0), while staying
   // strictly ahead of taxiway centrelines (+18), taxiways (+24), aprons (+30), local terrain (+36),
-  // and world terrain (+42). Stagger by index so intersecting runways never fight.
+  // and world terrain (+42). Intersecting runways never fight: each is drawn only where no other lies over it.
   mat.zOffset = 0.5;
-  mat.zOffsetUnits = Math.max(2, 12 - index * 2);
+  mat.zOffsetUnits = 12;
   noShine(mat);
   mat.freeze();
 
-  const mesh = MeshBuilder.CreateGround(name, { width: s.width, height: s.length, subdivisions: 1 }, scene);
-  mesh.position.set(s.x, s.top + 0.006 + index * 0.002, s.z);
-  mesh.rotation.y = s.heading ?? 0;
+  const mesh = new Mesh(name, scene), data = new VertexData(), { positions, uvs, indices } = runwayPieces(runways, i);
+  Object.assign(data, { positions, uvs, indices, normals: positions.map((_, k) => (k % 3 === 1 ? 1 : 0)) });
+  data.applyToMesh(mesh);
+  mesh.position.set(s.x, 0, s.z);
   mesh.material = mat;
   mesh.isPickable = false;
   mesh.freezeWorldMatrix();

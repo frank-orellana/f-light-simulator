@@ -118,6 +118,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
   const overlays: Mesh[] = [], hangars: Matrix[] = [], slabs: ReturnType<typeof slabTop>[] = [];
   const BELOW = 0.02; // flat paving sits flush on the ground
   const FOUNDATION = 1.5; // buildings extend below ground so sloped hills never expose gaps
+  const runways = structures.filter((s) => s.kind === 'runway' && s.runway && !s.removed);
   let whole = wholeAt(structures, 0); // the building that the parts are of
   for (const [i, s] of structures.entries()) {
     if (!s.joined) whole = wholeAt(structures, i);
@@ -134,7 +135,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
     if (s.kind === 'runway' && s.runway) {
       // Procedural runway overlays render the full pavement and markings (or grass corner
       // markers) directly; skip the duplicate coplanar slab underneath to prevent z-fighting.
-      overlays.push(buildRunwayOverlay(scene, s, overlays.length));
+      overlays.push(buildRunwayOverlay(scene, runways, overlays.length));
       continue;
     }
     if (paving) slabs.push(slabTop(s));

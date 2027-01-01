@@ -297,7 +297,7 @@ export function groundMaterial(
   const material = new StandardMaterial('ground', scene);
   material.diffuseColor = Color3.White(); // the plugin gives the colour
   material.specularColor = Color3.Black();
-  // Push local ground behind buildings (0), runways (+2..+12), taxiways (+18/+24), and aprons (+30),
+  // Push local ground behind buildings (0), runways (+12), taxiways (+18/+24), and aprons (+30),
   // while staying ahead of world terrain (+42), so neither ground nor aprons bleed through walls.
   setBack(material, 2.5, 36);
   const loaded = images.map((image) => {
