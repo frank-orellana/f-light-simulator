@@ -70,15 +70,15 @@ else app.whenReady().then(async () => {
   const stateFile = join(app.getPath('userData'), 'window.json');
   const state = policy.readWindowState(readText(stateFile));
   // --aside, for tests: on the screen chosen for tests (policy.cjs, testScreen) and without taking the keyboard from what is in use.
-  // A tool window: window managers (PowerToys' FancyZones) would bring any other back to the screen in use.
+  // On Windows a tool window: window managers (PowerToys' FancyZones) would bring any other back to the screen in use. On Linux one of those cannot be minimised.
   const aside = app.commandLine.hasSwitch('aside');
   const other = aside ? policy.testScreen(screen.getAllDisplays(), screen.getPrimaryDisplay().id,
     readText(join(app.getPath('home'), '.f-light', 'test-screen')))?.workArea : undefined;
   const window = new BrowserWindow({
-    ...(other && { x: other.x + 40, y: other.y + 40 }), ...(aside && { show: false, type: 'toolbar' }),
+    ...(other && { x: other.x + 40, y: other.y + 40 }), ...(aside && { show: false, ...(process.platform === 'win32' && { type: 'toolbar' }) }),
     width: 1280, height: 800, autoHideMenuBar: true, fullscreen: state.fullScreen,
-    // The packaged exe has its own; Electron's shows its own logo.
-    ...(app.isPackaged ? {} : { icon: join(__dirname, 'icon.ico') }),
+    // The packaged exe has its own, where the system reads it from there (not Linux); Electron's shows its own logo.
+    ...(process.platform === 'linux' ? { icon: join(root, 'icon-512.png') } : app.isPackaged ? {} : { icon: join(__dirname, 'icon.ico') }),
     webPreferences: {
       sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false,
       devTools: !app.isPackaged, preload: join(__dirname, 'preload.cjs'),

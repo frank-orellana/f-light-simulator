@@ -1,0 +1,36 @@
+# The Linux app: the AppImage as players would get it (apps/desktop/build.ts), started from that file and flown
+# (apps/desktop/smoke.ts). Only when the desktop app's own files change, and by hand (Actions > Linux app > Run workflow):
+# what the game itself changes is flown in every other job. Check builds the Windows app on every push.
+name: Linux app
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [apps/desktop/**, .github/workflows/desktop-linux.yml]
+  pull_request:
+    paths: [apps/desktop/**, .github/workflows/desktop-linux.yml]
+concurrency:
+  group: desktop-linux-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  appimage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The pnpm version comes from packageManager in package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm desktop build --no-smoke
+      # A window manager: without one nothing goes full screen or is minimised. No libfuse2, as on today's Ubuntu.
+      - run: bash .github/apt.sh sh -c 'apt-get update && apt-get install -y openbox'
+      - name: Fly it
+        run: |
+          ls -l apps/desktop/out/players/*.AppImage
+          xvfb-run -a --server-args='-screen 0 1600x1000x24' sh -c 'openbox & sleep 2; node apps/desktop/smoke.ts apps/desktop/out/players/f-light-*.AppImage'

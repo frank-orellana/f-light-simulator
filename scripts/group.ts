@@ -18,7 +18,7 @@ const GROUPS: Record<string, Group> = {
   },
   desktop: {
     open: { does: 'builds the game and opens it in Electron: [--no-build] [--controllers]', file: 'apps/desktop/open.ts' },
-    build: { does: 'the Windows downloads: as players get them, or [--test | --dev]; [--no-smoke]', file: 'apps/desktop/build.ts' },
+    build: { does: 'the downloads for this system: as players get them, or on Windows [--test | --dev]; [--no-smoke]', file: 'apps/desktop/build.ts' },
   },
   places: {
     build: { does: 'a map from its settings: SLUG or airport code [--only=skyline] [--offline]', file: 'src/buildPlace.ts', in: GEODATA },

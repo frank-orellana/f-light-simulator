@@ -24,7 +24,7 @@ into the root `package.json`. `pnpm check` fails on a root command that the dash
 | Enter VR on a Quest 3 nobody is wearing, measure it and see both eyes | `pnpm bench --on SERIAL --vr --preset high` (`--only woods,flight`, `--runs 2`, `--against REF`, `--tree-set`): it keeps the headset awake, enters and leaves VR and closes its tab ([more](#vr-with-nobody-wearing-it), also by hand) |
 | Build and test on an Android device | `pnpm android`, install with adb, then `pnpm smoke android SERIAL` ([instructions](#android-debug-build)) |
 | Try the desktop app | `pnpm desktop`: builds the game and opens it in Electron ([details](#desktop-app)); `--no-build` opens the last one; `--controllers` opens the controller manager in it instead (CONTROLLER_DB.md, "To check") |
-| Make the Windows downloads | `pnpm desktop build` (as players get it), with `--test` or `--dev` the other two apps: an installer and a portable exe in `apps/desktop/out`, then the smoke test (`--no-smoke`: without) ([details](#windows-downloads)) |
+| Make the Windows downloads, or on Linux the AppImage | `pnpm desktop build` (as players get it), on Windows with `--test` or `--dev` the other two apps: an installer and a portable exe in `apps/desktop/out`, then the smoke test (`--no-smoke`: without) ([details](#windows-downloads)) |
 | Get the dev and test apps on a phone or another computer | App updates in the dashboard, or `pnpm --filter app-updates dev`; then `http://<this computer>:4320` there, or on the phone the dev app's Settings, General ([how](#updating-from-the-phone)) |
 | Check the combined size of places, race courses and scenery | `pnpm places bundle --target android` (`web`, `android`, `ios`, `desktop`, `steam`, `quest`), from place settings and `content/targets.json` (Geodata Releases), dependencies included. `pnpm android` and the desktop builds run it with `--dist`, which verifies content files and removes the other places from the build |
 | Test maps without a connection, in the Windows test or dev app | `pnpm smoke desktop apps/desktop/out/test/win-unpacked/f-light-test.exe --test --offline=kdca,lszh` (`--shots=<folder>`; CONTENT_RELEASES.md, Downloads and offline maps) |
@@ -278,6 +278,12 @@ Run them on Windows. Each builds the game, checks branding and every packed plac
   starts take under a second. A newer build replaces the older one there; delete the folder
   with the exe when done with it.
 - `win-unpacked/`, the app in both, whose `f-light.exe` the smoke test flies.
+
+**On Linux** the same `pnpm desktop build` makes the players' app alone, `f-light-<version>.AppImage`: the game in one file,
+for a player to mark as executable and open. It needs no libfuse2, which today's Ubuntu leaves out. Its page is kept in a sandbox as on Windows
+where the system lets a program make one; where it does not, as Ubuntu since 24.04, the app starts without it rather than not at
+all (electron-builder's start script decides). It does not update itself yet. The **Linux app** workflow builds and flies it when
+`apps/desktop` changes, and by hand.
 
 The last lines printed are the two files with their sizes. An app installed and portable share one
 profile, a folder of its name in the user's app data. The build number is the last part of the files'

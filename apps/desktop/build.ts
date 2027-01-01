@@ -1,13 +1,15 @@
-// Makes the Windows downloads with electron-builder (docs/DECISIONS.md, Desktop packaging tool). Three apps, which install
-// side by side, each with its own saved profile, as Android's are (scripts/android.ts; what they share: scripts/appBuild.ts):
+// Makes the desktop downloads with electron-builder (docs/DECISIONS.md, Desktop packaging tool), for the system it runs on. On
+// Windows three apps, which install side by side, each with its own saved profile, as Android's are (scripts/android.ts; what
+// they share: scripts/appBuild.ts); on Linux the players' alone:
 //   pnpm desktop build   as players get it: only what is packed, no servers ("f-light simulator")
 //   pnpm desktop build --test    what is on the Test store, and Boston's scenery packed; our test server's API ("f-light test")
 //   pnpm desktop build --dev     a snapshot of the code on this computer's own servers, over the home network ("f-light dev");
 //                        --server=http://... for another address than this computer's own
-// Run on Windows. In apps/desktop/out/players, test or dev, which each build of that app replaces:
+// In apps/desktop/out/players, test or dev, which each build of that app replaces:
 //   f-light-setup-<version>.exe      the installer (f-light-test-setup-..., f-light-dev-setup-...)
 //   f-light-portable-<version>.exe   the game in one file, with nothing to install
 //   win-unpacked/                    the app in both, which the smoke test flies (--no-smoke: without)
+// On Linux, the players' app only: f-light-<version>.AppImage, the game in one file, which the smoke test flies. It does not update itself yet.
 // The dev and test apps are kept to download from this computer (apps/tools/app-updates), when nothing in them is uncommitted.
 // Auto-update: with FLIGHT_UPDATE_URL set (an https folder, policy.cjs updateFeed), the installed app checks
 // that feed's latest.yml at each launch (update.cjs) and the build lists the files to upload there;
@@ -27,13 +29,15 @@ import policy, { type Servers } from './policy.cjs';
 import { buildWeb, checkPacked, node } from './web.ts';
 
 help(import.meta.url);
-if (process.platform !== 'win32') throw new Error('Build the Windows downloads on Windows.');
+const linux = process.platform === 'linux', system = linux ? 'Linux' : 'Windows';
+if (!linux && process.platform !== 'win32') throw new Error('Build the desktop downloads on Windows or Linux.');
 const app = appBuild(), { channel } = app, slug = channel ? `f-light-${channel}` : 'f-light';
+if (linux && channel) throw new Error(`The ${channel} app is for Windows only so far.`);
 const desktop = import.meta.dirname, out = join(desktop, 'out', channel || 'players'), stage = join(desktop, 'stage', channel || 'players');
 /** The players' installer updates itself; the others are downloaded again. */
-const feed = channel ? undefined : policy.updateFeed(process.env);
+const feed = channel || linux ? undefined : policy.updateFeed(process.env);
 const built = currentVersion(), { release, build: number } = readVersion(built);
-announce(app, 'Windows', built);
+announce(app, system, built);
 try {
   for (const folder of [out, stage]) rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
 } catch (cause) {
@@ -84,14 +88,27 @@ const config: Configuration = {
   // The feed goes into resources/app-update.yml; electron-builder only writes the files, never uploads.
   publish: feed ? [{ provider: 'generic', url: feed }] : null,
   win: { target: ['dir'], icon: join(desktop, 'icon.ico') },
+  linux: { target: ['dir'], icon: join(desktop, '../web/public/icon-512.png'), category: 'Game', artifactName: `${slug}-\${version}.\${ext}` },
+  // The newer AppImage start, which needs no libfuse2 (today's Ubuntu has none) and keeps the page's sandbox wherever the system allows one.
+  toolsets: { appimage: '1.0.3' },
 };
-const unpacked = join(out, 'win-unpacked');
+const unpacked = join(out, linux ? 'linux-unpacked' : 'win-unpacked');
 // electron-builder changes the config it is given: each run gets its own.
 const pack = (own: Configuration = {}, prepackaged?: string) => build({
-  projectDir: stage, prepackaged, targets: Platform.WINDOWS.createTarget(prepackaged ? 'nsis' : 'dir'), config: structuredClone({ ...config, ...own }),
+  projectDir: stage, prepackaged, targets: Platform[linux ? 'LINUX' : 'WINDOWS'].createTarget(!prepackaged ? 'dir' : linux ? 'AppImage' : 'nsis'), config: structuredClone({ ...config, ...own }),
 });
 await pack();
 checkPacked(unpacked);
+const size = (file: string) => `${file}: ${(statSync(file).size / 1e6).toFixed(1)} MB`;
+if (linux) {
+  await pack({}, unpacked);
+  rmSync(stage, { recursive: true });
+  const appImage = join(out, `${slug}-${release}.AppImage`);
+  if (!existsSync(appImage)) throw new Error('Not made: ' + appImage);
+  if (!process.argv.includes('--no-smoke')) node('apps/desktop/smoke.ts', appImage);
+  console.log(`${app.name} for Linux, ${built}\nAppImage: ${size(appImage)}`);
+  process.exit();
+}
 await Promise.all([
   // Keep the per-user installer. installer.nsh adds the Install and advanced options page.
   pack({ nsis: { oneClick: true, perMachine: false, deleteAppDataOnUninstall: false, include: join(desktop, 'installer.nsh'), artifactName: `${slug}-setup-\${version}.\${ext}` } }, unpacked),
@@ -114,5 +131,4 @@ if (feed) {
 } else if (!channel) console.log('No FLIGHT_UPDATE_URL: the installed app does not update itself.');
 if (!process.argv.includes('--no-smoke')) node('apps/desktop/smoke.ts', join(unpacked, `${slug}.exe`), ...(channel ? [`--${channel}`] : []));
 if (channel) console.log(keepWindows(channel, setup, portable, built) ? 'Other computers can download it: App updates.' : 'Not kept to download: it has changes not committed, or a newer one is kept.');
-const size = (file: string) => `${file}: ${(statSync(file).size / 1e6).toFixed(1)} MB`;
 console.log(`${app.name} for Windows, ${built}\nInstaller: ${size(setup)}\nPortable:  ${size(portable)}`);

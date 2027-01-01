@@ -160,13 +160,13 @@
       "examples": ["", "--test", "--dev"]
     },
     "desktop": {
-      "summary": "Opens the game in Electron, or with `build` makes the Windows downloads: an installer and a portable exe.",
-      "details": "Alone: builds the web app in preview mode into apps/desktop/dist and opens it, not packaged; start the local API separately if you need it. `build` (Windows only): the players' app in apps/desktop/out/players, or --test or --dev, each beside the others with its own saved profile, then the smoke test. With nothing uncommitted, the test and dev apps are kept for other computers (App updates). Unsigned. FLIGHT_UPDATE_URL (an https folder) builds the players' installer with auto-update.",
+      "summary": "Opens the game in Electron, or with `build` makes the downloads: on Windows an installer and a portable exe, on Linux an AppImage.",
+      "details": "Alone: builds the web app in preview mode into apps/desktop/dist and opens it, not packaged; start the local API separately if you need it. `build`: the players' app in apps/desktop/out/players, or on Windows --test or --dev, each beside the others with its own saved profile, then the smoke test. With nothing uncommitted, the test and dev apps are kept for other computers (App updates). Unsigned. FLIGHT_UPDATE_URL (an https folder) builds the players' installer with auto-update.",
       "category": "app",
       "runnable": true,
       "supportsArgs": true,
       "params": [
-        { "name": "<build>", "description": "Makes the Windows downloads. Blank opens the game.", "examples": ["", "build"] },
+        { "name": "<build>", "description": "Makes the downloads for this system. Blank opens the game.", "examples": ["", "build"] },
         { "name": "--no-build", "description": "Opening: the last one built, without building it again." },
         { "name": "--controllers", "description": "Opening: the controller manager instead of the game. Its dev server must run on port 5181; nothing is built." },
         { "name": "--test", "description": "build: the test app (Test store, test server, Boston packed)." },
