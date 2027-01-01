@@ -10,6 +10,12 @@ export function photoChain<T extends TileKey>(chain: readonly T[], bundled?: Rea
   return last < 0 ? chain : chain.filter((t, i) => i >= last || packed(t));
 }
 
-/** Whether a window that shows photos up to a zoom takes this one: a finer one only where there is none of that zoom,
+/** How a photo asked for stands; undefined: it was not. */
+export type PhotoState = 'loading' | 'ok' | 'missing' | undefined;
+/** Whether a window that shows photos up to a zoom takes this one: a finer one only where none of that zoom is there or on its way,
  * as over packed photos, whose coarser levels are not asked for (photoChain). */
-export const windowTakes = (zoom: number, tile: TileKey, has: (name: string) => boolean) => tile.z <= zoom || !has(tileName(ancestorTile(tile, zoom)));
+export function windowTakes(zoom: number, tile: TileKey, stateOf: (name: string) => PhotoState) {
+  if (tile.z <= zoom) return true;
+  const state = stateOf(tileName(ancestorTile(tile, zoom)));
+  return state === undefined || state === 'missing';
+}
