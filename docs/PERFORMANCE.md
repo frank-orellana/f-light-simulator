@@ -1038,6 +1038,12 @@ On High the S21 Ultra's GPU is what is held back once it is warm, so less GPU wo
   woods' ground was worked out over the whole screen, then 96 % covered. A frame draws the solid first, buildings
   included, then the trees, then the ground.
 - A tile's trees are drawn from near to far (`treeOrder.ts`), sorted as the camera moves.
+- A map's own ground knows its skirts by their corners, as the world's does (`skirtsPlain` in `groundDetail.ts`), not by each pixel's slope, and reads
+  no close-up pattern under water (`groundMaterial.ts`). GPU cycles a frame, 1 January 2027: Hoover Dam's flight 11 % fewer, Key Bridge and Longfellow
+  Bridge 8, the dam from the air 7, Boston's harbour 6, the dam's face 4, the Mall 3, Back Bay none (scatter 2).
+
+What is left at those places is no one thing: of 7.2 million cycles in the dam's flight, the ground's close-up pattern is 0.8, water 0.5, photos 0.5; of
+8.1 in Back Bay, the maths of the windows is 1.2 (not their picture) and the scenery's shadow 1.
 
 Woods, all together: S21 High 27 -> 37 fps, Blackview Low 32 -> 35. Warm, 12 Boston flights in a row on the S21:
 58-59 fps through the 9th, then 52, 48, 46 (was 43-44 from the 5th or 6th).
