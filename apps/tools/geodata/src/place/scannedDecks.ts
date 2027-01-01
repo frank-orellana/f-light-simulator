@@ -156,8 +156,8 @@ export function deckParts(grid: ScanGrid, { piers, lower = [] }: { piers?: reado
 
 /** What is this much lower than all but a share of what is round it, m, is no road: a gap between ties, a girder's foot at the edge. */
 const SPECK = { under: 0.5, share: 1 / 6 };
-/** What is less than this over the ground or the water near it is that, or a lorry or a sign on it, seen past a deck's edge, m; the side of the blocks in which the lowest ground is looked for. */
-const LOW = { over: 5, block: 20 };
+/** What is less than this over the ground or the water near it is that, or a lorry or a sign on it, seen past a deck's edge, m; the side of the blocks in which the lowest ground is looked for. flat: a deck that is mostly no more than this over it was not there when the scan was flown, m. */
+const LOW = { over: 5, block: 20, flat: 1 };
 /** Smaller than this, and with road lower by UNDER_ROAD on all sides, it stands on the road: a machine house in a truss, a sign, m². */
 const HOUSE = 300;
 /** More than this between two cells side by side is a step in a road, m. */
@@ -187,7 +187,7 @@ export function clearDecks(top: Float32Array, W: number, H: number, inside: Uint
   top.set(smoother(withoutHouses(clear(withoutSpecks(road, W, H, wide)), W, H), deck, low, W, H));
 }
 
-/** Of two looks at the same decks, for each bridge the one with fewer steps; `road` where they have as many. On a narrow footbridge what is at its edges outweighs its deck. One that is mostly as low as the water keeps `road`: its first look is the water. */
+/** Of two looks at the same decks, for each bridge the one with fewer steps; `road` where they have as many. On a narrow footbridge what is at its edges outweighs its deck. One that is mostly as low as the water keeps `road`: its first look is the water; one that is the water itself goes. */
 function smoother(road: Float32Array, deck: Float32Array, low: (o: number) => number, W: number, H: number): Float32Array {
   const seen = new Uint8Array(road.length), has = (o: number) => road[o] === road[o];
   for (let first = 0; first < road.length; first++) {
@@ -204,7 +204,8 @@ function smoother(road: Float32Array, deck: Float32Array, low: (o: number) => nu
         if (!seen[q]) { seen[q] = 1; cells.push(q); }
       }
     }
-    if (more > 0 && cells.filter((o) => deck[o] > low(o) + LOW.over).length > cells.length / 2) for (const o of cells) road[o] = deck[o];
+    if (cells.filter((o) => road[o] < low(o) + LOW.flat).length > cells.length / 2) for (const o of cells) road[o] = NaN;
+    else if (more > 0 && cells.filter((o) => deck[o] > low(o) + LOW.over).length > cells.length / 2) for (const o of cells) road[o] = deck[o];
   }
   return road;
 }

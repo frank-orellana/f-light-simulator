@@ -132,3 +132,12 @@ test('the piers that a plan names under one bridge leave those of the bridge bes
   assert.ok(!between(260, 20, 36), 'none near the one that is named');
   assert.ok(between(260, 42, 54), 'its own under the other');
 });
+
+test('a bridge of today\'s outlines that the scan, flown before it was built, shows as water is none', () => {
+  const g = bridge();
+  g.top.fill(NaN); g.sum.fill(0); g.hits.fill(1);
+  const inside = new Uint8Array(W * H);
+  for (let o = 0; o < inside.length; o++) if (Math.floor(o / W) >= 5 && Math.floor(o / W) < 25) { inside[o] = 1; g.top[o] = 0.1; }
+  clearDecks(g.top, W, H, inside, g);
+  assert.ok(g.top.every((y) => y !== y));
+});
