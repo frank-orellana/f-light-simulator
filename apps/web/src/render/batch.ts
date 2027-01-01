@@ -42,11 +42,12 @@ const late = new WeakSet<AbstractMesh>();
 /** Whether it is better drawn after the rest: ground, most of which something hides. */
 export const isDrawnLate = (mesh: AbstractMesh) => late.has(mesh);
 /** Farther than anything: what is cut out is drawn from near to far (scene.ts), so these come after it. */
-const farthest = new BoundingInfo(new Vector3(0, -1e9, 0), new Vector3(0, -1e9, 0));
-/** Draws a mesh after the rest. */
-export const drawnLate = (host: Mesh) => {
+const fartherThan = (far: number) => new BoundingInfo(new Vector3(0, -far, 0), new Vector3(0, -far, 0));
+const farthest = fartherThan(1e9), last = fartherThan(2e9);
+/** Draws a mesh after the rest; veryLast: after the others of these too, whichever was made first. */
+export const drawnLate = (host: Mesh, veryLast = false) => {
   late.add(host);
-  for (const part of host.subMeshes) part.getBoundingInfo = () => farthest;
+  for (const part of host.subMeshes) part.getBoundingInfo = () => (veryLast ? last : farthest);
 };
 // Babylon draws all that is solid before anything cut out. Among the trees the ground was then worked out
 // over the whole screen, and the trees put over nearly all of it: it goes at the end of what is cut out.

@@ -179,7 +179,7 @@ export function createFarMountains(scene: Scene) {
     mesh.material = material;
     mesh.isPickable = false;
     mesh.alwaysSelectAsActiveMesh = true; // most of the way round, and farther than the cameras' far end
-    drawnLate(mesh);
+    drawnLate(mesh, true); // they write no depth: ground drawn after them, faded to the sky's colour, would cut its shape out of them
     mesh.onAfterRenderObservable.add(() => scene.getEngine().setAlphaMode(Constants.ALPHA_DISABLE));
     mountains = decoded;
     ridges = mountainRidges({ positions });
