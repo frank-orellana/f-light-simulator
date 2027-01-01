@@ -14,6 +14,9 @@ comes back, and the worker ends with its topic.
 3. Schedule the check for twice a day (09:23 and 17:23): open pull requests, `pnpm bug-reports` (also `--from test`), what the
    others pushed. One line to Frank if there is nothing. A schedule lasts only as long as its session.
    That is for quiet times: also look for pull requests and reports at the start, and after each task (`gh pr list`).
+4. Start again what ended with the last session: `questawake.sh` in the background (below), the review of open pull requests every 2 hours while work goes on,
+   and any single check that `~/.f-light/orchestrator.md` lists under "Owed" with a time.
+5. Workers of the last session are gone, their branches are not: `pnpm copies` shows unpushed and uncommitted work. Give what is left to a new worker, with the branch's name.
 
 ## Giving a task
 - **How many at a time:** what limits it is the copies, the computer and the review, not a number.
@@ -59,6 +62,40 @@ devices **before** the push, against the build before it: the Quest, and the S21
 [PERFORMANCE.md](PERFORMANCE.md)), and the laptop that stands idle: `pnpm bench --on satellite --against origin/main`,
 which needs nobody there and no lock (Frank, 2026-12-28). The Pavilion also works for others: measure there (`--on pavilion`) only while nobody holds its copy (`pnpm copies`). Name them in the worker's task. Then update `~/.f-light/orchestrator.md`, and
 [todo/FRANK.md](todo/FRANK.md) when Frank should try it.
+
+### Merging a worker's branch
+1. Main has not moved: push the reviewed commit itself, `git push origin SHA:main`, then `git pull --ff-only` in copy 0 and delete the remote branch.
+2. Main has moved: rebase in a free copy, `pnpm check`, push that SHA. Not `pnpm ship` for a rebased branch that is already on the remote.
+3. Pull requests: `gh pr ready N`, `gh pr merge N --rebase --match-head-commit SHA`.
+4. Where AGENTS.md asks for the full check first: `pnpm check --github` with the branch checked out. Pushing a `check/...` branch by hand starts nothing.
+   Then read main's own run (`gh run list -b main -L 2`).
+5. New code for maps, models or tiles changes nothing that is already built: rebuild it, then restart geodata through the dashboard (AGENTS.md, Tools).
+
+### Checkpoint: the test site, four test apps, maps as drafts
+1. Copy 0 clean on the commit, main's full check green on exactly that commit, 6 GB of memory free, nothing else heavy running.
+2. Server or `packages/core` changed: `pnpm test-site backup`, then `pnpm test-site deploy-api`.
+3. `bash ~/.f-light/orchestrator-tools/checkpoint.sh SHA` in the background: waits for the check, puts the game online, builds the four apps; about 22 minutes. Don't pull in copy 0 meanwhile.
+4. Maps rebuilt since: `~/.f-light/orchestrator-tools/draftall.mjs SLUG...`, one after another.
+5. Fly Boston, the Hoover Dam and the other big maps on the test site and look at the pictures; then the status file, and tell Frank.
+
+### Tiles of a landmark or a city, rebuilt and swapped
+Build them into a folder of their own (`F_LIGHT_PLACES=D:/dev/flight-simulator/NAME-try`), never over the live ones, with the terrain and water tiles around them
+copied beside: `~/.f-light/orchestrator-tools/stage4.mjs` is the pattern, with its copy and tile numbers to change. Look at pictures from a geodata server on that folder. After the merge: the live tiles
+to `D:/dev/flight-simulator/place-backups/NAME`, the new ones in, geodata restarted, and the map's draft again at the next checkpoint.
+
+## The orchestrator's own files, on the PC only
+In `~/.f-light/`, so they outlive a session; its scratchpad may not. Give each worker a folder of its own in the scratchpad, or they overwrite each other's files.
+
+| File | What it does |
+| --- | --- |
+| `orchestrator.md` | what is open now; short. Older text goes to `orchestrator-log/` |
+| `~/.f-light/orchestrator-tools/ffcp.mjs` | writes for_frank.md in the .claude folder of copy 0, Frank's status file, from `~/.f-light/orchestrator-tools/status/ff_new.md` (asks, sections), `~/.f-light/orchestrator-tools/status/ff_stand.md` (the test build) and `~/.f-light/orchestrator-tools/status/ff_work.md` (the table). Edit those, not the result. It stops if Frank wrote a line `> Frank:` in it |
+| `~/.f-light/orchestrator-tools/questawake.sh` | keeps the Quest awake over Wi-Fi; ends after five minutes without an answer: tell Frank |
+| `~/.f-light/orchestrator-tools/checkpoint.sh`, `~/.f-light/orchestrator-tools/draftall.mjs`, `~/.f-light/orchestrator-tools/stage4.mjs` | above |
+| `~/.f-light/orchestrator-tools/zz-cp3.ts`, `~/.f-light/orchestrator-tools/sheet.mjs` | flies maps on the test site (put it into `apps/web/e2e/` for the run, then remove it); many pictures on one sheet |
+| `~/.f-light/orchestrator-tools/cost2.mjs SINCE [UNTIL]` | what each kind of work cost in tokens (times in UTC); `baseline/` has the morning of 1 January 2027 to compare with |
+
+They are to become commands of the repo.
 
 Each new Chrome Beta, and before each release: [TOOLS.md](TOOLS.md#check-the-next-chrome-beta), "Check the next Chrome (Beta)".
 
