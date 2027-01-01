@@ -55,8 +55,9 @@ export function writeState(state: HeatState, folder = HEAT_FOLDER) {
   // Windows refuses while another program reads it; the next reading comes in 2 s.
   try { renameSync(fresh, file); } catch { /* next time */ }
 }
-/** The watch that runs now, if one does. */
-export const watchRunning = (state: HeatState | undefined, now = Date.now()) => (state?.watch && now - state.at < FRESH_MS ? state.watch : undefined);
+const runs = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+/** The watch that runs now, if one does: not one stopped a moment ago, whose last state is still fresh. */
+export const watchRunning = (state: HeatState | undefined, now = Date.now()) => (state?.watch && now - state.at < FRESH_MS && runs(state.watch) ? state.watch : undefined);
 export const wasHot = (state: HeatState | undefined, now = Date.now()) => !!state?.hot && now - state.at < FORGET_MS;
 
 /** One reading: the board's sensor, which follows the processor's load, and the graphics card. Windows only. */
@@ -72,12 +73,12 @@ export function readTemperatures(): Temperatures {
 
 /** The temperatures now and whether heavy work must wait: as the watch says, or else by one reading, which the lowest
  * limit then judges, as nothing tells how long it has been so. */
-export function heat(folder = HEAT_FOLDER, read = readTemperatures): Temperatures & { hot: boolean; why: string; resumeAt: number } {
+export function heat(folder = HEAT_FOLDER, read = readTemperatures): Temperatures & { hot: boolean; why: string; resumeAt: number; watched: boolean } {
   const state = readState(folder), { limits, resumeAt } = heatSettings(folder);
-  if (state && watchRunning(state)) return { processor: state.processor ?? NaN, card: state.card ?? NaN, hot: state.hot, why: state.why, resumeAt };
+  if (state && watchRunning(state)) return { processor: state.processor ?? NaN, card: state.card ?? NaN, hot: state.hot, why: state.why, resumeAt, watched: true };
   const now = read(), most = Math.max(now.processor || 0, now.card || 0), limit = Math.min(...limits.map((l) => l.degrees));
   const before = wasHot(state), hot = most >= limit || (before && most > resumeAt);
   const why = !hot ? '' : before && state ? state.why : `a reading of ${most} °C, limit ${limit}`;
   writeState({ at: Date.now(), ...now, hot, why }, folder);
-  return { ...now, hot, why, resumeAt };
+  return { ...now, hot, why, resumeAt, watched: false };
 }

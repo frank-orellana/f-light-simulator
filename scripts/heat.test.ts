@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { DEFAULTS, heat, heatSettings, writeState } from './heat.ts';
+import { DEFAULTS, heat, heatSettings, readState, watchRunning, writeState } from './heat.ts';
 import { Averages } from './heatWatch.ts';
 
 /** Feeds `minutes` of one temperature, a reading every 2 s; the events with the second they came. */
@@ -43,8 +44,10 @@ test('the watch decides while it runs; otherwise one reading, remembered', () =>
   const at = (processor: number) => heat(folder, () => ({ processor, card: NaN }));
   try {
     assert.deepEqual([70, 86, 70, 64, 70].map((d) => at(d).hot), [false, true, true, false, false]);
-    writeState({ at: Date.now(), processor: 90, card: null, hot: false, why: '', watch: 1 }, folder);
-    assert.deepEqual([at(20).processor, at(20).hot], [90, false]);
+    writeState({ at: Date.now(), processor: 90, card: null, hot: false, why: '', watch: process.pid }, folder);
+    assert.deepEqual([at(20).processor, at(20).hot, at(20).watched], [90, false, true]);
+    writeState({ at: Date.now(), processor: 90, card: null, hot: false, why: '', watch: spawnSync(process.execPath, ['-e', '']).pid }, folder);
+    assert.equal(watchRunning(readState(folder)), undefined, 'one stopped a moment ago');
     writeState({ at: Date.now() - 60_000, processor: 90, card: null, hot: true, why: 'x', watch: 1 }, folder);
     assert.deepEqual([at(70).processor, at(70).hot, at(70).why], [70, true, 'x']);
     writeState({ at: Date.now() - 3_600_000, processor: 90, card: null, hot: true, why: 'x', watch: 1 }, folder);

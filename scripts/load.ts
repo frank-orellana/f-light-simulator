@@ -32,8 +32,9 @@ const usedSince = (from: ReturnType<typeof times>) => {
 
 /** The temperatures as text; '' without a sensor. */
 function temperatures(): string {
-  const { processor: board, card, hot, why, resumeAt } = heat();
-  return [board && `processor ${board} °C`, card && `graphics card ${card} °C`, hot && `HOT (${why}): start nothing heavy until it is back at ${resumeAt} °C`].filter(Boolean).map((t) => `, ${t}`).join('');
+  const { processor: board, card, hot, why, resumeAt, watched } = heat();
+  return [board && `processor ${board} °C`, card && `graphics card ${card} °C`, hot && `HOT (${why}): start nothing heavy until it is back at ${resumeAt} °C`,
+    board && !watched && 'nothing watches the temperature (start Heat watch in the dashboard, or pnpm load --heat)'].filter(Boolean).map((t) => `, ${t}`).join('');
 }
 
 interface Program { id: number; parent: number; name: string; line: string; cores: number; gb: number }
