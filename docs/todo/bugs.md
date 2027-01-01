@@ -40,7 +40,7 @@ Known issues, to deal with later:
                     same way. Then the ground, a block at a time, and the houses, a tile at a time (`Houses` is per tile already).
                   - What to keep: solid meshes are drawn in the order they came into the scene (PERFORMANCE.md, Loading, 4), so the order must stay the same; the
                     loading screen must wait for the pieces (`sceneryWaits`); a map left halfway must take its pieces with it.
-            - [ ] The menu's aircraft stands still for 4.4 s in Firefox at Boston on High, 3.1 in Chrome (PERFORMANCE.md, Loading; HP Pavilion,
+            - [ ] The menu's aircraft stands still for 5.1 s in Firefox at Boston on High, 3.2 in Chrome (PERFORMANCE.md, Loading; HP Pavilion,
               2026-12-31); wanted: 4 and 3, and no frame over 50 ms after. Left: fewer shaders, and the field's own asked for at the start (`standIns.ts`).
             - [ ] Smaller tree pictures: `billboards.png` is 1.7 MB; KTX2, below.
       - [ ] The woods on Medium and High, slow on nearly every device (HP Pavilion 30 fps, S21 Ultra
