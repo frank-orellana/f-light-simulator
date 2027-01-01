@@ -8,7 +8,8 @@ const { FreeCamera } = await import('@babylonjs/core/Cameras/freeCamera');
 const { StandardMaterial } = await import('@babylonjs/core/Materials/standardMaterial');
 const { Vector3 } = await import('@babylonjs/core/Maths/math.vector');
 const { CreateBox } = await import('@babylonjs/core/Meshes/Builders/boxBuilder');
-const { createBatch, isBatched } = await import('../src/render/batch.ts');
+const { RenderingGroup } = await import('@babylonjs/core/Rendering/renderingGroup');
+const { createBatch, drawnLate, isBatched } = await import('../src/render/batch.ts');
 const { createAircraftShade } = await import('../src/render/aircraftShade.ts');
 
 test('A batch draws once each those of its meshes that are shown and in sight, nearest first, and none that is gone', async () => {
@@ -75,5 +76,31 @@ test('Those that show the aircraft\'s shadow are drawn before the rest, which th
     assert.deepEqual(drawn, [6, 3, 9]);
     batch.dispose();
   }
+  scene.dispose();
+});
+
+test('What is drawn very last comes after all else that is drawn late, whichever was made first', async () => {
+  const engine = new NullEngine(), scene = new Scene(engine), camera = new FreeCamera('eye', Vector3.Zero(), scene);
+  scene.setRenderingOrder(0, null, RenderingGroup.frontToBackSortCompare, null); // as the game has it
+  camera.setTarget(new Vector3(0, 0, 1));
+  const material = new StandardMaterial('any', scene), drawn: number[] = [], draw = engine.drawElementsType;
+  const box = (count: number) => {
+    const mesh = CreateBox('box', { size: 1 }, scene);
+    mesh.position.z = 10;
+    mesh.material = material;
+    mesh.alwaysSelectAsActiveMesh = true;
+    mesh.subMeshes[0].indexCount = count;
+    return mesh;
+  };
+  drawnLate(box(3), true); // the far mountains, there before the ground's next batch
+  drawnLate(box(6));
+  box(9);
+  engine.drawElementsType = (...args: Parameters<typeof draw>) => { drawn.push(args[2]); draw.apply(engine, args); };
+  for (let tries = 0; tries < 50 && drawn.length !== 3; tries++) {
+    drawn.length = 0;
+    scene.render();
+    await new Promise((done) => { setTimeout(done, 10); });
+  }
+  assert.deepEqual(drawn, [9, 6, 3]);
   scene.dispose();
 });
