@@ -126,3 +126,19 @@ test('a draft has its own scenery, also without a connection when it is kept; th
   again.setTilesFor((await again.catalog())[0]);
   assert.equal(await at(again), `packs/2/${pack}`);
 });
+
+test('what is kept on the device of the places server\'s answers may be damaged: the game opens, and asks again', async () => {
+  const tile = 'photo/14/1/1.jpg', pack = packOf(tile);
+  server.set('packs/1.json', makePackList(new Map([[pack, '1']])));
+  for (const damaged of ['null', '5', '"x"', '[]', '{"folder":7}', '{"folder":"packs/1","list":3}', '{"folder":"packs/1","list":{"1":null}}', '{"folder"']) {
+    kept.clear();
+    for (const key of ['tiles', 'names', 'basic-airports:v1', 'v2']) kept.set(`f-light:places:${key}`.replace('places:basic', 'basic'), damaged);
+    online = true;
+    const game = await open(false);
+    assert.equal(game.placeNameOf('alps'), undefined, damaged);
+    assert.equal(game.getBasicAirport('kgym'), undefined, damaged);
+    await game.remoteTileAt(tile);
+    assert.deepEqual(await game.shown(), ['alps@3', 'lake@2'], damaged);
+    assert.equal(game.placeNameOf('alps'), 'alps', damaged);
+  }
+});

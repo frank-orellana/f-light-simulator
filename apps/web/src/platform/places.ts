@@ -43,7 +43,7 @@ function loadStoredBasicAirports(): void {
     const raw = localStorage.getItem(BASIC_AIRPORTS_KEY);
     if (!raw) return;
     for (const item of JSON.parse(raw) as BasicAirportSpec[]) {
-      if (item?.slug) basicAirports.set(item.slug, item);
+      if (item?.slug && [item.lat, item.lon, item.elevation_m].every(Number.isFinite) && Array.isArray(item.runways)) basicAirports.set(item.slug, item);
     }
   } catch {
     /* ignore storage errors */
@@ -113,11 +113,20 @@ import { dirnameUrl, resolveUrlPath } from './urlPath';
 
 export { dirnameUrl, resolveUrlPath };
 
+/** An object kept on this device; undefined: none, or what is there is no object, or the browser does not allow it. */
+function keptObject<T extends object>(key: string): Partial<T> | undefined {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
+    return kept && typeof kept === 'object' ? kept : undefined;
+  } catch { return undefined; }
+}
+
 const TILES_KEY = 'f-light:places:tiles';
 /** The places server's distant scenery: its newest set (packs/8) and which set each pack is in; no list: a server that
  *  makes each tile it is asked for (geodata). Kept, so the scenery here is found offline. */
 let remoteTiles: { folder: string; list?: PackList } = { folder: 'tiles' };
-try { remoteTiles = JSON.parse(localStorage.getItem(TILES_KEY) ?? 'null') ?? remoteTiles; } catch { /* not allowed */ }
+const keptTiles = keptObject<typeof remoteTiles>(TILES_KEY);
+if (typeof keptTiles?.folder === 'string' && (!keptTiles.list || typeof keptTiles.list === 'object')) remoteTiles = keptTiles as typeof remoteTiles;
 async function fetchTiles(folder: string, ask = (url: string) => fetchAnswer(url)): Promise<typeof remoteTiles> {
   if (!folder.startsWith('packs/')) return { folder };
   const res = await ask(resolveUrlPath(PLACES_BASE_URL, `${folder}.json`));
@@ -154,8 +163,7 @@ export async function remoteTileAt(path: string, of: TileSource = flownTiles): P
 let away = false;
 export const placesAway = () => away;
 const NAMES_KEY = 'f-light:places:names';
-let names: Record<string, string> = {};
-try { names = JSON.parse(localStorage.getItem(NAMES_KEY) ?? '{}') as typeof names; } catch { /* not allowed */ }
+let names: Partial<Record<string, string>> = keptObject(NAMES_KEY) ?? {};
 /** The name of a place the server had when it last answered. */
 export const placeNameOf = (slug: string): string | undefined => names[slug];
 function rememberNames(places: readonly PlaceIndexEntry[]) {

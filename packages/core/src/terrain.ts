@@ -28,6 +28,7 @@ export interface Terrain {
 
 const MAGIC = 0x52544c46; // 'FLTR'
 const VERSION = 1;
+const HEADER = 20;
 
 /** Half the side of the square the terrain covers, centred on the origin. */
 export const terrainReach = (t: Terrain) => t.count * t.chunk / 2;
@@ -50,15 +51,18 @@ export function terrainHeight(t: Terrain, x: number, z: number) {
 }
 
 export function decodeTerrain(buffer: ArrayBuffer): Terrain {
-  const data = new DataView(buffer);
-  if (data.getUint32(0, true) !== MAGIC || data.getUint16(4, true) !== VERSION) throw new Error('not a terrain file');
+  const data = new DataView(buffer), end = buffer.byteLength;
+  if (end < HEADER || data.getUint32(0, true) !== MAGIC || data.getUint16(4, true) !== VERSION) throw new Error('not a terrain file');
   const count = data.getUint16(6, true);
   const chunk = data.getFloat32(8, true), base = data.getFloat32(12, true), step = data.getFloat32(16, true);
-  let at = 20;
+  // Farther from the sea's level, or coarser, than any ground: a damaged file, whose heights would be no numbers.
+  if (!(count > 0 && chunk > 0 && chunk < Infinity && Math.abs(base) < 1e5 && step > 0 && step < 100)) throw new Error('terrain file: damaged');
+  let at = HEADER;
   const chunks: TerrainChunk[] = [];
   for (let i = 0; i < count * count; i++) {
-    const size = 2 ** data.getUint8(at) + 1;
+    const size = at < end ? 2 ** data.getUint8(at) + 1 : Infinity;
     at += 1;
+    if (at + 2 * size * size > end) throw new Error('terrain file: cut off'); // before there is room made for them
     const heights = new Float32Array(size * size);
     for (let k = 0; k < heights.length; k++, at += 2) heights[k] = base + step * data.getInt16(at, true);
     chunks.push({ size, heights });
@@ -78,7 +82,7 @@ export function encodeTerrain(count: number, chunk: number, chunks: readonly Ter
   }
   const base = (low + high) / 2;
   const step = Math.max(0.01, (high - low) / 65000); // a centimetre, or as fine as Int16 allows
-  const buffer = new ArrayBuffer(20 + chunks.length + samples * 2);
+  const buffer = new ArrayBuffer(HEADER + chunks.length + samples * 2);
   const data = new DataView(buffer);
   data.setUint32(0, MAGIC, true);
   data.setUint16(4, VERSION, true);
@@ -86,7 +90,7 @@ export function encodeTerrain(count: number, chunk: number, chunks: readonly Ter
   data.setFloat32(8, chunk, true);
   data.setFloat32(12, base, true);
   data.setFloat32(16, step, true);
-  let at = 20;
+  let at = HEADER;
   for (const c of chunks) {
     data.setUint8(at, Math.log2(c.size - 1));
     at += 1;

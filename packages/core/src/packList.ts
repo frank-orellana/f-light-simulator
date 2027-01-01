@@ -24,6 +24,9 @@ export function makePackList(sets: ReadonlyMap<string, string>): PackList {
 /** The set a pack is in; undefined: the store does not have it. */
 export function packSet(list: PackList, path: string): string | undefined {
   const [layer, x, y] = partsOf(path);
-  for (const set in list) if (list[set][layer]?.[x]?.includes(y)) return set;
+  for (const set in list) {
+    const ys = (list[set] as PackList[string] | null)?.[layer]?.[x]; // kept on the device, it may be damaged
+    if (Array.isArray(ys) && ys.includes(y)) return set;
+  }
   return undefined;
 }

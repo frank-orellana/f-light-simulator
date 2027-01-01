@@ -115,6 +115,7 @@ export function parseFlightRecording(value: unknown): FlightRecording | undefine
   if (r.format !== FLIGHT_RECORDING_FORMAT || r.version !== FLIGHT_RECORDING_VERSION) return undefined;
   if (typeof r.rate !== 'number' || !Array.isArray(r.samples) || r.samples.length % RECORDING_STRIDE !== 0 || !r.samples.every(Number.isFinite)) return undefined;
   if (!Array.isArray(r.events) || !r.meta || typeof r.meta !== 'object') return undefined;
+  if (!(r.rate > 0) || !r.events.every((e: Partial<RecordingEvent> | null) => Number.isFinite(e?.t) && Array.isArray(e?.at) && e.at.length === 3 && e.at.every(Number.isFinite))) return undefined;
   return r as FlightRecording;
 }
 

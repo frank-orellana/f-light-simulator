@@ -126,7 +126,7 @@ function asBytes(buffer: ArrayBuffer | ArrayBufferView): Uint8Array {
   return buffer instanceof ArrayBuffer ? new Uint8Array(buffer) : new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
 }
 
-/** Reads a tree file; throws on a wrong magic, another version or a cut-off file. */
+/** Reads a tree file; throws on a wrong magic, another version or a damaged file. */
 export function decodeTreeFile(buffer: ArrayBuffer | ArrayBufferView): TreeFile {
   const bytes = asBytes(buffer);
   if (bytes.byteLength < 4 || MAGIC.some((b, i) => bytes[i] !== b)) throw new Error('tree file: bad magic');
@@ -138,6 +138,7 @@ export function decodeTreeFile(buffer: ArrayBuffer | ArrayBufferView): TreeFile 
   const origin = { x: view.getFloat64(8, true), z: view.getFloat64(16, true) };
   const tileSize = view.getFloat32(24, true);
   const tileCount = view.getUint32(28, true), treeCount = view.getUint32(32, true);
+  if (!(Math.abs(origin.x) < 1e7 && Math.abs(origin.z) < 1e7 && tileSize > 0 && tileSize < Infinity)) throw new Error('tree file: damaged header');
   const species: string[] = [];
   let off = HEADER_BYTES;
   for (let i = 0; i < speciesCount; i++) {
@@ -159,6 +160,7 @@ export function decodeTreeFile(buffer: ArrayBuffer | ArrayBufferView): TreeFile 
   const trees: TreeRecord[] = new Array(treeCount);
   for (let i = 0; i < treeCount; i++) {
     const at = treesAt + i * TREE_BYTES;
+    if (view.getUint8(at + 6) >= speciesCount) throw new Error(`tree file: tree ${i} of no species`);
     trees[i] = {
       x: origin.x + view.getInt16(at, true) / 10,
       z: origin.z + view.getInt16(at + 2, true) / 10,
