@@ -104,3 +104,12 @@ test('a frame with no room still builds one step', () => {
   while (!seen.length) queue.run(undefined, -5);
   assert.deepEqual(seen, [0]);
 });
+
+test('what the place itself is comes before the ground round it', () => {
+  const queue = createBuildQueue(), done: string[] = [];
+  queue.add({}, () => { done.push('trees'); });
+  queue.addGround({}, () => { done.push('ground'); });
+  queue.addFirst({}, function* () { done.push('field'); yield; done.push('field built'); });
+  queue.run('loading');
+  assert.deepEqual(done, ['field', 'field built', 'ground', 'trees']);
+});
