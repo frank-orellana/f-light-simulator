@@ -647,6 +647,10 @@ Blackview; garbage collection hardly shows. In VR each draw used to be sent once
   in the woods").
 - **Batches** (`render/batch.ts`, `render/pool.ts`): the city's meshes and the ground bind their material once,
   and pieces that share buffers go in one call. Batches look through all their meshes in one loop.
+- **A batch is two draws, and the few that show the aircraft's shadow go first** (1 January 2027): each draw goes near to far, but not the two
+  between them. With the rest first, the Grand Canyon's far side was shaded and then painted over by the rim (`canyonFromAir`, Ultra, Satellite:
+  22.2 fps with one draw for all, 20.8 with the rest first, 22.2 to 22.5 with the shadow's first; the GPU 39.1, 42.1 and 38.2 to 39.1 ms). So when a
+  lighter shader makes a scene slower, look at the order of its draws.
 - **By the box, not the ball**: tell Babylon (`cullingStrategy`); the box leaves out up to a third of the triangles.
 - An airport's approach lights are two draws for all (Logan's chase view 127 -> 65 active meshes).
 - `FlightEngine` (`scene.ts` `setMatrices`) skips a mat4 write equal to the last one at the same location (Babylon's
@@ -1408,6 +1412,8 @@ Boston and the Mall, 1.5 downtown San Francisco, where a frame is mostly two ref
   of the pixels (15 % right above one, from 2 m), which nobody sees side by side. kPad, High, 2000x1200, two runs each in turns: Boston 19.2 and 19.3 -> 21.4 and 21.6 fps, Mall 19.1 and 19.1 -> 20.3 and 20.3, its flight 16.3 -> 17.1.
 - Tried for the same, and no gain or a loss: a loop over the maps, the nearest tested first, the blend only in its band, a straight blend. The map chosen first and looked in alone, without a blend: 1 to 2 ms, not taken.
   One map for a whole draw: the ground's pieces are 1 km wide and almost never in one.
+- Ground beyond every kept map drawn without them: not built. All the ground but the two pieces under the aircraft's shadow without them, more than that could
+  ever leave out, won 0.3 ms of 44.5 at most (`canyonFromAir`, Ultra, Satellite, two runs each, 22.3 and 22.5 -> 22.6 and 22.7 fps).
 
 **What the kept shadows cost** before that, with the other changes and the shorter pattern of the ground in:
 
