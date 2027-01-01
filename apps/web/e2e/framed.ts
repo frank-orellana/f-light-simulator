@@ -149,7 +149,7 @@ try {
     await page.waitForTimeout(1000);
     const moved = await scrolled();
     tell('The mouse wheel in flight', `the page around ${moved > 0 ? 'scrolls' : 'stays'}`);
-    if (moved > 0) problems.push('in flight, the keys or the mouse wheel scroll the page around the game');
+    if (moved > 0) problems.push(`in flight, the mouse wheel scrolls the page around the game, over ${await frame.evaluate(() => [...document.querySelectorAll(':hover')].pop()?.outerHTML.slice(0, 200))}`);
     await page.evaluate(() => { scrollTo(0, 0); });
     await page.mouse.click(600, 20); // on the page around, and back
     const away = (await seen(frame)).keydown;
@@ -162,9 +162,6 @@ try {
     const tab = await popup;
     tell('A tab of its own from the game', tab ? 'opens' : 'does not open');
     await tab?.close();
-    await page.bringToFront(); // Firefox leaves it behind, where nothing is drawn or pressed
-    await game.click({ position: { x: 480, y: 200 } });
-    tell('Full screen asked for after a click', await frame.evaluate(() => Promise.race([document.documentElement.requestFullscreen().then(() => `yes, ${innerWidth} x ${innerHeight}`), new Promise((over) => { setTimeout(over, 3000, 'no answer'); })]).catch((err: Error) => `refused (${err.name})`)));
   }, context);
   await step('The same page opened again, and the game at its own address', async () => {
     const { page, frame } = await open(context, { allow: EVERYTHING }, /asset_load/); // it leaves while the aircraft loads
@@ -174,6 +171,12 @@ try {
     await page.goto(`${gameAt}${FOLDER}index.html`);
     await page.locator('#app > *').first().waitFor();
     tell('The same save at the game’s own address', await page.evaluate(saved) ? 'there' : 'not there: kept apart');
+  }, context);
+  await step('Full screen in the frame', async () => {
+    const { page, frame } = await open(context, { allow: EVERYTHING }, /asset_load/);
+    await frame.getByRole('button', { name: /Free flight/ }).or(frame.locator('button.continue')).first().waitFor();
+    await page.mouse.click(480, 200);
+    tell('Full screen asked for after a click', await frame.evaluate(() => Promise.race([document.documentElement.requestFullscreen().then(() => `yes, ${innerWidth} x ${innerHeight}`), new Promise((over) => { setTimeout(over, 3000, 'no answer'); })]).catch((err: Error) => `refused (${err.name})`)));
   }, context);
   await context.close();
   await step('A frame that is allowed nothing', async (context) => {

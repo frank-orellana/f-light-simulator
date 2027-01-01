@@ -29,6 +29,8 @@ export function createViewGestures(
     drag = undefined;
   };
   const onView = (e: Event) => e.target instanceof HTMLCanvasElement;
+  /** Over something of ours that scrolls, as a list. */
+  const scrolls = (e: Event) => e.composedPath().some((at) => at instanceof HTMLElement && at.scrollHeight > at.clientHeight && /auto|scroll/.test(getComputedStyle(at).overflowY));
   const distance = () => {
     const [a, b] = [...fingers.values()];
     return Math.hypot(a.x - b.x, a.y - b.y);
@@ -69,9 +71,11 @@ export function createViewGestures(
     spread = 0;
   };
   const wheel = (e: WheelEvent) => {
-    if (!onView(e) || !active()) return;
-    e.preventDefault(); // otherwise the browser zooms the page, and Firefox scrolls another site's page round the game
-    if (!e.ctrlKey) return;
+    if (!active()) return;
+    const view = onView(e);
+    // Otherwise the browser zooms the page; and Firefox scrolls another site's page round the game, also from the dials over the view.
+    if (view || (window.parent !== window && !scrolls(e))) e.preventDefault();
+    if (!view || !e.ctrlKey) return;
     onZoom(e.deltaY * (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? LINE : 1) * WHEEL);
     onEnd();
   };

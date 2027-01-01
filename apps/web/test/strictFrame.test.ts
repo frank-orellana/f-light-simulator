@@ -41,26 +41,45 @@ test('controllers that may not be read are none, for the game and for Babylon, w
 });
 
 test('the mouse wheel over the flight leaves the page around the game where it is', async () => {
-  const at = new EventTarget() as EventTarget & Record<string, unknown>, before = { add: globalThis.addEventListener, remove: globalThis.removeEventListener, canvas: globalThis.HTMLCanvasElement };
+  const at = new EventTarget(), list = { scrollHeight: 900, clientHeight: 300, overflowY: 'auto' }, dial = { scrollHeight: 90, clientHeight: 90, overflowY: 'visible' };
   class View {}
-  Object.assign(globalThis, { addEventListener: at.addEventListener.bind(at), removeEventListener: at.removeEventListener.bind(at), HTMLCanvasElement: View, WheelEvent: { DOM_DELTA_LINE: 1 } });
+  class Box { static [Symbol.hasInstance] = (one: object) => 'scrollHeight' in one; }
+  const fakes: Record<string, unknown> = {
+    addEventListener: at.addEventListener.bind(at), removeEventListener: at.removeEventListener.bind(at), HTMLCanvasElement: View, HTMLElement: Box,
+    WheelEvent: { DOM_DELTA_LINE: 1 }, getComputedStyle: (one: object) => one, window: { parent: {} },
+  };
+  const before = Object.fromEntries(Object.keys(fakes).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+  for (const [name, value] of Object.entries(fakes)) Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
   try {
     const { createViewGestures } = await import('../src/platform/zoom.ts');
     let flying = true, zoomed = 0;
     const gestures = createViewGestures(() => flying, (by) => { zoomed += by; }, () => {}, () => {}, () => {}, () => {});
+    /** Whether the browser is kept from it. */
     const turn = (target: object, ctrlKey = false) => {
       const e = Object.assign(new Event('wheel', { cancelable: true }), { deltaY: 100, deltaMode: 0, ctrlKey });
-      Object.defineProperty(e, 'target', { value: target });
+      Object.defineProperties(e, { target: { value: target }, composedPath: { value: () => [target] } });
       at.dispatchEvent(e);
       return e.defaultPrevented;
     };
     assert.equal(turn(new View()), true);
+    assert.equal(turn(dial), true);
+    assert.equal(turn(list), false);
+    assert.equal(turn(dial, true), true);
     assert.equal(zoomed, 0);
-    assert.equal(turn(new View(), true), true);
+    assert.equal(turn(new View(), true), true); // zooms the view, as ever
     assert.equal(zoomed, 5);
-    assert.equal(turn({}), false); // over a list, which scrolls
     flying = false;
     assert.equal(turn(new View()), false);
+    // At the game's own address only the view is kept.
+    flying = true;
+    const page = fakes.window as { parent: unknown };
+    page.parent = page;
+    assert.equal(turn(dial), false);
     gestures.dispose();
-  } finally { Object.assign(globalThis, { addEventListener: before.add, removeEventListener: before.remove, HTMLCanvasElement: before.canvas }); }
+  } finally {
+    for (const [name, was] of Object.entries(before)) {
+      if (was) Object.defineProperty(globalThis, name, was);
+      else Reflect.deleteProperty(globalThis, name);
+    }
+  }
 });
