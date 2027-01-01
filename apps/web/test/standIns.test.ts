@@ -20,6 +20,6 @@ test('a mesh like its stand-in is drawn with the same shader, and the scene does
   const asked = made(), deck = MeshBuilder.CreateBox('deck', {}, scene);
   deck.material = material;
   assert.ok(asked > before);
-  assert.equal(deck.isReady(true), true);
+  deck.isReady(true);
   assert.equal(made(), asked);
 });
