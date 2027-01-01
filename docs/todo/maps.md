@@ -51,11 +51,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             Memorial are made by hand now (the report's four photos show people: for reference only, never into the repo).
             Fly it again: those three, the water's new colours, the bridge's road, the columns inside the memorial.
 - [ ] Bridges (what `check-bridges` and the pictures show; [AIRPORTS.md](../AIRPORTS.md), "Under bridges"):
-      - [ ] One leg of a pier of the Tobin's city ramps ends 2.7 to 5.6 m over the ground (42.38194, -71.05049): down to the ground.
-      - [ ] The library's San Francisco bridges have small faults, seen by nobody in flight yet. The Bay Bridge's eastern viaduct: 41 slivers "no top",
-            0.5 to 2.4 m² each, all along its ramp down to Oakland (37.8188,-122.3504 to 37.8220,-122.3288). The Golden Gate: "solid air" of 5 m³, 68 to 74 m up,
-            at both ends (37.82548,-122.47933 and 37.81400,-122.47799).
-      - [ ] The easternmost of the 14th Street bridges in Washington, the railway's (Long Bridge), has a jagged, stepped deck from near; the real one is level.
       - [ ] Landmarks made by hand that are under 60 m tall and 110 m long (the Jefferson Memorial) go past 2.6 km on High, 1.6 km on Medium, as any
             house does: a mark in the tile would keep them in the skyline, as bridges are (`isLandmark` in `cityModels.ts`).
 - [ ] GPS support: start at the closest airport (2026-12-18, Frank).
