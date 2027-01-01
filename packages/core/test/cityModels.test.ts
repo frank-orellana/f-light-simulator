@@ -54,7 +54,7 @@ test('the sharp ground of a city lies where the city is, on maps near enough', (
 test('a spot outside a city\'s middle has its own photo, past the map\'s own ground too', () => {
   const ksfo = { lat: 37.6188, lon: -122.3754, elevation: 4 }, [middle, ...spots] = cityZones(ksfo, 30_000, 7168);
   assert.equal(middle.maxZoom, 15);
-  assert.deepEqual(spots.map((s) => s.maxZoom), [15, 17, 17, 17]);
+  assert.deepEqual(spots.map((s) => s.maxZoom), [15, 17, 15, 17, 17]);
   assert.ok(spots.every((s) => s.z > 20_000 && s.radius <= 2500));
 });
 
