@@ -93,8 +93,7 @@ export function createStreets(scene: Scene, map: FieldMap, parts: readonly Terra
   material.diffuseColor = new Color3(0.2, 0.2, 0.205);
   material.specularColor = Color3.Black();
   material.transparencyMode = Material.MATERIAL_ALPHABLEND;
-  // Ahead of the ground (2.5, 36), behind aprons (2, 30) and all that lies on those.
-  material.zOffset = 2.2;
+  // Ahead of the ground (2.5 slopes, 36), behind aprons (30) and all that lies on those; none by its slope, as those (worldAeroways.ts).
   material.zOffsetUnits = 33;
   // Where streets cross, one of them only: two would be darker.
   material.stencil.enabled = true;

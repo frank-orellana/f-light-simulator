@@ -1281,7 +1281,9 @@ that moved with the camera, in Low's picture and in FXAA's. `render/thinLines.ts
 
 - **No offset by slope for what is laid on the ground** (`zOffset`; `zOffsetUnits` is fine). Cut along the ground's triangles it has slivers, for which the GPU works out far too steep a
   slope: they went behind the ground, as single light pixels in a slanting row that blinked (4.3 a frame 8 m over the south apron, now none). The ground has its own 2.5 slopes back,
-  which is enough. Streets (`streets.ts`) still have one.
+  which is enough. Streets (`streets.ts`) had one too until 2027-01-01: on slopes round Logan it hid 15 to 50 of their pixels a frame (1280 x 720, 60 to 200 m away,
+  single ones among them that came and went) and 380 seen flat from 600 m on Ultra; without it the ground hides none. Streets end at 500 m (700 on Ultra), so from
+  1 km on there are none to hide.
 
 ### Ground photos
 
