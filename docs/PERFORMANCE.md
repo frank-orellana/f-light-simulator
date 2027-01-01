@@ -131,6 +131,11 @@ computer and on what else it is doing, so they are shown, not checked; to compar
 `--against`. There a `*` marks a difference larger than the runs of one build have among
 themselves. Commits from before the benchmark can't be compared.
 
+`shades` is how often shadow maps were drawn in the scene: the scenery's kept ones + the aircraft's own; `in them`, the draw calls of all
+of those together. `0+240` is right where the camera stands still: the kept maps are drawn anew only after 60 m or more, and what they cost there is
+looking them up in every pixel, which no count shows (compare `work` with the shadows off). Low has no shadows: `0+0`. Results from 116f25da
+(2026-12-31) until 2027-01-01 say 0 in flights too: the bench looked for the maps among the scene's lights, where theirs no longer are.
+
 A build against itself (`--against HEAD`, High, 8 runs each, 2026-12-30) still differed by up to 0.55 ms in `cpu`, 1 ms in
 `work` and 1.3 ms in `cpu p95`: a smaller difference shows nothing. Its pictures of `woods` differed by 0.83 %, as they
 come out in one of two ways on any build, and a parked airplane may have rolled a little between two pictures.

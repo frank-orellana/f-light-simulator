@@ -109,7 +109,10 @@ const repo = fileURLToPath(new URL('../../..', import.meta.url));
 const baselineFile = join(root, 'e2e', 'bench-baseline.json');
 
 type Reports = Record<string, BenchReport>; // by preset
-/** The same in every run and on every computer, so a little more fails: over this share, and at least this much. */
+/**
+ * The same in every run and on every computer, so a little more fails: over this share, and at least this much. Of the shadow
+ * maps only the scenery's: how often they are drawn goes by the way flown, the aircraft's by the frames there was time for.
+ */
 const GATED = { draws: [0.01, 2], maxDraws: [0.01, 3], triangles: [0.01, 1], shadowDraws: [0, 1], textures: [0.01, 1], buffers: [0.02, 50] } as const;
 type Gated = keyof typeof GATED;
 type Baseline = Record<string, Record<string, Record<Gated, number>>>;
@@ -266,9 +269,9 @@ function showTimes(report: BenchReport) {
   const map = report.map ? `, ${report.map}${isSelfContained(report.map) ? '' : ' with the scenery around it streamed'} (not in the baseline)` : '';
   console.log(`\n${report.preset}${map}, ${report.aircraft}, CPU ${args.throttle}× slower, ${report.width}×${report.height}, ${report.gpu}`);
   console.log(`loaded in ${(report.loaded / 1000).toFixed(1)} s`);
-  console.log(line(['ms', 'cpu', 'cpu p95', 'cpu max', 'sim', 'scenery', 'culling', 'work', 'draws', 'k tris', 'tex MB', 'KB/frame', 'trees', 'buildings', 'ground']));
+  console.log(line(['ms', 'cpu', 'cpu p95', 'cpu max', 'sim', 'scenery', 'culling', 'work', 'draws', 'k tris', 'tex MB', 'KB/frame', 'shades', 'in them', 'trees', 'buildings', 'ground']));
   for (const [name, r] of Object.entries(report.scenes)) {
-    console.log(line([name, r.cpu.median, r.cpu.p95, r.cpu.max, r.sim, r.scenery, r.culling, r.work!.all, r.draws, r.triangles, r.textures, r.garbage ?? '-', r.layers!.trees ?? '?', r.layers!.buildings ?? '?', r.layers!.ground ?? '?']));
+    console.log(line([name, r.cpu.median, r.cpu.p95, r.cpu.max, r.sim, r.scenery, r.culling, r.work!.all, r.draws, r.triangles, r.textures, r.garbage ?? '-', `${r.shadowDraws}+${r.aircraftShadowDraws}`, r.shadowCalls, r.layers!.trees ?? '?', r.layers!.buildings ?? '?', r.layers!.ground ?? '?']));
   }
 }
 
@@ -287,8 +290,10 @@ function checkBaseline(reports: Reports) {
       for (const [key, [share, least]] of Object.entries(GATED) as [Gated, readonly [number, number]][]) {
         const change = result[key] - before[key];
         if (Math.abs(change) <= Math.max(before[key] * share, least)) continue;
-        console.log(`${change > 0 ? 'WORSE ' : 'better'} ${preset} ${name}: ${key} ${before[key]} → ${result[key]}`);
-        if (change > 0) worse = true;
+        // No shadow map drawn on the way, where some were: the shadows are gone, or not found and so not counted.
+        const bad = change > 0 || (key === 'shadowDraws' && !result[key]);
+        console.log(`${bad ? 'WORSE ' : 'better'} ${preset} ${name}: ${key} ${before[key]} → ${result[key]}`);
+        if (bad) worse = true;
         else better = true;
       }
     }

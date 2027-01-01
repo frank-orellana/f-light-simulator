@@ -9,6 +9,7 @@ import { reportAsyncError } from '../platform/errors';
 import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import type { Engine } from '@babylonjs/core/Engines/engine';
+import type { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture';
 import type { InternalTexture } from '@babylonjs/core/Materials/Textures/internalTexture';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { browserSummary } from '../platform/telemetry';
@@ -92,8 +93,12 @@ export interface BenchResult {
   gpu?: number;
   /** Draw calls and thousands of triangles: median, and the most in a frame. */
   draws: number; maxDraws: number; triangles: number;
-  /** Scenery shadow maps drawn anew. */
+  /** The scenery's shadow maps drawn anew, each part of one counted: none where the camera stands still, though the kept maps show. */
   shadowDraws: number;
+  /** The aircraft's own shadow map: every frame in which it shows. */
+  aircraftShadowDraws: number;
+  /** Draw calls in all of those. */
+  shadowCalls: number;
   /** Calculated from sizes and formats, MB. */
   textures: number;
   /** Vertex and index buffers in the GPU (scene.ts). */
@@ -382,14 +387,31 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     await frames(5); // past the frame that waited for the work
     const intervals: number[] = [], cpu: number[] = [], sim: number[] = [], scenery: number[] = [];
     const culling: number[] = [], draws: number[] = [], triangles: number[] = [], gpu: number[] = [];
-    let shadowDraws = 0, garbage = 0, used = heap(), frame = 0;
+    let garbage = 0, used = heap(), frame = 0;
     // Babylon also says a map was rendered after only asking whether it could be, before the frame.
     let drawing = false;
-    const begin = scene.onBeforeRenderTargetsRenderObservable.add(() => { drawing = true; });
+    const shadows = { scenery: 0, aircraft: 0, calls: 0 }, watched = new Map<RenderTargetTexture, () => void>();
+    const callsNow = () => engine._drawCalls.current;
+    const watch = (map: RenderTargetTexture, whose: 'scenery' | 'aircraft') => {
+      if (watched.has(map)) return;
+      let calls = 0;
+      const before = map.onBeforeRenderObservable.add(() => { calls = callsNow(); });
+      const after = map.onAfterRenderObservable.add(() => {
+        if (!drawing) return;
+        shadows[whose]++;
+        shadows.calls += callsNow() - calls;
+      });
+      watched.set(map, () => { map.onBeforeRenderObservable.remove(before); map.onAfterRenderObservable.remove(after); });
+    };
+    const begin = scene.onBeforeRenderTargetsRenderObservable.add(() => {
+      drawing = true;
+      // Looked for each frame: one drawn in parts has a second map, made when it is first needed. Not by their lights, which
+      // are not among the scene's (sceneryShade.ts).
+      for (const map of scene.customRenderTargets) if (map.name.startsWith('sceneryShade')) watch(map, 'scenery');
+      const own = scene.getLightByName('sun')?.getShadowGenerator()?.getShadowMap();
+      if (own) watch(own, 'aircraft');
+    });
     const end = scene.onAfterRenderTargetsRenderObservable.add(() => { drawing = false; });
-    const maps = scene.lights.filter((light) => light.name.startsWith('sceneryShade'))
-      .flatMap((light) => light.getShadowGenerator()?.getShadowMap() ?? [])
-      .map((map) => ({ map, seen: map.onAfterRenderObservable.add(() => { if (drawing) shadowDraws++; }) }));
     // Babylon's counter retains only the last camera (just the radio display in ground).
     let evaluationStart = 0, evaluationMs = 0;
     const evaluating = scene.onBeforeActiveMeshesEvaluationObservable.add(() => { evaluationStart = performance.now(); });
@@ -447,7 +469,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     scene.onAfterActiveMeshesEvaluationObservable.remove(evaluated);
     scene.onBeforeRenderTargetsRenderObservable.remove(begin);
     scene.onAfterRenderTargetsRenderObservable.remove(end);
-    for (const { map, seen } of maps) map.onAfterRenderObservable.remove(seen);
+    for (const stop of watched.values()) stop();
     const seconds = (last - from) / 1000, count = cpu.length;
     const calls = spread(draws), { width, height } = pixels();
     const usual = at([...intervals].sort((a, b) => a - b), 0.5);
@@ -456,7 +478,8 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
       frames: count, fps: round(count / seconds), interval: spread(intervals), cpu: spread(cpu),
       sim: spread(sim).median, scenery: spread(scenery).median, culling: spread(culling).median,
       ...(gpu.length ? { gpu: spread(gpu).median } : {}),
-      draws: calls.median, maxDraws: calls.max, triangles: round(spread(triangles).median), shadowDraws,
+      draws: calls.median, maxDraws: calls.max, triangles: round(spread(triangles).median),
+      shadowDraws: shadows.scenery, aircraftShadowDraws: shadows.aircraft, shadowCalls: shadows.calls,
       textures: round(engine.getLoadedTexturesCache().reduce((sum, tex) => sum + textureBytes(tex), 0) / 2 ** 20),
       buffers: countBuffers(scene),
       ...(used === undefined ? {} : { garbage: round(garbage / count / 1024) }),
