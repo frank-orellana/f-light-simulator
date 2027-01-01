@@ -46,7 +46,7 @@ function stepped() {
   const jobs = new Map<object, Job>();
   let steps: Generator<void, void> | undefined;
   return {
-    add: (key: object, job: Job) => { jobs.set(key, job); }, addGround() {}, addQuick() {}, addLast() {}, run() {},
+    add: (key: object, job: Job) => { jobs.set(key, job); }, addGround() {}, addQuick() {}, addFar() {}, addLast() {}, run() {},
     /** False when there is nothing to do. */
     step() {
       if (steps) { if (steps.next().done) steps = undefined; return true; }

@@ -117,7 +117,8 @@ export function cityMeshes(
           const away = Math.hypot(x - part.x, z - part.z); // to its middle: from its edge, what is 230 m behind that would count as near too
           const kind: Kind = away < itself ? 'near' : 'far', other = kind === 'near' ? 'far' : 'near';
           const need: Kind[] = away < detail ? [kind, 'small'] : [kind];
-          for (const k of need) if (!part.meshes[k]) { builds.add(part.keys[k], () => build(part, k)); whole = false; }
+          // What shows in its place meanwhile can wait for all that does not.
+          for (const k of need) if (!part.meshes[k]) { builds[k === 'far' && before ? 'addFar' : 'add'](part.keys[k], () => build(part, k)); whole = false; }
           on(part, kind, true);
           on(part, other, !part.meshes[kind]); // until the right one is built
           on(part, 'small', away < detail);

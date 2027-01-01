@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TerrainChunk } from '@f-light/core/terrain';
-import { buildsNeeded, buildsWaiting, createBuildQueue, createFrameRoom, Footing } from '../src/render/buildQueue.ts';
+import { buildsNeeded, buildsWaiting, createBuildQueue, createFrameRoom, Footing, PICTURE } from '../src/render/buildQueue.ts';
 
 const chunk = (): TerrainChunk => ({ size: 2, heights: new Float32Array(4) });
 
@@ -98,6 +98,24 @@ test('under a loading screen a frame builds much more; what only makes it lighte
   while (buildsWaiting()) queue.run();
 });
 
+test('what stands far off is not waited for under a loading screen, and comes in its turn in flight', () => {
+  const queue = createBuildQueue(), seen: string[] = [], tile = {};
+  queue.addFar({}, function* () { seen.push('far'); yield; yield; seen.push('far, done'); });
+  for (let i = 0; i < 200; i++) queue.addFar({}, () => { seen.push('more'); });
+  queue.addFar(tile, () => { seen.push('came near'); });
+  queue.add(tile, () => { for (const from = performance.now(); performance.now() < from + 120;); seen.push('near'); }); // all of a turn
+  while (buildsNeeded()) queue.run(true);
+  assert.equal(seen[0], 'near');
+  assert.ok(buildsWaiting() > 0);
+  queue.addLast({}, () => { seen.push('last'); });
+  // Late for each frame, and something new all the time, as on a slow phone and in a headset.
+  for (let i = 0; i < 300 && buildsWaiting() > 1; i++) { queue.add({}, () => {}); queue.run(false, 0.5, 'headset'); }
+  assert.equal(seen.filter((s) => s === 'more').length, 200);
+  assert.ok(seen.includes('far, done') && !seen.includes('came near'));
+  while (buildsWaiting()) queue.run();
+  assert.equal(seen.at(-1), 'last');
+});
+
 test('a frame builds only as long as it stays in time for the screen, where it can be in time at all', () => {
   const screen = createFrameRoom(), headset = createFrameRoom(), slow = createFrameRoom();
   for (let i = 0; i < 1000; i++) {
@@ -129,4 +147,45 @@ test('far behind, a screen\'s frame builds on though it is late for it; a headse
     return Math.round(now - start);
   };
   assert.deepEqual([spent(130, 'screen'), spent(60, 'screen'), spent(130, 'headset'), spent(60, 'headset')], [8, 1, 4, 2]);
+});
+
+test('a frame that is seen gives the GPU two pictures, more after a long one, and one that is not seen all of them', (t) => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const give = () => { let given = 0; const queue = createBuildQueue(); for (let i = 0; i < 20; i++) queue.addQuick({}, () => { given++; return PICTURE; }); return { queue, given: () => given }; };
+  const seen = give(), unseen = give();
+  seen.queue.run();
+  assert.equal(seen.given(), 2);
+  now += 16;
+  seen.queue.run();
+  assert.equal(seen.given(), 4);
+  now += 48;
+  seen.queue.run();
+  assert.equal(seen.given(), 10, 'as a slow phone has them');
+  unseen.queue.run(true);
+  assert.equal(unseen.given(), 20);
+  // Time without work is no long frame.
+  const idle = createBuildQueue();
+  now += 1000;
+  idle.run();
+  now += 16;
+  let given = 0;
+  for (let i = 0; i < 9; i++) idle.addQuick({}, () => { given++; return PICTURE; });
+  idle.run();
+  assert.equal(given, 2);
+});
+
+test('pictures over the two do not keep the ground, or end what is light to draw half-way', (t) => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const queue = createBuildQueue(), done: string[] = [];
+  queue.addLast({}, function* () { for (let i = 0; i < 3; i++) { now += 10; yield; } done.push('last'); });
+  queue.run();
+  queue.addLast({}, () => { done.push('other'); });
+  for (let i = 0; i < 3; i++) queue.addQuick({}, () => { done.push('picture'); return PICTURE; });
+  queue.addGround({}, () => { done.push('ground'); });
+  queue.run();
+  assert.deepEqual(done, ['picture', 'picture', 'ground']);
+  for (let i = 0; i < 9; i++) queue.run();
+  assert.deepEqual(done, ['picture', 'picture', 'ground', 'picture', 'last', 'other']);
 });

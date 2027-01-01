@@ -23,6 +23,15 @@ const SPARE = { screen: 4, headset: 7 }, FLOOR = { screen: 1, headset: 0.5 };
 const MANY = 120, BEHIND = { screen: MOST, headset: 4 };
 
 /**
+ * What a job says that gave the GPU a picture: 5 ms of a laptop's graphics process with Firefox, next to nothing of the page's. 30
+ * of them in one frame, in time by the page's clock, held the screen for 0.2 s: so many a frame, unless nobody sees it; the rest of the frame is the ground's.
+ */
+export const PICTURE = 'picture';
+const PICTURES = 2;
+/** One more for each so many ms since the frame before, up to MANY_PICTURES: two of a slow phone's long frames left photos that were in waiting for 20 s. */
+const A_PICTURE = 8, MANY_PICTURES = 12;
+
+/**
  * How long a frame may build and still be in time for the screen, asked once all else in it is done. Built without
  * a look at that, a good part of the late frames of a flight in a headset were late for it.
  */
@@ -43,9 +52,9 @@ export function createFrameRoom() {
  * and put it in the scene at the end, whole. Its loops belong in functions of their own: right in a generator
  * the same code takes twice as long in Chrome, and three to five times in Firefox.
  */
-export type Job = () => void | Generator<void, void>;
+export type Job = () => void | typeof PICTURE | Generator<void, void>;
 
-interface Begun { key: object; steps: Generator<void, void> }
+interface Begun { key: object; steps: Generator<void, void>; /** From addFar. */ far?: boolean }
 
 let waiting = 0, needed = 0;
 /** How many jobs wait for a frame: with some, the scenery is not whole yet (dev/bench.ts). */
@@ -54,10 +63,18 @@ export const buildsWaiting = () => waiting;
 export const buildsNeeded = () => needed;
 
 export function createBuildQueue() {
-  const quick = new Map<object, Job>(), jobs = new Map<object, Job>(), ground = new Map<object, Job>(), last = new Map<object, Job>();
+  const quick = new Map<object, Job>(), jobs = new Map<object, Job>(), ground = new Map<object, Job>(), last = new Map<object, Job>(), far = new Map<object, Job>();
   /** The one begun and not done yet: no other starts before it ends. Of the last ones too, but that waits for all others. */
   let begun: Begun | undefined, begunLast: Begun | undefined;
-  const add = (list: Map<object, Job>, key: object, job: Job) => { if (!list.has(key) && begun?.key !== key && begunLast?.key !== key) list.set(key, job); };
+  /** When a frame last came by. */
+  let ran = performance.now();
+  const add = (list: Map<object, Job>, key: object, job: Job) => {
+    if (list === jobs && far.delete(key)) waiting--; // waited for from now on
+    if (list.has(key) || list === far && jobs.has(key) || begun?.key === key || begunLast?.key === key) return;
+    list.set(key, job);
+    waiting++;
+    if (list !== last && list !== far) needed++;
+  };
   return {
     /** Runs the job in a coming frame; one per key (its tile) waits, or is under way, at a time. */
     add(key: object, job: Job) { add(jobs, key, job); },
@@ -65,29 +82,43 @@ export function createBuildQueue() {
     addGround(key: object, job: Job) { add(ground, key, job); },
     /** Before the ground too: a short step each that shows at once on ground already there, as a photo does. A tile of ground takes as long as 25 of them. */
     addQuick(key: object, job: Job) { add(quick, key, job); },
+    /** As add, but a loading screen does not wait for it: what stands far off and has something in its place until then. In flight it is one of the others, in its turn. */
+    addFar(key: object, job: Job) { add(far, key, job); },
     /** After all of those, and halted while there are any: what only makes the scene lighter to draw. */
     addLast(key: object, job: Job) { add(last, key, job); },
     /** Each frame. covered: a loading screen is over the view; room: ms left of the frame (createFrameRoom), none given where it is late anyway; on: what shows it. */
     run(covered = false, room = MOST, on: keyof typeof BEHIND = 'screen') {
-      if (!quick.size && !jobs.size && !ground.size && !last.size && !begun && !begunLast) return;
-      const wait = quick.size + jobs.size + ground.size, behind = on === 'headset' || wait > MANY ? BEHIND[on] * Math.min(1, wait / MANY) : 0, most = Math.min(MOST, Math.max(room, behind));
-      const until = performance.now() + (covered ? COVERED : Math.min(most, LEAST + A_JOB * wait));
+      const start = performance.now(), mayGive = Math.max(PICTURES, Math.min(MANY_PICTURES, Math.floor((start - ran) / A_PICTURE)));
+      ran = start;
+      if (!covered) {
+        for (const [key, job] of far) jobs.set(key, job);
+        far.clear();
+        if (begunLast?.far && !begun) [begun, begunLast] = [begunLast, undefined];
+      }
+      const needs = quick.size + jobs.size + ground.size, wait = needs + far.size + last.size;
+      if (!wait && !begun && !begunLast) return;
+      const behind = on === 'headset' || wait > MANY ? BEHIND[on] * Math.min(1, wait / MANY) : 0, most = Math.min(MOST, Math.max(room, behind));
+      const until = start + (covered && needs + (begun ? 1 : 0) ? COVERED : Math.min(most, LEAST + A_JOB * wait));
+      let pictures = 0;
       do {
         const now: Begun | undefined = begun ?? (quick.size || jobs.size || ground.size ? undefined : begunLast);
         if (now) {
           let done: boolean | undefined = true; // also when it throws: not tried for ever
           try { ({ done } = now.steps.next()); } finally { if (done) { if (now === begun) begun = undefined; else begunLast = undefined; } }
         } else {
-          const list = quick.size ? quick : ground.size ? ground : jobs.size ? jobs : last, [next] = list;
-          if (!next) break;
+          const pictured = quick.size && (covered ? !ground.size && !jobs.size : pictures < mayGive);
+          const list = pictured ? quick : ground.size ? ground : jobs.size ? jobs : quick.size ? undefined : far.size ? far : last;
+          const [next] = list ?? [];
+          if (!list || !next) break;
           const [key, job] = next;
           list.delete(key);
           const steps = job();
-          if (steps) { if (list === last) begunLast = { key, steps }; else begun = { key, steps }; }
+          if (steps === PICTURE) pictures++;
+          else if (steps) { if (list === last || list === far) begunLast = { key, steps, far: list === far }; else begun = { key, steps }; }
         }
       } while (performance.now() < until);
       needed = quick.size + jobs.size + ground.size + (begun ? 1 : 0);
-      waiting = needed + last.size + (begunLast ? 1 : 0);
+      waiting = needed + far.size + last.size + (begunLast ? 1 : 0);
     },
   };
 }

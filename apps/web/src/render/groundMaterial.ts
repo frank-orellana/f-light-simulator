@@ -15,8 +15,11 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { GroundImage } from '@f-light/core/map';
 import { HAZE_FROM_EYE } from './haze';
 import { BROAD_SIZE, DETAIL_SHADER, detailTexture, NEAR_SIZE, skirtsPlain } from './groundDetail';
+import { photoTexture, readPhoto } from './photoTexture';
 import { setBack } from './groundOffset';
 import { packPhoto } from './packPhoto';
+import { reportAsyncError, reportMissing } from '../platform/errors';
+import { placeFetch } from '../platform/placeFiles';
 import type { WorldWater } from './worldWater';
 
 /** The ground's colours beyond the photos, here and on the world's terrain. */
@@ -256,7 +259,7 @@ uniform float detailOn;
         const half = layer.ready && this.worldBase.active() ? layer.half : 0;
         this.squares[i].set(layer.x, layer.z, half, Math.max(1, half / 5));
       }
-      ubo.updateVector4(`square${i}`, this.squares[i]);
+      ubo.updateVector4(`square${i}`, layer || this.textures[i].isReady() ? this.squares[i] : NO_PHOTO);
       ubo.setTexture(`photo${i}`, this.textures[i]);
     }
     for (let i = 0; i < 2; i++) {
@@ -291,6 +294,31 @@ uniform float detailOn;
   }
 }
 
+/** ms until a photo is asked for again whose server did not answer. One it does not have is not. */
+export const AGAIN = 15_000;
+/** In place of a photo that is not in: nothing of it shows, but what lies under it. */
+const NO_PHOTO = new Vector4(0, 0, 0, 1);
+
+const photos = new WeakMap<Scene, Map<string, Texture>>();
+/** The maps' own photos by file, as last taken in: one whose texture is gone is no longer in. */
+function photosIn(scene: Scene): Map<string, Texture> {
+  const known = photos.get(scene) ?? new Map<string, Texture>();
+  photos.set(scene, known);
+  return known;
+}
+/** The same photo once more, each to be disposed of: the map built again with other detail has it at once, its ground not black meanwhile. */
+function sharedPhoto(scene: Scene, of?: Texture): Texture | undefined {
+  const internal = of?._texture;
+  if (!internal) return undefined;
+  const same = new Texture(null, scene);
+  internal.incrementReferences();
+  same._texture = internal;
+  same.wrapU = of.wrapU;
+  same.wrapV = of.wrapV;
+  same.anisotropicFilteringLevel = 8; // as photoTexture's, not the other's: Ultra's 16 would stay on High
+  return same;
+}
+
 /**
  * The material for a map's images, widest first. grass: the colour beyond the photos;
  * seaLevel: the sea's height in the map's frame (ground within 5 cm of it is sea);
@@ -312,12 +340,7 @@ export function groundMaterial(
   // Push local ground behind buildings (0), runways (+12), taxiways (+18/+24), and aprons (+30),
   // while staying ahead of world terrain (+42), so neither ground nor aprons bleed through walls.
   setBack(material, 2.5, 36);
-  const loaded = images.map((image) => {
-    const t: Texture = new Texture(image.file, scene, { onLoad: () => packPhoto(scene, t) });
-    t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE;
-    t.anisotropicFilteringLevel = 8; // sharp when looked at low across the ground
-    return t;
-  });
+  const known = photosIn(scene), loaded = images.map(({ file }) => sharedPhoto(scene, known.get(file)) ?? new Texture(null, scene)); // empty until each photo is in
   const textures: Texture[] = [], squares: Vector4[] = [];
   for (let i = 0; i < LAYERS; i++) {
     if (images.length) {
@@ -344,7 +367,47 @@ export function groundMaterial(
     worldBase,
   );
   material.freeze(); // its own settings never change, and the plugins' are bound all the same, once a frame and camera
+  let gone = false;
+  const keep = (i: number) => {
+    known.set(images[i].file, loaded[i]);
+    packPhoto(scene, loaded[i]);
+  };
+  const waits: ReturnType<typeof setTimeout>[] = [];
+  /**
+   * Takes in the photo i, now and again once the graphics were lost and came back: nothing keeps it beside the graphics card.
+   * late: it did not come before. Nothing waits for it then, and it was said.
+   */
+  const take = async (i: number, late: boolean) => {
+    const wait = {}, { file } = images[i];
+    if (!late) scene.addPendingData(wait); // the loading screen stays until it is in
+    clearTimeout(waits[i]);
+    let silent = true;
+    try {
+      const res = await placeFetch(file);
+      silent = res.status >= 500;
+      if (!res.ok) throw new Error(`${res.status} ${file}`);
+      const image = await readPhoto(await res.blob());
+      if (gone || scene.isDisposed) return image.close();
+      const before = loaded[i], photo = photoTexture(scene, image);
+      loaded[i] = photo;
+      textures.forEach((t, n) => { if (t === before) textures[n] = photo; });
+      before.dispose();
+      keep(i);
+    } catch (err) {
+      if (gone || scene.isDisposed) return;
+      if (!late) reportMissing(`photo ${file}`, err);
+      if (silent) waits[i] = setTimeout(ask, AGAIN, i, true);
+    } finally {
+      scene.removePendingData(wait);
+    }
+  };
+  function ask(i: number, late = false) { take(i, late).catch(reportAsyncError); }
+  for (const [i, photo] of loaded.entries()) if (photo._texture) keep(i); else ask(i);
+  const again = scene.getEngine().onContextRestoredObservable.add(() => images.forEach((_, i) => ask(i)));
   material.onDisposeObservable.add(() => {
+    gone = true;
+    for (const wait of waits) clearTimeout(wait);
+    scene.getEngine().onContextRestoredObservable.remove(again);
     for (const t of loaded) t.dispose();
   });
   return material;

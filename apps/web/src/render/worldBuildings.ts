@@ -10,6 +10,7 @@
 // stand in place of the map's, a place's own buildings included: field.ts leaves those to this layer.
 // Its tall ones may come with the place (FieldMap.skyline): they stand there until the tile has streamed in, or for good
 // without a connection.
+import { STREAMED_REACH } from '@f-light/core/startTiles';
 import { tilesKept } from '@f-light/core/device';
 import { CitySolids, standsAt } from '@f-light/core/citySolids';
 import { cityOf, CITY_MODELS_VERSION, decodingCityTile, fitBridges, isCityTile, type CityTile } from '@f-light/core/cityModels';
@@ -38,6 +39,7 @@ import { createPool } from './pool';
 import { memoryRoom } from '../platform/device';
 import { Footing, type BuildQueue } from './buildQueue';
 import { receiveShade } from './sceneryShade';
+import { standInFor } from './standIns';
 import { fetchSkyline, fetchTileFile, groundUnder, isDue, later, onPaving, pavingOf, type Asked, type Clearance } from './worldFiles';
 
 /** Seconds between checking wanted building tiles around the camera. */
@@ -54,10 +56,10 @@ const FOUNDATION = 1.2;
 
 /** reach: how far buildings are drawn; skyline: a city's largest, the tall, the bridges and those this long; itself, detail: a city's models as they are, not simpler, and their small parts (m); dense: itself, for a part of one with very many triangles; minArea: no smaller ones (m²). */
 const PRESET: Record<SceneryDetail, { reach: number; skyline: number; long: number; minArea: number; itself: number; detail: number; dense?: number }> = {
-  low: { reach: 1000, skyline: 4500, long: 250, minArea: 60, itself: 500, detail: 0 },
-  medium: { reach: 1600, skyline: 7000, long: 200, minArea: 30, itself: 950, detail: 400 },
-  high: { reach: 2600, skyline: 7000, long: 110, minArea: 0, itself: 1400, detail: 600, dense: 950 },
-  ultra: { reach: 3500, skyline: 9000, long: 110, minArea: 0, itself: 3500, detail: 1350 },
+  low: { reach: STREAMED_REACH.buildings.low, skyline: STREAMED_REACH.skyline.low, long: 250, minArea: 60, itself: 500, detail: 0 },
+  medium: { reach: STREAMED_REACH.buildings.medium, skyline: STREAMED_REACH.skyline.medium, long: 200, minArea: 30, itself: 950, detail: 400 },
+  high: { reach: STREAMED_REACH.buildings.high, skyline: STREAMED_REACH.skyline.high, long: 110, minArea: 0, itself: 1400, detail: 600, dense: 950 },
+  ultra: { reach: STREAMED_REACH.buildings.ultra, skyline: STREAMED_REACH.skyline.ultra, long: 110, minArea: 0, itself: 3500, detail: 1350 },
 };
 
 /**
@@ -120,6 +122,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
   receiveShade(material, true);
   const concrete = concreteCloseUp(material);
   material.freeze();
+  for (const shadows of [true, false]) standInFor(scene, material, { colours: true, shadows });
   const batch = createBatch('worldBuildings', scene), pool = createPool(scene);
 
   const loaded = new Map<string, TileEntry>();
@@ -333,6 +336,8 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     let silent = false;
     const noAnswer = () => { silent = true; return undefined; };
     const isGone = () => map !== forMap || loaded.get(name) !== entry;
+    // Far off where the place's own tall buildings stand already, a flight does not wait for the rest.
+    const add = skyline && !nearBy.has(name) ? builds.addFar : builds.add;
     /** The city's buildings on it, in place of those of before. */
     const stand = function* (file: ArrayBuffer | Uint8Array) {
       const city = yield* decodingCityTile(file);
@@ -350,7 +355,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       if (file && isCityTile(file)) builds.add({}, function* () { if (!isGone() && !streamed) yield* stand(file); });
     });
     void Promise.all([fetchTileFile('buildings', name, WORLD_BUILDINGS_VERSION).catch(noAnswer), city, own])
-      .then(([buf]) => builds.add({}, function* () {
+      .then(([buf]) => add({}, function* () {
         if (isGone()) return;
         if (silent) entry.again = later(clock);
         if (silent && entry.status === 'ready') return;
