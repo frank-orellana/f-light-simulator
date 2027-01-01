@@ -21,6 +21,7 @@ import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import type { AircraftSpec } from '@f-light/core/aircraft';
 import { flyableModel } from '@f-light/core/model/flyable';
 import { COCKPIT_LAYER } from './cameras';
+import { drawFrames, renderScene } from './frames';
 import { buildLowModel } from './lowModel';
 import { compileBeside } from './shaderFences';
 import { shareShaders } from './sameShaders';
@@ -92,7 +93,7 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
   let pauseUntil = 0;
   let lastTime = 0;
   engine.onContextRestoredObservable.add(() => { dirty = true; }); // a lost context: Babylon has made everything again
-  engine.runRenderLoop(() => {
+  drawFrames(scene, () => {
     if (!seen || document.hidden) return; // the desktop app's frames go on with its window minimised
     const now = performance.now();
     const spinning = !reducedMotion?.matches && !loading && !pending && !held && !covered && now >= pauseUntil;
@@ -106,7 +107,7 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
       lastTime = 0;
     }
     if (!dirty) return;
-    scene.render();
+    renderScene(scene);
     // Shaders and textures get ready over several frames, drawing nothing till then: draw again till they are.
     dirty = !scene.isReady();
     if (!dirty && !pending) setLoading(false);

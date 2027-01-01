@@ -59,7 +59,7 @@ Object.assign(globalThis, {
   window: globalThis, self: globalThis, ...counted('window', new EventTarget()), devicePixelRatio: 1, innerWidth: 320, innerHeight: 180,
   location: new URL('http://localhost/'), localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
   document: { ...counted('document', new EventTarget()), createElement: () => new Box(), documentElement: new Box(), body: new Box(), hidden: false },
-  HTMLCanvasElement: Box, XMLHttpRequest: Request, WebGL2RenderingContext: {}, requestAnimationFrame: (next: typeof draw) => { draw = next; return 1; }, cancelAnimationFrame() {},
+  HTMLCanvasElement: Box, XMLHttpRequest: Request, WebGL2RenderingContext: {}, requestAnimationFrame: (next: typeof draw) => { draw = next; return 1; }, cancelAnimationFrame() {}, reportError(error: unknown) { throw error; },
   fetch: async (url: string) => new Response(await readFile(new URL(url, PUBLIC))),
 });
 

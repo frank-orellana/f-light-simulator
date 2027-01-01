@@ -77,6 +77,10 @@ export function describeError(err: unknown): string {
 
 const fileName = (url: string) => url.split('?')[0].split('/').pop() || 'inline';
 
+/** file:line:column where an error was made: the event of one handed to reportError (render/frames.ts) has the place of that call. */
+const thrownAt = (error: unknown) => (error instanceof Error
+  && error.stack?.split('\n').map((line) => /([^/\s(@]+?)(?:\?[^/\s:]*)?(:\d+:\d+)\)?$/.exec(line)).find((at) => at)?.slice(1).join('')) || undefined;
+
 /** Reports errors nothing else caught: in Vue components, scripts and promises. */
 export function installErrorReporting(app: App) {
   // Vue catches errors in components and handlers itself, so they never reach window.
@@ -88,7 +92,7 @@ export function installErrorReporting(app: App) {
     if (!e.error && !e.filename) return;
     reportError({
       level: 'error', code: 'uncaught', message: describeError(e.error ?? e.message),
-      source: `${fileName(e.filename)}:${e.lineno}:${e.colno}`,
+      source: thrownAt(e.error) ?? `${fileName(e.filename)}:${e.lineno}:${e.colno}`,
     });
   });
   addEventListener('unhandledrejection', (e) => {

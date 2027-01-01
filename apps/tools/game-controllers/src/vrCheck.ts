@@ -15,6 +15,7 @@ import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { Scene } from '@babylonjs/core/scene';
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { readXrRemotes, type XrRemote } from '@web/input/xrRead';
+import { drawFrames, renderScene } from '@web/render/frames';
 import { enterVr } from '@web/render/xr';
 import { drawRemotesSheet, type RemotePart } from '@web/render/xrRemotesDrawing';
 import { recordXr } from './xrRecord';
@@ -32,7 +33,7 @@ export async function startVrCheck(canvas: HTMLCanvasElement, sheet: RemotesShee
   scene.activeCamera = new FreeCamera('eyes', new Vector3(0, 1.6, 0), scene);
   new HemisphericLight('sky', new Vector3(0, 1, 0), scene);
   CreateGround('floor', { width: 20, height: 20 }, scene);
-  engine.runRenderLoop(() => scene.render());
+  drawFrames(scene, () => renderScene(scene));
   const close = () => { engine.stopRenderLoop(); scene.dispose(); engine.dispose(); };
   let seen: XrRemote[] = [];
   try {

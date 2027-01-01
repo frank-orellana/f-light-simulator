@@ -48,6 +48,7 @@ import { createWorldBuildings } from './worldBuildings';
 import { createWorldPiers } from './worldPiers';
 import { createWorldTunnels } from './worldTunnels';
 import { createWorldAeroways } from './worldAeroways';
+import { drawFrames, renderScene } from './frames';
 import { createAirfieldAids, type AirfieldAids } from './airfieldAids';
 import { createPreviewMarkers } from './previewMarkers';
 import { createDistanceRings, ringsAsked } from '../dev/distanceRings';
@@ -283,6 +284,8 @@ export function startRenderer(
    * again, on another canvas. This one is of no more use: stop it at once. Without onLost, Babylon makes what it can again.
    */
   onLost?: (held: string, restored: Promise<void>) => void,
+  /** Nothing has been drawn for some seconds: every frame fails (frames.ts), its error told already. */
+  onFailing?: () => void,
 ): Renderer {
   // Large worlds: 64-bit matrices, and everything drawn relative to the camera (a floating
   // origin), so the scenery stays sharp however far from the map's origin. World positions
@@ -804,12 +807,12 @@ export function startRenderer(
   let lastFrame = performance.now();
   let drawing = true, covered = false;
   let warm = false; // drawn until its shaders are built, so flying does not start with a stall
-  engine.runRenderLoop(() => {
+  drawFrames(scene, () => {
     const graphics = getGraphics();
     const now = performance.now();
     // Frame-rate limit: skip this display refresh if the last frame was too recent. The 0.9
     // absorbs timing jitter, so a 60 limit on a 60 Hz screen still draws every refresh.
-    if (graphics.fpsLimit && now - lastFrame < 900 / graphics.fpsLimit) return;
+    if (graphics.fpsLimit && now - lastFrame < 900 / graphics.fpsLimit) return false;
     const dt = (now - lastFrame) / 1000;
     lastFrame = now;
 
@@ -958,7 +961,7 @@ export function startRenderer(
     const wholePicture = !vr && graphics.goggles === 'off' ? (freeCamActive && freeCam) || main.camera : undefined;
     fxaa.update(graphics.antialias === 'fxaa' ? wholePicture : undefined);
     occlusion.update(graphics.scenery === 'ultra' ? wholePicture : undefined);
-    scene.render();
+    renderScene(scene);
     warm ||= scene.isReady();
     // Last, in what is left of the frame: it shows in the next one.
     const drawn = performance.now();
@@ -971,7 +974,7 @@ export function startRenderer(
     cost.draws = counters.drawCallsCounter.current;
     cost.triangles = scene.getActiveIndices() / 3;
     if (timed) cost.gpu = engine.getGPUFrameTimeCounter().lastSecAverage / 1e6; // ns
-  });
+  }, onFailing);
 
   // Kept, not made each call: called for every marker every frame.
   const seen = new Vector3(), facing = new Vector3(), AHEAD = new Vector3(0, 0, 1), ABOVE = new Vector3(0, 1, 0);
