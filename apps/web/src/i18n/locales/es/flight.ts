@@ -90,6 +90,7 @@ export const flight: typeof enFlight = {
   views: { ground: 'Tierra', cockpit: 'Cabina', onboard: 'A bordo', chase: 'Persecución', fpv: 'FPV' },
   zoomHint: (view: string, angle: string, change: string) => `Campo de visión (${view}): ${angle} (${change})`,
   graphicsError: 'No se pudieron cargar los gráficos 3D, normalmente porque el navegador guardó una copia antigua. Recarga la página. Si sigue pasando, borra la caché del navegador para este sitio.',
+  graphicsStopped: 'La imagen 3D se detuvo por un error del juego. Recarga la página para continuar.',
   graphicsAway: 'La imagen 3D se detuvo y el navegador no ha devuelto los gráficos. Recarga la página para continuar.',
   reload: 'Recargar',
   checklist: {

@@ -156,6 +156,7 @@ watch(flying, (on) => crashCrumb('screen', on ? 'flight' : 'menu'), { immediate:
 const hasFlown = ref(false); // the start screen can then be closed to resume that flight
 const firstVisit = ref(false); // never played: the start menu opens on the modes
 const graphicsFailed = ref(false);
+const graphicsStopped = ref(false); // every frame fails, in a view built anew too (framesFail)
 const graphicsAway = ref(false); // lost, and not given back in time (drawAgain)
 /** The welcome message, before the start menu: at each start till the player turns it off. */
 const welcomeUp = ref(false);
@@ -1044,7 +1045,7 @@ function frame(elapsed: number) {
   if (startWatch && flying.value) watchStart(elapsed);
   if (sceneryLoading.value && flying.value) settleScenery(elapsed);
   let running = flying.value && !vrAsk.value && !controlsOpen.value && !vrGuideOpen.value && !settingsOpen.value && !calibrating.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
-    && !raceDone.value && !raceLoading.value && !groundLoading.value && !sceneryLoading.value && !missionDone.value && !replay.value && !bugOpen.value;
+    && !raceDone.value && !raceLoading.value && !groundLoading.value && !sceneryLoading.value && !missionDone.value && !replay.value && !bugOpen.value && !graphicsStopped.value;
   padMenu(running, input);
   running &&= flying.value;
   flightRuns = running;
@@ -1245,6 +1246,7 @@ function startRendering(): Renderer | undefined {
       () => (previewSlug.value ? previewGraphics.value : drawnGraphics.value),
       () => radioScreen.value,
       graphicsLost,
+      framesFail,
     );
   } catch (e) {
     renderer = undefined;
@@ -1357,6 +1359,26 @@ function graphicsLost(held: string, restored: Promise<void>) {
   reportError({ level: 'error', ...loss });
   sound.update(null, false, session.aircraft.state.crashed, profile.value.soundVolume, 0); // as paused: no frame comes to say it
   graphicsBack = drawAgain(restored, () => reportError({ level: 'fatal', ...loss })).catch(reportAsyncError).finally(() => { graphicsBack = undefined; });
+}
+let madeAnew = false;
+/**
+ * The picture stands still, as every frame fails. The view is made anew, once, as after a lost context (out of VR too, where no words of
+ * the page are seen); if that does not help, or it happens again, the player is told to reload.
+ */
+function framesFail() {
+  if (graphicsBack) return; // lost meanwhile
+  sound.update(null, false, session.aircraft.state.crashed, profile.value.soundVolume, 0);
+  const giveUp = () => {
+    graphicsStopped.value = true;
+    reportError({ level: 'fatal', code: 'frames_failed', message: `${session.map.id}, ${profile.value.flight.aircraft}, ${presetOf(profile.value.graphics)}`, source: 'renderer', gpu: renderer?.info().gpu });
+  };
+  if (madeAnew) {
+    giveUp();
+    dropVr().catch(reportAsyncError);
+    return;
+  }
+  madeAnew = true;
+  graphicsBack = drawAgain(Promise.resolve(), () => {}).catch((e: unknown) => { reportAsyncError(e); giveUp(); }).finally(() => { graphicsBack = undefined; });
 }
 /** The player is told to reload after this long, s. */
 const GRAPHICS_AWAY_S = 10;
@@ -1487,8 +1509,8 @@ onErrorCaptured((_err, instance) => {
 <template>
   <canvas :key="canvasKey" ref="canvas" />
 
-  <div v-if="graphicsFailed || graphicsAway" class="graphics-error" role="alert">
-    <p>{{ graphicsAway ? t.graphicsAway : t.graphicsError }}</p>
+  <div v-if="graphicsFailed || graphicsAway || graphicsStopped" class="graphics-error" role="alert">
+    <p>{{ graphicsAway ? t.graphicsAway : graphicsStopped ? t.graphicsStopped : t.graphicsError }}</p>
     <button @click="reloadPage">{{ t.reload }}</button>
   </div>
 

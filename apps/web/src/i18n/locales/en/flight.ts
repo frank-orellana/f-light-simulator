@@ -140,6 +140,7 @@ export const flight = {
     } as Record<string, Record<string, string>>,
   },
   graphicsError: 'The 3D graphics failed to load, usually because the browser kept an outdated copy. Reload the page. If this keeps happening, clear the browser cache for this site.',
+  graphicsStopped: 'The 3D picture stopped because of an error in the game. Reload the page to go on.',
   graphicsAway: 'The 3D picture stopped, and the browser has not given the graphics back. Reload the page to go on.',
   reload: 'Reload',
   language: 'Language',
