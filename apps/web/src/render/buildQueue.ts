@@ -10,9 +10,10 @@ import type { TerrainChunk } from '@f-light/core/terrain';
 const LEAST = 2, MOST = 8, A_JOB = 0.2;
 /**
  * The same while the view is not seen. Under a loading screen no smooth frame is owed, only one now and then for its
- * shaders; under the menu, whose aircraft stands still meanwhile (turning.ts), the menu must still answer at once.
+ * shaders; under the menu, whose aircraft stands still meanwhile (turning.ts), it goes on between
+ * the frames (scene.ts), a little at a time: the menu must still answer at once.
  */
-const UNSEEN = { loading: 100, menu: 40 };
+const UNSEEN = { loading: 100, menu: 10 };
 /**
  * ms of a frame left free, for what comes between two of them and the last step begun; and what one builds even with less left.
  * A headset's picture is not done with the script: the page waits for the graphics process to have drawn it too, hands
