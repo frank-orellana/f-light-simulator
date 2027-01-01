@@ -205,12 +205,12 @@
     },
     "controllers": {
       "summary": "The controller database: what is left to check, shipping it, names from SDL, and a play-through with a real USB controller.",
-      "details": "`checks` reads the local API (pnpm dev) and changes nothing. `export` writes what was shipped in the manager into the game. `defaults` writes the list of what every input starts as, in docs/CONTROLLER_DB.md, and says where its sources disagree. `sdl-names` takes only names from SDL's database. `virtual` plays the controller screens with a Raspberry Pi Pico 2 W posing as a RadioMaster Pocket, about two minutes (docs/TOOLS.md, Virtual controller). See docs/CONTROLLER_DB.md.",
+      "details": "`checks` reads the local API (pnpm dev) and changes nothing. `export` writes what was shipped in the manager into the game. `defaults` writes the list of what every input starts as, in docs/CONTROLLER_DB.md, and says where its sources disagree. `sdl-names` takes only names from SDL's database. `facts` writes types, makers and what browsers remap, from free lists. `virtual` plays the controller screens with a Raspberry Pi Pico 2 W posing as a RadioMaster Pocket, about two minutes (docs/TOOLS.md, Virtual controller). See docs/CONTROLLER_DB.md.",
       "category": "data",
       "runnable": true,
       "supportsArgs": true,
       "params": [
-        { "name": "<checks | export | defaults | sdl-names [commit] | virtual [name ...]>", "description": "What to do. Blank lists them. virtual can take only some of: inputs, known, guided, unplug, capture, record.", "examples": ["checks", "export", "sdl-names", "virtual", "virtual guided unplug"] },
+        { "name": "<checks | export | defaults | sdl-names [commit] | facts | virtual [name ...]>", "description": "What to do. Blank lists them. virtual can take only some of: inputs, known, guided, unplug, capture, record.", "examples": ["checks", "export", "sdl-names", "virtual", "virtual guided unplug"] },
         { "name": "--system", "description": "checks: one system, input by input.", "example": "firefox-windows" },
         { "name": "--json", "description": "checks: all of it as JSON." },
         { "name": "--browser <name>", "description": "virtual: chromium or firefox.", "default": "both" },
