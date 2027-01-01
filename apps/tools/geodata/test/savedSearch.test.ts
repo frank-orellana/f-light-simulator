@@ -17,13 +17,14 @@ const { DEFAULT_SOURCES } = await import('../src/defaultSources.ts');
 const db = openIndex(), photos = globalThis.fetch, realNow = Date.now, { warn } = console;
 upsertSources(db, DEFAULT_SOURCES);
 
-let registered: string[] = [], tiles: string[] = [], warnings: string[] = [], ended = new Set<string>(), down = false, refuseAll = false, late = 0, made = 0;
+let registered: string[] = [], tiles: string[] = [], warnings: string[] = [], ended = new Set<string>(), down = false, mapDown = false, refuseAll = false, late = 0, made = 0;
 globalThis.fetch = (async (address: string | URL, init?: RequestInit) => {
   const url = String(address);
   if (url.endsWith('/mosaic/register')) {
     registered.push(String(init?.body));
     return down ? new Response(null, { status: 503 }) : Response.json({ searchid: `pc1.${Math.floor(Date.now() / 1000) + 86_400}.${++made}` });
   }
+  if (mapDown && /planet$|\.pbf$/.test(url)) return new Response(null, { status: 503 });
   const id = /\/mosaic\/([^/]+)\//.exec(url)?.[1];
   if (!id) return photos(address, init);
   tiles.push(id);
@@ -31,7 +32,7 @@ globalThis.fetch = (async (address: string | URL, init?: RequestInit) => {
 }) as typeof fetch;
 Date.now = () => realNow() + late;
 console.warn = (...said: unknown[]) => { warnings.push(said.join(' ')); };
-beforeEach(() => { registered = []; tiles = []; warnings = []; ended = new Set(); down = refuseAll = false; });
+beforeEach(() => { registered = []; tiles = []; warnings = []; ended = new Set(); down = mapDown = refuseAll = false; });
 after(() => {
   Object.assign(console, { warn });
   Date.now = realNow;
@@ -100,6 +101,16 @@ test('a release stops at a photo whose source does not answer, and takes it once
   down = false;
   late += HOURS;
   for (const tile of [village, near]) assert.ok(await tileToRelease(db, 'imagery', tile, places));
+});
+
+test('a release stops at a photo that its bridges and boats could not be taken out of, and takes it once they can', async () => {
+  const places = join(folder, 'places'), tile = { z: 15, x: 9372, y: 12532 }; // by the National Mall
+  mapDown = true;
+  await assert.rejects(tileToRelease(db, 'imagery', tile, places), /^Error: Not released: the bridges and boats could not be taken out of the photo 15\/9372\/12532 \(/);
+  assert.ok(await getOrBakeWorldTile(db, 'imagery', tile, places), 'the game still gets it');
+  await assert.rejects(tileToRelease(db, 'imagery', tile, places), /Not released/, 'also once it is in the folder');
+  mapDown = false;
+  assert.ok(await tileToRelease(db, 'imagery', tile, places));
 });
 
 test('a photo that could not be made comes as soon as there is a search, whoever registered it', async () => {

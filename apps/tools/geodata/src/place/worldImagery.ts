@@ -298,19 +298,21 @@ async function bakeFromChildren(tile: TileKey, outDir: string): Promise<Buffer |
 
 /**
  * Above 256 px, composite four children at z + 1 and resize before the single JPEG encode. clean: takes the
- * bridges and boats out (cleanPhoto.ts); where it could not (no connection) the tile is not marked, and made again next time.
+ * bridges and boats out (cleanPhoto.ts); where it could not (no connection) the tile is not marked, and made again next time; uncleaned: told of it.
  */
 export async function bakeSingleImageryTile(
   tile: TileKey,
   sources: readonly WorldImagerySource[],
-  options?: { pixels?: number; quality?: number; used?: Set<string>; lacking?: Set<string>; requireComplete?: boolean; clean?: PhotoCleaner },
+  options?: { pixels?: number; quality?: number; used?: Set<string>; lacking?: Set<string>; requireComplete?: boolean; clean?: PhotoCleaner; uncleaned?: (why: string) => void },
 ): Promise<Buffer | undefined> {
   let cleaned = !!options?.clean && tile.z >= CLEAN_FROM;
   const clean = async (rgb: Buffer, z: number, x: number, y: number) => {
     if (!cleaned) return;
     try { await options!.clean!(rgb, z, x, y); } catch (err) {
       if (options!.requireComplete) throw err;
-      console.warn(`photo ${tileName(tile)} not cleaned:`, err instanceof Error ? err.message : err);
+      const why = err instanceof Error ? err.message : String(err);
+      console.warn(`photo ${tileName(tile)} not cleaned:`, why);
+      options!.uncleaned?.(why);
       cleaned = false;
     }
   };

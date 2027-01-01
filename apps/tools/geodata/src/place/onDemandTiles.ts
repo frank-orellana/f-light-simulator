@@ -80,10 +80,10 @@ class Semaphore {
   }
 }
 
-/** silent: the sources that could not answer, so that the photo is from the next one, or there is none. */
-interface Made { data: Buffer | null; silent: string[] }
+/** unfit: why it will do for a look now, but not for players. */
+interface Made { data: Buffer | null; unfit?: string }
 const inFlight = new Map<string, Promise<Made>>();
-const none = (data: Buffer | null = null): Made => ({ data, silent: [] });
+const none = (data: Buffer | null = null): Made => ({ data });
 const limiters: Record<DynamicTileKind, Semaphore> = {
   terrain: new Semaphore(4),
   imagery: new Semaphore(4),
@@ -191,12 +191,21 @@ export function cleanerFor(db: DatabaseSync, placesDir: string): PhotoCleaner {
 export const getOrBakeWorldTile = async (db: DatabaseSync, kind: DynamicTileKind, tile: TileKey, placesDir: string): Promise<Buffer | null> =>
   (await make(db, kind, tile, placesDir)).data;
 
-/** The same tile for a release, which goes to players and stays there: refused while its photo's source does not answer, instead of another source's in its place. */
-export async function tileToRelease(db: DatabaseSync, kind: DynamicTileKind, tile: TileKey, placesDir: string): Promise<Buffer | null> {
-  const { data, silent } = await make(db, kind, tile, placesDir);
-  if (silent.length) {
-    throw new SyncError(502, `Not released: ${silent.join(', ')} did not answer for the photo ${tileName(tile)}, and another source's would have gone in its place. Players keep what they have. Release again once the source answers.`);
+/** A photo that must not go to players as it is; why: in a sentence's middle. */
+export class UnfitPhoto extends SyncError {
+  readonly why: string;
+  constructor(why: string) {
+    super(502, `Not released: ${why}. Players keep what they have. Release again later.`);
+    this.why = why;
   }
+}
+/**
+ * The same tile for a release or an app, where it stays: refused (UnfitPhoto) while its photo's source does not answer, instead of
+ * another source's in its place, and while the bridges and boats cannot be taken out of it.
+ */
+export async function tileToRelease(db: DatabaseSync, kind: DynamicTileKind, tile: TileKey, placesDir: string): Promise<Buffer | null> {
+  const { data, unfit } = await make(db, kind, tile, placesDir);
+  if (unfit) throw new UnfitPhoto(unfit);
   return data;
 }
 
@@ -219,6 +228,7 @@ async function make(db: DatabaseSync, kind: DynamicTileKind, tile: TileKey, plac
       let out: Buffer | Uint8Array | undefined;
       let detail = '';
       const lacking = new Set<string>();
+      let unfit: string | undefined;
       if (kind === 'terrain') {
         out = tile.z < WORLD_TILES.minZoom
           ? await bakeCoarseTerrainTile(tile)
@@ -232,7 +242,9 @@ async function make(db: DatabaseSync, kind: DynamicTileKind, tile: TileKey, plac
           quality: tile.z <= 6 ? 78 : 80,
           clean: cleanerFor(db, placesDir),
           lacking,
+          uncleaned: (why) => { unfit = `the bridges and boats could not be taken out of the photo ${name} (${why})`; },
         });
+        if (lacking.size) unfit = `${[...lacking].join(', ')} did not answer for the photo ${name}, and another source's would have gone in its place`;
         if (lacking.size) console.warn(`[on-demand] ${kind}/${name}.${ext}: ${[...lacking].join(', ')} did not answer, ${out ? 'so it is from the next source, and not kept' : 'none made'}`);
         detail = sources[0].id;
       } else if (kind === 'trees') {
@@ -260,12 +272,12 @@ async function make(db: DatabaseSync, kind: DynamicTileKind, tile: TileKey, plac
         out = await bakeSingleOpenFreeMapAerowayTile(tile);
         detail = 'world-openfreemap-aeroways';
       }
-      if (!out) return { data: null, silent: [...lacking] };
+      if (!out) return { data: null, unfit };
       const buf = Buffer.isBuffer(out) ? out : Buffer.from(out.buffer, out.byteOffset, out.byteLength);
-      if (lacking.size) return { data: buf, silent: [...lacking] }; // made again the next time, from the right source
+      if (lacking.size) return { data: buf, unfit }; // made again the next time, from the right source
       keepFile(file, buf);
       console.log(`[on-demand] baked ${kind}/${name}.${ext} (${(buf.length / 1024).toFixed(1)} KB, ${detail})`);
-      return none(buf);
+      return { data: buf, unfit };
     } catch (err) {
       console.warn(`[on-demand] failed ${kind}/${name}.${ext}:`, err instanceof Error ? err.message : err);
       return none(kind === 'trees' && existsSync(file) ? readFileSync(file) : null); // the old trees rather than none
