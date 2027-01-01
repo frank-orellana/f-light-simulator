@@ -58,7 +58,9 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
 - **Simplification.** RTIN (`core/rtin.ts`, the Martini method) leaves out as many samples
   as the tolerance allows. Each triangle's error is the worst of all the samples under it,
   so the tolerance is a true bound. The simplified surface is then written back into the
-  grid (`flattenToMesh`), so the physics flies over exactly what is drawn.
+  grid (`flattenToMesh`). The file rounds it to 1 cm, and the game meshes it again within 2 cm: once it has (`terrainSteps`), the
+  terrain's heights are that mesh's, and `terrainHeight` takes the triangle drawn there (`heightInCell`), not a mean of the cell's four
+  corners, which was metres off on a canyon's walls. So the physics stands on what is drawn, to a tenth of a millimetre.
 - **Water.** Level samples (lakes, rivers, the sea) may stray 0.3 m at most, whatever the chunk's tolerance
   (`src/place/levelWater.ts`); the streamed tiles the same, and those coarser than z12 take the water's height
   from finer ones, as theirs has the banks averaged in. It costs up to a sixth more triangles in most tiles with

@@ -8,6 +8,7 @@
 // (m), Float32 base and Float32 step (m): a height is base + step x its Int16. Then each chunk,
 // in rows from the south-west, west to east: Uint8 k (2^k + 1 samples a side), the samples in
 // rows from the south, west to east.
+import { heightInCell } from './rtin.ts';
 
 export interface TerrainChunk {
   /** Samples a side: 2^k + 1. */
@@ -33,7 +34,7 @@ const HEADER = 20;
 /** Half the side of the square the terrain covers, centred on the origin. */
 export const terrainReach = (t: Terrain) => t.count * t.chunk / 2;
 
-/** Ground height at x, z (m), between the samples across their cell; beyond the edge, the edge's. */
+/** Ground height at x, z (m), of the triangle drawn there (terrainMesh.ts, rtin.ts heightInCell); beyond the edge, the edge's. */
 export function terrainHeight(t: Terrain, x: number, z: number) {
   const reach = terrainReach(t);
   const u = Math.min(t.count - 1e-9, Math.max(0, (x + reach) / t.chunk));
@@ -43,11 +44,7 @@ export function terrainHeight(t: Terrain, x: number, z: number) {
   const n = size - 1;
   const fx = (u - ci) * n, fz = (v - cj) * n;
   const ix = Math.min(n - 1, Math.floor(fx)), iz = Math.min(n - 1, Math.floor(fz));
-  const tx = fx - ix, tz = fz - iz;
-  const at = iz * size + ix;
-  const south = heights[at] + (heights[at + 1] - heights[at]) * tx;
-  const north = heights[at + size] + (heights[at + size + 1] - heights[at + size]) * tx;
-  return south + (north - south) * tz;
+  return heightInCell(heights, size, ix, iz, fx - ix, fz - iz);
 }
 
 export function decodeTerrain(buffer: ArrayBuffer): Terrain {

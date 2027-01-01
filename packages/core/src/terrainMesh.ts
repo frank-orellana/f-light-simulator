@@ -5,7 +5,7 @@
 // chunk edges where two do not fit, a finer one beside a coarser one, so no crack shows the sky through.
 // Each block has coarser versions of itself too, for when it is far away: farBlock.
 import { magnitude } from './math.ts';
-import { FLAT, rtinFor, squareTo } from './rtin.ts';
+import { FLAT, layOnMesh, rtinFor, squareTo } from './rtin.ts';
 import { terrainHeight, terrainReach, type Terrain } from './terrain.ts';
 
 /** One block's mesh: positions from its centre (x, z), the height as it is; clockwise from above. */
@@ -124,7 +124,7 @@ class Builder {
     return n;
   }
 
-  /** The block's chunk n, at column ci and row cj, its south-west corner at x0, z0; exact: how closely the shore and what is as low is kept. */
+  /** The block's chunk n, at column ci and row cj, its south-west corner at x0, z0; exact: how closely the shore and what is as low is kept. Its own mesh. */
   chunk(n: number, ci: number, cj: number, x0: number, z0: number, tolerance: number, exact: number) {
     const { size, heights } = this.terrain.chunks[cj * this.terrain.count + ci];
     const rtin = rtinFor(size), max = size - 1, spacing = this.terrain.chunk / max;
@@ -135,7 +135,7 @@ class Builder {
       weights = squareTo(heights, size, spacing);
       for (let k = 0; k < weights.length; k++) weights[k] = Math.max(weights[k], tolerance / Math.max(exact, (heights[k] - this.lowest) / 2));
     }
-    const { vertices, triangles } = rtin.mesh(rtin.errors(heights, tolerance, weights), tolerance);
+    const mesh = rtin.mesh(rtin.errors(heights, tolerance, weights), tolerance), { vertices, triangles } = mesh;
     const first = n * largestOf(this.terrain) ** 2, { made } = this;
     if (this.corners.length < vertices.length / 2) this.corners = new Uint32Array(vertices.length);
     const { corners } = this;
@@ -156,6 +156,7 @@ class Builder {
       if (onBorder(vertices, b, c, max)) this.keepEdge(corners[b], corners[c]);
       if (onBorder(vertices, c, a, max)) this.keepEdge(corners[c], corners[a]);
     }
+    return mesh;
   }
 
   /** The place in `found` of the edge that goes from where i is to where j is, or of none where it would be. */
@@ -303,18 +304,25 @@ export function terrainBlocks(terrain: Terrain): TerrainBlock[] {
   }
 }
 
-/** terrainBlocks, a chunk at a time: up to a second or two in all on a phone. */
+/**
+ * terrainBlocks, a chunk at a time: up to a second or two in all on a phone. Then the terrain's heights are those of
+ * the triangles drawn, not the file's, up to 2 cm off: what the physics stands on is what is seen, to the millimetre.
+ */
 export function* terrainSteps(terrain: Terrain): Generator<undefined, TerrainBlock[]> {
-  const reach = terrainReach(terrain), exact = exactly(terrain), blocks: TerrainBlock[] = [];
+  const reach = terrainReach(terrain), exact = exactly(terrain), blocks: TerrainBlock[] = [], stood: Float32Array[] = [];
   for (let i = 0; i < across(terrain) ** 2; i++) {
     const { builder, chunks } = begin(terrain, i);
     for (const [n, [ci, cj]] of chunks.entries()) {
-      builder.chunk(n, ci, cj, -reach + ci * terrain.chunk, -reach + cj * terrain.chunk, exact, exact);
+      const mesh = builder.chunk(n, ci, cj, -reach + ci * terrain.chunk, -reach + cj * terrain.chunk, exact, exact);
+      const at = cj * terrain.count + ci, { heights, size } = terrain.chunks[at];
+      layOnMesh(heights, stood[at] = heights.slice(), size, mesh);
       yield;
     }
     builder.close(FAR_BY[FAR_BY.length - 1]);
     blocks.push(builder.done());
   }
+  // Only now: a block's light and skirts are worked out from its neighbours' heights too.
+  terrain.chunks.forEach((chunk, i) => { chunk.heights = stood[i]; });
   return blocks;
 }
 

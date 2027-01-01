@@ -36,6 +36,24 @@ test('the ground is made in blocks, on the terrain, seen from above', () => {
   assert.ok(Math.abs(Math.abs(area) - (count * chunk) ** 2) < 1, `${area}`);
 });
 
+test("the physics' ground is the one drawn, everywhere: on plains meshed wide, on rough ground and on cliffs", () => {
+  const size = 33, count = 2, chunk = 128, step = 0.01;
+  const shape = (x: number, z: number) => (x < -40 ? 0.02 * x : x < 20 ? 0.015 * Math.sin(x * 1.7 + z) : 3 * Math.sin(x / 5) * Math.cos(z / 7) + (z > 30 ? 40 : 0));
+  const heights = (i: number) => Float32Array.from({ length: size * size }, (_, k) => Math.round(shape((i % count - 1 + (k % size) / 32) * chunk, (Math.floor(i / count) - 1 + Math.floor(k / size) / 32) * chunk) / step) * step);
+  const terrain: Terrain = { count, chunk, step, chunks: Array.from({ length: count * count }, (_, i) => ({ size, heights: heights(i) })) };
+  let looked = 0;
+  for (const { x, z, positions: p, indices } of terrainBlocks(terrain)) for (let t = 0; t < indices.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => 3 * indices[t + k]);
+    if (Math.abs((p[b] - p[a]) * (p[c + 2] - p[a + 2]) - (p[b + 2] - p[a + 2]) * (p[c] - p[a])) < 1e-3) continue; // a skirt
+    for (const w of [[0.34, 0.33, 0.33], [0.7, 0.2, 0.1], [0.1, 0.65, 0.25], [0.48, 0.05, 0.47]]) {
+      const [px, py, pz] = [0, 1, 2].map((d) => p[a + d] * w[0] + p[b + d] * w[1] + p[c + d] * w[2]);
+      assert.ok(Math.abs(terrainHeight(terrain, px + x, pz + z) - py) < 1e-4, `${px + x}, ${pz + z}`);
+      looked++;
+    }
+  }
+  assert.ok(looked > 4000);
+});
+
 test('only edges that do not fit have a skirt, seen from outside its chunk', () => {
   const count = 2, chunk = 100, bumpy = (size: number) => ({ size, heights: Float32Array.from({ length: size * size }, (_, k) => (k * 7919) % 5) });
   const flat = { size: 3, heights: new Float32Array(9) };
@@ -156,7 +174,7 @@ test('blocks worked out at once, after others or after one left halfway are what
   const alone = [0, 1, 2, 3].map((i) => finish(farBlock(terrain(), i))), exact = terrainBlocks(terrain());
   const t = terrain(), left = farBlock(t, 2), one = farBlock(t, 0), other = farBlock(t, 1);
   for (let k = 0; k < 5; k++) { left.next(); one.next(); other.next(); }
-  assert.deepEqual(terrainBlocks(t), exact);
+  assert.deepEqual(terrainBlocks(terrain()), exact);
   assert.deepEqual(finish(other), alone[1]);
   assert.deepEqual(finish(one), alone[0]);
   assert.deepEqual(finish(farBlock(t, 3)), alone[3]);
