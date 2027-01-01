@@ -91,7 +91,7 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
   let lastTime = 0;
   engine.onContextRestoredObservable.add(() => { dirty = true; }); // a lost context: Babylon has made everything again
   engine.runRenderLoop(() => {
-    if (!seen) return;
+    if (!seen || document.hidden) return; // the desktop app's frames go on with its window minimised
     const now = performance.now();
     const spinning = !reducedMotion?.matches && !loading && !pending && !held && !covered && now >= pauseUntil;
     if (spinning) {

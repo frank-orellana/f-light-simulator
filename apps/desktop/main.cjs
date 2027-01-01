@@ -114,9 +114,14 @@ else app.whenReady().then(async () => {
     if (!want && awake !== undefined) { powerSaveBlocker.stop(awake); awake = undefined; }
   };
   for (const event of ['focus', 'blur', 'hide', 'show', 'minimize', 'restore']) window.on(/** @type {any} */ (event), syncAwake);
-  // With background throttling off for controllers, document.hidden stays false.
-  const syncAudio = () => window.webContents.setAudioMuted(!window.isVisible() || window.isMinimized());
-  for (const event of ['hide', 'show', 'minimize', 'restore']) window.on(/** @type {any} */ (event), syncAudio);
+  // With background throttling off for controllers, document.hidden stays false: the page is told (platform/desktop.ts).
+  const isHidden = () => !window.isVisible() || window.isMinimized();
+  const syncHidden = () => {
+    window.webContents.setAudioMuted(isHidden());
+    window.webContents.send('window:hidden', isHidden());
+  };
+  for (const event of ['hide', 'show', 'minimize', 'restore']) window.on(/** @type {any} */ (event), syncHidden);
+  window.webContents.on('did-finish-load', () => { if (isHidden()) syncHidden(); }); // loaded again meanwhile
   session.defaultSession.setPermissionRequestHandler((page, permission, answer, details) => {
     answer(permission === 'fullscreen' && details.isMainFrame && page === window.webContents &&
       details.requestingUrl.startsWith(origin + '/'));
