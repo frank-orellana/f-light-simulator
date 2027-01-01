@@ -401,7 +401,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   }
 
   /** Whether a photo is fine enough for a window, and no finer than it must be. */
-  const suits = (w: PaintedGround, tile: TileKey) => windowTakes(w.zoom, tile, (name) => imagery.get(name)?.status === 'ok');
+  const suits = (w: PaintedGround, tile: TileKey) => windowTakes(w.zoom, tile, (name) => imagery.get(name)?.status);
   /** Whether a window there is now shows a tile's photo. */
   const inWindow = (tile: TileKey) => [...windows, ...sharp].some((w) => placeIn(w, tile) && suits(w, tile));
   /** Photos that are only painted leave the graphics card, but those in the windows: these are painted again as the camera goes. */
@@ -500,6 +500,14 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     return false;
   }
 
+  /** There is none, or its server did not answer: the windows that waited for it take the finer ones that are here (windowTakes). */
+  function noPhoto(entry: ImageryEntry) {
+    entry.status = 'missing';
+    if (!entry.overlapsBase) return;
+    for (const w of [...windows, ...sharp]) if (entry.tile.z === w.zoom && placeIn(w, entry.tile)) w.fresh.push(entry.tile);
+    if (windows.some((w) => w.fresh.length)) scheduleBaseFlush();
+  }
+
   function loadImagery(tile: TileKey) {
     const name = tileName(tile), forMap = map!;
     const r = tileRect(forMap.origin!, tile);
@@ -510,7 +518,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       .then(async (blob) => {
         if (!blob || map !== forMap || imagery.get(name) !== entry) {
           if (imagery.get(name) === entry) {
-            entry.status = 'missing';
+            noPhoto(entry);
             if (tile.z === WORLD_TILES.minZoom) requestCoarseImagery(tile);
           }
           return;
@@ -540,12 +548,12 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
             }
           });
         } catch {
-          if (imagery.get(name) === entry) entry.status = 'missing';
+          if (imagery.get(name) === entry) noPhoto(entry);
         }
       })
       .catch(() => {
         if (imagery.get(name) === entry) {
-          entry.status = 'missing';
+          noPhoto(entry);
           entry.again = later(clock);
           if (tile.z === WORLD_TILES.minZoom) requestCoarseImagery(tile);
         }

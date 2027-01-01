@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { photoChain, windowTakes } from '../src/photoChain.ts';
+import { photoChain, windowTakes, type PhotoState } from '../src/photoChain.ts';
 
 const chain = Array.from({ length: 10 }, (_, i) => ({ z: i + 9, x: 0, y: 0 }));
 const requests = (...zooms: number[]) => photoChain(chain,
@@ -18,11 +18,12 @@ test('unrelated bundled files do not change the normal world request chain', () 
   assert.equal(photoChain(chain, new Map([['tiles/imagery/18/1/0.jpg', 'url']])), chain);
 });
 
-test('a window takes finer photos than its own only where there are none of its zoom: packed ones have no coarser', () => {
-  const fine = { z: 18, x: 74970, y: 100289 }, over = '17/37485/50144';
-  assert.equal(windowTakes(17, fine, () => false), true);
-  assert.equal(windowTakes(17, fine, (name) => name === '16/18742/25072'), true);
-  assert.equal(windowTakes(17, fine, (name) => name === over), false);
-  assert.equal(windowTakes(17, { z: 17, x: 37485, y: 50144 }, () => true), true);
-  assert.equal(windowTakes(Infinity, fine, () => true), true);
+test('a window takes finer photos than its own only where none of its zoom is there or on its way: packed ones have no coarser', () => {
+  const fine = { z: 18, x: 74970, y: 100289 }, takes = (state: PhotoState) => windowTakes(17, fine, (name) => (name === '17/37485/50144' ? state : 'ok'));
+  assert.equal(takes(undefined), true, 'not asked for, as under packed photos');
+  assert.equal(takes('loading'), false, 'it comes: no finer one is decoded for nothing');
+  assert.equal(takes('ok'), false);
+  assert.equal(takes('missing'), true, 'there is none, or its server did not answer');
+  assert.equal(windowTakes(17, { z: 17, x: 37485, y: 50144 }, () => 'ok'), true);
+  assert.equal(windowTakes(Infinity, fine, () => 'ok'), true);
 });
