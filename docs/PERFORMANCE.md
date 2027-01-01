@@ -1267,6 +1267,7 @@ that moved with the camera, in Low's picture and in FXAA's. `render/thinLines.ts
 - Each corner knows the line's middle beside it (`Shapes.sides` in `onGround.ts`, kept as the ground's triangles cut the line) and goes out to the side until the line
   and half a pixel beside it fit. Each pixel takes as much paint as the line covers of it, so it grows fainter with the distance and never wider, smooth at any
   antialiasing. Seen through like the streets, right after them: no triangle, draw or material more.
+- The made-up airfields' own taxiways (`field.ts`, where no photo shows them) have their lines so too: one flat mesh instead of boxes, still one draw.
 - **Lines on a road that is drawn anyway** are cheaper yet in the road's own pixels (`facades.ts`, material `lanes`): the Golden Gate Bridge's. Not for taxiways: where two
   cross, one's paving would hide the other's line.
 - Cost: none to measure (`pnpm bench` at Logan on Low, before and after: the same draws and triangles, times within the runs' spread).

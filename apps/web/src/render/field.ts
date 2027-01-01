@@ -46,8 +46,9 @@ import { createTreeBatches, isSkipped } from './treeBatch';
 import { createBatch, isBatched, isDrawnLate, setBatched } from './batch';
 import { createPool } from './pool';
 import type { BuildQueue } from './buildQueue';
-import { slabTop, type GroundPart } from './onGround';
+import { appendRibbon, createLines, slabTop, type GroundPart } from './onGround';
 import { createStreets } from './streets';
+import { SIDE, thinLines } from './thinLines';
 import type { WorldWater } from './worldWater';
 
 
@@ -107,10 +108,10 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
     asphalt: paint('asphalt', 0.3, 0.3, 0.32),
     concrete: paint('concrete', 0.62, 0.62, 0.6),
     marking: paint('marking', 0.95, 0.95, 0.95),
-    taxiLine: paint('taxiLine', 0.92, 0.74, 0.14),
   };
   inFront(parts.marking); // 3 mm above the runway
-  inFront(parts.taxiLine); // 3 mm above taxiways
+  /** The taxiways' yellow lines, flat, and the height of each corner. */
+  const lines = createLines(), heights: number[] = [];
   const placed: Record<string, Matrix[]> = Object.fromEntries(Object.keys(parts).map((p) => [p, []]));
   const tiles = new Map<string, Houses>();
   let large: Houses | undefined; // hangars, terminals, towers and offices: seen from any distance
@@ -150,7 +151,9 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       body('asphalt');
       // Continuous yellow centerline so taxiways read distinctly from runways.
       if (s.length > 1) {
-        add('taxiLine', 0, s.top - 0.002, 0, Math.max(0.14, s.width / 45), 0.01, s.length - 0.4);
+        const along = s.length / 2 - 0.2, x = Math.sin(s.heading ?? 0) * along, z = Math.cos(s.heading ?? 0) * along;
+        appendRibbon(lines, [[s.x - x, s.z - z], [s.x + x, s.z + z]], Math.max(0.14, s.width / 45) / 2, 0);
+        while (heights.length < lines.corners.length / 2) heights.push(s.top + 0.003);
       }
     } else if (s.kind === 'apron') body('concrete');
     else if (s.kind === 'hangar' && s.ridge === undefined && !s.walls && !s.cover && s.doors?.length === 1) {
@@ -186,6 +189,19 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
     mesh.material = material;
     used.add(material);
     instances(mesh, matrices);
+    meshes.push(mesh);
+  }
+  if (heights.length) {
+    const mesh = new Mesh('taxiLine', scene), data = new VertexData(), material = paint('taxiLine', 0.92, 0.74, 0.14);
+    data.positions = heights.flatMap((y, i) => [lines.corners[2 * i], y, lines.corners[2 * i + 1]]);
+    data.normals = heights.flatMap(() => [0, 1, 0]);
+    data.indices = lines.indices;
+    data.applyToMesh(mesh);
+    mesh.setVerticesData(SIDE, lines.sides, false, 3);
+    mesh.alphaIndex = 1; // after the streets, before all else seen through
+    inFront(material); // 3 mm above taxiways
+    thinLines(material);
+    mesh.material = material;
     meshes.push(mesh);
   }
   if (hangars.length) {

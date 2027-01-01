@@ -34,9 +34,8 @@ import {
 } from '@f-light/core/worldAeroways';
 import { noShine } from './noShine';
 import { Footing, type BuildQueue } from './buildQueue';
-import { createLines, createShapes, GroundTriangles, joined, Laid, layShapes, LIFTS, slabTop, type GroundPart, type OnGround, type Shapes } from './onGround';
+import { addCorner, appendRibbon, createLines, createShapes, GroundTriangles, joined, Laid, layShapes, LIFTS, slabTop, type GroundPart, type OnGround, type Shapes } from './onGround';
 import { createParkedAirliners } from './parkedAirliners';
-import { ribbonOf } from './ribbon';
 import { receiveShade } from './sceneryShade';
 import { Seams } from './seams';
 import { standInFor } from './standIns';
@@ -73,12 +72,6 @@ interface TileEntry extends Asked {
 
 /** Markings lie this near the ground, m: built again where it has moved more. */
 const MOVED = 0.01;
-
-/** Its number. */
-function addCorner({ corners }: Shapes, x: number, z: number): number {
-  corners.push(x, z);
-  return corners.length / 2 - 1;
-}
 
 /** 2D cross product (b - a) x (c - a) in (x, z). Positive = CCW (+Y upward normal in Babylon LH). */
 const cross2 = (a: Pt2, b: Pt2, c: Pt2) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
@@ -154,23 +147,6 @@ function withoutShort(points: readonly Pt2[]): Pt2[] {
   const kept: Pt2[] = [];
   for (const p of points) if (!kept.length || Math.hypot(p[0] - kept[kept.length - 1][0], p[1] - kept[kept.length - 1][1]) >= 0.25) kept.push(p);
   return kept;
-}
-
-/** A line as a ribbon halfWidth to each side, each end endExtend longer. */
-function appendRibbon(shapes: Shapes, points: readonly Pt2[], halfWidth: number, endExtend: number): void {
-  if (points.length < 2) return;
-  const line = [...points], last = line.length - 1;
-  const longer = ([ax, az]: Pt2, [bx, bz]: Pt2): Pt2 => { const by = endExtend / Math.hypot(ax - bx, az - bz); return [ax + (ax - bx) * by, az + (az - bz) * by]; };
-  if (endExtend > 0) [line[0], line[last]] = [longer(line[0], line[1]), longer(line[last], line[last - 1])];
-  for (const { from, to } of ribbonOf(line, halfWidth)) {
-    const base = addCorner(shapes, ...from.left);
-    for (const [x, z] of [from.right, to.right, to.left]) addCorner(shapes, x, z);
-    shapes.indices.push(base, base + 1, base + 3, base + 1, base + 2, base + 3);
-    if (shapes.sides) for (const [{ left, right }, first] of [[from, -1], [to, 1]] as const) {
-      const x = (right[0] - left[0]) / 2, z = (right[1] - left[1]) / 2;
-      shapes.sides.push(x, z, first, x, z, -first);
-    }
-  }
 }
 
 /** Appends a disc centred at (x, z). */

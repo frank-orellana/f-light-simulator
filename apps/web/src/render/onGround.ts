@@ -6,6 +6,7 @@ import type { Structure } from '@f-light/core/map';
 import type { TerrainChunk } from '@f-light/core/terrain';
 import type { TileRect } from '@f-light/core/worldTiles';
 import { Footing, same, type HeightAt } from './buildQueue.ts';
+import { ribbonOf, type Place } from './ribbon.ts';
 import { Seams } from './seams.ts';
 
 /**
@@ -354,6 +355,29 @@ export function joined(a: OnGround, b: OnGround): OnGround {
 export interface Shapes { corners: number[]; indices: number[]; sides?: number[] }
 export const createShapes = (): Shapes => ({ corners: [], indices: [] });
 export const createLines = () => ({ ...createShapes(), sides: [] as number[] });
+
+/** Its number. */
+export function addCorner({ corners }: Shapes, x: number, z: number): number {
+  corners.push(x, z);
+  return corners.length / 2 - 1;
+}
+
+/** A line as a ribbon halfWidth to each side, each end endExtend longer. */
+export function appendRibbon(shapes: Shapes, points: readonly Place[], halfWidth: number, endExtend: number): void {
+  if (points.length < 2) return;
+  const line = [...points], last = line.length - 1;
+  const longer = ([ax, az]: Place, [bx, bz]: Place): Place => { const by = endExtend / Math.hypot(ax - bx, az - bz); return [ax + (ax - bx) * by, az + (az - bz) * by]; };
+  if (endExtend > 0) [line[0], line[last]] = [longer(line[0], line[1]), longer(line[last], line[last - 1])];
+  for (const { from, to } of ribbonOf(line, halfWidth)) {
+    const base = addCorner(shapes, ...from.left);
+    for (const [x, z] of [from.right, to.right, to.left]) addCorner(shapes, x, z);
+    shapes.indices.push(base, base + 1, base + 3, base + 1, base + 2, base + 3);
+    if (shapes.sides) for (const [{ left, right }, first] of [[from, -1], [to, 1]] as const) {
+      const x = (right[0] - left[0]) / 2, z = (right[1] - left[1]) / 2;
+      shapes.sides.push(x, z, first, x, z, -first);
+    }
+  }
+}
 
 /** The box round shapes. */
 function boxOf(all: readonly Shapes[]): TileRect {
