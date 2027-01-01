@@ -131,7 +131,7 @@ test('a bridge stands above the sea, whatever the ground; nothing of it is a fou
   bridge.dispose();
 });
 
-test("a bridge's road has whole lanes across and whole dashes along, whichever way it runs", () => {
+test("a bridge's road has whole lanes across, as many on each side of its yellow lines, and whole dashes along, whichever way it runs", () => {
   // 73 m long and 19 m wide, turned by 30 degrees; its sides are plain.
   const turned = ([x, y, z]: number[]) => [x * Math.cos(0.52) + z * Math.sin(0.52), y, z * Math.cos(0.52) - x * Math.sin(0.52)];
   const points = [[-9.5, 5, -36.5], [9.5, 5, -36.5], [9.5, 5.5, 36.5], [-9.5, 5.5, 36.5]].flatMap(turned), from = built.length;

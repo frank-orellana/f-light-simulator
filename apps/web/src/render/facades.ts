@@ -78,8 +78,11 @@ export function wallCorner(along: number, up: number, length: number, tall: numb
   return out;
 }
 
-/** A road's lanes are about so wide and its lines' dashes so far apart, m; a dash's length and half its width as shares of those; and its paint. */
-const LANE = { wide: 3.2, apart: 15, dash: 0.2, half: 0.028, paint: [0.9, 0.89, 0.855] };
+/**
+ * A road's lanes are about so wide and its lines' dashes so far apart, m; a dash's length and half its width as shares of those; and its paint.
+ * middle: how far each of the two yellow lines is from the road's middle, half its width, and its paint.
+ */
+const LANE = { wide: 3.2, apart: 15, dash: 0.2, half: 0.028, paint: [0.9, 0.89, 0.855], middle: { off: 0.063, half: 0.022, paint: [0.85, 0.65, 0.13] } };
 /**
  * The same for a corner of a road's top, along it and across (m), whose stretch is so long and wide: in dashes and lanes, whole ones, so
  * one stretch goes on from another. Its lines are then drawn in the pixels of the road itself: nothing more to draw.
@@ -213,11 +216,14 @@ mediump float wallMirror = 0.0, facing = 0.0; // facing: how straight the wall i
   mediump vec4 look = texture(wallPictures, vec3(p, float(kind)));
   mediump vec2 w = 1.3 * fwidth(p) + 1e-4;
   if (vWallAt.z < ${(LANES_ROAD + 500).toFixed(1)}) {
-    // A road's line between two lanes, not at its edges nor in its middle, which has the yellow one: how much of the pixel's width it
-    // covers, and of its length the dashes, so that from afar it grows faint and does not flicker.
+    // A road's line between two lanes, not at its edges: how much of the pixel's width it covers, and of its length the dashes, so that
+    // from afar it grows faint and does not flicker. In its middle, with as many lanes on both sides, two whole yellow ones.
     highp vec2 wide = w / 1.3;
     highp float line = floor(p.y + 0.5), off = abs(p.y - line);
-    if (line > 0.5 && line < count.y - 0.5 && abs(2.0 * line - count.y) > 0.5) {
+    if (abs(2.0 * line - count.y) < 0.5) {
+      highp vec2 from = vec2(off - 0.5 * wide.y) + vec2(-1.0, 1.0) * ${LANE.middle.off}, covered = max(vec2(0.0), min(vec2(${LANE.middle.half}), from + wide.y) - max(vec2(-${LANE.middle.half}), from));
+      baseColor.rgb = mix(baseColor.rgb, vec3(${LANE.middle.paint.join(', ')}), (covered.x + covered.y) / wide.y);
+    } else if (line > 0.5 && line < count.y - 0.5) {
       highp vec2 ends = p.x + vec2(-0.5, 0.5) * wide.x, dashes = floor(ends) * ${LANE.dash} + clamp(fract(ends) - ${(0.5 - LANE.dash / 2).toFixed(3)}, 0.0, ${LANE.dash});
       highp float across = max(0.0, min(${LANE.half}, off + 0.5 * wide.y) - max(-${LANE.half}, off - 0.5 * wide.y)) / wide.y;
       baseColor.rgb = mix(baseColor.rgb, vec3(${LANE.paint.join(', ')}), across * (dashes.y - dashes.x) / wide.x);
