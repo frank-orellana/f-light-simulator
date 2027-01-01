@@ -8,7 +8,7 @@ import { createServer, type Server } from 'node:http';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, firefox, webkit, type BrowserContext, type Frame } from 'playwright';
+import { chromium, firefox, webkit, type BrowserContext, type Frame, type Page } from 'playwright';
 import { help } from '../../../scripts/help.ts';
 import { readHeadersFile } from '../securityHeaders.ts';
 import { checkFlight, checkPicture, flyFromWelcome } from './freeFlight.ts';
@@ -71,13 +71,13 @@ async function open(context: BrowserContext, query: Record<string, string>) {
 }
 
 /** What the browser lets the page in the frame do, each tried as the game does. */
-const allowed = (frame: Frame) => frame.evaluate(async () => {
+const allowed = (frame: Frame | Page) => frame.evaluate(async () => {
   const tried = async (run: () => unknown) => {
     try { return String(await Promise.race([Promise.resolve(run()), new Promise((over) => { setTimeout(over, 3000, 'no answer'); })])); } catch (err) { return `refused (${(err as Error).name})`; }
   };
   const nav = navigator as Navigator & { xr?: { isSessionSupported(mode: string): Promise<boolean> }; wakeLock?: { request(type: string): Promise<{ release(): Promise<void> }> } };
   return {
-    'Controllers': await tried(() => `a list of ${navigator.getGamepads().length}`),
+    'Controllers': await tried(() => (navigator.getGamepads() ? 'can be read' : 'none')),
     'Full screen': String(document.fullscreenEnabled),
     'VR': await tried(() => nav.xr?.isSessionSupported('immersive-vr') ?? 'not in this browser'),
     'The screen kept on': await tried(async () => { const lock = await nav.wakeLock?.request('screen'); await lock?.release(); return lock ? 'yes' : 'not in this browser'; }),
@@ -101,15 +101,26 @@ const browser = await ENGINES[engine].launch({
   ...(engine === 'chromium' ? { args: drawWith(!!process.env.CI) } : engine === 'firefox' ? { firefoxUserPrefs: { 'webgl.force-enabled': true } } : {}),
 });
 const newContext = () => browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
-const step = async (name: string, run: () => Promise<void>) => {
+/** Each in windows of its own that are closed after it, also when it fails: two games at once are slow without a graphics card. */
+const step = async (name: string, run: (context: BrowserContext) => Promise<void>, own?: BrowserContext) => {
+  const context = own ?? await newContext();
   console.log(name);
-  try { await run(); } catch (err) { problems.push(`${name}: ${err instanceof Error ? err.message : String(err)}`); }
+  told.push([name, '']);
+  try { await run(context); } catch (err) { problems.push(`${name}: ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`); }
+  for (const page of context.pages()) await page.close();
+  if (!own) await context.close();
 };
 try {
+  await step('At its own address, to compare', async (context) => {
+    const page = await context.newPage();
+    await page.goto(`${gameAt}${FOLDER}index.html`);
+    await page.locator('button.continue').waitFor();
+    for (const [what, how] of Object.entries(await allowed(page))) tell(what, how);
+  });
   const context = await newContext();
   await step('A frame that is allowed everything', async () => {
     const { page, frame } = await open(context, { allow: EVERYTHING });
-    await frame.locator('#app .welcome, button.continue').first().waitFor();
+    await frame.locator('button.continue').waitFor();
     for (const [what, how] of Object.entries(await allowed(frame))) tell(what, how);
     await listen(frame);
     await page.keyboard.press('ArrowDown');
@@ -138,45 +149,41 @@ try {
     const away = (await seen(frame)).keydown;
     await page.keyboard.press('KeyW');
     tell('Keys after a click beside the game', (await seen(frame)).keydown > away ? 'arrive' : 'do not arrive');
-    await frame.locator('canvas').first().click({ position: { x: 480, y: 200 } });
-    tell('Full screen asked for after a click', await frame.evaluate(() => Promise.race([document.documentElement.requestFullscreen().then(() => `yes, ${innerWidth} x ${innerHeight}`), new Promise((over) => { setTimeout(over, 3000, 'no answer'); })]).catch((err: Error) => `refused (${err.name})`)));
-    await page.keyboard.press('Escape');
     // A tab of its own, as a sign-in would need.
-    const popup = page.waitForEvent('popup', { timeout: 5000 }).catch(() => undefined);
-    await frame.locator('canvas').first().click({ position: { x: 480, y: 200 } });
+    const game = frame.locator('canvas').first(), popup = page.waitForEvent('popup', { timeout: 5000 }).catch(() => undefined);
+    await game.click({ position: { x: 480, y: 200 } });
     await frame.evaluate((url) => { window.open(url); }, `${gameAt}/cookie`);
     const tab = await popup;
     tell('A tab of its own from the game', tab ? 'opens' : 'does not open');
     await tab?.close();
-    await page.close();
-  });
+    await game.click({ position: { x: 480, y: 200 } });
+    tell('Full screen asked for after a click', await frame.evaluate(() => Promise.race([document.documentElement.requestFullscreen().then(() => `yes, ${innerWidth} x ${innerHeight}`), new Promise((over) => { setTimeout(over, 3000, 'no answer'); })]).catch((err: Error) => `refused (${err.name})`)));
+  }, context);
   await step('The same page opened again, and the game at its own address', async () => {
     const { page, frame } = await open(context, { allow: EVERYTHING });
     await frame.getByRole('button', { name: /Free flight/ }).or(frame.locator('button.continue')).first().waitFor();
-    const saved = () => !!localStorage.getItem('f-light.profile');
+    const saved = () => localStorage.getItem('try') === '1'; // allowed() left it there
     tell('The save after the page is opened again', await frame.evaluate(saved) ? 'there' : 'gone');
     await page.goto(`${gameAt}${FOLDER}index.html`);
     await page.locator('#app > *').first().waitFor();
-    tell('The same save at the game’s own address', await page.evaluate(saved) ? 'there' : 'not there');
-    await page.close();
-  });
-  await step('A frame that is allowed nothing', async () => {
-    const { page, frame } = await open(context, {});
+    tell('The same save at the game’s own address', await page.evaluate(saved) ? 'there' : 'not there: kept apart');
+  }, context);
+  await context.close();
+  await step('A frame that is allowed nothing', async (context) => {
+    const { frame } = await open(context, {});
     await frame.locator('button.continue').or(frame.getByRole('button', { name: /Free flight/ })).first().waitFor();
     for (const [what, how] of Object.entries(await allowed(frame)).slice(0, 4)) tell(what, how);
     await flyFromWelcome(frame);
     await checkPicture(frame);
     await checkFlight(frame);
-    await page.close();
   });
-  await context.close();
-
-  await step('A browser that refuses the frame saves and controllers', async () => {
-    const strict = await newContext();
+  await step('A browser that refuses the frame saves and controllers', async (strict) => {
     // Before the game's own code: as a browser set to refuse all cookies, and a frame that may not read controllers.
     await strict.addInitScript(() => {
       const refuse = () => { throw new DOMException('The operation is insecure.', 'SecurityError'); };
-      for (const name of ['localStorage', 'sessionStorage', 'indexedDB', 'caches']) Object.defineProperty(globalThis, name, { configurable: true, get: refuse });
+      for (const name of ['localStorage', 'sessionStorage']) Object.defineProperty(globalThis, name, { configurable: true, get: refuse });
+      IDBFactory.prototype.open = refuse;
+      CacheStorage.prototype.open = () => Promise.reject(new DOMException('The operation is insecure.', 'SecurityError'));
       Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); // else the game reads no controllers
       Navigator.prototype.getGamepads = refuse;
     });
@@ -184,7 +191,7 @@ try {
     await flyFromWelcome(frame);
     await checkPicture(frame);
     await checkFlight(frame);
-    await strict.close();
+    tell('The game', 'flies');
   });
 
   await step('Small frames', async () => {
@@ -202,20 +209,19 @@ try {
     }
   });
 
-  await step('Our own address in their frame', async () => {
-    const own = await newContext(), page = await own.newPage();
+  await step('Our own address in their frame', async (own) => {
+    const page = await own.newPage();
     await page.goto(`${pageAt}?own=1`);
     await page.waitForTimeout(3000);
     const shown = await Promise.all(page.frames().slice(1).map((f) => f.locator('#app').count().catch(() => 0)));
     tell('With today’s headers', shown.some(Boolean) ? 'shown' : 'refused');
-    await own.close();
   });
 } finally {
   await browser.close();
   for (const { server } of [game, around]) { server.closeAllConnections(); server.close(); }
 }
 
-console.log(`\n${engine}:\n${told.map(([what, how]) => `| ${what} | ${how} |`).join('\n')}`);
+console.log(`\n${engine}:\n${told.map(([what, how]) => (how ? `| ${what} | ${how} |` : `**${what}**`)).join('\n')}`);
 if (problems.length) {
   console.error(`\nThe game does not hold in a frame in ${engine}:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
   process.exit(1);
