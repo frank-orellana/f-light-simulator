@@ -19,12 +19,13 @@ minimumReleaseAgeExclude:
   - web-dev-dashboard@0.4.1 || 0.5.0 || 0.5.1
 
 # Patched versions of what electron-builder 26.18.0 and electron-updater 6.8.11, their latest, still
-# ask for in older ones (security alerts, 2026-12-25). Drop each line once its parent asks for as much:
-# `pnpm why -r tar`, minimatch, semver. node-gyp 13 is the first made for tar 8.
+# ask for in older ones (security alerts, 2026-12-25 and 12-31), and miniflare 5.20261217.1 (wrangler 4.177.0) pins: ws.
+# Drop each line once its parent asks for as much: `pnpm why -r tar`, minimatch, semver, ws. node-gyp 13 is the first made for tar 8.
 overrides:
-  app-builder-lib>tar: ^8.0.2
-  app-builder-lib>minimatch: ^11.0.8
+  app-builder-lib>tar: ^8.2.2
+  app-builder-lib>minimatch: ^11.0.25
   app-builder-lib>semver: ^7.8.6
-  "@electron/universal>minimatch": ^11.0.8
+  "@electron/universal>minimatch": ^11.0.25
   "@electron/rebuild>node-gyp": ^13.2.0
+  miniflare>ws: ^8.23.4
   electron-updater>semver: ^7.8.6
