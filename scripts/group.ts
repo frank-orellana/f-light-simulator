@@ -32,6 +32,7 @@ const GROUPS: Record<string, Group> = {
   controllers: {
     checks: { does: 'what is left to check on real controllers: [--system firefox-windows] [--json]', file: 'apps/server/scripts/controllerChecks.ts' },
     export: { does: 'the local controller database into the game, to ship it', file: 'scripts/exportControllers.ts', in: SERVER },
+    defaults: { does: 'the list of what every input starts as, in docs/CONTROLLER_DB.md', file: 'scripts/controller-defaults.ts' },
     'sdl-names': { does: "controller names from SDL's database: [COMMIT]", file: 'scripts/import-sdl-names.ts' },
     virtual: { does: 'plays the controller screens with the Pico plugged in: [guided unplug ...] [--browser firefox]', file: 'apps/tools/virtual-controller/src/play.ts' },
   },
