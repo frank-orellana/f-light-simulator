@@ -50,7 +50,7 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
   (3DEP, "Digital Elevation Model (DEM) 1 meter", public domain, credit as for the 10 m heights), found through its
   [index](https://tnmaccess.nationalmap.gov/api/v1/products) by itself, for any place; only the pieces that are needed are read, into the shared build cache. They count from a slope of
   19° on and wholly from 31°, worked out every second of arc and evened out between, and not where nobody measured: so no step shows where they
-  start or end. A sample is their mean over a square as wide as its grid's spacing, not the height at one spot: that is a ledge's top or its foot by chance (up to
+  start or end. A sample is their mean over a square twice as wide as its grid's spacing (once as wide left the edges of ledges and roads a saw), not the height at one spot: that is a ledge's top or its foot by chance (up to
   11 m from the mean at 16 m apart), and straight edges came out as rows of teeth. On an edge between two grids both take the wider one's (`cellAt`). For a map's grids of 16 m and finer (SIGHTS.md); the streamed ground, a sample every 60 m, stays by the 10 m ones. Covered: all of the Grand Canyon's
   steep ground within 7 km of the middle; of Monument Valley's a third, as the lidar ends at the state line (37.0): the mesas in Utah, not the Mittens and Merrick Butte in Arizona.
   The whole files of these two places, with their addresses and SHA-256, are on Frank's PC (`data/usgs-1m/`).

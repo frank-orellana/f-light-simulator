@@ -48,6 +48,8 @@ export function wallShare(heights: ArrayLike<number>, size: number, spacing: num
 
 /** Grids with samples this close together, m, or closer take steep ground from the finest heights there are. */
 const FINE = 16;
+/** They are its mean over this many times as far as the samples are apart: over once, a wall's samples are its top and its foot in turn where it runs aslant of them, and its edge is a saw. */
+const EVEN = 2;
 /**
  * How wide a square the ground at a spot is the mean of, m: as far as the samples of its chunk are apart, as a single height of
  * a cliff's edge is its top or its foot by chance. On an edge the widest of the chunks that meet there, so that all have the same height.
@@ -186,7 +188,7 @@ export async function buildTerrain(
       for (let i = 0; i < across; i++) {
         const x = x0 + i * spacing, z = z0 + j * spacing, [px, py] = mercatorPixel(...localToGeo(origin, x, z), zoom), wide = cell(x, z);
         // The sea (and its floor) at sea level.
-        let height = Math.max(0, await elevation(zoom, px, py, true, wide <= FINE ? wide : 0));
+        let height = Math.max(0, await elevation(zoom, px, py, true, wide <= FINE ? EVEN * wide : 0));
         for (const { fan, at } of cuts) height = cutFan(fan, x - at[0], z - at[1], height);
         raw[j * across + i] = applyPoiFlatten(flat, x, z, height - origin.elevation);
       }
