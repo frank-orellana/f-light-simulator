@@ -1775,7 +1775,7 @@ graphics process still has to do, up to 250 ms. What is left there is its one th
 - **A picture given to WebGL as an image is decoded there and then**, on the page's own thread: 200 ms for each of a map's two photos.
   A new photo goes through `readPhoto()` and `photoTexture()` (`photoTexture.ts`), not `new Texture(url)`: a worker asks for it, and Chrome decodes it there. Firefox
   decodes a worker's `createImageBitmap` on the page: there it is an `ImageDecoder`'s `VideoFrame`, whose upload costs the page nothing but the
-  graphics process 5 ms, so two a frame while something is seen (`PICTURE`, `buildQueue.ts`). A picture with alpha goes through `pngTexture()`
+  graphics process 5 ms, so two a frame while something is seen, more after a long one (`PICTURE`, `buildQueue.ts`). A picture with alpha goes through `pngTexture()`
   (`pngTexture.ts`), read in a worker and handed over 128 rows at a time: a `VideoFrame`'s colours are multiplied by its alpha, and
   other ways decode it on the page (27-59 ms each of the trees' -> 5-20). Not with `img.decode()`: Firefox keeps such a picture for half a minute, and letting
   go of a map's two then held one frame for 50-117 ms, in flight.
