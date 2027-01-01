@@ -1655,7 +1655,7 @@ A flight's frame has about 2 ms to spare, and the graphics chip (10 ms) is not w
 
 | Quest 3, High, before -> after, in turns (1 January 2027) | fps (of 72) | late frames a second | slowest twentieth of frames, ms |
 |---|---|---|---|
-| Mall, flight, four runs each | 67, 67, 66, 66 -> 70, 70, 71, 70 | 11, 10, 12, 12 -> 7, 5, 6, 5 | 23 -> 19 |
+| Mall, flight, six runs each | 67, 67, 66, 66, 65, 65 -> 70, 70, 71, 70, 70, 70 | 11, 10, 12, 12, 12, 13 -> 7, 5, 6, 5, 9, 7 | 23 -> 19 |
 | Boston, flight, two runs each | 69, 70 -> 72, 71 | 8, 7 -> 3, 4 | 21 -> 17 |
 | Boston: avenue, Zakim, Longfellow | 71, 70, 72 -> 73, 73, 72 | 4, 5, 2 -> 0, 1, 0 | 18, 19, 18 -> 17, 17, 17 |
 | Mall: Monument, Capitol; Boston: street | 72 -> 72 | 0 to 1 -> 0 to 1 | 17 -> 17 |
@@ -1666,6 +1666,8 @@ A flight's frame has about 2 ms to spare, and the graphics chip (10 ms) is not w
 - Two equal flights differ by up to 1 % of their frames, and one second of some flights loses 30 for no cause in the page: two runs at least.
 - What is left: frames in which everything takes longer at once (other threads, garbage collection of 4 ms about twice a second), and builds the first time over a place.
 - The aircraft's own shadow map less often: no gain shown.
+- The file worker was seen at work under the test site's security policy, without a connection (all from what was kept) and in the Android app, whose own addresses it gets too.
+  Where there can be no worker, the page reads the files as before.
 
 ### Tried and left out
 
