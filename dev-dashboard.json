@@ -221,14 +221,15 @@
     },
     "places": {
       "summary": "Everything about maps: builds them and their city tiles, checks bridges and trees, says what a build packs, and loads the airports to search.",
-      "details": "`build` makes a map from apps/tools/geodata/place-settings/<slug>.json into data/places (a new airport gets a file; downloads are cached; it replaces the map as built before; publishes nothing). `rebuild`: many maps. `city-tiles`: a city's tiles. `check-bridges`: faults under the bridges of built tiles. `check-seams`: steps between the chunks of a map's own ground. `match-photos`: the numbers that give one flight's photo another's colours. `trees`: counts trees on streets and buildings. `bundle`: a build's places and budget; with --dist, verifies and trims its places folder. `load`: the world's airports to where the API searches them; needs Geodata running. `pnpm places build --help`: the options of one.",
+      "details": "`build` makes a map from apps/tools/geodata/place-settings/<slug>.json into data/places (a new airport gets a file; downloads are cached; it replaces the map as built before; publishes nothing). `rebuild`: many maps. `city-tiles`: a city's tiles. `check-bridges`: faults under the bridges of built tiles. `check-seams`: steps between the chunks of a map's own ground. `match-photos`: the numbers that give one flight's photo another's colours. `streets`: the streets of all built maps and world tiles again, nothing else of them. `trees`: counts trees on streets and buildings. `bundle`: a build's places and budget; with --dist, verifies and trims its places folder. `load`: the world's airports to where the API searches them; needs Geodata running. `pnpm places build --help`: the options of one.",
       "category": "data",
       "runnable": true,
       "supportsArgs": true,
       "params": [
-        { "name": "<build SLUG | rebuild | city-tiles | check-bridges | check-seams | match-photos | trees | bundle | load>", "description": "What to do. Blank lists them.", "examples": ["build kbos", "build kbos --only=skyline", "check-bridges KBOS", "check-seams kbos", "trees kbos", "bundle --target android", "load"] },
+        { "name": "<build SLUG | rebuild | city-tiles | check-bridges | check-seams | match-photos | streets | trees | bundle | load>", "description": "What to do. Blank lists them.", "examples": ["build kbos", "build kbos --only=skyline", "check-bridges KBOS", "check-seams kbos", "trees kbos", "bundle --target android", "load"] },
         { "name": "--only=<part>", "description": "build: only this part: ground, terrain, features, mountains or skyline.", "example": "--only=skyline" },
-        { "name": "--offline", "description": "build: only what is cached; a missing tile is an error." },
+        { "name": "--offline", "description": "build, streets: only what is cached; a missing tile is an error." },
+        { "name": "--check", "description": "streets: what it would change, nothing written." },
         { "name": "--world[=km]", "description": "build: also the shared world tiles around it." },
         { "name": "--reach=<km>", "description": "trees: how far around a place its world tree tiles are counted.", "default": "5" },
         { "name": "--target <web | android | ios | desktop | steam | quest>", "description": "bundle: the build whose content to list or verify.", "example": "--target quest" },

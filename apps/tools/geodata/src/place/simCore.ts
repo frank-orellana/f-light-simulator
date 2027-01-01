@@ -35,9 +35,9 @@ export {
   decodeTrees, encodeTreeFile, TREE_FILE_FORMAT, TREE_SPECIES, type TreeRecord,
 } from '@f-light/core/treeFile';
 export {
-  clipLine, encodeStreets, isStreetFile, STREET_FILE_FORMAT, STREET_KINDS, type Street, type StreetKind,
+  clipLine, decodeStreets, encodeStreets, isStreetFile, STREET_FILE_FORMAT, STREET_KINDS, type Street, type StreetKind,
 } from '@f-light/core/streetFile';
-export { encodeStreetTile, streetTileOrigin, WORLD_STREET_ZOOM } from '@f-light/core/worldStreets';
+export { encodeStreetTile, streetBox, streetTileOrigin, WORLD_STREET_ZOOM } from '@f-light/core/worldStreets';
 export { buildingCover, type BuildingKind, type BuildingLook, type BuildingRow } from '@f-light/core/buildings';
 export { paintsFor, ROOF_PAINTS, type RoofPaint } from '@f-light/core/hangars';
 export { type RoofShape } from '@f-light/core/roofs';

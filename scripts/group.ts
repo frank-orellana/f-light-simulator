@@ -28,6 +28,7 @@ const GROUPS: Record<string, Group> = {
     'check-bridges': { does: 'faults under the bridges of built city tiles: [ICAO [km]]', file: 'src/checkBridges.ts', in: GEODATA },
     'check-seams': { does: "steps between the chunks of built maps' own ground: [SLUG ...]", file: 'src/checkSeams.ts', in: GEODATA },
     'match-photos': { does: "gives one flight's photo another's colours, in numbers: FIRST SECOND --box south,north,west,east", file: 'src/matchPhotos.ts', in: GEODATA },
+    streets: { does: 'the streets of all built maps and world tiles again, the rest as it is: [--check] [--offline]', file: 'src/remakeStreets.ts', in: GEODATA },
     trees: { does: 'counts the trees on streets and buildings: [SLUG ...] [--reach=km]', file: 'src/measureTrees.ts', in: GEODATA },
     bundle: { does: 'what a build packs, and its size: --target android [--dist FOLDER]', file: 'scripts/places-bundle.ts' },
     load: { does: "the world's airports to where the API searches them: [--env staging] [--folder DIR]", file: 'scripts/loadPlaces.ts', in: SERVER },

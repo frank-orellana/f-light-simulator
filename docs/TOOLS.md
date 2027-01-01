@@ -91,6 +91,7 @@ into the root `package.json`. `pnpm check` fails on a root command that the dash
 | Measure the steps between the chunks of a built map's own ground | `pnpm places check-seams [slug ...]` (TERRAIN.md, "Seams") |
 | Measure a landmark of the Tiltshift library against the laser scan and the city's own model, and take it into the city's tiles | `pnpm --filter geodata measure-landmark <city>/<name> ... [--library DIR] [--take] [--pictures DIR]` (SOURCES.md, "A landmark into a city") |
 | Two flights' photos beside each other, one bluer: the numbers that give the second the first's colours | `pnpm places match-photos FIRST SECOND --box south,north,west,east` (SIGHTS.md, "Choosing a photo's year") |
+| Make the streets of all built maps and world tiles again, and nothing else of them (after a change of what a street file holds) | `pnpm places streets` (20 s; `--check`: only lists what it would change; `--offline`; `F_LIGHT_PLACES`: another folder of places) |
 | Count the trees on streets and buildings, and what the places weigh | `pnpm places trees`, `[slug ...] [--reach=km]` |
 | Try the online store for maps (key, bucket, address) | `pnpm --filter geodata check-store` (CONTENT_RELEASES.md, Maps for players) |
 | See and change the models placed on maps | `pnpm --filter race-track-builder dev`, then "Models" (MODELS.md, The editor) |
