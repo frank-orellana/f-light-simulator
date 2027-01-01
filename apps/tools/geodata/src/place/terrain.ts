@@ -2,7 +2,7 @@
 // elevation tiles (elevation.ts) resampled onto square chunks around the place's origin, finer
 // near its places that matter (the manifest's flatten) and where it has walls, coarser far away. Airports are
 // levelled, but for the water beside them; the sea is clamped to sea level. Each chunk is then simplified to as few triangles
-// as its tolerance allows, and the grid made to match (core rtin.ts), so the physics flies over
+// as its tolerance allows, with the same edge as its neighbour (terrainSeams.ts), and the grid made to match (core rtin.ts), so the physics flies over
 // what is drawn. The players' devices get this file, never the tiles.
 // Moved here from the simulator's old tools/maps (see git history).
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -12,6 +12,7 @@ import { easeBanks, levelSamples, openWater, waterWeights, WIDE } from './levelW
 import type { RunwayAxes } from './recipes.ts';
 import { applyPoiFlatten, encodeTerrain, flattenToMesh, geoToLocal, localToGeo, squareTo, type GeoPoint, type Poi, type TerrainChunk, waterAt, type WaterGrid } from './simCore.ts';
 import { nearSwitzerland } from './swissGround.ts';
+import { joinEdges, type Ground } from './terrainSeams.ts';
 import { mercatorPixel, zoomFor } from './tiles.ts';
 import { nearUnitedStates } from './usgsGround.ts';
 
@@ -177,7 +178,7 @@ export async function buildTerrain(
   const cuts = fans.map((fan) => ({ fan, at: geoToLocal(origin, fan.lat, fan.lon) }));
   const known = water ?? { cell: 1, reach: 0, rows: [] };
   const reach = TERRAIN_HALF;
-  const chunks: TerrainChunk[] = [];
+  const grounds: Ground[] = [];
   const finest = finestAt(origin.lat, origin.lon);
   /** The walls are looked for in a grid of this many squares a side: 8 m each, 16 where the heights are coarse. */
   const look = 2 ** Math.min(finest, 6);
@@ -201,7 +202,6 @@ export async function buildTerrain(
     return plain.k < finest ? finerForWalls(plain, wallShare(await sampled(x0, z0, look + 1, spacing, () => spacing), look + 1, spacing), finest) : plain;
   };
   const cell = (x: number, z: number) => cellAt((ci, cj) => CHUNK / 2 ** details[cj * COUNT + ci].k, COUNT, x + reach, z + reach);
-  let triangles = 0, samples = 0;
   for (let cj = 0; cj < COUNT; cj++) {
     // Two rows ahead: a chunk takes heights from its neighbours' ground too.
     while (details.length < Math.min(COUNT, cj + 3) * COUNT) details.push(await chosen(details.length % COUNT, Math.floor(details.length / COUNT)));
@@ -220,12 +220,17 @@ export async function buildTerrain(
       const eased = ground ? easeBanks(weights, heights, inner(ground.water, new Uint8Array(size * size)), size, spacing, tolerance) : weights;
       // Water keeps to its own height; the rest strays by the tolerance, square to the ground.
       const square = squareTo(heights, size, spacing), counts = eased.map((weight, n) => (weight > 1 ? weight : Math.min(weight, square[n])));
-      triangles += flattenToMesh(heights, size, tolerance, counts).triangles.length / 3;
-      samples += heights.length;
-      chunks.push({ size, heights });
+      grounds.push({ size, heights, tolerance, weights: counts });
     }
     process.stdout.write(`\rterrain: ${cj + 1}/${COUNT} rows`);
   }
+  joinEdges(grounds, COUNT);
+  let triangles = 0, samples = 0;
+  const chunks = grounds.map(({ size, heights, tolerance, weights }): TerrainChunk => {
+    triangles += flattenToMesh(heights, size, tolerance, weights).triangles.length / 3;
+    samples += heights.length;
+    return { size, heights };
+  });
   const path = join(outDir, file);
   mkdirSync(dirname(path), { recursive: true });
   const bytes = encodeTerrain(COUNT, CHUNK, chunks);
