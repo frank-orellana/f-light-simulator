@@ -19,7 +19,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import { heightAt, type FieldMap } from '@f-light/core/map';
+import { heightAt, type FieldMap, type Structure } from '@f-light/core/map';
 import { airlinerSolids, isTaken, paintOf } from '@f-light/core/model/airliners';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { taxiwaySigns, type HoldBar } from '@f-light/core/taxiwaySigns';
@@ -31,10 +31,11 @@ import {
 } from '@f-light/core/worldAeroways';
 import { noShine } from './noShine';
 import { Footing, type BuildQueue } from './buildQueue';
-import { createShapes, GroundTriangles, Laid, layShapes, type GroundPart, type OnGround, type Shapes } from './onGround';
+import { createShapes, GroundTriangles, joined, Laid, layShapes, slabTop, type GroundPart, type OnGround, type Shapes } from './onGround';
 import { createParkedAirliners } from './parkedAirliners';
 import { ribbonOf } from './ribbon';
 import { receiveShade } from './sceneryShade';
+import type { createWorldPiers } from './worldPiers';
 import { createTaxiwaySigns, signSolids } from './taxiwaySigns';
 import { fetchTileFile, groundUnder, isDue, later, type Asked } from './worldFiles';
 
@@ -63,6 +64,9 @@ interface TileEntry extends Asked {
   marks?: ReturnType<typeof taxiwaySigns>;
   meshes: Mesh[];
   footing?: Footing;
+  /** Of each helipad, the height of the pier it is on, if any; and the piers' version then. */
+  decks?: (number | undefined)[];
+  decksOf?: number;
   used: number;
 }
 
@@ -250,7 +254,7 @@ function createApronTexture(scene: Scene): DynamicTexture {
 }
 
 /** groundIn: the ground as it is drawn in a box. */
-export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: (box: TileRect) => GroundPart[]) {
+export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: (box: TileRect) => GroundPart[], piers: Pick<ReturnType<typeof createWorldPiers>, 'version' | 'deckAt'>) {
   const apronTex = createApronTexture(scene);
   const apronMat = new StandardMaterial('worldAerowayApron', scene);
   apronMat.diffuseTexture = apronTex;
@@ -324,9 +328,11 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
   }
 
   /** A tile's shapes: aprons and helipads, taxiways, and what is painted on them. In steps, as an apron's outline may take ms to cut up. */
-  function* shapesOf({ aprons, taxiways, helipads }: WorldAeroways, bars: readonly HoldBar[], r: TileRect) {
+  function* shapesOf({ aprons, taxiways, helipads }: WorldAeroways, bars: readonly HoldBar[], r: TileRect, decks: readonly (Structure | undefined)[]) {
     const width = r.x1 - r.x0, depth = r.z1 - r.z0, at = ([u, v]: readonly [number, number]): Pt2 => [r.x0 + u * width, r.z0 + v * depth];
     const apron = createShapes(), pave = createShapes(), line = createShapes();
+    /** Those on a pier. */
+    const padApron = createShapes(), padLine = createShapes();
     for (const { ring } of aprons) {
       const { pts, tris } = triangulatePolygon(ring.map(at));
       if (!tris.length) continue;
@@ -341,20 +347,27 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
       appendRibbon(pave, points, halfW, halfW * 0.4);
       appendRibbon(line, points, LINE_WIDTH / 2, 0);
     }
-    for (const hp of helipads) {
+    helipads.forEach((hp, i) => {
       const [x, z] = at([hp.u, hp.v]);
       const rad = Math.max(5, hp.radius);
-      appendDisc(apron, x, z, rad);
-      appendRingOutline(line, x, z, rad * 0.72, rad * 0.82);
+      const on = decks[i] ? padLine : line;
+      appendDisc(decks[i] ? padApron : apron, x, z, rad);
+      appendRingOutline(on, x, z, rad * 0.72, rad * 0.82);
       const hHalf = rad * 0.36;
       const barW = Math.max(0.4, rad * 0.08);
-      appendRibbon(line, [[x - hHalf * 0.7, z - hHalf], [x - hHalf * 0.7, z + hHalf]], barW, 0);
-      appendRibbon(line, [[x + hHalf * 0.7, z - hHalf], [x + hHalf * 0.7, z + hHalf]], barW, 0);
-      appendRibbon(line, [[x - hHalf * 0.7, z], [x + hHalf * 0.7, z]], barW, 0);
-    }
+      appendRibbon(on, [[x - hHalf * 0.7, z - hHalf], [x - hHalf * 0.7, z + hHalf]], barW, 0);
+      appendRibbon(on, [[x + hHalf * 0.7, z - hHalf], [x + hHalf * 0.7, z + hHalf]], barW, 0);
+      appendRibbon(on, [[x - hHalf * 0.7, z], [x + hHalf * 0.7, z]], barW, 0);
+    });
     for (const bar of bars) appendHoldBar(line, bar);
-    return { apron, pave, line };
+    return { apron, pave, line, padApron, padLine };
   }
+
+  /** The piers that a tile's helipads are on. */
+  const decksUnder = ({ data, tile }: TileEntry) => {
+    const r = tileRect(map!.origin!, tile);
+    return data!.helipads.map(({ u, v }) => piers.deckAt(r.x0 + u * (r.x1 - r.x0), r.z0 + v * (r.z1 - r.z0)));
+  };
 
   /** Lays a tile's paving on the ground as it is now; what is there stays until all of it is ready. */
   function* buildTile(entry: TileEntry) {
@@ -364,7 +377,8 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
     const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
     const width = r.x1 - r.x0, depth = r.z1 - r.z0;
     const ground = (x: number, z: number) => heightAt(activeMap, x, z);
-    const marks = entry.marks!, shapes = yield* shapesOf(entry.data, marks.bars, r);
+    const decksOf = piers.version, decks = decksUnder(entry);
+    const marks = entry.marks!, shapes = yield* shapesOf(entry.data, marks.bars, r, decks);
     yield;
 
     const layers: [string, Shapes, StandardMaterial, number][] = [
@@ -376,9 +390,20 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
     const { parts, footing } = done, groundAt = footing.heightAt;
     yield;
 
+    // A pad on a pier lies on its deck alone: not on the water beside it, nor on what is under it.
+    const slabs = [...new Set(decks)].flatMap((deck) => (deck ? [slabTop(deck)] : []));
+    if (slabs.length) {
+      const pads = yield* layShapes([{ shapes: shapes.padApron, lift: APRON_LIFT }, { shapes: shapes.padLine, lift: LINE_LIFT }], cx, cz, { ...now, partsIn: () => slabs }, triangles, laid);
+      if (!pads) return;
+      parts[0] = joined(parts[0], pads.parts[0]);
+      parts[2] = joined(parts[2], pads.parts[1]);
+    }
+
     if (isGone()) return;
     clearMeshes(entry);
     entry.footing = footing;
+    entry.decks = decks.map((deck) => deck?.top);
+    entry.decksOf = decksOf;
     layers.forEach(([layer, , material], i) => {
       if (parts[i].indices.length) entry.meshes.push(meshOf(`worldAero${layer}@${name}`, parts[i], material, cx, cz));
     });
@@ -399,9 +424,17 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
     signs.set(name, marks.signs, cx, cz, width / 2, ground);
   }
 
-  /** Whether it was never built, or the ground under it has moved since. */
+  /** Whether a helipad's pier has come, gone or moved since it was built. */
+  const onOtherDecks = (entry: TileEntry) => {
+    if (!entry.data?.helipads.length || entry.decksOf === piers.version) return false;
+    if (decksUnder(entry).some((deck, i) => deck?.top !== entry.decks?.[i])) return true;
+    entry.decksOf = piers.version;
+    return false;
+  };
+
+  /** Whether it was never built, or the ground or pier under it has moved since. */
   const outdated = (entry: TileEntry) => entry.status === 'ready' && !!map
-    && (!entry.footing || entry.footing.isLeft(map.world?.chunksIn(tileRect(map.origin!, entry.tile)) ?? [], (x, z) => heightAt(map!, x, z), MOVED));
+    && (!entry.footing || onOtherDecks(entry) || entry.footing.isLeft(map.world?.chunksIn(tileRect(map.origin!, entry.tile)) ?? [], (x, z) => heightAt(map!, x, z), MOVED));
 
   function queueBuild(entry: TileEntry) {
     if (!outdated(entry)) return;

@@ -29,7 +29,7 @@ const CONCRETE = 14;
 const WOOD = [[0.46, 0.4, 0.33], [0.52, 0.47, 0.4], [0.4, 0.36, 0.31]], STONE = [[0.56, 0.55, 0.53], [0.5, 0.5, 0.49]], PILE = [0.27, 0.23, 0.19];
 
 interface Cell { mesh: Mesh; x: number; z: number; around: number; decks: number; all: number }
-interface TileEntry extends Asked { tile: TileKey; status: 'loading' | 'ready' | 'missing'; piers: WorldPier[]; cells: Cell[]; footing?: Footing; used: number }
+interface TileEntry extends Asked { tile: TileKey; status: 'loading' | 'ready' | 'missing'; piers: WorldPier[]; boxes: Structure[]; cells: Cell[]; footing?: Footing; used: number }
 
 /** The triangles of some decks, their piles last; round a middle, so that the numbers stay small. */
 export class Decks {
@@ -90,21 +90,31 @@ const colourOf = ({ u, v, width }: WorldPier) => {
   return list[Math.floor(u * 65535 + v * 7919) % list.length];
 };
 
+function isOver({ x, z, width, length, heading = 0 }: Structure, atX: number, atZ: number): boolean {
+  const sin = Math.sin(heading), cos = Math.cos(heading), dx = atX - x, dz = atZ - z;
+  return Math.abs(dx * sin + dz * cos) <= length / 2 && Math.abs(dx * cos - dz * sin) <= width / 2;
+}
+
 export function createWorldPiers(scene: Scene, builds: BuildQueue) {
   const material = new StandardMaterial('worldPiers', scene);
   material.diffuseColor = Color3.White();
   material.specularColor = Color3.Black();
   receiveShade(material, false);
+  // Behind what is painted on a deck (a helipad), before the ground's.
+  material.zOffset = 2.5;
+  material.zOffsetUnits = 36;
   material.freeze();
   const batch = createBatch('worldPiers', scene);
   const loaded = new Map<string, TileEntry>();
-  let map: FieldMap | undefined, terrainSkip = 0, scenery: SceneryDetail = 'high', enabled = true, wait = 0, clock = 0, eyeX = 0, eyeZ = 0;
+  let map: FieldMap | undefined, terrainSkip = 0, scenery: SceneryDetail = 'high', enabled = true, wait = 0, clock = 0, eyeX = 0, eyeZ = 0, version = 0;
 
   const solids = (tile: TileKey) => `piers/${tileName(tile)}`;
 
   function clear(entry: TileEntry) {
     for (const { mesh } of entry.cells) mesh.dispose(false, false); // the material is shared
     entry.cells = [];
+    if (entry.boxes.length) version++;
+    entry.boxes = [];
     entry.footing = undefined;
     map?.world?.setSolids(solids(entry.tile), []);
   }
@@ -124,6 +134,8 @@ export function createWorldPiers(scene: Scene, builds: BuildQueue) {
     entry.footing = footing;
     const boxes = pierBoxes(entry.piers, r, footing.heightAt, (y) => !!forMap.world?.isSea(y));
     map.world?.setSolids(solids(entry.tile), boxes);
+    entry.boxes = boxes;
+    version++;
     const cells = new Map<number, number[]>(), cell = (share: number) => Math.min(CELLS - 1, Math.floor(share * CELLS));
     entry.piers.forEach(({ u, v }, i) => {
       const at = cell(v) * CELLS + cell(u), list = cells.get(at);
@@ -168,7 +180,7 @@ export function createWorldPiers(scene: Scene, builds: BuildQueue) {
   }
 
   function load(tile: TileKey) {
-    const name = tileName(tile), entry: TileEntry = { tile, status: 'loading', piers: [], cells: [], used: clock };
+    const name = tileName(tile), entry: TileEntry = { tile, status: 'loading', piers: [], boxes: [], cells: [], used: clock };
     loaded.set(name, entry);
     void fetchTileFile('piers', name, WORLD_PIERS_VERSION).catch(() => { entry.again = later(clock); return undefined; }).then((file) => {
       if (loaded.get(name) !== entry) return;
@@ -185,6 +197,16 @@ export function createWorldPiers(scene: Scene, builds: BuildQueue) {
   }
 
   return {
+    /** Another number whenever there are other decks (deckAt). */
+    get version() { return version; },
+    /** The highest deck over a place. */
+    deckAt(x: number, z: number): Structure | undefined {
+      let top: Structure | undefined;
+      for (const { boxes } of loaded.values()) for (const b of boxes) {
+        if ((!top || b.top > top.top) && isOver(b, x, z)) top = b;
+      }
+      return top;
+    },
     setMap(next: FieldMap | undefined, nextScenery: SceneryDetail) {
       scenery = nextScenery;
       wait = 0;

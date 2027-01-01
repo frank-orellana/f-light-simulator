@@ -234,6 +234,18 @@ export class Laid {
   }
 }
 
+/** Two laid round the same place as one. */
+export function joined(a: OnGround, b: OnGround): OnGround {
+  const both = <T extends Float32Array | Uint32Array>(p: T, q: T): T => {
+    const all = new (p.constructor as new (length: number) => T)(p.length + q.length);
+    all.set(p);
+    all.set(q, p.length);
+    return all;
+  };
+  const from = a.positions.length / 3;
+  return { positions: both(a.positions, b.positions), normals: both(a.normals, b.normals), indices: both(a.indices, b.indices.map((i) => i + from)) };
+}
+
 /** Flat shapes seen from above, not yet on the ground: x and z of each corner, and three corners a triangle. */
 export interface Shapes { corners: number[]; indices: number[] }
 export const createShapes = (): Shapes => ({ corners: [], indices: [] });

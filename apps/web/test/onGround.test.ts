@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TerrainChunk } from '@f-light/core/terrain';
-import { GroundTriangles, Laid, layShapes, slabTop, type GroundPart, type OnGround, type Shapes } from '../src/render/onGround.ts';
+import { GroundTriangles, Laid, layShapes, slabTop, type GroundPart, type OnGround, type Shapes, joined } from '../src/render/onGround.ts';
 
 const hills = (x: number, z: number) => 2 * Math.sin(x / 17) + Math.cos(z / 11);
 
@@ -158,4 +158,11 @@ test("paving over the map's own slab lies on the slab's top, all of it, and on t
       assert.ok(Math.abs(highest(x, z) - under - LIFT) < 1e-3, `${heading}: ${x}, ${z}`);
     }
   }
+});
+
+test('what is laid on a pier and what lies on the ground beside it become one', () => {
+  const one = (x: number, y: number) => ({ positions: new Float32Array([x, y, 0, x + 1, y, 0, x, y, 1]), normals: new Float32Array(0), indices: new Uint32Array([0, 1, 2]) });
+  const { positions, normals, indices } = joined(one(0, 1), one(5, 3));
+  assert.deepEqual([...indices], [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual([positions.length, positions[9], positions[10], normals.length], [18, 5, 3, 0]);
 });
