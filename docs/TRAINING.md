@@ -391,6 +391,9 @@ All optional, so other lessons are unchanged:
 - A control goal's `bothWays` (`LOOK_THROW`, 60 %, `LOOK_SECONDS` in all on each side; the hint then
   asks for the side still missing) for a still step whose part is to be seen: keys and d-pads go
   to full throw then (`DigitalSticks.whole`).
+- `byHand`: the step passes only once the player has moved `controlHint`'s control its way (15 %, 0.3 s in all), for what the
+  aircraft also does by itself: an RC trainer lifts off and climbs on power alone. Rings missed without it fail the step,
+  which is flown again. A forgiving ring already behind where a step begins counts as gone by, so nobody waits for it forever.
 - `MEET_THROW` (35 %) for every "move it" goal while flying: keys reach it (pitch keys stop at 40 %), and
   the test "every control goal can be reached with keys" keeps it so.
 - In an `intro` step (meeting the controls): `READ_SECONDS`, the least a big message shows; the next step's

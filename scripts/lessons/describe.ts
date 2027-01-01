@@ -366,7 +366,7 @@ function stepFacts(lesson: LessonDefinition, index: number, ctx: Ctx, baseView: 
     held: step.lockControls?.length ? step.lockControls.map((c) => controlName(c, ctx)).join(', ') : '',
     autopilot: autopilotText(step.freeze ? undefined : step.autopilot, ctx),
     cue: cueOf(step.controlHint, ctx),
-    pass: goalText(step.goal, ctx),
+    pass: goalText(step.goal, ctx) + (step.byHand ? ctx.L.byHand : ''),
     fails,
     back: fails.length ? `${back}, ${L.afterFail(FAIL_RESET_DELAY)}` : '',
     after,

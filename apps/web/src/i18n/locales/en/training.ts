@@ -201,6 +201,8 @@ export const training = {
       touchedGround: 'Stay airborne for this step.',
       overshotBox: 'You rolled past the stop box.',
       overshotRunway: 'You went past the strip.',
+      missedTurn: 'You went past the turn: steer with the rudder.',
+      notByHand: 'It flew by itself. This time, pull back to climb.',
     },
     cues: {
       stickLeft: 'Left stick',

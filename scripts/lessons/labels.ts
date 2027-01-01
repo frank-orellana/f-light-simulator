@@ -63,6 +63,7 @@ export interface Labels {
   gatesInOrder: string;
   gatesAnyOrder: string;
   gateMissedSkipped: string;
+  byHand: string;
   heading: (text: string) => string;
   headingTurn: (degrees: number, side: string) => string;
   headingWithin: (target: number, tolerance: number) => string;
@@ -153,6 +154,7 @@ export const LABELS: Record<Lang, Labels> = {
     gatesInOrder: 'in order',
     gatesAnyOrder: 'in any order',
     gateMissedSkipped: '; a missed gate is skipped',
+    byHand: '; and the cue\'s control moved by the player',
     heading: (text) => `heading ${text}`,
     headingTurn: (degrees, side) => `turn ${degrees}° to the ${side} in all`,
     headingWithin: (target, tolerance) => `within ${tolerance}° of ${target}° from the anchor's heading`,
@@ -239,6 +241,7 @@ export const LABELS: Record<Lang, Labels> = {
     gatesInOrder: 'en orden',
     gatesAnyOrder: 'en cualquier orden',
     gateMissedSkipped: '; una puerta fallada se salta',
+    byHand: '; y el jugador ha movido el control de la palanca indicada',
     heading: (text) => `rumbo ${text}`,
     headingTurn: (degrees, side) => `girar ${degrees}° hacia la ${side} en total`,
     headingWithin: (target, tolerance) => `a ${tolerance}° de ${target}° respecto al rumbo del anclaje`,

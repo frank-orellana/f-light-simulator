@@ -201,6 +201,8 @@ export const training = {
       touchedGround: 'Mantente en el aire en este paso.',
       overshotBox: 'Te pasaste del recuadro de parada.',
       overshotRunway: 'Te pasaste de la pista.',
+      missedTurn: 'Te pasaste del giro: dirige con el timón.',
+      notByHand: 'Voló solo. Esta vez, tira atrás para ascender.',
     },
     cues: {
       stickLeft: 'Stick izquierdo',

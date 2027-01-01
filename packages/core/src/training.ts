@@ -5,7 +5,7 @@
 import type { AssistLevel } from './assist.ts';
 import { Autopilot } from './autopilot.ts';
 import type { AircraftState, SpawnOptions } from './flightModel.ts';
-import { gateAxes, gateCrossing, type Gate } from './gates.ts';
+import { gateAxes, gateCrossing, MISS_FACTOR, type Gate } from './gates.ts';
 import type { Controls } from './input.ts';
 import { anchorToWorld, mapAnchor, type FieldMap, type MapAnchor } from './map.ts';
 import { rotate, type Vec3 } from './math.ts';
@@ -40,6 +40,8 @@ const HOVERING: ReadonlySet<TutorialTrackId> = new Set(['fpvDrone', 'rcHeli', 'r
 /** The share of the hover's lever that ends the wait, and the seconds before it is asked for. */
 const HOVER_SHARE = 0.95;
 const HELD_ASKS = 0.3;
+/** A byHand step: how far its controlHint's control goes that way, and for how long in all, s. */
+const HAND_THROW = 0.15, HAND_SECONDS = 0.3;
 /** A control asked for and not moved for this long, s: TrainingSnapshot.helpInFront. */
 export const HELP_SECONDS = 5;
 /** Slower than this on the ground, m/s, the aircraft has stopped. */
@@ -345,6 +347,11 @@ export interface LessonStep {
   /** Controls held neutral while on this step (e.g. ['throttle'] during ground control checks). */
   lockControls?: readonly ControlHintName[];
   controlHint?: ControlHint;
+  /**
+   * Passes only once the player has moved controlHint's control its way: a light airplane also lifts off and climbs by
+   * itself. Rings missed without it: the step fails, and is flown again.
+   */
+  byHand?: boolean;
   /** Other controls the step uses beside controlHint, shown with it (a turn: a little rudder with the bank). */
   alsoHints?: readonly ControlHint[];
   /** Optional tutorial speed guide: highlights when target speed is reached or exceeded. */
@@ -695,10 +702,20 @@ function createGoalRuntime(goal: StepGoal): GoalRuntime {
   return rt;
 }
 
+/** Past a gate's plane already, and as near it as a miss counts. */
+function isBehind(pos: Vec3, g: GateSpec, anchor: MapAnchor, groundAt: (x: number, z: number) => number): boolean {
+  const [x, , z] = anchorToWorld(anchor, g.at, groundAt), heading = anchor.heading + (g.headingOffset ?? 0);
+  const dx = pos[0] - x, dz = pos[2] - z;
+  return dx * Math.sin(heading) + dz * Math.cos(heading) > 0
+    && Math.abs(dx * Math.cos(heading) - dz * Math.sin(heading)) <= MISS_FACTOR * g.radius;
+}
+
 interface EvalContext {
   dt: number;
   state: AircraftState;
   prevPos: Vec3;
+  /** The step's first frame: where the aircraft begins it. */
+  first: boolean;
   controls: Controls;
   anchor: MapAnchor;
   map: FieldMap;
@@ -814,6 +831,10 @@ function evaluateGoal(goal: StepGoal, rt: GoalRuntime, ctx: EvalContext, idPrefi
       const flash = rt.gateFlash!;
       for (let i = 0; i < total; i++) {
         if (flash[i] > 0) flash[i] = Math.max(0, flash[i] - dt);
+      }
+      // Gates already behind where the step begins are gone by: it can't fly through them any more.
+      if (ctx.first && forgiving) {
+        while (rt.gateIndex < total && isBehind(pos, goal.gates[rt.gateIndex], anchor, groundAt)) status[rt.gateIndex++] = 'missed';
       }
       if (rt.gateIndex < total) {
         const g = goal.gates[rt.gateIndex];
@@ -1074,6 +1095,8 @@ export class TrainingRunner {
   private readonly autopilot = new Autopilot();
   /** The pause menu was opened during the step (the 'pause' goal). */
   private pausedInStep = false;
+  /** A byHand step: seconds the player moved its control so far. */
+  private handTime = 0;
 
   constructor(
     lesson: LessonDefinition,
@@ -1318,11 +1341,21 @@ export class TrainingRunner {
 
   /** The player moves the step's control the way asked, as far as its goal wants. */
   private moving(step: LessonStep, hint: ControlHint | null | undefined, controls: Controls): boolean {
-    const value = hint && readControlValue(controls, hint.control);
-    if (!hint || typeof value !== 'number') return false;
     const { goal } = step;
     const far = goal.kind !== 'control' ? MEET_THROW : goal.bothWays ?? goal.absMin ?? Math.abs(goal.min ?? goal.max ?? MEET_THROW);
+    return this.movedBy(hint, controls, far);
+  }
+
+  /** The hint's control is at least this far its way. */
+  private movedBy(hint: ControlHint | null | undefined, controls: Controls, far: number): boolean {
+    const value = hint && readControlValue(controls, hint.control);
+    if (!hint || typeof value !== 'number') return false;
     return (hint.direction === 0 ? Math.abs(value) : value * hint.direction) >= far;
+  }
+
+  /** A byHand step whose control the player has not moved yet. */
+  private waitsForHand(): boolean {
+    return !!this.currentStep.byHand && this.handTime < HAND_SECONDS;
   }
 
   /** The step's line has been read and the player already makes the next step's move: no need to wait it out. */
@@ -1372,6 +1405,7 @@ export class TrainingRunner {
     if (!keepRetries) this.stepRetries = 0;
     const step = this.lesson.steps[index];
     this.pausedInStep = false;
+    this.handTime = 0;
     if (step.sceneStart) this.sceneTime = 0;
     this.leaving = null;
     if (step.fade) this.fadingIn = { dark: 0, steady: 0, clear: 0 };
@@ -1770,6 +1804,7 @@ export class TrainingRunner {
     this.stepTime += dt;
     this.sceneTime += dt;
 
+    const first = !this.prevPos;
     const prevPos: Vec3 = this.prevPos ?? [...state.position];
     this.prevPos = [...state.position];
 
@@ -1867,6 +1902,7 @@ export class TrainingRunner {
       dt,
       state,
       prevPos,
+      first,
       controls,
       anchor,
       map: this.map,
@@ -1876,6 +1912,16 @@ export class TrainingRunner {
       onGatePassed: (gateIndex, totalGates) => this.emit({ type: 'gate_passed', gateIndex, totalGates }),
       paused: this.pausedInStep,
     }, step.id);
+
+    if (step.byHand && this.movedBy(step.controlHint, controls, HAND_THROW)) this.handTime += dt;
+    if (evalRes.done && this.waitsForHand()) {
+      if (step.goal.kind !== 'gateSequence') evalRes.done = false;
+      else if (this.goalRt.gateStatus!.includes('missed')) {
+        this.triggerFail('notByHand');
+        this.lastSnapshot = this.buildSnapshot(0, markers, {}, null);
+        return this.lastSnapshot;
+      }
+    }
 
     // Show upcoming contiguous steps' gates/zones ('next') ahead of crossing the current step's gates.
     if (!evalRes.done) {
@@ -2018,7 +2064,7 @@ export class TrainingRunner {
     // 4. Goal-specific real-time coaching.
     if (goal.kind === 'takeoff') {
       if (controls.throttle < 0.72) return { key: 'moreThrottle', dir: '▲', tone: 'action' };
-      if (state.onGround) return { key: 'pullBack', dir: '▼', tone: 'action' };
+      if (state.onGround || this.waitsForHand()) return { key: 'pullBack', dir: '▼', tone: 'action' };
       return { key: 'holdClimb', tone: 'ok' };
     }
 
@@ -2029,6 +2075,7 @@ export class TrainingRunner {
         }
         return null;
       }
+      if (this.waitsForHand() && step.controlHint?.control === 'pitch') return { key: 'pullUp', dir: '▼', tone: 'action', hint: step.controlHint };
       const activeGate = markers.find((m) => m.kind === 'gate' && m.state === 'active');
       if (activeGate) {
         const dx = activeGate.position[0] - pos[0];

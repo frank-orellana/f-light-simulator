@@ -12,6 +12,7 @@ import { FlightSession } from '../src/session.ts';
 import { TOWN_AIRFIELD } from '../src/town.ts';
 import { TrainingRunner, type LessonStep, type TrainingSnapshot } from '../src/training.ts';
 import { findTutorial, tutorialAircraft } from '../src/tutorials.ts';
+import { flyLesson } from './lessonFlight.ts';
 
 const FRAME = 1 / 60;
 const LESSONS = ['rc-plane-controls', 'rc-plane-takeoff', 'rc-plane-turns', 'rc-plane-landing'];
@@ -127,3 +128,26 @@ test('only what is flown alone is graded, and every control handed over is said'
     }
   }
 });
+
+// The Cadet lifts off and climbs on power alone: that is not the player's doing, and a late pull still gets them on.
+for (const { id: aircraft } of tutorialAircraft(findTutorial('rc-plane-takeoff')!)) {
+  const fly = (pitch: (stepId: string, time: number) => number, limit = 40) =>
+    flyLesson('rc-plane-takeoff', aircraft, 'trainer', ({ step, time }) => ({ throttle: 1, pitch: pitch(step.id, time) }), { limit, until: 'climb-gates' });
+  test(`the takeoff's practice is not passed by power alone on the ${aircraft}`, () => {
+    const { at, phase, story } = fly(() => 0);
+    assert.equal(at, 'liftoff', story);
+    assert.notEqual(phase, 'step_complete', story);
+    assert.match(story, /liftoff\/failed notByHand/);
+  });
+  test(`the rings after it are not passed by letting go on the ${aircraft}`, () => {
+    const { at, phase, story } = fly((id) => (id === 'liftoff' ? 0.3 : 0));
+    assert.equal(at, 'climb-gates', story);
+    assert.notEqual(phase, 'step_complete', story);
+    assert.match(story, /climb-gates\/failed notByHand/);
+  });
+  for (const late of [1, 3, 5]) test(`a pull ${late} s late still passes the takeoff's practice on the ${aircraft}`, () => {
+    const { at, phase, story } = fly((id, time) => (id !== 'liftoff' || time > late ? 0.4 : 0));
+    assert.equal(at, 'climb-gates', story);
+    assert.equal(phase, 'step_complete', story);
+  });
+}

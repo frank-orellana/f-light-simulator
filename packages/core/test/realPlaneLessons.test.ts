@@ -69,3 +69,10 @@ test('the circuit goes on from a restart before the turn beside the runway', () 
 });
 
 test('real airplanes: only what is flown alone is graded, and every control handed over is said', () => LESSONS.forEach(assertPracticeThenAlone));
+
+test('the turn of the taxi practice is not passed by rolling straight on', () => {
+  const { at, phase, story } = flyLesson('real-plane-cockpit', 'tourer', 'trainer', () => ({ throttle: 0.4 }), { limit: 60, until: 'steer' });
+  assert.equal(at, 'steer', story);
+  assert.notEqual(phase, 'step_complete', story);
+  assert.match(story, /steer\/failed missedTurn/);
+});

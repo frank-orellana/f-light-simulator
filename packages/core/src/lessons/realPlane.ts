@@ -23,6 +23,8 @@ const TAXI_TRACK = { softOffset: 4, warnOffset: 7.5, control: 'yaw' } as const;
 const taxiFails = (zone: ZoneSpec): readonly StepFail[] => [
   { kind: 'offGround', reasonKey: 'leftGround' },
   { kind: 'overshoot', zone, margin: 8, reasonKey: 'overshotBox' },
+  // Straight on, past the turn to the box: the box's own end is never reached there.
+  { kind: 'maxDistance', radius: Math.abs(zone.center[2]) + 25, reasonKey: 'missedTurn' },
 ];
 const stopBefore = (zone: ZoneSpec) => ({
   controlHint: { control: 'throttle', direction: -1 },
@@ -164,7 +166,7 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
         view: 'cockpit',
         controlHint: { control: 'pitch', direction: 1 },
         after: { textKey: 'flew', seconds: 2.5 },
-        scoreWeight: 15, scoreLabelKey: 'takeoff',
+        scoreWeight: 15, scoreLabelKey: 'takeoff', byHand: true,
         goal: { kind: 'takeoff', minAgl: 3 },
       },
     ],
@@ -197,9 +199,10 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
         after: { textKey: 'powerYours', seconds: HAND_OVER },
         checkpoint: { ...PRACTICE_TAXI, offset: [2, 0, 118] },
         guidePath: [[2, 0.16, 135], [2, 0.16, 155], [2, 0.16, 178], [0.5, 0.16, 187], [-3, 0.16, 193]],
+        // The last ring looks left, beside the line: rolling straight on does not go through it.
         goal: {
           kind: 'gateSequence', forgiving: true, weight: 0,
-          gates: [{ at: [2, 2.5, 158], radius: 9 }, { at: [0, 2.5, 190], radius: 9, headingOffset: -Math.PI / 4 }],
+          gates: [{ at: [2, 2.5, 158], radius: 9 }, { at: [0, 2.5, 190], radius: 9, headingOffset: -Math.PI / 4 }, { at: [-1.5, 2.5, 194], radius: 9, headingOffset: -Math.PI / 2 }],
         },
         fail: taxiFails(PRACTICE_BOX),
       },
@@ -259,7 +262,7 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
         id: 'rotate', promptKey: 'realPlaneTakeoff.rotate',
         autopilot: ['straight'], lockControls: ['roll', 'yaw'],
         controlHint: { control: 'pitch', direction: 1 },
-        scoreWeight: 0,
+        scoreWeight: 0, byHand: true,
         hintAfter: 14,
         checkpoint: { anchor: 'mainRunway' },
         guidePath: LIFT_OFF_GUIDE,
@@ -270,7 +273,7 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
         autopilot: ['straight'], lockControls: ['roll', 'yaw'],
         controlHint: { control: 'pitch', direction: 1 },
         speedGuide: CLIMB_SPEED,
-        hintAfter: 20,
+        hintAfter: 20, byHand: true,
         checkpoint: { anchor: 'mainRunway', offset: [0, 16, 440], speed: 34 },
         goal: { kind: 'gateSequence', forgiving: true, weight: 0, gates: CLIMB_GATES },
       },
