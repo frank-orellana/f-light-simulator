@@ -120,16 +120,16 @@ export function deckParts(grid: ScanGrid, { piers, lower = [] }: { piers?: reado
       const all = Array.from({ length: 16 }, (_, k) => { const turn = k * Math.PI / 16; return { turn, ways: chord(x, z, turn) }; });
       return all.reduce((a, b) => (b.ways[0] + b.ways[1] < a.ways[0] + a.ways[1] ? b : a));
     };
-    for (const [px, pz] of piers ?? []) {
-      const x = px - west - i0 * cell, z = pz - south - j0 * cell;
-      if (x < 0 || z < 0 || x >= w * cell || z >= h * cell || !(on(x, z) > -Infinity)) continue;
+    /** The plan's piers under this deck: those of a bridge beside it say nothing of its own. */
+    const named = (piers ?? []).map(([x, z]) => [x - west - i0 * cell, z - south - j0 * cell]).filter(([x, z]) => x >= 0 && z >= 0 && x < w * cell && z < h * cell && on(x, z) > -Infinity);
+    for (const [x, z] of named) {
       const { turn, ways: [p, q] } = narrowest(x, z), aside = (p - q) / 2;
       spots.push({ x: x + aside * Math.cos(turn), z: z + aside * Math.sin(turn), turn, half: (p + q) / 2 });
     }
     for (let a = 0; a < (lengthwise ? w : h); a += 3) for (let b = 0; b < (lengthwise ? h : w); b++) {
       const x = ((lengthwise ? a : b) + 0.5) * cell, z = ((lengthwise ? b : a) + 0.5) * cell;
       if (!(on(x, z) > -Infinity) || spots.some((s) => Math.hypot(s.x - x, s.z - z) < PIER.apart)
-        || piers?.some((p) => Math.hypot(p[0] - west - i0 * cell - x, p[1] - south - j0 * cell - z) < PIER.named)) continue;
+        || named.some((p) => Math.hypot(p[0] - x, p[1] - z) < PIER.named)) continue;
       const { turn, ways: [p, q] } = narrowest(x, z);
       if (Math.abs(p - q) > 2 * cell || p + q < 2 || p + q > 70) continue;
       spots.push({ x, z, turn, half: (p + q) / 2 });
