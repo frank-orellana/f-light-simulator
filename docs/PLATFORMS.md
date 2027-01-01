@@ -68,7 +68,7 @@ What a frame changes, tried 2026-12-31 in Playwright's Chromium, Firefox and Web
 | Feature | In a frame |
 | --- | --- |
 | Controllers | Chromium and WebKit let the game ask for them even in a frame that allows nothing. A browser may refuse: the game then has none, and flies |
-| Full screen, the screen kept on | Work only if the frame allows them. Without that the game flies on; it does not say that full screen is refused |
+| Full screen, the screen kept on | Work only if the frame allows them. Without that the game flies on; it does not say that full screen is refused. Firefox allows it, but on CI's screen without a window manager it never came: try it by hand |
 | VR | Refused by Chromium unless the frame allows it; the game handles that. Playwright has no headset to try more |
 | Keys | None arrive before the player clicks into the game, or after a click beside it. Before that the arrows scroll the page around |
 | Mouse wheel | Reaches the game without a click. In flight the page around stays where it is |
