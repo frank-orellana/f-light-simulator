@@ -17,6 +17,8 @@ import { Scene } from '@babylonjs/core/scene.js';
 registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/\w+$/.test(id) ? `${id}.ts` : id, context) });
 const { createSceneryShade, receiveShade, relate } = await import('../src/render/sceneryShade.ts');
 const { leaveAircraftOut } = await import('../src/render/aircraftShade.ts');
+const { noShine } = await import('../src/render/noShine.ts');
+const receive = (material: InstanceType<typeof StandardMaterial>) => receiveShade(material, false);
 
 test('hidden casters are hidden again, also when asking for the map binds it', () => {
   const scene = new Scene(new NullEngine()), tree = MeshBuilder.CreateBox('caster', {}, scene);
@@ -122,4 +124,22 @@ test('away from the aircraft\'s shadow the scenery\'s still show, by a shader wi
   wall.receiveShadows = false;
   assert.deepEqual(await drawn(), [true, false]);
   shade.dispose();
+});
+
+test('its lights are not the scene\'s: Babylon\'s glTF loader would have every shader made again for that many', () => {
+  const scene = new Scene(new NullEngine()), sun = new DirectionalLight('sun', new Vector3(-1, -2, 1), scene);
+  const shade = createSceneryShade(scene, sun, false);
+  assert.deepEqual(scene.lights, [sun]);
+  shade.dispose();
+  assert.deepEqual(scene.lights, [sun]);
+});
+
+test('the same plugins make the same shader, whichever a material was given first', () => {
+  const scene = new Scene(new NullEngine());
+  const names = [[noShine, receive], [receive, noShine]].map((plugins, i) => {
+    const material = new StandardMaterial(`m${i}`, scene);
+    for (const plugin of plugins) plugin(material);
+    return material.pluginManager!['_plugins'].map((plugin) => plugin.name);
+  });
+  assert.deepEqual(names[0], names[1]);
 });

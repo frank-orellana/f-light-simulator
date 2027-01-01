@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { registerHooks } from 'node:module';
 import type { Effect } from '@babylonjs/core/Materials/effect';
 registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/\w+$/.test(id) && /\/web\/src\//.test(context.parentURL ?? '') ? `${id}.ts` : id, context) });
@@ -79,4 +80,50 @@ test('Shadows switched ten times while shaders are being made: none is drawn wit
   assert.ok(drawn > 50, `drawn ${drawn} times`);
   assert.deepEqual([...wrong], []);
   scene.dispose();
+});
+
+// A shader readied before there is an aircraft, as behind the menu, is the one drawn with once there is.
+test('the ground has its shadows before the aircraft is there', () => {
+  const scene = new Scene(new NullEngine()), ground = MeshBuilder.CreateGround('ground', {}, scene), material = new StandardMaterial('ground', scene);
+  new FreeCamera('camera', new Vector3(0, 2, -5), scene);
+  ground.material = material;
+  ground.receiveShadows = true;
+  const sun = createSun(scene), at = Vector3.Zero(), flat = () => 0;
+  const shader = (aircraft: Parameters<typeof sun.update>[2]) => {
+    sun.update('aircraft', false, aircraft, at, undefined, at, flat);
+    material.isReadyForSubMesh(ground, ground.subMeshes[0]);
+    return ground.subMeshes[0].effect;
+  };
+  const before = shader([]);
+  assert.match(before!.defines, /#define SHADOW1\b/);
+  const wing = MeshBuilder.CreateBox('wing', {}, scene);
+  assert.equal(shader([wing]), before);
+  wing.dispose();
+  assert.equal(shader([]), before);
+  assert.deepEqual(scene.meshes, [ground], 'nothing of its own in the scene');
+});
+
+test('the shadow map covers the aircraft alone, however far it is from the map\'s middle', () => {
+  const scene = new Scene(new NullEngine()), sun = createSun(scene), at = new Vector3(3000, 5, -2000);
+  const wing = MeshBuilder.CreateBox('wing', {}, scene);
+  wing.position.copyFrom(at);
+  wing.computeWorldMatrix(true);
+  sun.update('aircraft', false, [wing], at, undefined, at, () => 0);
+  const light = scene.lights.find((l) => l.name === 'sun')!, list = light.getShadowGenerator()!.getShadowMap()!.renderList!;
+  for (const mesh of list) assert.ok(Vector3.Distance(mesh.getBoundingInfo().boundingBox.centerWorld, at) < 1, mesh.name);
+});
+
+test('the shadow map covers the aircraft only, also with a part that is not drawn yet', () => {
+  const scene = new Scene(new NullEngine()), sun = createSun(scene), at = new Vector3(800, 0, -1200);
+  new FreeCamera('camera', new Vector3(800, 2, -1205), scene);
+  const plane = MeshBuilder.CreateBox('plane', {}, scene), part = MeshBuilder.CreateBox('part', {}, scene);
+  part.parent = plane;
+  part.setEnabled(false);
+  scene.render();
+  plane.position.copyFrom(at);
+  sun.update('aircraft', false, [plane, part], at, undefined, at, () => 0);
+  scene.render();
+  const light = scene.lights.find((one) => one.name === 'sun') as InstanceType<typeof DirectionalLight>;
+  light.getShadowGenerator()!.getTransformMatrix();
+  assert.ok(light.orthoRight - light.orthoLeft < 5, `${light.orthoRight - light.orthoLeft} m wide`);
 });

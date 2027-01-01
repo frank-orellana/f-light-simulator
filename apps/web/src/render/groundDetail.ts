@@ -19,7 +19,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { isWeakMobileGpu } from '@f-light/core/gpu';
 import type { SceneryDetail } from '@f-light/core/settings';
 
-const FILE = 'ground/detail.png';
+export const DETAIL_FILE = 'ground/detail.png';
 /** Metres a photo's two patterns cover, and how each is turned: its own way, so where one repeats another does not. */
 export const NEAR_SIZE = 2.6, BROAD_SIZE = 13;
 const turnOf = (size: number) => size * 1.7;
@@ -32,7 +32,7 @@ const textures = new WeakMap<Scene, Texture>();
 export function detailTexture(scene: Scene): Texture {
   let texture = textures.get(scene);
   if (!texture) {
-    texture = new Texture(FILE, scene);
+    texture = new Texture(DETAIL_FILE, scene);
     // Seen at a slant nearly always: at 1 it smears. At 8 it took 2 ms more a frame on an S21 Ultra,
     // High, for a little more in the middle distance (docs/PERFORMANCE.md). Ultra raises it (scene.ts).
     texture.anisotropicFilteringLevel = 2;

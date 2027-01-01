@@ -23,6 +23,7 @@ import type { SceneryDetail, Season } from '@f-light/core/settings';
 import { terrainReach } from '@f-light/core/terrain';
 import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
 import { inMouth } from '@f-light/core/tunnels';
+import { STREAMED_REACH } from '@f-light/core/startTiles';
 import { WORLD_TREE_ZOOM, worldTree, WorldTreeTile, worldTreeTilesAround } from '@f-light/core/worldTrees';
 import { memoryRoom } from '../platform/device';
 import { reportMissing } from '../platform/errors';
@@ -42,10 +43,10 @@ const CLEAR: Clearance = { ends: 60, sides: 25, other: 12 };
 
 /** casts: whether the trees cast the scenery's shadows (as the map's trees do there). */
 const PRESET: Record<SceneryDetail, { reach: number; share: number; casts: boolean }> = {
-  low: { reach: 1200, share: 0.45, casts: false },
-  medium: { reach: 1800, share: 0.75, casts: false },
-  high: { reach: 2800, share: 1.0, casts: true },
-  ultra: { reach: 5000, share: 1.0, casts: true },
+  low: { reach: STREAMED_REACH.trees.low, share: 0.45, casts: false },
+  medium: { reach: STREAMED_REACH.trees.medium, share: 0.75, casts: false },
+  high: { reach: STREAMED_REACH.trees.high, share: 1.0, casts: true },
+  ultra: { reach: STREAMED_REACH.trees.ultra, share: 1.0, casts: true },
 };
 
 /** A square of ground, x and z in the map's frame (m). */

@@ -23,6 +23,7 @@ import { flyableModel } from '@f-light/core/model/flyable';
 import { COCKPIT_LAYER } from './cameras';
 import { buildLowModel } from './lowModel';
 import { compileBeside } from './shaderFences';
+import { shareShaders } from './sameShaders';
 
 registerBuiltInLoaders();
 
@@ -58,6 +59,7 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
   // The page's first engine sets how precise Babylon's shared matrices are, the game's too: in 32 bits the cockpit shook far from a map's origin.
   const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false, loseContextOnDispose: true, useHighPrecisionMatrix: true }, true);
   compileBeside(engine);
+  shareShaders(engine);
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0, 0, 0, 0); // the stage's gradient shows through
   scene.skipPointerMovePicking = true;

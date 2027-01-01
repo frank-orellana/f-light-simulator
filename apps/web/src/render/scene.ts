@@ -59,6 +59,7 @@ import { buildCabin, type Cabin } from './cabin';
 import { createCockpitCover, type Hidden } from './cockpitCover';
 import { createTreeFocus, type Curve } from './treeFocus';
 import { drawInOwnDepth, drawOwnParts } from './ownDepth';
+import { preparePacking } from './packPhoto';
 import { isMovingPart, moveParts, PROP_DISC, type MovingModel } from './movingParts';
 import { mergeStillParts } from './stillParts';
 import { createGhost } from './ghost';
@@ -66,6 +67,8 @@ import { createGoggles } from './goggles';
 import { createAmbientOcclusion } from './ambientOcclusion';
 import { createFxaa } from './fxaa';
 import { compileBeside } from './shaderFences';
+import { shareShaders } from './sameShaders';
+import { askStandIns } from './standIns';
 import { buildHeli, type HeliModel } from './heli';
 import { buildLowModel, type LowModel } from './lowModel';
 import { createRemoteGlow } from './xrGlow';
@@ -292,6 +295,7 @@ export function startRenderer(
     useLargeWorldRendering: true, alpha: false, loseContextOnDispose: true, doNotHandleContextLost: !!onLost, powerPreference: 'high-performance',
   });
   compileBeside(engine);
+  shareShaders(engine);
   const onContextLost = (event: Event) => {
     event.preventDefault(); // else it never comes back
     engine.stopRenderLoop(); // at once: the game may have VR to leave before it stops this view
@@ -991,6 +995,11 @@ export function startRenderer(
 
   const resize = () => engine.resize();
   window.addEventListener('resize', resize);
+  // Asked for before the map is there, with the shadows they will have: made while the page builds it.
+  const { shadows, scenery: detail } = getGraphics();
+  sun.update(shadows, detail === 'ultra', [], plane.position, undefined, main.camera.globalPosition, raceGround, false);
+  preparePacking(scene);
+  askStandIns(scene);
   return {
     setAircraft(look) {
       if (JSON.stringify(look) !== shownLook) warm = false; // its shaders

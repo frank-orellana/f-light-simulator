@@ -17,6 +17,7 @@ import type { FieldMap } from '@f-light/core/map';
 import { magnitude } from '@f-light/core/math';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { STREET_FILE_VERSION, type Street, type StreetKind } from '@f-light/core/streetFile';
+import { STREAMED_REACH, STREETS_AHEAD } from '@f-light/core/startTiles';
 import { decodeStreetTile, streetBox, WORLD_STREET_ZOOM } from '@f-light/core/worldStreets';
 import { tileName, type TileKey } from '@f-light/core/worldTiles';
 import { worldTreeTilesAround } from '@f-light/core/worldTrees';
@@ -36,14 +37,14 @@ import { fetchTileFile, isDue, later, onPaving, pavingOf, type Asked } from './w
 const SIDE = 250;
 /** How far streets are drawn, m: they fade out over the last FADE of it. main: only the larger ones. */
 const DETAIL: Record<SceneryDetail, { reach: number; main: boolean }> = {
-  low: { reach: 250, main: true },
-  medium: { reach: 350, main: false },
-  high: { reach: 500, main: false },
-  ultra: { reach: 700, main: false },
+  low: { reach: STREAMED_REACH.streets.low, main: true },
+  medium: { reach: STREAMED_REACH.streets.medium, main: false },
+  high: { reach: STREAMED_REACH.streets.high, main: false },
+  ultra: { reach: STREAMED_REACH.streets.ultra, main: false },
 };
 const FADE = 0.5;
-/** Tiles are fetched this much before they are near, squares made; squares this far past the reach lose their mesh, m. */
-const AHEAD = 800, EARLY = 250, FORGET = 1500;
+/** Squares are made this much before they are near; squares this far past the reach lose their mesh, m. */
+const EARLY = 250, FORGET = 1500;
 /** The photo below shows through by the rest: its worn lanes and stains, and the light it was taken in. */
 const COVER = 0.8;
 const MAIN: ReadonlySet<StreetKind> = new Set<StreetKind>(['motorway', 'trunk', 'primary', 'secondary', 'tertiary']);
@@ -203,7 +204,7 @@ export function createStreets(scene: Scene, map: FieldMap, parts: readonly Terra
       lastSpare = spare;
       looked = true;
       if (shown && origin) {
-        const ahead = reach + AHEAD;
+        const ahead = reach + STREETS_AHEAD;
         if (parts.some((p) => p.x0 < x + ahead && p.x1 > x - ahead && p.z0 < z + ahead && p.z1 > z - ahead)) {
           worldTreeTilesAround(origin, x, z, ahead, WORLD_STREET_ZOOM).forEach(load);
         }

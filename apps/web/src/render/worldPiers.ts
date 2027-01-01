@@ -10,16 +10,18 @@ import { heightAt, type FieldMap, type Structure } from '@f-light/core/map';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { terrainReach } from '@f-light/core/terrain';
 import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
+import { STREAMED_REACH } from '@f-light/core/startTiles';
 import { decodeWorldPiers, pierBoxes, WORLD_PIERS_VERSION, WORLD_PIER_ZOOM, worldPierTilesAround, type WorldPier } from '@f-light/core/worldPiers';
 import { createBatch } from './batch';
 import { Footing, type BuildQueue } from './buildQueue';
 import { receiveShade } from './sceneryShade';
+import { standInFor } from './standIns';
 import { fetchTileFile, groundUnder, isDue, later, type Asked } from './worldFiles';
 
 /** Seconds between looking which tiles are wanted; tiles kept; built again where the ground moved more than this, m. */
 const EVERY = 0.5, KEEP = 40, MOVED = 0.05;
 /** How far piers are drawn, m. */
-const REACH: Record<SceneryDetail, number> = { low: 1000, medium: 1600, high: 2600, ultra: 3500 };
+const REACH = STREAMED_REACH.piers;
 /** Cells of a tile each way, and how near one's piles are drawn, m. */
 const CELLS = 4, PILES = 500;
 /** Piles: how far apart along a deck, half their thickness, and how far in from its edge and under the water, m. */
@@ -104,6 +106,7 @@ export function createWorldPiers(scene: Scene, builds: BuildQueue) {
   material.zOffset = 2.5;
   material.zOffsetUnits = 36;
   material.freeze();
+  for (const shadows of [true, false]) standInFor(scene, material, { colours: true, shadows });
   const batch = createBatch('worldPiers', scene);
   const loaded = new Map<string, TileEntry>();
   let map: FieldMap | undefined, terrainSkip = 0, scenery: SceneryDetail = 'high', enabled = true, wait = 0, clock = 0, eyeX = 0, eyeZ = 0, version = 0;

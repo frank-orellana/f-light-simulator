@@ -145,7 +145,7 @@ async function settle() {
   }
 }
 
-/** All that the scene, its engine and the page keep a list of, and how many listen to each. */
+/** All that the scene, its engine and the page keep a list of, and how many listen to each; not what was let go in the last frame, which hears the end of this one and goes. */
 function count() {
   draw!(performance.now()); // Babylon lets go of a shader given up since the last frame as the next one ends (drawWrapper.js)
   const { scene } = view, engine = scene.getEngine() as unknown as { buffers: number; getLoadedTexturesCache(): unknown[] };
@@ -153,7 +153,7 @@ function count() {
   for (const [name, list] of Object.entries(scene)) if (Array.isArray(list) && !name.startsWith('_')) all[name] = list.length;
   const listeners = (owner: string, of: object) => {
     for (const [name, value] of Object.entries(of)) {
-      const on = value instanceof Observable && value.observers.filter((o) => !o._willBeUnregistered).length;
+      const on = value instanceof Observable && value.observers.filter((o) => !o._willBeUnregistered && !(name === 'onEndFrameObservable' && o.unregisterOnNextCall)).length;
       if (on) all[`${owner}.${name}`] = (all[`${owner}.${name}`] ?? 0) + on;
     }
   };

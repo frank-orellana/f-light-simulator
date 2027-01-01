@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { AEROWAY_REACH } from '@f-light/core/startTiles';
 
 const source = (name: string) => readFileSync(new URL(`../src/render/${name}.ts`, import.meta.url), 'utf8');
 const number = (file: string, pattern: RegExp) => Number(pattern.exec(source(file))![1].replaceAll('_', ''));
@@ -29,5 +30,5 @@ for (const near of [0.01, 0.015, 0.02, 0.05]) {
 }
 
 test('the ground keeps its whole offset as far as aeroways lie on it', () => {
-  assert.equal(wholeTo, number('worldAeroways', /REACH = (\d+)/));
+  assert.equal(wholeTo, AEROWAY_REACH);
 });

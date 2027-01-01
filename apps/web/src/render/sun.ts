@@ -8,6 +8,7 @@ import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { FieldMap } from '@f-light/core/map';
 import type { Season, ShadowDetail } from '@f-light/core/settings';
@@ -34,12 +35,23 @@ export function createSun(scene: Scene) {
   sun.shadowMinZ = 0;
   sun.shadowMaxZ = BEFORE + REACH;
 
+  // Always in the aircraft's shadow map, never drawn. What Babylon readies while nothing casts is built without shadows, and
+  // once more when something does: with no aircraft yet, half a second of shaders in Firefox made twice.
+  const nobody = new Mesh('nobody', scene);
+  nobody.setEnabled(false);
+  scene.removeMesh(nobody);
+
   let detail: ShadowDetail = 'off', sharper = false;
   let generator: DepthShadow | undefined;
   let shade: ReturnType<typeof createSceneryShade> | undefined;
   let listed: readonly AbstractMesh[] | undefined;
   const near = createAircraftShade(scene), plane = new Vector3();
-  scene.onAfterActiveMeshesEvaluationObservable.add(() => { if (generator) generator.wanted = near.update(plane, sun.direction); });
+  scene.onAfterActiveMeshesEvaluationObservable.add(() => {
+    if (!generator) return;
+    // Babylon left out those it does not draw yet: still at the map's middle, the shadow map would reach from there to the aircraft, too coarse to show it.
+    for (const mesh of listed ?? []) mesh.computeWorldMatrix();
+    generator.wanted = near.update(plane, sun.direction);
+  });
 
   // Its shadow map gone, what was drawn with it still is, by the shader it had, until the one without is made: lit, and
   // with no map, or that shader reads whatever picture another material left in the map's place, a WebGL error.
@@ -59,6 +71,7 @@ export function createSun(scene: Scene) {
     shade = undefined;
     if (next !== 'off') {
       generator = new DepthShadow(sharper ? 2048 : 1024, sun);
+      generator.getShadowMap()!.renderList = [nobody];
       generator.bias = 0.00005; // the aircraft casts and nothing it shades casts: no acne to hide
       if (next === 'all' && !scene.getEngine().isWebGPU && scene.getEngine().version > 1) shade = createSceneryShade(scene, sun, sharper);
     }
@@ -91,15 +104,14 @@ export function createSun(scene: Scene) {
       }
       if (!generator) return;
       if (listed !== aircraft) {
-        const map = generator.getShadowMap()!;
-        // Babylon takes a disposed aircraft's meshes out of the list; what it readies while the list is
-        // empty is built without shadows, and a new list does not tell it.
-        const wasEmpty = !map.renderList?.length;
-        map.renderList = [...aircraft];
-        if (wasEmpty) for (const material of scene.materials) material.markDirty(true);
+        generator.getShadowMap()!.renderList = [nobody, ...aircraft];
         listed = aircraft;
+        generator.fitAgain();
       }
       plane.copyFrom(at);
+      // Where the aircraft is: the shadow map covers all in its list, and from the map's middle to the aircraft it is too coarse to show one.
+      nobody.position.copyFrom(at);
+      nobody.computeWorldMatrix(true);
       const towards = sun.direction; // no new vector each frame
       sun.position.set(at.x - towards.x * BEFORE, at.y - towards.y * BEFORE, at.z - towards.z * BEFORE);
       if (scenery) shade?.update(scenery.casters, scenery.version, eye, ground, inParts);
