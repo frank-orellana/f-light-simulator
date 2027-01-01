@@ -279,6 +279,26 @@ uniform float detailOn;
   }
 }
 
+const photos = new WeakMap<Scene, Map<string, Texture>>();
+/** The maps' own photos by file, as last taken in: one whose texture is gone is no longer in. */
+function photosIn(scene: Scene): Map<string, Texture> {
+  const known = photos.get(scene) ?? new Map<string, Texture>();
+  photos.set(scene, known);
+  return known;
+}
+/** The same photo once more, each to be disposed of: the map built again with other detail has it at once, its ground not black meanwhile. */
+function sharedPhoto(scene: Scene, of?: Texture): Texture | undefined {
+  const internal = of?._texture;
+  if (!internal) return undefined;
+  const same = new Texture(null, scene);
+  internal.incrementReferences();
+  same._texture = internal;
+  same.wrapU = of.wrapU;
+  same.wrapV = of.wrapV;
+  same.anisotropicFilteringLevel = of.anisotropicFilteringLevel;
+  return same;
+}
+
 /**
  * The material for a map's images, widest first. grass: the colour beyond the photos;
  * seaLevel: the sea's height in the map's frame (ground within 5 cm of it is sea);
@@ -300,7 +320,7 @@ export function groundMaterial(
   // Push local ground behind buildings (0), runways (+2..+12), taxiways (+18/+24), and aprons (+30),
   // while staying ahead of world terrain (+42), so neither ground nor aprons bleed through walls.
   setBack(material, 2.5, 36);
-  const loaded = images.map(() => new Texture(null, scene)); // empty until each photo is in
+  const known = photosIn(scene), loaded = images.map(({ file }) => sharedPhoto(scene, known.get(file)) ?? new Texture(null, scene)); // empty until each photo is in
   const textures: Texture[] = [], squares: Vector4[] = [];
   for (let i = 0; i < LAYERS; i++) {
     if (images.length) {
@@ -328,6 +348,10 @@ export function groundMaterial(
   );
   material.freeze(); // its own settings never change, and the plugins' are bound all the same, once a frame and camera
   let gone = false;
+  const keep = (i: number) => {
+    known.set(images[i].file, loaded[i]);
+    packPhoto(scene, loaded[i]);
+  };
   /** Takes in the photo i, now and again once the graphics were lost and came back: nothing keeps it beside the graphics card. */
   const take = async (i: number) => {
     const wait = {}, { file } = images[i];
@@ -341,16 +365,16 @@ export function groundMaterial(
       loaded[i] = photo;
       textures.forEach((t, n) => { if (t === before) textures[n] = photo; });
       before.dispose();
-      packPhoto(scene, photo);
+      keep(i);
     } finally {
       scene.removePendingData(wait);
     }
   };
-  const takeAll = () => images.forEach((_, i) => {
+  const ask = (i: number) => {
     take(i).catch((err: unknown) => { if (!gone) console.warn('A photo of the ground is missing', err); });
-  });
-  takeAll();
-  const again = scene.getEngine().onContextRestoredObservable.add(takeAll);
+  };
+  for (const [i, photo] of loaded.entries()) if (photo._texture) keep(i); else ask(i);
+  const again = scene.getEngine().onContextRestoredObservable.add(() => images.forEach((_, i) => ask(i)));
   material.onDisposeObservable.add(() => {
     gone = true;
     scene.getEngine().onContextRestoredObservable.remove(again);
