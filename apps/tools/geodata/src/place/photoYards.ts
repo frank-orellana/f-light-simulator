@@ -101,7 +101,7 @@ export async function yardMap(home: TileKey): Promise<YardMap | undefined> {
     tree: (x, y) => cover.sample(b.north + (b.south - b.north) * y, b.west + (b.east - b.west) * x) === TREES,
   };
 }
-const world = kept(128, yardMap);
+const world = kept(40, yardMap);
 
 /** How near houses a place is (m from one), and how much wood there is, 0..1. */
 type Read = (u: number, v: number) => { house: number; wood: number };
@@ -143,7 +143,7 @@ export function yardPainter(photo: RawPhoto, maps: YardMaps = world): YardPainte
       return smooth(...SPRING, bare / Math.max(1, all)) * smooth(...TELLING, all);
     });
   });
-  const read = kept(64, async (home): Promise<Read> => {
+  const read = kept(24, async (home): Promise<Read> => {
     const nine = await round(home), n = CELLS + 2 * PAST, house = new Uint8Array(n * n), metres = metresOf(home);
     let wood = new Float32Array(n * n);
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
