@@ -68,6 +68,8 @@ writeFileSync(join(stage, 'package.json'), JSON.stringify({
   // The product name is also the profile's folder in the user's app data.
   name: slug, productName: app.name, appId, version: release, main: 'main.cjs',
   description: 'RC and cockpit flight simulator', author: 'f-light simulator',
+  // Linux: whose window it is, for the icon in the taskbar.
+  ...(linux && { desktopName: `${slug}.desktop` }),
 }, null, 2));
 
 const config: Configuration = {
@@ -88,7 +90,7 @@ const config: Configuration = {
   // The feed goes into resources/app-update.yml; electron-builder only writes the files, never uploads.
   publish: feed ? [{ provider: 'generic', url: feed }] : null,
   win: { target: ['dir'], icon: join(desktop, 'icon.ico') },
-  linux: { target: ['dir'], icon: join(desktop, '../web/public/icon-512.png'), category: 'Game', artifactName: `${slug}-\${version}.\${ext}` },
+  linux: { target: ['dir'], icon: join(desktop, '../web/public/icon-512.png'), category: 'Game', syncDesktopName: true, artifactName: `${slug}-\${version}.\${ext}` },
   // The newer AppImage start, which needs no libfuse2 (today's Ubuntu has none) and keeps the page's sandbox wherever the system allows one.
   toolsets: { appimage: '1.0.3' },
 };
