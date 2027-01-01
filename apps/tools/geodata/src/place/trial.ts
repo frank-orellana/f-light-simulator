@@ -2,7 +2,7 @@
 // was there kept (trialPlaces.ts is the command). Of both it keeps each file's size and time at the start: what is changed
 // in the trial is what differs from that, and a live file that differs was changed by another meanwhile, and is not written over.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { copyFile, mkdir, stat } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { writePlacesIndex } from './placesIndex.ts';
 
@@ -65,9 +65,11 @@ export async function swapTrial(trial: string, backup: string): Promise<Changes>
   if (gone.length) throw new Error(`The trial lacks ${gone.length} files that live has: ${gone.slice(0, 5).join(', ')}`);
   if (!changed.length && !added.length) throw new Error('Nothing is changed.');
   if (existsSync(backup)) throw new Error(`${backup} is there already`);
+  // The live server makes tiles of older rules anew by itself: what is the trial's already, byte for byte, is no other's change.
+  const alike = async (f: string) => existsSync(join(live, f)) && (await readFile(join(live, f))).equals(await readFile(join(places(trial), f)));
   const others: string[] = [];
-  await each(changed, async (f) => { if (await mark(join(live, f)) !== files[f][0]) others.push(f); });
-  await each(added, async (f) => { if (existsSync(join(live, f))) others.push(f); });
+  await each(changed, async (f) => { if (await mark(join(live, f)) !== files[f][0] && !await alike(f)) others.push(f); });
+  await each(added, async (f) => { if (existsSync(join(live, f)) && !await alike(f)) others.push(f); });
   if (others.length) throw new Error(`Live was changed since the trial began, nothing is swapped: ${others.sort().slice(0, 10).join(', ')}${others.length > 10 ? ` and ${others.length - 10} more` : ''}`);
   await copyAll([...changed, ...(existsSync(join(live, INDEX)) ? [INDEX] : [])], live, backup);
   // Kept before the first live file is written: a swap cut short can be undone.

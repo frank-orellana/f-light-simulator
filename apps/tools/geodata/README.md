@@ -271,8 +271,10 @@ pnpm places trial yards swap                                    # into the live 
 pnpm places trial yards drop
 ```
 
-- `swap` refuses when a file it would replace was changed in the live maps meanwhile. What was there goes to `place-backups/NAME-DATE`.
+- `swap` refuses when a file it would replace was changed in the live maps meanwhile, unless it is the trial's byte for byte (the live
+  server makes tiles of older rules anew by itself). What was there goes to `place-backups/NAME-DATE`.
 - "Older rules" are known only for tiles with a version in their code (imagery, city, trees; not terrain).
+  Tiles built while a rule was still being tuned under one version count as new: name them, so that they are made again.
 - In `~/.f-light-sim/settings.json`, `places` names the live folder, so that any copy of the repo can try its code on it, and `placeWork` the
   folder for `trials/` and `place-backups/`. Without them: this copy's own places, and `data/place-work`.
 

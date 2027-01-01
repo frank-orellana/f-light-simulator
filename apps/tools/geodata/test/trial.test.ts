@@ -40,6 +40,13 @@ test('a live file that another changed meanwhile is not written over', () => wit
   assert.deepEqual([get(live, 'kbos/terrain.bin'), existsSync(backup)], ["another's ground", false]);
 }));
 
+test('a tile that the live server made anew itself, the same as the trial\'s, stops no swap', () => withTrial(async ({ live, trial, backup, put, get }) => {
+  for (const places of [placesOf(trial), live]) { put(places, 'tiles/city/14/1/2.bin', 'newer city'); put(places, 'tiles/city/14/1/3.bin', 'new tile'); }
+  put(placesOf(trial), 'kbos/terrain.bin', 'better ground');
+  await swapTrial(trial, backup);
+  assert.deepEqual([get(live, 'kbos/terrain.bin'), get(live, 'tiles/city/14/1/2.bin')], ['better ground', 'newer city']);
+}));
+
 test('a trial that lacks files is not swapped, and one with changes is not dropped unasked', () => withTrial(async ({ trial, backup, put }) => {
   put(placesOf(trial), 'kowd/terrain.bin', 'other ground');
   await assert.rejects(dropTrial(trial, false), /1 changed files/);
