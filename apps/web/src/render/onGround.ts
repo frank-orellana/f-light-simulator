@@ -6,6 +6,7 @@ import type { Structure } from '@f-light/core/map';
 import type { TerrainChunk } from '@f-light/core/terrain';
 import type { TileRect } from '@f-light/core/worldTiles';
 import { Footing, same, type HeightAt } from './buildQueue.ts';
+import { Seams } from './seams.ts';
 
 /**
  * How far what is painted on the ground lies over it, m. Only so that near by, where a step of the depth buffer is far less than
@@ -39,6 +40,8 @@ export interface OnGround { positions: Float32Array; normals: Float32Array; indi
 
 /** Of each triangle: x, y, z and the normal of its three corners, its area from above twice over, and the box it lies in. */
 const CORNER = 6, AREA = 3 * CORNER, BOX = AREA + 1, TRIANGLE = BOX + 4;
+/** How far outside the rectangle a part may end that still has a side on its edge, m. */
+const BESIDE = 0.5;
 /** The most cells a side that the triangles are sorted into. */
 const CELLS = 64;
 
@@ -67,6 +70,10 @@ export class GroundTriangles {
   private seen = new Uint32Array(512);
   private search = 0;
   private near = new Uint32Array(256);
+  private readonly seams: Seams | undefined;
+
+  /** seams: that the parts' sides get the same edge, with no step between them. */
+  constructor(seams?: Seams) { this.seams = seams; }
 
   begin(x0: number, z0: number, x1: number, z1: number) {
     this.x0 = x0;
@@ -74,17 +81,23 @@ export class GroundTriangles {
     this.x1 = x1;
     this.z1 = z1;
     this.count = 0;
+    this.seams?.clear();
   }
 
-  /** Whether the part reaches in: another took no time. */
+  /** Whether the part reaches in, or to the edge, where it has a seam with one that does: another took no time. */
   add(part: GroundPart): boolean {
-    if (part.x0 >= this.x1 || part.x1 <= this.x0 || part.z0 >= this.z1 || part.z1 <= this.z0) return false;
+    if (part.x0 > this.x1 + BESIDE || part.x1 < this.x0 - BESIDE || part.z0 > this.z1 + BESIDE || part.z1 < this.z0 - BESIDE) return false;
     const { x, z, positions: p, normals: n, indices } = part, count = part.count ?? indices.length;
     const left = this.x0 - x, right = this.x1 - x, low = this.z0 - z, high = this.z1 - z;
     for (let t = 0; t < count; t += 3) {
       const a = 3 * indices[t];
       let b = 3 * indices[t + 1], c = 3 * indices[t + 2];
       const ax = p[a], az = p[a + 2], bx = p[b], bz = p[b + 2], cx = p[c], cz = p[c + 2];
+      // A skirt's first triangle: a corner of the ground's edge, its foot, the other corner.
+      if (ax === bx && az === bz) {
+        if (ax !== cx || az !== cz) this.seams?.add(x + ax, p[a + 1], z + az, x + cx, p[c + 1], z + cz);
+        continue;
+      }
       if ((ax <= left && bx <= left && cx <= left) || (ax >= right && bx >= right && cx >= right)
         || (az <= low && bz <= low && cz <= low) || (az >= high && bz >= high && cz >= high)) continue;
       // Not its skirts, which stand upright.
@@ -111,6 +124,52 @@ export class GroundTriangles {
 
   private column(x: number) { return Math.min(this.side - 1, Math.max(0, Math.floor((x - this.x0) / (this.x1 - this.x0) * this.side))); }
   private row(z: number) { return Math.min(this.side - 1, Math.max(0, Math.floor((z - this.z0) / (this.z1 - this.z0) * this.side))); }
+
+  /** One more, counter-clockwise from above: 18 numbers, as in `at`. */
+  private readonly keep = (...corners: readonly (readonly number[])[]) => {
+    const g = this.count++ * TRIANGLE, at = this.at = roomFor(this.at, g + TRIANGLE), [a, b, c] = corners;
+    corners.forEach((corner, i) => {
+      const o = g + i * CORNER;
+      at[o] = corner[0];
+      at[o + 1] = corner[6];
+      at[o + 2] = corner[1];
+      for (let k = 3; k < CORNER; k++) at[o + k] = corner[k];
+    });
+    at[g + AREA] = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+    at[g + BOX] = Math.min(a[0], b[0], c[0]);
+    at[g + BOX + 1] = Math.max(a[0], b[0], c[0]);
+    at[g + BOX + 2] = Math.min(a[1], b[1], c[1]);
+    at[g + BOX + 3] = Math.max(a[1], b[1], c[1]);
+  };
+
+  /** Where there are seams: triangles along the parts' sides get the same edge there on both sides. Before sort, in steps: on hills it is most of them. */
+  *sew(): Generator<void, void> {
+    const { seams } = this, whole = this.count;
+    if (!seams) return;
+    seams.join();
+    yield;
+    this.count = 0;
+    // In place: what is left of them moves down, and the pieces come after all.
+    const touching: number[] = [];
+    for (let k = 0; k < whole; k++) {
+      const { at } = this, g = k * TRIANGLE;
+      if (seams.reaches(at[g + BOX], at[g + BOX + 1], at[g + BOX + 2], at[g + BOX + 3])) for (let i = 0; i < AREA; i++) touching.push(at[g + i]);
+      else at.copyWithin(this.count++ * TRIANGLE, g, g + TRIANGLE);
+    }
+    const corner = (i: number): Parameters<Seams['sew']>[0] => {
+      const [x, y, z, nx, ny, nz] = touching.slice(i, i + CORNER);
+      return [x, z, y, nx, ny, nz, y, -1, -1];
+    };
+    yield;
+    let until = performance.now() + STEP;
+    for (let i = 0; i < touching.length; i += AREA) {
+      if (performance.now() > until) {
+        yield;
+        until = performance.now() + STEP;
+      }
+      seams.sew(corner(i), corner(i + CORNER), corner(i + 2 * CORNER), this.keep);
+    }
+  }
 
   /** Into cells, some two triangles in each, once all are added. */
   sort() {
@@ -269,7 +328,7 @@ function boxOf(all: readonly Shapes[]): TileRect {
   return box;
 }
 
-/** ms of laying in one step. */
+/** ms of laying, or of sewing, in one step. */
 const STEP = 1;
 
 /** Lays the shapes' triangles from the t-th index on, for a ms or so: the index to go on from. */
@@ -300,7 +359,9 @@ export function* layShapes(
   const tiles = ground.tiles(), box = boxOf(layers.map(({ shapes }) => shapes));
   if (box.x0 < box.x1) {
     triangles.begin(box.x0, box.z0, box.x1, box.z1);
-    for (const part of ground.partsIn(box)) if (triangles.add(part)) yield;
+    const wide = { x0: box.x0 - BESIDE, z0: box.z0 - BESIDE, x1: box.x1 + BESIDE, z1: box.z1 + BESIDE };
+    for (const part of ground.partsIn(wide)) if (triangles.add(part)) yield;
+    yield* triangles.sew();
     triangles.sort();
     yield;
   }

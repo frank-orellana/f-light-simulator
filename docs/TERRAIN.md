@@ -75,6 +75,8 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
   their error square to the ground, so on a wall their skirts reach as much deeper as that error is straight down, or the sky shows through.
   A skirt's corners are its own, marked by a normal half as long: the game draws it as far back as the ground it hangs from (`render/groundOffset.ts`), or its edge shows
   through taxiways seen along the ground, as dashes one pixel high.
+  Paving (`render/worldAeroways.ts`) is laid on the ground's triangles, so it would have the same steps and nothing in them: `render/seams.ts` gives both sides the same corners there,
+  at the higher side's height, and lets that down to the lower ground by 1 %. Streets keep their steps.
 - **Tunnels** are exceptions to the one height a place (core `tunnels.ts`): some numbers each (mouths, width, vault, cuttings). The world's ground is cut
   where it crosses their space, and there the physics has air, road, walls and vault. Drawn by `render/worldTunnels.ts`. Only through the world's tiles so far, not
   a map's own terrain file.

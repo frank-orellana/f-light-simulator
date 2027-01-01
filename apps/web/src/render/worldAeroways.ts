@@ -36,6 +36,7 @@ import { createShapes, GroundTriangles, joined, Laid, layShapes, LIFTS, slabTop,
 import { createParkedAirliners } from './parkedAirliners';
 import { ribbonOf } from './ribbon';
 import { receiveShade } from './sceneryShade';
+import { Seams } from './seams';
 import { standInFor } from './standIns';
 import { createTaxiwaySigns, signSolids } from './taxiwaySigns';
 import { AEROWAY_REACH } from '@f-light/core/startTiles';
@@ -286,7 +287,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
   const signs = createTaxiwaySigns(scene);
   const loaded = new Map<string, TileEntry>();
   /** Used again by each tile: a job begun runs to its end before the next (BuildQueue). */
-  const triangles = new GroundTriangles(), laid = new Laid(false);
+  const triangles = new GroundTriangles(new Seams()), laid = new Laid(false);
   let map: FieldMap | undefined;
   let terrainSkip = 0;
   let defaultWidthM = 14;
