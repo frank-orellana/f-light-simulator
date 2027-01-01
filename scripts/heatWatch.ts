@@ -1,5 +1,5 @@
-// The watch on the computer's temperature, `pnpm load --heat`: a reading every 2 s, its averages over 10 s, 1 min and
-// 5 min, and an event when one reaches its limit and when it is cool again. In ~/.f-light/heat: settings.json (the limits),
+// The watch on the computer's temperature, `pnpm load --heat`: a reading every 2 s, its averages over 1, 5 and
+// 10 min, and an event when one reaches its limit and when it is cool again. In ~/.f-light/heat: settings.json (the limits),
 // now.json (the last reading), events.log (a line for each event, to listen to), YYYY-MM-DD.csv (every reading, to plot).
 import { spawn, type ChildProcess } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -18,9 +18,9 @@ export class Averages {
   private readings: (Temperatures & { at: number })[] = [];
   constructor(hot = false, why = '') { this.hot = hot; this.why = why; }
 
-  add(at: number, now: Temperatures, { everySeconds, limits, resumeAt }: HeatSettings) {
+  add(at: number, now: Temperatures, { everySeconds, limits, resumeAt, resumeSeconds }: HeatSettings) {
     this.readings.push({ at, ...now });
-    const longest = Math.max(...limits.map((l) => l.seconds)) * 1000;
+    const longest = Math.max(resumeSeconds, ...limits.map((l) => l.seconds)) * 1000;
     while (this.readings[0].at <= at - longest) this.readings.shift();
     /** NaN until most of the time has been read: a start or a sleep is not an average. */
     const average = (sensor: Sensor, seconds: number) => {
@@ -42,8 +42,8 @@ export class Averages {
         break;
       }
     } else {
-      const shortest = [averages.processor[0], averages.card[0]].filter((d) => !Number.isNaN(d));
-      if (shortest.length && Math.max(...shortest) <= resumeAt) { this.hot = false; this.why = ''; event = 'cool'; }
+      const last = [average('processor', resumeSeconds), average('card', resumeSeconds)].filter((d) => !Number.isNaN(d));
+      if (last.length && Math.max(...last) <= resumeAt) { this.hot = false; this.why = ''; event = 'cool'; }
     }
     return { averages, event };
   }
@@ -102,7 +102,7 @@ export function watchHeat(folder = HEAT_FOLDER) {
     const { averages: means, event } = averages.add(at, now, settings);
     writeState({ at, ...now, averages: means, hot: averages.hot, why: averages.why, watch: process.pid }, folder);
     if (event) {
-      const line = `${stamp(at)} ${event === 'hot' ? `HOT ${averages.why}; pause heavy work until ${settings.resumeAt} °C` : `COOL back at ${settings.resumeAt} °C: heavy work may go on`}`;
+      const line = `${stamp(at)} ${event === 'hot' ? `HOT ${averages.why}; start no heavy work until ${settings.resumeAt} °C` : `COOL back at ${settings.resumeAt} °C: heavy work may start`}`;
       appendFileSync(join(folder, 'events.log'), `${line}\n`);
       console.log(line);
     }

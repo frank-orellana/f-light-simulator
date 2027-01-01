@@ -70,8 +70,8 @@ which needs nobody there and no lock (Frank, 2026-12-28). The Pavilion also work
 [todo/FRANK.md](todo/FRANK.md) when Frank should try it.
 
 ### When the computer is hot
-Keep the dashboard's "Heat watch" running (docs/TOOLS.md, "When it is hot"). `pnpm job --heavy` follows its events by itself: the next step waits
-until it is cool. Give heavy work only that way, then a short pause needs nobody. Listen only for a long one, with one background
+Keep the dashboard's "Heat watch" running (docs/TOOLS.md, "When it is hot"). `pnpm job --heavy` follows it by itself: a new job waits
+until it is cool, one that runs goes on. Give heavy work only that way, then a short wait needs nobody. Listen only for a long one, with one background
 command that ends when it has been hot for 10 minutes on end (waking at each event costs a turn of the session, several an hour):
 `f=~/.f-light/heat/now.json; h=0; while [ $h -lt 20 ]; do grep -q '"hot":true' $f && h=$((h+1)) || h=0; sleep 30; done`. Then look at `pnpm load`,
 stop or move what of ours heats the computer, and tell Frank if it stays so.

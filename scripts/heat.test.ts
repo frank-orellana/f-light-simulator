@@ -19,20 +19,22 @@ function feed(averages: Averages, from: number, seconds: number, processor: numb
 test('each average has its own limit, and it is cool again at 65', () => {
   const quick = new Averages();
   assert.deepEqual(feed(quick, 0, 60, 70), []);
-  assert.deepEqual(feed(quick, 60, 20, 99), ['hot 8']);
-  assert.match(quick.why, /^processor: 10 s average 9[5-9].*limit 95$/);
-  assert.deepEqual(feed(quick, 80, 120, 70), []);
-  assert.deepEqual(feed(quick, 200, 20, 60), ['cool 4']);
-  const minute = new Averages();
-  assert.deepEqual(feed(minute, 0, 120, 93).length, 1);
-  assert.match(minute.why, /1 min average 93/);
+  assert.deepEqual(feed(quick, 60, 30, 99), []);
+  assert.equal(feed(quick, 90, 60, 99).length, 1);
+  assert.match(quick.why, /^processor: 1 min average 9[5-9].*limit 95$/);
+  assert.deepEqual(feed(quick, 150, 120, 70), []);
+  assert.deepEqual(feed(quick, 270, 20, 60), ['cool 4']);
+  const middle = new Averages();
+  assert.deepEqual(feed(middle, 0, 200, 93), []);
+  assert.equal(feed(middle, 200, 120, 93).length, 1);
+  assert.match(middle.why, /5 min average 93/);
   const long = new Averages();
-  assert.deepEqual(feed(long, 0, 200, 86), []);
-  assert.equal(feed(long, 200, 120, 86).length, 1);
-  assert.match(long.why, /5 min average 86/);
+  assert.deepEqual(feed(long, 0, 400, 86), []);
+  assert.equal(feed(long, 400, 240, 86).length, 1);
+  assert.match(long.why, /10 min average 86/);
   assert.deepEqual(feed(new Averages(), 0, 1200, 84), []);
   const card = new Averages();
-  assert.equal(feed(card, 0, 20, NaN, 96).length, 1);
+  assert.equal(feed(card, 0, 60, NaN, 96).length, 1);
   assert.match(card.why, /^graphics card/);
 });
 

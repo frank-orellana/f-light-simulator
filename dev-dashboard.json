@@ -162,7 +162,7 @@
     },
     "job": {
       "summary": "Runs a long command with its output in a log, waits for it at most 230 s at a time, and gives its verdict in a few lines.",
-      "details": "`run NAME [--heavy] -- COMMAND...` runs in the foreground, so put it in the background yourself. --heavy: before each step it waits for the computer to cool (the Heat watch's limits), for 6 GB free and for the other heavy jobs. `wait NAME` ends with 0 done, 1 failed or lost, 3 still running, 2 no such job. State and logs in ~/.f-light/jobs.",
+      "details": "`run NAME [--heavy] -- COMMAND...` runs in the foreground, so put it in the background yourself. --heavy: it starts once the computer is cool (the Heat watch's limits); before each step it waits for 6 GB free and for the other heavy jobs. `wait NAME` ends with 0 done, 1 failed or lost, 3 still running, 2 no such job. State and logs in ~/.f-light/jobs.",
       "category": "app",
       "runnable": true,
       "supportsArgs": true,

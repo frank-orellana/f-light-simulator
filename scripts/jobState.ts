@@ -20,8 +20,8 @@ export interface Job {
 const GB = 2 ** 30, FREE_GB = 6;
 
 /** Why a heavy step may not start now, if it may not. */
-export function roomFor(heat: { processor: number; card: number; hot: boolean; why: string; resumeAt: number }, free: number): { reason: 'cooling' | 'memory'; why: string } | undefined {
-  if (heat.hot) {
+export function roomFor(heat: { processor: number; card: number; hot: boolean; why: string; resumeAt: number } | undefined, free: number): { reason: 'cooling' | 'memory'; why: string } | undefined {
+  if (heat?.hot) {
     const degrees = [heat.processor && `processor ${heat.processor} °C`, heat.card && `graphics card ${heat.card} °C`].filter(Boolean).join(', ');
     return { reason: 'cooling', why: `cooling: ${degrees} (${heat.why}; waits for ${heat.resumeAt})` };
   }

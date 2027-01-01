@@ -381,11 +381,11 @@ The PC ran out of memory about 20 times from 2026-12-19 to 26, with several heav
 - **When it is hot:** the first line of `pnpm load` also gives the processor's and the graphics card's temperature. When
   it says HOT, start nothing heavy on it (checks, builds, bakes, benchmarks) until it is cool again (Frank, 2027-01-01). Light work, and
   benchmarks on the phones, the tablet, the Quest and the laptops, go on meanwhile. The dashboard's "Heat watch" (`pnpm load --heat`)
-  decides: it reads both every 2 s and calls it hot when the average of 10 s reaches 95 °C, of 1 min 92 °C or of 5 min 85 °C,
-  until the average of 10 s is back at 65 °C. `pnpm job --heavy` waits by it before each step; a step that runs goes on.
+  decides: it reads both every 2 s and calls it hot when the average of 1 min reaches 95 °C, of 5 min 92 °C or of 10 min 85 °C,
+  until the average of 10 s is back at 65 °C. `pnpm job --heavy` waits by it before it starts; what runs is not paused, its next steps neither (Frank, 2027-01-01).
   Without the watch one reading decides, hot from 85 °C. In `~/.f-light/heat/`:
   - `~/.f-light/heat/settings.json`: the times, limits, 65 °C and days kept; a change counts at once, but for `everySeconds` (restart it).
-  - `~/.f-light/heat/events.log`: a line at each event, `… HOT processor: 1 min average 92.3 °C, limit 92; …` or `… COOL …`. To listen: `tail -n 0 -F` on it.
+  - `~/.f-light/heat/events.log`: a line at each event, `… HOT processor: 1 min average 95.3 °C, limit 95; …` or `… COOL …`. To listen: `tail -n 0 -F` on it.
   - `~/.f-light/heat/now.json`: the last reading and averages. A file for each day, such as `2027-01-01.csv`, has every reading, to plot.
 
   The processor's figure

@@ -10,14 +10,16 @@ export interface HeatSettings {
   everySeconds: number;
   /** Hot when the average of any of these times reaches its limit, °C. */
   limits: { seconds: number; degrees: number }[];
-  /** Cool again when the average of the shortest of them is back at this, °C. */
+  /** Cool again when the average of `resumeSeconds` is back at this, °C. */
   resumeAt: number;
+  resumeSeconds: number;
   keepDays: number;
 }
 export const DEFAULTS: HeatSettings = {
   everySeconds: 2,
-  limits: [{ seconds: 10, degrees: 95 }, { seconds: 60, degrees: 92 }, { seconds: 300, degrees: 85 }],
+  limits: [{ seconds: 60, degrees: 95 }, { seconds: 300, degrees: 92 }, { seconds: 600, degrees: 85 }],
   resumeAt: 65,
+  resumeSeconds: 10,
   keepDays: 60,
 };
 /** °C; NaN without a sensor. */
@@ -36,7 +38,7 @@ export function heatSettings(folder = HEAT_FOLDER): HeatSettings {
   let text: string;
   try { text = readFileSync(join(folder, 'settings.json'), 'utf8'); } catch { return DEFAULTS; }
   const settings = { ...DEFAULTS, ...(JSON.parse(text) as Partial<HeatSettings>) };
-  const numbers = [settings.everySeconds, settings.resumeAt, settings.keepDays, ...settings.limits.flatMap((l) => [l.seconds, l.degrees])];
+  const numbers = [settings.everySeconds, settings.resumeAt, settings.resumeSeconds, settings.keepDays, ...settings.limits.flatMap((l) => [l.seconds, l.degrees])];
   if (!settings.limits.length || numbers.some((n) => !(n > 0)) || settings.limits.some((l) => l.degrees <= settings.resumeAt)) {
     throw new Error(`${join(folder, 'settings.json')}: every number above 0, and every limit above resumeAt`);
   }

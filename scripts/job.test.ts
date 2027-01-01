@@ -10,6 +10,7 @@ test('a heavy step needs a cool computer and 6 GB', () => {
   assert.equal(roomFor(cool, 7 * GB), undefined);
   assert.equal(roomFor(cool, 5 * GB)?.reason, 'memory');
   assert.match(roomFor({ ...cool, processor: 84, hot: true, why: 'x' }, 7 * GB)!.why, /^cooling: processor 84 °C.*waits for 65/);
+  assert.equal(roomFor(undefined, 7 * GB), undefined);
 });
 
 test('words after -- stay words for the shell', () => {
