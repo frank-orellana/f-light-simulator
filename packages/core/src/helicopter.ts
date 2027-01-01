@@ -120,7 +120,10 @@ export interface HeliSpec {
   /** The tail's horizontal stabiliser and vertical fin: where (body axes) and how big (m²). */
   stabiliser: { at: Vec3; area: number };
   fin: { at: Vec3; area: number };
-  /** Skids: centre of gravity above the ground when parked, track, front and back ends. */
+  /**
+   * Skids: track, front and back ends, and how far below the centre of gravity with nothing on their springs, which settle by
+   * 2 cm (an RC one's by 4 mm): as much more than in the model, whose skids then stand on the ground.
+   */
   skids: { height: number; track: number; front: number; back: number };
   /** Rotor speeds that warn, shares of 100 %: the low-rpm horn and the high-rpm alert. */
   warn: { low: number; high: number };

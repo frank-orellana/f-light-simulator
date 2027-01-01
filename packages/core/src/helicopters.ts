@@ -56,7 +56,7 @@ export const PISTON_TRAINER: HeliSpec = {
   drag: [3, 4.5, 0.85], // ESTIMATE
   stabiliser: { at: [0, 0.2, -4.3], area: 0.25 }, // ESTIMATE
   fin: { at: [0, 0.35, -4.4], area: 0.3 }, // ESTIMATE
-  skids: { height: 1, track: 1.93, front: 1, back: -1.1 }, // ESTIMATE
+  skids: { height: 1.055, track: 1.93, front: 1, back: -1.1 }, // ESTIMATE
   warn: { low: 0.97, high: 1.09 }, // ESTIMATE: horn at 97 %, alert near 110 %
 };
 
@@ -110,7 +110,7 @@ export const SPORT_450: HeliSpec = {
   drag: [0.02, 0.03, 0.008], // ESTIMATE
   stabiliser: { at: [0, 0, -0.33], area: 0.003 }, // ESTIMATE
   fin: { at: [0, 0.03, -0.42], area: 0.004 }, // ESTIMATE
-  skids: { height: 0.075, track: 0.15, front: 0.08, back: -0.09 }, // ESTIMATE
+  skids: { height: 0.0815, track: 0.15, front: 0.08, back: -0.09 }, // ESTIMATE
   warn: { low: 0.85, high: 1.15 }, // ESTIMATE
   flybarless: true,
 };

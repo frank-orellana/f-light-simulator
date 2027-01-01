@@ -81,6 +81,8 @@ export const AUTO_ARM_SECONDS = 3;
 
 /** Motor output with the throttle down, armed: Betaflight's idle, so the props keep turning. */
 const IDLE = 0.055;
+/** How far its feet's springs settle when it stands, m. */
+const SETTLED = 0.003;
 /** How fast the levelled modes return to the asked tilt: rad/s per rad off. */
 const LEVEL_GAIN = 7;
 /** Touching something, the rate errors added up so far fade in about this long, s. */
@@ -175,10 +177,11 @@ export class Quadcopter implements FlightModel {
       mass,
       inertia: [4 * outer * (a * a + ring) + box(body.height, middle), 4 * outer * (2 * a * a + 2 * ring) + box(middle, middle), 4 * outer * (a * a + ring) + box(body.height, middle)],
     };
-    const h = body.height / 2, reach = body.width / 2;
+    // Its feet are as much lower as its springs settle: at rest the frame as drawn stands on the ground, not in it.
+    const h = body.height / 2, foot = h + SETTLED, reach = body.width / 2;
     const { landing, frame } = spec.crash ?? DEFAULT_CRASH;
     this.contacts = [
-      ...this.at.map((p): Contact => ({ at: [p[0], -h, p[2]], wheel: 'skid', crashSpeed: landing })),
+      ...this.at.map((p): Contact => ({ at: [p[0], -foot, p[2]], wheel: 'skid', crashSpeed: landing })),
       // Quads bounce off things: only a hard hit ends the flight.
       { at: [reach, 0, 0], crashSpeed: frame }, { at: [-reach, 0, 0], crashSpeed: frame },
       { at: [0, 0, reach], crashSpeed: frame }, { at: [0, 0, -reach], crashSpeed: frame },
@@ -187,7 +190,7 @@ export class Quadcopter implements FlightModel {
       // would otherwise reach it, with those points pushed out of opposite sides.
       { at: [0, 0, 0], crashSpeed: frame },
     ];
-    this.spring = suspension(mass, 4, 0.003);
+    this.spring = suspension(mass, 4, SETTLED);
     this.maxThrust = steadyThrust(spec, 1);
     this.hoverOutput = outputFor(spec, mass * G / 4);
     // A whole unit of roll command is about the difference between a motor at full and one
@@ -202,7 +205,7 @@ export class Quadcopter implements FlightModel {
   get hoverLever() { return TUNING[this.assist].hold ? 0.5 : this.hoverOutput; }
 
   /** The height of its position above its frame's legs at rest (m), as it stands on them. */
-  restHeight(): number { return this.spec.body.height / 2 - this.spec.mass * G / (4 * this.spring.stiffness); }
+  restHeight(): number { return this.spec.body.height / 2; }
 
   private parked(at: Vec3, heading: number): AircraftState {
     for (const m of this.motors) m.reset();
