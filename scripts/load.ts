@@ -14,7 +14,7 @@ import { help } from './help.ts';
 help(import.meta.url);
 
 const FOLDER = join(homedir(), '.f-light'), LOG = join(FOLDER, 'load.log');
-const EVERY_MS = 10_000, BUSY = 0.9, BUSY_LOOKS = 6, LOW_GB = 3, QUIET_MS = 5 * 60_000, HOT = 90, COOL = 75;
+const EVERY_MS = 10_000, BUSY = 0.9, BUSY_LOOKS = 6, LOW_GB = 3, QUIET_MS = 5 * 60_000, HOT = 80, COOL = 60;
 const GB = 2 ** 30;
 
 const times = () => cpus().reduce((sum, { times: t }) => {

@@ -29,6 +29,10 @@ comes back, and the worker ends with its topic.
     (`gh run list -b main -L 5`) after merging and before each checkpoint. Full checks run on GitHub, as many at once as you like; here one benchmark or `pnpm check --full` at a time, whoever runs it. No more code than the orchestrator can read before it is pushed.
   - Start a Haiku when there is work for it and go on with the same one (SendMessage) while that kind of work lasts. None on standby: once
     its cache has expired, its whole conversation is paid for again, and a new one begins at 38,000 tokens. One or two commands: do them yourself.
+- **A worker never waits longer than 4 minutes at a time.** Its cache lasts 5 minutes: after a longer wait its whole conversation is paid for
+  again, about 400,000 weighted tokens each time. On 1 January 2027 that was 31 % of four hours' use (40 waits). A job that takes longer runs in the
+  background with its output in a file, and the worker looks every 4 minutes (`timeout` 240 s, about 20,000 a look). When nothing but the job is left
+  and it takes over an hour, the worker reports and ends; the orchestrator, whose cache lasts an hour, reads the result.
 - **Its name** starts with the copy: "env1: helicopter cyclic step". `pnpm workers` shows it.
 - **The cheapest model that will do,** and say the level:
 
