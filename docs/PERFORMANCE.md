@@ -421,7 +421,7 @@ loaded: until the first scene is whole, a busy computer serving it.
 | Zurich `lszh` | 60 | `zurichFlight` 55 (25) | 23-36 | 34-80 | 228-233 | 93 |
 | Marshfield | 56 | `woods` 36 (42), `ground` 41 (38) | 25-64 | 29-84 | 179-186 | 53 |
 
-Nothing is under 30 fps. But for Marshfield's woods, whose trees take 35 of 64 ms, and San Francisco's terminals, a map's slowest scene is the flight, as scenery streams in.
+Nothing is under 30 fps. But for Marshfield's woods, whose trees take 35 of 64 ms ("Trees sent for nothing"), and San Francisco's terminals, a map's slowest scene is the flight, as scenery streams in.
 
 **Boston** (`/boston`, with Logan, the bridges and the skyline), full screen, fps in the harbour / downtown /
 on the flight, 24 December 2026. S21 Ultra: 9cccaa7d, Low b64fc893; kPad and Blackview: c8ed36ca, High 9cccaa7d; S25
@@ -654,6 +654,29 @@ Marshfield, High, Satellite, 2026-12-31, before and after the three changes belo
   game's frame 0.27, garbage collection 0.2. All materials there are frozen but the boundary's and the far mountains' shaders.
 - Left alone: the airfield's aprons, taxiways, lines, signs and lights (0.2 ms; each has a material of its own, so a batch would save three binds); the aircraft's shadow map when its
   shadow is out of sight (the test has to allow 40 m round the sunlight's line, and from on board the eye is inside that).
+
+### Trees sent for nothing
+
+Tried on 1 January 2027 and **not landed: a gain on the Blackview only**. The code is on the branch `perf/phone-woods` (6bc2a0fa, treeGather.ts).
+
+Over Marshfield's woods on Low two in three trees sent to the GPU cannot show: 1,170 billboards sent and 355 in the picture and their range,
+3,303 impostors and 1,191. A tile goes whole, and the vertex shader drops the trees one by one. The branch copies those that can show, near to far, into
+buffers of their own, again once the eye has moved 8 m or turned 0.05 rad. The picture is the same (0.002 % of the pixels differ on Low).
+
+Ms of `work`, main then branch, one value a run (the Blackview: 8ab02cde and c0eed7d6, before the gathering was spread over frames; the others 624f899e and 6bc2a0fa):
+
+| | woods | flight | fps, woods |
+|---|---|---|---|
+| Blackview, Low | 62.5, 61.3 -> 52.1, 55.8 | 39.3, 38.9 -> 35.1, 31.9 | 36.1, 36.3 -> 40.7, 40.5 |
+| kPad, Low | 32.1, 34.2 -> 31.1, 30.5 | 18.9, 19.3 -> 18.2, 17.2 | 53.5, 53.8 -> 53.6, 52.9 |
+| kPad, Medium | 44.2, 44.3 -> 42.8, 44.3 | 27.7, 26.9 -> 26.6, 26.5 | 41.1, 41.4 -> 39.5, 39.5 |
+| S21 Ultra, High, `--app` | 33.5, 24.2, 24.1 -> 35.2, 35.7, 35.8, 35.5 | 21.9, 26.2, 26.0 -> 22.4, 22.8, 23.8, 21.5 | 85, 78.4, 87.1 -> 83.2, 84.4, 72.9, 84.7 |
+
+- On the kPad it saves 0 to 2 ms, about what equal runs differ by, and no frames a second. On the S21 the woods' work went up; why is not known.
+  The longest frames (p99) are within the runs' spread on both.
+- On High the far trees are not gathered at all: 16,000 to 27,000 in the tiles in sight, over the 8,000 past which going through them costs too much script.
+- Gathering costs the Blackview 5 to 10 ms of script in the frame it falls in, of which sending the buffers is 0.5 (1.3 at most): the GPU is not waited for.
+- No single part of the trees' pixel program stands out there: without the cover picture, the light or the dithers the woods take as long, within 2 of 62 ms.
 
 ### Trees: batched, or by WebGL of our own
 
