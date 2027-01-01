@@ -56,13 +56,10 @@
       { "id": "terrace", "shape": "plate", "at": [0, 24.05, 0], "pitch": 1.5708, "outline": [[-22, 39.3], [5.5, 39.3], [5.5, 28.3]], "thickness": 0.1, "material": "terrace" }
     ] },
     { "id": "pyramids", "shape": "group", "detail": "high", "parts": [
-      { "id": "pyramid1", "shape": "cylinder", "at": [-77, 1.87, -6], "heading": 0, "radius": 3.4, "topRadius": 0, "height": 3.74, "sides": 3, "material": "skyGlass", "solid": true },
-      { "id": "pyramid2", "shape": "cylinder", "at": [-84, 2.53, -1], "heading": 1.1, "radius": 4.6, "topRadius": 0, "height": 5.06, "sides": 3, "material": "skyGlass", "solid": true },
-      { "id": "pyramid3", "shape": "cylinder", "at": [-76.5, 1.43, 2.5], "heading": 2.2, "radius": 2.6, "topRadius": 0, "height": 2.86, "sides": 3, "material": "skyGlass", "solid": true },
-      { "id": "pyramid4", "shape": "cylinder", "at": [-90, 1.76, 5], "heading": 3.3, "radius": 3.2, "topRadius": 0, "height": 3.52, "sides": 3, "material": "skyGlass", "solid": true },
-      { "id": "pyramid5", "shape": "cylinder", "at": [-82, 2.09, 9], "heading": 4.4, "radius": 3.8, "topRadius": 0, "height": 4.18, "sides": 3, "material": "skyGlass", "solid": true },
-      { "id": "pyramid6", "shape": "cylinder", "at": [-74.5, 1.32, 10], "heading": 5.5, "radius": 2.4, "topRadius": 0, "height": 2.64, "sides": 3, "material": "skyGlass", "solid": true },
-      { "id": "pyramid7", "shape": "cylinder", "at": [-88, 1.43, 13], "heading": 6.6, "radius": 2.6, "topRadius": 0, "height": 2.86, "sides": 3, "material": "skyGlass", "solid": true }
+      { "id": "pyramid1", "shape": "cylinder", "at": [-122.5, 2.07, 0.5], "heading": 0, "radius": 4.6, "topRadius": 0, "height": 4.14, "sides": 3, "material": "skyGlass", "solid": true },
+      { "id": "pyramid2", "shape": "cylinder", "at": [-127.5, 1.26, 3], "heading": 0.4, "radius": 2.8, "topRadius": 0, "height": 2.52, "sides": 3, "material": "skyGlass", "solid": true },
+      { "id": "pyramid3", "shape": "cylinder", "at": [-129.3, 1.08, 8.2], "heading": 1.9, "radius": 2.4, "topRadius": 0, "height": 2.16, "sides": 3, "material": "skyGlass", "solid": true },
+      { "id": "pyramid4", "shape": "cylinder", "at": [-116, 1.26, 4.2], "heading": 2.2, "radius": 2.8, "topRadius": 0, "height": 2.52, "sides": 3, "material": "skyGlass", "solid": true }
     ] },
     { "id": "far", "shape": "group", "detail": "low", "parts": [
       { "id": "towerNorthWest", "shape": "plate", "at": [0, 16.2, 0], "pitch": 1.5708, "outline": [[-58.4, -41.9], [-58.4, -23.5], [-33.5, -15.1], [-33.4, -33.4]], "thickness": 32.4, "material": "marble", "solid": true },

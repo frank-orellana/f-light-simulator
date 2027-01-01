@@ -66,10 +66,10 @@ const LANDMARKS = {
   },
   // From the pavement of Constitution Avenue, at the foot of its stairs.
   nationalArchives: { place: point(38.892822, -77.022938, 0, -62), at: [0, 62], heading: Math.PI, lot: 1, lots: [76392], roofs: { limestone: [218, 208, 188] } },
-  // The open map has a house where its small pyramids are.
+  // The open map has houses where the pyramids in its plaza are, across 4th Street.
   nationalGalleryEast: {
     place: point(38.891303, -77.016555, 0, -45), at: [0, 45], lot: 1, lots: [77939],
-    roofs: { marble: [205, 190, 179] }, clears: [[-97, -13], [-66, -13], [-66, 21], [-97, 21]],
+    roofs: { marble: [205, 190, 179] }, clears: [[-134, -6], [-110, -6], [-110, 12], [-134, 12]],
   },
 } satisfies Record<string, Landmark>;
 type Name = keyof typeof LANDMARKS;

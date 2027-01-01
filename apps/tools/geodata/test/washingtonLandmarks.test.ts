@@ -198,4 +198,6 @@ test('the National Gallery\'s East Building: sharp towers, a way in under the be
   assert.ok(solid(-46, 30, 29) && solid(-46, 30, -17) && solid(19, 30, 6) && solid(0, 30, -23) && solid(50, 30, -20), 'the towers and the blade');
   for (let east = -66; east < -48.5; east += 0.25) assert.ok(!solid(east, 5, 5), `the way in, ${east} m east`);
   assert.ok(solid(-50, 13, 5) && !solid(-50, 25, 5) && !solid(-20, 27, 0), 'the beam, and the air over it and over the hall');
+  assert.ok(solid(-122.5, 1, 0.5), 'the largest pyramid, in the plaza');
+  for (let east = -105; east < -62; east += 0.5) for (let north = -20; north <= 20; north++) assert.ok(!solid(east, 1, north), `4th Street, ${east} m east, ${north} m north`);
 });
