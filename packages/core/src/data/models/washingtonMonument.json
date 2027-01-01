@@ -86,19 +86,19 @@
       { "id": "block3", "shape": "box", "at": [-1.35, 153.825, 4.5], "size": [0.84, 0.65, 0.9], "material": "glass", "mirror": "xz", "solid": true }
     ] },
     { "id": "columns", "shape": "group", "detail": "high", "parts": [
-      { "id": "column1", "shape": "cylinder", "at": [36.8, 3.55, 0], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "x", "solid": true },
-      { "id": "column2", "shape": "cylinder", "at": [36.51, 3.55, 4.612], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true },
-      { "id": "column3", "shape": "cylinder", "at": [35.644, 3.55, 9.152], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true },
-      { "id": "column4", "shape": "cylinder", "at": [34.216, 3.55, 13.547], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true },
-      { "id": "column5", "shape": "cylinder", "at": [32.248, 3.55, 17.729], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true },
-      { "id": "column6", "shape": "cylinder", "at": [29.772, 3.55, 21.63], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true },
-      { "id": "column7", "shape": "cylinder", "at": [26.826, 3.55, 25.191], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true },
-      { "id": "column8", "shape": "cylinder", "at": [23.457, 3.55, 28.355], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true },
-      { "id": "column9", "shape": "cylinder", "at": [19.718, 3.55, 31.071], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true },
-      { "id": "column10", "shape": "cylinder", "at": [15.669, 3.55, 33.298], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true },
-      { "id": "column11", "shape": "cylinder", "at": [11.372, 3.55, 34.999], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true },
-      { "id": "column12", "shape": "cylinder", "at": [6.896, 3.55, 36.148], "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true },
-      { "id": "column13", "shape": "cylinder", "at": [2.311, 3.55, 36.727], "heading": 0, "radius": 0.07, "topRadius": 0.05, "height": 8.1, "sides": 3, "material": "poles", "mirror": "xz", "solid": true }
+      { "id": "column1", "shape": "cylinder", "at": [36.8, 3.55, 0], "radius": 0.11, "topRadius": 0.08, "height": 8.1, "sides": 4, "material": "poles", "mirror": "x", "solid": true },
+      { "id": "column2", "shape": "cylinder", "at": [36.51, 3.55, 4.612], "radius": 0.11, "topRadius": 0.08, "height": 8.1, "sides": 4, "material": "poles", "mirror": "xz", "solid": true },
+      { "id": "column3", "shape": "cylinder", "at": [35.644, 3.55, 9.152], "radius": 0.11, "topRadius": 0.08, "height": 8.1, "sides": 4, "material": "poles", "mirror": "xz", "solid": true },
+      { "id": "column4", "shape": "cylinder", "at": [34.216, 3.55, 13.547], "radius": 0.11, "topRadius": 0.08, "height": 8.1, "sides": 4, "material": "poles", "mirror": "xz", "solid": true },
+      { "id": "column5", "shape": "cylinder", "at": [32.248, 3.55, 17.729], "radius": 0.11, "topRadius": 0.08, "height": 8.1, "sides": 4, "material": "poles", "mirror": "xz", "solid": true },
+      { "id": "column6", "shape": "cylinder", "at": [29.772, 3.55, 21.63], "radius": 0.11, "topRadius": 0.08, "height": 8.1, "sides": 4, "material": "poles", "mirror": "xz", "solid": true },
+      { "id": "column7", "shape": "cylinder", "at": [26.826, 3.55, 25.191], "radius": 0.11, "topRadius": 0.08, "height": 8.1, "sides": 4, "material": "poles", "mirror": "xz", "solid": true },
+      { "id": "column8", "shape": "cylinder", "at": [23.457, 3.55, 28.355], "radius": 0.11, "topRadius": 0.08, "height": 8.1, "sides": 4, "material": "poles", "mirror": "xz", "solid": true },
+      { "id": "column9", "shape": "cylinder", "at": [19.718, 3.55, 31.071], "radius": 0.11, "topRadius": 0.08, "height": 8.1, "sides": 4, "material": "poles", "mirror": "xz", "solid": true },
+      { "id": "column10", "shape": "cylinder", "at": [15.669, 3.55, 33.298], "radius": 0.11, "topRadius": 0.08, "height": 8.1, "sides": 4, "material": "poles", "mirror": "xz", "solid": true },
+      { "id": "column11", "shape": "cylinder", "at": [11.372, 3.55, 34.999], "radius": 0.11, "topRadius": 0.08, "height": 8.1, "sides": 4, "material": "poles", "mirror": "xz", "solid": true },
+      { "id": "column12", "shape": "cylinder", "at": [6.896, 3.55, 36.148], "radius": 0.11, "topRadius": 0.08, "height": 8.1, "sides": 4, "material": "poles", "mirror": "xz", "solid": true },
+      { "id": "column13", "shape": "cylinder", "at": [2.311, 3.55, 36.727], "heading": 0, "radius": 0.11, "topRadius": 0.08, "height": 8.1, "sides": 4, "material": "poles", "mirror": "xz", "solid": true }
     ] },
     { "id": "cornices", "shape": "group", "detail": "high", "parts": [
       { "id": "tiers1", "shape": "loft", "at": [0, 45.68, 0], "pitch": 1.5708, "sections": [{ "z": 0, "width": 14.911, "height": 14.911, "round": 0 }, { "z": 106.72, "width": 10.5, "height": 10.5, "round": 0 }, { "z": 123.42, "width": 0.12, "height": 0.12, "round": 0 }], "material": "upperMarble", "solid": true }
