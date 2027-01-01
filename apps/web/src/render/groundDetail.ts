@@ -47,21 +47,19 @@ vec3 groundPattern(vec2 at, float size, float blur) {
   float c = cos(turn), s = sin(turn);
   return (texture2D(groundDetail, vec2(at.x * c - at.y * s, at.x * s + at.y * c) / size, blur).rgb - 0.5) * detailOn;
 }
-// A photo's ground: the pattern its colour suggests, green or tan grass, brown dirt, grey paving.
-// near, broad: the patterns there, NEAR_SIZE and BROAD_SIZE wide (clods and tufts: what is left of it from the chase view).
+// A photo's ground: the pattern its colour suggests, blades where it is green, dirt and stones where it is not, and paving
+// where it is grey. near, broad: the patterns there, NEAR_SIZE and BROAD_SIZE wide (clods and tufts: what is left of it
+// from the chase view). No blades on tan or pale ground: that wide, they are a net of lines half a metre long on bare rock.
 // Straight ramps, not smoothstep: each was a tenth of a millisecond on a tablet's graphics chip.
 float ramp(float from, float to, float x) { return clamp((x - from) / (to - from), 0.0, 1.0); }
 vec3 patternedPhoto(vec3 colour, vec3 near, vec3 broad, float amount) {
   float most = max(colour.r, max(colour.g, colour.b)), least = min(colour.r, min(colour.g, colour.b));
-  float grey = 1.0 - ramp(0.05, 0.14, (most - least) / max(most, 0.05));
-  float grass = ramp(-0.16, 0.02, colour.g - colour.r);
-  float close = mix(mix(near.g, near.r, grass), near.b * 0.6, grey);
-  vec3 light = vec3(close * 0.8 + (broad.g * 0.55 + broad.r * 0.25) * (1.0 - grey));
+  float tint = ramp(0.05, 0.14, (most - least) / max(most, 0.05)), green = ramp(0.0, 0.05, colour.g - colour.r) * tint;
+  float light = mix(near.b * 0.5, near.g * 0.8 + broad.g * 0.55, tint);
   // Green grass differs in hue too: its light blades are straw, its shade is a deep green, and patches of it are drier.
   // Its mean is nothing in each colour, so from afar a lawn is as green as its photo.
-  float green = ramp(0.0, 0.05, colour.g - colour.r) * (1.0 - grey);
   vec3 blades = (near.r * 1.05 + broad.r * 0.4) * vec3(1.12, 1.0, 1.04) + broad.g * vec3(0.48, 0.36, 0.44);
-  return colour * (1.0 + mix(light, blades, green) * amount);
+  return colour * (1.0 + mix(vec3(light), blades, green) * amount);
 }
 vec3 detailedPhoto(vec3 colour, vec2 at, float amount) {
   return patternedPhoto(colour, groundPattern(at, ${NEAR_SIZE.toFixed(1)}, 0.0), groundPattern(at, ${BROAD_SIZE.toFixed(1)}, 0.0), amount);
