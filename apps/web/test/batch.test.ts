@@ -9,6 +9,7 @@ const { StandardMaterial } = await import('@babylonjs/core/Materials/standardMat
 const { Vector3 } = await import('@babylonjs/core/Maths/math.vector');
 const { CreateBox } = await import('@babylonjs/core/Meshes/Builders/boxBuilder');
 const { createBatch, isBatched } = await import('../src/render/batch.ts');
+const { createAircraftShade } = await import('../src/render/aircraftShade.ts');
 
 test('A batch draws once each those of its meshes that are shown and in sight, nearest first, and none that is gone', async () => {
   const engine = new NullEngine(), scene = new Scene(engine), camera = new FreeCamera('eye', Vector3.Zero(), scene);
@@ -45,5 +46,34 @@ test('A batch draws once each those of its meshes that are shown and in sight, n
   near.dispose();
   hidden.setEnabled(true);
   assert.deepEqual(await frame(), [9, 3]);
+  scene.dispose();
+});
+
+test('Those that show the aircraft\'s shadow are drawn before the rest, which they may hide', async () => {
+  const engine = new NullEngine(), scene = new Scene(engine), camera = new FreeCamera('eye', Vector3.Zero(), scene);
+  camera.setTarget(new Vector3(0, 0, 1));
+  for (const last of [false, true]) {
+    const material = new StandardMaterial('ground', scene), batch = createBatch('ground', scene, { last });
+    const drawn: number[] = [], draw = engine.drawElementsType;
+    [[10, 3], [100, 6], [200, 9]].forEach(([z, count]) => {
+      const mesh = CreateBox(`at ${z}`, { size: 1 }, scene);
+      mesh.position.z = z;
+      mesh.material = material;
+      mesh.freezeWorldMatrix();
+      mesh.subMeshes[0].indexCount = count;
+      batch.add(mesh);
+    });
+    scene.getActiveMeshCandidates = () => { const data = scene.meshes.filter((m) => !isBatched(m)); return { data, length: data.length }; };
+    createAircraftShade(scene).update(new Vector3(0, 20, 100), Vector3.Down()); // over the middle one
+    engine.drawElementsType = (...args: Parameters<typeof draw>) => { drawn.push(args[2]); draw.apply(engine, args); };
+    for (let tries = 0; tries < 50 && drawn[0] !== 6; tries++) { // until its shaders are made all are one draw, nearest first
+      drawn.length = 0;
+      scene.render();
+      await new Promise((done) => { setTimeout(done, 10); });
+    }
+    engine.drawElementsType = draw;
+    assert.deepEqual(drawn, [6, 3, 9]);
+    batch.dispose();
+  }
   scene.dispose();
 });
