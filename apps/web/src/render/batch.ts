@@ -238,8 +238,8 @@ class Host extends Mesh {
 }
 const run = { start: 0, count: 0 } as { start: number; count: number; mesh: Mesh };
 
-/** shadow: whether the aircraft's may fall on them; last: they are better drawn after the rest. */
-export function createBatch(name: string, scene: Scene, { shadow = true, last = false } = {}) {
+/** shadow: whether the aircraft's may fall on them; last: they are better drawn after the rest; alphaIndex: their turn among what is seen through. */
+export function createBatch(name: string, scene: Scene, { shadow = true, last = false, alphaIndex = Number.MAX_VALUE } = {}) {
   const all = new Members();
   let plain: Host | undefined, shaded: Host | undefined;
   /** Whether the shader without the aircraft's shadow is made: till then all are drawn with it. */
@@ -252,9 +252,11 @@ export function createBatch(name: string, scene: Scene, { shadow = true, last = 
   };
   const start = (like: Mesh) => {
     plain = new Host(name, scene, like, all, false);
+    plain.alphaIndex = alphaIndex;
     if (last) drawnLate(plain);
     if (!shadow) return;
     shaded = new Host(`${name} shaded`, scene, like, all, true);
+    shaded.alphaIndex = alphaIndex;
     if (last) drawnLate(shaded);
     shaded.takes = (m, planes) => !ready() || shadowNear(scene, m, planes);
     plain.takes = (m, planes) => !shaded!.takes(m, planes);

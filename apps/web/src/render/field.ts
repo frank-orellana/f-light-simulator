@@ -404,14 +404,14 @@ export function buildField(
   /** stale: a mesh in the lists was shown or hidden; treesStale: a tree tile was, which only its batch has to know. */
   let stale = true, treesStale = true;
   const laidOn = [...parts, ...builtStructures.slabs];
-  const streets = createStreets(scene, map, parts.length ? laidOn : parts, scenery, () => { stale = true; });
+  const streets = createStreets(scene, map, parts.length ? laidOn : parts, scenery);
   const candidates = scene.getActiveMeshCandidates = () => {
     if (treesStale) {
       treeBatches.look();
       treesStale = false;
     }
     if (watch.changed() || stale) {
-      let looked = scene.meshes.filter((m) => !isBatched(m) && (!(m instanceof Mesh && (reaches.has(m) || streets?.meshes.has(m))) || m.isEnabled(false)));
+      let looked = scene.meshes.filter((m) => !isBatched(m) && (!(m instanceof Mesh && reaches.has(m)) || m.isEnabled(false)));
       const late = looked.filter(isDrawnLate);
       if (late.length) looked = [...looked.filter((m) => !isDrawnLate(m)), ...late];
       // Held against the camera by the box around them, not only the ball: a street or a taxiway fills little of that.

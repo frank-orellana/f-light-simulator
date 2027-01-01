@@ -3,15 +3,14 @@
 // (FieldMap.streets) are there from the start; those round it come in tiles (core worldStreets.ts,
 // tiles/streets/14/x/y.bin) as far as the map's own terrain goes. Each square is a mesh of its own,
 // made a little a frame before it comes near; the nearest one at once, wherever it is, so that the
-// shader and the code are ready before the flight needs them.
+// shader and the code are ready before the flight needs them. One batch draws them all (batch.ts).
 import { Material } from '@babylonjs/core/Materials/material';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { Constants } from '@babylonjs/core/Engines/constants';
 import type { FieldMap } from '@f-light/core/map';
@@ -22,8 +21,10 @@ import { decodeStreetTile, streetBox, WORLD_STREET_ZOOM } from '@f-light/core/wo
 import { tileName, type TileKey } from '@f-light/core/worldTiles';
 import { worldTreeTilesAround } from '@f-light/core/worldTrees';
 import { reportAsyncError } from '../platform/errors';
+import { createBatch } from './batch';
 import { detailGround } from './groundDetail';
 import { noShine } from './noShine';
+import { createGroundPool } from './pool';
 import { receiveShade } from './sceneryShade';
 import type { Stretch } from './ribbon';
 import { groundUnder, layRibbons, OUT, streetTiles } from './streetRibbons';
@@ -82,8 +83,8 @@ class StreetFade extends MaterialPluginBase {
 /** A square of SIDE: i, j count them, x, z is its middle, top no lower than its ground. mesh: null, nothing to draw. */
 interface Square { i: number; j: number; x: number; z: number; top: number; stretches: Stretch[]; mesh?: Mesh | null }
 
-/** The streets on these blocks of a map's ground; undefined: it has none. changed: a mesh came, went, showed or hid. */
-export function createStreets(scene: Scene, map: FieldMap, parts: readonly TerrainPart[], scenery: SceneryDetail, changed: () => void) {
+/** The streets on these blocks of a map's ground; undefined: it has none. */
+export function createStreets(scene: Scene, map: FieldMap, parts: readonly TerrainPart[], scenery: SceneryDetail) {
   const { reach, main } = DETAIL[scenery], { origin } = map;
   if (!parts.length || !(map.streets?.length || origin)) return undefined;
   const paving = pavingOf(map), have = streetBox(map.streets ?? []);
@@ -106,6 +107,7 @@ export function createStreets(scene: Scene, map: FieldMap, parts: readonly Terra
   detailGround(material, scenery, 'paving');
   material.freeze(); // never changed
 
+  const pool = createGroundPool(scene), batch = createBatch('streets', scene, { alphaIndex: 0 }); // before anything else seen through
   let lastSpare = 0;
   const squares = new Map<string, Square>(), meshes = new Set<Mesh>(), wanted: Square[] = [];
   /** The world's tiles asked for, and the streets that have come and wait to be cut up. */
@@ -154,18 +156,14 @@ export function createStreets(scene: Scene, map: FieldMap, parts: readonly Terra
     const { positions, normals, indices } = yield* layRibbons(square.stretches, square.x, square.z, ground, LIFT);
     square.mesh = null;
     if (!indices.length) return;
-    const mesh = square.mesh = new Mesh(`streets@${square.x},${square.z}`, scene);
-    Object.assign(new VertexData(), { positions, normals, indices }).applyToMesh(mesh);
-    mesh.position.set(square.x, 0, square.z);
-    mesh.material = material;
+    const mesh = square.mesh = pool.mesh(`streets@${square.x},${square.z}`, material, square.x, square.z, { positions, normals, indices });
     mesh.receiveShadows = true;
     mesh.isPickable = false;
-    mesh.alphaIndex = 0; // before anything else seen through
     mesh.freezeWorldMatrix();
+    batch.add(mesh);
     mesh.setEnabled(shows(square, lastSpare));
     if (!meshes.size) mesh.isReady(true); // asks for the shader, also of one that does not show
     meshes.add(mesh);
-    if (mesh.isEnabled(false)) changed();
   }
 
   /** From the eye to the streets of a square, m: also down, as they fade, or a high flight draws many that are all gone. */
@@ -177,18 +175,17 @@ export function createStreets(scene: Scene, map: FieldMap, parts: readonly Terra
   /** Which squares show, and which are still to be made; spare: how far the eye may go before the next time, m. */
   function look(spare: number) {
     wanted.length = 0;
-    let any = false, nearest: Square | undefined, least = Infinity;
+    let nearest: Square | undefined, least = Infinity;
     for (const square of squares.values()) {
       const far = away(square), on = shown && far <= reach + spare;
       if (shown && far <= reach + spare + EARLY && square.mesh === undefined && square !== begun?.square) wanted.push(square);
       if (far < least && square.mesh !== null) { nearest = square; least = far; }
-      if (square.mesh && square.mesh.isEnabled(false) !== on) { square.mesh.setEnabled(on); any = true; }
-      if (square.mesh && far > reach + FORGET && meshes.size > 1) { forget(square); any = true; } // the last keeps the shader
+      if (square.mesh && square.mesh.isEnabled(false) !== on) square.mesh.setEnabled(on);
+      if (square.mesh && far > reach + FORGET && meshes.size > 1) forget(square); // the last keeps the shader
     }
     if (!meshes.size && !begun && !wanted.length && nearest) wanted.push(nearest);
     // The nearest is made first: taken from the end.
     if (wanted.length > 1) wanted.sort((a, b) => away(b) - away(a));
-    if (any) changed();
   }
   return {
     /** Its squares made so far: disabled past their reach. */
@@ -227,6 +224,7 @@ export function createStreets(scene: Scene, map: FieldMap, parts: readonly Terra
     show(on: boolean) { shown = on; },
     dispose() {
       gone = true;
+      batch.dispose();
       for (const mesh of meshes) mesh.dispose();
       meshes.clear();
       material.dispose();
