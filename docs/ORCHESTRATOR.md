@@ -32,16 +32,8 @@ comes back, and the worker ends with its topic.
     (`gh run list -b main -L 5`) after merging and before each checkpoint. Full checks run on GitHub, as many at once as you like; here one benchmark or `pnpm check --full` at a time, whoever runs it. No more code than the orchestrator can read before it is pushed.
   - Start a Haiku when there is work for it and go on with the same one (SendMessage) while that kind of work lasts. None on standby: once
     its cache has expired, its whole conversation is paid for again, and a new one begins at 38,000 tokens. One or two commands: do them yourself.
-- **A worker never waits longer than 4 minutes at a time.** Its cache lasts 5 minutes: after a longer wait its whole conversation is paid for
-  again, about 400,000 weighted tokens each time. On 1 January 2027 that was 31 % of four hours' use (40 waits). A job that takes longer runs in the
-  background with its output in a file, and the worker looks every 4 minutes (`timeout` 240 s, about 20,000 a look). When nothing but the job is left
-  and it takes over an hour, the worker reports and ends; the orchestrator, whose cache lasts an hour, reads the result.
-- **Long commands go through `pnpm job`,** not a waiting loop or log reading of the worker's own: `pnpm job run NAME [--heavy] -- COMMAND` in
-  the background, then `pnpm job wait NAME` with a 240 s timeout; it returns within 4 minutes with the verdict in a few lines ([TOOLS.md](TOOLS.md),
-  "Several agents on one computer"). Say so in the task. What it saves: `pnpm workers --cost --hours 4 --compare before-2027-01-01`.
-- **Starts on a device go through `pnpm devices starts`** ([TOOLS.md](TOOLS.md), "Starts on a device"), not a script of the worker's own:
-  cold starts on a phone, the tablet or the Quest (VR too), builds in turns, Fly to the flight, long frames, lost pictures and errors in one
-  table. It locks the device and tidies it up by itself.
+- **What holds for every worker** is the section "For the worker" below: a task names it instead of repeating it (`pnpm outline docs/ORCHESTRATOR.md
+  --section "For the worker"`), and adds only what is its own.
 - **Its name** starts with the copy: "env1: helicopter cyclic step". `pnpm workers` shows it.
 - **The cheapest model that will do,** and say the level:
 
@@ -53,14 +45,31 @@ comes back, and the worker ends with its topic.
 
 - **What the task says,** as the worker knows nothing of the conversation: the folder, by its whole path, and to work only there;
   what to do and why, in Frank's words where they matter; the files and doc sections to begin with; what was already
-  found out; what not to touch; how to check it; when it is done; to commit and `pnpm ship`; and to answer in under 200 words with
-  commits, numbers, what was not tested and what is left.
+  found out; what not to touch; how to check it; when it is done; and whether it ships itself (`pnpm ship`: low risk, no drawing or loading) or leaves the branch for review.
 - **The orchestrator's own work** is the architecture, who does what and when, and the review of what is complex; it may do a task or hand
   over a review as it sees fit (Frank, 2026-12-28). It does not measure, debug or drive devices itself: that is a worker's task too. A step costs it no
   more than a worker, but such work fills the conversation that has to remember what Frank said and what is under way.
 - **A task that is summarized again and again is too big:** split it. Each summary forgets details and is paid for.
 - **One task each.** Something new found on the way comes back in the answer, not as more work. A correction goes to the same
   worker while it is fresh (SendMessage); anything else to a new one.
+
+## For the worker
+Your task names this section; where the two differ, the task wins. AGENTS.md holds as always.
+- **Your place:** the copy that the task names (held for you already), its branch, and a scratch folder of your own. Change nothing in other copies, and not the live maps
+  (a trial: geodata's README, "A trial beside the live maps"). Push your branch and don't merge it, unless the task says so.
+- **Never wait longer than 4 minutes at a time.** Your cache lasts 5: after that your whole conversation is paid for again, some 400,000 weighted tokens
+  (on 1 January 2027 31 % of four hours' use, 40 waits). When nothing but a job of over an hour is left, report and end; the orchestrator reads its result.
+- **Long commands:** `pnpm job run NAME [--heavy] -- COMMAND` in the background, then `pnpm job wait NAME` with a 240 s timeout ([TOOLS.md](TOOLS.md), "Several agents
+  on one computer"); exit 3 means that it still runs. Several steps in one job, so that there is one wait. `--heavy` for baking, benchmarks and full checks: it doesn't start while
+  the computer is hot. At most 4 lanes of a bake while others work.
+- **Pictures:** numbers first (`pnpm shot --views`, `--same`), then words (`--ask`), and only then open one or two yourself ([TOOLS.md](TOOLS.md), "Pictures compared").
+  Open the game only with `launch()` from `apps/web/e2e/game.ts`, one browser at a time.
+- **Devices:** starts with `pnpm devices starts` ([TOOLS.md](TOOLS.md), "Starts on a device"), which locks and tidies up by itself. Otherwise lock for a round, and close your tabs after it. Don't restart adb's
+  server while others measure. On the Pavilion look at the lock before you switch its copy, and leave it clean on main.
+- **Reading and scripts:** `pnpm outline` before a file, no whole-file dumps. Look in TOOLS.md before you write a script; what you need twice belongs in a tool.
+- **Scenery** is finished when it looks right from 300 m (DECISIONS.md, "Maps and content"). What only shows from nearer goes into the answer.
+- **Found on the way:** into the answer, not into your work. Stuck on one thing for an hour: report with what works.
+- **The answer:** under 300 words, with commits, numbers, what was not tested and what is left.
 
 ## After it
 Read the diff, not only the answer. Of anything drawn, ask for `pnpm shot --views` with its limits and `--ask` (TOOLS.md, "Pictures compared"), and open one sheet yourself, not every picture. What changes loading or drawing is measured on the
