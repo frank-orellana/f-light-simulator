@@ -93,6 +93,9 @@ export function createSun(scene: Scene) {
         listed = aircraft;
       }
       plane.copyFrom(at);
+      // Where the aircraft is: the shadow map covers all in its list, and from the map's middle to the aircraft it is too coarse to show one.
+      nobody.position.copyFrom(at);
+      nobody.computeWorldMatrix(true);
       const towards = sun.direction; // no new vector each frame
       sun.position.set(at.x - towards.x * BEFORE, at.y - towards.y * BEFORE, at.z - towards.z * BEFORE);
       if (scenery) shade?.update(scenery.casters, scenery.version, eye, ground);
