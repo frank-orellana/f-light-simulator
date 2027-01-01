@@ -8,6 +8,7 @@ import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { FieldMap } from '@f-light/core/map';
 import type { Season, ShadowDetail } from '@f-light/core/settings';
@@ -33,6 +34,12 @@ export function createSun(scene: Scene) {
   sun.diffuse = new Color3(1, 0.97, 0.92);
   sun.shadowMinZ = 0;
   sun.shadowMaxZ = BEFORE + REACH;
+
+  // Always in the aircraft's shadow map, never drawn. What Babylon readies while nothing casts is built without shadows, and
+  // once more when something does: with no aircraft yet, behind the menu, half a second of shaders in Firefox made twice.
+  const nobody = new Mesh('nobody', scene);
+  nobody.setEnabled(false);
+  scene.removeMesh(nobody);
 
   let detail: ShadowDetail = 'off', sharper = false;
   let generator: DepthShadow | undefined;
@@ -60,6 +67,7 @@ export function createSun(scene: Scene) {
     shade = undefined;
     if (next !== 'off') {
       generator = new DepthShadow(sharper ? 2048 : 1024, sun);
+      generator.getShadowMap()!.renderList = [nobody];
       generator.bias = 0.00005; // the aircraft casts and nothing it shades casts: no acne to hide
       if (next === 'all' && !scene.getEngine().isWebGPU && scene.getEngine().version > 1) shade = createSceneryShade(scene, sun, sharper);
     }
@@ -92,12 +100,7 @@ export function createSun(scene: Scene) {
       }
       if (!generator) return;
       if (listed !== aircraft) {
-        const map = generator.getShadowMap()!;
-        // Babylon takes a disposed aircraft's meshes out of the list; what it readies while the list is
-        // empty is built without shadows, and a new list does not tell it.
-        const wasEmpty = !map.renderList?.length;
-        map.renderList = [...aircraft];
-        if (wasEmpty) for (const material of scene.materials) material.markDirty(true);
+        generator.getShadowMap()!.renderList = [nobody, ...aircraft];
         listed = aircraft;
       }
       plane.copyFrom(at);
