@@ -20,6 +20,7 @@
     "build-place": "node src/buildPlace.ts",
     "city-tiles": "node src/cityTiles.ts",
     "check-bridges": "node src/checkBridges.ts",
+    "check-seams": "node src/checkSeams.ts",
     "rebuild-places": "node src/rebuildPlaces.ts",
     "measure-trees": "node src/measureTrees.ts",
     "landmarks": "node src/landmarks.ts",
