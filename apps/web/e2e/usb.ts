@@ -35,13 +35,16 @@ export async function withDevice<T>(serial: string, use: () => Promise<T>, why =
 
 export const adbOf = (serial: string) => (...args: string[]) => execFileSync('adb', ['-s', serial, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
+/** Where the browser of a tab of browserTab's answers. */
+const endpoints = new WeakMap<Page, string>();
+
 /** What went wrong, a line each: none when every preset was measured. */
 export async function runOnUsb(run: UsbRun, say: (text: string) => void): Promise<string[]> {
   const adb = adbOf(run.serial);
   const undo: (() => unknown)[] = [];
   try {
     const search = new URLSearchParams({ bench: 'all', runs: 'full', presets: run.presets.join(','), ...run.query });
-    const page = run.app ? await appPage(run, undo) : await browserTab(run, adb, undo);
+    let page = run.app ? await appPage(run, undo) : await browserTab(run, adb, undo);
     // Its results carry this run's name and note. Done in the page, so it works for older builds too (--against).
     await page.addInitScript(({ id, from }) => {
       const send = window.fetch.bind(window);
@@ -58,7 +61,7 @@ export async function runOnUsb(run: UsbRun, say: (text: string) => void): Promis
     if (!await start.count()) return [await page.locator('body').innerText()];
     // On a phone on its side the card is taller than the screen, and in older builds (--against) it does not scroll.
     await start.evaluate((el) => { el.parentElement!.style.justifyContent = 'flex-end'; });
-    await start.click();
+    page = await press(page, run.app ? undefined : adb, undo);
     say('measuring');
     await page.waitForFunction(() => !document.querySelector('button'), undefined, { timeout: LONGEST_MS, polling: 2000 });
     const mine = readResults<{ session?: string; preset: string; error?: string }>().filter((one) => one.session?.endsWith(` ${run.id}`));
@@ -72,6 +75,33 @@ export async function runOnUsb(run: UsbRun, say: (text: string) => void): Promis
   } finally {
     for (const step of undo.reverse()) try { await step(); } catch (err) { console.warn(`${run.serial}: ${String(err)}`); }
   }
+}
+
+/**
+ * Start, with a finger on a phone and nobody attached to its tab: to Playwright's tabs Chrome says it is in full screen and keeps
+ * its bars (focus emulation, which Playwright turns on for each), and the Blackview drew 27 % fewer pixels. The tab, attached again.
+ */
+async function press(page: Page, adb: ((...args: string[]) => string) | undefined, undo: (() => unknown)[]): Promise<Page> {
+  const start = page.locator('button').last(), devtools = endpoints.get(page);
+  // Chrome's own bar, in the screen's pixels: the page begins below it.
+  const [, left, top] = /:id\/toolbar"[^>]*bounds="\[(\d+),\d+\]\[\d+,(\d+)\]"/.exec(adb && devtools ? adb('exec-out', 'uiautomator', 'dump', '/dev/tty') : '') ?? [];
+  const box = top ? await start.boundingBox() : null;
+  if (!box) { // the app, or a headset
+    await start.click();
+    return page;
+  }
+  const url = page.url(), scale = await page.evaluate(() => devicePixelRatio);
+  await page.context().browser()!.close(); // only lets go of it
+  const at = (corner: string, from: number, size: number) => String(Math.round(Number(corner) + (from + size / 2) * scale));
+  adb!('shell', 'input', 'tap', at(left, box.x, box.width), at(top, box.y, box.height));
+  await new Promise((done) => setTimeout(done, 3000));
+  const browser = await chromium.connectOverCDP(devtools!, { timeout: 15_000 });
+  undo.push(() => browser.close());
+  const again = browser.contexts()[0].pages().find((one) => one.url() === url);
+  if (!again) throw new Error('the tab is gone');
+  const missed = again.locator('button').last();
+  if (await missed.isVisible()) await missed.click();
+  return again;
 }
 
 async function appPage(run: UsbRun, undo: (() => unknown)[]): Promise<Page> {
@@ -133,7 +163,9 @@ export async function browserTab(run: Pick<UsbRun, 'url'>, adb: (...args: string
   const first = !quest && !context.pages().length ? context.waitForEvent('page', { timeout: 15_000 }) : undefined;
   if (first) adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'about:blank', '-p', app);
   const page = await (first ?? context.newPage());
-  undo.push(() => page.close());
+  const { targetInfo } = await (await context.newCDPSession(page)).send('Target.getTargetInfo');
+  undo.push(() => fetch(`${devtools}/json/close/${targetInfo.targetId}`)); // not by this connection, which press() ends
+  endpoints.set(page, devtools);
   await page.bringToFront();
   return page;
 }
