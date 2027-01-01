@@ -52,6 +52,21 @@ test('the loading screen waits for what comes, however slowly, but not for fine 
   assert.ok(!tilesAwaited(), 'one that there is not is no longer waited for');
 });
 
+test('a server that makes each tile is asked for four fine photos at a time, and for the ground beside them', async () => {
+  const { fetchPhoto, fetchTileFile } = await import('../src/render/worldFiles.ts');
+  const answers: (() => void)[] = [], asked: string[] = [];
+  Object.assign(globalThis, { __OWN_TILES__: [], caches: undefined, fetch: (url: string) => new Promise((done) => { asked.push(url); answers.push(() => { done(new Response('', { status: 404 })); }); }) });
+  const turn = () => new Promise((r) => setTimeout(r)), photos = Array.from({ length: 10 }, (_, i) => fetchPhoto(`17/3/${i}`));
+  await turn();
+  const ground = fetchTileFile('terrain', '12/3/3');
+  await turn();
+  assert.equal(asked.length, 5);
+  assert.match(asked[4], /terrain/);
+  while (answers.length) { answers.shift()!(); await turn(); }
+  assert.deepEqual(await Promise.all([ground, ...photos]), Array(11).fill(undefined));
+  assert.equal(asked.length, 11);
+});
+
 test('a photo no source has is told from one whose server did not answer, which may have it later', async () => {
   const { fetchPhoto } = await import('../src/render/worldFiles.ts');
   let status = 404;

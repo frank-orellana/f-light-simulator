@@ -56,6 +56,24 @@ async function fetchKept(url: string): Promise<Response> {
   return res;
 }
 
+/**
+ * Geodata, which gives each tile alone, looks for seconds for a photo before it says that no source has it. Without HTTP/2 a browser
+ * asks a server six files at a time: with no more than so many fine photos among them, the ground and the trees get by.
+ */
+const AT_ONCE = 4;
+let asking = 0;
+const turns: (() => void)[] = [];
+async function inTurn<T>(ask: () => Promise<T>): Promise<T> {
+  if (asking >= AT_ONCE) await new Promise<void>((go) => { turns.push(go); });
+  else asking++;
+  try {
+    return await ask();
+  } finally {
+    const next = turns.shift();
+    if (next) next(); else asking--;
+  }
+}
+
 /** Tiles being read, and when the last one was in, ms; 0: none yet. */
 let reading = 0, lastCame = 0;
 async function read<T>(body: Promise<T>): Promise<T> {
@@ -85,7 +103,7 @@ async function readFrom(url: string): Promise<Pack | undefined> {
 export async function fetchRemoteTile(file: string, of?: TileSource): Promise<Response | undefined> {
   const at = await remoteTileAt(file, of);
   if (!at) return undefined;
-  if (!at.packed) return fetchKept(at.url);
+  if (!at.packed) return isFine(file) ? inTurn(() => fetchKept(at.url)) : fetchKept(at.url);
   const tiles = await readFrom(at.url), tile = tiles && tileIn(tiles, file);
   return tile && new Response(tile, { headers: { 'content-type': file.includes('.jpg') ? 'image/jpeg' : 'application/octet-stream' } });
 }
