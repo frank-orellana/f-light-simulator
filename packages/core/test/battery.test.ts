@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createFlightModel, WHOOP, cadetSpec, TOURER } from '../src/aircraft.ts';
+import { SPORT_450 } from '../src/helicopters.ts';
 import { NEUTRAL } from '../src/input.ts';
 import { migrateProfile, defaultProfile, selectRealism, realismOf, REALISM_PRESETS } from '../src/profile.ts';
 import { FLAT_WORLD } from '../src/world.ts';
@@ -64,6 +65,35 @@ test('the battery runs down only when the player chooses it; in minutes on a dro
   assert.ok(charge(true, { model: 'airplane', spec: CADET }, 60, 0.6) < 1, 'an airplane too');
   assert.equal(defaultProfile().realBattery, false);
   assert.equal(migrateProfile({ version: 2, realBattery: true }).realBattery, true);
+});
+
+test('an empty battery gives nothing more: the motor stops, on a drone all four at once, and what flew comes down', () => {
+  const small = <T extends { capacity?: number }>(b: T): T => ({ ...b, capacity: 8 });
+  const heli = SPORT_450;
+  const crafts: Record<string, Parameters<typeof createFlightModel>[0]> = {
+    whoop: { model: 'quad', spec: { ...WHOOP, battery: small(WHOOP.battery) } },
+    cadet: { model: 'airplane', spec: { ...CADET, battery: small(CADET.battery!) } },
+    helicopter: { model: 'heli', spec: { ...heli, drive: heli.drive.kind === 'electric' ? { ...heli.drive, battery: small(heli.drive.battery) } : heli.drive } },
+  };
+  for (const [name, flight] of Object.entries(crafts)) {
+    const m = createFlightModel(flight, true), fly = (seconds: number, until = () => false) => {
+      for (let i = 0; i < seconds * 240 && !until(); i++) m.step({ ...NEUTRAL, throttle: 0.9 }, 1 / 240, FLAT_WORLD);
+    };
+    m.assist = 'trainer';
+    m.reset([0, 0, 0], 0, { agl: 60, speed: flight.model === 'airplane' ? 15 : 0 });
+    const power = m.state.power!;
+    fly(60, () => power.charge === 0);
+    assert.equal(power.charge, 0, name);
+    fly(0.5);
+    const high = m.state.position[1];
+    for (let i = 0; i < 240 * 40 && !m.state.crashed && !m.state.onGround; i++) {
+      fly(1 / 240);
+      assert.deepEqual([power.amps, power.charge], [0, 0], name);
+    }
+    assert.ok(m.state.position[1] < high - 30, `${name}: from ${high.toFixed(0)} m to ${m.state.position[1].toFixed(0)}`);
+    m.reset([0, 0, 0]);
+    assert.equal(m.state.power!.charge, 1, `${name}: a full one after a reset`);
+  }
 });
 
 test('the tourer burns its fuel in the realistic setting, about 40 L an hour at full power, and stops dry', () => {

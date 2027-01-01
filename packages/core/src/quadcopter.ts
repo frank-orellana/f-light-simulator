@@ -43,6 +43,8 @@ export interface QuadSpec {
 /** Crash speeds for a quad without its own (QuadSpec.crash), m/s. */
 export const DEFAULT_CRASH = { landing: 6, frame: 7 };
 
+const isEmpty = (m: ElectricPower) => m.state.charge === 0;
+
 /** What a level asks of the flight controller. */
 interface ModeTuning {
   /** Tilt at full stick in the levelled modes, rad; 0: never levels (acro). */
@@ -317,6 +319,8 @@ export class Quadcopter implements FlightModel {
     const power = this.power;
     power.rpm = rpm; power.amps = amps; power.thrust = thrust;
     power.volts = volts; power.charge = this.motors[0].state.charge;
+    // And it is empty for all four at once.
+    if (this.spec.battery.capacity && this.motors.some(isEmpty)) { for (const m of this.motors) m.state.charge = 0; power.charge = 0; }
 
     // The frame's drag along each body axis, and a little damping of its turning.
     const halfRho = 0.5 * air.density, { width, height } = this.spec.body, { top, side } = this.spec.drag;

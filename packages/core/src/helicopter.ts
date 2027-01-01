@@ -745,7 +745,8 @@ export class Helicopter implements FlightModel {
     const kv = d.kv * RPM, motor = omega * d.ratio;
     const cells = d.battery.cells, packR = cells * (d.battery.resistance ?? 0.005);
     const open = cells * (EMPTY_CELL + (FULL_CELL - EMPTY_CELL) * this.charge);
-    const amps = Math.max(0, (throttle * this.volts - motor / kv) / d.resistance);
+    // Empty, the pack gives nothing more: what is left is to autorotate.
+    const amps = d.battery.capacity && this.charge === 0 ? 0 : Math.max(0, (throttle * this.volts - motor / kv) / d.resistance);
     const drawn = amps * throttle;
     this.volts = Math.max(0, open - drawn * packR);
     if (d.battery.capacity) this.charge = Math.max(0, this.charge - drawn * dt / (d.battery.capacity * 3.6));
