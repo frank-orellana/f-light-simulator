@@ -454,7 +454,8 @@ A new screen with live values: add it to `apps/web/e2e/renders.ts`.
 USB phones and headsets are shared: `pnpm devices lock SERIAL --why "..."` before driving one,
 `pnpm devices unlock SERIAL` after; respect others' locks (`pnpm devices status`). The lock turns a
 phone to landscape; size its page with `phoneView` (`apps/web/e2e/game.ts`), never a fixed wide
-size, which leaves the screen half painted. **Before each round, and after the last one, close the tabs and
+size, which leaves the screen half painted. **Lock for a round, not for hours**: two workers' runs on one device at once spoil both, and a long lock keeps the others waiting.
+`pnpm bench --on` locks and unlocks by itself; a lock is the copy's, so two workers in one copy are not kept apart. **Before each round, and after the last one, close the tabs and
 pages that runs left on the device**, also when a run failed: one left open skews the next run. Look, don't
 assume: a device that drops off USB takes the connection with it, so its run cannot close its tab, and each new
 try opened one more (four on the kPad, 2026-12-29). `pnpm bench --on SERIAL` closes the benchmark's leftover
@@ -476,12 +477,14 @@ adb -s T102664GB21394591939 shell ip -f inet addr show wlan0   # no answer: its 
 - On USB too, `adb devices` shows it twice, and a lock holds only the name it was taken with: **always lock and check the USB serial**, whichever you use.
 - `adb reverse` and `forward` work over Wi-Fi as over the cable, so pages still open at `127.0.0.1`; each name has its own list of them.
 - `adb kill-server` drops every Wi-Fi device: connect again.
+- "disallowed connect to tcp:5300" from the Quest can take the adb server down for every device, those of other workers too. If `adb devices` then
+  shows none or does not answer: `adb start-server`, and `adb connect IP:5555` for each device on Wi-Fi.
 
 ### VR with nobody wearing it
 `pnpm bench --on SERIAL --vr --preset high --only woods,flight` does all of this (`apps/web/e2e/vr.ts`): the numbers come in
 the terminal and in `pnpm bench --history --device quest` under "VR", both eyes at each scene in `apps/web/.perf/shots/vr`: look at them, as
 a scene with half of it missing can be the faster one. `--map marshfield` streams the scenery as a player has it, `--map kbos` is Boston. A tree set in a copy inside
-`f-light-wt` needs `F_LIGHT_DATA=C:/dev/flight-simulator/data`. By hand, or in a script
+`f-light-wt` needs `F_LIGHT_DATA=C:/dev/flight-simulator/data`, for this command only (apps/tools/geodata/README.md, Env vars). By hand, or in a script
 (`browserTab` in `apps/web/e2e/usb.ts` does the first two steps):
 1. **Awake and "worn":** `adb -s SERIAL shell am broadcast -a com.oculus.vrpowermanager.prox_close`, again each minute: a headset lying still is
    put to rest, and pages then get no frames. `prox_open` undoes it. On USB also `svc power stayon true`; asleep, `input keyevent KEYCODE_WAKEUP`.

@@ -93,7 +93,7 @@ takes other ports when 4318 or 4319 is busy. Compare the page the port serves wi
 Two reasons why it may not: a geodata server whose port is taken goes on at another (its first line says which), and a
 device keeps the tiles it fetched for 10 minutes (`max-age=600`), so wait that long between before and after.
 
-To compare two builds of a place, serve each from a folder of its own (`F_LIGHT_PLACES`) with the same world tiles in it and
+To bake the tiles of two versions beside each other: apps/tools/geodata/README.md, "Tiles of two versions". To compare two builds of a place, serve each from a folder of its own (`F_LIGHT_PLACES`) with the same world tiles in it and
 `GEODATA_ON_DEMAND_TILES=0`. Else the server makes missing photos meanwhile, and where their source does not answer each waits 25 s
 and holds up the others: the bench gives up after 90 s and measures a scene still being built (`settled: false` in its result). What the folder lacks stays missing:
 tree tiles of other rules than today's (core `WORLD_TREE_RULES`) leave no forest beyond the place's own, and photo tiles not made yet leave grey, blurred patches.
@@ -305,6 +305,7 @@ For the frame rate without any limit use `pnpm bench`, which measures the work o
   of the station among them). `--against REF` measures that commit first, then this copy; `--only`, `--note` as usual; what each layer costs is always included.
   It takes the device's lock, opens a tab of its own, starts the benchmark, waits, shows the results, then closes the tab and puts back what it changed.
   A Quest need not be worn. The S21 Ultra: add `--app`, which measures in the dev app at 120 fps. A phone at its lock screen is refused: Frank unlocks it.
+  One run is one round: it frees the device after it, so don't lock it by hand for hours around several (TOOLS.md, Devices).
   Don't start two `--against` the same commit while either still builds: they share its copy. Code: `apps/web/e2e/usb.ts`.
 - **The benchmark by hand**, on a device that is not on USB:
   1. On the computer: `pnpm bench --serve`. It builds, then prints a short address.

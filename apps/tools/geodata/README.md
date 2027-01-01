@@ -221,6 +221,16 @@ Open `data/index.sqlite` in DBeaver or `sqlite3`; two built-in views help manage
 - `F_LIGHT_BUILD_CACHE`: place builder cache (default: the computer's shared one, below; else `<DATA>/cache/build`).
 - `F_LIGHT_PLACES`: built places (default: `<DATA>/places`).
 
+**`F_LIGHT_DATA` is for `pnpm bench`** (the trees of a copy in `f-light-wt`), set for that command only. Left set for a place build, the
+computer's shared build cache is not used and every source is downloaded again, unless `F_LIGHT_BUILD_CACHE` names that cache too.
+
+**Tiles of two versions**, to compare them: bake each from its own commit, with all three set, and neither touches the built places:
+
+```bash
+# city tiles within 2 km of Logan; once for each version, with a folder of its own, both at once if you like; the cache is the "buildCache" of ~/.f-light-sim/settings.json
+F_LIGHT_PLACES=D:/staging/before/places F_LIGHT_DATA=D:/staging/before F_LIGHT_BUILD_CACHE=D:/dev/flight-simulator/cache/geodata pnpm places city-tiles KBOS 2
+```
+
 ## One build cache for every copy
 
 Copies of the repo on one computer can share the place builder's cache, so that each source tile is
