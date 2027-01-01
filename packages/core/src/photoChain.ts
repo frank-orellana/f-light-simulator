@@ -1,4 +1,4 @@
-import type { TileKey } from './worldTiles.ts';
+import { ancestorTile, tileName, type TileKey } from './worldTiles.ts';
 
 /** Keep packaged levels and any streamed detail beyond them. A gap before
  * a bundled photo must never trigger a network request or stall the chain. */
@@ -9,3 +9,7 @@ export function photoChain<T extends TileKey>(chain: readonly T[], bundled?: Rea
   while (last >= 0 && !packed(chain[last])) last--;
   return last < 0 ? chain : chain.filter((t, i) => i >= last || packed(t));
 }
+
+/** Whether a window that shows photos up to a zoom takes this one: a finer one only where there is none of that zoom,
+ * as over packed photos, whose coarser levels are not asked for (photoChain). */
+export const windowTakes = (zoom: number, tile: TileKey, has: (name: string) => boolean) => tile.z <= zoom || !has(tileName(ancestorTile(tile, zoom)));

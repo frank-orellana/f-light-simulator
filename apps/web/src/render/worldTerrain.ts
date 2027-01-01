@@ -23,7 +23,7 @@ import {
   ancestorTile, COARSE_ZOOMS, MAX_TERRAIN_ZOOM, TILE_K, sampleSubChunk, skirtDepth, tileName, tileRect, WORLD_TILES, type DetailZone, type TileChoice, type TileKey, type TileRect,
 } from '@f-light/core/worldTiles';
 import { CITY_REACH, groundChoice } from '@f-light/core/startTiles';
-import { photoChain } from '@f-light/core/photoChain';
+import { photoChain, windowTakes } from '@f-light/core/photoChain';
 import type { TileGround, TileShape } from '@f-light/core/tileGround';
 import { TileTree, type TileNode } from '@f-light/core/tileTree';
 import type { FarVersion } from '@f-light/core/terrainMesh';
@@ -400,8 +400,10 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     }).catch(() => { if (!isGone()) dropImagery(name); });
   }
 
+  /** Whether a photo is fine enough for a window, and no finer than it must be. */
+  const suits = (w: PaintedGround, tile: TileKey) => windowTakes(w.zoom, tile, (name) => imagery.get(name)?.status === 'ok');
   /** Whether a window there is now shows a tile's photo. */
-  const inWindow = (tile: TileKey) => [...windows, ...sharp].some((w) => tile.z <= w.zoom && placeIn(w, tile));
+  const inWindow = (tile: TileKey) => [...windows, ...sharp].some((w) => placeIn(w, tile) && suits(w, tile));
   /** Photos that are only painted leave the graphics card, but those in the windows: these are painted again as the camera goes. */
   function letGo() {
     for (const entry of imagery.values()) {
@@ -447,7 +449,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       return;
     }
     const next = sharp.find((w) => !w.ready || leaves(w) || (w.fresh.length && clock - w.painted > SHARP_EVERY));
-    if (!next || !paintWindow(next, paintable().filter((e) => e.tile.z <= next.zoom))) return;
+    if (!next || !paintWindow(next, paintable().filter((e) => suits(next, e.tile)))) return;
     next.painted = clock;
     letGo();
   }
@@ -458,7 +460,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     for (const w of windows) if (!w.ready || w.fresh.length || leaves(w)) {
       yield;
       if (base !== ground) return;
-      done = paintWindow(w, paintable().filter((e) => e.tile.z <= w.zoom)) && done;
+      done = paintWindow(w, paintable().filter((e) => suits(w, e.tile))) && done;
     }
     if (done) letGo();
     else scheduleBaseFlush();
@@ -531,10 +533,10 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
             }
             if (!entry.overlapsBase) return;
             if (base && inBase(tile.z)) base.fresh.push(tile);
-            for (const w of windows) if (tile.z <= w.zoom) w.fresh.push(tile);
+            for (const w of windows) if (suits(w, tile)) w.fresh.push(tile);
             if (base?.fresh.length || windows.length) scheduleBaseFlush();
             for (const w of sharp) {
-              if (tile.z <= w.zoom && r.x1 > w.x - w.half && r.x0 < w.x + w.half && r.z1 > w.z - w.half && r.z0 < w.z + w.half) w.fresh.push(tile);
+              if (suits(w, tile) && r.x1 > w.x - w.half && r.x0 < w.x + w.half && r.z1 > w.z - w.half && r.z0 < w.z + w.half) w.fresh.push(tile);
             }
           });
         } catch {
