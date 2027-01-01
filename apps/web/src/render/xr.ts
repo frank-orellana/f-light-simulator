@@ -68,7 +68,7 @@ export async function enterVr(
   // High, missing 90 Hz), and fewer pixels towards the lenses' edges, where they blur anyway.
   if (session.supportedFrameRates?.includes(VR_FRAME_RATE)) session.updateTargetFrameRate?.(VR_FRAME_RATE).catch(() => {});
   xr.baseExperience.sessionManager.fixedFoveation = VR_FOVEATION;
-  const endHeadStart = giveHeadStart(scene.getEngine() as ThinEngine);
+  const endHeadStart = giveHeadStart(scene);
   const board = remotes && createXrBoard(scene, camera, () => remotes(session), onFrame);
   session.addEventListener('end', () => {
     board?.dispose();
