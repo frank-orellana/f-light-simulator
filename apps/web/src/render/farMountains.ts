@@ -13,7 +13,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import { decodeMountains, fogSlope, inSectors, MOUNTAIN_EYE, mountainMesh, mountainRidges, ridgeSlopes, skylineClear, type FarMountains } from '@f-light/core/farMountains';
+import { decodeMountains, fogSlope, MOUNTAIN_LOWEST, mountainMesh, mountainRidges, ridgeSlope, skylineClear, TAPER, tapered, type FarMountains } from '@f-light/core/farMountains';
 import type { FieldMap } from '@f-light/core/map';
 import { reportMissing } from '../platform/errors';
 import { placeFetch } from '../platform/placeFiles';
@@ -23,13 +23,6 @@ import { drawnLate } from './batch';
 const BEARINGS = 256, A_FRAME = 8;
 /** The skyline's height is evened out over so many bearings to each side: a wide ridge keeps its height, a small top alone has hardly any. */
 const EVEN = 3;
-/** From high up no faded ground tells where the fade begins: this far under the eye's level then, rise over distance. */
-const LOWEST = -0.05;
-/**
- * And they fade by their height over the field, whatever the eye's, up to this rise over distance: from high up it
- * looks over their low country, which the file leaves out.
- */
-const HIGH = 0.03;
 /** The air's own light on what is darker than it: so much of the difference is left. */
 const DARK = 0.6;
 /** They are clear at this part of the skyline's height. */
@@ -53,16 +46,14 @@ varying vec3 vAway;
 varying vec2 vUv;
 varying vec2 vSides;
 varying vec3 vAir;
-varying float vUp;
 void main() {
   vec4 p = world * vec4(position, 1.0);
   vAway = p.xyz - eye;
   vUv = uv;
   vSides = uv2;
   float level = length(vAway.xz);
-  // How clear the air leaves it, how much of its colour, and how it comes out of the ground's haze.
-  vAir = vec3(exp(-level / 90000.0), exp(-level / 20000.0), smoothstep(11500.0, 18000.0, level));
-  vUp = (position.y - ${MOUNTAIN_EYE.toFixed(1)}) / length(position.xz) * ${(1 / HIGH).toFixed(3)};
+  // How clear the air leaves it, how much of its colour, and how it comes out of the ground's haze, and begins round the field where the file does.
+  vAir = vec3(exp(-level / 90000.0), exp(-level / 20000.0), smoothstep(11500.0, 18000.0, level) * smoothstep(12000.0, 16000.0, length(position.xz)));
 #ifdef MULTIVIEW
   gl_Position = gl_ViewID_OVR == 0u ? viewProjection * p : viewProjectionR * p; // both eyes at once
 #else
@@ -78,7 +69,6 @@ varying vec3 vAway;
 varying vec2 vUv;
 varying vec2 vSides;
 varying vec3 vAir;
-varying float vUp;
 uniform sampler2D photo;
 uniform vec3 haze;
 uniform vec4 fade[${BEARINGS / 2}]; // two bearings each: the slope it begins at, and how fast it goes
@@ -92,7 +82,7 @@ void main() {
   int i = int(at);
   vec2 from = mix(fadeAt(i), fadeAt(i + 1), fract(at));
   float there = vAir.z * smoothstep(0.0, 5.0, min(vSides.x, vSides.y))
-    * smoothstep(0.0, 1.0, min(vUp, (vAway.y / length(vAway.xz) - from.x) * from.y));
+    * smoothstep(0.0, 1.0, (vAway.y / length(vAway.xz) - from.x) * from.y);
   const vec3 light = vec3(0.3, 0.6, 0.1);
   vec3 lit = texture2D(photo, vUv).rgb;
   vec3 over = mix(vec3(dot(lit, light)), lit, vAir.y) - haze;
@@ -116,8 +106,10 @@ export function createFarMountains(scene: Scene) {
   let mesh: Mesh | undefined, mountains: FarMountains | undefined, ridges: Float32Array | undefined, map: FieldMap | undefined, file: string | undefined, photo: Texture | undefined, next = 0;
   /** Which load is the last: one overtaken by another, of the same file too, comes to nothing. */
   let loads = 0;
-  /** How steeply the eye looks up at the faded ground, by bearing, and at the skyline; and the skyline's rise over the field. */
-  const slopes = new Float32Array(BEARINGS), tops = new Float32Array(BEARINGS), rises = new Float32Array(BEARINGS);
+  /** So many bearings are to be looked at anew, not eased: after a jump, and at first. */
+  let anew = 0;
+  /** How steeply the eye looks up at the faded ground, by bearing, and at the skyline; and how clear they are there. */
+  const slopes = new Float32Array(BEARINGS), tops = new Float32Array(BEARINGS), clear = new Float32Array(BEARINGS);
   /** For the shader: the slope the fade begins at, and one over how much of it there is, by bearing. */
   const fade = new Array<number>(BEARINGS * 2).fill(0);
 
@@ -141,18 +133,20 @@ export function createFarMountains(scene: Scene) {
   });
 
   // Made once, not each frame: garbage makes a phone stutter.
-  const eyeAt: [number, number, number] = [0, 0, 0], seen: [number, number] = [0, 0];
+  const eyeAt: [number, number, number] = [0, 0, 0];
   const groundAt = (x: number, z: number) => map?.world?.heightAt(x, z);
   const around = (b: number) => (b + BEARINGS) % BEARINGS;
 
+  const footAt = (b: number) => Math.max(MOUNTAIN_LOWEST, slopes[around(b - 1)], slopes[b], slopes[around(b + 1)]);
+  const riseAt = (b: number) => evened((n) => tops[around(b + n)]) - footAt(b);
   /** What the shader is told of a bearing, once those beside it are known. */
   function setFade(b: number) {
-    const top = evened((n) => tops[around(b + n)]), foot = Math.max(LOWEST, slopes[around(b - 1)], slopes[b], slopes[around(b + 1)]), rise = top - foot;
-    fade[b * 2] = foot;
-    fade[b * 2 + 1] = rise > 0 ? skylineClear(rise, evened((n) => rises[around(b + n)])) / (rise * WHOLE) : 0;
+    const rise = riseAt(b);
+    fade[b * 2] = footAt(b);
+    fade[b * 2 + 1] = rise > 0 ? tapered(clear, b) / (rise * WHOLE) : 0;
   }
 
-  function clear() {
+  function drop() {
     loads++;
     mesh?.dispose();
     photo?.dispose();
@@ -167,13 +161,13 @@ export function createFarMountains(scene: Scene) {
     };
     const [shape, picture] = await Promise.all([read(from.file).then((r) => r.arrayBuffer()), read(from.photo).then((r) => r.blob())]);
     if (turn !== loads) return;
-    const decoded = decodeMountains(shape), { positions, uvs, sides } = mountainMesh(decoded);
+    const decoded = decodeMountains(shape), { positions, uvs, sides, indices } = mountainMesh(decoded);
     const url = URL.createObjectURL(picture), done = () => URL.revokeObjectURL(url);
     photo = new Texture(url, scene, false, false, Texture.TRILINEAR_SAMPLINGMODE, done, done);
     photo.wrapU = photo.wrapV = Texture.CLAMP_ADDRESSMODE;
     material.setTexture('photo', photo);
     const data = new VertexData();
-    Object.assign(data, { positions, uvs, uvs2: sides, indices: decoded.triangles });
+    Object.assign(data, { positions, uvs, uvs2: sides, indices });
     mesh = new Mesh('farMountains', scene);
     data.applyToMesh(mesh);
     mesh.material = material;
@@ -183,8 +177,9 @@ export function createFarMountains(scene: Scene) {
     mesh.onAfterRenderObservable.add(() => scene.getEngine().setAlphaMode(Constants.ALPHA_DISABLE));
     mountains = decoded;
     ridges = mountainRidges({ positions });
-    slopes.fill(-1);
+    tops.fill(-1);
     fade.fill(0);
+    anew = BEARINGS + 2 * (EVEN + TAPER);
   }
 
   return {
@@ -192,36 +187,37 @@ export function createFarMountains(scene: Scene) {
       map = to;
       const from = shown ? to.mountains : undefined;
       if (from?.file === file) return;
-      clear();
+      drop();
       if (!from) return;
       file = from.file;
       const turn = loads;
       load(from, turn).catch((error: unknown) => {
         if (turn !== loads) return;
-        clear();
+        drop();
         reportMissing(`mountains ${from.file}`, error);
       });
     },
     /** Each frame: where the eye is. The faded ground is looked at a few bearings at a time. */
     update(eye: Vector3) {
       if (!mountains || !ridges || !map?.world) return;
-      if (Vector3.DistanceSquared(eye, before) > 300 ** 2) slopes.fill(-1); // a jump: all of it anew, not eased
+      if (Vector3.DistanceSquared(eye, before) > 300 ** 2) anew = BEARINGS + 2 * (EVEN + TAPER); // a jump
       before.copyFrom(eye);
       eye.toArray(eyeAt);
-      for (let i = 0; i < A_FRAME; i++) {
-        const b = next = (next + 1) % BEARINGS, step = 360 / BEARINGS, bearing = b * step * Math.PI / 180;
-        if (inSectors(mountains.sectors, b * step, 5)) {
-          const ease = slopes[b] === -1 ? 1 : 0.3; // no jumps in flight
-          slopes[b] += (fogSlope(groundAt, eyeAt, bearing) - slopes[b]) * ease;
-          ridgeSlopes(ridges, eye.x, eye.z, bearing, eye.y, MOUNTAIN_EYE, seen);
-          tops[b] += (seen[0] - tops[b]) * ease;
-          rises[b] += (seen[1] - rises[b]) * ease;
-        } else tops[b] = rises[b] = -1;
-        setFade(around(b - EVEN));
+      for (let i = anew || A_FRAME; i > 0; i--) { // after a jump all round at once, some 2 ms
+        const b = next = (next + 1) % BEARINGS, bearing = b / BEARINGS * 2 * Math.PI, ease = anew ? 1 : 0.3; // no jumps in flight
+        const top = ridgeSlope(ridges, eyeAt, bearing), known = around(b - EVEN);
+        if (top > -1) {
+          const foot = fogSlope(groundAt, eyeAt, bearing);
+          slopes[b] = tops[b] > -1 ? slopes[b] + (foot - slopes[b]) * ease : foot;
+          tops[b] = tops[b] > -1 ? tops[b] + (top - tops[b]) * ease : top;
+        } else slopes[b] = tops[b] = -1;
+        clear[known] += (skylineClear(riseAt(known)) - clear[known]) * ease;
+        setFade(around(known - TAPER));
       }
+      anew = 0;
     },
     dispose() {
-      clear();
+      drop();
       material.dispose();
     },
   };

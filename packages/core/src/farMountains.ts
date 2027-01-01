@@ -117,8 +117,46 @@ export function decodeMountains(buffer: ArrayBuffer): FarMountains {
   return { sectors, columns, rows, heights, triangles };
 }
 
-/** What a renderer needs of them: positions in the map's frame, places in the photo, and degrees to each side of the sector. */
-export function mountainMesh({ sectors, columns, rows, heights }: FarMountains) {
+/**
+ * How steeply under the eye's level they are seen down to, rise over distance: where they have faded wholly if no nearer
+ * ground hides more. And so deep their skirts hang, from an eye this far to the field's other side, m.
+ */
+export const MOUNTAIN_LOWEST = -0.05;
+const SKIRT_FROM = 30_000;
+
+/** The low edges, where the file leaves out the country at their foot (no higher than MOUNTAIN_EYE): triangle and corner of each. */
+function lowEdges({ rows, heights, triangles }: FarMountains): number[] {
+  const edges = new Set<number>(), open: number[] = [], next = (i: number) => (i % 3 === 2 ? i - 2 : i + 1);
+  for (let i = 0; i < triangles.length; i++) edges.add(triangles[i] * 65536 + triangles[next(i)]);
+  for (let i = 0; i < triangles.length; i++) {
+    const a = triangles[i], b = triangles[next(i)];
+    if (heights[a] <= MOUNTAIN_EYE && heights[b] <= MOUNTAIN_EYE && rows[a] + rows[b] > 0 && !edges.has(b * 65536 + a)) open.push(i);
+  }
+  return open;
+}
+
+/**
+ * What a renderer needs of them: positions in the map's frame, places in the photo, degrees to each side of the sector, and
+ * triangles, the farthest first. A skirt hangs from each low edge, so that from anywhere a mountain goes on down into the haze.
+ */
+export function mountainMesh(mountains: FarMountains) {
+  const open = lowEdges(mountains), count = mountains.columns.length, { sectors, triangles } = mountains;
+  const hung = new Map<number, number>(), from: number[] = [];
+  const under = (v: number) => {
+    let at = hung.get(v);
+    if (at === undefined) { hung.set(v, at = count + from.length); from.push(v); }
+    return at;
+  };
+  const indices: number[] = [];
+  for (let i = 0, k = 0; i < triangles.length; i += 3) {
+    for (; k < open.length && open[k] < i + 3; k++) {
+      const a = triangles[open[k]], b = triangles[open[k] % 3 === 2 ? open[k] - 2 : open[k] + 1];
+      indices.push(b, a, under(a), b, under(a), under(b));
+    }
+    indices.push(triangles[i], triangles[i + 1], triangles[i + 2]);
+  }
+  const all = (values: Uint16Array) => Uint16Array.from({ length: count + from.length }, (_, i) => values[i < count ? i : from[i - count]]);
+  const columns = all(mountains.columns), rows = all(mountains.rows);
   const n = columns.length, positions = new Float32Array(n * 3), uvs = new Float32Array(n * 2), sides = new Float32Array(n * 2);
   const total = sectors.reduce((sum, s) => sum + s.width, 0), before: number[] = [];
   sectors.reduce((sum, s) => { before.push(sum); return sum + s.width; }, 0);
@@ -126,11 +164,11 @@ export function mountainMesh({ sectors, columns, rows, heights }: FarMountains) 
     const part = Math.floor(columns[i] / (MOUNTAIN_COLUMNS + 1)), { start, width } = sectors[part];
     const across = columns[i] % (MOUNTAIN_COLUMNS + 1) / MOUNTAIN_COLUMNS * width;
     const bearing = (start + across) * RAD, d = mountainDistance(rows[i]);
-    positions.set([Math.sin(bearing) * d, heights[i], Math.cos(bearing) * d], i * 3);
+    positions.set([Math.sin(bearing) * d, i < count ? mountains.heights[i] : MOUNTAIN_LOWEST * (d + SKIRT_FROM), Math.cos(bearing) * d], i * 3);
     uvs.set([(before[part] + across) / total, rows[i] / MOUNTAIN_ROWS], i * 2);
     sides.set(width >= 360 ? [360, 360] : [across, width - across], i * 2); // all round: no sides
   }
-  return { positions, uvs, sides };
+  return { positions, uvs, sides, indices: n > 65535 ? Uint32Array.from(indices) : Uint16Array.from(indices) };
 }
 
 /**
@@ -178,32 +216,32 @@ function ridgeCell(x: number, z: number): number {
   return Math.min(RIDGE_ROWS, Math.max(0, row)) * RIDGE_BEARINGS + (b + RIDGE_BEARINGS) % RIDGE_BEARINGS;
 }
 
-/** How far each row of the ridges is, and where the next begins, squared (m); which way each bearing's cell ends. */
+/** How far each row of the ridges is, m, and so far from the eye they are looked for. */
 const ROW_AT = Float64Array.from({ length: RIDGE_ROWS + 1 }, (_, row) => mountainDistance(row * MOUNTAIN_ROWS / RIDGE_ROWS));
+/** Where each row of the ridges gives way to the next, squared (m), and none is nearer the field; which way each bearing's cell ends. */
+const NONE_TO = mountainDistance(-0.5 * MOUNTAIN_ROWS / RIDGE_ROWS) ** 2;
 const ROW_ENDS = Float64Array.from({ length: RIDGE_ROWS }, (_, row) => mountainDistance((row + 0.5) * MOUNTAIN_ROWS / RIDGE_ROWS) ** 2);
 const END_EAST = Float64Array.from({ length: RIDGE_BEARINGS }, (_, b) => Math.sin((b + 0.5) / RIDGE_BEARINGS * 2 * Math.PI));
 const END_NORTH = Float64Array.from({ length: RIDGE_BEARINGS }, (_, b) => Math.cos((b + 0.5) / RIDGE_BEARINGS * 2 * Math.PI));
 
 /**
- * How steeply the skyline of the mountains is looked up at along a bearing (radians) from a point, into out: from a height low and
- * from a height high there. -1: none there. Some each frame (farMountains.ts), so the cells are ridgeCell's without its
- * logarithm and arctangent: each is the last one's neighbour, or near it.
+ * How steeply the skyline of the mountains is looked up at along a bearing (radians) from a point. -1: none there.
+ * Some each frame (farMountains.ts), so the cells are ridgeCell's without its logarithm and arctangent: each is the last
+ * one's neighbour, or near it.
  */
-export function ridgeSlopes(ridges: Float32Array, x: number, z: number, bearing: number, low: number, high: number, out: [number, number]) {
+export function ridgeSlope(ridges: Float32Array, [x, y, z]: Readonly<Vec3>, bearing: number): number {
   const east = Math.sin(bearing), north = Math.cos(bearing), last = RIDGE_BEARINGS - 1;
-  let fromLow = -1, fromHigh = -1, r = 0, b = Math.round(bearing / (2 * Math.PI) * RIDGE_BEARINGS) & last;
-  for (let row = 0; row <= RIDGE_ROWS; row++) {
-    const d = ROW_AT[row], px = x + east * d, pz = z + north * d, far = px * px + pz * pz;
+  let most = -1, r = 0, b = Math.round(bearing / (2 * Math.PI) * RIDGE_BEARINGS) & last;
+  for (const d of ROW_AT) {
+    const px = x + east * d, pz = z + north * d, far = px * px + pz * pz;
+    if (far < NONE_TO) continue; // the field
     while (r < RIDGE_ROWS && far >= ROW_ENDS[r]) r++;
     while (r > 0 && far < ROW_ENDS[r - 1]) r--;
-    for (let turns = 0; turns < last && px * END_NORTH[b] - pz * END_EAST[b] >= 0; turns++) b = (b + 1) & last; // never for ever, at the very middle
+    for (let turns = 0; turns < last && px * END_NORTH[b] - pz * END_EAST[b] >= 0; turns++) b = (b + 1) & last; // never for ever
     for (let before = (b - 1) & last; px * END_NORTH[before] - pz * END_EAST[before] < 0; before = (b - 1) & last) b = before;
-    const top = ridges[r * RIDGE_BEARINGS + b];
-    fromLow = Math.max(fromLow, (top - low) / d);
-    fromHigh = Math.max(fromHigh, (top - high) / d);
+    most = Math.max(most, (ridges[r * RIDGE_BEARINGS + b] - y) / d);
   }
-  out[0] = fromLow;
-  out[1] = fromHigh;
+  return most;
 }
 
 const smooth = (from: number, to: number, x: number) => {
@@ -211,12 +249,21 @@ const smooth = (from: number, to: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/** How clear the mountains are as a whole at a bearing, 0..1, by their skyline's rise over the fogged ground, rise over distance: low over it only small tops would stand over the haze. */
+export const skylineClear = (overFog: number) => smooth(0.006, 0.03, overFog);
+
+/** Wholly gone at one bearing, they are wholly there this many on at the soonest. */
+export const TAPER = 8;
 /**
- * How clear the mountains are as a whole at a bearing, 0..1, by their skyline's rise over distance: over the fogged ground
- * as seen from the eye, and over MOUNTAIN_EYE. Low over the first, only small tops would stand over the haze; low over
- * the second, from which up they are drawn, only a thin strip along the top would float in the sky (a far, flat rim).
+ * How clear they are at a bearing, 0..1, no sooner clear than TAPER allows after one beside it where they are less so, or not there: a
+ * range that ends, or goes behind a fogged hill, thins out instead of breaking off.
  */
-export const skylineClear = (overFog: number, overField: number) => smooth(0.006, 0.03, overFog) * smooth(0.013, 0.02, overField);
+export function tapered(clear: ArrayLike<number>, at: number): number {
+  const n = clear.length;
+  let least = clear[at];
+  for (let i = 1; i < TAPER; i++) least = Math.min(least, clear[(at + i) % n] + i / TAPER, clear[(at - i + n) % n] + i / TAPER);
+  return least;
+}
 
 /** Whether a bearing (degrees) is in one of the sectors, or this near to it. */
 export const inSectors = (sectors: readonly MountainSector[], bearing: number, near = 0) =>
