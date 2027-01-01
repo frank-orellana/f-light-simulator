@@ -6,7 +6,7 @@ const SPIN = 0.25, EASE = 0.8;
 /** ms it stands still for that at the most: a map that hangs is no reason to stand for ever. */
 const LONGEST_REST = 15_000;
 /** The last of that work is still on the GPU then: it waits for so many frames in a row that took no longer than that, ms, and no longer in all. */
-const CALM = 3, IN_TIME = 34, LONGEST_CALMING = 700;
+const CALM = 6, IN_TIME = 34, LONGEST_CALMING = 700;
 
 /** rests: whether something goes on that would hold its frames. */
 export function createTurning(rests: () => boolean) {
