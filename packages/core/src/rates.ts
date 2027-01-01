@@ -152,19 +152,17 @@ export function convertRates(rates: QuadRates, to: RatesType): QuadRates {
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
-/**
- * Stored rates checked: every axis there and in range, or undefined. Rates saved before the
- * types came ({ centre, max, expo } per axis) are read as Actual.
- */
+/** Stored rates checked: a known type and every axis there, brought into range; or undefined. */
 export function normalizeRates(saved: unknown): QuadRates | undefined {
   if (typeof saved !== 'object' || saved === null) return undefined;
   const s = saved as Record<string, unknown>;
-  const type = (RATES_TYPES as readonly unknown[]).includes(s.type) ? s.type as RatesType : 'actual';
+  const type = RATES_TYPES.find((t) => t === s.type);
+  if (!type) return undefined;
   const out = { type } as QuadRates;
   for (const axis of AXES) {
     const r = s[axis] as Record<string, unknown> | null | undefined;
     if (typeof r !== 'object' || r === null) return undefined;
-    const rcRate = r.rcRate ?? r.centre, rate = r.rate ?? r.max, expo = r.expo;
+    const { rcRate, rate, expo } = r;
     if (!isNumber(rcRate) || !isNumber(rate) || !isNumber(expo)) return undefined;
     out[axis] = tidyAxis(type, { rcRate, rate, expo });
   }

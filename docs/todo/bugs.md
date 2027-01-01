@@ -71,10 +71,6 @@ Known issues, to deal with later:
       - [ ] In `worldTerrain.ts` the photo tiles at the local ground's edge are still decoded twice: an
         image for its canvas and a texture for their own mesh (the rest: done 2026-12-23).
 - [ ] **Checks, dev tools, single-format rule & docs hygiene:**
-      - [ ] Decide & clean up pre-launch legacy profile/settings/rates shims
-        (`packages/core/src/profile.ts`, `settings.ts`, `rates.ts`,
-        `apps/web/src/App.vue:786-799`) per `DECISIONS.md` ("One version of each file format
-        until launch").
       - [ ] Maintainability refactors (gradual): break up `apps/web/src/App.vue` (1,996 lines)
         into composables, and deduplicate the building and leaf helpers between `field.ts`
         (Codex's lane) and the `world*.ts` files (those share `worldFiles.ts` since 2026-12-23).

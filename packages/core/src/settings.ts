@@ -263,29 +263,18 @@ export function normalizeGraphics(saved: unknown): GraphicsSettings {
   const s = obj(saved);
   const d = defaultGraphics();
   const fov = obj(s.fov);
-  const renderScale = oneOf(s.renderScale, RENDER_SCALES, d.renderScale);
-  const radioVideo = oneOf(s.radioVideo, VIDEO_QUALITIES, d.radioVideo);
-  // Saved before scenery was a setting: the one of the preset the rest matches, so it stays that preset.
-  const matching = GRAPHICS_PRESETS.find((p) => [PRESETS[p], onPhone(p)].some((v) => v.renderScale === renderScale && v.radioVideo === radioVideo)
-    && (s.scenery === undefined || PRESETS[p].scenery === s.scenery));
-  // Saved when it was only on (MSAA) or off: as it was.
-  const antialias = typeof s.antialias === 'boolean' ? (s.antialias ? 'msaa' : 'off') : oneOf(s.antialias, ANTIALIASES, d.antialias);
-  const scenery = oneOf(s.scenery, SCENERY_DETAILS, matching ? PRESETS[matching].scenery : d.scenery);
-  // Likewise before shadows were.
-  const kept = matching && PRESETS[matching].scenery === scenery;
-  const shadows = oneOf(s.shadows, SHADOW_DETAILS, kept ? PRESETS[matching].shadows : d.shadows);
   return {
-    renderScale,
-    antialias,
+    renderScale: oneOf(s.renderScale, RENDER_SCALES, d.renderScale),
+    antialias: oneOf(s.antialias, ANTIALIASES, d.antialias),
     fpsLimit: oneOf(s.fpsLimit, FPS_LIMITS, d.fpsLimit),
     fov: Object.fromEntries(FOV_VIEWS.map((v) => [v, num(fov[v], -FOV_RANGE, FOV_RANGE, 0)])) as Record<FovView, number>,
-    radioVideo,
-    scenery,
-    shadows,
+    radioVideo: oneOf(s.radioVideo, VIDEO_QUALITIES, d.radioVideo),
+    scenery: oneOf(s.scenery, SCENERY_DETAILS, d.scenery),
+    shadows: oneOf(s.shadows, SHADOW_DETAILS, d.shadows),
     steadyTrees: oneOf(s.steadyTrees, STEADY_TREES, d.steadyTrees),
     season: oneOf(s.season, SEASONS, d.season),
     goggles: oneOf(s.goggles, GOGGLES_VIEWS, d.goggles),
-    // Settings saved before presets existed were the player's own: leave them alone.
+    // Settings that do not say are taken for the player's own, and left alone.
     autoPreset: bool(s.autoPreset, saved === undefined),
   };
 }
@@ -317,11 +306,7 @@ function normalizeLayout(places: unknown, itemScale: unknown): OsdLayout {
 const isEmptyLayout = (l: OsdLayout) => !Object.keys(l.itemScale).length
   && ORIENTATIONS.every((o) => !Object.keys(l.places[o]).length);
 
-/**
- * Fills in every missing or invalid field with its default; drops unknown elements. Settings
- * saved before layouts were per kind of aircraft had one layout: it becomes each kind's own,
- * so nothing the player placed moves.
- */
+/** Fills in every missing or invalid field with its default; drops unknown elements. */
 export function normalizeOsd(saved: unknown): OsdSettings {
   const s = obj(saved);
   const d = defaultOsd();
@@ -330,16 +315,10 @@ export function normalizeOsd(saved: unknown): OsdSettings {
   const itemOpacity = obj(s.itemOpacity);
   const layouts: Partial<Record<AircraftCategory, OsdLayout>> = {};
   const savedLayouts = obj(s.layouts);
-  if ('landscape' in savedLayouts || 'portrait' in savedLayouts || 'itemScale' in s) {
-    // Saved before layouts were per kind of aircraft: { landscape, portrait } and one itemScale.
-    const legacy = normalizeLayout(savedLayouts, s.itemScale);
-    if (!isEmptyLayout(legacy)) for (const c of AIRCRAFT_CATEGORIES) layouts[c] = normalizeLayout(savedLayouts, s.itemScale); // a fresh copy each: src/ has no structuredClone (ES2022 only)
-  } else {
-    for (const c of AIRCRAFT_CATEGORIES) {
-      const l = obj(savedLayouts[c]);
-      const layout = normalizeLayout(l.places, l.itemScale);
-      if (!isEmptyLayout(layout)) layouts[c] = layout;
-    }
+  for (const c of AIRCRAFT_CATEGORIES) {
+    const l = obj(savedLayouts[c]);
+    const layout = normalizeLayout(l.places, l.itemScale);
+    if (!isEmptyLayout(layout)) layouts[c] = layout;
   }
   return {
     units: oneOf(s.units, UNITS, d.units),

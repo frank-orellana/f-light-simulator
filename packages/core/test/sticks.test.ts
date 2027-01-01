@@ -32,7 +32,6 @@ test('stick positions and controls convert both ways', () => {
 
 test('stick modes are kept, and default to mode 2', () => {
   assert.equal(migrateProfile({ version: 2, stickMode: 3 }).stickMode, 3);
-  assert.equal(migrateProfile({ version: 2, touchStickMode: 1 }).stickMode, 1); // earlier name
   assert.equal(migrateProfile({ version: 2, stickMode: 7 }).stickMode, 2);
   assert.equal(migrateProfile({ version: 2 }).stickMode, 2);
   const p = migrateProfile({ version: 2, controllers: { a: { type: 'gamepad', mode: 3 }, b: { type: 'radio', mode: 9 } } });

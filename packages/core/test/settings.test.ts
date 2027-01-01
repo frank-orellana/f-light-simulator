@@ -58,7 +58,7 @@ test('the race info is shown in settings saved before it was an OSD element', ()
 });
 
 test('the on-screen sticks are shown unless turned off; they left the OSD', () => {
-  assert.equal(migrateProfile({ version: 2, touch: 'auto' }).touch, 'on'); // before 0.3
+  assert.equal(migrateProfile({ version: 2, touch: 'auto' }).touch, 'on'); // not one of them
   assert.equal(migrateProfile({ version: 2, touch: 'off' }).touch, 'off');
   assert.equal(migrateProfile({ version: 2 }).touch, 'on');
   const osd = normalizeOsd({ show: { sticks: true }, layouts: { landscape: { sticks: { x: 0, y: 0 } } } });
@@ -95,27 +95,15 @@ test('graphics presets are read from the values, and only an automatic one is lo
     assert.equal(withPreset(g, preset, false, true).antialias, 'msaa');
     assert.equal(presetOf(withPreset(g, preset, false, true)), preset);
   }
-  // The player's own settings from before presets are never changed automatically.
+  // Settings that do not say are the player's own, never changed automatically.
   assert.equal(normalizeGraphics({ renderScale: 1 }).autoPreset, false);
   assert.equal(normalizeGraphics(undefined).autoPreset, true);
 });
 
-test('settings saved before scenery and shadows existed keep their preset', () => {
-  const { scenery: _, shadows: __, season: ___, ...high } = { ...defaultGraphics(), ...PRESETS.high, autoPreset: false };
-  const p = migrateProfile({ ...defaultProfile(), graphics: high });
-  assert.equal(presetOf(p.graphics), 'high');
-  assert.equal(p.graphics.season, 'autumn');
-  // Saved with scenery but before shadows: the preset still holds.
-  const { shadows: ____, ...low } = { ...defaultGraphics(), ...PRESETS.low, autoPreset: false };
-  assert.equal(presetOf(migrateProfile({ ...defaultProfile(), graphics: low }).graphics), 'low');
-  // Saved when antialiasing was only on or off: the preset still holds, and off stays off.
-  for (const phone of [false, true]) for (const preset of GRAPHICS_PRESETS) {
-    const now = withPreset(defaultGraphics(), preset, true, phone);
-    assert.equal(presetOf(normalizeGraphics({ ...now, antialias: preset !== 'low' })), preset);
-    assert.equal(normalizeGraphics({ ...now, antialias: false }).antialias, 'off');
-  }
-  // Custom settings get the default shadows.
-  assert.equal(normalizeGraphics({ renderScale: 0.5 }).shadows, defaultGraphics().shadows);
+test('graphics settings that are missing or not known are the default\'s, each by itself', () => {
+  const high = { ...defaultGraphics(), ...PRESETS.high, autoPreset: false }, { scenery: _, ...less } = high;
+  assert.deepEqual(normalizeGraphics(less), { ...high, scenery: defaultGraphics().scenery });
+  assert.deepEqual(normalizeGraphics({ ...high, antialias: true, shadows: 'some' }), { ...high, antialias: defaultGraphics().antialias, shadows: defaultGraphics().shadows });
 });
 
 test('the welcome message shows till it is turned off, also for profiles saved before it', () => {
@@ -124,10 +112,8 @@ test('the welcome message shows till it is turned off, also for profiles saved b
   assert.equal(defaultProfile().showWelcome, true);
 });
 
-test('the look mode: glides back by default, a saved stays-turned switch becomes stay', () => {
+test('the look mode: glides back by default', () => {
   assert.equal(defaultProfile().lookMode, 'back');
-  assert.equal(migrateProfile({ version: 2, lookStays: true }).lookMode, 'stay');
-  assert.equal('lookStays' in migrateProfile({ version: 2, lookStays: true }), false, 'the old field dropped');
   assert.equal(migrateProfile({ version: 2, lookMode: 'quick' }).lookMode, 'quick');
   assert.equal(migrateProfile({ version: 2, lookMode: 'sideways' }).lookMode, 'back');
 });
@@ -155,16 +141,10 @@ test('the radio screen keeps a size with its place, within the range; the other 
   assert.deepEqual(places, { landscape: { radioScreen: at(1.5), attitude: { x: 0.2, y: 0.4 } }, portrait: { radioScreen: at(OSD_SCALE.max) } });
 });
 
-test('OSD layouts are per kind of aircraft; one saved before that becomes each kind\'s own', () => {
-  const old = { layouts: { landscape: { attitude: { x: 0.2, y: 0.1 } }, portrait: {} }, itemScale: { race: 1.5 } };
-  const osd = normalizeOsd(old);
+test('OSD layouts are per kind of aircraft', () => {
   const layout = { places: { landscape: { attitude: { x: 0.2, y: 0.1 } }, portrait: {} }, itemScale: { race: 1.5 } };
-  assert.deepEqual(osd.layouts, { airplane: layout, helicopter: layout, drone: layout });
-  assert.notEqual(osd.layouts.airplane, osd.layouts.drone); // changing one leaves the others
+  assert.deepEqual(normalizeOsd({ layouts: { drone: layout, helicopter: emptyOsdLayout() } }).layouts, { drone: layout });
   assert.deepEqual(osdLayoutOf(normalizeOsd({}), 'drone'), emptyOsdLayout());
-  // An empty old layout gives no kind a layout of its own.
-  assert.deepEqual(normalizeOsd({ layouts: { landscape: {}, portrait: {} }, itemScale: {} }).layouts, {});
-  assert.deepEqual(migrateProfile({ ...defaultProfile(), osd: old }).osd.layouts.helicopter, layout);
 });
 
 test('OSD elements for some aircraft only', () => {
