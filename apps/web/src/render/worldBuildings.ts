@@ -38,6 +38,7 @@ import { createPool } from './pool';
 import { memoryRoom } from '../platform/device';
 import { Footing, type BuildQueue } from './buildQueue';
 import { receiveShade } from './sceneryShade';
+import { standInFor } from './standIns';
 import { fetchSkyline, fetchTileFile, groundUnder, onPaving, pavingOf, type Clearance } from './worldFiles';
 
 /** Seconds between checking wanted building tiles around the camera. */
@@ -118,6 +119,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
   receiveShade(material, true);
   const concrete = concreteCloseUp(material);
   material.freeze();
+  for (const shadows of [true, false]) standInFor(scene, material, { colours: true, shadows });
   const batch = createBatch('worldBuildings', scene), pool = createPool(scene);
 
   const loaded = new Map<string, TileEntry>();
