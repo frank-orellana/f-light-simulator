@@ -221,7 +221,8 @@ the aircraft approaches, and some POIs ship with the app.
      overlap between airports and cannot fly anywhere. From z12 on they are cleaned as baked
      (`place/cleanPhoto.ts`): no bridges, shadows or boats on the water, no copy of our own
      bridges under them, and lawns that were pale that day are green (`place/photoLawns.ts`),
-     as is, in patches, the grass of airfields (`place/photoAirfields.ts`). Open regional orthophotos (MassGIS, US NAIP and others) where there are
+     as is, in patches, the grass of airfields (`place/photoAirfields.ts`); in photos of early spring
+     yards turn to grass and the ground of woods to litter (`place/photoYards.ts`). Open regional orthophotos (MassGIS, US NAIP and others) where there are
      some, else globally redistributable layers (ESA WorldCover, Sentinel-2 cloudless). Far trees
      use the same grid with a local origin per tile (safe for float32 thin instances under a
      floating origin).
