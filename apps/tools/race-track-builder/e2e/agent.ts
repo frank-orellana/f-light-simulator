@@ -9,6 +9,9 @@ import { join } from 'node:path';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { createServer } from 'vite';
 import { launch } from '../../../web/e2e/game.ts';
+import { help } from '../../../../scripts/help.ts';
+
+help(import.meta.url);
 
 const root = join(import.meta.dirname, '..'), repo = join(root, '../../..'), pictures = join(repo, '.cache/agent-trial');
 // In two halves: a file that has a model's whole name would stop its deletion.

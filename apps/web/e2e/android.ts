@@ -2,6 +2,9 @@
 import { execFileSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
+import { help } from '../../../scripts/help.ts';
+
+help(import.meta.url);
 
 const serial = process.argv[2];
 if (!serial) throw new Error('Pass one serial from adb devices.');

@@ -13,6 +13,9 @@ import { GNIS_SOURCE, gnisStateUrl, landmarksFromGnis } from './landmarks/gnis.t
 import { upsertLandmarks } from './landmarks/store.ts';
 import { landmarksFromSparql, WIKIDATA_ENDPOINT, WIKIDATA_KINDS, WIKIDATA_SOURCE, wikidataQuery, type SparqlResults, type WikidataArea } from './landmarks/wikidata.ts';
 import { UA } from './paths.ts';
+import { help } from '../../../../scripts/help.ts';
+
+help(import.meta.url);
 
 const [what, ...rest] = process.argv.slice(2);
 

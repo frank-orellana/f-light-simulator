@@ -2,6 +2,9 @@
 //   pnpm seed
 import { openIndex, upsertSources } from './db.ts';
 import { DEFAULT_SOURCES } from './defaultSources.ts';
+import { help } from '../../../../scripts/help.ts';
+
+help(import.meta.url);
 
 const db = openIndex();
 upsertSources(db, DEFAULT_SOURCES, true);

@@ -11,6 +11,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
+import { help } from '../../../../scripts/help.ts';
+
+help(import.meta.url);
 
 /** A twig off the branch: how far along the branch, 0 to 1; its angle from it, degrees, left below 0; its length. */
 type Twig = [along: number, angle: number, length: number];

@@ -8,6 +8,9 @@ import { DEFAULT_SOURCES } from './defaultSources.ts';
 import { PLACES_DIR } from './paths.ts';
 import { network } from './place/tiles.ts';
 import { bakeGlobalZooms } from './place/worldGlobal.ts';
+import { help } from '../../../../scripts/help.ts';
+
+help(import.meta.url);
 
 const args = process.argv.slice(2);
 const flag = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);

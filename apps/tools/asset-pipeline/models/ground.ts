@@ -8,6 +8,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync, crc32 } from 'node:zlib';
 import { dirname, resolve } from 'node:path';
 import { random } from '../../../../packages/core/src/map.ts';
+import { help } from '../../../../scripts/help.ts';
+
+help(import.meta.url);
 
 const SIZE = 512;
 /** Shades kept of each pattern: fewer make a smaller file, and these are not told apart. */

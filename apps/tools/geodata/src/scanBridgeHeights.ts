@@ -5,6 +5,9 @@ import { writeFileSync } from 'node:fs';
 import { bostonBridgeModels } from './place/bostonModels.ts';
 import type { BridgeHeights, Measured } from './place/bridgeHeights.ts';
 import { readScan } from './place/lidar.ts';
+import { help } from '../../../../scripts/help.ts';
+
+help(import.meta.url);
 
 const SCAN = 'https://s3-us-west-2.amazonaws.com/usgs-lidar-public/MA_CentralEastern_1_2021/';
 /** A measurement is of a square of this side, m, that has at least LEAST cells of deck, whose offsets differ by at most SPREAD, m (its middle 60%). */

@@ -9,6 +9,9 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { newDevToken } from '../../../scripts/devAdminToken.ts';
+import { help } from '../../../scripts/help.ts';
+
+help(import.meta.url);
 
 const port = Number(process.env.API_PORT ?? 8787);
 

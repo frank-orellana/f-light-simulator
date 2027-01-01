@@ -6,6 +6,9 @@ import { execSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { help } from './help.ts';
+
+help(import.meta.url);
 
 if (Number(process.versions.node.split('.')[0]) < 24) {
   console.error(`Node ${process.versions.node} is too old: this project needs 24 or newer.`);

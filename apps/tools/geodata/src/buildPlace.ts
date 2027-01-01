@@ -54,6 +54,9 @@ import { planAreas } from './place/sharpAreas.ts';
 import { bakeSingleImageryTile, resolveSourcesById, bakeWorldImagery, resolveWorldImagerySources } from './place/worldImagery.ts';
 import { bakeSingleTerrainTile, bakeWorldTiles } from './place/worldTerrain.ts';
 import { bakeWorldTrees } from './place/worldTrees.ts';
+import { help } from '../../../../scripts/help.ts';
+
+help(import.meta.url);
 
 const BUILDER = BUILDER_ID;
 type Step = 'ground' | 'terrain' | 'features' | 'mountains' | 'skyline';

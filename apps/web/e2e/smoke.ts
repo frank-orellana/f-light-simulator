@@ -15,6 +15,9 @@ import { chromium, firefox, webkit, type Browser } from 'playwright';
 import { preview } from 'vite';
 import { checkFlight, checkPicture, flyFromWelcome } from './freeFlight.ts';
 import { drawWith } from './game.ts';
+import { help } from '../../../scripts/help.ts';
+
+help(import.meta.url);
 
 const TIMEOUT_MS = 60_000; // per step: loading the map and models can be slow without a GPU
 

@@ -8,6 +8,9 @@ import { parseCsv } from './csv.ts';
 import { ensureSourcesSeeded, openIndex } from './db.ts';
 import { DEFAULT_SOURCES } from './defaultSources.ts';
 import { CACHE, UA } from './paths.ts';
+import { help } from '../../../../scripts/help.ts';
+
+help(import.meta.url);
 
 const PAGE = 'https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

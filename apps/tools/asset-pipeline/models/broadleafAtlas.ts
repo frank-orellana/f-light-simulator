@@ -15,6 +15,9 @@ import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
+import { help } from '../../../../scripts/help.ts';
+
+help(import.meta.url);
 
 interface Picture { data: Buffer; width: number; height: number }
 interface Anchor { x: number; y: number; a: number }
