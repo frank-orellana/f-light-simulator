@@ -402,8 +402,8 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     void withTexture(entry.file!, isGone, (texture) => {
       entry.unpacking = false;
       entry.texture = texture;
-      wait = 0; // paints what waited for it
       if (windows.length) scheduleBaseFlush();
+      if (sharp.length) builds.addQuick(sharp, paintSharp);
     }).catch(() => { if (!isGone()) dropImagery(name); });
   }
 
@@ -499,6 +499,12 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     }
   }
 
+  /** Whether a coarser photo over it has come. */
+  function hasCoarser(tile: TileKey) {
+    for (let z = tile.z - 1; z >= WORLD_TILES.minZoom; z--) if (imagery.get(tileName(ancestorTile(tile, z)))?.arrived) return true;
+    return false;
+  }
+
   function loadImagery(tile: TileKey) {
     const name = tileName(tile), forMap = map!;
     const r = tileRect(forMap.origin!, tile);
@@ -515,7 +521,8 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
           return;
         }
         entry.arrived = true;
-        wait = 0; // immediately descend to finer child imagery tiles
+        // At once to the finer photos below it, unless those were asked for as a coarser one came: choosing tiles is a millisecond of a headset's.
+        if (!hasCoarser(tile)) wait = 0;
         if (insideLocal(r) && !(base && inBase(tile.z)) && !inWindow(tile)) { // only painted, and not yet: as those let go of
           entry.file = blob;
           entry.status = 'ok';
