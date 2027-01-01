@@ -9,14 +9,20 @@ import { FxaaPostProcess } from '@babylonjs/core/PostProcesses/fxaaPostProcess';
 import type { Scene } from '@babylonjs/core/scene';
 
 export function createFxaa(scene: Scene) {
-  let on: Camera | undefined, pass: FxaaPostProcess | undefined;
+  let on: Camera | undefined, pass: FxaaPostProcess | undefined, attached = false;
   return {
     /** The camera whose picture is smoothed, or none: may be called every frame. */
     update(camera: Camera | undefined) {
-      if (camera === on) return;
-      if (on) pass?.dispose(on);
-      on = camera;
-      pass = camera && new FxaaPostProcess('fxaa', 1, camera, undefined, scene.getEngine() as Engine);
+      if (camera !== on) {
+        if (on) pass?.dispose(on);
+        on = camera;
+        pass = camera && new FxaaPostProcess('fxaa', 1, null, undefined, scene.getEngine() as Engine);
+        attached = false;
+      }
+      // Not before its shader is made: the picture would go to a pass that draws nothing yet, and the screen be all sky.
+      if (attached || !on || !pass?.isReady()) return;
+      on.attachPostProcess(pass);
+      attached = true;
     },
   };
 }

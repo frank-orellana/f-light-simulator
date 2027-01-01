@@ -264,6 +264,9 @@ export function countBuffers(scene: Scene): number {
 /** Whose spot the pilot was last given (PILOT): a renderer made again for the same map leaves them where the flight put them. */
 let pilotOf: FieldMap | undefined;
 
+/** How long scenery of another detail may stay for what is to replace it, ms: two of them take the memory of two. */
+const KEPT_MS = 5000;
+
 export function startRenderer(
   canvas: HTMLCanvasElement,
   onFrame: (elapsed: number) => AircraftState,
@@ -377,9 +380,18 @@ export function startRenderer(
   const sharpen = () => { for (const texture of scene.textures) sharpenOne(texture); };
   // Once whoever makes it has set its own level.
   scene.onNewTextureAddedObservable.add((texture) => { queueMicrotask(() => sharpenOne(texture)); });
-  function setMap(map: FieldMap) {
-    field?.dispose();
-    airfieldAids?.dispose();
+  /** The map's scenery as it was before its detail changed: in sight until the new one can be drawn, which waits for its shaders and trees. */
+  let before: { drop(): void; until: number } | undefined;
+  function dropBefore() {
+    before?.drop();
+    before = undefined;
+  }
+  function setMap(map: FieldMap, keep = false) {
+    const old = field, aids = airfieldAids, drop = () => { old?.dispose(); aids?.dispose(); };
+    if (!keep) dropBefore();
+    if (keep && !before) before = { drop, until: performance.now() + KEPT_MS };
+    else drop(); // changed again before it could be drawn: what is in sight stays
+    warm = false; // its scenery's shaders, also when its detail changed behind the menu
     ({ scenery, season } = getGraphics());
     world.setMap(map, scenery, season);
     farMountains.setMap(map, scenery === 'high' || scenery === 'ultra');
@@ -794,7 +806,7 @@ export function startRenderer(
     if (engine.getHardwareScalingLevel() !== level) engine.setHardwareScalingLevel(level);
 
     setSteadyTrees(scene, graphics.steadyTrees);
-    if (fieldMap && graphics.scenery !== scenery) setMap(fieldMap);
+    if (fieldMap && graphics.scenery !== scenery) setMap(fieldMap, true);
     if (graphics.scenery !== trainingQuality) {
       trainingQuality = graphics.scenery;
       training?.dispose();
@@ -814,6 +826,7 @@ export function startRenderer(
     const state = onFrame(dt);
     if (stopped) return; // by the game, in onFrame: too slow, it changes to a preset with other antialiasing, in a new view
     const simEnd = performance.now();
+    if (before && (now > before.until || (field?.whole && scene.isReady()))) dropBefore();
     if (!drawing && warm) return;
     const { position, orientation } = state;
 
@@ -977,12 +990,12 @@ export function startRenderer(
       if (!rebuild && map === fieldMap) return placePilot(map); // built already, behind the menu or for the last flight
       if (!rebuild && field && fieldMap && sameButObjects(map, fieldMap)) {
         warm = false;
+        dropBefore();
         if (map.structures !== fieldMap.structures) field.setBuildings(map.structures);
         if (map.objects !== fieldMap.objects) field.setObjects(map.objects);
         fieldMap = map;
         return placePilot(map);
       }
-      warm = false; // its scenery's shaders
       setMap(map);
       applyDebugLayers();
     },

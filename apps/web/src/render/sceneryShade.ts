@@ -333,6 +333,8 @@ function createTier(scene: Scene, sun: DirectionalLight, { reach, step, size: wa
   const pixel = (2 * reach) / size;
   // A light that lights nothing, to draw the map from.
   const light = new DirectionalLight(`sceneryShade${reach}`, Vector3.Down(), scene);
+  // Off all meshes before it is turned off: Babylon takes a light turned off for one gone, and draws nothing that had it until its new shader is made.
+  scene.removeLight(light);
   light.setEnabled(false);
   light.shadowFrustumSize = 2 * reach;
   light.shadowMinZ = 0;

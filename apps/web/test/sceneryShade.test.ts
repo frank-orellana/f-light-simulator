@@ -7,6 +7,7 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
 import { ShaderStore } from '@babylonjs/core/Engines/shaderStore.js';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
+import type { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
 import { Scene } from '@babylonjs/core/scene.js';
@@ -38,9 +39,22 @@ test('Babylon is given one of each group of casters alike, not all', () => {
   new FreeCamera('camera', new Vector3(0, 2, -5), scene);
   const shade = createSceneryShade(scene, new DirectionalLight('sun', new Vector3(-1, -2, 1), scene), false);
   shade.update(() => ({ trees: [], buildings }), 1, Vector3.Zero(), () => 0);
-  const lists = scene.lights.map((light) => light.getShadowGenerator()?.getShadowMap()?.renderList?.map((mesh) => mesh.name)).filter((list) => list?.length);
+  const lists = scene.textures.map((map) => (map as RenderTargetTexture).renderList?.map((mesh) => mesh.name)).filter((list) => list?.length);
   assert.ok(lists.length > 0, 'a map has casters');
   for (const list of lists) assert.deepEqual(list, ['a', 'c']);
+});
+
+test('turning the shadows on takes no light from a mesh: Babylon would not draw it until its new shader is made', () => {
+  const scene = new Scene(new NullEngine()), sun = new DirectionalLight('sun', new Vector3(-1, -2, 1), scene);
+  const ground = MeshBuilder.CreateBox('ground', {}, scene);
+  ground.material = new StandardMaterial('m', scene);
+  new FreeCamera('camera', new Vector3(0, 2, -5), scene);
+  scene.render();
+  const defines = ground.subMeshes[0].materialDefines!;
+  assert.equal(defines._areLightsDisposed, false);
+  createSceneryShade(scene, sun, false);
+  assert.deepEqual(ground.lightSources, [sun]);
+  assert.equal(defines._areLightsDisposed, false);
 });
 
 test('the shadow shader has no function that takes an array: Chrome 160 on Android refuses one longer than its textures', () => {

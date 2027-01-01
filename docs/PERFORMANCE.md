@@ -1565,6 +1565,14 @@ So the order matters (`startScene` and `menuLoading` in `App.vue`):
    for at once (`worldTerrain.ts`): level by level the Mall's photos took 5.3 s, now 2.4 s. The loading screen, High,
    1920 × 947, before -> after: National Mall 6.1 -> 5.4 s, Boston 4.5 -> 4.1 s, Marshfield 2.6 -> 2.5 s.
 
+Another graphics preset in a flight builds the map's own scenery anew, with new shaders, and what has no shader yet is
+not drawn. So that the ground does not go for a moment (0.1 to 0.4 s on a PC):
+- the scenery as it was stays until the new one has its shaders and trees, 5 s at most (`before` in `scene.ts`);
+- behind the menu the new one is drawn until it is ready (`warm`);
+- a pass over the whole picture (`fxaa.ts`) goes on the camera only once its shader is made: until then it shows nothing at all;
+- a light is turned off only once it is off the scene's list (`sceneryShade.ts`): Babylon draws with the shader it had while
+  the next is made, but not for a mesh that lost a light.
+
 What it hides was no one thing: builds, shaders got ready, photos handed to the GPU, all in the first 4 to 5 s of a flight.
 The 20 s from the first moment the player sees it, Fly pressed 1.5 s after the menu, 1920 × 1009, RTX 2060 (2026-12-28), before -> after:
 

@@ -44,7 +44,7 @@ import type { TreeBox } from './worldTrees';
 import { createMapObjects, paintedMesh } from './mapObjects';
 import { buildRunwayOverlay } from './runwayOverlay';
 import { createTreeBatches, isSkipped } from './treeBatch';
-import { createBatch, isBatched, isDrawnLate } from './batch';
+import { createBatch, isBatched, isDrawnLate, setBatched } from './batch';
 import { createPool } from './pool';
 import type { BuildQueue } from './buildQueue';
 import { slabTop, type GroundPart } from './onGround';
@@ -245,6 +245,8 @@ export interface Field {
   casters(): Casters;
   /** The trees' meshes (a part and tile each); grows as trees load. */
   readonly trees: readonly Mesh[];
+  /** Whether its trees are planted too, which come last, or could not be. */
+  readonly whole: boolean;
   /** Another number whenever the casters change, no two fields' the same. */
   readonly version: number;
   /** Whether mesh is a tile of trees, houses or streets with no part within reach (level metres) of (x, z). */
@@ -378,7 +380,7 @@ export function buildField(
   /** What casts shadows: the map's own buildings, and the objects placed on it. */
   const buildings = () => [...builtStructures.buildings, ...authored.meshes];
   // The trees that cast the scenery's shadows: never drawn by a camera (vegetation.ts Planted.casters).
-  const treeCasters: Mesh[] = [], shadowOnly = new Set<AbstractMesh>();
+  const treeCasters: Mesh[] = [];
 
   // The perimeter is drawn by boundary.ts, at the active view's.
   const trees: Mesh[] = [], reaches = new Map<Mesh, number>();
@@ -403,13 +405,13 @@ export function buildField(
   let stale = true, treesStale = true;
   const laidOn = [...parts, ...builtStructures.slabs];
   const streets = createStreets(scene, map, parts.length ? laidOn : parts, scenery, () => { stale = true; });
-  scene.getActiveMeshCandidates = () => {
+  const candidates = scene.getActiveMeshCandidates = () => {
     if (treesStale) {
       treeBatches.look();
       treesStale = false;
     }
     if (watch.changed() || stale) {
-      let looked = scene.meshes.filter((m) => !shadowOnly.has(m) && !isBatched(m) && (!(m instanceof Mesh && (reaches.has(m) || streets?.meshes.has(m))) || m.isEnabled(false)));
+      let looked = scene.meshes.filter((m) => !isBatched(m) && (!(m instanceof Mesh && (reaches.has(m) || streets?.meshes.has(m))) || m.isEnabled(false)));
       const late = looked.filter(isDrawnLate);
       if (late.length) looked = [...looked.filter((m) => !isDrawnLate(m)), ...late];
       // Held against the camera by the box around them, not only the ball: a street or a taxiway fills little of that.
@@ -430,7 +432,7 @@ export function buildField(
     castersAsked = true;
     inSlices(toCast.steps(), () => removed).then((made) => {
       if (!made) return;
-      for (const mesh of made.meshes) { freezeStill(mesh); shadowOnly.add(mesh); }
+      for (const mesh of made.meshes) { freezeStill(mesh); setBatched(mesh); }
       meshes.push(...made.meshes);
       treeCasters.push(...made.meshes);
       stale = true;
@@ -497,7 +499,7 @@ export function buildField(
   }
   // Trees, the map's and those from a file (FieldMap.treeFile): planted when the file and
   // the models have loaded (none if they fail: the photo still shows the woods).
-  let removed = false;
+  let removed = false, whole = false;
   void Promise.all([loadTreeFile(map), loadTrees(scene, scenery)]).then(async ([fromFile, models]) => {
     if (removed) { disposeTrees(models); return; }
     if (onTreeBox) {
@@ -525,13 +527,14 @@ export function buildField(
     lastEye.x = Infinity; // show and hide the new tiles at the next update
     planted.show(season);
     forests.push(planted);
-  }).catch((e: unknown) => { if (!scene.isDisposed) reportMissing('trees', e); });
+  }).catch((e: unknown) => { if (!scene.isDisposed) reportMissing('trees', e); }).finally(() => { whole = true; });
   return {
     casters() {
       askCasters();
       return { trees: treesShown ? treeCasters : [], buildings: buildingsShown ? buildings() : [], treeReach, reach };
     },
     trees,
+    get whole() { return whole; },
     get version() { return version; },
     ground: laidOn,
     tileBeyond: (mesh, x, z, reach) => (isTree.has(mesh) || isHouse.has(mesh) || !!streets?.meshes.has(mesh as Mesh)) && levelDistance(mesh, x, z) > reach,
@@ -601,7 +604,7 @@ export function buildField(
     dispose() {
       removed = true;
       watch.dispose();
-      scene.setDefaultCandidateProviders();
+      if (scene.getActiveMeshCandidates === candidates) scene.setDefaultCandidateProviders(); // else another field's, built before this one went (scene.ts)
       const materials = new Set([...meshes.map((m) => m.material), ...authored.materials]);
       for (const m of nearest?.materials ?? []) materials.add(m);
       ground.dispose();
