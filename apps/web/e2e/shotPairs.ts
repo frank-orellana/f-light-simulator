@@ -97,6 +97,8 @@ export async function shotPairs(browser: Browser, list: string, out: string, sid
     } finally { await server.close(); }
   }
 
+  // A run that broke off leaves a part of its pictures: the next one into the same folder would compare only those, and say nothing.
+  if (sides.after) for (const s of shots) if (existsSync(s.after) && !existsSync(s.before)) failed.push(`${s.name}: no picture from before; take both sides again`);
   const compared = await Promise.all(shots.filter((s) => existsSync(s.before) && existsSync(s.after) && !failed.some((f) => f.includes(` ${s.name}:`)))
     .map(compare));
   compared.sort((a, b) => b.differs.share - a.differs.share);
