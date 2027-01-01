@@ -269,16 +269,18 @@ test('one step of a spinning body with no moment keeps its spin energy, and flie
   }));
 });
 
-test('a body tumbling fast with no moment keeps its spin energy for as long as it tumbles', async () => {
+test('a body tumbling fast with no moment keeps its spin energy, each step that it turns faster than the limit', async () => {
   const inertia = fc.tuple(fc.double({ min: 0.2, max: 1, noNaN: true }), fc.double({ min: 0.2, max: 1, noNaN: true }), fc.double({ min: 0.2, max: 1, noNaN: true })).map((i): Vec3 => i);
   const rates = fc.tuple(fc.double({ min: -150, max: 150, noNaN: true }), fc.double({ min: -150, max: 150, noNaN: true }), fc.double({ min: -150, max: 150, noNaN: true }))
     .map((w): Vec3 => w).filter((w) => Math.hypot(...w) > 81);
   await fc.assert(fc.property(rates, inertia, (w, I) => {
-    const s = flying([0, 0, 0], [0, 0, 0], { rates: [...w] }), energy = () => s.rates.reduce((sum, v, i) => sum + I[i] * v * v, 0), was = energy();
-    for (let i = 0; i < 240; i++) integrate(s, { mass: 1, inertia: I }, [0, 0, 0], [0, 0, 0], 1 / 240);
-    const now = energy() / was;
-    // Above the limit it is kept; slower about its light axes than the limit, the step may still add to it.
-    assert.ok(now > 0.999 && (now < 1.001 || Math.hypot(...s.rates) < 81), `its energy went to ${now} of what it was`);
+    const s = flying([0, 0, 0], [0, 0, 0], { rates: [...w] }), energy = () => s.rates.reduce((sum, v, i) => sum + I[i] * v * v, 0);
+    for (let i = 0; i < 240; i++) {
+      // Slower about its light axes it can dip under the limit, where the step adds to it as it always did.
+      const was = energy(), fast = Math.hypot(...s.rates) > 80.001;
+      integrate(s, { mass: 1, inertia: I }, [0, 0, 0], [0, 0, 0], STEP);
+      assert.ok(!fast || Math.abs(energy() / was - 1) < 1e-12, `step ${i}: its energy went to ${energy() / was} of what it was`);
+    }
   }));
 });
 
