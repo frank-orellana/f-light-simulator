@@ -13,7 +13,7 @@ import type { FieldMap } from '@f-light/core/map';
 import type { Season, ShadowDetail } from '@f-light/core/settings';
 import { sunOver } from '@f-light/core/sun';
 import { createAircraftShade } from './aircraftShade';
-import { createSceneryShade, DepthShadow, type Casters } from './sceneryShade';
+import { createSceneryShade, DepthShadow, type Casters, giveNoMap } from './sceneryShade';
 
 /**
  * The aircraft's shadow map: the light sits this far before the aircraft (metres, towards
@@ -46,7 +46,7 @@ export function createSun(scene: Scene) {
   const bind = sun.transferTexturesToEffect.bind(sun);
   sun.transferTexturesToEffect = (effect, index) => {
     if (!generator) {
-      effect.setDepthStencilTexture(`shadowTexture${index}`, null);
+      giveNoMap(effect, `shadowTexture${index}`);
       sun._uniformBuffer.updateFloat4('shadowsInfo', 1, 1, 1, 0, index); // as dark as in the light
     }
     return bind(effect, index);

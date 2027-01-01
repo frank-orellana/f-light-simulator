@@ -234,6 +234,16 @@ export function relate({ tiers, matrices, place, parts }: Pick<Shades, 'matrices
   });
 }
 
+/**
+ * Gives a shader no map, while it is still drawn with after the maps went. One made ready only as they did never had any:
+ * its sampler would still be on the first unit, with a picture of another kind, and WebGL draws nothing then.
+ */
+export function giveNoMap(effect: Effect, sampler: string) {
+  effect.setDepthStencilTexture(sampler, null);
+  const unit = effect.getSamplers().indexOf(sampler);
+  if (unit >= 0) effect.setInt(sampler, unit);
+}
+
 /** Multiplies the scenery's shade into the sun's other shadow (the aircraft's). */
 class ReceiveShade extends MaterialPluginBase {
   /** The buffer last written and the matrices it was given (Shades.stamp). */
@@ -292,7 +302,9 @@ class ReceiveShade extends MaterialPluginBase {
         }
         ubo.updateFloat2(`shadeSize${i}`, shade?.matrix ? shade.size : 0, shade ? 1 / shade.size : 0);
       }
-      subMesh.effect?.setDepthStencilTexture(SAMPLERS[i], shade?.map ?? null);
+      const { effect } = subMesh;
+      if (shade) effect?.setDepthStencilTexture(SAMPLERS[i], shade.map);
+      else if (effect) giveNoMap(effect, SAMPLERS[i]);
     }
   }
   override getCustomCode(shaderType: string): Record<string, string> | null {
