@@ -1453,6 +1453,19 @@ the GPU at 8.2 to 11.9 ms. Slowest are the views that move or have the most scri
 The geodata server was away for a moment at the Mall's Monument or Capitol. Measured again the same evening (8415b8dc, with the change to soft edges): Monument
 69 fps, 10.4 ms, Capitol 70 fps, 9.9 ms, Georgetown 70 fps, 11.5 ms, flight 63 fps, 9.8 ms, with 17 late frames a second.
 
+**An ordinary frame over the Mall** (`mallFlight` flown again with all loaded, Quest 3, High, main 885c67d8, 2026-12-31): 8.7 ms of script on average
+and 10.3 ms of GPU at 545-640 MHz. Marshfield's woods: 8.0 ms and 10.3-11.3 ms.
+
+- **Script over 12 ms makes the next frame late.** Under 10 ms 4-7 % of the frames are followed by one over 20 ms, at 12-13 ms 36 %, from 14 ms on 83 % and
+  more. So what comes now and then counts more than what each frame costs.
+- Script, ms (profiler on, frames that build nothing; the parts overlap): drawing 4.3, choosing meshes 1.6, render targets 0.7, `field.update` 0.5, `App.vue` 0.6.
+  The browser's native work comes on top: 3.6.
+- Drawing, by kind: buildings 0.9 (one batch), streets 0.44 (10.7 meshes), ground photos 0.37, aprons, lines and taxiways 0.41 (4.9 meshes), ground 0.29.
+- Making the mesh lists anew (`field.ts`, `getActiveMeshCandidates`) takes 1.7 ms, in 273 of 902 frames; in 214 of those the list came out the same.
+- GPU: 1.3 ms with nothing drawn. No kind of mesh is worth more than about 1 ms: what is left out uncovers what was behind it, and the headset lowers the clock
+  to stay near 77 % busy. Read the time with its clock.
+- Standing still with all loaded it shows 67-69 fps, not 72, and 72-73 with nothing drawn. Why is not known yet.
+
 ### Tried and left out
 
 - A worker for the ground's mesh: on the Blackview it starts slowly and shares the processor; the game was up no sooner.
