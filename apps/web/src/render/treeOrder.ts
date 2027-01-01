@@ -54,8 +54,13 @@ function order(part: Part, x: number, z: number) {
   }
 }
 
+let painted = 0;
+/** How many times tiles were given other colours: who keeps any of them (treeGather.ts) asks. */
+export const repaints = () => painted;
+
 /** To call once a tile's colours were set anew, which are in the order it was built in: so are its places again. */
 export function asBuilt(mesh: Mesh) {
+  painted++;
   if (!ordered.delete(mesh)) return;
   const places = mesh.getVertexBuffer('world0')?.getData() as Float32Array | undefined;
   if (places) send(mesh, 'world0', places);

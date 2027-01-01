@@ -8,7 +8,7 @@ const { FreeCamera } = await import('@babylonjs/core/Cameras/freeCamera');
 const { StandardMaterial } = await import('@babylonjs/core/Materials/standardMaterial');
 const { Matrix, Vector3 } = await import('@babylonjs/core/Maths/math.vector');
 const { CreateBox } = await import('@babylonjs/core/Meshes/Builders/boxBuilder');
-const { createTreeBatches } = await import('../src/render/treeBatch.ts');
+const { createTreeBatches, skipTiles } = await import('../src/render/treeBatch.ts');
 const { freezeStill, instances } = await import('../src/render/tiles.ts');
 const { cellsOf, cutTrees, drawCells, drawOnly, setCells } = await import('../src/render/treeCells.ts');
 
@@ -49,10 +49,11 @@ function row(scene: InstanceType<typeof Scene>, counts: number[], apart: number,
   return mesh;
 }
 
-test('A camera draws the cells it sees: near ones each on its own, far neighbours in one draw, their crowns in the box', async () => {
+test('A camera that no trees are gathered for draws the cells it sees: near ones each on its own, far neighbours in one draw, their crowns in the box', async () => {
   const engine = new NullEngine(), scene = new Scene(engine), camera = new FreeCamera('eye', Vector3.Zero(), scene);
   camera.setTarget(new Vector3(0, 0, 1));
   camera.maxZ = 5000;
+  skipTiles(camera, () => false);
   const batches = createTreeBatches(scene), drawn: number[] = [], draw = engine.drawElementsType.bind(engine);
   engine.drawElementsType = (...args: Parameters<typeof draw>) => { drawn.push(args[3] ?? 0); draw(...args); };
   const counts = async (mesh: ReturnType<typeof row>) => {

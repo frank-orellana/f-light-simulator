@@ -15,7 +15,7 @@ const { isBatched } = await import('../src/render/batch.ts');
 const { freezeStill, instances } = await import('../src/render/tiles.ts');
 const { asBuilt, createTreeOrder } = await import('../src/render/treeOrder.ts');
 
-test('Tiles of trees are drawn by one mesh, those shown, in reach and in sight, nearest first, but what a camera skips', async () => {
+test('For a camera that skips tiles, one mesh draws them, those shown, in reach and in sight, nearest first', async () => {
   const engine = new NullEngine(), scene = new Scene(engine), camera = new FreeCamera('eye', Vector3.Zero(), scene);
   camera.setTarget(new Vector3(0, 0, 1));
   const material = new StandardMaterial('leaves', scene), batches = createTreeBatches(scene);
@@ -50,6 +50,7 @@ test('Tiles of trees are drawn by one mesh, those shown, in reach and in sight, 
     }
     return drawn;
   };
+  skipTiles(camera, () => false);
   assert.deepEqual(await frame(), [2, 5]);
   assert.equal(others, 7, 'one mesh for them all');
   near.dispose();
@@ -165,5 +166,55 @@ test('Tiles added after the batches were cleared are put in order too, and let g
   scene.render(); // put in order before the next picture
   assert.deepEqual(sent[0]?.filter((_, i) => i % 16 === 14), [10, 50, 90]);
   batches.dispose();
+  scene.dispose();
+});
+
+test('What is gathered for a camera has every tree it can see, from near to far, in its tile\'s place and colour, however it flies and turns', () => {
+  const scene = new Scene(new NullEngine()), camera = new FreeCamera('eye', Vector3.Zero(), scene), material = new StandardMaterial('leaves', scene), batches = createTreeBatches(scene);
+  fadeWithDistance(material, 270, 300, 90, 110);
+  let seed = 11, number = 0, sent = 0, all = 0;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647, trees: { x: number; z: number; tile: InstanceType<typeof Mesh> }[] = [];
+  const tiles = Array.from({ length: 64 }, (_, i) => {
+    const mesh = CreateBox(`oak@${i}`, { size: 1 }, scene), x = 100 * (i % 8) - 350, z = 100 * Math.floor(i / 8) - 350;
+    mesh.material = material;
+    mesh.position.set(x, 0, z); // as the streamed ones, each placed from its middle
+    const places = Array.from({ length: 40 }, () => [100 * (random() - 0.5), 100 * (random() - 0.5)]);
+    for (const [dx, dz] of places) trees.push({ x: x + dx, z: z + dz, tile: mesh });
+    instances(mesh, places.map(([dx, dz]) => Matrix.Scaling(8, 8, 8).multiply(Matrix.Translation(dx, 0, dz))));
+    mesh.thinInstanceSetBuffer('tint', new Float32Array(places.flatMap(() => { number++; return [number, number, number, number]; })), 4, false);
+    freezeStill(mesh);
+    batches.add(mesh, 'oak');
+    return mesh;
+  });
+  const host = scene.meshes.find((m) => m.getClassName() === 'TreeHost')!;
+  const eye = new Vector3(-200, 20, -200), turn = new Vector3(0.2, 0.6, 0);
+  for (let frame = 0; frame < 400; frame++) {
+    eye.addInPlaceFromFloats(1.5 * Math.sin(frame / 60), 0.1 * Math.sin(frame / 20), 1.5 * Math.cos(frame / 70));
+    turn.addInPlaceFromFloats(0.004 * Math.cos(frame / 15), 0.02 * Math.sin(frame / 40), 0.03 * Math.cos(frame / 25));
+    camera.position.copyFrom(eye);
+    camera.rotation.copyFrom(turn);
+    camera.computeWorldMatrix();
+    scene.updateTransformMatrix(true);
+    if (frame % 90 === 45) { tiles[frame % 64].setEnabled(false); batches.look(); }
+    const any = host.isInFrustum(scene.frustumPlanes), parts = scene.meshes.filter((m) => m.name.endsWith(' gathered')) as InstanceType<typeof Mesh>[], drawn = new Map<number, number[]>();
+    let last = 0, count = 0;
+    for (const part of any ? parts : []) {
+      const at = part.getVertexBuffer('world0')!.getData()!, tint = part.getVertexBuffer('tint')!.getData()!;
+      for (let i = 0; i < part.thinInstanceCount; i++, count++) {
+        drawn.set(tint[4 * i], [at[16 * i + 12], at[16 * i + 14]]);
+        if (i) last = Math.min(last, Math.hypot(at[16 * i + 12] - eye.x, at[16 * i + 13] - eye.y, at[16 * i + 14] - eye.z) - Math.hypot(at[16 * i - 4] - eye.x, at[16 * i - 3] - eye.y, at[16 * i - 2] - eye.z));
+      }
+    }
+    assert.ok(last > -20, 'from near to far, but for what the eye moved since');
+    trees.forEach(({ x, z, tile }, i) => {
+      const away = Math.hypot(x - eye.x, eye.y, z - eye.z);
+      if (!tile.isEnabled() || away < 92 || away > 298 || !scene.frustumPlanes.every(({ normal, d }) => normal.x * x + normal.y * 4 + normal.z * z + d > -8)) return;
+      const own = drawn.get(i + 1);
+      assert.ok(own && Math.hypot(own[0] - x, own[1] - z) < 0.001, `frame ${frame}: tree ${i} is missing`);
+    });
+    sent += count;
+    all += trees.length;
+  }
+  assert.ok(sent < all / 3, `${sent} of ${all} sent`);
   scene.dispose();
 });

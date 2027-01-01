@@ -26,7 +26,8 @@ export function createTreeStats(scene: Scene, getTrees: () => readonly Mesh[], s
   let shown = true;
   /** Hooks meshes and render targets new since the last look. */
   function attach() {
-    for (const mesh of getTrees()) {
+    // And those gathered out of the tiles (treeGather.ts), drawn in their place.
+    for (const mesh of [...getTrees(), ...scene.meshes.filter(({ name }) => name.endsWith(' gathered')) as Mesh[]]) {
       if (watched.has(mesh)) continue;
       watched.add(mesh);
       if (!shown && trees.size === 0) showTrees(false); // a new field's trees

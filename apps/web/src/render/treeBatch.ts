@@ -18,6 +18,7 @@ import { setBatched } from './batch';
 import { drawnBetween } from './distanceFade';
 import { shared } from './tiles';
 import { cellDistance, cellsOf, drawFrom, isBoxInFrustum, type Box, type TreeCell } from './treeCells';
+import { createTreeGather, type Gathered, type GatherTile } from './treeGather';
 import { createTreeOrder, REACH } from './treeOrder';
 
 /** Cameras that leave out tiles they could see: the radio's (radioScreen.ts). */
@@ -33,7 +34,7 @@ export const isSkipped = (camera: Camera, mesh: AbstractMesh) => !!skips.get(cam
 const SLACK = 10;
 
 /** reach: past how far off its middle, x, y, z, it is not drawn, m, squared. With the box around it, which stands still: asked for in the mesh each frame, it cost several times the rest. */
-interface Tile extends Box { mesh: Mesh; reach: number; x: number; y: number; z: number }
+type Tile = GatherTile;
 /** Trees of a tile that are drawn together: all of it, or cells of it after one another, from the first on. plain: all of them past REACH, where
  * corners cost more than the empty pixels that a closer outline saves (docs/PERFORMANCE.md, "Far trees of a city"). */
 interface Run { tile: Mesh; cell: TreeCell | undefined; count: number; away: number; plain: boolean }
@@ -80,6 +81,9 @@ class TreeHost extends Mesh {
   private shown: Tile[] = [];
   private readonly seen = new Map<Camera | null, Seen>();
   private readonly order: ReturnType<typeof createTreeOrder>;
+  /** What each camera sees, tree by tree (treeGather.ts): a headset's cameras and those that skip tiles have none, they draw the tiles. */
+  private readonly gathers = new Map<Camera, ReturnType<typeof createTreeGather>>();
+  private readonly gathered = new Map<Camera, readonly Gathered[]>();
   /** A tile all nearer than near or farther than far has no pixel to show, m, squared. */
   private readonly near: number;
   private readonly far: number;
@@ -91,6 +95,7 @@ class TreeHost extends Mesh {
     this.near = Math.max(0, near - SLACK) ** 2;
     this.far = (far + SLACK) ** 2;
     standFor(this, like);
+    this.subMeshes[0].indexCount = like.subMeshes[0].indexCount; // less the plainer shape behind it, as its tiles
   }
 
   override getClassName() { return 'TreeHost'; }
@@ -118,9 +123,32 @@ class TreeHost extends Mesh {
       || Math.min(x0, x1) ** 2 + Math.min(y0, y1) ** 2 + Math.min(z0, z1) ** 2 < this.near;
   }
 
-  /** Asked by whatever is about to draw for a camera: here it picks the tiles, and their cells. */
+  /** The trees a camera sees, if it is one they are gathered for and there are not too many. */
+  private gather(camera: Camera, planes: Plane[]) {
+    if (skips.has(camera) || camera.isRigCamera || camera.rigCameras.length) return undefined;
+    let gather = this.gathers.get(camera);
+    if (!gather) {
+      this.gathers.set(camera, gather = createTreeGather(this.name, this, Math.sqrt(this.near), Math.sqrt(this.far), REACH));
+      camera.onDisposeObservable.addOnce(() => {
+        this.gathers.get(camera)?.dispose();
+        this.gathers.delete(camera);
+        this.gathered.delete(camera);
+      });
+    }
+    return gather.of(this.shown, camera.globalPosition, planes);
+  }
+
+  /** Asked by whatever is about to draw for a camera: here it picks the trees, or the tiles and their cells. */
   override isInFrustum(planes: Plane[]): boolean {
     const camera = this.getScene().activeCamera, eye = camera?.globalPosition, skip = camera && skips.get(camera);
+    const gathered = camera && this.gather(camera, planes);
+    if (gathered) {
+      this.gathered.set(camera, gathered);
+      const first = gathered.find(({ count }) => count);
+      if (first) this.getBoundingInfo().boundingSphere.centerWorld.set(first.matrices[12], first.matrices[13], first.matrices[14]); // sorted among the rest by its nearest tree
+      return !!first;
+    }
+    if (camera) this.gathered.delete(camera);
     let seen = this.seen.get(camera);
     if (!seen) this.seen.set(camera, seen = { runs: [], length: 0 });
     const was = seen.length;
@@ -156,11 +184,27 @@ class TreeHost extends Mesh {
     return true;
   }
 
+  override dispose(...how: Parameters<Mesh['dispose']>) {
+    for (const gather of this.gathers.values()) gather.dispose();
+    this.gathers.clear();
+    super.dispose(...how);
+  }
+
   /** @internal Babylon's: with the material bound. */
   override _renderWithThinInstances(_: SubMesh, fillMode: number, effect: Effect, engine: ThinEngine) {
-    const scene = this.getScene(), seen = this.seen.get(scene.activeCamera);
-    if (!seen) return;
+    const scene = this.getScene(), camera = scene.activeCamera, gathered = camera && this.gathered.get(camera), seen = this.seen.get(camera);
     let placed: Matrix = this.getWorldMatrix(), corners = 0;
+    if (gathered) {
+      for (const { mesh, count, plain } of gathered) {
+        if (!count) continue;
+        if (mesh.onBeforeDrawObservable.hasObservers()) mesh.onBeforeDrawObservable.notifyObservers(mesh); // treeStats.ts
+        corners += drawFrom(mesh, undefined, count, effect, engine, fillMode, plain);
+      }
+      scene._activeIndices.addCount(corners, false);
+      engine.unbindInstanceAttributes();
+      return;
+    }
+    if (!seen) return;
     for (let i = 0; i < seen.length; i++) {
       const { tile, cell, count, plain } = seen.runs[i], world = tile.getWorldMatrix();
       // The map's own tiles are all placed from its origin, the world's each from its middle.
