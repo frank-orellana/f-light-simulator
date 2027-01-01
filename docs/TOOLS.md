@@ -383,6 +383,21 @@ The PC ran out of memory about 20 times from 2026-12-19 to 26, with several heav
   is the board's own sensor, the only one Windows gives without administrator rights; the processor's limit is 95 °C.
 - **What each worker does:** `pnpm workers` (`--watch`), and in which copies of the repo, from the logs of the agents the orchestrator started (ORCHESTRATOR.md).
 - **What each conversation cost:** `pnpm workers --usage --hours 400`: steps, summaries, size and cost a step, sessions and workers.
+- **Long commands, without a waiting loop of your own:** `pnpm job run NAME [--heavy] -- COMMAND...` runs one command (several:
+  repeated `--step "..."`, which end at the first that fails), all output in `~/.f-light/jobs/NAME.log`. It runs in the
+  foreground: put that call in the background with your own tool. Then `pnpm job wait NAME` (give the call 240 s): it returns
+  when the job ends or after 230 s at most, in up to six lines: state, how long it ran and waited and why, the failed tests
+  or errors of `pnpm check` and `pnpm check --github`, the WORSE lines of `pnpm bench`, the result of a place build, otherwise
+  the last lines. Exit code: 0 done, 1 failed or lost, 3 still running, 2 no such job. `pnpm job` lists the jobs of all copies.
+  `--heavy` (checks, builds, bakes, benchmarks on this PC): before each step it waits until the PC is cool (80 °C, then until
+  60 °C), 6 GB are free and no other heavy job or `pnpm check` runs; a job that ended without tidying up holds nobody back.
+  ```
+  > pnpm job wait hot-try --max 20
+  hot-try: still waiting to start · ran 3 s · waited 20 s (cooling 20 s)
+  step 1 of 1: echo cooled
+  cooling: processor 84 °C, graphics card 29 °C (hot at 80, waits for 60)
+  log: C:/Users/<you>/.f-light/jobs/hot-try.log
+  ```
 - **What the work cost, by kind, and whether a change made it cheaper:** `pnpm workers --cost --since 05:00 [--until 09:00]`
   (or `--hours 4`; times are this computer's, or UTC with a `Z`) adds up every conversation's answers: waiting and reading logs,
   devices, pictures, bakes, checks and so on, and the caches that expired. `--save NAME` keeps the report in `~/.f-light/cost/`;

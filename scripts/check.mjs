@@ -59,7 +59,7 @@ const EVERY = [
   ...PROJECTS.map(([name, folder]) => [`tests: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} test`, folder]),
   ['types: virtual-controller', 'pnpm --filter virtual-controller build', 'apps/tools/virtual-controller'], // played by hand: it needs its Pico
   ['types: scripts', 'pnpm exec tsc --noEmit -p scripts/tsconfig.json', 'scripts'],
-  ['tests: scripts', 'node --test scripts/scope.test.ts scripts/commands.test.ts scripts/controllerDefaults.test.ts scripts/appBuild.test.ts scripts/webTest.test.ts scripts/turn.test.ts scripts/cost.test.ts scripts/doneItems.test.ts scripts/landing.test.ts scripts/docs.test.ts', 'scripts'],
+  ['tests: scripts', 'node --test scripts/scope.test.ts scripts/commands.test.ts scripts/controllerDefaults.test.ts scripts/appBuild.test.ts scripts/webTest.test.ts scripts/turn.test.ts scripts/cost.test.ts scripts/job.test.ts scripts/doneItems.test.ts scripts/landing.test.ts scripts/docs.test.ts', 'scripts'],
   ['tests: lessons', 'node --import ./scripts/lessons/register.mjs --test scripts/lessons.test.ts', 'scripts'],
   // The web app's types and build are above; its tests are scans of its sources and profile
   // sync's run through Vite's module loader, with no browser.

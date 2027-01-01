@@ -151,6 +151,20 @@
         { "name": "--watch", "description": "Keep watching, and write to ~/.f-light/load.log only then (the Load watch service)." }
       ]
     },
+    "job": {
+      "summary": "Runs a long command with its output in a log, waits for it at most 230 s at a time, and gives its verdict in a few lines.",
+      "details": "`run NAME [--heavy] -- COMMAND...` runs in the foreground, so put it in the background yourself. --heavy: before each step it waits for the computer to cool (80 °C, then until 60 °C), for 6 GB free and for the other heavy jobs. `wait NAME` ends with 0 done, 1 failed or lost, 3 still running, 2 no such job. State and logs in ~/.f-light/jobs.",
+      "category": "app",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "<run NAME -- COMMAND... | wait NAME>", "description": "Blank lists the jobs.", "examples": ["run check --heavy -- pnpm check", "wait check"] },
+        { "name": "--heavy", "description": "run: only when the computer is cool, has 6 GB free and runs no other heavy job." },
+        { "name": "--step=<command>", "description": "run: one step of several, each in turn; the first that fails ends the job." },
+        { "name": "--max=<s>", "description": "wait: how long at most.", "default": "230", "example": "--max 60" }
+      ],
+      "examples": ["", "run check --heavy -- pnpm check", "wait check"]
+    },
     "android": {
       "summary": "Builds an Android app: the one players get, or with --test or --dev the test or dev app, which install beside it.",
       "details": "Requires JDK 21, Android SDK platform 37, build-tools 36.0.0, and platform-tools. Players': only their own servers, and until those exist only what is packed; outputs apps/web/android/app/build/outputs/apk/debug/app-debug.apk. Test: online maps from the Test store, our test server's API, Boston's scenery packed; needs Boston built in this copy's Geodata (F_LIGHT_PLACES names another's); .cache/android/f-light-test.apk. Dev: the code of now on this computer's own servers over Wi-Fi, every airport and unpublished places; .cache/android/f-light-dev.apk.",

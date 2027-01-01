@@ -9,12 +9,13 @@ import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { cpus, freemem, homedir, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
+import { COOL, heat, HOT } from './heat.ts';
 import { help } from './help.ts';
 
 help(import.meta.url);
 
 const FOLDER = join(homedir(), '.f-light'), LOG = join(FOLDER, 'load.log');
-const EVERY_MS = 10_000, BUSY = 0.9, BUSY_LOOKS = 6, LOW_GB = 3, QUIET_MS = 5 * 60_000, HOT = 80, COOL = 60;
+const EVERY_MS = 10_000, BUSY = 0.9, BUSY_LOOKS = 6, LOW_GB = 3, QUIET_MS = 5 * 60_000;
 const GB = 2 ** 30;
 
 const times = () => cpus().reduce((sum, { times: t }) => {
@@ -27,13 +28,9 @@ const usedSince = (from: ReturnType<typeof times>) => {
   return 1 - (now.idle - from.idle) / Math.max(1, now.all - from.all);
 };
 
-/** Temperatures in °C: the board's sensor, which follows the processor's load, and the graphics card. Windows only; '' without a sensor. */
+/** The temperatures as text; '' without a sensor. */
 function temperatures(): string {
-  const run = (program: string, args: string[]) => {
-    try { return Number(execFileSync(program, args, { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim()); } catch { return NaN; }
-  };
-  const board = run('powershell', ['-NoProfile', '-Command', "[math]::Round((Get-Counter '\\Thermal Zone Information(*)\\High Precision Temperature').CounterSamples[0].CookedValue / 10 - 273.15)"]);
-  const card = run('nvidia-smi', ['--query-gpu=temperature.gpu', '--format=csv,noheader']);
+  const { processor: board, card } = heat();
   return [board && `processor ${board} °C${board >= HOT ? ` (hot: start nothing heavy until it is under ${COOL})` : ''}`, card && `graphics card ${card} °C`].filter(Boolean).map((t) => `, ${t}`).join('');
 }
 

@@ -11,16 +11,22 @@ const LONGEST_MS = 60 * 60_000;
 
 interface Turn { pid: number; what: string; at: number }
 
+/** In what a run starts while it holds the turn (pnpm job --heavy): its number, so that a check in it does not wait for it. */
+export const HELD_BY = 'F_LIGHT_TURN';
+/** A turn held longer than this says it is still there. */
+const SAY_MS = 5 * 60_000;
+
 const alive = (pid: number) => {
   try { process.kill(pid, 0); return true; } catch (err) { return (err as NodeJS.ErrnoException).code === 'EPERM'; }
 };
 
 /** Waits until no other heavy run is on, then takes the turn until this program ends, or until what it returns is called. */
-export async function takeTurn(what: string, file = FILE, lookMs = 2000): Promise<() => void> {
+export async function takeTurn(what: string, file = FILE, lookMs = 2000, say: (waiting: string) => void = console.log): Promise<() => void> {
   mkdirSync(dirname(file), { recursive: true });
+  const write = (flag: string) => writeFileSync(file, JSON.stringify({ pid: process.pid, what, at: Date.now() } satisfies Turn), { flag });
   for (let said = false; ; ) {
     try {
-      writeFileSync(file, JSON.stringify({ pid: process.pid, what, at: Date.now() } satisfies Turn), { flag: 'wx' });
+      write('wx');
       break;
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
@@ -31,13 +37,16 @@ export async function takeTurn(what: string, file = FILE, lookMs = 2000): Promis
       rmSync(file, { force: true });
       continue;
     }
+    if (other && other.pid === Number(process.env[HELD_BY])) return () => {};
     if (other && !said) {
-      console.log(`Waiting for its turn: ${other.what} is on (one heavy run at a time).`);
+      say(`Waiting for its turn: ${other.what} is on (one heavy run at a time).`);
       said = true;
     }
     await wait(lookMs);
   }
-  const over = () => { process.off('exit', over); rmSync(file, { force: true }); };
+  const still = setInterval(() => write('w'), SAY_MS);
+  still.unref();
+  const over = () => { clearInterval(still); process.off('exit', over); rmSync(file, { force: true }); };
   process.on('exit', over);
   for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => process.exit(1));
   return over;

@@ -36,6 +36,9 @@ comes back, and the worker ends with its topic.
   again, about 400,000 weighted tokens each time. On 1 January 2027 that was 31 % of four hours' use (40 waits). A job that takes longer runs in the
   background with its output in a file, and the worker looks every 4 minutes (`timeout` 240 s, about 20,000 a look). When nothing but the job is left
   and it takes over an hour, the worker reports and ends; the orchestrator, whose cache lasts an hour, reads the result.
+- **Long commands go through `pnpm job`,** not a waiting loop or log reading of the worker's own: `pnpm job run NAME [--heavy] -- COMMAND` in
+  the background, then `pnpm job wait NAME` with a 240 s timeout; it returns within 4 minutes with the verdict in a few lines ([TOOLS.md](TOOLS.md),
+  "Several agents on one computer"). Say so in the task. What it saves: `pnpm workers --cost --hours 4 --compare before-2027-01-01`.
 - **Its name** starts with the copy: "env1: helicopter cyclic step". `pnpm workers` shows it.
 - **The cheapest model that will do,** and say the level:
 
