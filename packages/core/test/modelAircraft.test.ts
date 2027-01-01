@@ -31,6 +31,36 @@ test('flyableModel: the low detail of every aircraft that flies, as in the catal
   assert.equal(flyableModel('aircraft/none'), undefined);
 });
 
+/** A model's outline from the side, on a grid: the cells its triangles cover. */
+function sideView(model: Model, detail: 'high' | 'low', cell: number) {
+  const cells = new Set<string>();
+  for (const { seen, positions: p, indices } of modelMeshes(model, detail)) {
+    if (seen === 'pilot' || seen === 'never') continue;
+    for (let i = 0; i < indices.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => [p[indices[i + k] * 3 + 2], p[indices[i + k] * 3 + 1]]);
+      const n = Math.ceil(Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - a[0], c[1] - a[1])) / cell * 2) + 1;
+      for (let s = 0; s <= n; s++) for (let t = 0; s + t <= n; t++) {
+        cells.add([0, 1].map((k) => Math.round((a[k] + (b[k] - a[k]) * s / n + (c[k] - a[k]) * t / n) / cell)).join());
+      }
+    }
+  }
+  return cells;
+}
+
+test('low detail: an aircraft keeps its outline from the side, with its fin and its wheels', () => {
+  for (const { id, span, flight } of AIRCRAFT) {
+    const model = flight && flyableModel(flight.look.model);
+    if (!model) continue;
+    const low = sideView(model, 'low', span / 40), high = [...sideView(model, 'high', span / 40)];
+    // Beside a cell of low detail is near enough: its edges are plainer.
+    const lost = high.filter((at) => {
+      const [x, y] = at.split(',').map(Number);
+      return ![-1, 0, 1].some((i) => [-1, 0, 1].some((j) => low.has(`${x + i},${y + j}`)));
+    });
+    assert.ok(lost.length <= high.length * 0.05, `${id}: ${lost.length} of ${high.length} cells of its outline are empty in low detail`);
+  }
+});
+
 test('massProperties: a box, two of them, and one turned', () => {
   const box = { id: 'b', shape: 'box', size: [1, 2, 3], material: 'red', mass: 12 };
   const one = massProperties(solid([{ ...box, at: [4, 5, 6] }]))!;
