@@ -118,12 +118,22 @@ Babylon's version. It needs a computer with a GPU and Playwright's Chromium
 | `pnpm bench --history` | A line for each run kept, with its commit and copy, to compare a change with earlier ones: `--device s21 --preset high --only woods`, `--commit 6b492e5f` |
 | `pnpm bench --servers` | The benchmark servers running now in any copy, and the commit each serves |
 | `pnpm bench --menu` | Times the start menu: first aircraft, another picked, Fly until the menu closes and the model shows (Loading) |
+| `pnpm bench --first` | How smooth the menu until Fly (10 s; `--fly 1.5`) and a flight's first 30 s are, as a player opens the game (below) |
 | `pnpm prof flight` | When a scene costs more: which functions, garbage, textures and meshes |
 
 Options: `--preset high`, `--only flight,ground` (a scene of another map, such as `crissyField`, brings its `--map` along), `--aircraft tourer`, `--season autumn` (a lower
 sun, so longer shadows), `--throttle 4` (the CPU slowed this many times), `--runs 3` (of each
 build, with `--against`; with `--on` once if not asked), `--size 360x594`, `--no-streamed`, `--tree-set` and `--tree-near` (other trees: "Tree sets on trial"). `--software` draws with the processor: `work` then
 shows what pixels cost, as on a phone with a slow GPU (with `--throttle 1`).
+
+**The first seconds** (`--first`, `e2e/benchFirst.ts`): the game as `pnpm preview --dev` serves it, scenery streamed, in a new
+browser with nothing kept (cold) and then again (warm; `--cold`: not that), Fly pressed 10 s after the menu's aircraft shows. It counts frames over
+17, 25, 33 and 50 ms, the longest, and the time lost in them; `whole s`: the flight's until all the world stands, the far city too. `--map kbos`, `--preset ultra`, `--runs 3`, `--against main`.
+Firefox by default: it fills the main screen, so leave the computer alone, and it stops if its window would lie over two screens.
+`--browser chromium` draws without a window, 3440 × 1440 or `--size`. `--url http://127.0.0.1:4173`: a game already served, or two
+with a comma between, in turns. `--on SERIAL`: in the Chrome of a phone on USB (it holds the phone's lock; its shaders stay kept
+when cold). **`--why`** also says what ran in each long frame, by functions, WebGL calls and the browser's own
+threads; slower, so its times are not for comparing.
 
 **Regression checks** cover draw calls (median, and the
 most in one frame), triangles, shadow maps redrawn, texture memory and GPU buffers. **Times** depend on the
@@ -1301,6 +1311,8 @@ the ground's tiles in the queue -> before them, nearest first, their painter's s
 Near: within 3 km, the streamed photos, not the map's own, which Boston's and San Francisco's airports have from the start. What is left there is not the
 queue's: the page waits for the GPU for 1 to 7 s at a time (the two 4096 px photos, shaders) and asks for no tile meanwhile.
 
+A limit of two photos a frame, however long the frame, had 9 of 10 photos there after 28.1 s at the Grand Canyon and 18.0 in Boston, not 14.7 and 8.8.
+
 ### Ultra's ambient occlusion from the depth drawn (26 December 2026)
 
 Babylon's SSAO2 draws the scene a second time for its depth and normals, then works at full size. `render/ambientOcclusion.ts` reads the depth the
@@ -1824,9 +1836,11 @@ So the order matters (`startScene` and `menuLoading` in `App.vue`):
 2. Once the player has picked no other for 2 s, or taps Fly: the 3D view, with the model of the
    aircraft in the menu (`prepareModel` in `scene.ts`), then the scenery.
 3. Fly on the map already built keeps it.
+   **A material of the streamed world needs a stand-in** (`standInFor`, `standIns.ts`), which asks for its shader at the start; without one Firefox
+   holds the picture while it is made. Every tile of ground is worked out in a worker (`groundMaker.ts`).
 4. A free flight then starts under a loading screen, held, until nothing round the start is missing (`sceneryWaits` in `scene.ts`:
    tiles and photos on their way, builds, shaders), 12 s at most (`settleScenery` in `App.vue`). Meanwhile the build queue
-   takes 100 ms of a frame, not 2 to 8, still the oldest job first: Babylon draws solid meshes in the order they came into
+   takes 100 ms of a frame, not 2 to 8, still the oldest job first (far parts of a city whose skyline already stands there are not waited for, `addFar`): Babylon draws solid meshes in the order they came into
    the scene, so an order of building stays for the whole flight (newest first loaded no sooner and made the Quest 3 miss
    3 to 4.5 % of its frames instead of 1 %). Once a z9 tile or photo has come, all finer ones on the way down are asked
    for at once (`worldTerrain.ts`): level by level the Mall's photos took 5.3 s, now 2.4 s. The loading screen, High,
@@ -1837,6 +1851,7 @@ So the order matters (`startScene` and `menuLoading` in `App.vue`):
    and less once they are made. Fine photos (past zoom 15) alone are therefore waited for only while something comes, 3 s at most
    without (`tilesAwaited` in `worldFiles.ts`), and Geodata is asked for four of them at a time, so that the ground and the trees get
    past them. A photo or tile whose server did not answer is asked for again after 15 s, or as soon as a server that was gone is back (`isDue` in `render/worldFiles.ts`), but not one it said it does not have.
+   A map's own photo too, by itself; until it is in, the ground has the colour it has without one (`groundMaterial.ts`).
 
 Another graphics preset in a flight builds the map's own scenery anew, with new shaders, and what has no shader yet is
 not drawn. So that the ground does not go for a moment (0.1 to 0.4 s on a PC):
@@ -1860,6 +1875,34 @@ The 20 s from the first moment the player sees it, Fly pressed 1.5 s after the m
   bounds it has. A map's trees at once: 433-717 ms in one frame with the CPU 4× slower, gone.
 
 From Fly, it waits for what is left of the scenery, in the menu; a player who looks longer waits less.
+
+**What makes the first seconds stutter** (`pnpm bench --first --why`, RTX 2060, 3440 × 1440, 2026-12-30), and so what to keep to:
+
+- **A shader costs 30 to 250 ms, in Firefox of every frame.** Firefox links them all on one thread, which also hands over each
+  canvas's picture, so the menu's aircraft stops for each, whichever view it is for; it keeps none for the next visit either.
+  Chrome makes them beside the game. So make few, and none twice. Count the `linkProgram` calls and compare their texts:
+    - A light that is one of the scene's makes room in every shader: at the end of each model Babylon's glTF loader sets
+      every material's `maxSimultaneousLights` to the scene's count of lights, and all were linked again. Those that only cast the scenery's
+      shadows are not the scene's now (`sceneryShade.ts`): 8 shaders fewer.
+    - Babylon leaves shadows out of a shader while nothing casts, so with no aircraft yet each was made without and then with them: a mesh that
+      is never drawn is always in the list (`sun.ts`). It writes the index buffer's width into each too, for WebGPU only (`sameShaders.ts`).
+    - Direct3D's compiler is slow over loops and lists indexed by what is not known: the photos' packing shader (`packPhoto.ts`) works on four pixels at
+      a time, 1.2 -> 0.7 s. Its two rounds of refining take 0.45 s of that; without them photos have 3 % more error, trees' alpha 12 %.
+    - Two material plugins with the same priority go in by which was made first, and each order is a shader of its own.
+      No two on one material may have the same number.
+- **A picture given to WebGL as an image is decoded there and then**, on the page's own thread: 200 ms for each of a map's two photos.
+  A new photo goes through `readPhoto()` and `photoTexture()` (`photoTexture.ts`), not `new Texture(url)`: a worker asks for it, and Chrome decodes it there. Firefox
+  decodes a worker's `createImageBitmap` on the page: there it is an `ImageDecoder`'s `VideoFrame`, whose upload costs the page nothing but the
+  graphics process 5 ms, so two a frame while something is seen, more after a long one (`PICTURE`, `buildQueue.ts`). A picture with alpha goes through `pngTexture()`
+  (`pngTexture.ts`), read in a worker and handed over 128 rows at a time: a `VideoFrame`'s colours are multiplied by its alpha, and
+  other ways decode it on the page (27-59 ms each of the trees' -> 5-20). Not with `img.decode()`: Firefox keeps such a picture for half a minute, and letting
+  go of a map's two then held one frame for 50-117 ms, in flight.
+- **A hidden view that is drawn costs what a seen one does**: up to 100 ms a frame, most of it `scene.isReady()`, which asks every mesh.
+- **Firefox waits for its graphics process wherever WebGL has an answer to give**, and that is behind all shaders asked for: how a shader went, a
+  large upload (`SyncPing` in a profile), and the canvas's own size, which Babylon asks several times a frame (kept in `shaderFences.ts`, 0.5 s).
+- **What is never drawn is not brought up to date**: the aircraft's shadow map is fitted to where its parts are, once, and one not drawn yet was still at
+  the map's middle: no shadow until the aircraft moved (`sun.ts`).
+
 `pnpm bench --menu`, CPU 4× slower (2026-12-15), Low / Medium, s: the first aircraft shows 1.9 / 1.9, another picked
 0.6 / 0.6, Fly until the menu closes 4.6 / 13.7, until the model shows 3.8 / 11.9.
 
@@ -1868,7 +1911,7 @@ From Fly, it waits for what is left of the scenery, in the menu; a player who lo
 - Trees are built in slices of half what the page last took between frames, 8 to 40 ms (`inSlices`, `slices.ts`), placing them too.
 - The ground's mesh (`rtin.ts` `errors(heights, enough)`): a triangle's error is at most its halves' plus how far its middle
   is off, so most samples are looked at once: 3.3 -> 1.05 s on the Blackview, the streamed world's ground too.
-- The ground's blocks are made in slices before `buildField` (`prepareTerrain`) and kept for the next change of detail. The
+- The ground's blocks are made in a worker before `buildField` (`readTerrain`) and kept for the next change of detail. The
   trees' solids are made a 16 m cell at a time, when something first comes near (`treeGrid`: 164 -> 6 ms on the PC). Equal
   vertices of a model are found by their numbers, not text keys (core `rows.ts`: 484 models 4.5 -> 1.8 s, the same meshes).
   S21 Ultra, High, the menu's first 11 s, both orders (26 December): time blocked past 16 ms a task 3130-3320 -> 1960-2030 ms,
