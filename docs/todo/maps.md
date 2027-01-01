@@ -131,7 +131,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Its photos from the USGS or AWS, as for the Grand Canyon.
 - [ ] Landmarks as models of the library, so that they are edited in the model editor (Frank, 2026-12-30). What is designed by hand becomes a model; what is computed from a city's data or scans
       (ordinary buildings, bridges and terminals) stays computed; race gates, training markers and cockpit gauges stay in code. Compare pictures and triangles before each one is replaced. In this order:
-- [ ] Streets have no surface (OpenStreetMap's `surface`): dirt roads, such as Monument Valley's drive, are drawn as asphalt on Medium and up.
 - [ ] The ground stands through some piers' decks, as its heights have the pier itself in them: 39 of 395 round Boston, by 0.4 m in the middle one and up to
       3.9 m (85 before sea piers were raised to 3.3 m over the water, core `worldPiers.ts`). One height per outline, or a step shows between its parts.
 - [ ] Air that is solid by landmarks from outside, 1 m and more from anything one sees, what is left (`ceilings` in geodata's `place/outsideMesh.ts`).

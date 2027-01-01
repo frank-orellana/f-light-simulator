@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Street } from '@f-light/core/streetFile';
 import type { Stretch } from '../src/render/ribbon.ts';
-import { groundUnder, layRibbons, streetTiles } from '../src/render/streetRibbons.ts';
+import { DIRT, groundUnder, layRibbons, streetTiles } from '../src/render/streetRibbons.ts';
 import type { GroundPart, OnGround } from '../src/render/onGround.ts';
 import { alongLine, uncovered, type Triangle } from './covered.ts';
 
@@ -42,6 +42,18 @@ test('a straight street on flat ground faces up, whole and at its height', () =>
   assert.ok(all.every((area) => area > 0)); // counter-clockwise from above: Babylon draws no other side
   assert.ok(Math.abs(all.reduce((a, b) => a + b) - 8 * 40) < 1e-6);
   for (let i = 0; i < positions.length; i += 3) assert.ok(Math.abs(positions[i + 1] - 3.02) < 1e-6 && normals[i + 1] > 0.999);
+});
+
+test('a dirt road\'s normals are shorter: by where across it they are, and asphalt\'s are whole', () => {
+  const points: [number, number][] = [[10, 10], [10, 50], [40, 50]], lengths = (more: Partial<Street>) => {
+    const [{ positions: p, normals: n }] = lay(streetTiles([street(points, more)], 125, nowhere), ground(() => 0, 10));
+    return Array.from({ length: n.length / 3 }, (_, i) => ({ x: p[3 * i], z: p[3 * i + 2], length: Math.hypot(n[3 * i], n[3 * i + 1], n[3 * i + 2]) }));
+  };
+  assert.ok(lengths({}).every(({ length }) => Math.abs(length - 1) < 1e-6));
+  // On its first stretch, going along z: 8 m wide round x = 10.
+  const first = lengths({ unpaved: true }).filter(({ z }) => z < 40);
+  assert.ok(first.length > 8);
+  for (const { x, length } of first) assert.ok(Math.abs(length - DIRT.middle - DIRT.edge * (x - 10) / 4) < 1e-6, `${length} at ${x}`);
 });
 
 test('a street lies on the ground as drawn: on the triangles, not on what they stand for', () => {

@@ -201,7 +201,9 @@ the aircraft approaches, and some POIs ship with the app.
      aeroways (OpenFreeMap taxiway centrelines and `ref`, aprons, helipads, gates with where an
      airliner stands, `FLWA` v2). So any searched airport gets sharp imagery, elevation, trees,
      buildings and taxiways with no baking by hand. `z14` `streets` tiles (`FLST`, core
-     `worldStreets.ts`) hold streets past a place's own `streets.bin`. In Boston `z14` `city`
+     `worldStreets.ts`) hold streets past a place's own `streets.bin`; both say which are unpaved, by OpenStreetMap's
+     `surface` (OpenFreeMap passes it on as paved or unpaved). A street without one is paved: in the 24 km square round Marshfield that is 1,392 km of 1,772, and a
+     guess from the small roads within 1 km of it makes dirt of 14 to 36 of the 193 km there known to be paved. Tracks (`highway=track`) are not streets: the photo alone shows them. In Boston `z14` `city`
      tiles (`FLCM`, core `cityModels.ts`) hold the city's own 3D model (public domain), drawn in
      place of the OpenStreetMap buildings where it stands.
    - *Detail zones:* inside a map's `detailZones` (`place.json` / `FieldMap.detailZones`, set per

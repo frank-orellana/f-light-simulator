@@ -5,6 +5,8 @@ import { GroundTriangles, Laid, type GroundPart, type OnGround } from './onGroun
 import { ribbonOf, type Cut, type Place, type Stretch } from './ribbon.ts';
 import { Seams } from './seams.ts';
 
+/** unpaved: half the width of a dirt road, m. */
+export interface StreetStretch extends Stretch { unpaved?: number }
 /** No longer stretch, m: each is in one tile. */
 const LONGEST = 60;
 /** Each point more than 5 cm from the one kept before. */
@@ -19,9 +21,9 @@ const cutAt = (from: Cut, to: Cut, t: number): Cut => ({ left: between(from.left
 export const middle = ({ left, right }: Cut): [number, number] => between(left, right, 0.5);
 
 /** The streets on the ground, by the tile of side metres ("i,j") that each stretch's middle is in; not where skip says. */
-export function streetTiles(streets: readonly Street[], side: number, skip: (x: number, z: number) => boolean): Map<string, Stretch[]> {
-  const tiles = new Map<string, Stretch[]>();
-  for (const { points, width_m, bridge } of streets) {
+export function streetTiles(streets: readonly Street[], side: number, skip: (x: number, z: number) => boolean): Map<string, StreetStretch[]> {
+  const tiles = new Map<string, StreetStretch[]>();
+  for (const { points, width_m, bridge, unpaved } of streets) {
     if (bridge) continue;
     for (const piece of ribbonOf(withoutShort(points), width_m / 2)) {
       const [ax, az] = middle(piece.from), [bx, bz] = middle(piece.to), n = Math.ceil(Math.hypot(bx - ax, bz - az) / LONGEST);
@@ -30,8 +32,9 @@ export function streetTiles(streets: readonly Street[], side: number, skip: (x: 
         if (skip(x, z) || skip(...middle(from)) || skip(...middle(to))) continue;
         const key = `${Math.floor(x / side)},${Math.floor(z / side)}`;
         const tile = tiles.get(key);
-        if (tile) tile.push({ from, to });
-        else tiles.set(key, [{ from, to }]);
+        const stretch = unpaved ? { from, to, unpaved: width_m / 2 } : { from, to };
+        if (tile) tile.push(stretch);
+        else tiles.set(key, [stretch]);
       }
     }
   }
@@ -56,12 +59,29 @@ export function* groundUnder(parts: readonly GroundPart[], i: number, j: number,
   return found;
 }
 
+/**
+ * A dirt road's corners have a normal shorter than 1, for the shader to know it by and to soften its edges: this long in its middle,
+ * and by so much longer or shorter at its right and left edge. The light goes by a normal's way only.
+ */
+export const DIRT = { middle: 0.5, edge: 0.25 };
+
+/** The length of a dirt road's normals at a place. */
+function dirtLength({ from, to }: StreetStretch, half: number): (x: number, z: number) => number {
+  const { left: [ax, az], right } = from, length = (off: number) => DIRT.middle + DIRT.edge * Math.max(-1, Math.min(1, off / half));
+  // The wedge outside a bend (ribbon.ts) starts in the road's middle.
+  if (Math.hypot(right[0] - ax, right[1] - az) < 1.5 * half) return (x, z) => length(Math.hypot(x - ax, z - az));
+  const [cx, cz] = middle(from), [dx, dz] = middle(to), far = Math.hypot(dx - cx, dz - cz) || 1;
+  return (x, z) => length(((x - cx) * (dz - cz) - (z - cz) * (dx - cx)) / far);
+}
+
 /** Lays stretches on the ground's triangles, cut along their edges, lifted lift metres; positions from (x0, z0). In steps of STEP stretches. */
-export function* layRibbons(stretches: readonly Stretch[], x0: number, z0: number, ground: GroundTriangles, lift: number): Generator<undefined, OnGround> {
+export function* layRibbons(stretches: readonly StreetStretch[], x0: number, z0: number, ground: GroundTriangles, lift: number): Generator<undefined, OnGround> {
   laid.begin(x0, z0, lift);
-  for (const [i, { from: { left: fl, right: fr }, to: { left: tl, right: tr } }] of stretches.entries()) {
+  for (const [i, stretch] of stretches.entries()) {
+    const { from: { left: fl, right: fr }, to: { left: tl, right: tr }, unpaved } = stretch, first = laid.size;
     laid.triangle(ground, fl[0], fl[1], fr[0], fr[1], tl[0], tl[1]);
     laid.triangle(ground, fr[0], fr[1], tr[0], tr[1], tl[0], tl[1]);
+    if (unpaved) laid.lengthen(first, dirtLength(stretch, unpaved));
     if (i % STEP === STEP - 1) yield;
   }
   return laid.take();

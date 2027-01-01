@@ -329,6 +329,18 @@ export class Laid {
     at[g + SEAM] = on;
   }
 
+  /** How many corners there are so far. */
+  get size() { return this.corners; }
+
+  /** Gives the normals of the corners from `first` on the length that `of` says for their place (x, z). */
+  lengthen(first: number, of: (x: number, z: number) => number) {
+    const { normals: n, positions: p } = this;
+    for (let i = 3 * first; i < 3 * this.corners; i += 3) {
+      const by = of(p[i] + this.x0, p[i + 2] + this.z0) / (Math.hypot(n[i], n[i + 1], n[i + 2]) || 1);
+      for (let k = 0; k < 3; k++) n[i + k] *= by;
+    }
+  }
+
   /** All of them, in lists of their own. beside: where else the ground's height matters to them, x and z of each place. */
   take(): OnGround & { beside: number[] } {
     const { corners, used, beside } = this;

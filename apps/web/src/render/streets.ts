@@ -1,4 +1,4 @@
-// Streets: asphalt painted on the ground, nothing to touch. Near the camera the aerial photos are too
+// Streets: asphalt or dirt painted on the ground, nothing to touch. Near the camera the aerial photos are too
 // coarse for a street; farther off they show it better, so it fades out into them. The map's own
 // (FieldMap.streets) are there from the start; those round it come in tiles (core worldStreets.ts,
 // tiles/streets/14/x/y.bin) as far as the map's own terrain goes. Each square is a mesh of its own,
@@ -28,8 +28,7 @@ import { noShine } from './noShine';
 import { LIFTS } from './onGround';
 import { createGroundPool } from './pool';
 import { receiveShade } from './sceneryShade';
-import type { Stretch } from './ribbon';
-import { groundUnder, layRibbons, OUT, streetTiles } from './streetRibbons';
+import { DIRT, groundUnder, layRibbons, OUT, streetTiles, type StreetStretch } from './streetRibbons';
 import type { TerrainPart } from './terrain';
 import { fetchTileFile, isDue, later, onPaving, pavingOf, type Asked } from './worldFiles';
 
@@ -47,6 +46,9 @@ const FADE = 0.5;
 const EARLY = 250, FORGET = 1500;
 /** The photo below shows through by the rest: its worn lanes and stains, and the light it was taken in. */
 const COVER = 0.8;
+/** A dirt road takes most of its colour from the photo below, which shows its soil and, where it is sharp, the road itself; it ends softly over this share of its half width. */
+const DIRT_COVER = 0.4, SOFT = 0.5;
+const ASPHALT = new Color3(0.2, 0.2, 0.205), SOIL = new Color3(0.56, 0.45, 0.34);
 const MAIN: ReadonlySet<StreetKind> = new Set<StreetKind>(['motorway', 'trunk', 'primary', 'secondary', 'tertiary']);
 /** ms a frame: no further step of a square is made after it, nor so many more lines of a tile cut up. */
 const BUDGET = 1, LINES = 20;
@@ -56,7 +58,7 @@ const MISSING = 8;
 const STENCIL = 1;
 const NO_CLEARANCE = { ends: 0, sides: 0, other: 0 };
 
-/** Gone at reach. */
+/** Gone at reach; and which of them are dirt roads, by the length of their normals (streetRibbons.ts). */
 class StreetFade extends MaterialPluginBase {
   private readonly reach: number;
   constructor(material: Material, reach: number) {
@@ -71,17 +73,25 @@ class StreetFade extends MaterialPluginBase {
   }
   override bindForSubMesh(ubo: UniformBuffer) { ubo.updateFloat('streetReach', this.reach); }
   override getCustomCode(shaderType: string): Record<string, string> | null {
+    if (shaderType === 'vertex') return {
+      CUSTOM_VERTEX_DEFINITIONS: 'varying float vAcross;',
+      // -1 to 1 from a dirt road's left edge to its right one; asphalt is far off.
+      CUSTOM_VERTEX_MAIN_END: `vAcross = dot(normal, normal) < 0.64 ? (length(normal) - ${DIRT.middle.toFixed(2)}) * ${(1 / DIRT.edge).toFixed(2)} : 9.0;`,
+    };
+    const ratio = [SOIL.r / ASPHALT.r, SOIL.g / ASPHALT.g, SOIL.b / ASPHALT.b].map((c) => c.toFixed(3)).join(', ');
     // Not UPDATE_ALPHA: only materials with a picture get there.
     // Positions and the eye are both relative to the floating origin: their distance is true.
-    return shaderType === 'vertex' ? null : {
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS: 'varying float vAcross;',
+      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `if (vAcross < 2.0) diffuseColor *= vec3(${ratio});`,
       CUSTOM_FRAGMENT_BEFORE_FOG:
-        `color.a *= ${COVER.toFixed(2)} * (1.0 - smoothstep(${(1 - FADE).toFixed(2)} * streetReach, streetReach, distance(vPositionW, vEyePosition.xyz)));`,
+        `color.a *= (vAcross < 2.0 ? ${DIRT_COVER.toFixed(2)} * clamp((1.0 - abs(vAcross)) * ${(1 / SOFT).toFixed(2)}, 0.0, 1.0) : ${COVER.toFixed(2)}) * (1.0 - smoothstep(${(1 - FADE).toFixed(2)} * streetReach, streetReach, distance(vPositionW, vEyePosition.xyz)));`,
     };
   }
 }
 
 /** A square of SIDE: i, j count them, x, z is its middle, top no lower than its ground. mesh: null, nothing to draw. */
-interface Square { i: number; j: number; x: number; z: number; top: number; stretches: Stretch[]; mesh?: Mesh | null }
+interface Square { i: number; j: number; x: number; z: number; top: number; stretches: StreetStretch[]; mesh?: Mesh | null }
 
 /** The streets on these blocks of a map's ground; undefined: it has none. */
 export function createStreets(scene: Scene, map: FieldMap, parts: readonly TerrainPart[], scenery: SceneryDetail) {
@@ -90,7 +100,7 @@ export function createStreets(scene: Scene, map: FieldMap, parts: readonly Terra
   const paving = pavingOf(map), have = streetBox(map.streets ?? []);
 
   const material = new StandardMaterial('streets', scene);
-  material.diffuseColor = new Color3(0.2, 0.2, 0.205);
+  material.diffuseColor = ASPHALT;
   material.specularColor = Color3.Black();
   material.transparencyMode = Material.MATERIAL_ALPHABLEND;
   // Ahead of the ground (2.5 slopes, 36), behind aprons (30) and all that lies on those; none by its slope, as those (worldAeroways.ts).
