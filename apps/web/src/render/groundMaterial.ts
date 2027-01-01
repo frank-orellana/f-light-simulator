@@ -14,7 +14,7 @@ import { Vector4 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import type { GroundImage } from '@f-light/core/map';
 import { HAZE_FROM_EYE } from './haze';
-import { DETAIL_SHADER, detailTexture } from './groundDetail';
+import { BROAD_SIZE, DETAIL_SHADER, detailTexture, NEAR_SIZE, skirtsPlain } from './groundDetail';
 import { setBack } from './groundOffset';
 import { packPhoto } from './packPhoto';
 import type { WorldWater } from './worldWater';
@@ -42,6 +42,7 @@ const LAYERS = 3;
 
 const definitions = /* glsl */ `
 #ifdef PHOTO_GROUND
+varying float detailHere;
 uniform sampler2D photo0;
 uniform sampler2D photo1;
 uniform sampler2D photo2;
@@ -162,15 +163,16 @@ vec3 groundColour(vec3 world, vec3 fromEye, vec3 up, vec3 eye) {
   float wet = waterMask(world);
   // Not on the skirts between pieces of terrain (terrain.ts): seen through a joint, upright, they
   // would show the pattern sharp among its averaged neighbours, as a dotted line.
-  vec3 across = dFdx(fromEye), down = dFdy(fromEye), face = cross(across, down);
-  float level = step(0.2 * length(face), abs(face.y));
+  float level = clamp(detailHere, 0.0, 1.0);
 #ifdef STEEP_ROCK
+  vec3 across = dFdx(fromEye), down = dFdy(fromEye);
   // By the normal, so that a skirt goes with the wall it hangs from. A made edge is upright, the terrain never.
   float steep = steepness(up) * (1.0 - wet) * step(0.02, up.y);
   colour = detailedPhoto(colour, world.xz, (1.0 - wet) * level * (1.0 - steep));
   if (steep > 0.0) colour *= 1.0 + wallPattern(world, up, across, down) * steep;
 #else
-  colour = detailedGround(colour, world, up, (1.0 - wet) * upright(up, level));
+  vec2 nearAt = turnedBy(world.xz, ${NEAR_SIZE.toFixed(1)}), broadAt = turnedBy(world.xz, ${BROAD_SIZE.toFixed(1)}); // before the branch: the slopes across the picture need them of every pixel
+  if (wet < 1.0) colour = patternedGround(colour, nearAt, broadAt, world, up, (1.0 - wet) * upright(up, level));
 #endif
   if (wet > 0.01) colour = shadeWater(colour, world, eye, wet);
   return colour;
@@ -275,7 +277,7 @@ uniform float detailOn;
     }
   }
   override getCustomCode(shaderType: string) {
-    if (shaderType !== 'fragment') return null;
+    if (shaderType !== 'fragment') return skirtsPlain('PHOTO_GROUND');
     return {
       ...HAZE_FROM_EYE,
       CUSTOM_FRAGMENT_DEFINITIONS: definitions,

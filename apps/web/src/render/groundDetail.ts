@@ -21,7 +21,7 @@ import type { SceneryDetail } from '@f-light/core/settings';
 
 const FILE = 'ground/detail.png';
 /** Metres a photo's two patterns cover, and how each is turned: its own way, so where one repeats another does not. */
-const NEAR_SIZE = 2.6, BROAD_SIZE = 13;
+export const NEAR_SIZE = 2.6, BROAD_SIZE = 13;
 const turnOf = (size: number) => size * 1.7;
 /** The same two on rock too steep to be seen from above (its normal points up less than STEEP: from 46 degrees), laid along it and by height, drawn out sideways
  *  as rock lies in layers, and larger: walls are seen from further away. All repeat within WALL_REPEAT. */
@@ -85,9 +85,6 @@ vec3 patternedGround(vec3 colour, vec2 nearAt, vec2 broadAt, vec3 at, vec3 up, f
   // A wall is rock whatever its colour: its grey is no paving, its green no grass.
   if (steep) return colour * (1.0 + (near.g * 0.8 + broad.g * 1.1) * amount * detailOn);
   return patternedPhoto(colour, near, broad, amount * detailOn);
-}
-vec3 detailedGround(vec3 colour, vec3 at, vec3 up, float amount) {
-  return patternedGround(colour, turnedBy(at.xz, ${NEAR_SIZE.toFixed(1)}), turnedBy(at.xz, ${BROAD_SIZE.toFixed(1)}), at, up, amount);
 }
 `;
 
@@ -189,6 +186,22 @@ export function detailGround(material: StandardMaterial, scenery: SceneryDetail,
 }
 
 /**
+ * The vertex shader's part, under this define: detailHere, 1 on ground and under 0 on the skirts between its tiles, where the
+ * detail would show as a dotted line. Their corners' normals are short (core groundBuilder.ts,
+ * terrainMesh.ts). Told apart in each pixel, by the slope of its triangle, it was a third of what the detail cost a tablet.
+ */
+export const skirtsPlain = (define: string) => ({
+  CUSTOM_VERTEX_DEFINITIONS: `
+#ifdef ${define}
+varying float detailHere;
+#endif`,
+  CUSTOM_VERTEX_MAIN_END: `
+#ifdef ${define}
+  detailHere = 1.0 - 200.0 * max(0.99 - length(normal), 0.0);
+#endif`,
+});
+
+/**
  * The world's ground keeps its whole detail this far from the eye and has none past the end, m: no edge shows where a tile
  * goes without. Nearer on a weak tablet's or phone's chip, which has under a millisecond to spare for all of it on High.
  */
@@ -229,19 +242,7 @@ class WorldDetail extends MaterialPluginBase {
     effect.setFloat3('detailWall', x % WALL_REPEAT, y % WALL_REPEAT, z % WALL_REPEAT);
   }
   override getCustomCode(shaderType: string): Record<string, string> | null {
-    // None on the skirts between tiles, where it would show as a dotted line: their corners' normals are short
-    // (core groundBuilder.ts). Told apart in each pixel, by the slope of its triangle, it was a third of what the
-    // detail cost a tablet.
-    if (shaderType === 'vertex') return {
-      CUSTOM_VERTEX_DEFINITIONS: `
-#ifdef WORLD_DETAIL
-varying float detailHere;
-#endif`,
-      CUSTOM_VERTEX_MAIN_END: `
-#ifdef WORLD_DETAIL
-  detailHere = 1.0 - 200.0 * max(0.99 - length(normal), 0.0);
-#endif`,
-    };
+    if (shaderType === 'vertex') return skirtsPlain('WORLD_DETAIL');
     const reach = reachOf(this._material.getScene().getEngine());
     const turned = (size: number, from: string) => {
       const c = Math.cos(turnOf(size)).toFixed(9), s = Math.sin(turnOf(size)).toFixed(9);
