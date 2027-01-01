@@ -11,6 +11,9 @@ Known issues, to deal with later:
       way, 2026-12-31): a gamepad there from the start, one that shows up in flight, one gone and back under another number,
       one after a touch on the sticks, and a radio the game knows. Left: a controller the game does not know
       flies nothing until it is calibrated (it asks); the browser lists none before its first button; the app's own WebView.
+- [ ] Quest 3, VR entered from the menu on High: one start of two had a draw refused (2027-01-01, a build of 9e0271ba with changes of its own, so after
+      14d4a1f8, which ended the same when shadows are switched in flight): "Texture bound to texture unit 4 with internal format GL_RGBA8_OES is not
+      compatible with sampler type GL_SAMPLER_2D_SHADOW_EXT". What is missing for that frame is not known. Count it: `pnpm devices starts quest --vr menu --runs 10`.
 - [ ] Quest 3 (2D browser): its own controllers are not gamepads outside WebXR; a RadioMaster
       Pocket works. RC view, 2026-12-15: High 64 fps, Medium 90 (its cap). Budget phone (PowerVR):
       Low 24, Medium 17. TREES.md, Steps 1 and 2.
