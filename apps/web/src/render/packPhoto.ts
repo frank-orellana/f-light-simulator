@@ -324,6 +324,15 @@ export const isPacked = (texture: InternalTexture) => packed.has(texture);
 
 const underlying = (texture: InternalTexture) => (texture._hardwareTexture?.underlyingResource ?? null) as WebGLTexture | null;
 
+/**
+ * Has the shader made before there is a photo: 1.3 s of a laptop's graphics process with Firefox, which draws nothing else
+ * meanwhile, the menu's aircraft neither. As the scene starts, the page is busy for as long with the map.
+ */
+export function preparePacking(scene: Scene) {
+  const gl = (scene.getEngine() as ThinEngine)._gl as WebGL2RenderingContext | undefined, packer = gl && packerOf(gl);
+  if (packer) compiled(gl, packer);
+}
+
 /** Has a photo that is loaded packed over the next frames, one photo after another; it is drawn as it is until then. */
 export function packPhoto(scene: Scene, texture: Texture) {
   let line = lines.get(scene);
