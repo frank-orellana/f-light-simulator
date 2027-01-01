@@ -119,5 +119,31 @@
     "acquired": "2026-12-31",
     "transformations": "Given the colours of the Arizona flight by a gain and an offset a channel (photoFlights.ts); then as that one",
     "assets": ["tiles/imagery of the place hoover-dam", "tiles/imagery from z12 on around the Hoover Dam"]
+  },
+  {
+    "id": "VA_NorthernVA_1_B22",
+    "url": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/VA_NorthernVA_1_B22/ept.json",
+    "publisher": "U.S. Geological Survey, 3D Elevation Program",
+    "licence": "Public domain",
+    "attribution": "USGS 3D Elevation Program",
+    "coverage": "Northern Virginia as scanned in 2022",
+    "acquired": "2027-01-01",
+    "transformations": "The points marked as bridge deck (class 17), as heights in cells of 1 m; less what other sources of ours have; cars and lamps taken off; joined to our decks; sides, underside and piers made by rule (place/cityDecks.ts)",
+    "assets": [
+      "tiles/city over Virginia in Washington's area: bridge decks"
+    ]
+  },
+  {
+    "id": "MA_CentralEastern_1_2021",
+    "url": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/MA_CentralEastern_1_2021/ept.json",
+    "publisher": "U.S. Geological Survey, 3D Elevation Program",
+    "licence": "Public domain",
+    "attribution": "USGS 3D Elevation Program",
+    "coverage": "Central and eastern Massachusetts as scanned in 2021",
+    "acquired": "2027-01-01",
+    "transformations": "The points marked as bridge deck (class 17), as heights in cells of 1 m; less what other sources of ours have; cars and lamps taken off; joined to our decks; sides, underside and piers made by rule (place/cityDecks.ts)",
+    "assets": [
+      "tiles/city over Greater Boston: the bridge decks that the city's model lacks"
+    ]
   }
 ]

@@ -12,7 +12,7 @@ what you find there, not here. `node -e` over it, or Geodata's Sources page, lis
 
 | Layer | Washington | Boston | San Francisco | Elsewhere in America |
 | --- | --- | --- | --- | --- |
-| Bridge decks | `us-3dep-decks-va-2022` for Virginia; `us-dc-bridges` (used) | `us-3dep-decks-ma-2021` where the city's model has none | `us-3dep-decks-sf-2023` (used) | The newest scan, if it marks class 17; widths from `us-dot-nbi` |
+| Bridge decks | `us-3dep-decks-va-2022` for Virginia (used); `us-dc-bridges` (used) | `us-3dep-decks-ma-2021` where the city's model has none (used) | `us-3dep-decks-sf-2023` (used) | The newest scan, if it marks class 17: one `withDecks` in `place/cities.ts`; widths from `us-dot-nbi` |
 | Roofs, buildings | `us-dc-roofs-2024` for what changed | `us-ma-cambridge-3d` (licence open) | No new data: the finder's rule (below); outlines south of the city from `us-fema-usa-structures` | `us-fema-usa-structures`; New York `us-ny-3d-2014` (licence open) |
 | Streets | `us-dc-roadway-subblock` | `us-ma-massdot-road-inventory` (licence open) | None looked for | The open map, in its own layer |
 | Car parks, lawns, woods | `us-chesapeake-lulc-2024` | `us-ma-ccap-2016` (used) | None free of terms found | `us-noaa-ccap-1m`: its terms are the owner's to accept |
@@ -22,7 +22,7 @@ what you find there, not here. `node -e` over it, or Geodata's Sources page, lis
 No source of wall colours or photos that we may use was found; none was searched for in depth. The open map (ODbL) stays in its own layers (DECISIONS.md).
 
 **Why things are missing** (`pnpm places scan`, checked at the places themselves on 2027-01-01):
-- Washington's 20 missing decks all lie outside our two bridge plans, and nothing else gives it decks. Boston's come from the city's model only.
+- Decks that a city's own sources lack come from its scan's class 17, by rule (`place/cityDecks.ts`; AIRPORTS.md, "Bridges").
 - San Francisco's missing buildings are dropped by our own roof finder (`unmarkedRoofs.ts`), not by outlines, years or heights: a roof with machinery
   on it fails `share` (made for parked planes) or `rough`. With `share: 0, rough: 0.8` it finds at 17 of the 26 what it loses now. Try it for false
   roofs (trees, containers, planes) before it goes in. Two more lie in a zone the airport's plan leaves out. Five it finds already, yet the map lacks them: cause not known.

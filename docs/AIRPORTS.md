@@ -93,9 +93,14 @@ What stands in the way, by piece of work:
 
 - **A city** is now a reader that gives its buildings one by one (`CityReader`, `place/cityTiles.ts`), a line in `CITY_SOURCES`
   (`place/cities.ts`) and its bounds in core `CITIES`. Boston's is 180 lines, Washington's 50, Switzerland's 110.
+- **Decks that a city lacks** (`place/cityDecks.ts`; `withDecks` in `place/cities.ts`, one for each city with a scan that marks decks): each tile takes the marked
+  decks (17) of its newest scan where neither the city's model, nor a plan below, nor the library has one. Less than 5 m over one of ours is the same deck, and a strip of under
+  9 m beside ours is its edge. Where a deck meets ours it comes to its height over 25 m, and goes on a metre under it; one that is 1.5 m off is another road and keeps its own.
+  It has the same underside, sides and piers as a plan's, and half the triangles. A scan sees the top only: of two roads over each other the lower one has a gap.
+  A plan is for what this can't do: a scan without marks, a lower deck, piers at their real places.
 - **Bridges** come from a scan too (`place/scannedDecks.ts`, a plan with `bridges`): the decks that it marks (17) or, where it marks
   none, the highest points inside an open map's outlines of bridges (`unmarked`, `outlines`). There the cars are among the points, and
-  what stands close together would be a lump on the deck: the road is looked for twice (`clearDecks`), the second time in all the points 5 m or more over the ground and the water (lower ones are a lorry's or a sign's under it), so also those seen through a truss, without the few that are lower than what is round them (girders' feet, gaps between ties); a bridge that has more steps then, as a narrow footbridge with nets, keeps the first look. A truss itself is a model over the scan's deck (`longBridgeSwingSpan`). Two plans that meet: a marked scan leaves out the other's
+  what stands close together would be a lump on the deck: the road is looked for twice (`clearDecks`), the second time in all the points 5 m or more over the ground and the water (lower ones are a lorry's or a sign's under it), so also those seen through a truss, without the few that are lower than what is round them (girders' feet, gaps between ties); a bridge that has more steps then, as a narrow footbridge with nets, keeps the first look. One that is mostly the water itself is newer than the scan, and is left out. A truss itself is a model over the scan's deck (`longBridgeSwingSpan`). Two plans that meet: a marked scan leaves out the other's
   outlines and the strips along them (`leaveOut`). Undersides and piers are made by
   rule. A bridge with arches, towers or cables is a model of the library, and the scan and the city's own model leave out its part
   ([MODELS.md](MODELS.md), "A model as a building of a map"). A good scan shows towers, cables and arches from the side and the front, to be read off to a few dm
