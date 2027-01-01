@@ -435,7 +435,7 @@ function createTier(scene: Scene, sun: DirectionalLight, { reach, step, size: wa
   return {
     shade,
     /** Draws the map again if it must, or the next part of it; whether it does. */
-    update(casters: () => Known, version: number, eye: Vector3, ground: (x: number, z: number) => number, inParts: boolean, now: number) {
+    update(casters: () => Known | undefined, version: number, eye: Vector3, ground: (x: number, z: number) => number, inParts: boolean, now: number) {
       if (going) {
         drawPart(going, parts);
         if (++going.done === parts) going = undefined;
@@ -447,30 +447,32 @@ function createTier(scene: Scene, sun: DirectionalLight, { reach, step, size: wa
       }
       const far = Math.hypot(eye.x - middle.x, eye.z - middle.z);
       if (far <= step && (drawn === version || now - last < AGAIN) && front.light.direction.equals(sun.direction)) return false;
+      const found = casters();
+      if (!found) return true;
       // The middle to a whole pixel, so the shadows' edges stay where they were.
       const at = new Vector3(eye.x, ground(eye.x, eye.z), eye.z);
       Matrix.LookAtLHToRef(Vector3.Zero(), sun.direction, Vector3.Up(), view);
       Vector3.TransformCoordinatesToRef(at, view, seen);
-      const { x, y, z } = seen, m = Float64Array.from(view.m), { meshes, buildings, balls, ...shown } = casters(), deep = reach + HEIGHT, list: AbstractMesh[] = [], spans: number[] = [];
+      const { x, y, z } = seen, m = Float64Array.from(view.m), { meshes, buildings, balls, ...shown } = found, deep = reach + HEIGHT, list: AbstractMesh[] = [], spans: number[] = [];
       for (let i = 0, o = 0, end = trees ? meshes.length : buildings; i < end; i++, o += 4) {
         const bx = balls[o], by = balls[o + 1], bz = balls[o + 2], r = balls[o + 3], up = bx * m[1] + by * m[5] + bz * m[9];
         if (Math.abs(bx * m[0] + by * m[4] + bz * m[8] - x) < reach + r && Math.abs(up - y) < reach + r
           && Math.abs(bx * m[2] + by * m[6] + bz * m[10] - z) < deep + r
-          && Math.hypot(bx - eye.x, bz - eye.z) - r <= (i < buildings ? shown.reach : shown.treeReach)) {
+          && Math.hypot(bx - eye.x, bz - eye.z) - r <= (i < buildings ? shown.reach : shown.treeReach) && !meshes[i].isDisposed()) {
           list.push(meshes[i]);
           spans.push(up - r, up + r);
         }
       }
       // In parts only while the one shown still serves: not the first, nor after a jump or with another sun.
-      const calm = inParts && parts > 1 && !!shade.matrix && far < 2 * step && front.light.direction.equals(sun.direction);
-      const to = calm ? back ??= createMap(scene, { reach, size }) : front, { light, generator } = to;
+      const calm = inParts && !!shade.matrix && far < 2 * step && front.light.direction.equals(sun.direction);
+      const to = calm && parts > 1 ? back ??= createMap(scene, { reach, size }) : front, { light, generator } = to;
       generator.setCasters(list);
       if (!to.isReady()) return false; // pictures or shaders still loading: the next frame
       seen.set(Math.round(x / pixel) * pixel, Math.round(y / pixel) * pixel, seen.z - reach - HEIGHT);
       Vector3.TransformCoordinatesToRef(seen, view.invert(), light.position);
       light.direction.copyFrom(sun.direction);
       middle.copyFrom(at);
-      drawn = version;
+      drawn = found.version;
       last = now;
       const all = { to, done: 0, list, spans, m, x, y };
       if (calm) going = all; // from the next frame: to choose them was this one's share
@@ -496,15 +498,20 @@ export function createSceneryShade(scene: Scene, sun: DirectionalLight, sharp: b
   shades.set(scene, {
     tiers: tiers.map((tier) => tier.shade), origin: new Vector3(), matrices: tiers.map(() => new Matrix()), stamp: undefined,
   });
-  let known: Known | undefined;
+  let known: Known | undefined, knownAt = 0;
   return {
     /**
      * Each frame: draws again a map that must be, one a frame, the nearest first.
      * casters: all that is to cast; version: another number (across fields too) whenever that changes;
-     * inParts: the large one over some frames (TIERS).
+     * inParts: the large one over some frames (TIERS), and what each needs looked up in the frame before it is drawn.
      */
     update(casters: () => Casters, version: number, eye: Vector3, ground: (x: number, z: number) => number, inParts = false, now = performance.now()) {
-      const all = () => known?.version === version ? known : known = know(casters(), version);
+      const all = () => {
+        if (known?.version === version || (inParts && known && now - knownAt < AGAIN)) return known;
+        known = know(casters(), version);
+        knownAt = now;
+        return inParts ? undefined : known; // 3 ms of a headset's for a city
+      };
       tiers.some((tier) => tier.update(all, version, eye, ground, inParts, now));
     },
     dispose() {
