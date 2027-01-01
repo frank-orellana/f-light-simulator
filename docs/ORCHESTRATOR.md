@@ -68,6 +68,8 @@ Your task names this section; where the two differ, the task wins. AGENTS.md hol
   server while others measure. On the Pavilion look at the lock before you switch its copy, and leave it clean on main.
 - **Reading and scripts:** `pnpm outline` before a file, no whole-file dumps. Look in TOOLS.md before you write a script; what you need twice belongs in a tool.
 - **Scenery** is finished when it looks right from 300 m (DECISIONS.md, "Maps and content"). What only shows from nearer goes into the answer.
+- **Leave nothing behind:** stop the servers you started, by their number, and delete the big files in your scratch folder that nobody needs (the disk was full on 1 January 2027).
+  Never start `python` or `node` without a script: in the background the prompt writes errors for ever, 2.4 GB once.
 - **Found on the way:** into the answer, not into your work. Stuck on one thing for an hour: report with what works.
 - **The answer:** under 300 words, with commits, numbers, what was not tested and what is left.
 

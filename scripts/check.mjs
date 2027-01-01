@@ -11,9 +11,9 @@
 //   pnpm check --only tests   the tests without lint and types; --only code: lint and types without them. Two of GitHub's machines share it so
 //   pnpm check --github    all of it, of the commit you are on, on GitHub's machines (--no-renders: nothing here; checkOnGitHub.ts)
 import { spawn } from 'node:child_process';
-import { globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { availableParallelism, constants, setPriority } from 'node:os';
-import { dirname } from 'node:path';
+import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
+import { availableParallelism, constants, setPriority, tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { help } from './help.ts';
 import { createScope, fromGit } from './scope.ts';
@@ -86,10 +86,19 @@ const FULL = [
 // What Node makes of each source is kept for the next process that reads it: hundreds of test files load the same ones.
 const NODE_COMPILE_CACHE = `${root}node_modules/.cache/f-light/compiled`;
 
+// The tests' temporary folders go into one that is removed at the end: left behind, they had filled 8 GB of the disk by
+// January 2027. Only theirs: Playwright and others keep what they use again in the usual place.
+const temp = mkdtempSync(join(tmpdir(), 'f-light-check-'));
+process.on('exit', () => {
+  try { rmSync(temp, { recursive: true, force: true, maxRetries: 3 }); } catch { /* a program that a test started still holds it */ }
+});
+const { bavail, bsize } = statfsSync(temp), freeGB = (bavail * bsize) / 1e9;
+if (!process.env.CI && freeGB < 10) console.log(`Only ${freeGB.toFixed(1)} GB free on the disk of ${tmpdir()}: make room first, steps fail in odd ways when it is full.`);
+
 const run = ([name, command]) => new Promise((resolve) => {
   const started = Date.now();
   let output = '';
-  const child = spawn(command, { cwd: root, shell: true, env: { ...process.env, NODE_COMPILE_CACHE } });
+  const child = spawn(command, { cwd: root, shell: true, env: { ...process.env, NODE_COMPILE_CACHE, ...(name.startsWith('tests') && { TEMP: temp, TMP: temp, TMPDIR: temp }) } });
   child.stdout.on('data', (d) => { output += d; });
   child.stderr.on('data', (d) => { output += d; });
   child.on('error', (error) => { output += `\n${error.message}\n`; });
