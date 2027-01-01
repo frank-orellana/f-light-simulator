@@ -1562,7 +1562,8 @@ on the same airport: each keeps its own.
 `pnpm bench --serve` in one window, `pnpm smoke maps SERIAL http://127.0.0.1:PORT` in another: a USB phone goes from map to
 map in one tab through the game's menu, and each start gives the memory of the page and of Chrome's GPU process as Android
 counts them, the page's objects and arrays after a collection, and what the scene and WebGL hold (`e2e/mapMemory.ts`).
-`--shots FOLDER` keeps a picture of each start, `--fly 30` flies on each map.
+`--shots FOLDER` keeps a picture of each start, `--fly 30` flies on each map. `pc` for the serial: here, in headless Chromium, without the two processes' memory.
+It has no limits: compare a map with itself a lap later. Maps differ, and the last ones are kept (two to five by the device's memory).
 
 The Blackview (4 GB), Low, San Francisco, Boston, the Mall and the Grand Canyon in turns, 12 starts, MB, 31 December 2026:
 
@@ -1577,6 +1578,18 @@ The Blackview (4 GB), Low, San Francisco, Boston, the Mall and the Grand Canyon 
 - **Look at the arrays first.** The page's total goes up and down by 200 MB with when Chrome collects, and hid a growth of 30 MB a lap: the
   ground of every map left, held by a list of trees waiting to be put in order that was no longer emptied. A scene's own lists and
   listeners (`test/leftBehind.test.ts`) do not show what a closure holds.
+- **The built game can keep what the source lets go of** (1 January 2027): the build puts a function that is called once into its caller, and functions made in
+  one place keep what any of them uses. `buildField` went into `setMap`, which had a function that used the old field: every field kept the one before it.
+  On the PC, Medium, MB, the three laps of the same four maps before and after, and WebGL's textures, which never grew:
+
+  | | Objects before | after | Arrays before | after | Textures |
+  |---|---|---|---|---|---|
+  | San Francisco | 218, 283, 331 | 218, 244, 245 | 106, 186, 210 | 106, 165, 165 | 237 |
+  | Boston | 252, 309, 357 | 248, 259, 260 | 134, 201, 225 | 134, 178, 178 | 308 |
+  | National Mall | 461, 512, 559 | 446, 450, 451 | 247, 300, 324 | 242, 274, 274 | 260-265 |
+  | Grand Canyon | 108, 156, 204 | 73, 74, 74 | 182, 207, 232 | 166, 166, 167 | 268 |
+
+  So look for a growth in a build, not in the dev server or a test of the source.
 - **A heap snapshot finds the holder:** two of them a lap apart, then the ArrayBuffers that only the second has, and who holds them. Follow a
   WeakMap's entry from its key only, or the path shown leads the wrong way.
 - **A whole game in a frame** (the bench and the station, `dev/benchRunner.ts`) lets go of all it had when the frame is removed: no document,

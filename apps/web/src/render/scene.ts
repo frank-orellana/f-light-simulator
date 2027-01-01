@@ -381,18 +381,26 @@ export function startRenderer(
   // Once whoever makes it has set its own level.
   scene.onNewTextureAddedObservable.add((texture) => { queueMicrotask(() => sharpenOne(texture)); });
   /** The map's scenery as it was before its detail changed: in sight until the new one can be drawn, which waits for its shaders and trees. */
-  let before: { drop(): void; until: number } | undefined;
+  let before: { field?: Field; aids?: AirfieldAids; until: number } | undefined;
   function dropBefore() {
-    before?.drop();
+    before?.field?.dispose();
+    before?.aids?.dispose();
     before = undefined;
   }
-  /** Not made in setMap: a field keeps it, and with it all that setMap's own functions keep, so each field the one before it. */
+  /** For a field, which keeps it. Not made in setMap, as setMap says. */
   const skipTrees = (box: Parameters<typeof worldTrees.setSkip>[0]) => { worldTrees.setSkip(box); };
+  /**
+   * Makes no function of its own (test/setMapKeeps.test.ts): the build puts buildField's code in here, and functions made in one
+   * place keep what any of them uses, so each field would keep the one before it, 48 MB for four maps in turns.
+   */
   function setMap(map: FieldMap, keep = false) {
-    const old = field, aids = airfieldAids, drop = () => { old?.dispose(); aids?.dispose(); };
+    const old = field, oldAids = airfieldAids;
     if (!keep) dropBefore();
-    if (keep && !before) before = { drop, until: performance.now() + KEPT_MS };
-    else drop(); // changed again before it could be drawn: what is in sight stays
+    if (keep && !before) before = { field: old, aids: oldAids, until: performance.now() + KEPT_MS };
+    else { // also when changed again before it could be drawn: what is in sight stays
+      old?.dispose();
+      oldAids?.dispose();
+    }
     warm = false; // its scenery's shaders, also when its detail changed behind the menu
     ({ scenery, season } = getGraphics());
     world.setMap(map, scenery, season);
