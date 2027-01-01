@@ -21,9 +21,16 @@ const NOTHING = new Color4(0, 0, 0, 0);
 export function createPhotoPainter(scene: Scene) {
   const engine = scene.getEngine() as Engine;
   let quad: EffectRenderer | undefined, shader: EffectWrapper | undefined;
+  /** The shader, made if it was not. */
+  const wrapper = () => shader ??= new EffectWrapper({
+    engine, name: 'photoPainter', uniformNames: ['at'], samplerNames: ['photo'],
+    vertexShader: 'attribute vec2 position; uniform vec4 at; varying vec2 vUV; void main() { vUV = position * 0.5 + 0.5; gl_Position = vec4(mix(at.xy, at.zw, vUV) * 2.0 - 1.0, 0.0, 1.0); }',
+    fragmentShader: 'varying vec2 vUV; uniform sampler2D photo; void main() { gl_FragColor = vec4(texture2D(photo, vUV).rgb, 1.0); }',
+  });
   return {
     /** An empty one: see-through until something is painted on it. */
     canvas(name: string, px: number): PhotoCanvas {
+      wrapper(); // asked for now: once the first photo is in, that one would wait for it
       const target = engine.createRenderTargetTexture(px, {
         generateMipMaps: true, generateDepthBuffer: false, samplingMode: Constants.TEXTURE_TRILINEAR_SAMPLINGMODE,
       });
@@ -38,21 +45,17 @@ export function createPhotoPainter(scene: Scene) {
     /** Paints the photos in this order, over what is there or on nothing; false: not yet, the shader is not ready. */
     paint({ target }: PhotoCanvas, photos: readonly PlacedPhoto[], fresh: boolean): boolean {
       quad ??= new EffectRenderer(engine);
-      shader ??= new EffectWrapper({
-        engine, name: 'photoPainter', uniformNames: ['at'], samplerNames: ['photo'],
-        vertexShader: 'attribute vec2 position; uniform vec4 at; varying vec2 vUV; void main() { vUV = position * 0.5 + 0.5; gl_Position = vec4(mix(at.xy, at.zw, vUV) * 2.0 - 1.0, 0.0, 1.0); }',
-        fragmentShader: 'varying vec2 vUV; uniform sampler2D photo; void main() { gl_FragColor = vec4(texture2D(photo, vUV).rgb, 1.0); }',
-      });
-      if (!shader.isReady()) return false;
+      const painting = wrapper();
+      if (!painting.isReady()) return false;
       quad.saveStates();
       // All of it: the last view drawn may have been a small one, as the video on the radio is.
       engine.bindFramebuffer(target, undefined, undefined, undefined, true);
       if (fresh) engine.clear(NOTHING, true, false);
       engine.setAlphaMode(Constants.ALPHA_DISABLE);
-      quad.applyEffectWrapper(shader);
+      quad.applyEffectWrapper(painting);
       for (const { photo, at } of photos) {
-        shader.effect.setTexture('photo', photo);
-        shader.effect.setFloat4('at', ...at);
+        painting.effect.setTexture('photo', photo);
+        painting.effect.setFloat4('at', ...at);
         quad.draw();
       }
       engine.unBindFramebuffer(target); // makes the smaller copies
