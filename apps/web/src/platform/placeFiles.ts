@@ -6,6 +6,7 @@ import { PLACE_CACHE_BUDGET_BYTES, selectCacheEvictions, type PlaceManifest } fr
 import type { ResolvedPlaceEntry } from './places';
 import { countKept, fetching } from './downloads.ts';
 import { fetchAnswer } from './fetchAnswer.ts';
+import { NoAnswer, wholeAnswer } from './flowing.ts';
 import { cacheKey, resolveUrlPath } from './urlPath.ts';
 
 export interface StoredPlace {
@@ -18,8 +19,9 @@ export interface StoredPlace {
 }
 /** Every file of it is here. */
 export const isWhole = (p: StoredPlace) => p.kept || !!p.whole;
-/** The place server gave no answer: no connection, or it is down. */
-export class NoAnswer extends Error {}
+export { NoAnswer };
+/** For what a flight waits for: its answer has to start soon, and its data has to keep coming. */
+const fetchSoon = async (url: string) => wholeAnswer(url, await fetchAnswer(url));
 
 const META_KEY = 'f-light:places:v2';
 const PREFIX = 'f-light-place:';
@@ -66,7 +68,7 @@ let onTheWay = 0;
  */
 export async function placeFetch(url: string, forLater = false): Promise<Response> {
   const base = [...served.keys()].find((b) => url.startsWith(b));
-  if (!base) return fetchAnswer(url);
+  if (!base) return fetchSoon(url);
   const cache = await caches.open(served.get(base)!).catch(() => undefined);
   const hit = await cache?.match(cacheKey(url)).catch(() => undefined);
   if (hit) {
@@ -76,7 +78,7 @@ export async function placeFetch(url: string, forLater = false): Promise<Respons
   fetching(url, forLater);
   onTheWay++;
   try {
-    const response = await fetchAnswer(url);
+    const response = await fetchSoon(url);
     // A server without the file may answer with a page.
     if (response.ok && !response.headers.get('content-type')?.includes('text/html')) {
       await cache?.put(cacheKey(url), response.clone()).catch(() => undefined);
@@ -169,7 +171,7 @@ export async function fetchWith(entry: ResolvedPlaceEntry, url: string): Promise
     return hit;
   }
   if (cache) fetching(url);
-  const response = await fetchAnswer(url);
+  const response = await fetchSoon(url);
   if (response.ok && !response.headers.get('content-type')?.includes('text/html')) await cache?.put(cacheKey(url), response.clone()).catch(() => undefined);
   return response;
 }
@@ -178,7 +180,7 @@ async function keepPicture(entry: ResolvedPlaceEntry) {
   if (!entry.previewUrl) return;
   const cache = await caches.open(cacheOf(entry)), key = cacheKey(entry.previewUrl);
   if (await cache.match(key)) return;
-  const response = await fetchAnswer(entry.previewUrl);
+  const response = await fetchSoon(entry.previewUrl);
   if (response.ok && response.headers.get('content-type')?.startsWith('image/')) await cache.put(key, response);
 }
 /** The picture of a place that is here, for when it cannot be fetched. */

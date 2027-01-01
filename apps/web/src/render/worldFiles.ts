@@ -6,7 +6,8 @@ import { readPack, tileIn } from '@f-light/core/tilePacks';
 import { reportMissing } from '../platform/errors';
 import { readFile } from '../platform/files.ts';
 import type { FileAnswer } from '../platform/fileAnswer.ts';
-import { askPlace, placeFetch } from '../platform/placeFiles';
+import { firstAnswer, NoAnswer, readWhole } from '../platform/flowing.ts';
+import { askPlace } from '../platform/placeFiles';
 import { remoteTileAt, type TileSource } from '../platform/places';
 import { cacheKey } from '../platform/urlPath.ts';
 
@@ -108,9 +109,9 @@ const OWN = __OWN_TILES__;
 export async function fetchOwnTile(file: string): Promise<TileAnswer | undefined> {
   const [layer, zoom, column, row] = file.split('/'), area = OWN[`${layer}/${zoom}`], x = parseInt(column, 10), y = parseInt(row, 10);
   if (!area || x < area[0] || x > area[1] || y < area[2] || y > area[3]) return undefined;
-  const res = await fetch(`tiles/${file}`);
+  const res = await firstAnswer(`tiles/${file}`);
   if (res.status >= 500) throw new Error(`${res.status} ${file}`);
-  return answerOf(res);
+  return { status: res.status, type: res.headers.get('content-type') ?? '', body: await readWhole(file, res) };
 }
 
 /** The first source's file that is one; undefined: none has it; rejected: none of those that answered, and another did not. */
@@ -178,19 +179,28 @@ export async function fetchTileFile(layer: string, name: string, version?: numbe
   }
 }
 
+/** A skyline whose server did not answer is asked for again so many seconds after each try; none once SKYLINE_MS are over, as its city's tiles wait for it. */
+const SKYLINE_AGAIN = [1, 4], SKYLINE_MS = 45_000;
 /** A place's skyline (FieldMap.skyline): its city tiles, by name (city/14/4957/6058.bin); undefined: it can't be read. */
 export async function fetchSkyline(file: string): Promise<Pack | undefined> {
-  waiting++;
-  try {
-    const { ok, body } = await placeFetch(file);
-    if (!ok || !body) throw new Error(`No ${file}`);
-    return readPack(new Uint8Array(await new Response(body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));
-  } catch (err) {
-    reportMissing(file, err);
-    return undefined;
-  } finally {
-    waiting--;
+  const start = performance.now();
+  for (let tries = 0; ; tries++) {
+    try {
+      return await whileWaiting(readSkyline(file));
+    } catch (err) {
+      const silent = err instanceof NoAnswer || err instanceof TypeError; // TypeError: the connection was lost on the way
+      if (!silent || tries >= SKYLINE_AGAIN.length || performance.now() - start > SKYLINE_MS) {
+        reportMissing(file, err);
+        return undefined;
+      }
+      await new Promise((again) => { setTimeout(again, SKYLINE_AGAIN[tries] * 1000); });
+    }
   }
+}
+async function readSkyline(file: string): Promise<Pack> {
+  const { ok, body } = await askPlace(file);
+  if (!ok || !body) throw new Error(`No ${file}`);
+  return readPack(new Uint8Array(await new Response(body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));
 }
 
 /**
