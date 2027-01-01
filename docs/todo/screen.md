@@ -22,8 +22,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Camera views:
       - [ ] Fine-tune camera views per aircraft.
       - [ ] Check portrait and landscape.
-- [ ] A phone on its side in a browser that keeps its bars (S21 Ultra, Chrome, 778x248, 2026-12-31): the readouts (height, speed ...) lie
-      under the left stick, and on the radio's small screen the OSD's texts lie over each other.
 - [ ] Fewer pixels while a phone is hot and slowing down: not before all the code and architecture
       problems are fixed (Frank, 2026-12-26); then try it, and Frank decides. 85 % of the pixels each
       way is 28 % fewer; buttons and text stay sharp, the picture slightly softer, back once cooled.
