@@ -144,26 +144,28 @@ test('The trees of a tile near the eye go to the GPU from near to far, and as th
   order.dispose();
 });
 
-test('Tiles added after the batches were cleared are put in order too, and let go of', () => {
+test('The batches of two qualities side by side: with the old disposed of, the tiles of the new are still put in order', () => {
   const engine = new NullEngine(), scene = new Scene(engine), camera = new FreeCamera('eye', Vector3.Zero(), scene);
   camera.setTarget(new Vector3(0, 0, 1));
-  const material = new StandardMaterial('leaves', scene), batches = createTreeBatches(scene);
-  const add = () => {
+  const material = new StandardMaterial('leaves', scene), old = createTreeBatches(scene), batches = createTreeBatches(scene);
+  const add = (to: typeof old) => {
     const mesh = CreateBox('oak', { size: 1 }, scene);
     mesh.material = material;
     instances(mesh, [90, 10, 50].map((z) => Matrix.Translation(0, 0, z)));
     mesh.thinInstanceSetBuffer('tint', new Float32Array(12), 4, true);
     freezeStill(mesh);
-    batches.add(mesh, 'oak');
+    to.add(mesh, 'oak');
   };
-  add();
-  batches.clear(); // as the streamed trees do before their first tile, and with each other quality
-  add();
+  add(old);
+  add(batches);
+  assert.equal(batches.drawn, false);
+  old.dispose(); // as the streamed trees do once the new ones are drawn
   const sent: number[][] = [];
   engine.updateDynamicVertexBuffer = (_, data) => { sent.push([...(data as Float32Array)]); };
   scene.render(); // seen
   scene.render(); // put in order before the next picture
   assert.deepEqual(sent[0]?.filter((_, i) => i % 16 === 14), [10, 50, 90]);
+  assert.equal(batches.drawn, true);
   batches.dispose();
   scene.dispose();
 });

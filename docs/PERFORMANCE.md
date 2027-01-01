@@ -1856,6 +1856,8 @@ So the order matters (`startScene` and `menuLoading` in `App.vue`):
 Another graphics preset in a flight builds the map's own scenery anew, with new shaders, and what has no shader yet is
 not drawn. So that the ground does not go for a moment (0.1 to 0.4 s on a PC):
 - the scenery as it was stays until the new one has its shaders and trees, 5 s at most (`before` in `scene.ts`);
+- the world's trees and houses stay too, tile by tile: trees until the new ones' shader has drawn any (`before` in `worldTrees.ts`), 5 s at most, houses until all
+  cells of their tile are built (`before` in `worldBuildings.ts`). `test/leftBehind.test.ts` looks for both in every frame, and for what would stay behind;
 - behind the menu the new one is drawn until it is ready (`warm`);
 - a pass over the whole picture (`fxaa.ts`) goes on the camera only once its shader is made: until then it shows nothing at all;
 - a light is turned off only once it is off the scene's list (`sceneryShade.ts`): Babylon draws with the shader it had while

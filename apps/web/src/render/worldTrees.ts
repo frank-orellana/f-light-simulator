@@ -54,14 +54,24 @@ export interface TreeBox { x0: number; z0: number; x1: number; z1: number }
 const sameBox = (a: TreeBox | undefined, b: TreeBox | undefined) => a === b
   || (!!a && !!b && a.x0 === b.x0 && a.z0 === b.z0 && a.x1 === b.x1 && a.z1 === b.z1);
 
+/** How long a tile of the graphics before stays for what replaces it to be drawn, s: none of it may be in view. */
+const KEPT = 5;
+
 /** Planted again where the ground has moved more than this, m. */
 const MOVED = 0.1;
+
+/** The picture all tiles are copies of, for one detail of the scenery: a shader of its own, and what draws them. */
+interface Template { quad: Mesh; material: StandardMaterial; batches: ReturnType<typeof createTreeBatches>; scenery: SceneryDetail }
 
 interface TileEntry extends Asked {
   tile: TileKey;
   status: 'loading' | 'ready' | 'missing';
   trees?: WorldTreeTile;
   mesh?: Mesh;
+  /** What its mesh is drawn with. */
+  template?: Template;
+  /** Its mesh of other graphics, in sight until the new one can be drawn. */
+  before?: { mesh: Mesh; template: Template; until: number };
   /** Per kind with trees here: the shadows' (casts). */
   casters?: Mesh[];
   summer?: ArrayLike<number>;
@@ -89,9 +99,9 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
   let disposed = false;
 
   let impostors: TreeImpostors | undefined;
-  const batches = createTreeBatches(scene);
-  let template: { quad: Mesh; material: StandardMaterial } | undefined;
-  let templateScenery: SceneryDetail | undefined;
+  let template: Template | undefined;
+  /** Those of the graphics before, as long as a tile is drawn with them. */
+  let others: Template[] = [];
   let casterTemplates: ReturnType<typeof createWorldTreeCasters> | undefined;
   /** Another number whenever what casts changes (sceneryShade.ts). */
   let version = 0;
@@ -108,26 +118,46 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     wait = 0;
   }).catch((e: unknown) => { if (!disposed && !scene.isDisposed) reportMissing('far trees', e); });
 
-  function disposeTemplate() {
-    batches.clear();
-    template?.quad.dispose(false, false);
-    template?.material.dispose(false, false); // keep impostors textures alive across scenery changes
-    template = undefined;
-    templateScenery = undefined;
+  function disposeTemplate({ quad, material, batches }: Template) {
+    batches.dispose();
+    quad.dispose(false, false);
+    material.dispose(false, false); // keep impostors textures alive across scenery changes
   }
 
   function ensureTemplate() {
     if (!impostors) return;
-    if (template && templateScenery === scenery) return;
-    for (const entry of loaded.values()) clearMesh(entry); // drawn with the old one's material: built again
-    disposeTemplate();
-    template = createWorldImpostorTemplate(scene, impostors, PRESET[scenery].reach, scenery === 'high' || scenery === 'ultra');
-    templateScenery = scenery;
+    if (template?.scenery === scenery) return;
+    if (template) others.push(template); // its tiles stay until they are built again
+    const back = others.find((t) => t.scenery === scenery);
+    others = others.filter((t) => t !== back);
+    template = back ?? { ...createWorldImpostorTemplate(scene, impostors, PRESET[scenery].reach, scenery === 'high' || scenery === 'ultra'), batches: createTreeBatches(scene), scenery };
+  }
+
+  function clearBefore(entry: TileEntry) {
+    entry.before?.mesh.dispose();
+    entry.before = undefined;
+  }
+
+  /** Lets go of what the graphics before drew, once the new can be drawn. */
+  function letGo() {
+    if (!others.length) return;
+    const used = new Set<Template>();
+    for (const entry of loaded.values()) {
+      if (entry.before && (entry.template?.batches.drawn || clock > entry.before.until || !entry.before.mesh.isEnabled(false))) clearBefore(entry);
+      if (entry.before) used.add(entry.before.template);
+      // Out of reach now: built when it is within it again.
+      if (entry.template && entry.template !== template && !entry.mesh?.isEnabled(false)) clearMesh(entry);
+      if (entry.template) used.add(entry.template);
+    }
+    for (const other of others) if (!used.has(other)) disposeTemplate(other);
+    others = others.filter((other) => used.has(other));
   }
 
   function clearMesh(entry: TileEntry) {
+    clearBefore(entry);
     entry.mesh?.dispose();
     entry.mesh = undefined;
+    entry.template = undefined;
     if (entry.casters) {
       for (const mesh of entry.casters) mesh.dispose(false, false);
       entry.casters = undefined;
@@ -231,7 +261,14 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
       if (!whole) for (const one of made) one.dispose();
     }
 
-    clearMesh(entry);
+    // In sight until this one is: what was there, or if that never came to be drawn either, what was before it.
+    const { before } = entry, was = before ?? (entry.mesh && entry.template && entry.template !== like ? { mesh: entry.mesh, template: entry.template, until: 0 } : undefined);
+    if (mesh && was && !like.batches.drawn) {
+      entry.before = undefined;
+      if (!before) entry.mesh = undefined;
+      clearMesh(entry);
+      entry.before = { ...was, until: clock + KEPT };
+    } else clearMesh(entry);
     entry.builtScenery = scenery;
     entry.builtSkip = forSkip;
     entry.footing = footing;
@@ -239,8 +276,9 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     if (!mesh) return;
     if (season !== painted) paint(mesh, season);
     mesh.setEnabled(enabled);
-    batches.add(mesh, 'worldTrees');
+    like.batches.add(mesh, 'worldTrees');
     entry.mesh = mesh;
+    entry.template = like;
     entry.summer = summer;
     entry.autumn = autumn;
     if (casters) {
@@ -336,7 +374,10 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     setEnabled(on: boolean) {
       if (enabled === on) return;
       enabled = on;
-      for (const entry of loaded.values()) entry.mesh?.setEnabled(on);
+      for (const entry of loaded.values()) {
+        entry.mesh?.setEnabled(on);
+        entry.before?.mesh.setEnabled(on);
+      }
       version++;
     },
     /** What casts the scenery's shadows (sceneryShade.ts): the tiles' trees, on High and Ultra. */
@@ -349,6 +390,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     /** Another number whenever casters() changes. */
     get version() { return version; },
     update(dt: number, x: number, z: number) {
+      letGo();
       if (!map || !enabled || !template) return;
       clock += dt;
       if ((wait -= dt) > 0) return;
@@ -370,7 +412,9 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
         }
       }
       for (const [name, entry] of loaded) {
-        if (!active.has(name)) entry.mesh?.setEnabled(false);
+        if (active.has(name)) continue;
+        entry.mesh?.setEnabled(false);
+        entry.before?.mesh.setEnabled(false);
       }
       const most = tilesKept(KEEP, ROOM, active.size);
       if (loaded.size > most) {
@@ -381,8 +425,9 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     dispose() {
       disposed = true;
       for (const name of [...loaded.keys()]) drop(name);
-      disposeTemplate();
-      batches.dispose();
+      for (const one of [...others, ...template ? [template] : []]) disposeTemplate(one);
+      others = [];
+      template = undefined;
       casterTemplates?.dispose();
       casterTemplates = undefined;
       impostors?.impostor.dispose();

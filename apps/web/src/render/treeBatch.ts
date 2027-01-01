@@ -79,6 +79,8 @@ class TreeHost extends Mesh {
   private all: Tile[] = [];
   private shown: Tile[] = [];
   private readonly seen = new Map<Camera | null, Seen>();
+  /** Whether it has drawn any: Babylon asks it to once its shader is made. */
+  drawn = false;
   private readonly order: ReturnType<typeof createTreeOrder>;
   /** A tile all nearer than near or farther than far has no pixel to show, m, squared. */
   private readonly near: number;
@@ -160,6 +162,7 @@ class TreeHost extends Mesh {
   override _renderWithThinInstances(_: SubMesh, fillMode: number, effect: Effect, engine: ThinEngine) {
     const scene = this.getScene(), seen = this.seen.get(scene.activeCamera);
     if (!seen) return;
+    this.drawn = true;
     let placed: Matrix = this.getWorldMatrix(), corners = 0;
     for (let i = 0; i < seen.length; i++) {
       const { tile, cell, count, plain } = seen.runs[i], world = tile.getWorldMatrix();
@@ -179,10 +182,6 @@ const sameWorld = (a: Matrix, b: Matrix) => a === b || a.isIdentity() && b.isIde
 export function createTreeBatches(scene: Scene) {
   /** By the material and the shape. */
   const hosts = new Map<string, TreeHost>(), order = createTreeOrder(scene);
-  function clear() {
-    for (const host of hosts.values()) host.dispose(false, false);
-    hosts.clear();
-  }
   return {
     /** A tile of copies of the mesh called shape, its matrix frozen and its trees in it. Leaves as it is disposed of. */
     add(tile: Mesh, shape: string) {
@@ -194,12 +193,13 @@ export function createTreeBatches(scene: Scene) {
     },
     /** Tiles were shown or hidden: only those shown now are asked after until the next time. Never called, all are. */
     look() { for (const host of hosts.values()) host.look(); },
-    /** Not the tiles, nor the materials. Others may be added after. */
-    clear,
-    /** As clear, for good: nothing would put the trees of tiles added after in order, nor let go of those tiles. */
+    /** Whether any of them has been drawn: not before its material's shader is made. */
+    get drawn() { return [...hosts.values()].some((host) => host.drawn); },
+    /** Not the tiles, nor the materials. */
     dispose() {
       order.dispose();
-      clear();
+      for (const host of hosts.values()) host.dispose(false, false);
+      hosts.clear();
     },
   };
 }

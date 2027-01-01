@@ -109,6 +109,8 @@ interface TileEntry extends Asked {
   city?: CityTile;
   cityMeshes?: CityMeshes;
   cells: (Cell | undefined)[];
+  /** Those of before, in sight and solid until all the new ones are built. */
+  before?: (Cell | undefined)[];
   builtScenery?: SceneryDetail;
   footing?: Footing;
   used: number;
@@ -139,11 +141,18 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
   /** Another number whenever what casts changes (sceneryShade.ts). */
   let version = 0;
 
+  function dropCells(entry: TileEntry, cells: TileEntry['before']) {
+    if (!cells?.length) return;
+    version++;
+    for (const c of cells) c?.mesh.dispose(false, false); // keep shared material
+    cells.forEach((_, i) => map?.world?.setSolids(solids(entry.tile, i), []));
+  }
+
   function clearMeshes(entry: TileEntry) {
-    if (entry.cells.length) version++;
-    for (const c of entry.cells) c?.mesh.dispose(false, false); // keep shared material
-    entry.cells.forEach((_, i) => map?.world?.setSolids(solids(entry.tile, i), []));
+    dropCells(entry, entry.cells);
+    dropCells(entry, entry.before);
     entry.cells = [];
+    entry.before = undefined;
     entry.builtScenery = undefined;
     entry.footing = undefined;
   }
@@ -159,7 +168,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
   let nearBy = new Set<string>();
   function show(entry: TileEntry, on: boolean) {
     const { reach } = PRESET[scenery], { near } = CELLS[scenery], within = nearBy.has(tileName(entry.tile));
-    for (const c of entry.cells) {
+    for (const c of entry.before ?? entry.cells) {
       if (!c) continue;
       const away = Math.max(0, Math.hypot(c.x - eyeX, c.z - eyeZ) - c.around), { all } = c;
       const drawn = away < near ? all : away < reach ? c.large : c.towers;
@@ -173,7 +182,10 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
   function buildTileMeshes(entry: TileEntry) {
     if (!map?.origin || !entry.buildings) return;
     if (!groundUnder(map, terrainSkip, entry.tile)) return;
-    clearMeshes(entry);
+    // What is in sight stays until all of the new is there; of what was being built since, nothing was seen yet.
+    const before = entry.before ?? entry.cells;
+    if (entry.before) for (const c of entry.cells) c?.mesh.dispose(false, false);
+    entry.before = before.some((c) => c) ? before : undefined;
 
     const { minArea } = PRESET[scenery];
     const r = tileRect(map.origin, entry.tile);
@@ -238,7 +250,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     entry.footing = footing;
 
     const name = tileName(entry.tile);
-    const mine = entry.cells = cells.map((): Cell | undefined => undefined);
+    const mine = entry.cells = cells.map((): Cell | undefined => undefined), solid: Structure[][] = [];
     const buildAll = function* (list: readonly Planned[], houses: Houses, boxes: Structure[]) {
       for (let i = 0; i < list.length; i++) {
         if (i % STEP === STEP - 1) yield;
@@ -255,24 +267,34 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       yield* buildAll(plan.small, houses, boxes);
       yield;
       if (!houses.count || entry.cells !== mine) return;
-      forMap.world?.setSolids(solids(entry.tile, i), boxes);
+      if (entry.before) solid[i] = boxes;
+      else forMap.world?.setSolids(solids(entry.tile, i), boxes);
       const mesh = houses.mesh(`worldBldg@${name}/${i}`, scene, material, pool);
+      if (entry.before) mesh.setEnabled(false);
       still(mesh);
       const { centerWorld: { x, z }, extendSizeWorld: half } = mesh.getBoundingInfo().boundingBox;
       mine[i] = { mesh, x, z, around: Math.hypot(half.x, half.z), towers, large: upToLarge, all: houses.count };
     };
     // One a job: a dense tile in one held a phone's frame for a quarter of a second.
     let left = cells.length;
+    const whole = () => {
+      version++;
+      if (!entry.before) return;
+      dropCells(entry, entry.before);
+      entry.before = undefined;
+      solid.forEach((boxes, i) => forMap.world?.setSolids(solids(entry.tile, i), boxes));
+    };
     cells.forEach((plan, i) => {
       const job = function* () {
         yield* buildCell(i);
         if (entry.cells !== mine) return;
-        if (!--left) version++;
+        if (!--left) whole();
         show(entry, enabled);
       };
       if (plan.towers.length + plan.large.length + plan.small.length) builds.add(plan, job);
       else left--;
     });
+    if (!left) whole();
     buildCity(entry, ready);
     show(entry, enabled);
   }
@@ -457,7 +479,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     casters(): Mesh[] {
       if (!enabled) return [];
       const all: Mesh[] = [];
-      for (const entry of loaded.values()) all.push(...entry.cells.flatMap((c) => c?.mesh ?? []), ...entry.cityMeshes?.casters() ?? []);
+      for (const entry of loaded.values()) all.push(...(entry.before ?? entry.cells).flatMap((c) => c?.mesh ?? []), ...entry.cityMeshes?.casters() ?? []);
       return all;
     },
     /** Another number whenever casters() changes. */
