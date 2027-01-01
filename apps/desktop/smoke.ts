@@ -105,7 +105,8 @@ try {
         ((await fetch('/places-dev/index.json')).ok === !offline);
     }, offline);
     if (!ready) throw new Error('Check the renderer sandbox, bundled places and API mode.');
-    await page.getByRole('checkbox').check();
+    // At once: the screen moves on by itself after ten seconds, on a slow computer even in the middle of Playwright's click.
+    await page.getByRole('checkbox').evaluate((box: HTMLInputElement) => box.click());
     await flyFromWelcome(page, async () => {
       const button = page.getByRole('button', { name: 'Full screen', exact: true });
       for (const enter of [true, false]) {
