@@ -334,24 +334,41 @@ export function applyPoiFlatten(pois: readonly Poi[] | undefined, x: number, z: 
   return h;
 }
 
+/** What heightUnder found, m. */
+export const under = new Float64Array(1);
+const asked = new Float64Array(3);
+
 /** Ground height in metres: the terrain's, the world tiles' (for real places without a terrain file), or hills. */
 export function heightAt(map: FieldMap, x: number, z: number) {
+  asked[0] = x;
+  asked[2] = z;
+  heightUnder(map, asked);
+  return under[0];
+}
+
+/**
+ * heightAt under a point, left in `under`, for what asks many times a flight step: V8 makes an object, 16 bytes, of each
+ * fraction passed to a call that it does not inline, and of the one returned (pnpm alloc).
+ */
+export function heightUnder(map: FieldMap, p: ArrayLike<number>): void {
+  const x = p[0], z = p[2];
   if (map.terrain) {
     const world = onWorld(map, x, z) ? map.world!.heightAt(x, z) : undefined;
-    return world ?? terrainHeight(map.terrain, x, z);
+    under[0] = world ?? terrainHeight(map.terrain, x, z);
+    return;
   }
   if (map.world) {
     const world = map.world.heightAt(x, z);
-    if (world !== undefined) return applyPoiFlatten(map.pois, x, z, world);
+    if (world !== undefined) { under[0] = applyPoiFlatten(map.pois, x, z, world); return; }
   }
   const bump = map.bumps ? bumpAt(map.bumps, x, z) : 0;
   const { from, ramp, height } = map.hills;
   const t = Math.min(1, Math.max(0, (squareDistance(x, z) - from) / ramp));
-  if (t === 0) return bump;
+  if (t === 0) { under[0] = bump; return; }
   const rise = t * t * (3 - 2 * t); // smoothstep
   // Rolling hills from a few long waves, 0..1.
   const waves = (Math.sin(x * 0.011 + 1.3) * Math.cos(z * 0.009) + Math.sin((x + z) * 0.006) * 0.6 + 1.6) / 3.2;
-  return height * rise * waves + bump;
+  under[0] = height * rise * waves + bump;
 }
 
 /** Whether x, z is beyond the map's terrain (or has no local terrain file), where the world's tiles are the ground. */
