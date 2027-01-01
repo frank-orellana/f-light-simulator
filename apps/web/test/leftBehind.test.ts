@@ -199,6 +199,12 @@ test('ten times to other graphics and back: the world keeps its trees and houses
   let frame = 0, late = 0;
   // As on a slow device: each look at the clock is 3 ms on, so a frame has time for a step or two of what is built.
   performance.now = () => now.call(performance) + (late += 3);
+  // The tiles that only the test before reached to go at the next look at what is near, twice a second.
+  for (let i = 0; i < 20; i++) {
+    late += 100;
+    draw!(performance.now());
+  }
+  await settle();
   /** A new material's shader takes 20 frames, as a graphics card's compiler does. */
   const made = scene.onNewMaterialAddedObservable.add((material) => {
     const from = frame, ready = material.isReadyForSubMesh;
