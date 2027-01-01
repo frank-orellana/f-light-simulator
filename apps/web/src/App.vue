@@ -1252,6 +1252,7 @@ function startRendering(): Renderer | undefined {
     reportError({ level: 'fatal', code: 'webgl_unavailable', message: describeError(e), source: 'renderer' });
     return undefined;
   }
+  renderer.setDrawing(drawing.value); // first: behind the menu, the rest is built a little a frame
   if (look) renderer.setAircraft(look);
   renderer.setSolid(solidAt, (x, z, below) => session.sim.world.heightAt(x, z, below));
   renderer.setWind((point) => session.sim.world.air(point, session.sim.time).wind);
@@ -1263,7 +1264,6 @@ function startRendering(): Renderer | undefined {
   if (trainingSnapshot.value) showTraining(trainingSnapshot.value);
   const activeRace = race.getRunner();
   if (activeRace) renderer.setRace(activeRace.track, raceStartSlot(activeRace));
-  renderer.setDrawing(drawing.value);
   return renderer;
 }
 /** The 3D view stops behind the full-screen start menu, settings and controller setup, but not
