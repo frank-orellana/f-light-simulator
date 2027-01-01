@@ -15,6 +15,7 @@ import { CitySolids, standsAt } from '@f-light/core/citySolids';
 import { cityOf, CITY_MODELS_VERSION, decodingCityTile, fitBridges, isCityTile, type CityTile } from '@f-light/core/cityModels';
 import { cityMeshes, type CityMeshes } from './cityModels';
 import { paintOf } from './buildingPaint';
+import { concreteCloseUp } from './concrete';
 import { lotAt, wallLot } from './facades';
 import { Houses, houseMaterial } from './houses';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -115,6 +116,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
   material.diffuseColor = Color3.White();
   material.specularColor = Color3.Black();
   receiveShade(material, true);
+  const concrete = concreteCloseUp(material);
   material.freeze();
   const batch = createBatch('worldBuildings', scene), pool = createPool(scene);
 
@@ -378,6 +380,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     setMap(next: FieldMap | undefined, nextScenery: SceneryDetail) {
       const sameMap = next === map;
       scenery = nextScenery;
+      concrete(scenery === 'high' || scenery === 'ultra');
       if (sameMap) {
         // A little each frame, as they stream in: all at once held a frame on a change of detail.
         for (const entry of loaded.values()) queueBuild(entry);
