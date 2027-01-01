@@ -59,16 +59,14 @@ test('stored setups: kept when valid, clamped to the range, dropped otherwise', 
   });
   assert.deepEqual(normalizeSetups(undefined), {});
   assert.deepEqual(normalizeSetups([1]), {});
-  // Saved before rate types came: read as Actual, kept in range.
-  const rate = { centre: 70, max: 9000, expo: 2 };
-  const old = normalizeSetups({ q: { quadRates: { roll: rate, pitch: rate, yaw: rate } } }).q.quadRates!;
-  assert.equal(old.type, 'actual');
-  assert.deepEqual(old.roll, { rcRate: 70, rate: 2000, expo: 1 });
+  const rate = { rcRate: 70, rate: 9000, expo: 2 }, actual = { roll: rate, pitch: rate, yaw: rate };
+  assert.deepEqual(normalizeSetups({ q: { quadRates: { type: 'actual', ...actual } } }).q.quadRates!.roll, { rcRate: 70, rate: 2000, expo: 1 }); // kept in range
+  for (const type of [undefined, 'other']) assert.deepEqual(normalizeSetups({ q: { cameraTilt: 10, quadRates: { type, ...actual } } }), { q: { cameraTilt: 10 } }); // numbers of no known type say nothing
   const bf = { rcRate: 0.8, rate: 0.65, expo: 0.4 };
   assert.deepEqual(normalizeSetups({ q: { quadRates: { type: 'betaflight', roll: bf, pitch: bf, yaw: bf } } }).q.quadRates,
     { type: 'betaflight', roll: bf, pitch: bf, yaw: bf });
   // An axis missing: the rates are dropped, the rest of the setup kept.
-  assert.deepEqual(normalizeSetups({ q: { cameraTilt: 10, quadRates: { roll: rate } } }), { q: { cameraTilt: 10 } });
+  assert.deepEqual(normalizeSetups({ q: { cameraTilt: 10, quadRates: { type: 'actual', roll: rate } } }), { q: { cameraTilt: 10 } });
   const stick = { rate: 0, expo: 0.4 };
   assert.deepEqual(normalizeSetups({ p: { stickRates: { roll: stick, pitch: stick, yaw: stick } } }).p.stickRates!.yaw,
     { rate: 0.1, expo: 0.4 });

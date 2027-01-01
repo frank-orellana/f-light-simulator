@@ -1,6 +1,5 @@
 import { normalizeViews, type AircraftView, type FlightMode } from './aircraft.ts';
 import type { AssistLevel } from './assist.ts';
-import { controllerKey } from './controllerInfo.ts';
 import {
   AUX_NAMES, CONTROL_NAMES, DEFAULT_STICK_MODE, isCentred, isStickMode, isTwoWay, powerMiddle, remapMode, withMiddle, type Binding, type ControlName, type Mapping, type PowerMiddle, type StickMode,
 } from './input.ts';
@@ -105,7 +104,7 @@ export interface Profile {
   language: string | null; // null = follow the browser
   layoutsByForm?: Layouts;
   touch: TouchMode;
-  controllers: Record<string, ControllerProfile>; // scoped calibration keys, or a legacy model key
+  controllers: Record<string, ControllerProfile>; // by calibration key (calibrationKey), or by model (a file read in) till that controller is connected
   // The last choice on the start screen; map: see maps.ts; assist: assist.ts; tutorial: tutorials.ts;
   // track: race/tracks.ts, and level: which of a mission's levels, from 1; start: starts.ts.
   flight: { aircraft: string; mode: FlightMode; map?: string; assist?: AssistLevel; tutorial?: string; track?: string; level?: number; start?: StartChoice };
@@ -186,14 +185,12 @@ export function calibrationModel(key: string) {
   return key.replace(/^cal\/[^/]+\/[^/]+\/[^/]+\//, '');
 }
 
-/** Re-key raw Gamepad IDs from before 0.3 without collapsing scoped calibrations. */
-function byModel(controllers: unknown): Record<string, ControllerProfile> {
+/** Each saved controller, with its valid parts. */
+function normalizeControllers(controllers: unknown): Record<string, ControllerProfile> {
   if (!controllers || typeof controllers !== 'object' || Array.isArray(controllers)) return {};
   const out: Record<string, ControllerProfile> = {};
-  for (const [id, c] of Object.entries(controllers as Record<string, unknown>)) {
-    if (!c || typeof c !== 'object' || Array.isArray(c)) continue;
-    const key = calibrationModel(id) === id ? controllerKey(id) : id;
-    out[key] = withValidParts(c as ControllerProfile);
+  for (const [key, c] of Object.entries(controllers as Record<string, unknown>)) {
+    if (c && typeof c === 'object' && !Array.isArray(c)) out[key] = withValidParts(c as ControllerProfile);
   }
   return out;
 }
@@ -212,12 +209,6 @@ function withValidParts(saved: ControllerProfile): ControllerProfile {
   if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping)) delete c.mapping;
   else c.mapping = Object.fromEntries(Object.entries(mapping).filter(([, b]) => isBinding(b)));
   return c;
-}
-
-/** The pilot's mode; 0.3 development builds saved it as touchStickMode. */
-function pilotMode(saved: Partial<Profile> & { touchStickMode?: unknown }): StickMode {
-  const mode = saved.stickMode ?? saved.touchStickMode;
-  return isStickMode(mode) ? mode : DEFAULT_STICK_MODE;
 }
 
 /**
@@ -278,11 +269,11 @@ export const controllerToFile = (model: string, c: ControllerProfile) =>
 /** A controller read from a file, with the model it was made with when the file says. */
 export interface ImportedController { model?: string; controller: ControllerProfile }
 
-/** Our own files; also the bare JSON of earlier builds (no format field). */
+/** Our own files. */
 function readOwnFile(text: string): ImportedController | undefined {
   let v: { format?: unknown; model?: unknown } | null;
   try { v = JSON.parse(text); } catch { return undefined; }
-  if (!v || typeof v !== 'object' || (v.format !== undefined && v.format !== CONTROLLER_FORMAT)) return undefined;
+  if (!v || typeof v !== 'object' || v.format !== CONTROLLER_FORMAT) return undefined;
   const controller = controllerFromText(text);
   if (!controller) return undefined;
   return typeof v.model === 'string' && v.model ? { model: v.model, controller } : { controller };
@@ -389,59 +380,45 @@ export const isNewer = (saved: unknown) => (saved as { version?: unknown } | nul
  */
 export function migrateProfile(saved: unknown): Profile {
   if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return defaultProfile();
-  const p = saved as { version?: unknown; mappings?: unknown };
-  if (p.version !== 1) {
-    // lookStays (one day on 2026-12-15) became lookMode 'stay'.
-    const s = p as Partial<Record<keyof Profile | 'lookStays' | 'touchStickMode', unknown>>;
-    const layoutsByForm = normalizeLayouts(s.layoutsByForm);
-    const updatedAt = typeof s.updatedAt === 'number' && Number.isFinite(s.updatedAt) && s.updatedAt >= 0
-      ? Math.min(Number.MAX_SAFE_INTEGER, Math.floor(s.updatedAt))
-      : 0;
-    const language = typeof s.language === 'string' && s.language.trim() ? s.language.trim().slice(0, 16) : null;
-    return {
-      version: 2,
-      updatedAt,
-      language,
-      ...(layoutsByForm ? { layoutsByForm } : {}),
-      touch: s.touch === 'off' ? 'off' : 'on', // 'auto' before 0.3: now always shown
-      controllers: byModel(s.controllers),
-      flight: normalizeFlight(s.flight),
-      setups: normalizeSetups(s.setups),
-      views: normalizeViews(s.views),
-      progress: normalizeProgress(s.progress),
-      telemetry: s.telemetry !== false,
-      graphics: normalizeGraphics(s.graphics),
-      osd: normalizeOsd(s.osd),
-      keys: normalizeKeys(s.keys),
-      keyRates: normalizeKeyRates(s.keyRates),
-      stickMode: pilotMode(s as Partial<Profile> & { touchStickMode?: unknown }),
-      restartInPlace: s.restartInPlace === true,
-      showWelcome: s.showWelcome !== false,
-      realBattery: s.realBattery === true,
-      coldStart: s.coldStart === true,
-      skipControlsIntro: s.skipControlsIntro === true,
-      lessonStickHelp: s.lessonStickHelp !== false,
-      vrGuideSeen: s.vrGuideSeen === true,
-      vrPower: VR_POWERS.includes(s.vrPower as VrPower) ? s.vrPower as VrPower : 'trigger',
-      vibration: s.vibration !== false,
-      mouseFlight: s.mouseFlight === true,
-      lookMode: LOOK_MODES.includes(s.lookMode as LookMode) ? s.lookMode as LookMode : s.lookStays === true ? 'stay' : 'back',
-      soundVolume: normalizeVolume(s.soundVolume),
-      raceGuide: RACE_GUIDES.includes(s.raceGuide as RaceGuide) ? s.raceGuide as RaceGuide : 'track',
-      raceGhost: s.raceGhost !== false,
-      wind: WIND_SETTINGS.includes(s.wind as WindSetting) ? s.wind as WindSetting : DEFAULT_WIND,
-    };
-  }
-  const { mappings, ...rest } = p as Record<string, unknown>;
-  const controllers: Record<string, ControllerProfile> = {};
-  if (mappings && typeof mappings === 'object' && !Array.isArray(mappings)) {
-    for (const [id, mapping] of Object.entries(mappings as Record<string, unknown>)) {
-      if (mapping && typeof mapping === 'object' && !Array.isArray(mapping)) {
-        controllers[id] = { type: 'radio', mapping: mapping };
-      }
-    }
-  }
-  return migrateProfile({ ...rest, version: 2, controllers });
+  const s = saved as Partial<Record<keyof Profile, unknown>>;
+  const layoutsByForm = normalizeLayouts(s.layoutsByForm);
+  const updatedAt = typeof s.updatedAt === 'number' && Number.isFinite(s.updatedAt) && s.updatedAt >= 0
+    ? Math.min(Number.MAX_SAFE_INTEGER, Math.floor(s.updatedAt))
+    : 0;
+  const language = typeof s.language === 'string' && s.language.trim() ? s.language.trim().slice(0, 16) : null;
+  return {
+    version: 2,
+    updatedAt,
+    language,
+    ...(layoutsByForm ? { layoutsByForm } : {}),
+    touch: s.touch === 'off' ? 'off' : 'on',
+    controllers: normalizeControllers(s.controllers),
+    flight: normalizeFlight(s.flight),
+    setups: normalizeSetups(s.setups),
+    views: normalizeViews(s.views),
+    progress: normalizeProgress(s.progress),
+    telemetry: s.telemetry !== false,
+    graphics: normalizeGraphics(s.graphics),
+    osd: normalizeOsd(s.osd),
+    keys: normalizeKeys(s.keys),
+    keyRates: normalizeKeyRates(s.keyRates),
+    stickMode: isStickMode(s.stickMode) ? s.stickMode : DEFAULT_STICK_MODE,
+    restartInPlace: s.restartInPlace === true,
+    showWelcome: s.showWelcome !== false,
+    realBattery: s.realBattery === true,
+    coldStart: s.coldStart === true,
+    skipControlsIntro: s.skipControlsIntro === true,
+    lessonStickHelp: s.lessonStickHelp !== false,
+    vrGuideSeen: s.vrGuideSeen === true,
+    vrPower: VR_POWERS.includes(s.vrPower as VrPower) ? s.vrPower as VrPower : 'trigger',
+    vibration: s.vibration !== false,
+    mouseFlight: s.mouseFlight === true,
+    lookMode: LOOK_MODES.includes(s.lookMode as LookMode) ? s.lookMode as LookMode : 'back',
+    soundVolume: normalizeVolume(s.soundVolume),
+    raceGuide: RACE_GUIDES.includes(s.raceGuide as RaceGuide) ? s.raceGuide as RaceGuide : 'track',
+    raceGhost: s.raceGhost !== false,
+    wind: WIND_SETTINGS.includes(s.wind as WindSetting) ? s.wind as WindSetting : DEFAULT_WIND,
+  };
 }
 
 /**
@@ -474,8 +451,7 @@ export function damagedIn(saved: unknown): string[] {
     for (const [name, value] of Object.entries(was)) {
       const at = path ? `${path}.${name}` : name;
       if (!Object.hasOwn(is, name)) {
-        const keyedAnew = path === 'controllers' && calibrationModel(name) === name; // byModel
-        if (MADE.test(at) && !keyedAnew) damaged.push(at);
+        if (MADE.test(at)) damaged.push(at);
       } else if (isObject(value) && isObject(is[name])) compare(value, is[name], at);
       else if (JSON.stringify(value) !== JSON.stringify(is[name])) damaged.push(at);
     }

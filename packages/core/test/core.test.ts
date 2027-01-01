@@ -100,25 +100,9 @@ test('simulation reports takeoff to listeners', () => {
   assert.equal(events[0], 'takeoff');
 });
 
-test('migrates v1 mappings to radio controller profiles', () => {
-  const b = { channel: 0, rest: 0, min: -1, max: 1, sign: 1 as const };
-  const mapping = { roll: b, pitch: b, yaw: b, throttle: b };
-  const p = migrateProfile({ version: 1, updatedAt: 5, language: 'es', touch: 'on', mappings: { pad: mapping } });
-  assert.equal(p.version, 2);
-  assert.equal(p.language, 'es');
-  assert.deepEqual(p.controllers, { pad: { type: 'radio', mapping } });
-  assert.equal('mappings' in p, false);
-});
-
-test('saved controllers are keyed by model, whatever the browser called them', () => {
-  const radio = { type: 'radio' as const };
-  const pad = { type: 'gamepad' as const };
-  const p = migrateProfile({
-    version: 2, updatedAt: 1,
-    controllers: { '1209-4f54-EdgeTX Radio': radio, 'Pad (STANDARD GAMEPAD Vendor: 045e Product: 028e)': pad },
-  });
-  assert.deepEqual(p.controllers, { '1209:4f54': radio, '045e:028e': pad });
-  assert.deepEqual(migrateProfile(p).controllers, p.controllers); // already keyed: unchanged
+test('saved controllers keep their key, by calibration or by model', () => {
+  const controllers = { '1209:4f54': { type: 'radio' as const }, 'cal/windows/usb/standard-4-17/045e:028e': { type: 'gamepad' as const } };
+  assert.deepEqual(migrateProfile({ version: 2, controllers }).controllers, controllers);
 });
 
 test('a saved controller survives export and import; broken files are refused', () => {
@@ -126,7 +110,7 @@ test('a saved controller survives export and import; broken files are refused', 
   const mapping = { throttle: b(2), yaw: b(3), pitch: b(1), roll: b(0), flaps: b(5) };
   const c = { type: 'radio' as const, name: 'Pocket USB', product: 'Radiomaster Pocket Joystick', mode: 2 as const, mapping };
   assert.deepEqual(readControllerFile(controllerToFile('1209:4f54', c), 'pocket.controller.json'), { model: '1209:4f54', controller: c });
-  assert.deepEqual(readControllerFile(JSON.stringify(c), 'old.json'), { controller: c }); // before files had a format
+  assert.equal(readControllerFile(JSON.stringify(c), 'x.json'), undefined); // any JSON that is not ours
   assert.equal(readControllerFile(JSON.stringify({ ...c, format: 'something-else' }), 'x.json'), undefined);
   assert.equal(readControllerFile('<vdf>', 'x.vdf'), undefined);
   // Where the setup was made goes with it, checked; a broken record is dropped, not the setup.
