@@ -134,7 +134,8 @@ What stands in the way, by piece of work:
 - **Formats:** OBJ and ArcGIS multipatch are read (`place/multipatch.ts`; faces that point any way are turned out), and CityGML LoD2
   (`place/cityGml.ts`, for Zurich; Germany's is not tried). Needed: CityJSON (Netherlands), 3D Tiles or CityGML
   (Japan), glTF (Hong Kong).
-- **Walls:** Boston's and Washington's records say what walls are made of (`place/wallRecords.ts`: the finish by parcel, and the parcel under a building). Washington's have no word for
+- **Walls:** Boston's and Washington's records say what walls are made of (`place/wallRecords.ts`: the finish by parcel, and the parcel under a building). Washington's name each building of a parcel without saying which, so a finish counts
+  when half of them share it (the Mall's museums were all brick by one record), and large ones known to be wrong are in `KNOWN` (`washingtonRecords.ts`). They have no word for
   glass: a tall building recorded since 1980 without a wall is mostly that, and what has no record and is large is stone. San Francisco's say only the year: no glass before 1955,
   boards up to 1915. Look at a few known buildings before trusting a record. Elsewhere `bySize()` (`place/cityWalls.ts`) guesses by height and area, in American
   bricks: each region needs its own colours (`swissWalls()` has pale plaster). Roof colours come from the photo, anywhere.

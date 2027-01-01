@@ -39,13 +39,15 @@ export function finishOf(said: string | null): string {
   return text.replace(/^(common|face) (?=brick)/i, '');
 }
 
+/** A parcel has one record for each of its buildings, not saying which: the finish that so many of them share counts. Else every museum on the Mall is of brick. */
+const AGREED = 0.5;
 let walls: Promise<Map<string, Walls>> | undefined;
 async function recordedWalls(): Promise<Map<string, Walls>> {
   const all: (Walls & { id: string })[] = [];
   for (const layer of RECORDS) for (const { attributes: { SSL, EXTWALL_D, AYB } } of await rows<{ SSL: string | null; EXTWALL_D: string | null; AYB: number | null }>(`records-2026/${layer}`, layer, { outFields: 'SSL,EXTWALL_D,AYB', returnGeometry: 'false' })) {
     all.push({ id: parcelId(SSL), finish: finishOf(EXTWALL_D), year: AYB ?? 0 });
   }
-  return mostSaid(all);
+  return mostSaid(all, AGREED);
 }
 
 type Place = readonly [lat: number, lon: number];
@@ -69,9 +71,11 @@ export async function washingtonRecords(tile: TileKey): Promise<(places: readonl
  * (1050 K Street, CityCenter), and in none before.
  */
 const GLASS_FROM = 1980, GLASS_TALL = 24;
+/** Large buildings near the Mall whose record is wrong, by their number in the city's model, with what they are of: the Federal Aviation Administration, the Dirksen Senate Office Building, the Bureau of Engraving. */
+const KNOWN: Readonly<Record<number, string>> = { 81227: 'Concrete', 76244: 'Marble', 81906: 'Stone' };
 /** A building's walls: as recorded. Without a record a large one is stone, as most of those are the government's, museums and churches; a small one goes by size. */
 export function washingtonWalls(w: Walls | undefined, tall: number, area: number, lot: number): Look {
-  const own = finished(w?.finish, tall), late = (w?.year ?? 0) >= GLASS_FROM && tall > GLASS_TALL && lot % 4;
+  const own = finished(KNOWN[lot] ?? w?.finish, tall), late = (w?.year ?? 0) >= GLASS_FROM && tall > GLASS_TALL && lot % 4;
   if (tall < 4 || (!own && tall < 16 && area < 900)) return bySize(tall, area, lot);
   const [facade, colours] = own ?? (late ? ['glass', GLASS] as const : ['office', PALE] as const);
   return { facade, wall: colours[lot % colours.length] };

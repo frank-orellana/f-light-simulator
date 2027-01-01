@@ -6,10 +6,14 @@ import type { Facade } from './simCore.ts';
 /** finish: '' where the records have none; year: 0. */
 export interface Walls { finish: string; year: number }
 
-/** What most of a parcel's records say (a block of flats has one for each), and the last year they have. */
-export function mostSaid(records: Iterable<Walls & { id: string }>): Map<string, Walls> {
-  const votes = new Map<string, Map<string, number>>(), years = new Map<string, number>();
+/**
+ * What most of a parcel's records say (a block of flats has one for each), and the last year they have. least: the share of them
+ * that have to say it, those without a finish too: of a museum's land, one of three brick is not what the museum is made of.
+ */
+export function mostSaid(records: Iterable<Walls & { id: string }>, least = 0): Map<string, Walls> {
+  const votes = new Map<string, Map<string, number>>(), years = new Map<string, number>(), count = new Map<string, number>();
   for (const { id, finish, year } of records) {
+    count.set(id, (count.get(id) ?? 0) + 1);
     if (year) years.set(id, year);
     if (!finish) continue;
     const of = votes.get(id) ?? new Map<string, number>();
@@ -18,8 +22,8 @@ export function mostSaid(records: Iterable<Walls & { id: string }>): Map<string,
   }
   const all = new Map<string, Walls>();
   for (const id of new Set([...votes.keys(), ...years.keys()])) {
-    const finish = [...(votes.get(id) ?? [])].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
-    all.set(id, { finish, year: years.get(id) ?? 0 });
+    const [finish, times] = [...(votes.get(id) ?? [])].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+    all.set(id, { finish: times >= least * count.get(id)! ? finish : '', year: years.get(id) ?? 0 });
   }
   return all;
 }

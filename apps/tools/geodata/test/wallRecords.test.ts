@@ -16,6 +16,13 @@ test('records: what most of a parcel\'s say; one without a finish still tells it
   assert.deepEqual([...walls], [['0069 0219', { finish: 'Brick', year: 1900 }], ['0342 0059', { finish: '', year: 2007 }]]);
 });
 
+test('records of land with many buildings: a finish that too few of them share tells nothing of any', () => {
+  const of = (...finishes: string[]) => mostSaid(finishes.map((finish) => ({ id: 'a', finish, year: 1975 })), 0.5).get('a');
+  assert.deepEqual(of('Brick', 'Concrete', ''), { finish: '', year: 1975 }); // the National Gallery's land
+  assert.equal(of('Brick', '')?.finish, 'Brick');
+  assert.equal(of('Brick', 'Brick', 'Stone')?.finish, 'Brick');
+});
+
 test('Washington\'s words for walls: each that its records have', () => {
   const kind = (said: string | null) => finished(finishOf(said), 12)?.[0];
   for (const said of ['Common Brick', 'Face Brick', 'Brick', 'Brick Veneer', 'Brick/Siding', 'Brick/Stucco', 'Brick/Stone']) assert.equal(kind(said), 'brick', said);
@@ -32,6 +39,7 @@ test('Washington: walls as recorded; without a record what is large is stone, ne
   assert.deepEqual(kinds((lot) => washingtonWalls({ finish: '', year: 2007 }, 40, 2000, lot)), ['glass', 'office']);
   assert.deepEqual(kinds((lot) => washingtonWalls(undefined, 9, 120, lot)), ['brick']);
   assert.deepEqual(kinds((lot) => washingtonWalls({ finish: 'Brick', year: 1890 }, 3, 30, lot)), ['plain']);
+  assert.equal(washingtonWalls({ finish: 'Brick', year: 1958 }, 44, 24574, 76244).facade, 'office'); // the Dirksen building is of marble
 });
 
 test('San Francisco: no glass before there was any, houses of wood while they were built so', () => {
