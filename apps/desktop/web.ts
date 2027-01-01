@@ -4,7 +4,7 @@ import { execFileSync, execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import policy from './policy.cjs';
 
@@ -60,7 +60,7 @@ export function checkPacked(folder: string): void {
   for (const file of readdirSync(folder, { recursive: true, withFileTypes: true })) {
     if (!file.isFile()) continue;
     const path = join(file.parentPath, file.name);
-    const asset = path.startsWith(dist + '\\') ? path.slice(dist.length + 1).replaceAll('\\', '/') : '';
+    const asset = path.startsWith(dist + sep) ? path.slice(dist.length + 1).replaceAll('\\', '/') : '';
     if (asset.startsWith('places/') && !expected.has(asset.slice(7))) throw new Error('Unlisted asset: ' + asset);
     const group = !asset ? 'runtime and shell' : asset.includes('/') ? asset.split('/')[0] : 'web root';
     const bytes = statSync(path).size;
