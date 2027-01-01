@@ -1,0 +1,21 @@
+name: temp-ui-walk
+on: { push: { branches: [tmp/ui-walk] } }
+permissions: { contents: read }
+jobs:
+  walk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [en, es]
+        size: [360x740, 1280x720, 2560x1440, 360x640, 844x390]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @f-light/web exec playwright install chromium
+      - run: node apps/web/e2e/uiWalk.ts ${{ matrix.lang }} ${{ matrix.size }}
+        env: { VITE_API_URL: 'http://127.0.0.1:9/api' }
