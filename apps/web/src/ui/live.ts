@@ -1,4 +1,4 @@
-import { reactive, shallowRef } from 'vue';
+import { reactive, shallowRef, toRaw } from 'vue';
 import type { AssistLevel } from '@f-light/core/assist';
 import type { Controls } from '@f-light/core/input';
 import type { GeoPoint } from '@f-light/core/map';
@@ -51,3 +51,11 @@ export const status = reactive({
   // level, rad from where it faces (positive right), and metres away.
   homeX: 0, homeY: 0, homeAhead: true, homeBearing: 0, homeDistance: 0,
 });
+const statusNow = toRaw(status);
+/** Sets these of status where they differ: written each frame, most are as they were, and telling Vue the same value again costs it some 1 µs each. */
+export function updateStatus(now: Partial<typeof status>) {
+  for (const key in now) {
+    const k = key as keyof typeof status;
+    if (!Object.is(statusNow[k], now[k])) (status as Record<string, unknown>)[k] = now[k];
+  }
+}

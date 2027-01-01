@@ -76,7 +76,7 @@ import StartMenu, { type FlightChoice } from './ui/StartMenu.vue';
 import WelcomeScreen from './ui/WelcomeScreen.vue';
 import AircraftSetupScreen from './ui/AircraftSetup.vue';
 import { FastForwardSticks } from '@f-light/core/fastForward';
-import { controls, radioScreen, status } from './ui/live';
+import { controls, radioScreen, status, updateStatus } from './ui/live';
 import { inputLabel } from './ui/inputLabel';
 import {   keyLabel } from './ui/keyHints';
 import ViewButton from './ui/ViewButton.vue';
@@ -1144,38 +1144,28 @@ function frame(elapsed: number) {
     maybeKeepReport();
   }
   const s = session.aircraft.state;
-  Object.assign(status, session.status);
+  updateStatus(session.status);
   const { x0, x1, z0, z1 } = session.status.area, [px, , pz] = s.position, half = Math.min(x1 - x0, z1 - z0) / 2;
   status.reach = half && Math.max(0, Math.min(1 - Math.min(px - x0, x1 - px, pz - z0, z1 - pz) / half, status.distance / half));
   // The height is of the aircraft's lowest point: on its wheels, skids or floats it reads 0.
   const kind = flown.value ? startKindOf(findAircraft(flown.value)!) : undefined;
   status.height = kind ? s.position[1] - heightFrom(session.map, kind, session.startGround) - session.aircraft.restHeight(onWater(session.map, kind)) : s.position[1];
-  status.assist = session.aircraft.assist;
-  status.assistBySwitch = session.status.assistBySwitch;
   status.speed = Math.hypot(...s.velocity);
   if (s.crashed && !status.crashed && running) feel('crash');
-  status.crashed = s.crashed;
-  status.inWater = s.crashed && !!s.inWater;
-  status.turtle = s.turtle;
   if (running) followTurtle(s.turtle, rotate(s.orientation, [0, 1, 0])[1] > 0.7);
-  status.trim = s.trim ?? 0;
   status.stall = stallWarning(s, status.stall);
   // The fly timer: sim seconds with the throttle up; a clock that went back is a new flight.
   const simTime = session.sim.time;
   if (simTime < lastSimTime) status.flyTime = 0;
   else if (controls.throttle > FLY_TIMER_THROTTLE && !s.crashed) status.flyTime += simTime - lastSimTime;
   lastSimTime = simTime;
-  const pw = s.power;
-  status.power = !!pw;
-  status.rpm = pw?.rpm ?? 0;
-  status.volts = pw?.volts ?? 0;
-  status.amps = pw?.amps ?? 0;
-  status.charge = pw?.charge ?? 0;
-  status.fuel = pw?.fuel ?? -1;
-  const r = s.rotor;
-  status.rotorRpm = r?.rpm ?? 0;
-  status.rotorWarning = !r || s.crashed ? undefined
-    : r.lowRpm ? ((controls.aux?.throttleHold ?? 0) >= 0.5 ? 'lowRpmHold' : 'lowRpm') : r.lowG ? 'lowG' : r.vortexRing ? 'vortexRing' : r.highRpm ? 'highRpm' : undefined;
+  const pw = s.power, r = s.rotor, flap = s.parts?.flap ?? 0;
+  updateStatus({
+    assist: session.aircraft.assist, crashed: s.crashed, inWater: s.crashed && !!s.inWater, turtle: s.turtle, trim: s.trim ?? 0, flap, flapMax: flownFlapMax.value,
+    power: !!pw, rpm: pw?.rpm ?? 0, volts: pw?.volts ?? 0, amps: pw?.amps ?? 0, charge: pw?.charge ?? 0, fuel: pw?.fuel ?? -1, rotorRpm: r?.rpm ?? 0,
+    rotorWarning: !r || s.crashed ? undefined
+      : r.lowRpm ? ((controls.aux?.throttleHold ?? 0) >= 0.5 ? 'lowRpmHold' : 'lowRpm') : r.lowG ? 'lowG' : r.vortexRing ? 'vortexRing' : r.highRpm ? 'highRpm' : undefined,
+  });
   status.orientation = [...s.orientation] as Quat; // a copy: the model turns its own in place, unseen by Vue
   // Over the average frame time: an average of each frame's rate reads high when they are uneven.
   if (elapsed > 0 && elapsed < 1) { // longer: the tab was hidden
@@ -1203,9 +1193,6 @@ function frame(elapsed: number) {
       nextDevReadout = nextFpsReadout; // at the same moment, one repaint
     }
   }
-  const flap = s.parts?.flap ?? 0;
-  status.flap = flap;
-  status.flapMax = flownFlapMax.value;
   if (running && Math.abs(flap - lastFlap) > 0.01 && performance.now() - flapSoundAt > 500) {
     sound.play('flaps', profile.value.soundVolume);
     flapSoundAt = performance.now();
