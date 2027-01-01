@@ -505,6 +505,15 @@ a scene with half of it missing can be the faster one. `--map marshfield` stream
 6. **How it goes:** `adb -s SERIAL logcat -s VrApi`, a line a second: `FPS=` shown of the target, `Stale=` frames that came too late,
    `App=` the GPU's time for a frame, to read with the clock beside it (`/599MHz`: it changes with the load), `GPU%`, `Temp=`.
 
+**When a page in VR gets no frames or is not reached** (Quest, 2027-01-01): `pnpm devices browser SERIAL`, and before each run that enters VR
+its own way (about 6 of 20 such runs, each straight after another one, had their page left in the background; with this before each, hardly any). What it cures:
+- A dead page (empty address in `/json/list`) lets no one connect over devtools, for every map alike; `/json/close` does not remove it, a restart does.
+- Each start of the browser with `monkey` adds a window, and the headset's shell opens the old ones again after a `force-stop`. Only one of them has the focus. Closing a window's last tab closes it.
+- After a crash of the headset's shell (`vrshell`, seen once) the browser may run with no window: "Could not find TabModelList".
+
+**A film of what the headset shows**, for what comes and goes in one picture: `adb -s SERIAL shell screenrecord --time-limit 25 --bit-rate 20000000 --size 2048x1096 /data/local/tmp/a.mp4`,
+then `adb pull`: about 80 pictures a second, with their times. `screencap` takes 4-5 s each over Wi-Fi.
+
 A person is still needed for comfort, blur, how the remotes feel, and any question the headset asks.
 
 ### Check the next Chrome (Beta)

@@ -14,6 +14,7 @@
 //   pnpm devices status                   who holds what, and until when
 //   pnpm devices lock SERIAL [--for 30m] [--why "VR frame rate"] [--portrait] [--by NAME] [--force]
 //   pnpm devices unlock SERIAL [--by NAME] [--force]
+//   pnpm devices browser SERIAL           the headset's browser started anew, with one empty window: see below
 //   pnpm devices fast SERIAL [PORT|URL]   measure at the screen's full speed (120 fps on the S21 Ultra): see below
 //
 // NAME defaults to the repo copy's folder name (cadet-env-0, cadets-env-1...).
@@ -25,6 +26,9 @@
 // Locking turns a phone or tablet to landscape, as the game is played: a wide page forced onto a
 // phone held upright is only half painted. Unlocking (or the next command after the lock ran
 // out) puts its rotation settings back. --portrait leaves it as it is.
+//
+// browser, on a Quest you hold: before each run in VR. After one the next page often stays in the background, and a second window takes
+// the focus: either way the page gets no frames. Browser closed, started, and every tab but one empty one closed, which closes their windows.
 //
 // fast, on a device you hold: power saving off, the smooth screen on, the dev app in front; it counts the frames
 // of an empty page and fails under 110, then opens your build (served on this PC at PORT) in the app's page and
@@ -182,6 +186,31 @@ function slow(serial, { settings, forward, reverse = [] }) {
   }
 }
 
+const QUEST_BROWSER = 'com.oculus.browser';
+async function freshBrowser(serial) {
+  if (!serial) throw new Error('pnpm devices browser SERIAL: which headset?');
+  if (holding(readLocks(), serial)[1]?.by !== by) throw new Error(`Take it first: pnpm devices lock ${serial} --why "..."`);
+  const shell = (...a) => adb('-s', serial, 'shell', ...a), pause = (s) => new Promise((done) => setTimeout(done, s * 1000));
+  const openWindow = async () => { // always another one
+    if (shell('am', 'stack', 'list').includes(`${QUEST_BROWSER}/`)) return;
+    shell('monkey', '-p', QUEST_BROWSER, '-c', 'android.intent.category.LAUNCHER', '1');
+    await pause(9);
+  };
+  shell('am', 'broadcast', '-a', 'com.oculus.vrpowermanager.prox_close'); // as if worn
+  shell('am', 'force-stop', QUEST_BROWSER);
+  await pause(12); // the headset's shell opens the windows there were again by itself
+  await openWindow();
+  const forward = adb('-s', serial, 'forward', 'tcp:0', 'localabstract:chrome_devtools_remote'), devtools = `http://127.0.0.1:${forward}`;
+  try {
+    const pages = (await fetch(`${devtools}/json/list`, { signal: AbortSignal.timeout(10_000) }).then((r) => r.json())).filter((t) => t.type === 'page');
+    const kept = pages.find((t) => /ntp|newtab/.test(t.url));
+    for (const { id } of pages.filter((t) => t !== kept)) await fetch(`${devtools}/json/close/${id}`);
+  } finally { adb('-s', serial, 'forward', '--remove', `tcp:${forward}`); }
+  await pause(4);
+  await openWindow();
+  console.log(`${serial}: its browser is fresh, with one window.`);
+}
+
 const setting = (serial, name, value) => adb('-s', serial, 'shell', 'settings', ...(value === undefined ? ['get', 'system', name] : ['put', 'system', name, String(value)]));
 function readTurned() {
   try { return JSON.parse(readFileSync(TURNED, 'utf8')); } catch { return {}; }
@@ -293,6 +322,7 @@ try {
   if (command === 'status') status();
   else if (command === 'lock') lock(serialArg);
   else if (command === 'unlock') unlock(serialArg);
+  else if (command === 'browser') await freshBrowser(serialArg);
   else if (command === 'fast') await fast(serialArg, args[2]);
   else link(command);
 } catch (err) { fail(err); }
