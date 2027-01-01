@@ -608,8 +608,8 @@ Marshfield, High, Satellite, 2026-12-31, before and after the three changes belo
 - The picture stayed: of 1.44 million pixels in 18 pictures, at most 43 differ both times, scattered (the stats panel and build number left out).
 - **The map's own houses were in no batch**: 33 draws that bound one material again and again, 78 of 151 meshes looked through (Norwood: 21
   draws, 151 -> 74 looked through). Look at `pnpm prof SCENE`'s list of meshes first: a name with a large count is such a case.
-- **The list of what cameras look through** was made anew every 10 m of flight, through all 2,700 meshes of the scene. Now only when a tile
-  showed or hid, a mesh came or went, or one was given to a batch (`timesBatched`).
+- **The list of what cameras look through** was made anew every 10 m of flight, through all 2,700 meshes of the scene. Now only when a mesh
+  that no batch draws showed, hid, came or went, or one in the list was given to a batch (`watchMeshes`, `meshLists.ts`).
 - **Vue**: setting a reactive value to what it is already costs about 1 us, and some 25 readouts are written each frame (`updateStatus`, `ui/live.ts`).
 - What is left on the Pavilion, of 2.9 ms: the main view's draws 1.3 (38 meshes, none over 0.14), culling 0.4, the aircraft's own shadow map 0.37, the
   game's frame 0.27, garbage collection 0.2. All materials there are frozen but the boundary's and the far mountains' shaders.
