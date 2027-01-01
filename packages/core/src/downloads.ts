@@ -81,7 +81,7 @@ export function createDownloads() {
         waited += firstByte;
         timed++;
       }
-      busy(start, end);
+      busy(start, Math.max(start, end)); // on a busy page Chrome has a worker's script end before it began
     },
     cached(bytes: number) {
       cached.files++;
