@@ -1719,6 +1719,7 @@ So the order matters (`startScene` and `menuLoading` in `App.vue`):
    and less once they are made. Fine photos (past zoom 15) alone are therefore waited for only while something comes, 3 s at most
    without (`tilesAwaited` in `worldFiles.ts`), and Geodata is asked for four of them at a time, so that the ground and the trees get
    past them. A photo or tile whose server did not answer is asked for again after 15 s, or as soon as a server that was gone is back (`isDue` in `render/worldFiles.ts`), but not one it said it does not have.
+   A map's own photo too, by itself; until it is in, the ground has the colour it has without one (`groundMaterial.ts`).
 
 Another graphics preset in a flight builds the map's own scenery anew, with new shaders, and what has no shader yet is
 not drawn. So that the ground does not go for a moment (0.1 to 0.4 s on a PC):
