@@ -37,8 +37,9 @@ export { BUILD_TARGETS, INDEX_SCHEMA, PLACE_SCHEMA, type BuildTarget, type Place
  *  16: the mountains in sight beyond the drawn ground (farMountains.ts)
  *  17: no trees on slopes over 45° (steep.ts)
  *  18: the trees that Boston, Washington and San Francisco list, where they stand (cityTrees.ts)
+ *  19: steep ground in the United States near the places to see from the USGS's 1 m heights, and a mesh that follows walls (usgsFine.ts, terrain.ts)
  */
-export const BUILDER_VERSION = 18;
+export const BUILDER_VERSION = 19;
 export const BUILDER_ID = `geodata build-place ${BUILDER_VERSION}`;
 
 /** Extracts the trailing integer version from a manifest's `builder` string (0 if unknown). */
