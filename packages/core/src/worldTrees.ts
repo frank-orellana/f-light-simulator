@@ -140,15 +140,21 @@ export function worldTreeTilesAround(
   const side = Math.max(1, Math.min(rect.x1 - rect.x0, rect.z1 - rect.z0));
   const across = Math.ceil(reach / side) + 1;
   const out: TileKey[] = [];
+  // How far west or east depends on a tile's column alone: asked once for each, not for every tile of it.
+  const columns: number[] = [], aside: number[] = [];
+  for (let i = -across; i <= across; i++) {
+    const column = (((centre.x + i) % n) + n) % n, r = tileRect(origin, { z: zoom, x: column, y: centre.y });
+    const dx = Math.max(r.x0 - x, 0, x - r.x1);
+    if (dx > reach) continue;
+    columns.push(column);
+    aside.push(dx * dx);
+  }
   for (let j = -across; j <= across; j++) {
     const y = centre.y + j;
     if (y < 0 || y >= n) continue;
-    for (let i = -across; i <= across; i++) {
-      const tile: TileKey = { z: zoom, x: (((centre.x + i) % n) + n) % n, y };
-      const r = tileRect(origin, tile);
-      const dx = Math.max(r.x0 - x, 0, x - r.x1);
-      const dz = Math.max(r.z0 - z, 0, z - r.z1);
-      if (Math.hypot(dx, dz) <= reach) out.push(tile);
+    const r = tileRect(origin, { z: zoom, x: centre.x, y }), dz = Math.max(r.z0 - z, 0, z - r.z1);
+    for (let i = 0; i < columns.length; i++) {
+      if (Math.sqrt(aside[i] + dz * dz) <= reach) out.push({ z: zoom, x: columns[i], y }); // not Math.hypot: it makes garbage
     }
   }
   return out;

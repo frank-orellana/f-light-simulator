@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   decodeWorldTrees, encodeWorldTrees, WORLD_TREE_ZOOM, worldTree, WorldTreeTile, worldTreeTilesAround, type WorldTree,
 } from '../src/worldTrees.ts';
+import { localToGeo } from '../src/map.ts';
 import { tileOf, tileRect } from '../src/worldTiles.ts';
 import { treeShape } from '../src/trees.ts';
 
@@ -57,6 +58,19 @@ test('worldTreeTilesAround covers reach without missing the centre tile or excee
     const dx = Math.max(r.x0, 0, -r.x1);
     const dz = Math.max(r.z0, 0, -r.z1);
     assert.ok(Math.hypot(dx, dz) <= reach);
+  }
+});
+
+test('worldTreeTilesAround gives each tile within reach, row by row, as asked of each alone', () => {
+  // The last: over the line where longitude starts again.
+  for (const origin of [{ lat: 42.1, lon: -70.67, elevation: 0 }, { lat: -45, lon: 168.7, elevation: 0 }, { lat: 16.7, lon: -179.999, elevation: 0 }]) for (let i = 0; i < 40; i++) {
+    const x = Math.sin(i) * 30_000, z = Math.cos(1.7 * i) * 30_000, reach = 200 + 300 * i, zoom = 11 + i % 4, n = 2 ** zoom;
+    const [lat, lon] = localToGeo(origin, x, z), centre = tileOf(lat, lon, zoom), all = [];
+    for (let j = -40; j <= 40; j++) for (let k = -40; k <= 40; k++) {
+      const tile = { z: zoom, x: (centre.x + k + n) % n, y: centre.y + j }, r = tileRect(origin, tile);
+      if (Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1)) <= reach) all.push(tile);
+    }
+    assert.deepEqual(worldTreeTilesAround(origin, x, z, reach, zoom), all);
   }
 });
 
