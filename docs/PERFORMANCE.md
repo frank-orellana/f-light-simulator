@@ -1174,7 +1174,9 @@ been worth 234 k -> 156 k triangles and 48-50 -> 56-57 fps on the kPad. Around M
   leaves it out (3 to 5 of 52 ms on the kPad downtown).
 - `CUSTOM_FRAGMENT_UPDATE_ALPHA` is only reached by a StandardMaterial with a diffuse texture; without one, change
   `color.a` in `CUSTOM_FRAGMENT_BEFORE_FOG`.
-- Streets and taxiways as batches were tried and left out: a batch needs many tiles in sight, and no phone gained.
+- The squares are one batch in shared buffers (`streets.ts`, `batch.ts`, since 2027-01-01): over the Mall 10.7 draws became 1.6, and a square that shows or
+  hides no longer has the cameras' mesh lists made anew. What it won in VR: "VR: both eyes in one pass". Taxiways, aprons and their lines are still a mesh a tile:
+  as batches they gained no phone anything.
 
 ### Ground photos
 
@@ -1536,16 +1538,44 @@ and 10.3 ms of GPU at 545-640 MHz. Marshfield's woods: 8.0 ms and 10.3-11.3 ms.
   more. So what comes now and then counts more than what each frame costs.
 - Script, ms (profiler on, frames that build nothing; the parts overlap): drawing 4.3, choosing meshes 1.6, render targets 0.7, `field.update` 0.5, `App.vue` 0.6.
   The browser's native work comes on top: 3.6.
-- Drawing, by kind: buildings 0.9 (one batch), streets 0.44 (10.7 meshes), ground photos 0.37, aprons, lines and taxiways 0.41 (4.9 meshes), ground 0.29.
-- Making the mesh lists anew (`field.ts`, `getActiveMeshCandidates`) takes 1.7 ms, in 273 of 902 frames; in 214 of those the list came out the same.
+- Drawing, by kind: buildings 0.9 (one batch), streets 0.44 (10.7 meshes then, one batch now), ground photos 0.37, aprons, lines and taxiways 0.41 (4.9 meshes), ground 0.29.
+- Making the mesh lists anew (`field.ts`, `getActiveMeshCandidates`) takes 1.7 ms. In that flight it no longer happens: 273 of 902 frames did it at first, 109 once only a
+  listed mesh counted (`watchMeshes`), and none since the streets are a batch.
 - GPU: 1.3 ms with nothing drawn. No kind of mesh is worth more than about 1 ms: what is left out uncovers what was behind it, and the headset lowers the clock
   to stay near 77 % busy. Read the time with its clock.
-- Standing still with all loaded it shows 67-69 fps, not 72, and 72-73 with nothing drawn. Why is not known yet.
+
+**Why standing still was not 72, and now is** (Mall, High, Quest 3, 2026-12-31). In VR everything of a frame came one after the other, which a trace shows:
+the script (8 ms); then the page waits in `GetGpuFenceHandle` until Chromium's GPU process has worked through the frame's WebGL calls (3 ms), which it got only then, as
+16 KB never fill their list; then handing the picture over and the next frame's start (about 2 ms). That is 13.5 ms of the 13.9 there are, and each frame with a little more
+script ran late, until one was missed: 4 a second. It was not the GPU (shrinking the picture to 8 × 8 pixels changed nothing), nor the headset (with nothing drawn 72, and again under 72
+once an empty loop made the script as long).
+- **The cure**: `render/headStart.ts` has the list handed over twice on the way, after 42 and 77 % of the draws, so the GPU process works beside the script. The picture is the same.
+- Not in the middle of the picture: `gl.flush()` every 20 draws cost the GPU 3 ms and one fence 2 ms, as each makes it begin the picture's pass again. A flush before
+  the picture, after the shadow maps, costs nothing and wins about half. A query wins nothing.
+- It rests on Chromium's list being 1 MB and handed over by itself at a sixteenth. Should frames of 14 ms come back after an update of the headset's browser, look there first.
+- So a draw costs twice in VR: its script, and about 0.02 ms in the GPU process.
+
+| Quest 3, one map each, before -> after both | fps (of 72) | late frames a second | script, ms |
+|---|---|---|---|
+| Mall, High: Monument, Capitol, flight | 68 -> 72, 69 -> 72, 65 -> 68 | 10 -> 0, 3 -> 0, 13 -> 11 | 7.7 -> 7.2, 7.6 -> 7.2, 8.3 -> 7.8 |
+| Mall, Medium: the same | 68 -> 72, 72 -> 73, 68 -> 68 | 8 -> 0, 0 -> 0, 9 -> 10 | 7.7 -> 7.1, 6.6 -> 6.1, 6.9 -> 6.4 |
+| Boston, High: street, avenue, Zakim, Longfellow, flight | 71 -> 73, 67 -> 72, 67 -> 70, 68 -> 72, 68 -> 69 | 6 -> 0, 10 -> 2, 11 -> 5, 10 -> 2, 9 -> 7 | 7.1 -> 6.9, 8.4 -> 7.7, 8.5 -> 7.9, 7.9 -> 7.5, 7.5 -> 7.0 |
+| Marshfield, High, two runs: woods, inside them, flight | 70, 69 -> 72, 72; 70, 71 -> 73, 72; 71, 69 -> 71, 72 | 5, 4 -> 2, 2; 6, 2 -> 0, 0; 4, 6 -> 4, 3 | 7.5 -> 7.2; 7.3 -> 7.2; 6.9 -> 6.5 |
+
+  Both: the head start and the streets as one batch. The head start alone, Mall, High, two runs each: from the air 69, 72 -> 72, 73 fps, Monument 68, 69 -> 73, 72, flight 62, 63 -> 65, 65.
+  The batch on top of it, in the flight with all loaded: drawing and choosing 0.4 ms less, choosing meshes 3.0 -> 1.8 ms in the slowest twentieth of the frames; no frame rate of its own shown.
+
+- To see it again: trace the browser over devtools (`Tracing.start` on the browser's own session, categories `toplevel`, `gpu`, `xr`) and look at
+  `OnFrame`, `ExecuteRAFCallbacks` and `GetGpuFenceHandle` on `CrRendererMain`, and `CommandBuffer::Flush` on `CrGpuMain`.
+- **In flight** it is not 72 yet: about 9 % of the frames come late. Three in four of those took over 12 ms themselves, script and wait together, mostly as
+  scenery is built; for the rest no cause is known.
 
 ### Tried and left out
 
 - A worker for the ground's mesh: on the Blackview it starts slowly and shares the processor; the game was up no sooner.
 - Early frustum checks on frozen scenery before Babylon's own: High got slower. Avoid another per-frame scan.
+- A batch's meshes looked through by squares of 1 km first (`Members.look`, `batch.ts`): all batches together 0.53 ms a frame before and 0.59 after in the Quest 3's Mall flight.
+  The 1,600 buildings gained 0.05 ms and the small batches lost more; the time goes to the 330 in sight, not to those out of it.
 - The leaves' alpha test before tint, shadow and lights: no gain.
 - Impostors from 50 m on Low (200 m kept): 15 % slower in the Blackview's woods. Shortening Medium's near range: worse p95.
 - Fitted (six-triangle) billboard cards: mixed. Tint on the whole card: little.
