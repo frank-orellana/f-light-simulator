@@ -1481,6 +1481,19 @@ The 20 s from the first moment the player sees it, Fly pressed 1.5 s after the m
 - **Thin instances are frozen with `freezeStill` (`tiles.ts`)**, not `freezeWorldMatrix`: Babylon goes through every copy again for
   bounds it has. A map's trees at once: 433-717 ms in one frame with the CPU 4× slower, gone.
 
+What it gives (`pnpm bench --first`, High, Boston, HP Pavilion with Radeon graphics, 4 runs cold, 2026-12-31), before -> after:
+
+| | Firefox | Chromium |
+|---|---|---|
+| The aircraft while it turns: longest frame, ms | 967 -> 17 | 300 -> 17 |
+| ... and over 50 ms | 31 -> 0 | 36 -> 0 |
+| It stands still first, s | 0 -> 9 | 0 -> 6 |
+| Fly until playable, s | 3.9 -> 1.2 | 2.5 -> 1.4 |
+| The flight's first 30 s: longest frame, ms | 50 -> 33 | 33 -> 25 |
+
+What fills those 9 s in Firefox: the page is never idle. The last 3 are the streamed world's (tiles' meshes, photos decoded and handed
+over). Turning as soon as the map itself was ready, 3 s sooner, gave 33 late frames, up to 125 ms, lost 1.2 s.
+
 **What makes the first seconds stutter** (`pnpm bench --first --why`, RTX 2060, 3440 × 1440, 2026-12-30), and so what to keep to:
 
 - **A shader costs 30 to 250 ms, in Firefox of every frame.** Firefox links them all on one thread, which also hands over each
@@ -1492,7 +1505,7 @@ The 20 s from the first moment the player sees it, Fly pressed 1.5 s after the m
     - Two material plugins with the same priority go in by which was made first, and each order is a shader of its own.
       Every plugin has its own number.
 - **A picture given to WebGL as an image is decoded there and then**, on the page's own thread: 200 ms for each of a map's two photos.
-  A new photo goes through `readPhoto()` and `photoTexture()` (`photoTexture.ts`), not `new Texture(url)`: a worker decodes it. Not with
+  A new photo goes through `readPhoto()` and `photoTexture()` (`photoTexture.ts`), not `new Texture(url)`: a worker asks for it, and Chrome decodes it there; Firefox still does so on the page. Not with
   `img.decode()`: Firefox keeps such a picture for half a minute, and letting go of a map's two then held one frame for 50-117 ms, in flight.
 - **A hidden view that is drawn costs what a seen one does**: up to 100 ms a frame, most of it `scene.isReady()`, which asks every mesh.
 
