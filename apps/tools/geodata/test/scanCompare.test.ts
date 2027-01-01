@@ -82,9 +82,11 @@ describe('our tiles against a scan', () => {
   it('knows where the scan saw nothing', () => {
     const { scan, ours, each } = field();
     each([0, 0, 40, SIDE], (o) => { scan.high[o] = NaN; scan.hits[o] = 0; });
-    const saw = sawOf(scan, ours.wet);
+    const saw = sawOf(scan, ours);
     assert.deepEqual([saw.all, saw.at(20, 60), saw.at(90, 60)], [false, false, true]);
     each([0, 0, 40, SIDE], (o) => { ours.wet[o] = 1; });
-    assert.ok(sawOf(scan, ours.wet).all, 'water has no points');
+    assert.ok(sawOf(scan, ours).all, 'water has no points');
+    each([0, 50, 40, 62], (o) => { ours.deck[o] = 20; });
+    assert.ok(!sawOf(scan, ours).at(20, 60), 'a bridge would have some');
   });
 });

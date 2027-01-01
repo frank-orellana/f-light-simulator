@@ -6,6 +6,7 @@ import { keepFile, keptFile } from '../keepFile.ts';
 import { BUILD_CACHE } from '../paths.ts';
 import { overlaps } from './cityScans.ts';
 import { BRIDGE_DECK, BUILDING, eachPoint, GROUND, NOISE, projectOf, WATER } from './lidar.ts';
+import type { Ours } from './ourGround.ts';
 import { geoToLocal, localToGeo, type GeoPoint } from './simCore.ts';
 
 /** Cells east and north from a corner x0, z0, in metres from a place; cell: their side, m. */
@@ -22,20 +23,29 @@ export interface Seen extends Frame {
 }
 export const MARK = { building: 1, deck: 2, water: 4 };
 
-/** Where a scan saw the land of its frame, in blocks of 20 m: outlines of scans go round gaps too. `all`: it has none; `at`: whether it saw what is round a cell. */
-export function sawOf({ width: W, height: H, high, hits }: Seen, wet: Uint8Array): { all: boolean; at: (i: number, j: number) => boolean } {
-  const BLOCK = 20, across = Math.floor(W / BLOCK), up = Math.floor(H / BLOCK), blind = new Uint8Array(across * up);
-  let all = 0, seen = 0;
+/**
+ * Where a scan saw the land of its frame and what we have over water, in blocks of 20 m: outlines of scans go round gaps too, and one
+ * can end in the middle of a river. `all`: it has no gaps; `at`: whether it saw what is round a cell.
+ */
+export function sawOf({ width: W, height: H, high, hits }: Seen, { wet, roof, deck }: Pick<Ours, 'wet' | 'roof' | 'deck'>): { all: boolean; at: (i: number, j: number) => boolean } {
+  const BLOCK = 20, BUILT = 20, across = Math.floor(W / BLOCK), up = Math.floor(H / BLOCK), blind = new Uint8Array(across * up);
+  let all = 0, seen = 0, lost = 0;
   for (let v = 0; v < up; v++) for (let u = 0; u < across; u++) {
-    let dry = 0, points = 0;
-    for (let j = v * BLOCK; j < (v + 1) * BLOCK; j++) for (let o = j * W + u * BLOCK, end = o + BLOCK; o < end; o++) { if (!wet[o]) dry++; if (hits[o] || high[o] === high[o]) points++; }
+    let dry = 0, points = 0, built = 0, met = 0;
+    for (let j = v * BLOCK; j < (v + 1) * BLOCK; j++) for (let o = j * W + u * BLOCK, end = o + BLOCK; o < end; o++) {
+      const has = hits[o] > 0 || high[o] === high[o];
+      if (has) points++;
+      if (!wet[o]) dry++; else if (roof[o] === roof[o] || deck[o] === deck[o]) { built++; if (has) met++; }
+    }
+    // Water itself often gives no points.
+    if (built >= BUILT && met < built / 4) { lost++; blind[v * across + u] = 1; }
     if (dry < BLOCK * BLOCK / 2) continue;
     all++;
     if (points) seen++; else blind[v * across + u] = 1;
   }
   const near = (i: number, most: number) => Math.min(most - 1, Math.max(0, i));
   return {
-    all: all > 0 && seen > 0.98 * all,
+    all: all > 0 && seen > 0.98 * all && !lost,
     at: (i, j) => {
       const u = Math.floor(i / BLOCK), v = Math.floor(j / BLOCK);
       for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) if (blind[near(v + q, up) * across + near(u + p, across)]) return false;

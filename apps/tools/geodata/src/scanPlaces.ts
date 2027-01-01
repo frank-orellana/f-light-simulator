@@ -72,10 +72,10 @@ async function look(tile: TileKey, places: string): Promise<Found> {
   const ours = readOurs(readerOf(places), frame), faults: Placed[] = [], used: Flown[] = [], newer: ReturnType<typeof sawOf>[] = [];
   // The newest scan says what it saw, and the next one only what is left.
   for (const scan of scans) {
-    const seen = await readSeen(scan.scan, frame), saw = sawOf(seen, ours.wet);
+    const seen = await readSeen(scan.scan, frame), saw = sawOf(seen, ours);
     for (const f of compare(seen, ours, { scanYear: scan.year, modelYear: CITY_SCANS[city]?.model }).faults) {
       const i = Math.floor(f.x - x0), j = Math.floor(f.z - z0);
-      if (f.x < r.x0 || f.x >= r.x1 || f.z < r.z0 || f.z >= r.z1 || !saw.at(i, j) || newer.some((n) => n.at(i, j))) continue;
+      if (f.x < r.x0 || f.x >= r.x1 || f.z < r.z0 || f.z >= r.z1 || (scan !== scans.at(-1) && !saw.at(i, j)) || newer.some((n) => n.at(i, j))) continue;
       const [lat, lon] = localToGeo(origin, f.x, f.z);
       faults.push({ ...f, lat, lon, year: scan.year });
     }
@@ -90,7 +90,7 @@ async function look(tile: TileKey, places: string): Promise<Found> {
 
 /** What the first scan saw that has no gaps there, or the last. */
 async function bestOf(scans: readonly Flown[], ours: Ours, read: (scan: readonly string[]) => Promise<Seen>) {
-  for (const scan of scans.slice(0, -1)) { const seen = await read(scan.scan); if (sawOf(seen, ours.wet).all) return { scan, seen }; }
+  for (const scan of scans.slice(0, -1)) { const seen = await read(scan.scan); if (sawOf(seen, ours).all) return { scan, seen }; }
   const scan = scans.at(-1)!;
   return { scan, seen: await read(scan.scan) };
 }
