@@ -13,7 +13,7 @@ const GROUPS: Record<string, Group> = {
   smoke: {
     preview: { does: 'the running preview and its API, in a browser: [port] [--browser firefox] [--headed]', file: 'apps/web/e2e/smoke.ts', first: ['--preview'] },
     android: { does: 'an installed Android app, on a device: SERIAL [--test | --dev]', file: 'apps/web/e2e/android.ts' },
-    maps: { does: 'memory from map to map in one tab, on a phone: SERIAL http://127.0.0.1:PORT (pnpm bench --serve) [--starts 12] [--fly 30]', file: 'apps/web/e2e/mapMemory.ts' },
+    maps: { does: 'memory from map to map in one tab, on a phone or here: SERIAL | pc http://127.0.0.1:PORT (pnpm bench --serve) [--starts 12] [--fly 30]', file: 'apps/web/e2e/mapMemory.ts' },
     desktop: { does: 'the desktop app: [executable [--test | --dev]] [--offline=kdca,lszh] [--shots=FOLDER]', file: 'apps/desktop/smoke.ts' },
     framed: { does: "the built game in a frame of another site's page: [--browser firefox] [--headed]", file: 'apps/web/e2e/framed.ts' },
   },

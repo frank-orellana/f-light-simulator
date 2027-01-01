@@ -3,6 +3,8 @@
 // the page's JavaScript memory after a collection, and what the scene and WebGL hold.
 //   pnpm bench --serve                                     in another window: the build to measure, and its address
 //   pnpm smoke maps SERIAL http://127.0.0.1:PORT           four maps in turns, 12 starts
+//   pnpm smoke maps pc http://127.0.0.1:PORT --preset medium   here, in headless Chromium: all but the processes' memory
+// It has no limits and fails only when a map does not start: compare a map with itself a lap later.
 // Options: --maps ksfo,kbos,national-mall,grand-canyon, --starts 12, --fly 0 (seconds at full throttle on each, which
 // streams more), --preset low, --aircraft tourer, --out FILE (the numbers, as JSON), --shots FOLDER (a picture of each start).
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -12,6 +14,7 @@ import { defaultProfile } from '@f-light/core/profile';
 import { withPreset, type GraphicsPreset } from '@f-light/core/settings';
 import type { Page } from 'playwright';
 import { help } from '../../../scripts/help.ts';
+import { launch } from './game.ts';
 import { countWebgl, type Held } from './countWebgl.ts';
 import { adbOf, browserTab, withDevice } from './usb.ts';
 
@@ -23,7 +26,7 @@ const { positionals: [serial, address], values: args } = parseArgs({
     preset: { type: 'string', default: 'low' }, aircraft: { type: 'string', default: 'tourer' }, out: { type: 'string' }, shots: { type: 'string' },
   },
 });
-if (!serial || !address) throw new Error('Which device and which build? pnpm smoke maps SERIAL http://127.0.0.1:PORT');
+if (!serial || !address) throw new Error('Which device (or pc) and which build? pnpm smoke maps SERIAL http://127.0.0.1:PORT');
 const LOAD_MS = 300_000;
 /** After the loading screen: trees, photos and far tiles still come in. */
 const SETTLE_MS = 20_000;
@@ -32,9 +35,10 @@ const MB = 2 ** 20;
 interface SceneCounts { meshes: number; geometries: number; materials: number; textures: number }
 interface Row extends Held { start: number; map: string; seconds: number; page: number; gpu: number; graphics: number; heap: number; arrays: number; scene?: SceneCounts }
 
-const adb = adbOf(serial), maps = args.maps.split(','), undo: (() => unknown)[] = [];
+const adb = serial === 'pc' ? undefined : adbOf(serial), maps = args.maps.split(','), undo: (() => unknown)[] = [];
 /** Chrome's own processes now: the page's (the largest sandboxed one) and the GPU's, MB as Android counts them, shared parts shared out. */
 function processes() {
+  if (!adb) return { page: { total: 0 }, gpu: { total: 0, graphics: 0 } };
   const lines = adb('shell', 'ps', '-A', '-o', 'PID,RSS,NAME').split('\n').map((line) => line.trim().split(/\s+/)).filter(([, , name]) => name?.startsWith('com.android.chrome'));
   const largest = (what: RegExp) => lines.filter(([, , name]) => what.test(name)).sort((a, b) => Number(b[1]) - Number(a[1]))[0]?.[0];
   const of = (pid: string | undefined) => {
@@ -53,7 +57,10 @@ async function start(page: Page, map: string, first: boolean) {
   }
   const from = Date.now();
   await page.locator('button.fly').filter({ visible: true }).last().click(); // the one before it goes on with the last flight
-  await page.locator('button.fly').first().waitFor({ state: 'detached' });
+  // A tap while the menu is still being put together can be lost: once more, then.
+  const gone = { state: 'detached' } as const, buttons = page.locator('button.fly');
+  await buttons.first().waitFor({ ...gone, timeout: 15_000 }).catch(() => buttons.filter({ visible: true }).last().click());
+  await buttons.first().waitFor(gone);
   await page.locator('.race-loading').waitFor({ state: 'detached' });
   const seconds = (Date.now() - from) / 1000;
   if (Number(args.fly)) {
@@ -66,8 +73,13 @@ async function start(page: Page, map: string, first: boolean) {
 }
 
 const rows: Row[] = [];
+async function pageHere() {
+  const browser = await launch();
+  undo.push(() => browser.close());
+  return browser.newPage({ viewport: { width: 1280, height: 720 } });
+}
 async function measure() {
-  const page = await browserTab({ url: address }, adb, undo);
+  const page = adb ? await browserTab({ url: address }, adb, undo) : await pageHere();
   page.setDefaultTimeout(LOAD_MS);
   let died = false;
   page.on('crash', () => { died = true; });
@@ -112,10 +124,11 @@ async function measure() {
   }
 }
 
-await withDevice(serial, async () => {
+const run = async () => {
   try {
     await measure();
   } finally {
     for (const step of undo.reverse()) try { await step(); } catch (err) { console.warn(String(err)); }
   }
-}, 'memory from map to map');
+};
+await (adb ? withDevice(serial, run, 'memory from map to map') : run());
