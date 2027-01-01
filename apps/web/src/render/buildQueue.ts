@@ -20,6 +20,13 @@ const SPARE = 4;
 const FLOOR = 1, MANY = 120;
 
 /**
+ * What a job says that gave the GPU a picture: 5 ms of a laptop's graphics process with Firefox, next to nothing of the page's. 30
+ * of them in one frame, in time by the page's clock, held the screen for 0.2 s: so many a frame, unless nobody sees it.
+ */
+export const PICTURE = 'picture';
+const PICTURES = 2;
+
+/**
  * How long a frame may build and still be in time for the screen, asked once all else in it is done. Built without
  * a look at that, a good part of the late frames of a flight in a headset were late for it.
  */
@@ -40,7 +47,7 @@ export function createFrameRoom() {
  * and put it in the scene at the end, whole. Its loops belong in functions of their own: right in a generator
  * the same code takes twice as long in Chrome, and three to five times in Firefox.
  */
-export type Job = () => void | Generator<void, void>;
+export type Job = () => void | typeof PICTURE | Generator<void, void>;
 
 interface Begun { key: object; steps: Generator<void, void> }
 
@@ -71,6 +78,7 @@ export function createBuildQueue() {
       if (!first.size && !quick.size && !jobs.size && !ground.size && !last.size && !begun && !begunLast) return;
       const wait = first.size + quick.size + jobs.size + ground.size, most = wait > MANY ? MOST : Math.min(MOST, Math.max(FLOOR, room));
       const until = performance.now() + (under ? UNSEEN[under] : Math.min(most, LEAST + A_JOB * wait));
+      let pictures = 0;
       do {
         const now: Begun | undefined = begun ?? (first.size || quick.size || jobs.size || ground.size ? undefined : begunLast);
         if (now) {
@@ -82,9 +90,10 @@ export function createBuildQueue() {
           const [key, job] = next;
           list.delete(key);
           const steps = job();
-          if (steps) { if (list === last) begunLast = { key, steps }; else begun = { key, steps }; }
+          if (steps === PICTURE) pictures++;
+          else if (steps) { if (list === last) begunLast = { key, steps }; else begun = { key, steps }; }
         }
-      } while (performance.now() < until);
+      } while (performance.now() < until && (under || pictures < PICTURES));
       needed = first.size + quick.size + jobs.size + ground.size + (begun ? 1 : 0);
       waiting = needed + last.size + (begunLast ? 1 : 0);
     },

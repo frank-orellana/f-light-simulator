@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TerrainChunk } from '@f-light/core/terrain';
-import { buildsNeeded, buildsWaiting, createBuildQueue, createFrameRoom, Footing } from '../src/render/buildQueue.ts';
+import { buildsNeeded, buildsWaiting, createBuildQueue, createFrameRoom, Footing, PICTURE } from '../src/render/buildQueue.ts';
 
 const chunk = (): TerrainChunk => ({ size: 2, heights: new Float32Array(4) });
 
@@ -123,4 +123,15 @@ test('what the place itself is comes before the ground round it', () => {
   queue.addFirst({}, function* () { done.push('field'); yield; done.push('field built'); });
   queue.run('loading');
   assert.deepEqual(done, ['field', 'field built', 'ground', 'trees']);
+});
+
+test('a frame that is seen gives the GPU two pictures, one that is not all of them', () => {
+  const give = () => { let given = 0; const queue = createBuildQueue(); for (let i = 0; i < 5; i++) queue.add({}, () => { given++; return PICTURE; }); return { queue, given: () => given }; };
+  const seen = give(), unseen = give();
+  seen.queue.run();
+  assert.equal(seen.given(), 2);
+  seen.queue.run();
+  assert.equal(seen.given(), 4);
+  unseen.queue.run('loading');
+  assert.equal(unseen.given(), 5);
 });
