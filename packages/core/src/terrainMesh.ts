@@ -295,20 +295,12 @@ function begin(terrain: Terrain, i: number) {
   return { builder: Builder.take(terrain, -reach + (bi + BLOCK / 2) * terrain.chunk, -reach + (bj + BLOCK / 2) * terrain.chunk, lowestOf(terrain), chunks.length), chunks };
 }
 
-/** The terrain's blocks, in rows from the south-west, west to east. */
-export function terrainBlocks(terrain: Terrain): TerrainBlock[] {
-  const steps = terrainSteps(terrain);
-  for (;;) {
-    const step = steps.next();
-    if (step.done) return step.value;
-  }
-}
-
 /**
- * terrainBlocks, a chunk at a time: up to a second or two in all on a phone. Then the terrain's heights are those of
- * the triangles drawn, not the file's, up to 2 cm off: what the physics stands on is what is seen, to the millimetre.
+ * The terrain's blocks, in rows from the south-west, west to east: up to a second or two on a phone, so not on the page
+ * (apps/web groundWorker.ts). Then the terrain's heights are those of the triangles drawn, not the file's, up to 2 cm off: what
+ * the physics stands on is what is seen, to the millimetre.
  */
-export function* terrainSteps(terrain: Terrain): Generator<undefined, TerrainBlock[]> {
+export function terrainBlocks(terrain: Terrain): TerrainBlock[] {
   const reach = terrainReach(terrain), exact = exactly(terrain), blocks: TerrainBlock[] = [], stood: Float32Array[] = [];
   for (let i = 0; i < across(terrain) ** 2; i++) {
     const { builder, chunks } = begin(terrain, i);
@@ -316,7 +308,6 @@ export function* terrainSteps(terrain: Terrain): Generator<undefined, TerrainBlo
       const mesh = builder.chunk(n, ci, cj, -reach + ci * terrain.chunk, -reach + cj * terrain.chunk, exact, exact);
       const at = cj * terrain.count + ci, { heights, size } = terrain.chunks[at];
       layOnMesh(heights, stood[at] = heights.slice(), size, mesh);
-      yield;
     }
     builder.close(FAR_BY[FAR_BY.length - 1]);
     blocks.push(builder.done());

@@ -1,4 +1,4 @@
-import type { TileKey } from '@f-light/core/worldTiles';
+import type { TileKey } from './worldTiles.ts';
 
 /** Keep packaged levels and any streamed detail beyond them. A gap before
  * a bundled photo must never trigger a network request or stall the chain. */

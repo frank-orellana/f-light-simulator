@@ -3,20 +3,21 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Terrain } from '@f-light/core/terrain';
-import { FAR_BY, farBlock, terrainBlocks, terrainSteps, type TerrainBlock } from '@f-light/core/terrainMesh';
+import { FAR_BY, farBlock, terrainBlocks, type TerrainBlock } from '@f-light/core/terrainMesh';
 import type { Hooks } from './batch';
 import type { BuildQueue } from './buildQueue';
 import { pickFar, type FarPart } from './farGround';
+import { makeTerrain } from './groundMaker';
 import type { GroundPart } from './onGround';
 import { createGroundPool } from './pool';
-import { inSlices } from './slices';
 
 /** The blocks of the terrains made so far: a map is built again when the scenery's detail changes. */
 const ready = new WeakMap<Terrain, TerrainBlock[]>();
-/** Works out a terrain's blocks a little at a time, before it is drawn. */
-export async function prepareTerrain(terrain: Terrain): Promise<void> {
-  const blocks = await inSlices(terrainSteps(terrain));
-  if (blocks) ready.set(terrain, blocks);
+/** A map's terrain from its file, its blocks worked out too. */
+export async function readTerrain(file: ArrayBuffer): Promise<Terrain> {
+  const { terrain, blocks } = await makeTerrain(file);
+  ready.set(terrain, blocks);
+  return terrain;
 }
 
 /** A block to lay streets and paving on. top: no lower than its ground. */

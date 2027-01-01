@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { photoChain } from '../src/render/photoChain.ts';
+import { photoChain } from '../src/photoChain.ts';
 
 const chain = Array.from({ length: 10 }, (_, i) => ({ z: i + 9, x: 0, y: 0 }));
 const requests = (...zooms: number[]) => photoChain(chain,

@@ -17,7 +17,6 @@ import {
   heightAt, localToGeo, withTerrain, type FieldMap, type Structure,
 } from '@f-light/core/map';
 import { isBuildingKind, withBuildings, type BuildingRow } from '@f-light/core/buildings';
-import { decodeTerrain } from '@f-light/core/terrain';
 import { reportMissing } from '../platform/errors';
 import { keptMaps } from '../platform/keptMaps';
 import { placeFetch } from '../platform/placeFiles';
@@ -31,7 +30,7 @@ import { GRASS, groundMaterial, type WorldBaseTexture } from './groundMaterial';
 import { setBack } from './groundOffset';
 import { receiveShade, type Casters } from './sceneryShade';
 import { inSlices } from './slices';
-import { prepareTerrain, terrainMeshes } from './terrain';
+import { readTerrain, terrainMeshes } from './terrain';
 import { createMeshLists, watchMeshes } from './meshLists';
 import type { Hidden } from './cockpitCover';
 import type { Curve } from './treeFocus';
@@ -227,11 +226,7 @@ export function loadTerrain(map: FieldMap): Promise<FieldMap> {
     loaded = Promise.all([
       placeFetch(map.terrainFile).then((r) => r.arrayBuffer()),
       map.buildingsFile ? loadBuildings(map.buildingsFile) : [],
-    ]).then(async ([file, buildings]) => {
-      const terrain = decodeTerrain(file);
-      await prepareTerrain(terrain);
-      return withTerrain(withBuildings(map, buildings), terrain);
-    });
+    ]).then(async ([file, buildings]) => withTerrain(withBuildings(map, buildings), await readTerrain(file)));
     loaded.catch(() => onTerrain.delete(map.id)); // try again next time
     onTerrain.set(map.id, map.id, loaded);
   }

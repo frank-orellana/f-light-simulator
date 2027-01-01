@@ -16,12 +16,15 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { applyPoiFlatten, type FieldMap } from '@f-light/core/map';
-import { FLAT, layOnMesh, rtinFor, type GridMesh } from '@f-light/core/rtin';
-import { GroundBuilder, type GridGround } from '@f-light/core/groundBuilder';
+import { FLAT, rtinFor, type GridMesh } from '@f-light/core/rtin';
+import { GroundBuilder } from '@f-light/core/groundBuilder';
 import { decodeTerrain, terrainHeight, terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import {
   ancestorTile, COARSE_ZOOMS, MAX_TERRAIN_ZOOM, TILE_K, sampleSubChunk, skirtDepth, tileName, tileRect, WORLD_TILES, type DetailZone, type TileChoice, type TileKey, type TileRect,
 } from '@f-light/core/worldTiles';
+import { CITY_REACH, groundChoice } from '@f-light/core/startTiles';
+import { photoChain } from '@f-light/core/photoChain';
+import type { TileGround, TileShape } from '@f-light/core/tileGround';
 import { TileTree, type TileNode } from '@f-light/core/tileTree';
 import type { FarVersion } from '@f-light/core/terrainMesh';
 import { cityZones, isWithin } from '@f-light/core/cityModels';
@@ -32,15 +35,16 @@ import { setBack, slopeBack } from './groundOffset';
 import { noShine } from './noShine';
 import { photoTexture, readPhoto } from './photoTexture';
 import { createPhotoPainter, type PhotoCanvas, type PlacedPhoto } from './photoPainter';
-import { photoChain } from './photoChain';
+import { standInFor } from './standIns';
 import { createWorldWater } from './worldWater';
-import { reportMissing } from '../platform/errors';
+import { reportAsyncError, reportMissing } from '../platform/errors';
 import { askPlace } from '../platform/placeFiles';
 import { isTile } from './isTile';
-import { fetchPhoto, fetchTileFile, isDue, later, type Asked } from './worldFiles';
+import { fetchPhoto, fetchTileFile, isDue, later, whileWaiting, type Asked } from './worldFiles';
 import { createBatch, type Hooks } from './batch';
 import { fillGround, pickFar } from './farGround';
-import type { BuildQueue } from './buildQueue';
+import { makeTile } from './groundMaker';
+import { PICTURE, type BuildQueue } from './buildQueue';
 import type { GroundPart } from './onGround';
 
 /** Seconds between choosing tiles: the camera moves little in between. */
@@ -63,10 +67,6 @@ const SHARP = [{ half: 1600, zoom: 15, px: [1024, 2048] }, { half: 400, zoom: 16
 const SHARP_EVERY = 0.4;
 /** The windows of a map whose ground's own photos are such tiles; zoom: the finest that shows, at least a texel for each of theirs. */
 const WINDOWS = [{ half: 1600, zoom: 15 }, { half: 400, zoom: 17 }, { half: 100, zoom: Infinity }];
-/** Maps this near a city have its sharp ground, m. */
-const CITY_REACH = 30_000;
-/** On Ultra the ground (its shape and its photo) is as fine this many times farther away. */
-const ULTRA_SPLIT = 1.6;
 /**
  * Beside a map's own terrain the tiles' ground eases into its edge over this many metres: the
  * two are measured apart and met with a step (up to 2.7 m at Marshfield).
@@ -187,37 +187,26 @@ function* adding(builder: GroundBuilder, grid: GridMesh) {
   }
 }
 
-/** A tile's ground as a mesh placed at its centre; triangles inside skip (the map's own terrain) left out. */
-function* tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile: TileKey, chunk: TerrainChunk, skip: number, builds: BuildQueue) {
-  const r = tileRect(map.origin!, tile), base = map.origin!.elevation;
-  const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
-  const { size, heights } = chunk, max = size - 1;
-  const dx = (r.x1 - r.x0) / max, dz = (r.z1 - r.z0) / max;
-  const meshHeights = heightsFor(map, tile, chunk, skip);
-  yield;
-  const rtin = rtinFor(size), far = (r.x1 - r.x0) * FAR_ERROR, errors = rtin.errors(meshHeights, FLAT + 0.01);
-  yield;
-  const fine = rtin.mesh(errors, FLAT + 0.01);
-  yield;
-  // What the physics stands on is the mesh, not the heights it was made from, up to 2 cm off: a whoop's lens is that high.
-  const stood = new Float32Array(meshHeights);
-  for (let k = 0; k < fine.triangles.length; k += 3000) {
-    layOnMesh(meshHeights, stood, size, fine, k, k + 3000);
-    yield;
-  }
-  // Skirts hang below the tile's edges, deeper on coarser tiles, whose neighbours disagree more.
-  const shape: GridGround = {
-    rect: r, size, heights: meshHeights, base, skirt: skirtDepth(r.x1 - r.x0, size), skip,
-    colour: { heights, sea: SEA_LEVEL, below: SEA.asArray(), above: GRASS.asArray() },
+/** What a tile's ground is made from; triangles inside skip (the map's own terrain) left out. */
+function shapeOf(map: FieldMap, tile: TileKey, chunk: TerrainChunk, skip: number): TileShape {
+  const r = tileRect(map.origin!, tile), { size, heights } = chunk;
+  return {
+    // Skirts hang below the tile's edges, deeper on coarser tiles, whose neighbours disagree more.
+    ground: {
+      rect: r, size, heights: heightsFor(map, tile, chunk, skip), base: map.origin!.elevation, skirt: skirtDepth(r.x1 - r.x0, size), skip,
+      colour: { heights, sea: SEA_LEVEL, below: SEA.asArray(), above: GRASS.asArray() },
+    },
+    bores: map.world?.bores.filter((b) => b.x > r.x0 - NEAR_BORE && b.x < r.x1 + NEAR_BORE && b.z > r.z0 - NEAR_BORE && b.z < r.z1 + NEAR_BORE) ?? [],
   };
-  const bores = map.world?.bores.filter((b) => b.x > r.x0 - NEAR_BORE && b.x < r.x1 + NEAR_BORE && b.z > r.z0 - NEAR_BORE && b.z < r.z1 + NEAR_BORE) ?? [];
-  const builder = GroundBuilder.take(shape);
-  yield* adding(builder, fine);
-  yield;
-  builder.cut(0, bores);
-  const part = builder.done(), mesh = new Mesh(`world ${tileName(tile)}`, scene);
+}
+
+/** A tile's ground, worked out, as a mesh placed at its centre. */
+function tileMesh(scene: Scene, material: StandardMaterial, tile: TileKey, { ground, bores }: TileShape, { part, stood }: TileGround, builds: BuildQueue) {
+  const { rect: r, size, heights: meshHeights, skip } = ground, max = size - 1, rtin = rtinFor(size);
+  const dx = (r.x1 - r.x0) / max, dz = (r.z1 - r.z0) / max, far = (r.x1 - r.x0) * FAR_ERROR;
+  const mesh = new Mesh(`world ${tileName(tile)}`, scene);
   fillGround(mesh, part);
-  mesh.position.set(cx, 0, cz);
+  mesh.position.set((r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2);
   mesh.material = material;
   mesh.isPickable = false;
   mesh.freezeWorldMatrix();
@@ -227,7 +216,7 @@ function* tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile
     const edge = skip + EDGE_BLEND, beside = skip > 0 && r.x0 <= edge && r.x1 >= -edge && r.z0 <= edge && r.z1 >= -edge;
     const exact = beside ? Float32Array.from(meshHeights, (_, i) => (
       Math.abs(r.x0 + (i % size) * dx) <= edge && Math.abs(r.z0 + Math.floor(i / size) * dz) <= edge ? 1 / (FLAT + 0.01) : 0)) : undefined;
-    const builder = GroundBuilder.take(shape), versions: FarVersion[] = [];
+    const builder = GroundBuilder.take(ground), versions: FarVersion[] = [];
     for (const times of FAR_TIMES) {
       const start = builder.indexCount, error = far * times;
       const errors = rtin.errors(meshHeights, error, exact?.map((w) => Math.max(1, w * error)));
@@ -273,6 +262,8 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   detailWorld(photoMaterial);
   setBack(photoMaterial, WORLD_SLOPE, WORLD_BACK);
   photoMaterial.freeze();
+  standInFor(scene, material, { colours: true });
+  standInFor(scene, photoMaterial, { uvs: true });
   const plain = createBatch('worldGround', scene, { shadow: false, last: true }), photos = createBatch('worldImg', scene, { shadow: false, last: true });
   const loaded = new Map<string, Loaded>();
   const coarseTerrain = new Map<string, CoarseTerrainEntry>();
@@ -388,9 +379,11 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   async function withTexture(photo: Blob, isGone: () => boolean, use: (texture: Texture) => void) {
     const image = await readPhoto(photo);
     await new Promise<void>((resolve, reject) => builds.addQuick(image, () => {
-      if (isGone()) image.close();
+      const gone = isGone();
+      if (gone) image.close();
       else try { use(photoTexture(scene, image)); } catch (err) { reject(err as Error); }
       resolve();
+      return gone ? undefined : PICTURE;
     }));
   }
 
@@ -572,7 +565,22 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
 
   /** Synthesizes or upgrades a missing z9 terrain tile from its finest loaded coarse ancestor (z6 or z3). */
   function applyCoarseTerrain(entry: Loaded) {
-    if (coarseFor(entry)) builds.addGround(entry, () => buildCoarse(entry));
+    const best = coarseFor(entry);
+    if (!best || !map) return;
+    entry.coarseZoom = best.tile.z; // not made twice
+    build(entry, sampleSubChunk(best.tile, best.chunk, entry.tile, 6), () => entry.coarseZoom !== best.tile.z || entry.status !== 'missing');
+  }
+
+  /** Has the ground of these heights worked out and then, in a coming frame, put in the tile's place, unless it is no longer wanted. */
+  function build(entry: Loaded, chunk: TerrainChunk, isGone = () => false, done = () => {}) {
+    const forMap = map!, shape = shapeOf(forMap, entry.tile, chunk, skip), gone = () => map !== forMap || loaded.get(tileName(entry.tile)) !== entry || isGone();
+    whileWaiting(makeTile(shape)).then((made) => {
+      if (!gone()) builds.addGround(chunk, () => {
+        if (gone()) return;
+        done();
+        stand(entry, tileMesh(scene, material, entry.tile, shape, made, builds));
+      });
+    }).catch(reportAsyncError);
   }
 
   /** The finest coarse tile there is for an entry without its own, if finer than what it shows. */
@@ -584,17 +592,6 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       if (c?.status === 'ok' && c.chunk) { best = c; break; }
     }
     return best?.chunk && !(entry.coarseZoom && entry.coarseZoom >= best.tile.z) ? { tile: best.tile, chunk: best.chunk } : undefined;
-  }
-
-  function* buildCoarse(entry: Loaded) {
-    const best = coarseFor(entry), forMap = map;
-    if (!best || !forMap) return;
-    const rawChunk = sampleSubChunk(best.tile, best.chunk, entry.tile, 6);
-    const built = yield* tileMesh(scene, material, forMap, entry.tile, rawChunk, skip, builds);
-    if (map !== forMap || loaded.get(tileName(entry.tile)) !== entry) { built.mesh.dispose(); return; } // moved on meanwhile
-    entry.coarseZoom = best.tile.z;
-    stand(entry, built);
-    applyCoarseTerrain(entry); // a finer one may have come meanwhile
   }
 
   /** Gives a tile its ground, in place of what stood in for it. */
@@ -661,14 +658,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
         entry.arrived = true;
         entry.land = rawChunk.heights.some((h) => Math.abs(h) > SEA_LEVEL);
         wait = 0; // immediately descend to finer child terrain tiles
-        // Not under the entry's key: one that stands in for it may still wait there.
-        builds.addGround(rawChunk, function* () {
-          if (isGone()) return;
-          const built = yield* tileMesh(scene, material, forMap, tile, rawChunk, skip, builds);
-          if (isGone()) { built.mesh.dispose(); return; }
-          entry.status = 'ok';
-          stand(entry, built);
-        });
+        build(entry, rawChunk, undefined, () => { entry.status = 'ok'; });
       })
       .catch(() => {
         if (loaded.get(name) !== entry) return;
@@ -745,7 +735,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     /** The map whose surroundings to draw; none without a place on Earth (an invented map). */
     setMap(next: FieldMap | undefined, scenery: SceneryDetail, season: Season) {
       water.setMap(next, season);
-      choice = scenery === 'ultra' ? { ...WORLD_TILES, split: WORLD_TILES.split * ULTRA_SPLIT } : WORLD_TILES;
+      choice = groundChoice(scenery);
       if (next === map) {
         tiles = map && treeOf(map);
         return;

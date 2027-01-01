@@ -21,6 +21,9 @@ export interface FileAnswer {
   asked: boolean;
 }
 
+/** The cache of the distant scenery's tiles. */
+export const TILE_CACHE = 'f-light-world-tiles-v1';
+
 /** Files kept at most, about 200 MB of the world's packs; past it the oldest go, KEEP staying. Counted once every CHECK new ones. */
 const MOST = 1500, KEEP = 1000, CHECK = 50;
 let added = 0;

@@ -5,13 +5,13 @@ import { MAX_TERRAIN_ZOOM, tileRect, WORLD_PHOTO_VERSION, type TileKey } from '@
 import { readPack, tileIn } from '@f-light/core/tilePacks';
 import { reportMissing } from '../platform/errors';
 import { readFile } from '../platform/files.ts';
-import type { FileAnswer } from '../platform/fileAnswer.ts';
+import { TILE_CACHE, type FileAnswer } from '../platform/fileAnswer.ts';
 import { firstAnswer, NoAnswer, readWhole } from '../platform/flowing.ts';
+import { isOwnTile } from '../platform/ownTile.ts';
 import { askPlace } from '../platform/placeFiles';
 import { remoteTileAt, type TileSource } from '../platform/places';
 import { cacheKey } from '../platform/urlPath.ts';
 
-const TILE_CACHE = 'f-light-world-tiles-v1';
 /** Drops the world's tiles kept from past flights. */
 export const clearTiles = () => caches.delete(TILE_CACHE);
 
@@ -100,15 +100,9 @@ export async function fetchRemoteTile(file: string, of?: TileSource): Promise<Ti
   return tile && { status: 200, type: file.includes('.jpg') ? 'image/jpeg' : 'application/octet-stream', body: tile };
 }
 
-const OWN = __OWN_TILES__;
-/**
- * The game's own copy of a tile (terrain/13/2466/3037.bin); undefined: not fetched; rejected: no answer. Asked only in the
- * area where it has that layer's and zoom's: asking for each tile, and then the places server, was some
- * 600 requests for nothing in one flight over Boston, each a wait on a phone.
- */
+/** The game's own copy of a tile (terrain/13/2466/3037.bin); undefined: not fetched; rejected: no answer. */
 export async function fetchOwnTile(file: string): Promise<TileAnswer | undefined> {
-  const [layer, zoom, column, row] = file.split('/'), area = OWN[`${layer}/${zoom}`], x = parseInt(column, 10), y = parseInt(row, 10);
-  if (!area || x < area[0] || x > area[1] || y < area[2] || y > area[3]) return undefined;
+  if (!isOwnTile(file)) return undefined;
   const res = await firstAnswer(`tiles/${file}`);
   if (res.status >= 500) throw new Error(`${res.status} ${file}`);
   return { status: res.status, type: res.headers.get('content-type') ?? '', body: await readWhole(file, res) };
