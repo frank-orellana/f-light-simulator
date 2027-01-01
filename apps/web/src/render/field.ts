@@ -92,15 +92,28 @@ const MOVED = 10;
 
 const FLAT_ROOF = [0.38, 0.37, 0.36] as const;
 
+/** Whether a runway's pavement and markings are drawn by runwayOverlay.ts. */
+const hasOverlay = (s: Structure) => !s.removed && s.kind === 'runway' && !!s.runway;
+/** Those, a step each: every one paints a picture. */
+function* runwayOverlays(scene: Scene, structures: readonly Structure[]): Generator<void, Mesh[]> {
+  const made: Mesh[] = [];
+  for (const s of structures) {
+    if (!hasOverlay(s)) continue;
+    made.push(buildRunwayOverlay(scene, s, made.length));
+    yield;
+  }
+  return made;
+}
+
 /**
  * The map's structures, one draw call per part: runways with centre-line dashes (or the
  * photo's markings), taxiways, aprons; and hangars, buildings and houses with the roofs they
  * have in the physics, all of one material. Each stands from just below the ground to its top,
  * where the physics puts its surface; a pitched roof rises from its top (eaves) to its ridge.
- * photo: the ground's material when it shows aerial photos, which then show on paving too.
+ * photo: the ground's material when it shows aerial photos, which then show on paving too. overlays: the runways', made already.
  * Houses are in tiles that show within reach; hangars and large flat buildings show from anywhere. walled: both, for a batch.
  */
-function buildStructures(scene: Scene, structures: readonly Structure[], paint: Paint, reach: number, scenery: SceneryDetail, photo?: Material) {
+function buildStructures(scene: Scene, structures: readonly Structure[], paint: Paint, reach: number, scenery: SceneryDetail, photo?: Material, overlays: Mesh[] = []) {
   const tinted = houseMaterial(paint('tinted', 1, 1, 1)); // coloured per house
   // Boxes.
   const parts: Record<string, Material> = {
@@ -115,7 +128,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
   const placed: Record<string, Matrix[]> = Object.fromEntries(Object.keys(parts).map((p) => [p, []]));
   const tiles = new Map<string, Houses>();
   let large: Houses | undefined; // hangars, terminals, towers and offices: seen from any distance
-  const overlays: Mesh[] = [], hangars: Matrix[] = [], slabs: ReturnType<typeof slabTop>[] = [];
+  const hangars: Matrix[] = [], slabs: ReturnType<typeof slabTop>[] = [];
   const BELOW = 0.02; // flat paving sits flush on the ground
   const FOUNDATION = 1.5; // buildings extend below ground so sloped hills never expose gaps
   let whole = wholeAt(structures, 0); // the building that the parts are of
@@ -131,12 +144,9 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
     const paving = s.kind === 'runway' || s.kind === 'taxiway' || s.kind === 'apron';
     const ground = s.ground ?? 0, h = s.top - ground + (paving ? BELOW : FOUNDATION);
     const body = (part: string) => add(part, 0, s.top - h / 2, 0, s.width, h, s.length);
-    if (s.kind === 'runway' && s.runway) {
-      // Procedural runway overlays render the full pavement and markings (or grass corner
-      // markers) directly; skip the duplicate coplanar slab underneath to prevent z-fighting.
-      overlays.push(buildRunwayOverlay(scene, s, overlays.length));
-      continue;
-    }
+    // Procedural runway overlays render the full pavement and markings (or grass corner
+    // markers) directly; skip the duplicate coplanar slab underneath to prevent z-fighting.
+    if (hasOverlay(s)) continue;
     if (paving) slabs.push(slabTop(s));
     if (photo && paving) body('paving'); // markings in the photo
     else if (s.kind === 'runway') {
@@ -337,8 +347,8 @@ function groundMesh(scene: Scene, map: FieldMap): Mesh {
 /** The paving's paints, and how strongly its stones show: asphalt's more than smooth concrete's. */
 const PAVED: Partial<Record<string, number>> = { asphalt: 1, 'kart-asphalt': 1.2, concrete: 0.45, path: 0.5 };
 
-/** Builds the map's scenery, with this much detail, its trees coloured for the season. */
-export function buildField(
+/** Builds the map's scenery, with this much detail, its trees coloured for the season: in steps, so that frames can be drawn in between. To be gone on with to the end, also when it is no longer wanted: only the whole can be disposed of. */
+export function* buildField(
   scene: Scene,
   map: FieldMap,
   paint: Paint,
@@ -348,7 +358,7 @@ export function buildField(
   worldBase?: WorldBaseTexture,
   onTreeBox?: (box: TreeBox | undefined) => void,
   builds?: BuildQueue,
-): Field {
+): Generator<void, Field> {
   const meshes: Mesh[] = [];
   const { trees: share, dense, reach, treeReach } = SCENERY[scenery];
 
@@ -364,8 +374,9 @@ export function buildField(
     detailGround(g, scenery, 'grass');
     return g;
   })();
+  yield;
   let fallbackGround: Mesh | undefined;
-  const blocks = map.terrain ? terrainMeshes(scene, map.terrain, groundPaint, builds) : [], terrain = blocks.map(({ mesh }) => mesh), parts = blocks.map(({ part }) => part);
+  const blocks = map.terrain ? yield* terrainMeshes(scene, map.terrain, groundPaint, builds) : [], terrain = blocks.map(({ mesh }) => mesh), parts = blocks.map(({ part }) => part);
   if (map.terrain) meshes.push(...terrain);
   else {
     // Ground: flat inside the field, hills beyond (heightAt), lit by recomputed normals.
@@ -375,7 +386,10 @@ export function buildField(
     meshes.push(ground);
   }
 
-  let builtStructures = buildStructures(scene, withoutCity(map, map.structures), paint, reach, scenery, photo);
+  const overlays = yield* runwayOverlays(scene, map.structures), structures = withoutCity(map, map.structures);
+  yield;
+  let builtStructures = buildStructures(scene, structures, paint, reach, scenery, photo, overlays);
+  yield;
   const authored = createMapObjects(scene, scenery, paint);
   /** What casts shadows: the map's own buildings, and the objects placed on it. */
   const buildings = () => [...builtStructures.buildings, ...authored.meshes];
@@ -405,6 +419,7 @@ export function buildField(
   let stale = true, treesStale = true;
   const laidOn = [...parts, ...builtStructures.slabs];
   const streets = createStreets(scene, map, parts.length ? laidOn : parts, scenery);
+  yield;
   const candidates = scene.getActiveMeshCandidates = () => {
     if (treesStale) {
       treeBatches.look();

@@ -179,11 +179,28 @@ const ATTITUDE_PER_DEGREE = 0.011;
  * w: the cabin's inner width, m. Everything is placed relative to the pilot's eye (the
  * node's origin): x right, y up, z forward. layer: the cockpit cameras' layer mask.
  * heli: a helicopter's cabin: a cyclic stick and a collective lever in place of the yoke, and
- * a dual tachometer (engine and rotor) in place of the engine's.
+ * a dual tachometer (engine and rotor) in place of the engine's. A gauge a step, some of them painted
+ * in several ms; left before its end, nothing of it stays.
  */
-export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer: number, heli = false, panelX = 0): Cabin {
-  const node = new TransformNode('cabin', scene);
+export function* buildCabin(scene: Scene, parent: TransformNode, w: number, layer: number, heli = false, panelX = 0): Generator<void, Cabin> {
+  const node = new TransformNode('cabin', scene), textures: DynamicTexture[] = [];
   node.parent = parent;
+  const dispose = () => {
+    node.dispose(false, true); // with its own materials and textures
+    for (const texture of textures) texture.dispose();
+  };
+  let whole = false;
+  try {
+    const update = yield* fitOut(scene, node, textures, w, layer, heli, panelX);
+    whole = true;
+    return { node, update, dispose };
+  } finally {
+    if (!whole) dispose();
+  }
+}
+
+/** Puts all of it in the node, and its textures in the list; what moves it. */
+function* fitOut(scene: Scene, node: TransformNode, textures: DynamicTexture[], w: number, layer: number, heli: boolean, panelX: number): Generator<void, Cabin['update']> {
   /** Every material made here: frozen once built, all but the two whose texture slides. */
   const made: StandardMaterial[] = [];
   const paint = (name: string, r: number, g: number, b: number) => {
@@ -225,7 +242,6 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   const gap = 2.3 * r;
   const top = sill - 0.02 * w - r;
   const z = front - 0.004; // a hair in front of the panel
-  const textures: DynamicTexture[] = [];
   const rim = paint('cabinRim', 0.5, 0.51, 0.53);
   const dial = (name: string, x: number, y: number) => {
     const texture = new DynamicTexture(`${name}Face`, TEXTURE, scene, true);
@@ -265,13 +281,21 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   };
 
   const airspeed = dial('airspeed', -gap, top);
+  yield;
   const attitude = dial('attitude', 0, top);
+  yield;
   const altimeter = dial('altimeter', gap, top);
+  yield;
   const heading = dial('heading', 0, top - gap);
+  yield;
   const vertical = dial('vertical', gap, top - gap);
+  yield;
   const turn = dial('turn', -gap, top - gap);
+  yield;
   const tachometer = dial(heli ? 'rotorTach' : 'tachometer', 2 * gap, top);
+  yield;
   const fuel = dial('fuel', 2 * gap, top - gap);
+  yield;
   // A helicopter's manifold pressure gauge, left of the airspeed (its power is set by it).
   const manifold = heli ? dial('manifold', -2 * gap, top) : undefined;
   const manifoldNeedle = manifold && needle(manifold.at, 0.85 * r);
@@ -320,6 +344,7 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
     }
     compassTexture.update();
   }
+  yield;
   compassTexture.wrapU = Texture.WRAP_ADDRESSMODE;
   compassTexture.wrapV = Texture.CLAMP_ADDRESSMODE;
   compassTexture.uScale = COMPASS_WINDOW / 360;
@@ -363,6 +388,7 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   const flapTop = knobY + 0.05 * w;
   // Not built in a helicopter, which has none of them.
   const controls = heli ? undefined : airplaneControls();
+  yield;
   function airplaneControls() {
     const yoke = new TransformNode('yoke', scene);
     yoke.parent = node;
@@ -465,6 +491,7 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
     byMaterial.set(mesh.material, [...byMaterial.get(mesh.material) ?? [], mesh]);
   }
   for (const [on, byMaterial] of still) {
+    yield;
     const toPart = Matrix.Invert(on.computeWorldMatrix(true));
     for (const group of byMaterial.values()) {
       if (group.length < 2) continue;
@@ -479,81 +506,74 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   // which a frozen material would not send on; the rest never change.
   for (const m of made) if (m !== attitude.face.material && m !== compassFace) m.freeze();
 
-  return {
-    node,
-    update(s, dt) { // what it moves is in moves, above
-      rotateInto(fwd, s.orientation, AHEAD);
-      rotateInto(up, s.orientation, ABOVE);
-      rotateInto(right, s.orientation, RIGHT);
-      const [vx, vy, vz] = s.velocity;
-      const speedNow = Math.hypot(vx, vy, vz);
-      speedNeedle.rotation.z = -asiAngle(speedNow * KNOTS) * DEG;
-      const feet = s.position[1] * FEET;
-      hundreds.rotation.z = -(feet / 1000) * 2 * Math.PI;
-      thousands.rotation.z = -(feet / 10000) * 2 * Math.PI;
-      climbNeedle.rotation.z = -vsiAngle(s.velocity[1] * FPM) * DEG;
-      if (heli) {
-        rpmNeedle.rotation.z = -rotorAngle((s.rotor?.engine ?? 0) * 100) * DEG;
-        rotorNeedle!.rotation.z = -rotorAngle((s.rotor?.rpm ?? 0) * 100) * DEG;
-        if (manifoldNeedle) manifoldNeedle.rotation.z = -manifoldAngle(s.rotor?.manifold ?? MAP_LOW) * DEG;
-      } else rpmNeedle.rotation.z = -tachAngle(s.power?.rpm ?? 0) * DEG;
-      // Fuel not counted (the realistic setting off): the tanks stay full.
-      fuelNeedle.rotation.z = -fuelAngle(s.power?.fuel ?? 1) * DEG;
-      // The card turns the other way to the aircraft, so the heading sits under the lubber line.
-      const course = Math.atan2(fwd[0], fwd[2]); // clockwise from north (+z), rad
-      heading.face.rotation.z = course;
-      // Babylon scales from the texture's left edge: the window's centre shows uOffset + uScale / 2.
-      compassTexture.uOffset = ((course / DEG + 360) % 360) / 360 - compassTexture.uScale / 2;
-      // How fast that heading changes, from the body's rates, not from the clock between
-      // frames: paused, it holds (the rates do), and a slow frame does not jolt it.
-      rotateInto(spin, s.orientation, s.rates);
-      const level = fwd[0] * fwd[0] + fwd[2] * fwd[2];
-      const rate = level > 1e-6 ? spin[1] - fwd[1] * (spin[0] * fwd[0] + spin[2] * fwd[2]) / level : 0;
-      turnRate += (rate - turnRate) * Math.min(1, dt / 0.3);
-      turnPlane.rotation.z = -Math.max(-1.6, Math.min(1.6, turnRate / STANDARD_RATE)) * STANDARD_BANK;
-      // The ball: out to the side the aircraft slides towards (air from that side).
-      const slip = speedNow > 3 ? (vx * right[0] + vy * right[1] + vz * right[2]) / speedNow : 0;
-      ball.position.x = Math.max(-0.42, Math.min(0.42, slip * 2.5)) * r;
-      const pitch = Math.asin(Math.max(-1, Math.min(1, fwd[1])));
-      const bank = Math.atan2(-right[1], up[1]); // right wing down: positive
-      attitude.face.rotation.z = bank; // banked right, the horizon tilts anticlockwise
-      attitude.texture.vOffset = -(pitch / DEG) * ATTITUDE_PER_DEGREE; // nose up: the horizon drops
-      const parts = s.parts;
-      if (parts) {
-        // Full aileron (about 0.3 rad) turns the wheel about 45°; full up elevator pulls 10 cm.
-        if (controls) {
-          controls.wheel.rotation.z = -(parts.aileronLeft - parts.aileronRight) / 2 * YOKE_TURN;
-          controls.yoke.position.z = hubZ + parts.elevator * YOKE_TRAVEL;
-        }
-        // Rudder positive is left rudder (yaw left): the left pedal forward.
-        pedals[0].position.z = pedalZ + parts.rudder * PEDAL_TRAVEL;
-        pedals[1].position.z = pedalZ - parts.rudder * PEDAL_TRAVEL;
-        // The disc tilts forward and right positive: the stick's top goes the same way.
-        if (cyclic) cyclic.rotation.set((parts.discPitch ?? 0) * CYCLIC_LEAN, 0, -(parts.discRoll ?? 0) * CYCLIC_LEAN);
-        if (collective) collective.rotation.x = -0.1 - (parts.collective ?? 0) * COLLECTIVE_RAISE; // the front end up
-        if (controls) {
-          controls.throttleKnob.position.z = front - (1 - (parts.throttle ?? 0)) * KNOB_TRAVEL * w;
-          controls.mixtureKnob.position.z = front - (parts.cutoff ? KNOB_TRAVEL * w : 0);
-          // The flaps lever slides down its slot, a notch for each of 10°, 20° and 30°.
-          controls.flapLever.position.y = flapTop - (parts.flapLever ?? 0) * FLAP_LEVER_TRAVEL * w;
-        }
-      }
+  return (s, dt) => { // what it moves is in moves, above
+    rotateInto(fwd, s.orientation, AHEAD);
+    rotateInto(up, s.orientation, ABOVE);
+    rotateInto(right, s.orientation, RIGHT);
+    const [vx, vy, vz] = s.velocity;
+    const speedNow = Math.hypot(vx, vy, vz);
+    speedNeedle.rotation.z = -asiAngle(speedNow * KNOTS) * DEG;
+    const feet = s.position[1] * FEET;
+    hundreds.rotation.z = -(feet / 1000) * 2 * Math.PI;
+    thousands.rotation.z = -(feet / 10000) * 2 * Math.PI;
+    climbNeedle.rotation.z = -vsiAngle(s.velocity[1] * FPM) * DEG;
+    if (heli) {
+      rpmNeedle.rotation.z = -rotorAngle((s.rotor?.engine ?? 0) * 100) * DEG;
+      rotorNeedle!.rotation.z = -rotorAngle((s.rotor?.rpm ?? 0) * 100) * DEG;
+      if (manifoldNeedle) manifoldNeedle.rotation.z = -manifoldAngle(s.rotor?.manifold ?? MAP_LOW) * DEG;
+    } else rpmNeedle.rotation.z = -tachAngle(s.power?.rpm ?? 0) * DEG;
+    // Fuel not counted (the realistic setting off): the tanks stay full.
+    fuelNeedle.rotation.z = -fuelAngle(s.power?.fuel ?? 1) * DEG;
+    // The card turns the other way to the aircraft, so the heading sits under the lubber line.
+    const course = Math.atan2(fwd[0], fwd[2]); // clockwise from north (+z), rad
+    heading.face.rotation.z = course;
+    // Babylon scales from the texture's left edge: the window's centre shows uOffset + uScale / 2.
+    compassTexture.uOffset = ((course / DEG + 360) % 360) / 360 - compassTexture.uScale / 2;
+    // How fast that heading changes, from the body's rates, not from the clock between
+    // frames: paused, it holds (the rates do), and a slow frame does not jolt it.
+    rotateInto(spin, s.orientation, s.rates);
+    const level = fwd[0] * fwd[0] + fwd[2] * fwd[2];
+    const rate = level > 1e-6 ? spin[1] - fwd[1] * (spin[0] * fwd[0] + spin[2] * fwd[2]) / level : 0;
+    turnRate += (rate - turnRate) * Math.min(1, dt / 0.3);
+    turnPlane.rotation.z = -Math.max(-1.6, Math.min(1.6, turnRate / STANDARD_RATE)) * STANDARD_BANK;
+    // The ball: out to the side the aircraft slides towards (air from that side).
+    const slip = speedNow > 3 ? (vx * right[0] + vy * right[1] + vz * right[2]) / speedNow : 0;
+    ball.position.x = Math.max(-0.42, Math.min(0.42, slip * 2.5)) * r;
+    const pitch = Math.asin(Math.max(-1, Math.min(1, fwd[1])));
+    const bank = Math.atan2(-right[1], up[1]); // right wing down: positive
+    attitude.face.rotation.z = bank; // banked right, the horizon tilts anticlockwise
+    attitude.texture.vOffset = -(pitch / DEG) * ATTITUDE_PER_DEGREE; // nose up: the horizon drops
+    const parts = s.parts;
+    if (parts) {
+      // Full aileron (about 0.3 rad) turns the wheel about 45°; full up elevator pulls 10 cm.
       if (controls) {
-        // On one after another; the magnetos off while the engine is stopped (no spark), as
-        // a pilot shuts down. Core has no switches of its own: this is all they show.
-        shown += dt;
-        const step = (SWITCH_OFF - SWITCH_ON) / SWITCH_FLIP * dt;
-        for (let i = 0; i < controls.switches.length; i++) {
-          const toggle = controls.switches[i];
-          const on = shown >= SWITCH_AFTER[i] && !(i === 2 && parts?.cutoff);
-          const want = on ? SWITCH_ON : SWITCH_OFF;
-          toggle.rotation.x += Math.max(-step, Math.min(step, want - toggle.rotation.x));
-        }
+        controls.wheel.rotation.z = -(parts.aileronLeft - parts.aileronRight) / 2 * YOKE_TURN;
+        controls.yoke.position.z = hubZ + parts.elevator * YOKE_TRAVEL;
       }
-    },
-    dispose() {
-      node.dispose(false, true); // with its own materials and textures
-      for (const texture of textures) texture.dispose();
-    },
+      // Rudder positive is left rudder (yaw left): the left pedal forward.
+      pedals[0].position.z = pedalZ + parts.rudder * PEDAL_TRAVEL;
+      pedals[1].position.z = pedalZ - parts.rudder * PEDAL_TRAVEL;
+      // The disc tilts forward and right positive: the stick's top goes the same way.
+      if (cyclic) cyclic.rotation.set((parts.discPitch ?? 0) * CYCLIC_LEAN, 0, -(parts.discRoll ?? 0) * CYCLIC_LEAN);
+      if (collective) collective.rotation.x = -0.1 - (parts.collective ?? 0) * COLLECTIVE_RAISE; // the front end up
+      if (controls) {
+        controls.throttleKnob.position.z = front - (1 - (parts.throttle ?? 0)) * KNOB_TRAVEL * w;
+        controls.mixtureKnob.position.z = front - (parts.cutoff ? KNOB_TRAVEL * w : 0);
+        // The flaps lever slides down its slot, a notch for each of 10°, 20° and 30°.
+        controls.flapLever.position.y = flapTop - (parts.flapLever ?? 0) * FLAP_LEVER_TRAVEL * w;
+      }
+    }
+    if (controls) {
+      // On one after another; the magnetos off while the engine is stopped (no spark), as
+      // a pilot shuts down. Core has no switches of its own: this is all they show.
+      shown += dt;
+      const step = (SWITCH_OFF - SWITCH_ON) / SWITCH_FLIP * dt;
+      for (let i = 0; i < controls.switches.length; i++) {
+        const toggle = controls.switches[i];
+        const on = shown >= SWITCH_AFTER[i] && !(i === 2 && parts?.cutoff);
+        const want = on ? SWITCH_ON : SWITCH_OFF;
+        toggle.rotation.x += Math.max(-step, Math.min(step, want - toggle.rotation.x));
+      }
+    }
   };
 }
