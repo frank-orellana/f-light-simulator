@@ -141,13 +141,19 @@ export function compare(scan: Seen, ours: Ours, { scanYear, modelYear }: { scanY
 
   // Edges across a deck that the scan hasn't; some scans take a low bridge for the ground.
   const paved = (o: number) => (stands[o] === stands[o] ? stands[o] : ground[o]);
+  /** Whether the scan is level within so much for 4 m either way: where one road ends over another, its edge and ours lie a metre or two apart. */
+  const even = (o: number, d: number, within: number) => {
+    let low = Infinity, high = -Infinity;
+    for (let q = o - 4 * d; q <= o + 4 * d; q += d) if (q >= 0 && q < n) { const y = paved(q); low = Math.min(low, y); high = Math.max(high, y); }
+    return high - low < within;
+  };
   const r = Math.max(1, Math.round(k(1))), edge = mask((o) => {
     if (!deckIs[o]) return false;
     for (const d of [r, r * W]) {
       const a = o - 2 * d, e = o + 2 * d;
       if (a < 0 || e >= n || !deckIs[a] || !deckIs[o - d] || !deckIs[o + d] || !deckIs[e]) continue;
       const q = ours.deck, jump = Math.abs(q[o + d] - q[o - d]);
-      if (jump > L.step && Math.abs(q[a] - q[o - d]) < 0.15 && Math.abs(q[e] - q[o + d]) < 0.15 && Math.abs(paved(o + d) - paved(o - d)) < jump / 3) return true;
+      if (jump > L.step && Math.abs(q[a] - q[o - d]) < 0.15 && Math.abs(q[e] - q[o + d]) < 0.15 && even(o, d, jump / 3)) return true;
     }
     return false;
   });
