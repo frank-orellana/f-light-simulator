@@ -129,6 +129,9 @@ damper against whatever solid it is in (`World.touchAt`): the terrain or one of 
 structures, boxes such as a runway's pavement, a hangar or a building.
 - **Wheels:** rolling friction forward, strong grip sideways, steering from the rudder for a
   steerable tail or nose wheel, brakes later.
+- **No speed from nothing:** a fast hit goes deep into the ground within one step, and the force
+  there would throw the aircraft back faster than it came. `limitHit` makes such a hit smaller;
+  ordinary landings keep every bit of theirs (`longFlights.test.ts`).
 - **Surfaces:** each top is grass, asphalt or concrete, with its own rolling and sideways
   friction (`SURFACES` in `world.ts`). The terrain can be water (a map's `WaterGrid`, from
   land cover): touching it is a crash, however gentle, but for a seaplane's floats ("Floats").

@@ -12,7 +12,7 @@
 // Body axes as everywhere: x right, y up, z forward. Body rates: a pitch up is negative about
 // x, a yaw right positive about y (clockwise seen from above), a roll right negative about z.
 import type { AssistLevel } from './assist.ts';
-import { contactForces, contactResult, resetContactResult, stepWaterCrash, suspension, type Contact, type Suspension } from './contacts.ts';
+import { contactForces, limitHit, contactResult, resetContactResult, stepWaterCrash, suspension, type Contact, type Suspension } from './contacts.ts';
 import { airborneState, movingParts, parkedState, POSE_RATE, UNPOSE_RATE, type AircraftState, type FlightModel, type RotorState, type SpawnOptions } from './flightModel.ts';
 import { flownRates, FULL_THROWS, shapeStick, type Controls, type StickRates } from './input.ts';
 import { addScaled, crossInto, dot, magnitude, rotateInto, setVec, unrotateInto, vec3, type Vec3 } from './math.ts';
@@ -142,6 +142,8 @@ export interface RotorLoads {
 
 const solidity = (b: BladeSpec) => b.blades * b.chord / (Math.PI * b.radius);
 const discArea = (b: BladeSpec) => Math.PI * b.radius ** 2;
+/** From this share of its speed a rotor holds its disc by its own turning. ESTIMATE */
+const FREE = 0.2;
 /** Induced power factor: a real rotor's tip losses and uneven inflow (Leishman, typical). */
 const KAPPA = 1.15;
 /**
@@ -598,8 +600,11 @@ export class Helicopter implements FlightModel {
     setVec(force, n[0] * thrust, n[1] * thrust, n[2] * thrust);
     setVec(moment, 0, 0, 0);
     addScaled(moment, crossInto(arm, rotor.hub, force), 1);
-    moment[0] += rotor.stiffness * this.discPitch;
-    moment[2] -= rotor.stiffness * this.discRoll;
+    // Only a turning rotor leans on its mast: standing still, its blades go where the mast goes, and the cyclic moves nothing. Else
+    // a helicopter falling with its rotor stopped spun itself up. Full from FREE of its speed, below any it flies at.
+    const leans = Math.min(1, this.omega / (FREE * this.omega100)) ** 2 * rotor.stiffness;
+    moment[0] += leans * this.discPitch;
+    moment[2] -= leans * this.discRoll;
     moment[0] += shake * 0.02 * thrust * rotor.radius * Math.sin(this.time * 7.7);
     moment[2] += shake * 0.02 * thrust * rotor.radius * Math.cos(this.time * 6.1);
 
@@ -666,6 +671,7 @@ export class Helicopter implements FlightModel {
     const loadFactor = dot(worldForce, up) / (spec.mass * G);
     worldForce[1] -= spec.mass * G;
     const touch = contactForces(s, this.contacts, this.spring, 0, world, this.touch);
+    limitHit(s, this.body, this.contacts, touch, worldForce, moment, dt);
     addScaled(worldForce, touch.force, 1);
     addScaled(moment, touch.moment, 1);
     integrate(s, this.body, worldForce, moment, dt);

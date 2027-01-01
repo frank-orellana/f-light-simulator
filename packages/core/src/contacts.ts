@@ -122,9 +122,17 @@ export interface ContactResult {
    */
   outside: Vec3[];
   known: boolean[];
+  /** Per contact, how deep it was the step before, m: 0 outside, no number after a reset. */
+  deep: number[];
+  /** The most that a contact got deeper in this step, m. */
+  deeper: number;
+  /** What the springs hold at how deep they are now, and the water pushed down, J. */
+  pressed: number;
+  /** What those have taken from the aircraft and not given back yet, J (limitHit). */
+  held: number;
 }
 export const contactResult = (): ContactResult =>
-  ({ force: vec3(), moment: vec3(), onGround: false, crashed: false, inWater: false, outside: [], known: [] });
+  ({ force: vec3(), moment: vec3(), onGround: false, crashed: false, inWater: false, outside: [], known: [], deep: [], deeper: 0, pressed: 0, held: Infinity });
 
 export function resetContactResult(out: ContactResult) {
   setVec(out.force, 0, 0, 0);
@@ -133,6 +141,8 @@ export function resetContactResult(out: ContactResult) {
   out.crashed = false;
   out.inWater = false;
   out.known.fill(false);
+  out.deep.fill(NaN);
+  out.held = Infinity;
 }
 
 /** A contact this far (m) from where it was last outside has lost track of the way it came in. */
@@ -174,8 +184,9 @@ export function contactForces(
   setVec(out.moment, 0, 0, 0);
   out.onGround = false;
   out.crashed = out.inWater = false;
+  out.deeper = out.pressed = 0;
   const q = s.orientation;
-  while (out.outside.length < contacts.length) { out.outside.push(vec3()); out.known.push(false); }
+  while (out.outside.length < contacts.length) { out.outside.push(vec3()); out.known.push(false); out.deep.push(NaN); }
   for (let i = 0; i < contacts.length; i++) {
     const c = contacts[i], last = out.outside[i];
     rotateInto(p, q, c.at);
@@ -187,8 +198,11 @@ export function contactForces(
     if (depth <= 0) {
       setVec(last, p[0], p[1], p[2]);
       out.known[i] = true;
+      out.deep[i] = 0;
       continue;
     }
+    if (depth - out.deep[i] > out.deeper) out.deeper = depth - out.deep[i];
+    out.deep[i] = depth;
     // Velocity of the point: the body's plus its rotation's.
     crossInto(v, s.rates, c.at);
     rotateInto(v, q, v);
@@ -198,8 +212,9 @@ export function contactForces(
       out.inWater = true;
       out.crashed = true;
       const size = sizeOf(contacts), share = spring.mass / contacts.length;
-      const wet = Math.min(1, depth / Math.max(WET_LEAST, WET * size)), slow = share * wet / Math.sqrt(size);
+      const whole = Math.max(WET_LEAST, WET * size), wet = Math.min(1, depth / whole), slow = share * wet / Math.sqrt(size);
       setVec(f, -v[0] * slow / SKIM, FLOAT * share * G * wet - v[1] * slow / PLUNGE, -v[2] * slow / SKIM);
+      out.pressed += FLOAT * share * G * (depth - wet * whole / 2);
       // The drag along the surface acts nearer the balance than the contact is.
       setVec(along, f[0], 0, f[2]);
       unrotateInto(fBody, q, along);
@@ -209,6 +224,7 @@ export function contactForces(
       const seabed = depth - hit.waterDepth;
       if (seabed > 0) {
         const hard = c.wheel ? 1 : FRAME;
+        out.pressed += hard * spring.stiffness * seabed * seabed / 2;
         const press = Math.max(0, hard * spring.stiffness * seabed - Math.sqrt(hard) * spring.damping * vn);
         addScaled(f, n, press);
         setVec(along, v[0], v[1], v[2]);
@@ -224,6 +240,7 @@ export function contactForces(
     }
     if (-vn > c.crashSpeed || hit.surface === 'tree') out.crashed = true;
     const hard = c.wheel ? 1 : FRAME;
+    out.pressed += hard * spring.stiffness * depth * depth / 2;
     const press = Math.max(0, hard * spring.stiffness * depth - Math.sqrt(hard) * spring.damping * vn);
     setVec(along, v[0], v[1], v[2]);
     addScaled(along, n, -vn);
@@ -260,6 +277,32 @@ export function contactForces(
   return out;
 }
 
+/** Deeper than its own speed takes it, by this much, m, and the ground has moved: a finer piece of it was loaded. */
+const GROUND_MOVED = 0.01;
+
+/**
+ * Makes a hit smaller where, over its whole step, it would give the aircraft more than the springs took from it: a fast one goes
+ * deep into the ground in one step, and the force there, held for the step, threw it back faster than it came, or its friction
+ * the other way than it slid. Landings are far from that and keep every bit of their forces.
+ * force, moment: what else moves it this step, world and body axes.
+ */
+export function limitHit(s: AircraftState, body: Body, contacts: readonly Contact[], out: ContactResult, force: Vec3, moment: Vec3, dt: number) {
+  if (out.pressed === 0) { out.held = 0; return; }
+  const { force: F, moment: M } = out, v = s.velocity, w = s.rates, I = body.inertia, k = dt / 2 / body.mass, half = dt / 2;
+  if (out.deeper > (magnitude(v[0], v[1], v[2]) + magnitude(w[0], w[1], w[2]) * sizeOf(contacts)) * dt + GROUND_MOVED) out.held = Infinity;
+  const held = Math.min(out.held, out.pressed);
+  // The work of the hit over the step, its speed the middle of before and after: work times its share, and more times the square of that.
+  const work = (F[0] * (v[0] + force[0] * k) + F[1] * (v[1] + force[1] * k) + F[2] * (v[2] + force[2] * k)
+    + M[0] * (w[0] + moment[0] * half / I[0]) + M[1] * (w[1] + moment[1] * half / I[1]) + M[2] * (w[2] + moment[2] * half / I[2])) * dt;
+  const more = (dot(F, F) / body.mass + M[0] * M[0] / I[0] + M[1] * M[1] / I[1] + M[2] * M[2] / I[2]) * dt * half;
+  out.held = held - work - more;
+  if (!(out.held < 0)) return;
+  const share = (Math.sqrt(work * work + 4 * more * held) - work) / (2 * more);
+  F[0] *= share; F[1] *= share; F[2] *= share;
+  M[0] *= share; M[1] *= share; M[2] *= share;
+  out.held = 0;
+}
+
 /**
  * Continues integrating a crashed-in-water aircraft (engine dead, no control surfaces) so it
  * skims or plunges, comes up and floats, or rests on the bottom where that is shallow.
@@ -270,6 +313,8 @@ export function stepWaterCrash(
 ) {
   setVec(waterForce, 0, -body.mass * G, 0);
   const t = contactForces(s, contacts, spring, 0, world, out);
+  setVec(waterMoment, 0, 0, 0);
+  limitHit(s, body, contacts, t, waterForce, waterMoment, dt);
   addScaled(waterForce, t.force, 1);
   // Gentle rotational water damping keeps the aircraft from spinning wildly.
   setVec(waterMoment, t.moment[0] - s.rates[0] * body.inertia[0] * 4,
