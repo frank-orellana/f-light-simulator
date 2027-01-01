@@ -10,9 +10,10 @@ import type { TerrainChunk } from '@f-light/core/terrain';
 const LEAST = 2, MOST = 8, A_JOB = 0.2;
 /**
  * The same while the view is not seen. Under a loading screen no smooth frame is owed, only one now and then for its
- * shaders; under the menu, whose aircraft stands still meanwhile (turning.ts), the menu must still answer at once.
+ * shaders; under the menu, whose aircraft stands still meanwhile (turning.ts), it goes on between
+ * the frames (scene.ts), a little at a time: the menu must still answer at once.
  */
-const UNSEEN = { loading: 100, menu: 40 };
+const UNSEEN = { loading: 100, menu: 10 };
 /** ms of a frame left free: for what comes between two of them, and the last step begun. */
 const SPARE = 4;
 /** ms a frame builds even with less left; and with more jobs than MANY waiting it may be late: the scenery is far behind. */

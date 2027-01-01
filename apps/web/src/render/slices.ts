@@ -17,6 +17,19 @@ export function atOnce<T>(steps: Generator<unknown, T>): T {
   }
 }
 
+/**
+ * Calls step again and again until it says false, the page answering and drawing in between. Not once a frame: while Firefox's
+ * graphics process makes shaders it asks for a frame every 100 ms, and the page would do nothing for half of that.
+ */
+export function betweenFrames(step: () => boolean) {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => {
+    let more = false;
+    try { more = step(); } finally { if (more) port2.postMessage(0); else port1.close(); }
+  };
+  port2.postMessage(0);
+}
+
 let underWay = 0;
 /** How many such works are not done yet: with some, the scenery is not whole (dev/bench.ts). */
 export const slicesUnderWay = () => underWay;
