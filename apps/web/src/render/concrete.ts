@@ -53,7 +53,7 @@ uniform highp vec4 concreteFrom;
 if (concreteFrom.w > 0.0) {
   // The slopes across the picture are taken here and given, so that what is no concrete or far away can skip the rest.
   highp vec4 p = vec4(vPositionW + concreteFrom.xyz, vWallAt.x / ${CONCRETE_UNITS.toFixed(1)}), px = dFdx(vec4(vPositionW, p.w)), py = dFdy(vec4(vPositionW, p.w));
-  float amount = vWallAt.z < ${((CONCRETE_WALL - 1000) / 2).toFixed(1)} ? 1.0 - smoothstep(${WHOLE.toFixed(1)}, ${END.toFixed(1)}, distance(vPositionW, vEyePosition.xyz)) : 0.0;
+  float amount = abs(vWallAt.z - ${CONCRETE_WALL.toFixed(1)}) < 500.0 ? 1.0 - smoothstep(${WHOLE.toFixed(1)}, ${END.toFixed(1)}, distance(vPositionW, vEyePosition.xyz)) : 0.0;
   if (amount > 0.0) {
     if (abs(normalW.y) > 0.8) {
       amount *= (textureGrad(groundDetail, p.xz / ${GRAIN.toFixed(1)}, px.xz / ${GRAIN.toFixed(1)}, py.xz / ${GRAIN.toFixed(1)}).b - 0.5) * 0.3;

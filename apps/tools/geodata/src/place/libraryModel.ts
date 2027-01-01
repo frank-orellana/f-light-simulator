@@ -24,7 +24,7 @@ export interface Standing {
   /** Walls and roofs of another colour than the model's, by material. */
   walls?: Readonly<Record<string, Colour>>;
   roofs?: Readonly<Record<string, Colour>>;
-  /** Walls with windows, that mirror the sky or are of concrete, by material; else plain, but for a material named `concrete`. */
+  /** Walls with windows, that mirror the sky or are of concrete, by material; else plain, but for materials named `concrete` and `lanes`, a road with lines between its lanes. */
   facades?: Readonly<Record<string, Facade>>;
   /** Where the open map has buildings that are none, as the stairs up to it: corners round it, m, in the model's axes. */
   clears?: readonly (readonly [x: number, z: number])[];
@@ -59,7 +59,7 @@ export function modelParts(model: Model, { place, at: [east, north] = [0, 0], he
     return (own.length || !far.has(of) ? own : [NONE]).map((solid, i) => ({ material, middle: [x, z] as const, solid, far: i ? NONE : far.get(of) ?? NONE }));
   }));
   return parts.map(({ material, middle, solid, far }, i) => {
-    const own = colourOf(model.materials[material].colour), look = { facade: facades[material] ?? (material === 'concrete' ? 'concrete' : 'plain'), wall: walls[material] ?? own, roof: roofs[material] ?? own };
+    const own = colourOf(model.materials[material].colour), look = { facade: facades[material] ?? (material === 'concrete' || material === 'lanes' ? material : 'plain'), wall: walls[material] ?? own, roof: roofs[material] ?? own };
     return {
       solid: placed(solid, middle), far: placed(far, middle), centre: bridge ? { ...localPlace(place, ...turned(...middle)), elevation: 0 } : place, lot: lot + i, whole: true, ...(bridge ? { bridge } : { foot }),
       look: () => look, ...(i ? {} : { clears: clears?.map(([x, z]) => turned(x, z)) }),

@@ -131,6 +131,20 @@ test('a bridge stands above the sea, whatever the ground; nothing of it is a fou
   bridge.dispose();
 });
 
+test("a bridge's road has whole lanes across and whole dashes along, whichever way it runs", () => {
+  // 73 m long and 19 m wide, turned by 30 degrees; its sides are plain.
+  const turned = ([x, y, z]: number[]) => [x * Math.cos(0.52) + z * Math.sin(0.52), y, z * Math.cos(0.52) - x * Math.sin(0.52)];
+  const points = [[-9.5, 5, -36.5], [9.5, 5, -36.5], [9.5, 5.5, 36.5], [-9.5, 5.5, 36.5]].flatMap(turned), from = built.length;
+  const top = { corners: [0, 1, 2, 0, 2, 3], start: 0, length: 0 }, road: CityBuilding = { ...building, sea: true, facade: 'lanes', points, faces: [top, top, top], large: 1, own: 2 };
+  const bridge = cityMeshes({ cover: emptyCover(), buildings: [road] }, rect, 'l', scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => { if (m) built.push(m); });
+  bridge.show(2000, 2200, reach);
+  runAll();
+  const walls = built[from].getVerticesData('wallAt')!, at = [0, 1, 2, 3].map((i) => [walls[4 * i], walls[4 * i + 1]].map((v) => Math.abs(v / WALL_UNITS)).join());
+  assert.deepEqual(at.sort(), ['0,0', '0,6', '5,0', '5,6']);
+  assert.ok([0, 1, 2, 3].every((i) => walls[4 * i + 3] === 6 * 8 && walls[4 * i + 2] < -2500));
+  bridge.dispose();
+});
+
 test("a place's own skyline stands until all of the streamed tile is built, then only that", (t) => {
   const tall = { ...building, tall: 61 }, alone = { ...tall, faces: [wall], large: 1, own: 1 }; // as in a skyline: the one shape for any distance
   const of = (name: string, buildings: CityBuilding[], before?: ReturnType<typeof make>) => {

@@ -8,7 +8,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { LANDMARK, type CityBuilding, type CityTile } from '@f-light/core/cityModels';
 import { arrange, leaveOutAway, wayOf } from './awayWalls';
 import type { BuildQueue } from './buildQueue';
-import { wallCorner } from './facades';
+import { laneCorner, wallCorner } from './facades';
 import { wallMesh } from './houses';
 import type { Pool } from './pool';
 
@@ -233,6 +233,28 @@ function underside(tops: readonly Top[], x: number, y: number, z: number) {
   return Math.min(y, top - deep);
 }
 
+/** The way a stretch of road runs, x and z: along the side of the smallest rectangle round it that is the longer; where it begins that way, and to the side. */
+function lengthwise(p: ArrayLike<number>, corners: ArrayLike<number>) {
+  let best = { x: 0, z: 1, from: 0, side: 0, length: 1, width: 1 }, least = Infinity;
+  for (let i = 0; i < corners.length; i++) {
+    const a = 3 * corners[i], b = 3 * corners[i % 3 === 2 ? i - 2 : i + 1], far = Math.hypot(p[b] - p[a], p[b + 2] - p[a + 2]) || 1;
+    const x = (p[b] - p[a]) / far, z = (p[b + 2] - p[a + 2]) / far;
+    let from = Infinity, to = -Infinity, side = Infinity, other = -Infinity;
+    for (let k = 0; k < corners.length; k++) {
+      const q = 3 * corners[k], along = p[q] * x + p[q + 2] * z, across = p[q + 2] * x - p[q] * z;
+      from = Math.min(from, along);
+      to = Math.max(to, along);
+      side = Math.min(side, across);
+      other = Math.max(other, across);
+    }
+    const length = to - from, width = other - side;
+    if (length < width || length * width >= least) continue;
+    least = length * width;
+    best = { x, z, from, side, length, width };
+  }
+  return best;
+}
+
 function* meshData(list: readonly Placed[], x0: number, z0: number, range: Range, foundation: number) {
   let corners = 0;
   for (const { b } of list) for (let [f, end] = range(b); f < end; f++) corners += b.faces[f].corners.length;
@@ -267,6 +289,7 @@ function* meshData(list: readonly Placed[], x0: number, z0: number, range: Range
       }
       // The concrete of a wall by itself goes on from where it stands, or each pier of a row would have the same stains.
       if (b.facade === 'concrete' && to - from > length - 0.1) from = 0;
+      const road = roof && b.facade === 'lanes' ? lengthwise(p, c) : undefined;
       for (let i = 0; i < c.length; i++) {
         const q = c[i];
         // A corner the face has already is not used twice.
@@ -282,7 +305,8 @@ function* meshData(list: readonly Placed[], x0: number, z0: number, range: Range
         normals[4 * n + 2] = Math.round(nz * 127);
         colours.set(roof ? b.roof : b.wall, 4 * n);
         colours[4 * n + 3] = roof ? 0 : 255;
-        wallCorner(start + tx * px + tz * pz - from, py, length, b.tall, wall || b.facade === 'concrete' ? b.facade : 'plain', walls, 4 * n);
+        if (road) laneCorner(px * road.x + pz * road.z - road.from, pz * road.x - px * road.z - road.side, road.length, road.width, walls, 4 * n);
+        else wallCorner(start + tx * px + tz * pz - from, py, length, b.tall, wall || b.facade === 'concrete' ? b.facade : 'plain', walls, 4 * n);
         n++;
       }
       ways.push(wayOf(nx, ny, nz));

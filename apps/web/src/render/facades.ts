@@ -33,6 +33,7 @@ const PLAIN: Look = { floor: 3, bay: 3, margin: 0, window: [0, 0, 0, 0], frame: 
 const LOOKS: Record<Facade, Look> = {
   plain: PLAIN,
   concrete: PLAIN, // its grain: concrete.ts
+  lanes: PLAIN, // its lines: laneCorner
   // A wooden house: sash windows with white frames, on boards.
   boards: { floor: 2.8, bay: 2.9, margin: 0.5, window: [0.34, 0.66, 0.3, 0.8], frame: 0.12, light: 0.85, course: 0.13, joint: 0.12, mirror: 0.08 },
   // Row houses, flats and older offices: tall windows with stone round them.
@@ -49,12 +50,13 @@ const LOOKS: Record<Facade, Look> = {
   strips: { floor: 3.9, bay: 1.6, margin: 0.2, window: [0.03, 0.97, 0.34, 0.86], frame: 0, light: 0, course: 0, joint: 0, mirror: 0.35 },
 };
 
-/** The kinds with a picture of their own: concrete is drawn as plain. */
-const DRAWN: readonly Facade[] = FACADES.filter((f) => f !== 'concrete');
+/** The kinds with a picture of their own: concrete and a road's sides are drawn as plain. */
+const DRAWN: readonly Facade[] = FACADES.filter((f) => f !== 'concrete' && f !== 'lanes');
 
-/** How many windows a wall of none has, and one of concrete, which its shader tells it by. */
+/** How many windows a wall of none has, one of concrete and a road with lanes, which the shaders tell them by. */
 const NO_WINDOWS = -1000;
 export const CONCRETE_WALL = -2000;
+const LANES_ROAD = -3000;
 /** How far along itself a corner of such a wall is, in its numbers: 6 cm each. */
 export const CONCRETE_UNITS = 16;
 
@@ -76,11 +78,26 @@ export function wallCorner(along: number, up: number, length: number, tall: numb
   return out;
 }
 
+/** A road's lanes are about so wide and its lines' dashes so far apart, m; a dash's length and half its width as shares of those; and its paint. */
+const LANE = { wide: 3.2, apart: 15, dash: 0.2, half: 0.028, paint: [0.9, 0.89, 0.855] };
+/**
+ * The same for a corner of a road's top, along it and across (m), whose stretch is so long and wide: in dashes and lanes, whole ones, so
+ * one stretch goes on from another. Its lines are then drawn in the pixels of the road itself: nothing more to draw.
+ */
+export function laneCorner(along: number, across: number, length: number, width: number, out: Int16Array, at: number) {
+  const dashes = Math.max(1, Math.round(length / LANE.apart)), lanes = Math.max(1, Math.round(width / LANE.wide));
+  out[at] = short(along / length * dashes * WALL_UNITS);
+  out[at + 1] = short(across / width * lanes * WALL_UNITS);
+  out[at + 2] = LANES_ROAD;
+  out[at + 3] = lanes * 8;
+}
+
 export type Colour = readonly [number, number, number];
 /** Colours a wall of each kind has. */
 const COLOURS: Record<Facade, readonly Colour[]> = {
   plain: [[0.76, 0.78, 0.8]],
   concrete: [[0.74, 0.72, 0.68]],
+  lanes: [[0.5, 0.49, 0.49]],
   boards: [[0.92, 0.92, 0.9], [0.75, 0.76, 0.75], [0.85, 0.8, 0.68], [0.68, 0.76, 0.82], [0.9, 0.84, 0.6], [0.78, 0.72, 0.66]],
   brick: [[0.56, 0.31, 0.25], [0.62, 0.38, 0.3], [0.5, 0.33, 0.28], [0.68, 0.47, 0.37], [0.74, 0.64, 0.52], [0.7, 0.67, 0.61]],
   office: [[0.8, 0.77, 0.7], [0.72, 0.72, 0.71], [0.66, 0.63, 0.58], [0.84, 0.82, 0.78]],
@@ -195,6 +212,17 @@ mediump float wallMirror = 0.0;
   highp vec2 p = vWallAt.xy * ${1 / WALL_UNITS}, count = vec2(floor(vWallAt.z + 0.5), float(code >> 3));
   mediump vec4 look = texture(wallPictures, vec3(p, float(kind)));
   mediump vec2 w = 1.3 * fwidth(p) + 1e-4;
+  if (vWallAt.z < ${(LANES_ROAD + 500).toFixed(1)}) {
+    // A road's line between two lanes, not at its edges nor in its middle, which has the yellow one: how much of the pixel's width it
+    // covers, and of its length the dashes, so that from afar it grows faint and does not flicker.
+    highp vec2 wide = w / 1.3;
+    highp float line = floor(p.y + 0.5), off = abs(p.y - line);
+    if (line > 0.5 && line < count.y - 0.5 && abs(2.0 * line - count.y) > 0.5) {
+      highp vec2 ends = p.x + vec2(-0.5, 0.5) * wide.x, dashes = floor(ends) * ${LANE.dash} + clamp(fract(ends) - ${(0.5 - LANE.dash / 2).toFixed(3)}, 0.0, ${LANE.dash});
+      highp float across = max(0.0, min(${LANE.half}, off + 0.5 * wide.y) - max(-${LANE.half}, off - 0.5 * wide.y)) / wide.y;
+      baseColor.rgb = mix(baseColor.rgb, vec3(${LANE.paint.join(', ')}), across * (dashes.y - dashes.x) / wide.x);
+    }
+  }
   if (kind > 0) {
     // Only whole windows: none in the margins, in the foundation or where a wall is too short.
     mediump vec2 within = clamp(min(p, count - p) / w + 0.5, 0.0, 1.0);
