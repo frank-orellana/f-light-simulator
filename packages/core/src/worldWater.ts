@@ -6,10 +6,21 @@
 // from the south, all varints: 0 when it is as the row before (the first: dry), else 1 + its stretches
 // of water, and for each how many cells after the last one's end it starts and how many it is long.
 
+import { localToGeo, type GeoPoint } from './map.ts';
+import { tileOf, type TileKey } from './worldTiles.ts';
+
 export const WORLD_WATER_ZOOM = 12;
 export const WATER_SIDE = 1024;
 export const WORLD_WATER_VERSION = 1;
 const MAGIC = [0x46, 0x4c, 0x57, 0x57], HEADER = 8;
+
+/** The tiles of a square round x, z in the frame of the map at origin; reach: half its side, m. */
+export function waterTilesAround(origin: GeoPoint, x: number, z: number, reach: number): TileKey[] {
+  const corner = (dx: number, dz: number) => tileOf(...localToGeo(origin, x + dx, z + dz), WORLD_WATER_ZOOM);
+  const a = corner(-reach, reach), b = corner(reach, -reach), n = 2 ** WORLD_WATER_ZOOM, tiles: TileKey[] = [];
+  for (let y = a.y; y <= b.y; y++) for (let tx = a.x; tx <= b.x; tx++) tiles.push({ z: WORLD_WATER_ZOOM, x: (tx + n) % n, y });
+  return tiles;
+}
 
 /** Where a tile is wet: row j's stretches are runs[rows[j]] to runs[rows[j + 1]], as from, to, from, to... */
 export interface WaterTile { rows: Uint32Array; runs: Uint16Array }

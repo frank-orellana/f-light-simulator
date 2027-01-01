@@ -9,10 +9,11 @@ import { Observable } from '@babylonjs/core/Misc/observable.js';
 import { createFlightModel, findAircraft } from '@f-light/core/aircraft';
 import { withTerrain, type FieldMap } from '@f-light/core/map';
 import { PRESETS, type SceneryDetail } from '@f-light/core/settings';
+import { startTiles } from '@f-light/core/startTiles';
 import { decodeTerrain, encodeTerrain } from '@f-light/core/terrain';
 import { TOWN_AIRFIELD } from '@f-light/core/town';
 import { encodeWorldBuildings } from '@f-light/core/worldBuildings';
-import { TILE_K } from '@f-light/core/worldTiles';
+import { TILE_K, WORLD_PHOTO_VERSION } from '@f-light/core/worldTiles';
 import { encodeWorldTrees } from '@f-light/core/worldTrees';
 
 // As much of a page as the renderer asks for.
@@ -89,8 +90,8 @@ registerHooks({
         }`);
     }
     if (from.includes('/src/render/') && id === './worldFiles') {
-      return module(`export const tilesOnTheWay = () => 0, tilesAwaited = () => false, fetchSkyline = async () => undefined, fetchOwnTile = async () => undefined, fetchPhoto = async () => undefined, fetchRemoteTile = async () => undefined,
-        fetchTileFile = async (layer) => globalThis.tileOf(layer), groundUnder = () => true, pavingOf = () => [], onPaving = () => false, later = () => ({ at: Infinity, gone: 0 }), isDue = () => false, whileWaiting = (coming) => coming;`);
+      return module(`export const tilesOnTheWay = () => 0, tilesAwaited = () => false, fetchSkyline = async () => undefined, fetchOwnTile = async () => undefined, fetchPhoto = async (name) => globalThis.photoOf(name), fetchRemoteTile = async () => undefined,
+        fetchTileFile = async (layer, name, version) => globalThis.tileOf(layer, name, version), groundUnder = () => true, pavingOf = () => [], onPaving = () => false, later = () => ({ at: Infinity, gone: 0 }), isDue = () => false, whileWaiting = (coming) => coming;`);
     }
     if (from.includes('/src/') && id.endsWith('/platform/errors')) return module('export const reportAsyncError = (e) => { throw e; }, reportMissing = (what, e) => { throw new Error(what, { cause: e }); };');
     if (from.includes('/src/') && id.endsWith('/platform/telemetry')) return module('export const browserSummary = () => "", track = () => {};');
@@ -111,7 +112,12 @@ const tiles: Record<string, ArrayBufferLike> = {
   trees: encodeWorldTrees(some(60).map((at, i) => ({ ...at, height: 6 + i % 15, kind: 0 }))).buffer,
   buildings: encodeWorldBuildings(some(20).map((at) => ({ ...at, width: 9, length: 12, heading: 1, eave: 5, ridge: 8, kind: 'house' as const }))).buffer,
 };
-Object.assign(globalThis, { tileOf: (layer: string) => tiles[layer]?.slice(0) });
+/** What the world asked for, as the places server names it. */
+const asked = new Set<string>();
+Object.assign(globalThis, {
+  tileOf: (layer: string, name: string, version?: number) => { asked.add(`${layer}/${name}.bin${version ? `?v=${version}` : ''}`); return tiles[layer]?.slice(0); },
+  photoOf: (name: string) => void asked.add(`imagery/${name}.jpg?v=${WORLD_PHOTO_VERSION}`),
+});
 
 const { startRenderer } = await import('../src/render/scene.ts');
 type Renderer = ReturnType<typeof startRenderer>;
@@ -252,3 +258,23 @@ test('ten times through three aircraft, each from inside too: nothing of them st
   }
   nothingStays(counts);
 });
+
+for (const detail of ['low', 'high', 'ultra'] as const) {
+  test(`what a start asks of the world is what the menu downloads ahead of it (${detail})`, async () => {
+    scenery = detail;
+    for (const [i, map] of MAPS.entries()) {
+      view.setMap(MAPS[1 - i]);
+      await settle();
+      asked.clear();
+      view.setMap(map);
+      await settle();
+      const ahead = new Set(startTiles(map, 0, 0, detail));
+      assert.ok(asked.size > 20);
+      // Those of zoom 3 and 6 stand in for ground and photos that are missing, as all photos are here.
+      assert.deepEqual([...asked].filter((file) => !ahead.has(file) && !/^(terrain|imagery)\/[36]\//.test(file)).sort(), [], 'asked for by the flight alone: startTiles.ts');
+      // Photos finer than those that are missing here, and streets where a map has no sharp photos of its own, are not asked for.
+      const kinds = (files: Iterable<string>) => [...new Set([...files].map((file) => file.split('/')[0]))].filter((kind) => kind !== 'streets').sort();
+      assert.deepEqual(kinds(ahead), kinds(asked));
+    }
+  });
+}

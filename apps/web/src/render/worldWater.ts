@@ -13,16 +13,17 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { FieldMap } from '@f-light/core/map';
 import { sunOver } from '@f-light/core/sun';
 import type { Season } from '@f-light/core/settings';
-import { tileName, tileOf, tileRect, type TileKey } from '@f-light/core/worldTiles';
-import { localToGeo, outlineSpans, random } from '@f-light/core/map';
-import { decodeWorldWater, WATER_SIDE, wetShare, WORLD_WATER_VERSION, WORLD_WATER_ZOOM, type WaterTile } from '@f-light/core/worldWater';
+import { WATER_REACH } from '@f-light/core/startTiles';
+import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
+import { outlineSpans, random } from '@f-light/core/map';
+import { decodeWorldWater, WATER_SIDE, waterTilesAround, wetShare, WORLD_WATER_VERSION, type WaterTile } from '@f-light/core/worldWater';
 import type { BuildQueue } from './buildQueue';
 import { fetchTileFile, isDue, later, type Asked } from './worldFiles';
 
-/** Pixels a side of each picture; half its side, m (6 and 27 m a pixel): the far one goes past the haze (scene.ts). */
-const PX = 1024, NEAR = 3200, FAR = 14_000;
 /** Painted again when the camera is this share of its half off its middle, and as tiles come in at most this often, s. */
 const OFF = 1 / 7, EVERY = 0.4;
+/** Pixels a side of each picture; half its side, m (6 and 27 m a pixel): the far one goes past the haze (scene.ts). */
+const PX = 1024, NEAR = 3200, FAR = WATER_REACH / (1 + OFF);
 /**
  * What a picture holds: how much of a pixel is water, 0 to 255, where outlines say so, and the shore is where it
  * is half, to EDGE of a pixel each side of it. Cells are wet or dry, coarser than a pixel's edge: closer to half, they
@@ -314,11 +315,8 @@ export function createWorldWater(scene: Scene, builds: BuildQueue) {
     update(dt: number, x: number, z: number) {
       clock += dt;
       if (!map?.origin) return;
-      const corner = (dx: number, dz: number) => tileOf(...localToGeo(map!.origin!, x + dx, z + dz), WORLD_WATER_ZOOM);
-      const reach = FAR * (1 + OFF), a = corner(-reach, reach), b = corner(reach, -reach), n = 2 ** WORLD_WATER_ZOOM;
       let known = 0, share = 0;
-      for (let ty = a.y; ty <= b.y; ty++) for (let tx = a.x; tx <= b.x; tx++) {
-        const tile = { z: WORLD_WATER_ZOOM, x: (tx + n) % n, y: ty };
+      for (const tile of waterTilesAround(map.origin, x, z, WATER_REACH)) {
         const was = tiles.get(tileName(tile)), { wet } = was && !isDue(was, clock) ? was : load(tile);
         if (wet !== undefined) { known++; share += wet; }
       }

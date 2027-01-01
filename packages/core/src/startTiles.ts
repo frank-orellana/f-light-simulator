@@ -12,7 +12,7 @@ import { WORLD_BUILDING_ZOOM, WORLD_BUILDINGS_VERSION } from './worldBuildings.t
 import { WORLD_PIER_ZOOM, WORLD_PIERS_VERSION } from './worldPiers.ts';
 import { WORLD_STREET_ZOOM } from './worldStreets.ts';
 import { WORLD_TREE_ZOOM, worldTreeTilesAround } from './worldTrees.ts';
-import { WORLD_WATER_VERSION, WORLD_WATER_ZOOM } from './worldWater.ts';
+import { waterTilesAround, WORLD_WATER_VERSION } from './worldWater.ts';
 
 /** How far from the camera each kind is drawn, m; skyline: a city's largest buildings. */
 export const STREAMED_REACH = {
@@ -48,7 +48,7 @@ export function startTiles(map: FieldMap, x: number, z: number, scenery: Scenery
     for (const t of worldTreeTilesAround(origin, x, z, reach, zoom)) if (only(t)) files.push(`${kind}/${tileName(t)}.bin${version ? `?v=${version}` : ''}`);
   };
   const isCity = (t: { z: number; x: number; y: number }) => !!cityOf(t), reach = (of: keyof typeof STREAMED_REACH) => STREAMED_REACH[of][scenery];
-  add('water', WATER_REACH, WORLD_WATER_ZOOM, WORLD_WATER_VERSION);
+  for (const t of waterTilesAround(origin, x, z, WATER_REACH)) files.push(`water/${tileName(t)}.bin?v=${WORLD_WATER_VERSION}`);
   add('buildings', reach('buildings'), WORLD_BUILDING_ZOOM, WORLD_BUILDINGS_VERSION);
   add('buildings', reach('skyline'), WORLD_BUILDING_ZOOM, WORLD_BUILDINGS_VERSION, isCity);
   add('city', reach('skyline'), WORLD_BUILDING_ZOOM, CITY_MODELS_VERSION, isCity);
