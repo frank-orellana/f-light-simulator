@@ -39,4 +39,23 @@ export function compileBeside(engine: Engine) {
     engine['_finalizePipelineContext'](pipeline as never);
     return true;
   };
+  // One first asked for in a frame, by what is about to be drawn, is made once that frame is done, and its fence with it. Among the
+  // draws either makes the graphics chip end the picture's pass, and a headset's picture of both eyes in one pass does not keep its
+  // depth over that: the ground and trees drawn after it were missing (docs/PERFORMANCE.md, "Nothing but draws in a headset's picture").
+  const prepare = engine._preparePipelineContextAsync.bind(engine), later: (() => void)[] = [];
+  let inFrame = false;
+  engine._preparePipelineContextAsync = (pipeline, ...how) => {
+    const make = () => {
+      if (engine.isDisposed || (pipeline as { _isDisposed?: boolean })._isDisposed) return;
+      prepare(pipeline, ...how);
+      engine._isRenderingStateCompiled(pipeline); // sets the fence
+    };
+    if (inFrame) later.push(make);
+    else make();
+  };
+  engine.onBeginFrameObservable.add(() => { inFrame = true; });
+  engine.onEndFrameObservable.add(() => {
+    inFrame = false;
+    for (const make of later.splice(0)) make();
+  });
 }

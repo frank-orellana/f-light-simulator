@@ -1616,6 +1616,12 @@ the browser offers `OCULUS_multiview`; elsewhere each eye is drawn as before.
   with a render target). A direct call to WebGL before that is wiped by it: from 25 to 30 December all of Boston's buildings were missing in VR
   (`drawRuns` in `render/pool.ts`; a flat page had them). And a clear in the middle of the picture costs the GPU, even with nothing to be seen
   missing: woods 45 -> 59 fps (19.8 -> 14.9 ms), inside them 49 -> 64, flight 67 -> 70. Call `engine._lazyClearBeforeDraw()` first, as there.
+- **Nothing but draws in a headset's picture.** Whatever makes the graphics chip end the picture's pass before all is drawn loses its depth: in one
+  pass the depth is not kept over that. What is drawn afterwards is tested against rubbish, so for that picture the ground, trees and sky are missing, or a far
+  building stands before a near tree. A forced `gl.flush()` does it each time. So did each shader first asked for among the draws, from 26 December 2026 to 1 January 2027: making it there, its
+  fence or its flush (`render/shaderFences.ts`; the Quest's browser cannot say whether a shader is ready). On the Mall, cold, three starts, all 8 such pictures were lost, one of
+  them shown for 0.2 s; the flush alone taken out, still 3 of 3. Now a shader asked for in a frame is made once it is done. About one
+  picture in a start is still lost with no shader in it; its cause is not known yet.
 - **Antialiasing costs 1-3 ms**; the soft edges of the leaves 1-2 ms, nearly all of it on the near trees' models: since 2026-12-31 only trees beyond
   400 m have them ("Distant trees that flicker"), the table's fourth row. Before (f1411ae2, soft on all) and after on the Quest 3, `--map marshfield`,
   two runs each in the order before, after, after, before. By now the game is near the headset's 72 fps, so it is the GPU that gains, not the frame rate:
