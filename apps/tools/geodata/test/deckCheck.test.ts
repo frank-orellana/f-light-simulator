@@ -68,6 +68,17 @@ test('a pier that ends in the air is a leg without a foot; one down into the wat
   assert.deepEqual(check(whole(high, pier(-4), bar, ...tower)).faults, []);
 });
 
+test('a pier that stands on an arch high over the water is no leg without a foot', () => {
+  const xs = Array.from({ length: 41 }, (_, i) => -80 + 4 * i), top = (x: number) => 60 - x * x / 200;
+  const arch: Solid = {
+    points: xs.flatMap((x) => [[x, top(x) - 2, 2], [x, top(x), 2], [x, top(x), 8], [x, top(x) - 2, 8]] as [number, number, number][]),
+    triangles: xs.slice(1).flatMap((_, i) => [0, 1, 2, 3].flatMap((k) => { const a = 4 * i + k, b = 4 * i + (k + 1) % 4; return [[a, a + 4, b + 4], [a, b + 4, b]] as [number, number, number][]; })),
+  };
+  const high = box([-80, 80], [70, 71.6], [0, 10]), pier = box([22, 26], [56.5, 70], [3, 7]);
+  assert.deepEqual(check(whole(high, arch, pier)).faults, []);
+  assert.deepEqual(kinds(check(whole(high, pier)).faults), ['leg']);
+});
+
 test('a building is not looked under, a footbridge between two is', () => {
   const house = { ...box([0, 20], [-1, 8], [0, 10], 'under'), sea: false, apart: true }, arm = { ...box([20, 40], [5, 8], [3, 6]), sea: false };
   assert.deepEqual(check(house), { area: 0, faults: [] });

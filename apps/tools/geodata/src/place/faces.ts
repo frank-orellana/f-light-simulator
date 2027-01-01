@@ -84,6 +84,15 @@ export class Faces {
     return Array.from({ length: 2 * WAYS }, (_, w) => Math.PI * w / WAYS).some((angle) => this.solid(x + far * Math.cos(angle), y, z + far * Math.sin(angle)));
   }
 
+  /** Whether an underside goes on so far on any side, no steeper than 45 degrees: an arch does, over a pier that stands on it too; a pier's foot does not. */
+  goesOn(x: number, y: number, z: number, far: number): boolean {
+    return Array.from({ length: 4 * WAYS }, (_, w) => Math.PI * w / (2 * WAYS)).some((angle) => {
+      let at: number | undefined = y;
+      for (let d = BESIDE; d <= far && at !== undefined; d += BESIDE) { const last: number = at; at = this.over(x + d * Math.cos(angle), z + d * Math.sin(angle)).find((o) => o.up < 0 && Math.abs(o.y - last) <= BESIDE)?.y; }
+      return at !== undefined;
+    });
+  }
+
   /** Whether something solid stands on both sides of a point, level, no farther than this: a beam's legs. */
   between(x: number, y: number, z: number, far: number): boolean {
     const meets = (angle: number) => { for (let d = BESIDE; d <= far; d += BESIDE) if (this.solid(x + d * Math.cos(angle), y, z + d * Math.sin(angle))) return true; return false; };

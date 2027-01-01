@@ -13,7 +13,7 @@ const STEP = 1;
 const ROOM = 2;
 /** Faults this near to each other are one, m; the feet of legs stand by themselves. */
 const NEAR = 40, NEAR_FEET = 6;
-/** Something solid this tall that ends in the air is a leg, m, if it covers as much as that, m², and ends within this of its middle, m: a truss's bars are thinner, a deep deck longer, and a cross beam has legs on both sides. */
+/** Something solid this tall that ends in the air is a leg, m, if it covers as much as that, m², and ends within this of its middle, m: a truss's bars are thinner, a deep deck or an arch longer, and a cross beam has legs on both sides. */
 const LEG = { tall: 10, area: 3, wide: 35 };
 /** What stands this near to a bridge is looked at with it, m: walls and decks beside it. */
 const BESIDE = 20;
@@ -58,7 +58,7 @@ export function checkDecks(tile: TileKey, read: (kind: 'city' | 'terrain', tile:
     const { of } = deck, x = deck.x + px, z = deck.z + pz, y = footOf(deck) + py;
     if (up > 0) area += share;
     const foot = of.sea && up < 0 && faces.under(x, y, z, () => land(x, z));
-    if (foot && foot.solid >= LEG.tall && y - foot.from >= ROOM && !faces.reaches(x, y + LEG.tall / 2, z, LEG.wide) && !faces.between(x, y - 1, z, LEG.wide)) spots.push({ kind: 'leg', x, z, from: foot.from, to: y, area: share, room: share * (y - foot.from) });
+    if (foot && foot.solid >= LEG.tall && y - foot.from >= ROOM && !faces.reaches(x, y + LEG.tall / 2, z, LEG.wide) && !faces.between(x, y - 1, z, LEG.wide) && !faces.goesOn(x, y, z, LEG.wide)) spots.push({ kind: 'leg', x, z, from: foot.from, to: y, area: share, room: share * (y - foot.from) });
     const bare = faces.bare(x, y, z, up, () => land(x, z));
     if (!bare) continue;
     if (up < 0) { if (y - Math.max(0, land(x, z)) >= ROOM) spots.push({ kind: 'no top', x, z, ...bare, area: share, room: 0 }); }
