@@ -218,3 +218,37 @@ test('What is gathered for a camera has every tree it can see, from near to far,
   assert.ok(sent < all / 3, `${sent} of ${all} sent`);
   scene.dispose();
 });
+
+/** Four tiles round the eye's view, of so many trees each, and what is sent of them: how many trees a part. */
+function hovering(...counts: number[]) {
+  const scene = new Scene(new NullEngine()), camera = new FreeCamera('eye', Vector3.Zero(), scene), material = new StandardMaterial('leaves', scene), batches = createTreeBatches(scene);
+  camera.setTarget(new Vector3(0, 0, 1));
+  const tiles = counts.map((trees, i) => {
+    const mesh = CreateBox(`oak@${i}`, { size: 1 }, scene);
+    mesh.material = material;
+    instances(mesh, Array.from({ length: trees }, () => Matrix.Translation(i - 1.5, 0, 50)));
+    mesh.thinInstanceSetBuffer('tint', new Float32Array(4 * trees), 4, false);
+    freezeStill(mesh);
+    batches.add(mesh, 'oak');
+    return mesh;
+  });
+  scene.updateTransformMatrix(true);
+  const gathered = () => scene.meshes.filter((m) => m.name.endsWith(' gathered')) as InstanceType<typeof Mesh>[];
+  const sent = (eye = camera) => {
+    scene.activeCamera = eye;
+    scene.incrementRenderId();
+    scene.meshes.find((m) => m.getClassName() === 'TreeHost')!.isInFrustum(scene.frustumPlanes);
+    return gathered().map((m) => m.thinInstanceCount);
+  };
+  return { scene, camera, batches, tiles, gathered, sent };
+}
+
+test('With the eye still, one tile hidden and another shown in its place are both seen at once, though nobody said so', () => {
+  const { scene, tiles, sent } = hovering(3, 5);
+  tiles[1].setEnabled(false);
+  assert.deepEqual(sent(), [3]);
+  tiles[0].setEnabled(false);
+  tiles[1].setEnabled(true);
+  assert.deepEqual(sent(), [5]);
+  scene.dispose();
+});

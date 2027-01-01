@@ -38,7 +38,9 @@ export function createTreeGather(name: string, like: Mesh, near: number, far: nu
   const hasPlain = like.getTotalIndices() > like.subMeshes[0].indexCount;
   /** The eye when they were gathered, then which way the picture's sides faced. */
   const was = new Float64Array(3 + 3 * 6);
-  let holds = false, all = false, asked: readonly GatherTile[] | undefined, shown = 0, painted = -1;
+  let holds = false, all = false, painted = -1;
+  /** The tiles shown then. Which, not how many: the world's trees change levels with nobody told (worldTrees.ts), one off as another comes on. */
+  const shown: Mesh[] = [];
 
   function part(i: number, count: number) {
     let p = parts[i];
@@ -138,11 +140,19 @@ export function createTreeGather(name: string, like: Mesh, near: number, far: nu
 
   /** Whether what was gathered may miss a tree that shows now. */
   function isStale(tiles: readonly GatherTile[], eye: Vector3, planes: readonly Plane[]) {
-    let on = 0;
-    for (const { mesh } of tiles) if (mesh.isEnabled(false) && mesh.isVisible) on++;
-    const same = holds && tiles === asked && on === shown && painted === repaints();
-    asked = tiles;
-    shown = on;
+    let on = 0, same = holds && painted === repaints();
+    for (const { mesh } of tiles) {
+      if (!mesh.isEnabled(false) || !mesh.isVisible) continue;
+      if (shown[on] !== mesh) {
+        same = false;
+        shown[on] = mesh;
+      }
+      on++;
+    }
+    if (on !== shown.length) {
+      same = false;
+      shown.length = on;
+    }
     painted = repaints();
     if (!same || (eye.x - was[0]) ** 2 + (eye.y - was[1]) ** 2 + (eye.z - was[2]) ** 2 > MOVED * MOVED) return true;
     for (let p = 0, o = 3; p < planes.length; p++, o += 3) {
@@ -167,7 +177,7 @@ export function createTreeGather(name: string, like: Mesh, near: number, far: nu
     },
     dispose() {
       for (const { mesh } of parts) mesh.dispose(false, false);
-      parts.length = 0;
+      parts.length = shown.length = 0;
       holds = false;
     },
   };
