@@ -95,11 +95,11 @@ What stands in the way, by piece of work:
   (`place/cities.ts`) and its bounds in core `CITIES`. Boston's is 180 lines, Washington's 50, Switzerland's 110.
 - **Bridges** come from a scan too (`place/scannedDecks.ts`, a plan with `bridges`): the decks that it marks (17) or, where it marks
   none, the highest points inside an open map's outlines of bridges (`unmarked`, `outlines`). There the cars are among the points, and
-  what stands close together would be a lump on the deck: the road is looked for twice (`clearDecks`), the second time in all the points over the ground and the water, so also those seen through a truss, without the few that are lower than what is round them (girders' feet, gaps between ties). A truss itself is a model over the scan's deck (`longBridgeSwingSpan`). Two plans that meet: a marked scan leaves out the other's
+  what stands close together would be a lump on the deck: the road is looked for twice (`clearDecks`), the second time in all the points 5 m or more over the ground and the water (lower ones are a lorry's or a sign's under it), so also those seen through a truss, without the few that are lower than what is round them (girders' feet, gaps between ties). A truss itself is a model over the scan's deck (`longBridgeSwingSpan`). Two plans that meet: a marked scan leaves out the other's
   outlines and the strips along them (`leaveOut`). Undersides and piers are made by
   rule. A bridge with arches, towers or cables is a model of the library, and the scan and the city's own model leave out its part
   ([MODELS.md](MODELS.md), "A model as a building of a map"). A good scan shows towers, cables and arches from the side and the front, to be read off to a few dm
-  while the model is made. `piers` in a plan says where they stand, by place. A scan stops at its state's border: Virginia's has half of each Potomac bridge.
+  while the model is made. `piers` in a plan says where they stand, by place, for the deck over them only. A scan stops at its state's border: Virginia's has half of each Potomac bridge.
   Of a road under another a scan has at most the edge: the plan gives its line, heights and width (`lower`), read off that edge
   (`scans/tobin.json`: Boston's model ends at the city line, in the middle of the Tobin). `skip` leaves out, by outline, a bridge that
   another source has.

@@ -88,11 +88,18 @@ test('a queue of cars beside a balustrade leaves the road level', () => {
 test('girders\' feet at the edge, and a truss through which the road is seen, leave the road level', () => {
   const g = bridge(), inside = mark([[[20, 20], [480, 20], [480, 36], [20, 36]]], W, H);
   for (let i = 270; i < 290; i += 4) for (const j of [20, 35]) g.top[j * W + i] = 10.6;
-  // A truss 80 m long: its top, the road between its bars, a little of the water, and the house in its middle.
+  // A truss 80 m long: its top, the road between its bars, a little of the water, and the house in its middle with another on it.
   for (let i = 300; i < 380; i++) for (let j = 20; j < 36; j++) g.top[j * W + i] = (i + j) % 3 ? 20 : (i * 7 + j) % 23 ? 12 : 0;
-  for (let i = 330; i < 345; i++) for (let j = 20; j < 34; j++) g.top[j * W + i] = 16;
+  for (let i = 330; i < 345; i++) for (let j = 20; j < 34; j++) g.top[j * W + i] = i < 332 ? 16 : 20;
   clearDecks(g.top, W, H, inside, g);
   for (let i = 260; i < 400; i++) for (let j = 20; j < 36; j++) assert.ok(Math.abs(g.top[j * W + i] - 12) < 0.1, `${i}, ${j}: ${g.top[j * W + i]}`);
+});
+
+test('lorries on the ground, seen in the gaps beside a deck, do not lower it', () => {
+  const g = bridge(), inside = mark([[[20, 20], [480, 20], [480, 36], [20, 36]]], W, H);
+  for (let i = 20; i < 480; i++) for (const j of [20, 21, 22, 33, 34, 35]) g.top[j * W + i] = i >= 300 && i < 340 && i % 4 ? 4 : NaN;
+  clearDecks(g.top, W, H, inside, g);
+  for (let i = 290; i < 350; i++) for (let j = 23; j < 33; j++) assert.ok(Math.abs(g.top[j * W + i] - 12) < 0.1, `${i}, ${j}: ${g.top[j * W + i]}`);
 });
 
 test('another plan\'s bridge is left out with the strips along its outline, and a deck that goes on from it stays', () => {
@@ -108,4 +115,13 @@ test('piers stand where a plan names them, and nowhere near those by themselves'
   for (const [x] of at) assert.ok(deep.some((d) => Math.abs(d - x) < 2), `one at ${x}`);
   assert.ok(!deep.some((d) => d > 153 && d < 257), 'none between');
   assert.ok(deep.some((d) => d > 340), 'as ever farther on');
+});
+
+test('the piers that a plan names under one bridge leave those of the bridge beside it', () => {
+  const g = bridge();
+  for (let i = 20; i < 480; i++) for (let j = 42; j < 54; j++) { g.top[j * W + i] = 12; g.hits[j * W + i] = 0; }
+  const deep = deckParts(g, { piers: [[260, 28]] }, { west: 0, south: 0 }, triangulate).flatMap((p) => p.solid.points.filter((q) => q[1] < -2).map((q) => [q[0] + p.x, q[2] + p.z]));
+  const between = (x: number, a: number, b: number) => deep.some((d) => Math.abs(d[0] - x) < 60 && d[1] > a && d[1] < b && Math.abs(d[0] - 260) > 3);
+  assert.ok(!between(260, 20, 36), 'none near the one that is named');
+  assert.ok(between(260, 42, 54), 'its own under the other');
 });

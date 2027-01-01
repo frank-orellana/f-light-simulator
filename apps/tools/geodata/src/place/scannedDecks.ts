@@ -156,8 +156,8 @@ export function deckParts(grid: ScanGrid, { piers, lower = [] }: { piers?: reado
 
 /** What is this much lower than all but a share of what is round it, m, is no road: a gap between ties, a girder's foot at the edge. */
 const SPECK = { under: 0.5, share: 1 / 6 };
-/** What is less than this over the ground or the water near it is that, seen past a deck's edge, m; the side of the blocks in which the lowest ground is looked for. */
-const LOW = { over: 2, block: 20 };
+/** What is less than this over the ground or the water near it is that, or a lorry or a sign on it, seen past a deck's edge, m; the side of the blocks in which the lowest ground is looked for. */
+const LOW = { over: 5, block: 20 };
 /** Smaller than this, and with road lower by UNDER_ROAD on all sides, it stands on the road: a machine house in a truss, a sign, m². */
 const HOUSE = 300;
 
@@ -212,8 +212,9 @@ function withoutSpecks(from: Float32Array, W: number, H: number, r: number): Flo
   });
 }
 
-/** What stands on the road and is too wide to go as a car does takes the road's height beside it. */
+/** What stands on the road and is too wide to go as a car does takes the road's height beside it; one on top of another, from the top down. */
 function withoutHouses(deck: Float32Array, W: number, H: number): Float32Array {
+  let gone = false;
   const seen = new Uint8Array(deck.length);
   for (let first = 0; first < deck.length; first++) {
     if (seen[first] || Number.isNaN(deck[first])) continue;
@@ -230,8 +231,9 @@ function withoutHouses(deck: Float32Array, W: number, H: number): Float32Array {
     if (higher || !rim.length || cells.length > HOUSE) continue;
     const road = rim.sort((a, b) => a - b)[rim.length >> 1];
     for (const o of cells) deck[o] = road;
+    gone = true;
   }
-  return deck;
+  return gone ? withoutHouses(deck, W, H) : deck;
 }
 
 /** Takes a scan's decks out of the outlines of another plan's bridges, with the strips left along them, narrower than `least` cells: a deck is a little wider than its outline. */
