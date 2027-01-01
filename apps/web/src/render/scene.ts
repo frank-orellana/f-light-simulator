@@ -204,7 +204,7 @@ export interface Renderer {
   setDrawing(on: boolean): void;
   /** A loading screen is over the view: what is still to be built takes more of each frame, and is done sooner. */
   setCovered(on: boolean): void;
-  /** Behind the menu: whether the map, or shaders, are still being made, which holds the menu's frames. False from then on until there is another map or aircraft; pictures still on their way over the network do not count. */
+  /** Behind the menu: whether the map, or shaders, are still being made, which holds the menu's frames. False from then on until there is another map or aircraft; files on their way over the network, with all else done, hold it for a second at most. */
   readying(): boolean;
   /** Whether scenery round the camera is still on its way, being built, or without its shaders. */
   sceneryWaits(): boolean;
@@ -274,7 +274,7 @@ let pilotOf: FieldMap | undefined;
 const KEPT_MS = 5000;
 const sceneryOnTheWay = () => !!(tilesAwaited() || buildsNeeded() || slicesUnderWay());
 /** Behind the menu: ms at a time for the shaders, while the menu's aircraft stands still and once it turns, and how often all must be ready: a tile that is in may ask for the next. */
-const AHEAD_STILL = 12, /** ms a frame may build once it turns: its own picture takes the rest. */ TURNING_ROOM = 4, AHEAD_MS = 2, WORTH = 2, SETTLED = 2;
+const AHEAD_STILL = 12, /** ms a frame may build once it turns: its own picture takes the rest. */ TURNING_ROOM = 4, /** the menu's aircraft waits no longer for files alone: on a slow connection they take many seconds. */ FILES_MS = 1000, AHEAD_MS = 2, WORTH = 2, SETTLED = 2;
 
 export function startRenderer(
   canvas: HTMLCanvasElement,
@@ -877,7 +877,9 @@ export function startRenderer(
   /** Whether the map was found built and its shaders made since it, or the aircraft, was last changed. */
   let readied = false;
   let shadersAhead = createShadersAhead(scene);
-  const unsettle = () => { settled = 0; readied = false; shadersAhead = createShadersAhead(scene); };
+  /** Since when nothing but files on their way is missing. */
+  let filesSince: number | undefined;
+  const unsettle = () => { settled = 0; readied = false; filesSince = undefined; shadersAhead = createShadersAhead(scene); };
   let packing = false, between = false;
   /** Some of what the flight needs, while it is not drawn. */
   function makeReady() {
@@ -887,7 +889,10 @@ export function startRenderer(
     // Only the field and the aircraft before it is ready: what the world hands the GPU would hold up the shaders, 0.8 s in Firefox.
     // Covered: a flight behind the settings whose view was made anew. No aircraft turns there, and the flight waits for all of it.
     if (readied || covered || unfinished || cabinSteps) builds.run(readied && !covered ? undefined : 'menu', TURNING_ROOM);
-    readied ||= all;
+    const now = performance.now();
+    if (shaders === 'files') filesSince ??= now;
+    else if (shaders !== 'asking') filesSince = undefined;
+    readied ||= all || (filesSince !== undefined && now - filesSince > FILES_MS);
     if (sceneryOnTheWay() || !field?.whole) settled = 0; // its trees and streets come last, and only while this goes on
     else if (all) settled++;
   }

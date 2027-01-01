@@ -1729,7 +1729,7 @@ So the order matters (`startScene` and `menuLoading` in `App.vue`):
    aircraft in the menu (`prepareModel` in `scene.ts`), then the scenery. Behind the menu it is made ready and not drawn,
    between the frames too (`betweenFrames`, `slices.ts`): first the field and the aircraft (`addFirst`, `buildQueue.ts`), then all shaders
    are asked for, some meshes at a time (`shadersAhead.ts`), and the streamed world is built while those are being made. The menu's
-   aircraft stands still until the field's shaders are there (`readying`), not for the world, then turns, slowly at first
+   aircraft stands still until the field's shaders are there (`readying`), not for the world, nor longer than a second for files alone, then turns, slowly at first
    (`turning.ts`), and the world gets 4 ms a frame. **A material of the streamed world needs a stand-in** (`standInFor`,
    `standIns.ts`), which asks for its shader at the start; without one Firefox holds the turning aircraft while it is made.
 3. Fly on the map already built keeps it.
@@ -1751,7 +1751,7 @@ So the order matters (`startScene` and `menuLoading` in `App.vue`):
 Another graphics preset in a flight builds the map's own scenery anew, with new shaders, and what has no shader yet is
 not drawn. So that the ground does not go for a moment (0.1 to 0.4 s on a PC):
 - the scenery as it was stays until the new one has its shaders and trees, 5 s at most (`before` in `scene.ts`);
-- behind the menu the new one is drawn until it is ready (`warm`);
+- behind the menu the new one is made ready, not drawn, until nothing of it is missing (`settled`);
 - a pass over the whole picture (`fxaa.ts`) goes on the camera only once its shader is made: until then it shows nothing at all;
 - a light is turned off only once it is off the scene's list (`sceneryShade.ts`): Babylon draws with the shader it had while
   the next is made, but not for a mesh that lost a light.
