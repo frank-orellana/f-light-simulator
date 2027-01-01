@@ -8,6 +8,9 @@
 // What does nothing else: the browser hands a list over by itself once it is a sixteenth full (64 KB of 1 MB; a frame of ours
 // is 16 KB), or half full while the GPU process is still busy with the last part. It is filled up with numbers for a shader
 // that draws nothing. A browser with another list only misses the gain.
+//
+// What is left of the picture is handed over as soon as all is drawn, here with gl.flush(), as its pass ends there anyway. Left to wait
+// while the script goes on for 100 ms and more (tiles built), such a picture often lost its depth, and with it the ground and trees.
 import type { ThinEngine } from '@babylonjs/core/Engines/thinEngine';
 import type { Scene } from '@babylonjs/core/scene';
 
@@ -52,7 +55,10 @@ export function giveHeadStart(scene: Scene): () => void {
     draws = next = 0;
     drawing = true;
   });
-  const done = scene.onAfterDrawPhaseObservable.add(() => { drawing = false; });
+  const done = scene.onAfterDrawPhaseObservable.add(() => {
+    drawing = false;
+    gl.flush(); // the whole picture, now that nothing more is drawn in it
+  });
   const report = engine._reportDrawCall;
   engine._reportDrawCall = function (...count) {
     report.apply(this, count);

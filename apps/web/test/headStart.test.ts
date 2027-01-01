@@ -11,6 +11,7 @@ function engine(takes = true) {
     MAX_VERTEX_UNIFORM_VECTORS: 0, getParameter: () => 256, createProgram: () => 'filler', createShader: () => ({}), shaderSource() {}, compileShader() {}, attachShader() {},
     deleteShader() {}, linkProgram() {}, getUniformLocation: () => (takes ? {} : null), deleteProgram: (name: string) => { done.push(`${name} gone`); },
     useProgram: (name: string) => { done.push(name); }, uniform4fv: (_: object, { byteLength }: Float32Array) => { done.push(byteLength); },
+    flush: () => { done.push('flush'); },
   };
   const made = {
     _gl: gl, _currentProgram: 'walls', reported: 0, _reportDrawCall() { this.reported++; },
@@ -30,18 +31,19 @@ function engine(takes = true) {
   return { made, done, frame, begin };
 }
 
-test('The list is handed over twice on the way through a frame, and the program in use is put back', () => {
+test('The list is handed over twice on the way through a picture and once it is drawn, and the program in use is put back', () => {
   const { made, done, frame, begin } = engine(), end = giveHeadStart(made as unknown as Scene);
   assert.deepEqual(frame(100), [], 'how many draws there are is known from the frame before');
   assert.deepEqual(frame(100), [15, 85]);
   const second = done.indexOf('filler', 1), sent = (part: typeof done) => part.reduce<number>((sum, one) => sum + (typeof one === 'number' ? one : 0), 0);
-  assert.deepEqual([done[0], done[second - 1], done.at(-1)], ['filler', 'walls', 'walls']);
+  assert.deepEqual([done[0], done[second - 1], ...done.slice(-2)], ['filler', 'walls', 'walls', 'flush']);
   assert.ok(sent(done.slice(0, second)) > 2 ** 20 / 16, 'enough where the GPU process waits for work');
   assert.ok(sent(done.slice(second)) > 2 ** 20 / 2, 'and where it is busy');
   assert.equal(made.reported, 200, 'the draws are still counted');
   assert.deepEqual([frame(100, 600), frame(100)], [[15, 85], [15, 85]], 'shadow maps drawn anew move neither place');
   frame(20);
   assert.deepEqual(frame(20), [], 'too few to be worth it');
+  assert.deepEqual(done, ['flush'], 'but the whole of it at once');
   end();
   assert.equal(begin.size, 0);
   frame(100);

@@ -1639,8 +1639,10 @@ the browser offers `OCULUS_multiview`; elsewhere each eye is drawn as before.
   pass the depth is not kept over that. What is drawn afterwards is tested against rubbish, so for that picture the ground, trees and sky are missing, or a far
   building stands before a near tree. A forced `gl.flush()` does it each time. So did each shader first asked for among the draws, from 26 December 2026 to 1 January 2027: making it there, its
   fence or its flush (`render/shaderFences.ts`; the Quest's browser cannot say whether a shader is ready). On the Mall, cold, three starts, all 8 such pictures were lost, one of
-  them shown for 0.2 s; the flush alone taken out, still 3 of 3. Now a shader asked for in a frame is made once it is done. About one
-  picture in a start is still lost with no shader in it; its cause is not known yet.
+  them shown for 0.2 s; the flush alone taken out, still 3 of 3. Now a shader asked for in a frame is made once it is done.
+- **A drawn picture goes to the graphics chip at once**, not with what the script does next: `render/headStart.ts` ends each picture with a `gl.flush()`. Left to wait while the script went on for
+  110 ms and more (tiles built under the loading screen's 100 ms a frame), it often lost its depth too, with no shader in it. The Mall, cold, ten starts each in turns: 9 pictures lost, in 8 of 10
+  starts, against 2, in 2 of 10. None of 5,900 pictures with a shorter script was lost.
 - **Antialiasing costs 1-3 ms**; the soft edges of the leaves 1-2 ms, nearly all of it on the near trees' models: since 2026-12-31 only trees beyond
   400 m have them ("Distant trees that flicker"), the table's fourth row. Before (f1411ae2, soft on all) and after on the Quest 3, `--map marshfield`,
   two runs each in the order before, after, after, before. By now the game is near the headset's 72 fps, so it is the GPU that gains, not the frame rate:
