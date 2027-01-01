@@ -1907,7 +1907,8 @@ So the order matters (`startScene` and `menuLoading` in `App.vue`):
    Who goes into VR meanwhile sees a board of ours that says so (`createVrLoading` in `xrPanels.ts`) until the first picture, which waits until all
    of it is there: drawn before, the Mall had black trees (their pictures wait in `pictureTurn`, taken for there) and no city for 7 s. With nothing
    drawn a headset shows black, not its own loading view (Quest 3, 2027-01-01). For the board to stand still the build queue's turns are short there
-   (`COVERED` in `buildQueue.ts`): 45 frames a second on a PC, not 15, for some 1 s more of waiting.
+   (`COVERED` in `buildQueue.ts`): on the Quest 3 some 22 pictures of it a second, with turns of 60 ms 6, for
+   no more waiting (the headset turns the last one with the head); its longest gap 0.4 s.
    Jobs of one kind are done oldest first: Babylon draws solid meshes in the order they came into
    the scene, so an order of building stays for the whole flight (newest first loaded no sooner and made the Quest 3 miss
    3 to 4.5 % of its frames instead of 1 %). Once a z9 tile or photo has come, all finer ones on the way down are asked
