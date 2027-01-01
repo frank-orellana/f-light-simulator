@@ -50,8 +50,8 @@ const LISTED: Record<string, readonly Listed[]> = {
     geo('ellipse', 38.8938, -77.0365, 180), geo('mallLawn', 38.88973, -77.0171, 90),
   ],
   'grand-canyon': [
-    local('overRim', 1300, -4300, 10, 'air'), local('shoshoneTrail', 2259, -3674, 45), local('boatBeach', 775, 1287, 250),
-    local('plateauPoint', -2640, 520, 0),
+    local('overRim', 1300, -4300, 10, 'air'), local('shoshoneTrail', 2259, -3674, 45), local('boatBeach', 767, 1291, 220),
+    local('plateauPoint', -2634, 524, 15),
   ],
   'monument-valley': [
     local('overValley', -3500, -2800, 65, 'air'), local('visitorCentre', -1486, -1913, 79), local('johnFordPoint', 555, -5203, 8),

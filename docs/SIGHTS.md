@@ -206,6 +206,7 @@ scenes `canyonRim`, `canyonFromAir`, `canyonRiver` and `canyonFlight` of `pnpm b
   each spot: it stays, room to take off, no trees, and the ground in front hiding as little of the canyon as possible; the best of four viewpoints were then compared in pictures. The finer ground and the trees' square follow the pilot, so after moving a start build with
   `--only=ground,terrain,features`, and check it again on the new ground. A start decides the first view: from eyes 1.7 m up, ten metres further back the flat ground hides
   all the depth. Other starts: Boat Beach on the river, Plateau Point 390 m above it, and in the air over the rim for full-size airplanes (no runway).
+  On the first two (a slope of 3 to 6 %) the airplane stands across the slope, where its wheels grip: it stays too (0.1 m in 17 s with the brakes off).
 - **The origin's height is 2,400 m,** not the ground's at the origin (about 1,000): the distant mountains are looked for, and fade, from the origin's height, so
   from down there the North Rim hung in the air as an upside-down strip (TERRAIN.md, "Distant mountains"). Built with 2,218 m, the rim's, it is too low over it and is not drawn. The game's height readout still starts at 0.
 - **Heights** (US 10 m grid; the 1 m heights moved the tops by 3 ft or less), ours against published ones; no false pits:
