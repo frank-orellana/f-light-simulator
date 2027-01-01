@@ -41,7 +41,8 @@ export async function getFile({ url, key, cache: name, away }: FileTask, began: 
   if (hit && !remade(hit)) return given(hit, true, false);
   try {
     if (away) throw new Error('No connection: ' + url);
-    const res = began(await fetch(url));
+    // Behind all else: where the world's files come from the game's own host without HTTP/2, a browser asks it six at a time.
+    const res = began(await fetch(url, { priority: 'low' }));
     if (res.status >= 500) throw new Error(`${res.status} ${url}`); // a proxy, or the desktop app, that reaches no server
     if (cache && res.ok) void cache.put(key, res.clone()).then(() => (++added % CHECK ? undefined : trim(cache))).catch(() => {});
     return await given(res, false, true);
