@@ -45,7 +45,8 @@ export function countDownloads({ api, app, places }: Page) {
   const own = new URL('/', location.href).href, apiAt = api && absolute(api), placesAt = places && absolute(places);
   untold = placesAt?.startsWith(own) && !own.startsWith('http') ? placesAt : undefined;
   const count = (file: FileTold) => {
-    const { name: url, startTime: start, responseEnd: end, responseStatus: status, encodedBodySize: size, transferSize, initiatorType } = file;
+    const { name: url, startTime: start, responseStatus: status, encodedBodySize: size, transferSize, initiatorType } = file;
+    const end = Math.max(start, file.responseEnd); // of a worker's script Chrome says that it came before it was asked for
     const said = sizes.get(url);
     sizes.delete(url);
     if (!/^(https?|flight|capacitor):/.test(url) || (apiAt && url.startsWith(apiAt)) || initiatorType === 'beacon') return;

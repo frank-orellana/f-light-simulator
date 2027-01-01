@@ -39,6 +39,11 @@ test('the web: from the network, from the browser\'s cache, missing, failed and 
   });
 });
 
+test('a worker\'s script, which Chrome says came before it was asked for, takes no time', () => {
+  open('https://game.test/play/', { app: false });
+  assert.equal(told({ ...own({ name: 'https://game.test/play/worker.js', encodedBodySize: 9 }), startTime: 2000 })!.seconds, 0);
+});
+
 test('an app: its own files are no downloads; the maps under its own address are, read or only kept', async () => {
   open('flight://game/index.html', { app: true, api: '/api', places: 'places-dev' });
   const keep = async (path: string, status = 200) => {
