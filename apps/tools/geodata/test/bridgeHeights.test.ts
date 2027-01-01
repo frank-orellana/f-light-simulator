@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { atTrueHeight, bridgeHeights, type Measured } from '../src/place/bridgeHeights.ts';
+import { atTrueHeight, bridgeHeights, legsDown, type Measured } from '../src/place/bridgeHeights.ts';
 
 const near = (a: number, b: number, by = 0.05) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`);
 
@@ -70,6 +70,18 @@ test('a bridge is cut at the same places however its corners are numbered', () =
   const first = cutsOf([0, 1, 2, 3]);
   assert.ok(first.at.length >= 3, `${first.at.length} cuts`);
   for (const order of others([0, 1, 2, 3])) assert.deepEqual(cutsOf(order), first, `corners in the order ${order.join(', ')}`);
+});
+
+test('a leg that ends in the air goes on down, a beam between two legs does not', () => {
+  /** A closed block, its triangles wound as the game's. */
+  const block = (x0: number, x1: number, y0: number, y1: number, from: number) => ({
+    points: [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [k & 1 ? x1 : x0, k & 2 ? y1 : y0, k & 4 ? 2 : -2] as const),
+    triangles: [[0, 4, 1], [1, 4, 5], [2, 3, 6], [3, 7, 6], [0, 1, 2], [1, 3, 2], [4, 6, 5], [5, 6, 7], [0, 2, 4], [2, 6, 4], [1, 5, 3], [3, 5, 7]].map((t) => t.map((i) => i + from) as unknown as readonly [number, number, number]),
+  });
+  const leg = block(-1, 1, 5, 40, 0), beam = block(61, 79, 20, 35, 8), legs = [block(59, 61, 0, 40, 16), block(79, 81, 0, 40, 24)], all = [leg, beam, ...legs];
+  const heights = legsDown(all.flatMap((b) => b.points), all.flatMap((b) => b.triangles));
+  assert.deepEqual([...new Set(heights.slice(0, 8))].sort((a, b) => a - b), [0, 40]);
+  assert.deepEqual([...new Set(heights.slice(8, 16))].sort((a, b) => a - b), [20, 35]);
 });
 
 test('the measured bridges are Boston\'s, none by more than twenty metres', () => {

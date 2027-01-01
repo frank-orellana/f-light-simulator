@@ -2,6 +2,7 @@
 // scan of their decks (the Longfellow 2 to 5 m too low, the Tobin tilted by 25 m); the surveyed ones agree to 0.2 m.
 // scanBridgeHeights.ts measures by how much, here and there along each (scans/boston-bridges.heights.json).
 import { readFileSync } from 'node:fs';
+import { Faces } from './faces.ts';
 
 /** Where a bridge was measured: m east and north of its middle, how much higher its deck is than the model's, and the model's deck there, m from the sea. */
 export type Measured = readonly (readonly [east: number, north: number, off: number, deck: number])[];
@@ -13,6 +14,7 @@ const DEEP = 3;
 const PART = 20, GROUND = 150, STANDS = 1 / 3;
 /** A long bridge is cut across every so often, m, where an edge would else be off by more than this; a corner this near a cut is on it. */
 const EVERY = 60, BENDS = 0.3, NEAR = 0.05;
+type Point = readonly [number, number, number];
 /** A corner between two others: how much of the way from the first to the second. */
 type Between = readonly [a: number, b: number, share: number];
 /** How far a measurement reaches before the next ones count as much, m. */
@@ -117,4 +119,17 @@ export function atTrueHeight(points: readonly (readonly [number, number, number]
     });
   }
   return { heights, triangles: cut, added };
+}
+
+/** A leg's foot goes on down by this, m, as a model's ends where its maker thought the ground is, not where ours is. */
+const ON = 5;
+/** The heights of a bridge's corners, m, with the feet of its legs farther down: into the ground that they end over. */
+export function legsDown(points: readonly Point[], triangles: readonly (readonly [number, number, number])[]): number[] {
+  const faces = new Faces(), feet = new Set<string>(), spot = (p: Point) => p.map((v) => Math.round(v / NEAR)).join(), flat = points.flat();
+  faces.add(flat, triangles.flat());
+  for (const t of triangles) {
+    const middle = [0, 1, 2].map((k) => t.reduce((sum, i) => sum + points[i][k], 0) / 3) as [number, number, number];
+    if (faces.leg(...middle)) for (const i of t) feet.add(spot(points[i]));
+  }
+  return points.map((p) => (feet.has(spot(p)) ? p[1] - ON : p[1]));
 }

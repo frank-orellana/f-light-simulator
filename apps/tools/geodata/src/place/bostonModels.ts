@@ -8,7 +8,7 @@ import { strFromU8, unzipSync } from 'fflate';
 import { keepFile } from '../keepFile.ts';
 import { parseCsv } from '../csv.ts';
 import { BUILD_CACHE, UA } from '../paths.ts';
-import { atTrueHeight, bridgeHeights } from './bridgeHeights.ts';
+import { atTrueHeight, bridgeHeights, legsDown } from './bridgeHeights.ts';
 import { besideBridge, bridgeOf, meetingRoads } from './libraryBridges.ts';
 import { geoToLocal, tileBounds, type Facade, type TileKey } from './simCore.ts';
 import { numberOf, type CityPart } from './cityTiles.ts';
@@ -155,6 +155,12 @@ function atHeight(id: string, name: string | null | undefined, model: ReturnType
   return { points: points.map(([x, y], i) => [x, y, heights[i] / FOOT]), triangles: triangles.map(([a, b, c]) => [a, b, c]) };
 }
 
+/** A bridge whose legs end in the ground (bridgeHeights.ts). */
+function standing(model: ReturnType<typeof parseObj>): ReturnType<typeof parseObj> {
+  const from = toLatLon(model.points[0][0], model.points[0][1]), heights = legsDown(inMetres(model.points, from), model.triangles);
+  return { points: model.points.map(([x, y], i) => [x, y, heights[i] / FOOT]), triangles: model.triangles };
+}
+
 /** Every bridge of the city, as its model has it: surveyed, or made by hand. */
 export async function* bostonBridgeModels() {
   for (const tile of TILES) for await (const { meta, obj } of modelsIn(tile, true)) {
@@ -175,7 +181,7 @@ export async function* bostonParts(tile: TileKey, bridges = false): AsyncGenerat
   const parcels = await walls;
   for (const name of bostonTiles(tile)) {
     for await (const { meta, obj } of modelsIn(name, bridges)) {
-      const own = parseObj(obj), raw = meta.StructType === 'Bridge' ? atHeight(meta.Model_ID, meta.Name, own) : own;
+      const own = parseObj(obj), raw = meta.StructType === 'Bridge' ? standing(atHeight(meta.Model_ID, meta.Name, own)) : own;
       const read3d = turnShells(raw, 1 / FOOT), model = meta.StructType === 'Bridge' ? besideLibrary(meta.Name, closeDecks(read3d, 1 / FOOT)) : read3d, lot = numberOf(meta.Model_ID);
       if (!model.triangles.length) continue;
       /** Some of its triangles, their heights above `ground` (feet). */
