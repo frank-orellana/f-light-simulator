@@ -63,6 +63,13 @@ describe('our tiles against a scan', () => {
     assert.deepEqual(found(), ['hole']);
   });
 
+  it('finds the hole where the scan takes the road for the ground', () => {
+    const { scan, ours, each, found } = field();
+    each(ROAD, (o) => { scan.high[o] = 18; scan.sum[o] = 36; ours.deck[o] = 18; });
+    each([50, 50, 62, 60], (o) => { ours.deck[o] = NaN; });
+    assert.deepEqual(found().filter((kind) => kind !== 'ground'), ['hole']);
+  });
+
   it('finds a step in our deck that the scan has not', () => {
     const { solid, ours, each, found } = field();
     solid(ROAD, 18, MARK.deck);

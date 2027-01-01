@@ -48,6 +48,8 @@ const SHIP = 60;
 const OLD = 8;
 /** What may have changed since the scan counts this much. */
 const CHANGED = 0.25;
+/** How far apart the two ends of our deck may be, from a place in the gap, m. */
+const GAP = 20;
 
 const middleOf = (v: number[]) => (v.length ? v.sort((a, b) => a - b)[v.length >> 1] : NaN);
 
@@ -97,6 +99,13 @@ export function compare(scan: Seen, ours: Ours, { scanYear, modelYear }: { scanY
 
   // What the scan has and we don't. On water it is a ship, unless the scan calls it a bridge or ours reaches it.
   const lack = wide(mask((o) => stands[o] - ground[o] > L.tall && stands[o] - land[o] > L.tall && !has[o]), L.half), byDeck = near(deckIs, 2 * L.apart);
+  // A gap in our deck where the scan's road runs on from one end to the other; some scans call the road ground there.
+  const ends = (o: number, d: number, y: number) => { for (let q = o + d, i = 1; i <= k(GAP) && q >= 0 && q < n; q += d, i++) if (deckIs[q]) return Math.abs(ours.deck[q] - y) < 1.5; return false; };
+  const beside = near(mask((o) => top[o] === top[o]), 1), gap = wide(mask((o) => {
+    const y = stands[o] === stands[o] ? stands[o] : scan.hits[o] ? ground[o] : NaN;
+    return !beside[o] && y - land[o] > L.tall && [1, W, W + 1, W - 1].some((d) => ends(o, d, y) && ends(o, -d, y));
+  }), L.half - 1);
+  add('hole', gap, (o) => land[o] - (stands[o] === stands[o] ? stands[o] : ground[o]), 4 * L.half ** 2);
   const kindOf = (cells: number[]) => {
     const deck = share(cells, (o) => scan.marks[o] & MARK.deck), edge = cells.filter((o) => byDeck[o]), level = middleOf(edge.map((o) => stands[o])), our = middleOf(edge.flatMap((o) => ourNear(o)));
     const joins = edge.length * cell >= 2 * L.half && Math.abs(level - our) < 2 && Math.abs(middleOf(cells.map((o) => stands[o])) - our) < 3;
@@ -111,6 +120,7 @@ export function compare(scan: Seen, ours: Ours, { scanYear, modelYear }: { scanY
   /** The height of our deck beside a cell. */
   const ourNear = (o: number) => { const r = Math.ceil(k(2 * L.apart)), out: number[] = []; for (const d of [-r, r, -r * W, r * W]) if (o + d >= 0 && o + d < n && deckIs[o + d]) out.push(ours.deck[o + d]); return out; };
   for (const kind of ['missing', 'hole', 'no deck'] as const) add(kind, lack, (o) => ground[o] - stands[o], 4 * L.half ** 2, (cells) => {
+    if (share(cells, (o) => gap[o]) > 0.3) return undefined;
     if (kindOf(cells) !== kind || (kind === 'missing' && share(cells, (o) => ours.wet[o] || scan.marks[o] & MARK.water) > 0.5)) return undefined;
     if (kind === 'no deck') return bridges;
     // The scan saw it; the open map, newer, doesn't know it: it may be gone.
