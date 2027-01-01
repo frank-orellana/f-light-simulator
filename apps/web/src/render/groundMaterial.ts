@@ -295,7 +295,7 @@ function sharedPhoto(scene: Scene, of?: Texture): Texture | undefined {
   same._texture = internal;
   same.wrapU = of.wrapU;
   same.wrapV = of.wrapV;
-  same.anisotropicFilteringLevel = of.anisotropicFilteringLevel;
+  same.anisotropicFilteringLevel = 8; // as photoTexture's, not the other's: Ultra's 16 would stay on High
   return same;
 }
 
