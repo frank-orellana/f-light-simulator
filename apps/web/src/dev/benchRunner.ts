@@ -11,6 +11,7 @@ import { isSelfContained } from '@f-light/core/maps';
 import { GRAPHICS_PRESETS } from '@f-light/core/settings';
 import { setLanguage, t } from '../i18n';
 import type { BenchMessage, BenchReport } from './bench';
+import { STUCK_MS, stuckError, type Where } from './benchStuck';
 import { sendPerf } from './sendPerf';
 
 /** full: every scene, and what each layer of it costs. window: the same scenes, quicker. */
@@ -21,8 +22,6 @@ interface Run { screen: RunKind; preset: string }
 interface Session { version: string; id: string; name: string; done: string[]; at: number }
 
 const KEY = 'f-light-bench', RESUME_MS = 3 * 3600_000;
-/** No news from the frame for this long while on screen: that preset is given up. */
-const STUCK_MS = 180_000;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const idOf = (run: Run) => `${run.screen} ${run.preset}`;
 
@@ -129,6 +128,26 @@ export function statusLine() {
   return status;
 }
 
+type FrameWindow = Window & typeof globalThis & { __bench?: { where?(): Where } };
+/** What went wrong in the frame: thrown, and what the game caught and logged (telemetry.ts, reportError). */
+function hearErrors(page: FrameWindow, errors: string[]) {
+  page.addEventListener('error', (e) => errors.push(e.message));
+  page.addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)));
+  const log = page.console.error.bind(page.console);
+  page.console.error = (...said: unknown[]) => {
+    errors.push((String(said[0]).startsWith('%c') ? said.slice(2) : said).map((one) => one && typeof one === 'object' && 'message' in one ? String(one.message) : String(one)).join(' '));
+    log(...said);
+  };
+}
+/** Asked when it has gone quiet; it must never be what stops the run. */
+function whereIn(frame: HTMLIFrameElement) {
+  try {
+    return (frame.contentWindow as FrameWindow).__bench?.where?.();
+  } catch {
+    return undefined;
+  }
+}
+
 /** One preset in a new frame, until it is done, failed or stopped. where: which one it is, for the status line. */
 export function runFrame(src: string, where: string, status: HTMLElement, full: boolean, stop?: AbortSignal) {
   const frame = element('iframe', 'position:fixed;inset:0;z-index:1;width:100%;height:100%;border:0');
@@ -141,7 +160,9 @@ export function runFrame(src: string, where: string, status: HTMLElement, full: 
   status.textContent = t.bench.loading(where);
   status.hidden = false;
   return new Promise<{ report?: BenchReport; error?: string }>((resolve) => {
-    let quiet = 0;
+    let quiet = 0, last = 'loading';
+    const errors: string[] = [];
+    frame.addEventListener('load', () => hearErrors(frame.contentWindow as FrameWindow, errors));
     const end = (result: { report?: BenchReport; error?: string }) => {
       removeEventListener('message', hear);
       stop?.removeEventListener('abort', stopped);
@@ -154,6 +175,7 @@ export function runFrame(src: string, where: string, status: HTMLElement, full: 
       if (event.source !== frame.contentWindow || event.origin !== location.origin || !event.data?.bench) return;
       quiet = 0;
       const message = event.data;
+      last = message.bench === 'scene' ? `${message.name}, ${message.index + 1} of ${message.of}` : `${last}, ${message.bench}`.replace(/(, measuring)+$/, ', measuring');
       // Nothing is drawn over the game while it is measured.
       if (message.bench === 'measuring') status.hidden = true;
       else if (message.bench === 'scene') {
@@ -162,7 +184,7 @@ export function runFrame(src: string, where: string, status: HTMLElement, full: 
       } else if (message.bench === 'done') end({ report: message.report });
       else end({ error: message.error });
     };
-    const watch = setInterval(() => { if (!document.hidden && (quiet += 1000) > STUCK_MS) end({ error: 'stuck' }); }, 1000);
+    const watch = setInterval(() => { if (!document.hidden && (quiet += 1000) > STUCK_MS) end({ error: stuckError(last, whereIn(frame), errors) }); }, 1000);
     addEventListener('message', hear);
     stop?.addEventListener('abort', stopped);
     document.body.append(frame);

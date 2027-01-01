@@ -188,6 +188,10 @@ A laptop left with the station's page open needs nobody to start it, and no one 
 - Ctrl+C on a run stops it on the laptop too, within a minute. A page lost halfway (closed, crashed, no Wi-Fi;
   silent for a minute) gives its job back once. Lost again, the job fails, and the run and the station's output
   say the browser and the last scene heard of.
+- **"stuck":** the game's page said nothing for 4 minutes. The result and the terminal say what it was at and for how long, what it waited for
+  (tiles, builds, meshes not ready), whether frames still came, and the errors. `lacked` in a scene's result is what was not there yet after
+  90 s, when it is measured anyway (`settled: false`). Until 2027-01-01 the limit was 3 minutes, just what a slow scene may take (90 s of loading
+  before its work is measured, 90 s after), so a "stuck" of before says nothing about the game.
 - **"Graphics off":** after a few crashes of its GPU process, close together, Chromium gives no page WebGL any more, and
   loading the page again does not help. The page says so and gets no jobs: close all of that browser's windows, open it
   again and press the button. So stop at the first lost context, and leave minutes between two tries.

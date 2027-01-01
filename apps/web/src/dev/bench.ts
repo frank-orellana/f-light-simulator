@@ -21,6 +21,7 @@ import { tilesOnTheWay } from '../render/worldFiles';
 import type { enterVr as enterHeadset } from '../render/xr';
 import { benchAircraft, benchPreset } from './benchProfile';
 import { mapOfScenes, scenesOf, type Scene } from './benchScenes';
+import { SETTLE_MS, type Where } from './benchStuck';
 
 const params = new URLSearchParams(location.search);
 const SCENES = scenesOf(params.get('map'));
@@ -111,6 +112,8 @@ export interface BenchResult {
   width: number; height: number;
   /** Seconds since the page was opened, and whether loading had ended before it was measured. */
   at: number; settled: boolean;
+  /** What was still loading or being built, where it had not. */
+  lacked?: string[];
   /** Times it was started over, as the device slept or showed something else. */
   interrupted: number;
   work?: Work;
@@ -191,8 +194,14 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
   let { scene } = getRenderer(), engine = scene.getEngine() as Engine;
   const started = Math.round(performance.now());
   let loaded = 0, loading: ReturnType<typeof loadingDetails> | undefined, shaders = 0;
-  const countShaders = () => engine.onAfterShaderCompilationObservable.add(() => { shaders++; });
-  countShaders();
+  // For where(): what it is at, and whether frames come.
+  let doing = 'starting', doingSince = performance.now(), drawn = 0, drawnAt = doingSince;
+  const stage = (what: string) => { doing = what; doingSince = performance.now(); };
+  const countWithin = () => {
+    engine.onAfterShaderCompilationObservable.add(() => { shaders++; });
+    engine.onEndFrameObservable.add(() => { drawn++; drawnAt = performance.now(); });
+  };
+  countWithin();
   const errors: string[] = [];
   addEventListener('error', (e) => errors.push(String(e.message)));
   addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)));
@@ -210,15 +219,19 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     });
   });
 
-  /** Waits until nothing more is loading or being built for what the camera sees; false: it gave up. */
-  async function settle(quiet = 1500, limit = 90_000) {
+  /** What is still loading or being built for what the camera sees. */
+  const lacking = () => Object.entries({ tiles: tilesOnTheWay(), builds: buildsWaiting(), slices: slicesUnderWay() }).filter(([, n]) => n).map(([what, n]) => `${n} ${what}`)
+    .concat(photosPacking(scene) ? 'photos being packed' : [], scene.isReady() ? [] : 'scene not ready');
+
+  /** Waits until there is no such thing; false: it gave up. */
+  async function settle(quiet = 1500, limit = SETTLE_MS) {
     const end = performance.now() + limit;
     const state = () => `${scene.meshes.length}/${engine.getLoadedTexturesCache().length}/${scene.isReady()}`;
     let last = state(), since = performance.now();
     while (performance.now() < end) {
       await sleep(100);
       const now = state();
-      if (now !== last || !scene.isReady() || tilesOnTheWay() || buildsWaiting() || slicesUnderWay() || photosPacking(scene)) since = performance.now();
+      if (now !== last || lacking().length) since = performance.now();
       else if (performance.now() - since > quiet) return true;
       last = now;
     }
@@ -266,7 +279,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     if (renderer.scene !== scene) { // built anew after a lost context
       ({ scene } = renderer);
       engine = scene.getEngine() as Engine;
-      countShaders();
+      countWithin();
     }
     holdLevel();
     if ('view' in what) {
@@ -367,6 +380,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
   /** Measures a scene; starts over if the device slept or the page was away meanwhile. */
   async function run(name: string, options: RunOptions = {}): Promise<BenchResult> {
     for (let tries = 0; ; tries++) {
+      stage(`${name}: waiting to be on screen`);
       await onScreen();
       hidden = false;
       const result = await measure(name, options);
@@ -376,13 +390,19 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
   }
 
   async function measure(name: string, options: RunOptions): Promise<BenchResult> {
+    stage(`${name}: placing the camera`);
     const path = await place(SCENES[name]);
-    const settled = await settle();
+    stage(`${name}: loading`);
+    const settled = await settle(), lacked = settled ? undefined : lacking();
     loaded ||= Math.round(performance.now());
     loading ??= loadingDetails();
+    stage(`${name}: measuring its work`);
+    onMeasure(); // said before too: the page round it then hears of it between two long waits
     const since = Math.round(performance.now() / 1000), work = options.work ? measureWork() : undefined;
     const layers = work && options.layers ? measureLayers() : undefined;
+    stage(`${name}: loading again`);
     if (work) await settle(); // drawn that small, more of the ground is far enough for its coarser versions, and they are made
+    stage(`${name}: measuring frames`);
     onMeasure();
     await frames(5); // past the frame that waited for the work
     const intervals: number[] = [], cpu: number[] = [], sim: number[] = [], scenery: number[] = [];
@@ -484,7 +504,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
       buffers: countBuffers(scene),
       ...(used === undefined ? {} : { garbage: round(garbage / count / 1024) }),
       ...(vr.get() && { measured: [clock, Date.now()] as [number, number] }),
-      width, height, at: since, settled, interrupted: 0,
+      width, height, at: since, settled, ...(lacked && { lacked }), interrupted: 0,
       ...(work && { work }), ...(layers && { layers }),
       ...(options.details && { times, long: long.filter((f) => f.ms > usual * 1.8).sort((a, b) => b.ms - a.ms).slice(0, 15) }),
     };
@@ -527,6 +547,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
         tell({ bench: 'scene', name, index, of: names.length });
         scenes[name] = await run(name, { work: true, layers: params.has('layers'), details: true });
       }
+      stage(`${names[0]} again, for its work at the end`);
       await place(SCENES[names[0]]);
       await settle();
       tell({ bench: 'done', report: report(scenes, measureWork()) });
@@ -535,8 +556,18 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     }
   }
 
+  /** What it is at: asked by the page round it once it hears nothing (benchRunner.ts). */
+  function where(): Where {
+    const ago = (time: number) => round((performance.now() - time) / 1000);
+    const unready = scene.isReady() ? [] : scene.meshes.filter((mesh) => mesh.isEnabled() && mesh.subMeshes && !mesh.isReady(true)).map((mesh) => mesh.name);
+    return {
+      doing: document.hidden ? `${doing} (the page is hidden)` : doing, seconds: ago(doingSince), frames: drawn, sinceFrame: ago(drawnAt), errors,
+      lacks: [...lacking(), ...(unready.length ? [`${unready.length} meshes not ready (${[...new Set(unready)].slice(0, 5).join(', ')})`] : [])],
+    };
+  }
+
   return {
-    names: Object.keys(SCENES), run, runWhole, profileFrames: (name: string) => runWhole(name, true),
+    where, names: Object.keys(SCENES), run, runWhole, profileFrames: (name: string) => runWhole(name, true),
     show, follow, report, runAll, enterVr, leaveVr: () => vr.drop(), scene: () => getRenderer().scene,
   };
 }
