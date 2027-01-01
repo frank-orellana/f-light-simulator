@@ -64,6 +64,7 @@ const LISTED: Record<string, readonly Listed[]> = {
 const USUAL: Record<string, Partial<Record<StartKind, string>>> = {
   town: { airplane: 'mainRunway' }, // the map's start is on the RC strip, 160 m long
   ksfo: { drone: 'crissyField', rcAirplane: 'crissyField', rcHelicopter: 'crissyField' }, // by the Golden Gate: the airport is 20 km from it
+  'hoover-dam': { helicopter: 'damCarPark' }, // its own spot is the airplane's, 300 m under where that flies: a steep slope, where it crashed again and again
 };
 /** The ids of every listed place, for the game's texts. */
 export const LISTED_STARTS = [...new Set(Object.values(LISTED).flatMap((l) => l.map((s) => s.id)))];
