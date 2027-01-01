@@ -5,7 +5,7 @@
   "lat": 36.015312,
   "lon": -114.738409,
   "origin": { "lat": 36.015312, "lon": -114.738409, "elevation_m": 330 },
-  "imagerySourceId": "us-az-naip-2023",
+  "imagerySourceId": "us-naip-az-2023",
   "sharpAreas": [
     { "shape": "circle", "zoom": 18, "bundled": true, "points": [[30, 20], [330, 20]] },
     { "shape": "circle", "zoom": 18, "bundled": true, "points": [[380, -50], [480, -50]] },

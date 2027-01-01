@@ -14,6 +14,7 @@ import { BUILD_CACHE } from '../paths.ts';
 import { sniffImageType } from '../tiles.ts';
 import { CLEAN_FROM, isClean, markClean, type PhotoCleaner, type PhotoHas } from './cleanPhoto.ts';
 import { hasAirfields } from './photoAirfields.ts';
+import { FOLLOWED, hasFlights, recolour, type FlightColours } from './photoFlights.ts';
 import { hasLawns } from './photoLawns.ts';
 import { hasWalls } from './photoWalls.ts';
 import { fetchPhotoTile, isSearched } from './savedSearch.ts';
@@ -29,6 +30,8 @@ export interface WorldImagerySource {
   id: string;
   url: string;
   maxZoom: number;
+  /** What gives it the colours of the flight that it goes on from. */
+  colours?: FlightColours;
 }
 
 interface SourceDbRow {
@@ -38,12 +41,12 @@ interface SourceDbRow {
   sample_max_native_zoom: number | null;
 }
 
-/** Resolves an explicit ordered list of source IDs from data/index.sqlite. */
+/** Resolves an explicit ordered list of source IDs from data/index.sqlite; a flight that another follows (photoFlights.ts) brings that one along. */
 export function resolveSourcesById(db: DatabaseSync, ids: readonly string[]): WorldImagerySource[] {
   const out: WorldImagerySource[] = [];
   const seen = new Set<string>();
   const stmt = db.prepare('SELECT id, endpoint, sample_url, sample_max_native_zoom FROM sources WHERE id = ?');
-  for (const id of ids) {
+  for (const id of ids.flatMap((one) => (FOLLOWED[one] ? [one, FOLLOWED[one].then] : [one]))) {
     if (seen.has(id)) continue;
     seen.add(id);
     const row = stmt.get(id) as unknown as SourceDbRow | undefined;
@@ -56,7 +59,8 @@ export function resolveSourcesById(db: DatabaseSync, ids: readonly string[]): Wo
     if (!url) continue;
     const maxZoom = row.sample_max_native_zoom
       ?? (id === 'world-nasa-bluemarble' ? 8 : id === 'world-eox-s2cloudless' ? 14 : id === 'us-naip' ? 16 : 19);
-    out.push({ id: row.id, url, maxZoom });
+    const colours = Object.values(FOLLOWED).find(({ then }) => then === id);
+    out.push({ id: row.id, url, maxZoom, ...(colours && { colours }) });
   }
   return out;
 }
@@ -236,6 +240,7 @@ export async function compositeSubTile(
     if (count === TILE * TILE) continue; // entirely black/no-data
 
     used?.add(src.id);
+    if (src.colours) recolour(rgb, src.colours);
     if (!base) {
       base = Buffer.from(rgb);
       missing = mask;
@@ -258,12 +263,12 @@ export async function compositeSubTile(
 
 /** Whether a photo tile should have what only some have. */
 export type PhotoLookup = (what: keyof PhotoHas, tile: TileKey) => Promise<boolean>;
-const RULES: Record<keyof PhotoHas, (tile: TileKey) => Promise<boolean>> = { walls: hasWalls, lawns: hasLawns, airfields: hasAirfields };
+const RULES: Record<keyof PhotoHas, (tile: TileKey) => Promise<boolean>> = { walls: hasWalls, lawns: hasLawns, airfields: hasAirfields, flights: hasFlights };
 const KINDS = Object.keys(RULES) as (keyof PhotoHas)[];
 const lookUp: PhotoLookup = (what, tile) => RULES[what](tile);
 const photoHas = async (tile: TileKey): Promise<PhotoHas> => Object.fromEntries(await Promise.all(KINDS.map(async (what) => [what, await RULES[what](tile)] as const)));
 /**
- * Whether a world photo tile is as it is made today (cleanPhoto.ts). One that says nothing of walls, lawns or an airfield is
+ * Whether a world photo tile is as it is made today (cleanPhoto.ts). One that says nothing of walls, lawns, an airfield or two flights is
  * looked up in the heights and on the map, once a run; without them (no connection) it stays.
  */
 export async function isPhotoToday(jpeg: Uint8Array, tile: TileKey, should = lookUp): Promise<boolean> {

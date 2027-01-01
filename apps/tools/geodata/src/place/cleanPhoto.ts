@@ -15,6 +15,7 @@ import { decodeLayers, decodeMvtGeometryRings, fetchCachedOpenFreeMapPbf } from 
 import { kept } from './kept.ts';
 import { coloursRound, distance, fill, noise, SIDE, smooth, SQUARE, stroke, type Ring, type Window } from './photoMask.ts';
 import { AIRFIELD_NOTE, airfieldPainter } from './photoAirfields.ts';
+import { FLIGHTS_NOTE } from './photoFlights.ts';
 import { LAWN_NOTE, lawnPainter } from './photoLawns.ts';
 import { shadowLifter, shadowNote } from './photoShadows.ts';
 import { WALL_NOTE, wallPainter } from './photoWalls.ts';
@@ -224,10 +225,10 @@ export function photoCleaner(world: PhotoWorld, photo: PhotoAt, walls = wallPain
   };
 }
 // A JPEG says that it was cleaned, and by which rules, in a comment at its start: one of before is made again.
-/** What is only on some tiles: whether this one has any (photoWalls.ts, photoLawns.ts, photoAirfields.ts). */
-export interface PhotoHas { walls?: boolean; lawns?: boolean; airfields?: boolean }
+/** What is only on some tiles: whether this one has any (photoWalls.ts, photoLawns.ts, photoAirfields.ts, photoFlights.ts). */
+export interface PhotoHas { walls?: boolean; lawns?: boolean; airfields?: boolean; flights?: boolean }
 const noteOf = (tile?: TileKey, has: PhotoHas = {}) => {
-  const rules = `f-light photo ${WORLD_PHOTO_VERSION}${tile ? shadowNote(tile) : ''}${has.walls ? WALL_NOTE : ''}${has.lawns ? LAWN_NOTE : ''}${has.airfields ? AIRFIELD_NOTE : ''}`;
+  const rules = `f-light photo ${WORLD_PHOTO_VERSION}${tile ? shadowNote(tile) : ''}${has.walls ? WALL_NOTE : ''}${has.lawns ? LAWN_NOTE : ''}${has.airfields ? AIRFIELD_NOTE : ''}${has.flights ? FLIGHTS_NOTE : ''}`;
   return Buffer.concat([Buffer.from([0xff, 0xfe, 0, rules.length + 2]), Buffer.from(rules)]);
 };
 export const markClean = (jpeg: Buffer, tile?: TileKey, has?: PhotoHas) => Buffer.concat([jpeg.subarray(0, 2), noteOf(tile, has), jpeg.subarray(2)]);

@@ -303,7 +303,7 @@ Built 2026-12-31 (43 s), not published: `pnpm places build hoover-dam`, settings
   the slopes over the lake dry by the rule for any reservoir ([TERRAIN.md](TERRAIN.md), `place/lakeShore.ts`): 0.86 km² here. Farther than 2.5 km the streamed water tiles still have the full outline.
 - **Starts:** the car park over the dam on Arizona's side; the powerhouse's roof at the dam's foot; on Lake Mead for seaplanes; in the air over the lake for full-size airplanes (no runway).
 - **Photo:** NAIP of 2023, Arizona (30 cm), the least shadow in the canyon of the years flown. The basemap changes flights along the state line, right over the dam. 1.5 km west of it
-  Nevada's of 2022 goes on, bluer.
+  Nevada's of 2022 goes on, in Arizona's colours (geodata `place/photoFlights.ts`).
 
 ## Choosing a photo's year
 
@@ -331,8 +331,10 @@ and the shadow at its foot, up to 60 m out, but not a longer one, and where all 
   Its tiles are `.../mosaic/<searchid>/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.jpg?collection=naip&assets=image&asset_bidx=image%7C1,2,3`. Open a few at
   zoom 13 to 15 for each year, then add the chosen one to `defaultSources.ts`, name it in the place's `imagerySourceId`, and
   give its box in `onDemandTiles.ts`, or the streamed ground round the place comes from the other flight.
-- **Across a state line,** where each state was flown in another year: name both, `{naip:ut-2011,az-2017}`: the first lies on top, the other goes on
-  where it ends (Monument Valley). They go from the oldest to the newest year, or the other way, as the search can only be sorted by year.
+- **Across a state line,** where each state was flown in another year, one is often bluer or paler: an edge across the land. Give each flight a source of its own, and
+  measure the second's colours against the first's where both show the same ground, for states overlap by a mile or more: `pnpm places match-photos FIRST SECOND --box south,north,west,east`.
+  Its numbers go in `FOLLOWED` (geodata `place/photoFlights.ts`); a place then names the first only (the Hoover Dam). Where the two look alike, one source does: name both,
+  `{naip:ut-2011,az-2017}`: the first lies on top, the other goes on where it ends (Monument Valley). They go from the oldest to the newest year, or the other way, as the search can only be sorted by year.
 - **Sharper than the basemap:** `us-naip` has no more than 1.9 m a pixel (its last own zoom is 16, drawn in 512 px tiles from z15 on); the flights themselves have 0.6 m.
   For a place that one flies close to, find the basemap's own flight here, so that no edge shows where it changes (San Francisco: 2020), and use it past z15 only
   (`onDemandTiles.ts`, `SF_BBOX`). In a city, such a place is a `spot` of it in core `cityModels.ts`: where, how far round, and the finest zoom.

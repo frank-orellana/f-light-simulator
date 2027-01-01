@@ -25,6 +25,7 @@ import { bakeCoarseTerrainTile } from './worldGlobal.ts';
 import { bakeSingleImageryTile, compositeSubTile, isPhotoToday, resolveSourcesById, type PhotoLookup, type WorldImagerySource } from './worldImagery.ts';
 import { bakeStreetTile } from './treeClearings.ts';
 import { bakePierTile } from './pierTiles.ts';
+import { FOLLOWED } from './photoFlights.ts';
 import { SyncError } from './sync.ts';
 import { bakeWaterTile } from './waterTiles.ts';
 import { bakeSingleTerrainTile } from './worldTerrain.ts';
@@ -41,8 +42,8 @@ const CH_BBOX = { south: 47.25, north: 47.55, west: 8.3, east: 8.8 };
 const GRAND_CANYON_BBOX = { south: 35.93, north: 36.25, west: -112.32, east: -111.85 };
 /** Monument Valley: of the years flown, the one with the least shadow on the buttes. */
 const MONUMENT_VALLEY_BBOX = { south: 36.85, north: 37.15, west: -110.3, east: -109.9 };
-/** The Hoover Dam: the basemap changes flights along the state line, right over the dam. */
-const HOOVER_DAM_BBOX = { south: 35.93, north: 36.1, west: -114.85, east: -114.63 };
+/** The Hoover Dam: the basemap changes flights along the state line, right over the dam. Two flights in one's colours. */
+const HOOVER_DAM_BBOX = FOLLOWED['us-naip-az-2023'].box;
 /** San Francisco, the Golden Gate and Alcatraz, close up: the basemap's own flight, which it gives no sharper than 1.9 m a pixel (z16). */
 const SF_BBOX = { south: 37.68, north: 37.845, west: -122.53, east: -122.35 };
 const US_BBOXES = [
@@ -118,7 +119,7 @@ function imagerySourcesForTile(db: DatabaseSync, tile: TileKey): WorldImagerySou
     } else if (tile.z >= 12 && intersects(b, MONUMENT_VALLEY_BBOX)) {
       ids = ['us-ut-naip-2011', 'us-naip', 'world-eox-s2cloudless'];
     } else if (tile.z >= 12 && intersects(b, HOOVER_DAM_BBOX)) {
-      ids = ['us-az-naip-2023', 'us-naip', 'world-eox-s2cloudless'];
+      ids = ['us-naip-az-2023', 'us-naip', 'world-eox-s2cloudless'];
     } else if (tile.z > MAX_TERRAIN_ZOOM && intersects(b, SF_BBOX)) {
       ids = ['us-ca-naip-2020', 'us-naip', 'world-eox-s2cloudless'];
     } else if (US_BBOXES.some((u) => intersects(b, u))) {

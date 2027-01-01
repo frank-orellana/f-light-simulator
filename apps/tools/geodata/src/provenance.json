@@ -64,8 +64,8 @@
     "acquired": "2026-12-31",
     "transformations": "Lines, outlines and heights measured in the points; models built by hand to them",
     "assets": ["models goldenGateSouthApproach, goldenGateNorthApproach, goldenGateTollPlaza and goldenGateWelcomeCenter"]
-    },
-    {
+  },
+  {
     "id": "tiltshift-washington-dc",
     "url": "https://github.com/tiltshift-maps/tiltshift/tree/8dd9ed04ad818dc3835d58f68e8785165ddb8fa9/cities/washington-dc",
     "publisher": "Tiltshift contributors",
@@ -86,5 +86,27 @@
     "acquired": "2026-12-31",
     "transformations": "As it came but packed (apps/tools/asset-pipeline/models/imported/tiltshift); in the tiles its own ground and what nobody sees left out, colours paler and lighter, undersides added, moved by up to 2 m, reduced to 400 triangles for far away",
     "assets": ["tiles/city over Boston"]
+  },
+  {
+    "id": "us-naip-az-2023",
+    "url": "https://planetarycomputer.microsoft.com/dataset/naip",
+    "publisher": "USDA Farm Service Agency; served by Microsoft Planetary Computer",
+    "licence": "Public domain (the service's terms leave passing on its tiles open: docs/SIGHTS.md)",
+    "attribution": "Contains NAIP imagery, USDA Farm Service Agency",
+    "coverage": "Arizona as flown in 2023 and a mile past its state line; used within 9 km of the Hoover Dam",
+    "acquired": "2026-12-31",
+    "transformations": "Cut into tiles; cliffs, water and the ground under our bridges recoloured (cleanPhoto.ts)",
+    "assets": ["tiles/imagery of the place hoover-dam", "tiles/imagery from z12 on around the Hoover Dam"]
+  },
+  {
+    "id": "us-naip-nv-2022",
+    "url": "https://planetarycomputer.microsoft.com/dataset/naip",
+    "publisher": "USDA Farm Service Agency; served by Microsoft Planetary Computer",
+    "licence": "Public domain (the service's terms leave passing on its tiles open: docs/SIGHTS.md)",
+    "attribution": "Contains NAIP imagery, USDA Farm Service Agency",
+    "coverage": "Nevada as flown in 2022 and some miles past its state line; used within 9 km of the Hoover Dam, where Arizona's flight ends",
+    "acquired": "2026-12-31",
+    "transformations": "Given the colours of the Arizona flight by a gain and an offset a channel (photoFlights.ts); then as that one",
+    "assets": ["tiles/imagery of the place hoover-dam", "tiles/imagery from z12 on around the Hoover Dam"]
   }
 ]

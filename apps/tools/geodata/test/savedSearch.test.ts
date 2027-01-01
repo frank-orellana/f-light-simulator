@@ -55,8 +55,10 @@ test('many photos at once share one registration, which the later ones use again
 });
 
 test('two flights: the first named lies on top', async () => {
-  await photo('us-ut-naip-2011');
-  await photo('us-az-naip-2023');
+  const [source] = resolveSourcesById(db, ['us-ut-naip-2011']);
+  for (const flights of ['ut-2011,az-2017', 'az-2017,ut-2011']) {
+    await bakeSingleImageryTile({ z: 17, x: x++, y: 1000 }, [{ ...source, url: source.url.replace(/\{naip:[^}]*\}/, `{naip:${flights}}`) }]);
+  }
   assert.deepEqual(registered.map((body) => (JSON.parse(body) as { sortby: { direction: string }[] }).sortby[0].direction), ['asc', 'desc']);
 });
 

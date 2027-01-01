@@ -25,6 +25,7 @@ const GROUPS: Record<string, Group> = {
     rebuild: { does: 'many maps again: --outdated, --world, --sync', file: 'src/rebuildPlaces.ts', in: GEODATA },
     'city-tiles': { does: 'the city tiles around maps', file: 'src/cityTiles.ts', in: GEODATA },
     'check-bridges': { does: 'faults under the bridges of built city tiles: [ICAO [km]]', file: 'src/checkBridges.ts', in: GEODATA },
+    'match-photos': { does: "gives one flight's photo another's colours, in numbers: FIRST SECOND --box south,north,west,east", file: 'src/matchPhotos.ts', in: GEODATA },
     trees: { does: 'counts the trees on streets and buildings: [SLUG ...] [--reach=km]', file: 'src/measureTrees.ts', in: GEODATA },
     bundle: { does: 'what a build packs, and its size: --target android [--dist FOLDER]', file: 'scripts/places-bundle.ts' },
     load: { does: "the world's airports to where the API searches them: [--env staging] [--folder DIR]", file: 'scripts/loadPlaces.ts', in: SERVER },
