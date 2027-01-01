@@ -43,6 +43,7 @@ export function createCockpitCover(scene: Scene, plane: TransformNode, skip: (me
     let look = looks.get(key);
     if (!look) {
       looks.set(key, look = new StandardMaterial('cockpitCover', scene));
+      look.meshMap = null; // Babylon's list of what wears it: a part worn in this drawing alone stays there for good once its aircraft is gone
       look.disableLighting = true;
       look.fogEnabled = false;
       look.emissiveColor = Color3.White();
