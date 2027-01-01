@@ -155,6 +155,9 @@ channel, over the ground's colour). Cost by device: PERFORMANCE.md, "Ground deta
 - [ ] Ponds that are drained in winter (Boston's Public Garden) are dry ground: the map calls them `intermittent`,
       which `isWater` (geodata `treeClearings.ts`) leaves out for deserts' sake. In a park they should have water.
 - [ ] High and Ultra: relief that catches the sun (a normal map).
+- [ ] Streets have a gap one step high where blocks of the ground do not meet (Logan, a street south of the apron's corner at -1568, 1024: a bright line across it). Paving has an upright edge there
+      (`render/seams.ts`); streets are laid with the ground's normals, which that edge does not give yet (`render/onGround.ts`, `close`).
+- [ ] Logan's own ground has steps of up to 0.35 m where its blocks meet under the south apron (196 m of seam over 2 cm), which a taxiing Cadet does not get over: to be baked away.
 - [ ] Grass past 10 m from an RC pilot's eye (nearer, the blades of `groundDetail.ts` show; from 2 m up they blur away there, and its 13 m
       pattern at about 25 m). If its hues are not enough: a third read of the same picture, some 45 m wide, for clumps and mowing from 20 to 60 m,
       High and Ultra only: no memory, an estimated 0.3-1.5 ms on the S21 Ultra and kPad (two reads: 0.6-3). Not a grass picture in colour: 1.4 MB and a read

@@ -38,10 +38,15 @@ export function slabTop({ x, z, width, length, top, heading = 0 }: Pick<Structur
 /** What to draw; positions from the place it was laid round, the height as it is. normals: none where not asked for. */
 export interface OnGround { positions: Float32Array; normals: Float32Array; indices: Uint32Array }
 
-/** Of each triangle: x, y, z and the normal of its three corners, its area from above twice over, and the box it lies in. */
-const CORNER = 6, AREA = 3 * CORNER, BOX = AREA + 1, TRIANGLE = BOX + 4;
+/** Of each triangle: x, y, z and the normal of its three corners, its area from above twice over, the box it lies in, and whether it is on a seam: 1, 0, or -1 until asked. */
+const CORNER = 6, AREA = 3 * CORNER, BOX = AREA + 1, SEAM = BOX + 4, TRIANGLE = SEAM + 1;
 /** How far outside the rectangle a part may end that still has a side on its edge, m. */
 const BESIDE = 0.5;
+const AXES = [0, 1] as const;
+/** How near a seam what is on it is, m: in 64 bits, but worked out from two parts' 32-bit corners. */
+const ON = 0.02;
+/** How far the upright edge at a seam goes over the higher side and under the lower, so that no pixel is between them; and how far beside a seam that side's height is asked, m. */
+const OVER = 0.0002, UNDER = 0.001, ASIDE = 0.05;
 /** The most cells a side that the triangles are sorted into. */
 const CELLS = 64;
 
@@ -70,9 +75,9 @@ export class GroundTriangles {
   private seen = new Uint32Array(512);
   private search = 0;
   private near = new Uint32Array(256);
-  private readonly seams: Seams | undefined;
+  readonly seams: Seams | undefined;
 
-  /** seams: that the parts' sides get the same edge, with no step between them. */
+  /** seams: that what is laid closes the steps between the parts. */
   constructor(seams?: Seams) { this.seams = seams; }
 
   begin(x0: number, z0: number, x1: number, z1: number) {
@@ -118,6 +123,7 @@ export class GroundTriangles {
       at[g + BOX + 1] = x + Math.max(ax, bx, cx);
       at[g + BOX + 2] = z + Math.min(az, bz, cz);
       at[g + BOX + 3] = z + Math.max(az, bz, cz);
+      at[g + SEAM] = -1;
     }
     return true;
   }
@@ -125,54 +131,9 @@ export class GroundTriangles {
   private column(x: number) { return Math.min(this.side - 1, Math.max(0, Math.floor((x - this.x0) / (this.x1 - this.x0) * this.side))); }
   private row(z: number) { return Math.min(this.side - 1, Math.max(0, Math.floor((z - this.z0) / (this.z1 - this.z0) * this.side))); }
 
-  /** One more, counter-clockwise from above: 18 numbers, as in `at`. */
-  private readonly keep = (...corners: readonly (readonly number[])[]) => {
-    const g = this.count++ * TRIANGLE, at = this.at = roomFor(this.at, g + TRIANGLE), [a, b, c] = corners;
-    corners.forEach((corner, i) => {
-      const o = g + i * CORNER;
-      at[o] = corner[0];
-      at[o + 1] = corner[6];
-      at[o + 2] = corner[1];
-      for (let k = 3; k < CORNER; k++) at[o + k] = corner[k];
-    });
-    at[g + AREA] = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
-    at[g + BOX] = Math.min(a[0], b[0], c[0]);
-    at[g + BOX + 1] = Math.max(a[0], b[0], c[0]);
-    at[g + BOX + 2] = Math.min(a[1], b[1], c[1]);
-    at[g + BOX + 3] = Math.max(a[1], b[1], c[1]);
-  };
-
-  /** Where there are seams: triangles along the parts' sides get the same edge there on both sides. Before sort, in steps: on hills it is most of them. */
-  *sew(): Generator<void, void> {
-    const { seams } = this, whole = this.count;
-    if (!seams) return;
-    seams.join();
-    yield;
-    this.count = 0;
-    // In place: what is left of them moves down, and the pieces come after all.
-    const touching: number[] = [];
-    for (let k = 0; k < whole; k++) {
-      const { at } = this, g = k * TRIANGLE;
-      if (seams.reaches(at[g + BOX], at[g + BOX + 1], at[g + BOX + 2], at[g + BOX + 3])) for (let i = 0; i < AREA; i++) touching.push(at[g + i]);
-      else at.copyWithin(this.count++ * TRIANGLE, g, g + TRIANGLE);
-    }
-    const corner = (i: number): Parameters<Seams['sew']>[0] => {
-      const [x, y, z, nx, ny, nz] = touching.slice(i, i + CORNER);
-      return [x, z, y, nx, ny, nz, y, -1, -1];
-    };
-    yield;
-    let until = performance.now() + STEP;
-    for (let i = 0; i < touching.length; i += AREA) {
-      if (performance.now() > until) {
-        yield;
-        until = performance.now() + STEP;
-      }
-      seams.sew(corner(i), corner(i + CORNER), corner(i + 2 * CORNER), this.keep);
-    }
-  }
-
   /** Into cells, some two triangles in each, once all are added. */
   sort() {
+    this.seams?.sort();
     const { at, count, starts } = this, side = this.side = Math.min(CELLS, Math.max(1, Math.round(Math.sqrt(count / 2))));
     starts.fill(0);
     // How many are in each cell, then where the cell's end is; filled from there back.
@@ -244,6 +205,8 @@ export class Laid {
   private x0 = 0;
   private z0 = 0;
   private lift = 0;
+  /** x and z of a place on the lower side of each step it closed, one after the other. */
+  private beside: number[] = [];
 
   /** shaded: with the ground's normals. */
   constructor(shaded: boolean) { this.shaded = shaded; }
@@ -254,6 +217,7 @@ export class Laid {
     this.z0 = z0;
     this.lift = lift;
     this.corners = this.used = 0;
+    this.beside = [];
   }
 
   /** Lays p, q, r on the ground, either way round. */
@@ -290,13 +254,49 @@ export class Laid {
         indices[this.used++] = corners + (up ? i : i - 1);
       }
       this.corners += n;
+      if (ground.seams && at[g + SEAM]) this.close(ground.seams, at, g, corners, n, up);
     }
   }
 
-  /** All of them, in lists of their own. */
-  take(): OnGround {
-    const { corners, used } = this;
-    return { positions: this.positions.slice(0, 3 * corners), normals: this.normals.slice(0, this.shaded ? 3 * corners : 0), indices: this.indices.slice(0, used) };
+  /** Where the n corners from `first`, laid on the triangle at g, have a side on a seam: an upright edge from there down to the ground beside it. */
+  private close(seams: Seams, at: Float64Array, g: number, first: number, n: number, up: boolean) {
+    let on = 0;
+    for (const axis of AXES) for (const side of AXES) {
+      // Of its box: what is beyond its greater side is after the line.
+      const line = seams.lineAt(axis, at[g + BOX + 2 * axis + side]);
+      if (!line) continue;
+      on = 1;
+      for (let i = 0; i < n; i++) {
+        // Counter-clockwise from above: what is beside it is on the right.
+        const j = (i + 1) % n, [p, q] = up ? [i, j] : [j, i], along = 1 - axis;
+        if (Math.abs(shape[2 * p + axis] - line.at) > ON || Math.abs(shape[2 * q + axis] - line.at) > ON) continue;
+        const s0 = shape[2 * p + along], s1 = shape[2 * q + along], { lift } = this, y0 = this.positions[3 * (first + p) + 1] - lift, y1 = this.positions[3 * (first + q) + 1] - lift;
+        if (Math.abs(s1 - s0) < ON || !seams.below(line, side, s0, y0, s1, y1)) continue;
+        const { found } = seams, count = found.length / 3, from = this.corners, back = s1 < s0;
+        const positions = this.positions = roomFor(this.positions, 3 * (from + 2 * count)), indices = this.indices = roomFor(this.indices, this.used + 6 * count);
+        for (let k = 0; k < count; k++) for (const low of AXES) {
+          const o = 3 * (from + 2 * k + low), s = found[3 * k];
+          positions[o] = (axis ? s : line.at) - this.x0;
+          positions[o + 1] = found[3 * k + 1 + low] + lift + (low ? -UNDER : OVER);
+          positions[o + 2] = (axis ? line.at : s) - this.z0;
+        }
+        // From k to k + 1, the top first; seen from the lower side.
+        for (let k = 0, o = from; k + 1 < count; k++, o += 2) {
+          if (found[3 * k + 1] <= found[3 * k + 2] && found[3 * k + 4] <= found[3 * k + 5]) continue;
+          for (const corner of back ? [o, o + 2, o + 1, o + 1, o + 2, o + 3] : [o, o + 1, o + 2, o + 2, o + 1, o + 3]) indices[this.used++] = corner;
+        }
+        this.corners += 2 * count;
+        const s = (s0 + s1) / 2, off = line.at + (side ? ASIDE : -ASIDE);
+        this.beside.push(axis ? s : off, axis ? off : s);
+      }
+    }
+    at[g + SEAM] = on;
+  }
+
+  /** All of them, in lists of their own. beside: where else the ground's height matters to them, x and z of each place. */
+  take(): OnGround & { beside: number[] } {
+    const { corners, used, beside } = this;
+    return { beside, positions: this.positions.slice(0, 3 * corners), normals: this.normals.slice(0, this.shaded ? 3 * corners : 0), indices: this.indices.slice(0, used) };
   }
 }
 
@@ -328,7 +328,7 @@ function boxOf(all: readonly Shapes[]): TileRect {
   return box;
 }
 
-/** ms of laying, or of sewing, in one step. */
+/** ms of laying in one step. */
 const STEP = 1;
 
 /** Lays the shapes' triangles from the t-th index on, for a ms or so: the index to go on from. */
@@ -361,11 +361,10 @@ export function* layShapes(
     triangles.begin(box.x0, box.z0, box.x1, box.z1);
     const wide = { x0: box.x0 - BESIDE, z0: box.z0 - BESIDE, x1: box.x1 + BESIDE, z1: box.z1 + BESIDE };
     for (const part of ground.partsIn(wide)) if (triangles.add(part)) yield;
-    yield* triangles.sew();
     triangles.sort();
     yield;
   }
-  const parts: OnGround[] = [];
+  const parts: ReturnType<Laid['take']>[] = [];
   for (const { shapes, lift } of layers) {
     laid.begin(x0, z0, lift);
     for (let t = 0; t < shapes.indices.length;) {
@@ -378,5 +377,6 @@ export function* layShapes(
   // The height looked up, not the drawn one laid on, as it is compared with the one looked up then.
   const footing = new Footing(tiles, ground.heightAt, Math.ceil(parts.reduce((sum, { positions }) => sum + positions.length / 3, 0) / FOOT) + 64);
   for (const { positions: p } of parts) for (let i = 0; i < p.length; i += 3 * FOOT) footing.heightAt(x0 + p[i], z0 + p[i + 2]);
+  for (const { beside } of parts) for (let i = 0; i < beside.length; i += 2) footing.heightAt(beside[i], beside[i + 1]);
   return { parts, footing };
 }

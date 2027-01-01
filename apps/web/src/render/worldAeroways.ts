@@ -251,6 +251,9 @@ function createApronTexture(scene: Scene): DynamicTexture {
   return tex;
 }
 
+/** The ground's tiles under a tile and beside it: the paving's edge at a seam goes down to those. */
+const tilesUnder = (map: FieldMap, { x0, z0, x1, z1 }: TileRect) => map.world?.chunksIn({ x0: x0 - 1, z0: z0 - 1, x1: x1 + 1, z1: z1 + 1 }) ?? [];
+
 /** groundIn: the ground as it is drawn in a box. */
 export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: (box: TileRect) => GroundPart[], piers: Pick<ReturnType<typeof createWorldPiers>, 'version' | 'deckAt'>) {
   const apronTex = createApronTexture(scene);
@@ -384,7 +387,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
     const layers: [string, Shapes, StandardMaterial, number][] = [
       ['Apron', shapes.apron, apronMat, LIFTS.apron], ['Pave', shapes.pave, taxiMat, LIFTS.taxiway], ['Line', shapes.line, lineMat, LIFTS.line],
     ];
-    const now = { tiles: () => activeMap.world?.chunksIn(r) ?? [], partsIn: groundIn, heightAt: ground };
+    const now = { tiles: () => tilesUnder(activeMap, r), partsIn: groundIn, heightAt: ground };
     const done = yield* layShapes(layers.map(([, layer, , lift]) => ({ shapes: layer, lift })), cx, cz, now, triangles, laid);
     if (!done || isGone()) return; // not done: asked for again by update
     const { parts, footing } = done, groundAt = footing.heightAt;
@@ -434,7 +437,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
 
   /** Whether it was never built, or the ground or pier under it has moved since. */
   const outdated = (entry: TileEntry) => entry.status === 'ready' && !!map
-    && (!entry.footing || onOtherDecks(entry) || entry.footing.isLeft(map.world?.chunksIn(tileRect(map.origin!, entry.tile)) ?? [], (x, z) => heightAt(map!, x, z), MOVED));
+    && (!entry.footing || onOtherDecks(entry) || entry.footing.isLeft(tilesUnder(map, tileRect(map.origin!, entry.tile)), (x, z) => heightAt(map!, x, z), MOVED));
 
   function queueBuild(entry: TileEntry) {
     if (!outdated(entry)) return;
