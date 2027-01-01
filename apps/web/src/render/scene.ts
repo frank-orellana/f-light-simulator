@@ -274,7 +274,7 @@ let pilotOf: FieldMap | undefined;
 const KEPT_MS = 5000;
 const sceneryOnTheWay = () => !!(tilesOnTheWay() || buildsNeeded() || slicesUnderWay());
 /** Behind the menu: ms at a time for the shaders, while the menu's aircraft stands still and once it turns, and how often all must be ready: a tile that is in may ask for the next. */
-const AHEAD_STILL = 12, AHEAD_MS = 2, WORTH = 2, SETTLED = 2;
+const AHEAD_STILL = 12, /** ms a frame may build once it turns: its own picture takes the rest. */ TURNING_ROOM = 4, AHEAD_MS = 2, WORTH = 2, SETTLED = 2;
 
 export function startRenderer(
   canvas: HTMLCanvasElement,
@@ -865,7 +865,7 @@ export function startRenderer(
     // Half built, they would be asked for shaders that they do not keep.
     const shaders = unfinished || cabinSteps ? 'waits' : shadersAhead(readied ? AHEAD_MS : AHEAD_STILL, !field), all = shaders === 'ready';
     // The world round it in the time that is left: the menu's aircraft waits for the shaders, not for that.
-    if (readied || shaders !== 'asking') builds.run(readied ? undefined : 'menu');
+    if (readied || shaders !== 'asking') builds.run(readied ? undefined : 'menu', TURNING_ROOM);
     readied ||= all;
     if (sceneryOnTheWay()) settled = 0;
     else if (all) settled++;
