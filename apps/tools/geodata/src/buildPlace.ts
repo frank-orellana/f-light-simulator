@@ -420,6 +420,8 @@ const markStep = (label: string) => {
 };
 
 const photoCredits = new Set<string>();
+/** The ground tiles that it asks for stay with the others: in the folder of --out, often the web app's own, they would be files of nobody. */
+const cleanPhoto = cleanerFor(db, PLACES_DIR);
 if (stepAsked('ground')) {
   const tileDir = join(outDir, 'tiles');
   if (plan.photos.length && source) {
@@ -439,7 +441,7 @@ if (stepAsked('ground')) {
     rmSync(stage, { recursive: true, force: true });
     try {
       for (const t of plan.photos) {
-        const bytes = await bakeSingleImageryTile(t, cascade, { used: photoCredits, requireComplete: true, pixels: plan.photoPixels.get(tileName(t)), clean: cleanerFor(db, placesDir) });
+        const bytes = await bakeSingleImageryTile(t, cascade, { used: photoCredits, requireComplete: true, pixels: plan.photoPixels.get(tileName(t)), clean: cleanPhoto });
         if (!bytes) throw new Error(`Missing ${source.id} tile ${tileName(t)}`);
         write(join(stage, 'imagery', tileName(t) + '.jpg'), bytes);
       }
@@ -458,7 +460,7 @@ if (imageryPlan && doStep('ground')) {
   if (!isTileAddress(tiles)) throw new Error(`${imageryPlan.sourceId}: no {z}/{x}/{y} tile URL in the sources table`);
   for (const ring of imageryPlan.rings) {
     await buildImage(origin, { file: `${ring.name}.jpg`, half: ring.half, pixels: ring.pixels, centre: ringCentre(ring.centre) },
-      { cacheKey: imageryPlan.sourceId, tiles, maxZoom: imageryPlan.maxZoom }, outDir, cleanerFor(db, placesDir));
+      { cacheKey: imageryPlan.sourceId, tiles, maxZoom: imageryPlan.maxZoom }, outDir, cleanPhoto);
   }
 }
 // What the settings no longer ask for goes: photo rings with no photos chosen, scenery turned off.

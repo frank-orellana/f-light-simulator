@@ -1,0 +1,29 @@
+// For buildPlaceOut.test.ts: every download answers at once, a grey photo, ground at sea level and a road bridge through each map tile.
+import sharp from 'sharp';
+
+const flat = (r: number, g: number, b: number) => sharp({ create: { width: 256, height: 256, channels: 3, background: { r, g, b } } });
+const photo = new Uint8Array(await flat(120, 120, 120).jpeg().toBuffer()), ground = new Uint8Array(await flat(128, 0, 0).png().toBuffer());
+// A vector tile: one line from north to south, a primary road's bridge (as cleanPhoto.test.ts writes them).
+const varint = (v: number): number[] => (v > 127 ? [v & 127 | 128, ...varint(v >>> 7)] : [v]);
+const field = (n: number, bytes: number[]) => [...varint(n << 3 | 2), ...varint(bytes.length), ...bytes];
+const text = (s: string) => [...Buffer.from(s)];
+const words = ['class', 'primary', 'brunnel', 'bridge'];
+const line = [1 << 3 | 1, 4096, 0, 1 << 3 | 2, 0, 8192].flatMap(varint);
+const map = new Uint8Array(field(3, [
+  ...field(1, text('transportation')), ...field(2, [...field(2, [0, 1, 2, 3]), 3 << 3, 2, ...field(4, line)]),
+  ...words.flatMap((w) => field(3, text(w))), ...words.flatMap((w) => field(4, field(1, text(w)))),
+]));
+
+// The pauses between downloads are for a real server.
+const { setTimeout } = globalThis;
+globalThis.setTimeout = ((run: () => void) => setTimeout(run, 0)) as typeof globalThis.setTimeout;
+
+globalThis.fetch = (async (address: string | URL) => {
+  const url = String(address);
+  if (url.endsWith('/planet')) return Response.json({ tiles: ['https://map.test/{z}/{x}/{y}.pbf'] });
+  if (url.endsWith('.pbf')) return new Response(map);
+  if (url.includes('terrarium')) return new Response(ground);
+  if (url.includes('list-type=2')) return new Response('<ListBucketResult></ListBucketResult>');
+  if (/\/\d+\/\d+\/\d+|bbox/i.test(url)) return new Response(photo);
+  return new Response(null, { status: 404 });
+}) as typeof fetch;
