@@ -146,6 +146,16 @@ const discArea = (b: BladeSpec) => Math.PI * b.radius ** 2;
 const KAPPA = 1.15;
 
 /**
+ * What a rotor turns in, for loadsOf and downwashOf: its speed, rad/s, and pitch; the climb, edgewise and induced air, m/s;
+ * the air's density; and the share of the downwash that the ground leaves. Left here, not passed: V8 makes an object, 16
+ * bytes, of each fraction passed to a call that it does not inline, and two rotors ask 240 times a second (pnpm alloc).
+ */
+const turning = new Float64Array(7);
+const OMEGA = 0, PITCH = 1, CLIMB_AIR = 2, EDGEWISE = 3, INDUCED = 4, DENSITY = 5, GROUND_LEFT = 6;
+/** What downwashOf found, m/s. */
+const downwash = new Float64Array(1);
+
+/**
  * Blade element theory, uniform inflow. pitch: at 75 % radius, rad; omega: rad/s; climb: the
  * rotor's speed along its thrust axis (m/s, positive with the thrust); edgewise: the air's
  * speed across the disc; induced: the downwash through it, m/s.
@@ -154,6 +164,14 @@ export function rotorLoads(
   b: BladeSpec, omega: number, pitch: number, climb: number, edgewise: number, induced: number,
   density: number, out: RotorLoads,
 ): RotorLoads {
+  turning[OMEGA] = omega; turning[PITCH] = pitch; turning[CLIMB_AIR] = climb; turning[EDGEWISE] = edgewise; turning[INDUCED] = induced; turning[DENSITY] = density;
+  loadsOf(b, out);
+  return out;
+}
+
+/** rotorLoads, by what is in `turning`. */
+function loadsOf(b: BladeSpec, out: RotorLoads) {
+  const omega = turning[OMEGA], pitch = turning[PITCH], climb = turning[CLIMB_AIR], edgewise = turning[EDGEWISE], induced = turning[INDUCED], density = turning[DENSITY];
   const tip = Math.max(1, omega * b.radius), sigma = solidity(b);
   const mu = edgewise / tip, lambda = (climb + induced) / tip;
   const root = pitch - 0.75 * b.twist;
@@ -170,7 +188,6 @@ export function rotorLoads(
   out.torque = q * b.radius * cq;
   out.loading = thrustCoefficient / sigma;
   out.stalled = over;
-  return out;
 }
 
 /**
@@ -183,9 +200,19 @@ export function rotorLoads(
 export function inducedVelocity(
   thrust: number, climb: number, edgewise: number, density: number, area: number, ground = 1,
 ) {
+  turning[CLIMB_AIR] = climb; turning[EDGEWISE] = edgewise; turning[DENSITY] = density; turning[GROUND_LEFT] = ground;
+  thrusts.thrust = thrust;
+  downwashOf(thrusts, area);
+  return downwash[0];
+}
+const thrusts = { thrust: 0 };
+
+/** inducedVelocity at these loads' thrust, by what is in `turning`; left in `downwash`. */
+function downwashOf(loads: { readonly thrust: number }, area: number) {
+  const { thrust } = loads, climb = turning[CLIMB_AIR], edgewise = turning[EDGEWISE], density = turning[DENSITY], ground = turning[GROUND_LEFT];
   const sign = thrust < 0 ? -1 : 1;
   const hover = Math.sqrt(Math.abs(thrust) / (2 * density * area));
-  if (hover < 1e-6) return 0;
+  if (hover < 1e-6) { downwash[0] = 0; return; }
   const x = sign * climb / hover, m = edgewise / hover;
   let axial: number;
   if (x >= 0) axial = -x / 2 + Math.sqrt(x * x / 4 + 1);
@@ -205,7 +232,7 @@ export function inducedVelocity(
   }
   // Ground effect fades as forward speed blows the wake away (Cheeseman and Bennett's form).
   const g = 1 - (1 - ground) / (1 + m * m);
-  return sign * hover * v * g;
+  downwash[0] = sign * hover * v * g;
 }
 
 /** Ground effect: the share of the downwash left with the hub this high above the ground. An
@@ -539,11 +566,15 @@ export class Helicopter implements FlightModel {
     rotateInto(hub, q, rotor.hub);
     addScaled(hub, s.position, 1);
     const ground = groundEffect(hub[1] - world.heightAt(hub[0], hub[2], hub[1]), rotor.radius);
-    const loads = rotorLoads(rotor, this.omega, this.collective, climb, edgewise, this.induced, rho, this.loads);
+    const { loads } = this;
+    turning[OMEGA] = this.omega; turning[PITCH] = this.collective; turning[CLIMB_AIR] = climb; turning[EDGEWISE] = edgewise; turning[INDUCED] = this.induced; turning[DENSITY] = rho;
+    loadsOf(rotor, loads);
     // The downwash follows the thrust with a lag: the air's own inertia (ESTIMATE: about the
     // time the wake takes to move a radius).
     const area = discArea(rotor);
-    const target = inducedVelocity(loads.thrust, climb, edgewise, rho, area, up[1] > 0.5 ? ground : 1);
+    turning[GROUND_LEFT] = up[1] > 0.5 ? ground : 1;
+    downwashOf(loads, area);
+    const target = downwash[0];
     const hoverInflow = Math.sqrt(Math.abs(loads.thrust) / (2 * rho * area));
     const tau = rotor.radius / (Math.abs(this.induced) + Math.abs(climb) + edgewise + 1);
     this.induced += (target - this.induced) * Math.min(1, dt / tau);
@@ -574,8 +605,12 @@ export class Helicopter implements FlightModel {
     const tailClimb = side * local[0];
     const tailEdge = magnitude(local[1], local[2]);
     const tailOmega = this.omega * tail.gear;
-    const tl = rotorLoads(tail, tailOmega, this.tailPitch, tailClimb, tailEdge, this.tailInduced, rho, this.tailLoads);
-    const tailTarget = inducedVelocity(tl.thrust, tailClimb, tailEdge, rho, discArea(tail));
+    const tl = this.tailLoads;
+    turning[OMEGA] = tailOmega; turning[PITCH] = this.tailPitch; turning[CLIMB_AIR] = tailClimb; turning[EDGEWISE] = tailEdge; turning[INDUCED] = this.tailInduced;
+    loadsOf(tail, tl);
+    turning[GROUND_LEFT] = 1;
+    downwashOf(tl, discArea(tail));
+    const tailTarget = downwash[0];
     this.tailInduced += (tailTarget - this.tailInduced) * Math.min(1, dt * (Math.abs(this.tailInduced) + 1) / tail.radius);
     setVec(f, side * tl.thrust, 0, 0);
     addScaled(force, f, 1);
