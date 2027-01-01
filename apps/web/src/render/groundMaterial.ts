@@ -1,6 +1,6 @@
 // The ground's look on maps with aerial photos (FieldMap.imagery): each photo covers a square,
 // the sharper ones drawn over the wider; beyond them, plain grass. Close to the camera the
-// ground's own detail is added (groundDetail.ts), finer than any photo: the eye judges height by it. A wall gets it laid along it. One material for the
+// ground's own detail is added (groundDetail.ts), finer than any photo: the eye judges height by it. A wall gets it laid along it; on Ultra (STEEP_ROCK) softly blended round its corners. One material for the
 // whole ground (and runway tops), picked by world position, so it is one draw call and the
 // photos line up across meshes. Ground at sea level is sea, as on the world's terrain
 // (worldTerrain.ts). A standard material whose colour comes from a plugin, so the
@@ -158,7 +158,7 @@ vec3 groundColour(vec3 world, vec3 up, vec3 eye) {
   colour = detailedPhoto(colour, world.xz, (1.0 - wet) * level * (1.0 - steep));
   if (steep > 0.0) colour *= 1.0 + wallPattern(world, up, across, down) * steep;
 #else
-  colour = detailedPhoto(colour, world.xz, (1.0 - wet) * level);
+  colour = detailedGround(colour, world, up, (1.0 - wet) * upright(up, level));
 #endif
   if (wet > 0.01) colour = shadeWater(colour, world, eye, wet);
   return colour;

@@ -1411,7 +1411,9 @@ with each version of the shader, so a run repeats to about 0.3 ms; at 1.7 times 
 - Past 100 m the ground is its photo only: near the ground it does not show, from 40 m up it is smoother than on other devices.
 - Blackview, Low, at 16 times its pixels: +1.9 ms for the detail as first made, so about 0.1 at its own.
 
-On a wall (`steepness` in `groundMaterial.ts`: from 41° on, wholly from 57°) the pattern is laid along it and by height, on Ultra only
+On a slope steeper than 46° both read the same two pictures from the side and by height instead of from above (`patternedGround`): as many reads, no streaks down the rock, on every preset.
+
+On a wall on Ultra (`steepness` in `groundMaterial.ts`: from 41° on, wholly from 57°) the pattern is blended softly round its corners and finer
 (`STEEP_ROCK`, set in `field.ts`). The wall's colour costs nothing to draw: it is in the photo's tiles (geodata `place/photoWalls.ts`), for every preset.
 What the pattern costs where walls fill the screen (29 December, S21 Ultra at 120 Hz, High, each run from 28.5 °C), in fps:
 

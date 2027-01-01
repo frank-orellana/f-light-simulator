@@ -23,6 +23,9 @@ const FILE = 'ground/detail.png';
 /** Metres a photo's two patterns cover, and how each is turned: its own way, so where one repeats another does not. */
 const NEAR_SIZE = 2.6, BROAD_SIZE = 13;
 const turnOf = (size: number) => size * 1.7;
+/** The same two on rock too steep to be seen from above (its normal points up less than STEEP: from 46 degrees), laid along it and by height, drawn out sideways
+ *  as rock lies in layers, and larger: walls are seen from further away. All repeat within WALL_REPEAT. */
+const STEEP = 0.7, WALL_NEAR = 5.2, WALL_BROAD = 26, WALL_REPEAT = 52;
 
 const textures = new WeakMap<Scene, Texture>();
 /** The scene's one copy, kept as long as the scene: every field uses it. */
@@ -63,6 +66,28 @@ vec3 patternedPhoto(vec3 colour, vec3 near, vec3 broad, float amount) {
 }
 vec3 detailedPhoto(vec3 colour, vec2 at, float amount) {
   return patternedPhoto(colour, groundPattern(at, ${NEAR_SIZE.toFixed(1)}, 0.0), groundPattern(at, ${BROAD_SIZE.toFixed(1)}, 0.0), amount);
+}
+// Where on a wall a point is, by the side it faces most. The pattern is read once for walls and level ground alike, so a wall costs
+// no more; where one goes over into the other, or a wall turns a corner, the jump blurs it away for a pixel or two, and no edge shows.
+vec2 onWall(vec3 at, vec3 up) { return (abs(up.x) > abs(up.z) ? at.zy : at.xy) * vec2(0.5, 1.0); }
+// How much of it shows: none on a skirt below level ground (level: 0), which stands upright, and all on a wall, however upright, and what hangs from it.
+float upright(vec3 up, float level) { return up.y < ${STEEP.toFixed(2)} ? 1.0 : level; }
+vec2 turnedBy(vec2 at, float size) {
+  float turn = size * 1.7, c = cos(turn), s = sin(turn);
+  return vec2(at.x * c - at.y * s, at.x * s + at.y * c) / size;
+}
+// A photo's ground from above, and its walls from the side. nearAt, broadAt: where the patterns are on level ground; at: metres, for walls.
+vec3 patternedGround(vec3 colour, vec2 nearAt, vec2 broadAt, vec3 at, vec3 up, float amount) {
+  bool steep = up.y < ${STEEP.toFixed(2)};
+  vec2 wall = onWall(at, up);
+  vec3 near = texture2D(groundDetail, steep ? wall / ${WALL_NEAR.toFixed(1)} : nearAt).rgb - 0.5;
+  vec3 broad = texture2D(groundDetail, steep ? wall / ${WALL_BROAD.toFixed(1)} : broadAt).rgb - 0.5;
+  // A wall is rock whatever its colour: its grey is no paving, its green no grass.
+  if (steep) return colour * (1.0 + (near.g * 0.8 + broad.g * 1.1) * amount * detailOn);
+  return patternedPhoto(colour, near, broad, amount * detailOn);
+}
+vec3 detailedGround(vec3 colour, vec3 at, vec3 up, float amount) {
+  return patternedGround(colour, turnedBy(at.xz, ${NEAR_SIZE.toFixed(1)}), turnedBy(at.xz, ${BROAD_SIZE.toFixed(1)}), at, up, amount);
 }
 `;
 
@@ -193,14 +218,15 @@ class WorldDetail extends MaterialPluginBase {
   override getClassName() { return 'WorldDetail'; }
   override prepareDefines(defines: Record<string, unknown>) { defines.WORLD_DETAIL = true; }
   override getSamplers(samplers: string[]) { samplers.push('groundDetail'); }
-  override getUniforms() { return { externalUniforms: ['detailOn', 'detailTile', 'detailFrom'] }; }
+  override getUniforms() { return { externalUniforms: ['detailOn', 'detailTile', 'detailFrom', 'detailWall'] }; }
   override hardBindForSubMesh(_ubo: UniformBuffer, scene: Scene, _engine: AbstractEngine, subMesh: SubMesh) {
-    const { effect } = subMesh, { x, z } = scene.floatingOriginOffset;
+    const { effect } = subMesh, { x, y, z } = scene.floatingOriginOffset;
     if (!effect) return;
     const [a, b] = patternFrom(x, z, NEAR_SIZE), [c, d] = patternFrom(x, z, BROAD_SIZE);
     effect.setTexture('groundDetail', this.texture);
     effect.setFloat('detailOn', this.texture.isReady() ? 1 : 0);
     effect.setFloat4('detailFrom', a, b, c, d);
+    effect.setFloat3('detailWall', x % WALL_REPEAT, y % WALL_REPEAT, z % WALL_REPEAT);
   }
   override getCustomCode(shaderType: string): Record<string, string> | null {
     // None on the skirts between tiles, where it would show as a dotted line: their lower corners' normals are
@@ -219,7 +245,7 @@ varying float detailHere;
     const reach = reachOf(this._material.getScene().getEngine());
     const turned = (size: number, from: string) => {
       const c = Math.cos(turnOf(size)).toFixed(9), s = Math.sin(turnOf(size)).toFixed(9);
-      return `(texture2D(groundDetail, vec2(at.x * ${c} - at.y * ${s}, at.x * ${s} + at.y * ${c}) / ${size.toFixed(1)} + ${from}).rgb - 0.5)`;
+      return `vec2(at.x * ${c} - at.y * ${s}, at.x * ${s} + at.y * ${c}) / ${size.toFixed(1)} + ${from}`;
     };
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `
@@ -229,6 +255,7 @@ uniform float detailOn;
 uniform float detailTile;
 uniform vec4 detailFrom;
 varying float detailHere;
+uniform vec3 detailWall;
 ${DETAIL_SHADER}
 #endif`,
       // One answer for a whole tile, so what the slopes across the picture are is still known inside.
@@ -240,7 +267,7 @@ ${DETAIL_SHADER}
     if (far < ${(reach.end ** 2).toFixed(1)}) {
       vec2 at = vPositionW.xz;
       float amount = (1.0 - groundWet) * clamp(detailHere, 0.0, 1.0) * ${fade(reach)};
-      baseColor.rgb = patternedPhoto(baseColor.rgb, ${turned(NEAR_SIZE, 'detailFrom.xy')}, ${turned(BROAD_SIZE, 'detailFrom.zw')}, amount);
+      baseColor.rgb = patternedGround(baseColor.rgb, ${turned(NEAR_SIZE, 'detailFrom.xy')}, ${turned(BROAD_SIZE, 'detailFrom.zw')}, vPositionW + detailWall, normalW, amount);
     }
   }
 #endif`,
