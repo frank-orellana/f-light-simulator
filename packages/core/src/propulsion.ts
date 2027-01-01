@@ -64,6 +64,13 @@ export function propCoefficients(pitchRatio: number) {
 }
 
 /**
+ * What a drive's turn() goes by: the throttle; the airspeed along the prop's axis, m/s; the air's density; and the step,
+ * s. Left here, not passed: V8 makes an object, 16 bytes, of each fraction passed to a call that it does not inline, and
+ * of the one returned, and a quad's four motors turn 240 times a second (pnpm alloc).
+ */
+export const drive = new Float64Array(4);
+
+/**
  * A fixed-pitch propeller and whatever turns it: the drives below set `torque` each step,
  * then spin() turns the prop. Positive spin is the prop's turning direction.
  */
@@ -108,11 +115,18 @@ export abstract class PropDrive {
   }
 
   /** Advances one step. axial: airspeed along the prop's axis, m/s. Returns the thrust, N. */
-  abstract step(throttle: number, axial: number, density: number, dt: number): number;
+  step(throttle: number, axial: number, density: number, dt: number): number {
+    drive[0] = throttle; drive[1] = axial; drive[2] = density; drive[3] = dt;
+    this.turn();
+    return this.state.thrust;
+  }
 
-  /** Turns the prop one step with this step's torque; returns the thrust, N. */
-  protected spin(axial: number, density: number, dt: number) {
-    const s = this.state;
+  /** Advances one step by what is in `drive`; the thrust is in state.thrust. */
+  abstract turn(): void;
+
+  /** Turns the prop one step with this step's torque. */
+  protected spin() {
+    const s = this.state, axial = drive[1], density = drive[2], dt = drive[3];
     const D = this.prop.diameter;
     const n = this.omega / TWO_PI; // rev/s
     // The propeller: thrust falls as the advance ratio J grows; past zeroThrust it brakes,
@@ -137,7 +151,6 @@ export abstract class PropDrive {
     // A stream turning as one body carries the prop's torque away: Q = ṁ·Ω·R²/2.
     const massFlow = this.massFlow = density * this.disc * (v + this.washSpeed / 2);
     this.washSwirl = massFlow > 1e-6 ? 2 * Math.max(0, drag) / (massFlow * this.washRadius ** 2) : 0;
-    return thrust;
   }
 }
 
@@ -162,23 +175,23 @@ export class ElectricPower extends PropDrive {
 
   private restVolts() { return this.battery.cells * (EMPTY_CELL + (FULL_CELL - EMPTY_CELL) * this.state.charge); }
 
-  step(throttle: number, axial: number, density: number, dt: number) {
-    const s = this.state;
+  turn() {
+    const s = this.state, throttle = drive[0], dt = drive[3];
     const { cells, resistance = 0.015, capacity } = this.battery;
     // The ESC feeds the motor a share of the battery's voltage, and the battery sags with the
     // current it gives; a braking ESC also lets the current run back (regeneration). Solved
     // together: using the last step's current instead swings between full and none when the
     // pack's resistance matches the motor's.
     const rest = this.restVolts(), packResistance = cells * resistance;
-    const drive = (throttle * rest - this.omega / this.kv)
+    const wanted = (throttle * rest - this.omega / this.kv)
       / (this.motor.resistance + throttle * throttle * packResistance);
-    const motorAmps = this.motor.braking ? drive : Math.max(0, drive);
+    const motorAmps = this.motor.braking ? wanted : Math.max(0, wanted);
     s.volts = Math.max(0, rest - throttle * motorAmps * packResistance);
     const friction = this.idleCurrent * Math.min(1, this.omega / 50);
     this.torque = (motorAmps - friction) / this.kv;
     s.amps = throttle * motorAmps;
     if (capacity) s.charge = Math.min(1, Math.max(0, s.charge - s.amps * dt / (capacity * 3.6)));
-    return this.spin(axial, density, dt);
+    this.spin();
   }
 }
 
@@ -233,7 +246,8 @@ export class PistonPower extends PropDrive {
   }
 
   /** throttle below 0: the engine stopped (no fuel, no spark), the prop windmilling. */
-  step(throttle: number, axial: number, density: number, dt: number) {
+  turn() {
+    const throttle = drive[0], density = drive[2], dt = drive[3];
     const air = Math.max(0, (density / SEA_LEVEL_DENSITY - 0.12) / 0.88);
     const dry = this.state.fuel === 0;
     const open = throttle < 0 || dry ? 0 : this.idleShare + (1 - this.idleShare) * Math.min(1, throttle);
@@ -243,6 +257,6 @@ export class PistonPower extends PropDrive {
     if (this.tanks && this.state.fuel !== undefined) {
       this.state.fuel = Math.max(0, this.state.fuel - work * Math.abs(this.omega) * dt * FUEL_PER_JOULE / this.tanks);
     }
-    return this.spin(axial, density, dt);
+    this.spin();
   }
 }
