@@ -55,6 +55,8 @@ const SAN_FRANCISCO: Record<string, Scene> = {
   /** Low over the grass where drones and RC start, towards the bridge. */
   crissyField: { eye: [-7909, 12, 20555], look: [-8400, 5, 20642] },
   bayBridge: { eye: [200, 180, 19500], look: [-460, 70, 19640] },
+  /** From the Mission's side over Market Street and through downtown, among its towers. */
+  sanFranciscoFlight: { from: [-3600, 17600], to: [-1700, 19700], up: 220, frames: 900 },
 };
 /** With ?map=national-mall: Washington's Mall, seen as from the airplane's start, from the drone's, and along it. */
 const NATIONAL_MALL: Record<string, Scene> = {
