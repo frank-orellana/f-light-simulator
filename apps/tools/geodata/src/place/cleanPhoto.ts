@@ -8,17 +8,19 @@
 // - The shadow of a tall landmark goes (photoShadows.ts).
 // - Cliffs take the colour of the rock round them (photoWalls.ts).
 // - Lawns that were pale and brown that day are green (photoLawns.ts), and the grass of airfields in patches (photoAirfields.ts).
+// - The pale ground of early spring between houses is grass, and that under trees litter and undergrowth (photoYards.ts).
 //
 // Where water, bridges and piers are comes from OpenStreetMap, where our bridges are from the cities' own models.
 // The colours are worked out once per z14 tile and read by every zoom, so no edge shows between tiles.
 import { decodeLayers, decodeMvtGeometryRings, fetchCachedOpenFreeMapPbf } from './openFreeMapBuildings.ts';
 import { kept } from './kept.ts';
-import { coloursRound, distance, fill, noise, SIDE, smooth, SQUARE, stroke, type Ring, type Window } from './photoMask.ts';
+import { byHome, coloursRound, distance, fill, noise, SIDE, smooth, SQUARE, stroke, type Ring, type Window } from './photoMask.ts';
 import { AIRFIELD_NOTE, airfieldPainter } from './photoAirfields.ts';
 import { FLIGHTS_NOTE } from './photoFlights.ts';
 import { LAWN_NOTE, lawnPainter } from './photoLawns.ts';
 import { shadowLifter, shadowNote } from './photoShadows.ts';
 import { WALL_NOTE, wallPainter } from './photoWalls.ts';
+import { YARD_NOTE, yardPainter } from './photoYards.ts';
 import { decodeTerrain, tileBounds, WORLD_PHOTO_VERSION, type TileKey } from './simCore.ts';
 import type { Solid } from './solid.ts';
 import { TILE } from './tiles.ts';
@@ -173,10 +175,14 @@ function sums(photo: Buffer | undefined, s: Drawn): Sums {
 }
 
 /** Cleans one 256 x 256 RGB part of the photo (a tile of zoom z, CLEAN_FROM + 1 or finer) in place. */
-export type PhotoCleaner = (rgb: Buffer, z: number, x: number, y: number) => Promise<void>;
+export interface PhotoCleaner {
+  (rgb: Buffer, z: number, x: number, y: number): Promise<void>;
+  /** Whether a photo tile has yards or woods of early spring: its photo tells, so only what reads it knows. */
+  yards(tile: TileKey): Promise<boolean>;
+}
 
 /** photo: what is cleaned, at any zoom; the same everywhere, or the colours have edges. */
-export function photoCleaner(world: PhotoWorld, photo: PhotoAt, walls = wallPainter(photo), lawns = lawnPainter(photo), airfields = airfieldPainter(photo)): PhotoCleaner {
+export function photoCleaner(world: PhotoWorld, photo: PhotoAt, walls = wallPainter(photo), lawns = lawnPainter(photo), airfields = airfieldPainter(photo), yards = yardPainter(photo)): PhotoCleaner {
   const map = kept(128, drawn), bridges = kept(64, async (t) => bridgesOf(t, await map(t), world));
   const summed = kept(256, async (t) => sums(await photo(t.z, t.x, t.y), await map(t)));
   const colours = kept(64, async (tile) => ({
@@ -213,22 +219,22 @@ export function photoCleaner(world: PhotoWorld, photo: PhotoAt, walls = wallPain
     }
   }
   const lift = shadowLifter(photo);
-  return async (rgb, z, x, y) => {
+  const water = byHome(HOME, part);
+  return Object.assign(async (rgb: Buffer, z: number, x: number, y: number) => {
     if (z <= CLEAN_FROM) return;
     await walls(rgb, z, x, y); // before the water, which has its own colour
     await lift(rgb, z, x, y);
     await lawns(rgb, z, x, y);
     await airfields(rgb, z, x, y);
-    if (z >= HOME) return part(rgb, z, x, y, { z: HOME, x: x >> (z - HOME), y: y >> (z - HOME) }, 0, 0, TILE);
-    const many = 2 ** (HOME - z), size = TILE / many;
-    for (let j = 0; j < many; j++) for (let i = 0; i < many; i++) await part(rgb, z, x, y, { z: HOME, x: x * many + i, y: y * many + j }, i * size, j * size, size);
-  };
+    await yards.paint(rgb, z, x, y); // after those two, which it meets at their soft edges
+    await water(rgb, z, x, y);
+  }, { yards: yards.has });
 }
 // A JPEG says that it was cleaned, and by which rules, in a comment at its start: one of before is made again.
-/** What is only on some tiles: whether this one has any (photoWalls.ts, photoLawns.ts, photoAirfields.ts, photoFlights.ts). */
-export interface PhotoHas { walls?: boolean; lawns?: boolean; airfields?: boolean; flights?: boolean }
+/** What is only on some tiles: whether this one has any (photoWalls.ts, photoLawns.ts, photoAirfields.ts, photoYards.ts, photoFlights.ts). */
+export interface PhotoHas { walls?: boolean; lawns?: boolean; airfields?: boolean; yards?: boolean; flights?: boolean }
 const noteOf = (tile?: TileKey, has: PhotoHas = {}) => {
-  const rules = `f-light photo ${WORLD_PHOTO_VERSION}${tile ? shadowNote(tile) : ''}${has.walls ? WALL_NOTE : ''}${has.lawns ? LAWN_NOTE : ''}${has.airfields ? AIRFIELD_NOTE : ''}${has.flights ? FLIGHTS_NOTE : ''}`;
+  const rules = `f-light photo ${WORLD_PHOTO_VERSION}${tile ? shadowNote(tile) : ''}${has.walls ? WALL_NOTE : ''}${has.lawns ? LAWN_NOTE : ''}${has.airfields ? AIRFIELD_NOTE : ''}${has.yards ? YARD_NOTE : ''}${has.flights ? FLIGHTS_NOTE : ''}`;
   return Buffer.concat([Buffer.from([0xff, 0xfe, 0, rules.length + 2]), Buffer.from(rules)]);
 };
 export const markClean = (jpeg: Buffer, tile?: TileKey, has?: PhotoHas) => Buffer.concat([jpeg.subarray(0, 2), noteOf(tile, has), jpeg.subarray(2)]);

@@ -263,15 +263,19 @@ export async function compositeSubTile(
 
 /** Whether a photo tile should have what only some have. */
 export type PhotoLookup = (what: keyof PhotoHas, tile: TileKey) => Promise<boolean>;
-const RULES: Record<keyof PhotoHas, (tile: TileKey) => Promise<boolean>> = { walls: hasWalls, lawns: hasLawns, airfields: hasAirfields, flights: hasFlights };
+const RULES: Record<keyof PhotoHas, (tile: TileKey, clean?: PhotoCleaner) => Promise<boolean>> = {
+  walls: (tile) => hasWalls(tile), lawns: (tile) => hasLawns(tile), airfields: (tile) => hasAirfields(tile), flights: hasFlights,
+  yards: async (tile, clean) => await clean?.yards(tile) ?? false,
+};
 const KINDS = Object.keys(RULES) as (keyof PhotoHas)[];
-const lookUp: PhotoLookup = (what, tile) => RULES[what](tile);
-const photoHas = async (tile: TileKey): Promise<PhotoHas> => Object.fromEntries(await Promise.all(KINDS.map(async (what) => [what, await RULES[what](tile)] as const)));
+/** What the map, the heights and, through what cleans it, the photo itself say. */
+export const lookUp = (clean?: PhotoCleaner): PhotoLookup => (what, tile) => RULES[what](tile, clean);
+const photoHas = async (tile: TileKey, clean?: PhotoCleaner): Promise<PhotoHas> => Object.fromEntries(await Promise.all(KINDS.map(async (what) => [what, await RULES[what](tile, clean)] as const)));
 /**
- * Whether a world photo tile is as it is made today (cleanPhoto.ts). One that says nothing of walls, lawns, an airfield or two flights is
- * looked up in the heights and on the map, once a run; without them (no connection) it stays.
+ * Whether a world photo tile is as it is made today (cleanPhoto.ts). One that says nothing of walls, lawns, an airfield, yards or two flights is
+ * looked up in the heights, on the map and, if should has what cleans it, in the photo, once a run; without them (no connection) it stays.
  */
-export async function isPhotoToday(jpeg: Uint8Array, tile: TileKey, should = lookUp): Promise<boolean> {
+export async function isPhotoToday(jpeg: Uint8Array, tile: TileKey, should = lookUp()): Promise<boolean> {
   if (tile.z < CLEAN_FROM) return true;
   // All that a tile can say of them.
   const says = Array.from({ length: 2 ** KINDS.length }, (_, k): PhotoHas => Object.fromEntries(KINDS.map((what, i) => [what, !!(k & 1 << i)]))).find((has) => isClean(jpeg, tile, has));
@@ -281,10 +285,10 @@ export async function isPhotoToday(jpeg: Uint8Array, tile: TileKey, should = loo
 }
 
 /** Downsamples 4 already-baked child JPEGs (2 x 2) into one parent 512 x 512 JPEG with zero network I/O. */
-async function bakeFromChildren(tile: TileKey, outDir: string): Promise<Buffer | undefined> {
+async function bakeFromChildren(tile: TileKey, outDir: string, clean?: PhotoCleaner): Promise<Buffer | undefined> {
   const children = [0, 1, 2, 3].map((k) => ({ z: tile.z + 1, x: tile.x * 2 + k % 2, y: tile.y * 2 + (k >> 1) }));
   const childFiles = children.map((t) => join(outDir, `${tileName(t)}.jpg`));
-  for (const [k, f] of childFiles.entries()) if (!existsSync(f) || !await isPhotoToday(readFileSync(f), children[k])) return undefined;
+  for (const [k, f] of childFiles.entries()) if (!existsSync(f) || !await isPhotoToday(readFileSync(f), children[k], lookUp(clean))) return undefined;
 
   const out = Buffer.alloc(OUT_PX * OUT_PX * 3);
   const positions: [number, number][] = [[0, 0], [TILE, 0], [0, TILE], [TILE, TILE]];
@@ -298,7 +302,7 @@ async function bakeFromChildren(tile: TileKey, outDir: string): Promise<Buffer |
   const jpeg = await sharp(out, { raw: { width: OUT_PX, height: OUT_PX, channels: 3 } })
     .jpeg({ quality: 80, mozjpeg: true })
     .toBuffer();
-  return tile.z < CLEAN_FROM ? jpeg : markClean(jpeg, tile, await photoHas(tile));
+  return tile.z < CLEAN_FROM ? jpeg : markClean(jpeg, tile, await photoHas(tile, clean));
 }
 
 /**
@@ -331,7 +335,7 @@ export async function bakeSingleImageryTile(
       .resize(pixels, pixels)
       .jpeg({ quality, mozjpeg: true })
       .toBuffer();
-    return cleaned ? markClean(jpeg, tile, await photoHas(tile)) : jpeg;
+    return cleaned ? markClean(jpeg, tile, await photoHas(tile, options!.clean)) : jpeg;
   }
   const out = Buffer.alloc(OUT_PX * OUT_PX * 3);
   let filled = 0;
@@ -353,12 +357,12 @@ export async function bakeSingleImageryTile(
     .resize(pixels, pixels)
     .jpeg({ quality, mozjpeg: true })
     .toBuffer();
-  return cleaned ? markClean(jpeg, tile, await photoHas(tile)) : jpeg;
+  return cleaned ? markClean(jpeg, tile, await photoHas(tile, options!.clean)) : jpeg;
 }
 
 /** Bakes one 512 x 512 world imagery tile, downsampling local children when all 4 exist. */
 async function bakeTile(tile: TileKey, sources: readonly WorldImagerySource[], outDir: string, clean?: PhotoCleaner, lacking?: Set<string>): Promise<Buffer | undefined> {
-  const fromKids = await bakeFromChildren(tile, outDir);
+  const fromKids = await bakeFromChildren(tile, outDir, clean);
   if (fromKids) return fromKids;
   return bakeSingleImageryTile(tile, sources, { clean, lacking });
 }
@@ -400,7 +404,7 @@ export async function bakeWorldImagery(
   const fellBack = new FellBack();
   for (const [n, tile] of tiles.entries()) {
     const file = join(outDir, `${tileName(tile)}.jpg`), lacking = new Set<string>();
-    if (!options?.force && existsSync(file) && await isPhotoToday(readFileSync(file), tile)) {
+    if (!options?.force && existsSync(file) && await isPhotoToday(readFileSync(file), tile, lookUp(options?.clean))) {
       skipped++;
       continue;
     }

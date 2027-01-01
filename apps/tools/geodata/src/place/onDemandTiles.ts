@@ -13,6 +13,7 @@ import { CITY_SOURCES } from './cities.ts';
 import { photoCleaner, type Bridge, type PhotoCleaner } from './cleanPhoto.ts';
 import { bakeCityTile } from './cityTiles.ts';
 import { EsaWorldCoverSampler } from './esaWorldCover.ts';
+import { kept } from './kept.ts';
 import { bakeSingleOpenFreeMapAerowayTile } from './openFreeMapAeroways.ts';
 import { bakeSingleOpenFreeMapBuildingTile } from './openFreeMapBuildings.ts';
 import { scannedBuildings, solidOf } from './scanned.ts';
@@ -22,7 +23,7 @@ import {
   WORLD_TREE_ZOOM, type TileKey,
 } from './simCore.ts';
 import { bakeCoarseTerrainTile } from './worldGlobal.ts';
-import { bakeSingleImageryTile, compositeSubTile, isPhotoToday, resolveSourcesById, type PhotoLookup, type WorldImagerySource } from './worldImagery.ts';
+import { bakeSingleImageryTile, compositeSubTile, isPhotoToday, lookUp, resolveSourcesById, type PhotoLookup, type WorldImagerySource } from './worldImagery.ts';
 import { bakeStreetTile } from './treeClearings.ts';
 import { bakePierTile } from './pierTiles.ts';
 import { FOLLOWED } from './photoFlights.ts';
@@ -157,7 +158,7 @@ export function isValidDynamicTile(kind: DynamicTileKind, tile: TileKey): boolea
 /**
  * The tile in the cache; none for one of before (in another format, trees placed or a photo cleaned by other rules),
  * which is baked again (from OpenFreeMap's own cached tile). Trees from a place's own land cover are its builder's to make.
- * should: tells of a photo that says nothing of walls, lawns or an airfield whether it should have them.
+ * should: tells of a photo that says nothing of walls, lawns, an airfield or yards whether it should have them.
  */
 export async function keptWorldTile(kind: DynamicTileKind, file: string, should?: PhotoLookup): Promise<Buffer | undefined> {
   if (!existsSync(file)) return undefined;
@@ -172,8 +173,12 @@ export async function keptWorldTile(kind: DynamicTileKind, file: string, should?
 const cleaners = new Map<string, PhotoCleaner>();
 /** Takes the bridges, their shadows and the boats out of the aerial photo, with that folder's ground tiles (cleanPhoto.ts). */
 export function cleanerFor(db: DatabaseSync, placesDir: string): PhotoCleaner {
-  let one = cleaners.get(placesDir);
-  if (!one) cleaners.set(placesDir, one = photoCleaner({
+  const known = cleaners.get(placesDir);
+  if (known) return known;
+  const read = (t: TileKey) => compositeSubTile(imagerySourcesForTile(db, t), t.z, t.x, t.y);
+  // The colours of most rules are from these.
+  const near: Record<number, typeof read> = { 14: kept(64, read), 15: kept(64, read) };
+  const one = photoCleaner({
     async bridges(tile) {
       const city = cityOf(tile), out: Bridge[] = [], b = tileBounds(tile), NEAR = 0.01;
       if (!city) return out;
@@ -181,7 +186,8 @@ export function cleanerFor(db: DatabaseSync, placesDir: string): PhotoCleaner {
       return [...out, ...scannedBuildings().filter((s) => s.bridge && s.lat > b.south - NEAR && s.lat < b.north + NEAR && s.lon > b.west - NEAR && s.lon < b.east + NEAR).map((s) => ({ centre: s, solid: solidOf(s) }))];
     },
     terrain: (tile) => getOrBakeWorldTile(db, 'terrain', tile, placesDir),
-  }, (z, x, y) => compositeSubTile(imagerySourcesForTile(db, { z, x, y }), z, x, y)));
+  }, (z, x, y) => (near[z] ?? read)({ z, x, y }));
+  cleaners.set(placesDir, one);
   return one;
 }
 
@@ -215,16 +221,16 @@ async function make(db: DatabaseSync, kind: DynamicTileKind, tile: TileKey, plac
   const ext = kind === 'imagery' ? 'jpg' : 'bin';
   const name = tileName(tile);
   const file = join(placesDir, 'tiles', kind, `${name}.${ext}`);
-  const kept = await keptWorldTile(kind, file);
-  if (kept) return none(kept);
+  const should = lookUp(cleanerFor(db, placesDir)), there = await keptWorldTile(kind, file, should);
+  if (there) return none(there);
 
   const key = `${kind}/${name}`;
   const pending = inFlight.get(key);
   if (pending) return pending;
 
   const task = limiters[kind].run(async () => {
-    const kept = await keptWorldTile(kind, file);
-    if (kept) return none(kept);
+    const there = await keptWorldTile(kind, file, should);
+    if (there) return none(there);
     try {
       let out: Buffer | Uint8Array | undefined;
       let detail = '';

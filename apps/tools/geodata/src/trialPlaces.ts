@@ -21,9 +21,10 @@ import { inLanes, lane } from './cityLanes.ts';
 import { openIndex } from './db.ts';
 import { keepFile } from './keepFile.ts';
 import { COMPUTER_SETTINGS, DATA, PLACES_DIR, ROOT } from './paths.ts';
-import { isValidDynamicTile, keptWorldTile, tileToRelease, type DynamicTileKind } from './place/onDemandTiles.ts';
+import { cleanerFor, isValidDynamicTile, keptWorldTile, tileToRelease, type DynamicTileKind } from './place/onDemandTiles.ts';
 import { writePlacesIndex } from './place/placesIndex.ts';
 import { tileName, type TileKey } from './place/simCore.ts';
+import { lookUp } from './place/worldImagery.ts';
 import { dropTrial, placesOf, sizeOf, startTrial, summed, swapTrial, trialChanges, undoSwap, type Changes } from './place/trial.ts';
 
 help(import.meta.url);
@@ -108,7 +109,8 @@ async function main() {
       let tiles = addresses.map(tile);
       if (!addresses.length) {
         const all = readdirSync(folder, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => tile(join(e.parentPath, e.name).slice(folder.length + 1)));
-        for (const one of all) if (!await keptWorldTile(kind, join(places, fileOf(one)))) tiles.push(one);
+        const should = lookUp(cleanerFor(openIndex(), places));
+        for (const one of all) if (!await keptWorldTile(kind, join(places, fileOf(one)), should)) tiles.push(one);
         console.log(`${tiles.length} of ${all.length} ${kind} tiles are made by older rules`);
       }
       process.env.F_LIGHT_PLACES = places;
