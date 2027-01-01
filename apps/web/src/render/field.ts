@@ -563,6 +563,7 @@ export function buildField(
       treesShown = shown;
       nearest?.showAll(shown);
       version = ++versions;
+      stale = true;
       lastEye.x = Infinity; // at the next update
     },
     showBuildings(shown) {
