@@ -6,6 +6,8 @@ import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera.js';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
 import { ShaderStore } from '@babylonjs/core/Engines/shaderStore.js';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js';
+import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator.js';
+import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import type { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture.js';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
@@ -13,7 +15,8 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
 import { Scene } from '@babylonjs/core/scene.js';
 
 registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/\w+$/.test(id) ? `${id}.ts` : id, context) });
-const { createSceneryShade, relate } = await import('../src/render/sceneryShade.ts');
+const { createSceneryShade, receiveShade, relate } = await import('../src/render/sceneryShade.ts');
+const { leaveAircraftOut } = await import('../src/render/aircraftShade.ts');
 
 test('hidden casters are hidden again, also when asking for the map binds it', () => {
   const scene = new Scene(new NullEngine()), tree = MeshBuilder.CreateBox('caster', {}, scene);
@@ -95,4 +98,27 @@ test('a place in one map tells where it is in the others', () => {
       right.forEach((v, k) => { assert.ok(Math.abs(known[k] * part[k] + part[k + 3] - v) < 1e-5); });
     });
   }
+});
+
+test('away from the aircraft\'s shadow the scenery\'s still show, by a shader without the aircraft\'s look-up', async () => {
+  const scene = new Scene(new NullEngine()), sun = new DirectionalLight('sun', new Vector3(-1, -2, 1), scene), wall = MeshBuilder.CreateBox('wall', {}, scene), material = new StandardMaterial('wall', scene);
+  new FreeCamera('camera', new Vector3(0, 2, -5), scene);
+  const own = new ShadowGenerator(64, sun);
+  own.usePercentageCloserFiltering = true;
+  own.addShadowCaster(wall); // with none Babylon takes the light for one without shadows
+  const shade = createSceneryShade(scene, sun, false);
+  receiveShade(material, false);
+  wall.material = material;
+  wall.receiveShadows = true;
+  const drawn = async () => {
+    for (let i = 0; i < 5; i++) { scene.render(); await new Promise((r) => setTimeout(r)); }
+    const { defines, fragmentSourceCode } = wall.subMeshes[0].effect!;
+    assert.match(fragmentSourceCode, /info=computeLighting\([^;]*;\s*#if defined\(SCENERY_SHADE\) && !defined\(SHADOWS\)/, 'put into Babylon\'s own code');
+    return ['SCENERY_SHADE', 'SHADOWS'].map((name) => defines.includes(`#define ${name}\n`));
+  };
+  assert.deepEqual(await drawn(), [true, true]);
+  leaveAircraftOut(wall);
+  wall.receiveShadows = false;
+  assert.deepEqual(await drawn(), [true, false]);
+  shade.dispose();
 });
