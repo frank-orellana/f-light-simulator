@@ -15,7 +15,7 @@ import {
 } from './math.ts';
 import { mix, surfaces, type MixerSpec, type SurfaceName, type Surfaces } from './mixer.ts';
 import {
-  ElectricPower, PistonPower, type BatterySpec, type MotorSpec, type PistonSpec, type PropDrive, type PropSpec,
+  drive, ElectricPower, PistonPower, type BatterySpec, type MotorSpec, type PistonSpec, type PropDrive, type PropSpec,
 } from './propulsion.ts';
 import { airplaneInertia, integrate, type Body } from './rigidBody.ts';
 import type { Air, World } from './world.ts';
@@ -458,7 +458,9 @@ export class ComponentAirplane implements FlightModel {
     // switched back, it runs again.
     const stopped = c.aux?.engineStop === 1 ? (this.power instanceof PistonPower ? -1 : 0) : undefined;
     parts.cutoff = stopped !== undefined;
-    const thrust = this.power.step(stopped ?? out.throttle, dot(vb, this.thrustLine), air.density, dt);
+    drive[0] = stopped ?? out.throttle; drive[1] = dot(vb, this.thrustLine); drive[2] = air.density; drive[3] = dt;
+    this.power.turn();
+    const { thrust } = this.power.state;
     parts.prop = (parts.prop + this.spin * this.power.omega * dt) % (2 * Math.PI);
     addScaled(force, this.thrustLine, thrust);
     setVec(f, this.thrustLine[0] * thrust, this.thrustLine[1] * thrust, this.thrustLine[2] * thrust);

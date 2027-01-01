@@ -11,7 +11,7 @@ import { contactForces, contactResult, resetContactResult, stepWaterCrash, suspe
 import { airborneState, parkedState, type AircraftState, type FlightModel, type SpawnOptions } from './flightModel.ts';
 import type { Controls } from './input.ts';
 import { addScaled, crossInto, magnitude, rotateInto, setVec, unrotateInto, vec3, type Vec3 } from './math.ts';
-import { ElectricPower, type BatterySpec, type MotorSpec, type PowerState, type PropSpec } from './propulsion.ts';
+import { drive, ElectricPower, type BatterySpec, type MotorSpec, type PowerState, type PropSpec } from './propulsion.ts';
 import { DEFAULT_RATES, rateAt, type AxisRates, type QuadRates } from './rates.ts';
 import { integrate, type Body } from './rigidBody.ts';
 import type { World } from './world.ts';
@@ -282,7 +282,9 @@ export class Quadcopter implements FlightModel {
     for (let i = 0; i < 4; i++) {
       const m = this.motors[i], p = this.at[i];
       crossInto(u, s.rates, p);
-      let pushed = m.step(this.outputs[i], dir * (vb[1] + u[1]), air.density, dt);
+      drive[0] = this.outputs[i]; drive[1] = dir * (vb[1] + u[1]); drive[2] = air.density; drive[3] = dt;
+      m.turn();
+      let pushed = m.state.thrust;
       if (dir > 0 && up[1] > 0 && pushed > 0) {
         const hub = ground + rotateInto(arm, q, p)[1];
         const induced = Math.sqrt(pushed / (2 * air.density * area));
