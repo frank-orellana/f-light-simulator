@@ -2,11 +2,6 @@
 
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Maps and content. Finished items go to [DONE.md](../others/DONE.md).
 
-- [ ] A place's own terrain tile whose request fails once is not asked for again: `fetchTerrainTile` (`apps/web/src/render/worldTerrain.ts`)
-      takes the shared tile without a word, and its heights differ (tile 10/292/391 over the National Mall: 0.56 m on average,
-      104 m at one point; 11,292 indices instead of 12,036). Seen once in seven loads; blocking the request shows it every time.
-      - [ ] Ask once more before taking the shared tile, and log it.
-      - [ ] Find out why the two files differ by 104 m at that point.
 - [ ] Terrain meshing at load (0.35 s for Marshfield on desktop):
       - [ ] Measure it on phones first.
       - [ ] If slow: Option 2 (pre-built meshes in the file) or a Web Worker.

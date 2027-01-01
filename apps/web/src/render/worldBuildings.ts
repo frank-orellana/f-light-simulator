@@ -38,7 +38,7 @@ import { createPool } from './pool';
 import { memoryRoom } from '../platform/device';
 import { Footing, type BuildQueue } from './buildQueue';
 import { receiveShade } from './sceneryShade';
-import { fetchSkyline, fetchTileFile, groundUnder, onPaving, pavingOf, type Clearance } from './worldFiles';
+import { fetchSkyline, fetchTileFile, groundUnder, isDue, later, onPaving, pavingOf, type Asked, type Clearance } from './worldFiles';
 
 /** Seconds between checking wanted building tiles around the camera. */
 const EVERY = 0.5;
@@ -98,7 +98,7 @@ const solids = (tile: TileKey, n: number) => `buildings ${tileName(tile)}/${n}`;
 /** Built again where the ground has moved more than this, m. */
 const MOVED = 0.05;
 
-interface TileEntry {
+interface TileEntry extends Asked {
   tile: TileKey;
   status: 'loading' | 'ready' | 'missing';
   buildings?: WorldBuilding[];
@@ -323,10 +323,13 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     if (outdated(entry)) builds.add(entry, () => { if (loaded.get(tileName(entry.tile)) === entry && outdated(entry)) buildTileMeshes(entry); });
   }
 
-  function load(tile: TileKey) {
+  /** Asks for a tile's buildings, or once more for one's whose server did not answer: what came then stays until all is there. */
+  function load(tile: TileKey, entry: TileEntry = { tile, status: 'loading', cells: [], used: clock }) {
     const name = tileName(tile), forMap = map!;
-    const entry: TileEntry = { tile, status: 'loading', cells: [], used: clock };
+    entry.again = undefined;
     loaded.set(name, entry);
+    let silent = false;
+    const noAnswer = () => { silent = true; return undefined; };
     const isGone = () => map !== forMap || loaded.get(name) !== entry;
     /** The city's buildings on it, in place of those of before. */
     const stand = function* (file: ArrayBuffer | Uint8Array) {
@@ -338,15 +341,17 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     };
     let streamed: ArrayBuffer | undefined;
     // One of another version (a places server not started again since) leaves the map's own.
-    const city = cityOf(tile) && fetchTileFile('city', name, CITY_MODELS_VERSION).then((buf) => { if (buf && isCityTile(new Uint8Array(buf))) streamed = buf; }, () => {});
+    const city = cityOf(tile) && fetchTileFile('city', name, CITY_MODELS_VERSION).then((buf) => { if (buf && isCityTile(new Uint8Array(buf))) streamed = buf; }, noAnswer);
     // Its job is before the streamed one's, which waits for the same file.
-    const own = cityOf(tile) && skyline?.then((pack) => {
+    const own = cityOf(tile) && !entry.city && skyline?.then((pack) => {
       const file = pack && tileIn(pack, `city/${name}.bin`);
       if (file && isCityTile(file)) builds.add({}, function* () { if (!isGone() && !streamed) yield* stand(file); });
     });
-    void Promise.all([fetchTileFile('buildings', name, WORLD_BUILDINGS_VERSION), city, own])
+    void Promise.all([fetchTileFile('buildings', name, WORLD_BUILDINGS_VERSION).catch(noAnswer), city, own])
       .then(([buf]) => builds.add({}, function* () {
         if (isGone()) return;
+        if (silent) entry.again = later(clock);
+        if (silent && entry.status === 'ready') return;
         if (!buf && !streamed && !entry.city && !ownIn(tile).length) {
           entry.status = 'missing';
           return;
@@ -356,6 +361,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
           if (streamed) yield* stand(streamed);
           if (isGone()) return;
           entry.status = 'ready';
+          entry.footing = undefined; // built anew with what has come
           if (nearBy.has(name)) queueBuild(entry);
         } catch {
           entry.status = 'missing';
@@ -439,6 +445,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
           if (groundUnder(map, terrainSkip, tile)) load(tile);
         } else {
           entry.used = clock;
+          if (isDue(entry, clock)) load(tile, entry);
           const isCityNew = () => !!entry.city && entry.cityMeshes?.city !== entry.city;
           if (nearBy.has(name) && entry.status === 'ready') queueBuild(entry);
           else if (isCityNew()) builds.add(entry, () => { if (map === forMap && loaded.get(name) === entry && isCityNew()) { buildCity(entry, ready); show(entry, enabled); } });

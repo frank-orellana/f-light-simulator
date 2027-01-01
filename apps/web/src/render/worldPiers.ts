@@ -14,7 +14,7 @@ import { decodeWorldPiers, pierBoxes, WORLD_PIERS_VERSION, WORLD_PIER_ZOOM, worl
 import { createBatch } from './batch';
 import { Footing, type BuildQueue } from './buildQueue';
 import { receiveShade } from './sceneryShade';
-import { fetchTileFile, groundUnder } from './worldFiles';
+import { fetchTileFile, groundUnder, isDue, later, type Asked } from './worldFiles';
 
 /** Seconds between looking which tiles are wanted; tiles kept; built again where the ground moved more than this, m. */
 const EVERY = 0.5, KEEP = 40, MOVED = 0.05;
@@ -29,7 +29,7 @@ const CONCRETE = 14;
 const WOOD = [[0.46, 0.4, 0.33], [0.52, 0.47, 0.4], [0.4, 0.36, 0.31]], STONE = [[0.56, 0.55, 0.53], [0.5, 0.5, 0.49]], PILE = [0.27, 0.23, 0.19];
 
 interface Cell { mesh: Mesh; x: number; z: number; around: number; decks: number; all: number }
-interface TileEntry { tile: TileKey; status: 'loading' | 'ready' | 'missing'; piers: WorldPier[]; cells: Cell[]; footing?: Footing; used: number }
+interface TileEntry extends Asked { tile: TileKey; status: 'loading' | 'ready' | 'missing'; piers: WorldPier[]; cells: Cell[]; footing?: Footing; used: number }
 
 /** The triangles of some decks, their piles last; round a middle, so that the numbers stay small. */
 export class Decks {
@@ -170,7 +170,7 @@ export function createWorldPiers(scene: Scene, builds: BuildQueue) {
   function load(tile: TileKey) {
     const name = tileName(tile), entry: TileEntry = { tile, status: 'loading', piers: [], cells: [], used: clock };
     loaded.set(name, entry);
-    void fetchTileFile('piers', name, WORLD_PIERS_VERSION).then((file) => {
+    void fetchTileFile('piers', name, WORLD_PIERS_VERSION).catch(() => { entry.again = later(clock); return undefined; }).then((file) => {
       if (loaded.get(name) !== entry) return;
       entry.piers = file ? decodeWorldPiers(file) : [];
       entry.status = entry.piers.length ? 'ready' : 'missing';
@@ -207,7 +207,7 @@ export function createWorldPiers(scene: Scene, builds: BuildQueue) {
       eyeZ = z;
       for (const tile of worldPierTilesAround(map.origin!, x, z, REACH[scenery], WORLD_PIER_ZOOM)) {
         const entry = loaded.get(tileName(tile));
-        if (entry) {
+        if (entry && !isDue(entry, clock)) {
           entry.used = clock;
           queueBuild(entry);
         } else if (groundUnder(map, terrainSkip, tile)) load(tile);

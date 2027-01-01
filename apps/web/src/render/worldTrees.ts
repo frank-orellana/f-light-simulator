@@ -27,7 +27,7 @@ import { WORLD_TREE_ZOOM, worldTree, WorldTreeTile, worldTreeTilesAround } from 
 import { memoryRoom } from '../platform/device';
 import { reportMissing } from '../platform/errors';
 import { Footing, type BuildQueue } from './buildQueue';
-import { fetchTileFile, groundUnder, onPaving, pavingOf, type Clearance } from './worldFiles';
+import { fetchTileFile, groundUnder, isDue, later, onPaving, pavingOf, type Asked, type Clearance } from './worldFiles';
 import { createWorldImpostorTemplate, createWorldTreeCasters, loadTreeImpostors, type TreeImpostors } from './vegetation';
 
 /** Seconds between checking wanted tree tiles around the camera. */
@@ -56,7 +56,7 @@ const sameBox = (a: TreeBox | undefined, b: TreeBox | undefined) => a === b
 /** Planted again where the ground has moved more than this, m. */
 const MOVED = 0.1;
 
-interface TileEntry {
+interface TileEntry extends Asked {
   tile: TileKey;
   status: 'loading' | 'ready' | 'missing';
   trees?: WorldTreeTile;
@@ -279,7 +279,8 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
         }
       })
       .catch(() => {
-        if (loaded.get(name) === entry) entry.status = 'missing';
+        entry.status = 'missing';
+        entry.again = later(clock);
       });
   }
 
@@ -358,7 +359,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
         const name = tileName(tile);
         active.add(name);
         const entry = loaded.get(name);
-        if (!entry) {
+        if (!entry || isDue(entry, clock)) {
           // Only fetch z14 world trees once ground exists under the tile (avoids 404s on unbaked regions).
           if (groundUnder(map, terrainSkip, tile)) load(tile);
         } else {

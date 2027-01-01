@@ -17,7 +17,7 @@ import { tileName, tileOf, tileRect, type TileKey } from '@f-light/core/worldTil
 import { localToGeo, outlineSpans, random } from '@f-light/core/map';
 import { decodeWorldWater, WATER_SIDE, wetShare, WORLD_WATER_VERSION, WORLD_WATER_ZOOM, type WaterTile } from '@f-light/core/worldWater';
 import type { BuildQueue } from './buildQueue';
-import { fetchTileFile } from './worldFiles';
+import { fetchTileFile, isDue, later, type Asked } from './worldFiles';
 
 /** Pixels a side of each picture; half its side, m (6 and 27 m a pixel): the far one goes past the haze (scene.ts). */
 const PX = 1024, NEAR = 3200, FAR = 14_000;
@@ -132,6 +132,7 @@ vec3 shadeWater(vec3 base, vec3 world, vec3 eye, float wet) {
 `;
 
 /** A picture's middle, and half its side, m. */
+interface WaterEntry extends Asked { tile: TileKey; water?: WaterTile; wet?: number }
 interface Place { x: number; z: number; half: number }
 /** One of the two pictures. */
 interface Picture extends Place { texture: RawTexture; data: Uint8Array; there: boolean; stale: boolean; painted: number }
@@ -191,7 +192,7 @@ export function createWorldWater(scene: Scene, builds: BuildQueue) {
   };
   const waves = ripples(scene), near = picture('waterNear', NEAR), far = picture('waterFar', FAR);
   /** The tiles asked for; none in it yet, or not to be had. */
-  const tiles = new Map<string, { tile: TileKey; water?: WaterTile; wet?: number }>();
+  const tiles = new Map<string, WaterEntry>();
   let map: FieldMap | undefined, clock = 0, sun: readonly [number, number, number] = [0, 1, 0], sea = -1e9;
   /** How much the water here is the open sea's, 0 to 1 (undefined: no tile yet), and its colour so. */
   let open: number | undefined, body = INLAND;
@@ -265,7 +266,7 @@ export function createWorldWater(scene: Scene, builds: BuildQueue) {
   }
 
   function load(tile: TileKey) {
-    const name = tileName(tile), entry: { tile: TileKey; water?: WaterTile; wet?: number } = { tile };
+    const name = tileName(tile), entry: WaterEntry = { tile };
     tiles.set(name, entry);
     fetchTileFile('water', name, WORLD_WATER_VERSION).then((file) => {
       if (file) builds.addGround(entry, () => {
@@ -275,7 +276,7 @@ export function createWorldWater(scene: Scene, builds: BuildQueue) {
         map!.world?.setWater(tile, entry.water);
         near.stale = far.stale = true;
       });
-    }).catch(() => {}); // the ground's height tells the sea, as without it
+    }).catch(() => { entry.again = later(clock); }); // till then the ground's height tells the sea
     return entry;
   }
 
@@ -318,7 +319,7 @@ export function createWorldWater(scene: Scene, builds: BuildQueue) {
       let known = 0, share = 0;
       for (let ty = a.y; ty <= b.y; ty++) for (let tx = a.x; tx <= b.x; tx++) {
         const tile = { z: WORLD_WATER_ZOOM, x: (tx + n) % n, y: ty };
-        const { wet } = tiles.get(tileName(tile)) ?? load(tile);
+        const was = tiles.get(tileName(tile)), { wet } = was && !isDue(was, clock) ? was : load(tile);
         if (wet !== undefined) { known++; share += wet; }
       }
       if (known) colour(share / known, dt);

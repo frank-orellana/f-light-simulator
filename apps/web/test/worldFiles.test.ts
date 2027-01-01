@@ -3,7 +3,7 @@ import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 
 // Without Vite: import.meta.env is given here, and of the platform only where a tile is and a report that goes nowhere.
-const PLATFORM = 'data:text/javascript,export const placeFetch = fetch, remoteTileAt = async (file, of) => ({ url: `https://places.test/${await of ?? ""}${file}`, packed: false }), reportMissing = () => {};';
+const PLATFORM = 'data:text/javascript,export const placeFetch = fetch, askPlace = fetch, remoteTileAt = async (file, of) => ({ url: `https://places.test/${await of ?? ""}${file}`, packed: false }), reportMissing = () => {};';
 registerHooks({
   resolve: (id, context, next) => (/platform\/(placeFiles|places|errors)$/.test(id) ? { url: PLATFORM, shortCircuit: true } : next(id === './isTile' ? './isTile.ts' : id, context)),
   load: (url, context, next) => {
@@ -67,12 +67,33 @@ test('a server that makes each tile is asked for four fine photos at a time, and
   assert.equal(asked.length, 11);
 });
 
-test('a photo no source has is told from one whose server did not answer, which may have it later', async () => {
-  const { fetchPhoto } = await import('../src/render/worldFiles.ts');
+test('a photo or tile no source has is told from one whose server did not answer, which is asked for again 15 s later', async () => {
+  const { fetchPhoto, fetchTileFile, isDue, later } = await import('../src/render/worldFiles.ts');
   let status = 404;
   Object.assign(globalThis, { __OWN_TILES__: [], caches: undefined, fetch: async () => { if (!status) throw new TypeError('offline'); return new Response('', { status }); } });
   assert.equal(await fetchPhoto('17/2/2'), undefined);
-  for (status of [503, 0]) await assert.rejects(fetchPhoto('17/2/2'));
+  assert.equal(await fetchTileFile('trees', '14/2/2'), undefined);
+  for (const none of [503, 0]) {
+    status = none;
+    await assert.rejects(fetchPhoto('17/2/2'));
+    await assert.rejects(fetchTileFile('trees', '14/2/2'));
+    status = 200;
+    assert.ok(await fetchTileFile('trees', '14/2/2'));
+  }
+  const [known, silent] = [{}, { again: later(3) }];
+  assert.ok(!isDue(known, 1e6));
+  assert.ok(!isDue(silent, 17));
+  assert.ok(isDue(silent, 18.1));
+  // A server that is gone is asked now and then; once it is back all that was missed is due at once.
+  status = 503;
+  for (let i = 0; i < 4; i++) await assert.rejects(fetchTileFile('trees', '14/2/2'));
+  const missed = { again: later(3) };
+  assert.ok(!isDue(missed, 4));
+  const { now } = Date;
+  Date.now = () => now() + 6000;
+  status = 200;
+  try { await fetchTileFile('trees', '14/2/2'); } finally { Date.now = now; }
+  assert.ok(isDue(missed, 4));
 });
 
 test('a tile Geodata makes again is asked for again, and the kept one serves without a connection; a store\'s is kept for good', async () => {

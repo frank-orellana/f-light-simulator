@@ -5,7 +5,7 @@ import { MAX_TERRAIN_ZOOM, tileRect, WORLD_PHOTO_VERSION, type TileKey } from '@
 import { readPack, tileIn } from '@f-light/core/tilePacks';
 import { reportMissing } from '../platform/errors';
 import { answered, countKept, fetching } from '../platform/downloads.ts';
-import { placeFetch } from '../platform/placeFiles';
+import { askPlace, placeFetch } from '../platform/placeFiles';
 import { remoteTileAt, type TileSource } from '../platform/places';
 import { cacheKey } from '../platform/urlPath.ts';
 import { isTile } from './isTile';
@@ -27,6 +27,8 @@ const remade = (res: Response) => Number(/max-age=(\d+)/.exec(res.headers.get('c
 /** After NONE requests in a row without an answer the server is taken as gone, and only what is kept is used for AWAY_MS. */
 const NONE = 4, AWAY_MS = 5_000;
 let unanswered = 0, lastAsked = 0;
+/** How often it was gone and came back. */
+let timesGone = 0;
 async function ask(url: string): Promise<Response> {
   if (unanswered >= NONE && Date.now() - lastAsked < AWAY_MS) throw new Error('No connection: ' + url);
   lastAsked = Date.now();
@@ -37,6 +39,7 @@ async function ask(url: string): Promise<Response> {
     unanswered++;
     throw new Error(`${res.status} ${url}`);
   }
+  if (unanswered >= NONE) timesGone++;
   unanswered = 0;
   return res;
 }
@@ -74,6 +77,15 @@ async function inTurn<T>(ask: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Seconds until a tile or photo is asked for again whose server did not answer. One it does not have is not. */
+const AGAIN = 15;
+/** What a layer knows of a tile; again: its server did not answer, and when to ask once more (later). */
+export interface Asked { again?: { at: number; gone: number } }
+/** For a tile whose server did not answer; clock: the layer's, s. */
+export const later = (clock: number) => ({ at: clock + AGAIN, gone: timesGone });
+/** Whether to ask for it once more: after AGAIN, or as soon as a server that was gone is back. */
+export const isDue = ({ again }: Asked, clock: number) => !!again && (clock > again.at || (again.gone !== timesGone && unanswered < NONE));
+
 /** Tiles being read, and when the last one was in, ms; 0: none yet. */
 let reading = 0, lastCame = 0;
 async function read<T>(body: Promise<T>): Promise<T> {
@@ -110,13 +122,27 @@ export async function fetchRemoteTile(file: string, of?: TileSource): Promise<Re
 
 const OWN = __OWN_TILES__;
 /**
- * The game's own copy of a tile (terrain/13/2466/3037.bin); undefined: not fetched. Asked only in the
+ * The game's own copy of a tile (terrain/13/2466/3037.bin); undefined: not fetched; rejected: no answer. Asked only in the
  * area where it has that layer's and zoom's: asking for each tile, and then the places server, was some
  * 600 requests for nothing in one flight over Boston, each a wait on a phone.
  */
 export async function fetchOwnTile(file: string): Promise<Response | undefined> {
   const [layer, zoom, column, row] = file.split('/'), area = OWN[`${layer}/${zoom}`], x = parseInt(column, 10), y = parseInt(row, 10);
-  return area && x >= area[0] && x <= area[1] && y >= area[2] && y <= area[3] ? fetch(`tiles/${file}`).catch(() => undefined) : undefined;
+  if (!area || x < area[0] || x > area[1] || y < area[2] || y > area[3]) return undefined;
+  const res = await fetch(`tiles/${file}`);
+  if (res.status >= 500) throw new Error(`${res.status} ${file}`);
+  return res;
+}
+
+/** The first source's file that is one; undefined: none has it; rejected: none of those that answered, and another did not. */
+async function firstOf(is: (res: Response) => boolean, ...sources: (() => Promise<Response | undefined>)[]): Promise<Response | undefined> {
+  const silent: unknown[] = [];
+  for (const source of sources) {
+    const res = await source().catch((err: unknown) => { silent.push(err); return undefined; });
+    if (res && is(res)) return res;
+  }
+  if (silent.length) throw silent[0];
+  return undefined;
 }
 
 /** A photo past the finest heights (imagery/17/…): a coarser one stands in for it. */
@@ -147,33 +173,25 @@ export async function fetchPhoto(name: string, bundled?: FieldMap['bundledTiles'
 }
 
 async function photoFile(name: string, bundled?: FieldMap['bundledTiles'], of?: TileSource): Promise<Blob | undefined> {
-  const isImg = (r: Response | undefined): r is Response => !!r?.ok && (r.headers.get('content-type') || '').startsWith('image/');
-  const kept = bundled?.get(`tiles/imagery/${name}.jpg`), packed = kept && await placeFetch(kept).catch(() => undefined);
-  if (packed && isImg(packed)) return packed.blob();
-  const local = await fetchOwnTile(`imagery/${name}.jpg`);
-  if (isImg(local)) return local.blob();
-  const remote = await fetchRemoteTile(`imagery/${name}.jpg?v=${WORLD_PHOTO_VERSION}`, of);
-  return isImg(remote) ? read(remote.blob()) : undefined;
+  const kept = bundled?.get(`tiles/imagery/${name}.jpg`);
+  const photo = await firstOf((res) => res.ok && !!res.headers.get('content-type')?.startsWith('image/'),
+    async () => (kept ? askPlace(kept) : undefined), () => fetchOwnTile(`imagery/${name}.jpg`), () => fetchRemoteTile(`imagery/${name}.jpg?v=${WORLD_PHOTO_VERSION}`, of));
+  return photo && read(photo.blob());
 }
 
 /**
  * A layer's tile (tiles/<layer>/<name>.bin): the game's own copy, else the places server's; undefined:
- * neither has it. version: its format's, asked for by address, as the browser keeps those of before.
+ * neither has it; rejected: one did not say, and may have it later (isDue). version: its format's, asked for by address, as the browser keeps those of before.
  */
 export async function fetchTileFile(layer: string, name: string, version?: number, of?: TileSource): Promise<ArrayBuffer | undefined> {
   waiting++;
   try {
-    return await tileFile(`${layer}/${name}.bin${version ? `?v=${version}` : ''}`, of);
+    const path = `${layer}/${name}.bin${version ? `?v=${version}` : ''}`;
+    const file = await firstOf(isTile, () => fetchOwnTile(path), () => fetchRemoteTile(path, of));
+    return file && await read(file.arrayBuffer());
   } finally {
     waiting--;
   }
-}
-
-async function tileFile(file: string, of?: TileSource): Promise<ArrayBuffer | undefined> {
-  const local = await fetchOwnTile(file);
-  if (local && isTile(local)) return local.arrayBuffer();
-  const remote = await fetchRemoteTile(file, of).catch(() => undefined);
-  return remote && isTile(remote) ? read(remote.arrayBuffer()) : undefined;
 }
 
 /** A place's skyline (FieldMap.skyline): its city tiles, by name (city/14/4957/6058.bin); undefined: it can't be read. */

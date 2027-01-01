@@ -1703,7 +1703,7 @@ So the order matters (`startScene` and `menuLoading` in `App.vue`):
    has not made yet, a few at a time, so after a place is built anew its first flight waits for them: 11.7 s at the Grand Canyon, 5.5 s
    and less once they are made. Fine photos (past zoom 15) alone are therefore waited for only while something comes, 3 s at most
    without (`tilesAwaited` in `worldFiles.ts`), and Geodata is asked for four of them at a time, so that the ground and the trees get
-   past them. A photo whose server did not answer is asked for again after 15 s, but not one it said it does not have.
+   past them. A photo or tile whose server did not answer is asked for again after 15 s, or as soon as a server that was gone is back (`isDue` in `render/worldFiles.ts`), but not one it said it does not have.
 
 Another graphics preset in a flight builds the map's own scenery anew, with new shaders, and what has no shader yet is
 not drawn. So that the ground does not go for a moment (0.1 to 0.4 s on a PC):

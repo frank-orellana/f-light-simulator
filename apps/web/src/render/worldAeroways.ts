@@ -36,7 +36,7 @@ import { createParkedAirliners } from './parkedAirliners';
 import { ribbonOf } from './ribbon';
 import { receiveShade } from './sceneryShade';
 import { createTaxiwaySigns, signSolids } from './taxiwaySigns';
-import { fetchTileFile, groundUnder } from './worldFiles';
+import { fetchTileFile, groundUnder, isDue, later, type Asked } from './worldFiles';
 
 /** Seconds between checking wanted aeroway tiles around the camera. */
 const EVERY = 0.5;
@@ -55,7 +55,7 @@ const HOLD_LINE = 0.3, HOLD_DASH = 0.9;
 
 type Pt2 = [number, number];
 
-interface TileEntry {
+interface TileEntry extends Asked {
   tile: TileKey;
   status: 'loading' | 'ready' | 'missing';
   data?: WorldAeroways;
@@ -438,7 +438,8 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
         }
       })
       .catch(() => {
-        if (loaded.get(name) === entry) entry.status = 'missing';
+        entry.status = 'missing';
+        entry.again = later(clock);
       });
   }
 
@@ -494,7 +495,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
         const name = tileName(tile);
         active.add(name);
         const entry = loaded.get(name);
-        if (!entry) {
+        if (!entry || isDue(entry, clock)) {
           if (groundUnder(map, terrainSkip, tile)) load(tile);
         } else {
           entry.used = clock;

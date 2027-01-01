@@ -29,7 +29,7 @@ import { receiveShade } from './sceneryShade';
 import type { Stretch } from './ribbon';
 import { groundUnder, layRibbons, OUT, streetTiles } from './streetRibbons';
 import type { TerrainPart } from './terrain';
-import { fetchTileFile, onPaving, pavingOf } from './worldFiles';
+import { fetchTileFile, isDue, later, onPaving, pavingOf, type Asked } from './worldFiles';
 
 /** Side of a tile, m: at 125 the draws alone cost the kPad 1 ms a frame more. */
 const SIDE = 250;
@@ -111,7 +111,7 @@ export function createStreets(scene: Scene, map: FieldMap, parts: readonly Terra
   let lastSpare = 0;
   const squares = new Map<string, Square>(), meshes = new Set<Mesh>(), wanted: Square[] = [];
   /** The world's tiles asked for, and the streets that have come and wait to be cut up. */
-  const asked = new Set<string>(), arrived: Street[] = [];
+  const asked = new Map<string, Asked>(), arrived: Street[] = [];
   /** The one being made. */
   let begun: { square: Square; steps: Generator<undefined, void> } | undefined;
   /** Files still on their way, and whether the squares near the eye are known. */
@@ -137,12 +137,13 @@ export function createStreets(scene: Scene, map: FieldMap, parts: readonly Terra
 
   function load(tile: TileKey) {
     const name = tileName(tile);
-    if (asked.has(name)) return;
-    asked.add(name);
+    const known = asked.get(name), entry: Asked = {}, now = () => performance.now() / 1000;
+    if (known && !isDue(known, now())) return;
+    asked.set(name, entry);
     coming++;
     fetchTileFile('streets', name, STREET_FILE_VERSION).then((file) => {
       if (file && !gone) for (const street of decodeStreetTile(file, tile, origin!, have)) arrived.push(street);
-    }).catch(reportAsyncError).finally(() => { coming--; });
+    }, () => { entry.again = later(now()); }).catch(reportAsyncError).finally(() => { coming--; });
   }
 
   function forget(square: Square) {
