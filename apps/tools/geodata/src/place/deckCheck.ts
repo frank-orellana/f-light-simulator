@@ -13,8 +13,8 @@ const STEP = 1;
 const ROOM = 2;
 /** Faults this near to each other are one, m; the feet of legs stand by themselves. */
 const NEAR = 40, NEAR_FEET = 6;
-/** Something solid this tall that ends in the air is a leg, m, if it covers as much as that, m², and ends within this of its middle, m: a truss's bars are thinner, a deep deck or an arch longer, and a cross beam has legs on both sides. */
-const LEG = { tall: 10, area: 3, wide: 35 };
+/** A leg that ends in the air covers as much as this, m²: a truss's bars are thinner. */
+const LEG_AREA = 3;
 /** What stands this near to a bridge is looked at with it, m: walls and decks beside it. */
 const BESIDE = 20;
 /** A building with most of its underside this high over its foot is a footbridge or a roof on legs, m. */
@@ -57,14 +57,14 @@ export function checkDecks(tile: TileKey, read: (kind: 'city' | 'terrain', tile:
   for (const deck of decks) for (let f = 0; f < deck.of.own; f++) for (const [px, pz, share, py, up] of spread(deck.of.points, deck.of.faces[f].corners, STEP)) {
     const { of } = deck, x = deck.x + px, z = deck.z + pz, y = footOf(deck) + py;
     if (up > 0) area += share;
-    const foot = of.sea && up < 0 && faces.under(x, y, z, () => land(x, z));
-    if (foot && foot.solid >= LEG.tall && y - foot.from >= ROOM && !faces.reaches(x, y + LEG.tall / 2, z, LEG.wide) && !faces.between(x, y - 1, z, LEG.wide) && !faces.goesOn(x, y, z, LEG.wide)) spots.push({ kind: 'leg', x, z, from: foot.from, to: y, area: share, room: share * (y - foot.from) });
+    const foot = of.sea && up < 0 && faces.leg(x, y, z, () => land(x, z));
+    if (foot && y - foot.from >= ROOM) spots.push({ kind: 'leg', x, z, from: foot.from, to: y, area: share, room: share * (y - foot.from) });
     const bare = faces.bare(x, y, z, up, () => land(x, z));
     if (!bare) continue;
     if (up < 0) { if (y - Math.max(0, land(x, z)) >= ROOM) spots.push({ kind: 'no top', x, z, ...bare, area: share, room: 0 }); }
     else if (bare.to - bare.from >= ROOM && solids.wayOut([x, (bare.from + y) / 2, z], out, land, 0) && open(deck, x, (bare.from + y) / 2, z)) spots.push({ kind: 'solid', x, z, ...bare, area: share, room: share * (y - bare.from) });
   }
-  return { area, faults: grouped(spots).filter((g) => g.kind !== 'leg' || g.area >= LEG.area).map(({ x, z, ...fault }) => { const [lat, lon] = localToGeo(origin, x, z); return { ...fault, lat, lon }; }) };
+  return { area, faults: grouped(spots).filter((g) => g.kind !== 'leg' || g.area >= LEG_AREA).map(({ x, z, ...fault }) => { const [lat, lon] = localToGeo(origin, x, z); return { ...fault, lat, lon }; }) };
 }
 
 function placed({ points: p }: CityBuilding, x: number, z: number): Omit<Stands, 'of'> {

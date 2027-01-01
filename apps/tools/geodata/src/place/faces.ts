@@ -13,6 +13,8 @@ const CELL = 4;
 const WAYS = 12, SIGHT = 60;
 /** A leg beside a beam is no thinner than this, m. */
 const BESIDE = 2;
+/** Something solid this tall that ends in the air is a leg, m, if it ends within this of its middle, m: a truss's bars are thinner, a deep deck or an arch longer, and a cross beam has legs on both sides. */
+const LEG = { tall: 10, wide: 35 };
 /** x east, y up, z north, triangles wound as the game's (their cross product points in). */
 export class Faces {
   private readonly cells = new Map<number, number[]>();
@@ -35,11 +37,11 @@ export class Faces {
     }
   }
 
-  /** The level faces at x, z, from the lowest: their heights, and which way they face (over 0: up). Of a sheet's two sides its underside comes first. */
-  over(x: number, z: number): { y: number; up: number }[] {
+  /** The level faces at x, z, from the lowest: their heights, and which way they face (over 0: up); level: and those more upright than usual, down to this. Of a sheet's two sides its underside comes first. */
+  over(x: number, z: number, level = LEVEL): { y: number; up: number }[] {
     const t = this.all, found: { y: number; up: number }[] = [];
     for (const f of this.cells.get(key(cellOf(x), cellOf(z))) ?? []) {
-      if (Math.abs(t[f + 10]) <= LEVEL) continue;
+      if (Math.abs(t[f + 10]) <= level) continue;
       const ax = t[f] - x, az = t[f + 2] - z, bx = t[f + 3] - x, bz = t[f + 5] - z, cx = t[f + 6] - x, cz = t[f + 8] - z;
       const a = bx * cz - bz * cx, b = cx * az - cz * ax, c = ax * bz - az * bx, all = a + b + c;
       if (!all || Math.min(a, b, c) * Math.sign(all) < 0 || Math.max(a, b, c) * Math.sign(all) < 0) continue;
@@ -52,11 +54,16 @@ export class Faces {
 
   /** Of a place on a level face, what is bare of a face that ought to be there: under a top, the room down to the next thing, if that is no underside; an underside with nothing over it, itself. */
   bare(x: number, y: number, z: number, up: number, ground = () => 0): { from: number; to: number } | undefined {
-    const over = this.over(x, z), at = (o: { y: number }) => Math.abs(o.y - y) < SHEET;
+    // A side that leans in by a hair is the top of what is under it: along a road that climbs, a strip of its edge as wide as that.
+    const over = this.over(x, z, up < 0 ? 0 : LEVEL), at = (o: { y: number }) => Math.abs(o.y - y) < SHEET;
     if (up < 0) return over.some((o) => o.y > y + SHEET || (o.up > 0 && at(o))) ? undefined : { from: y, to: y };
     if (over.some((o) => o.up < 0 && at(o))) return undefined;
     const below = over.findLast((o) => o.y < y && !at(o));
-    return below && below.up < 0 ? undefined : { from: Math.max(0, ground(), below?.y ?? 0), to: y };
+    if (below && below.up < 0) return undefined;
+    // What ends inside it, a brace in a tower's strut, has its own top there: the underside that closes both is farther down.
+    let within = 1;
+    for (let i = over.length - 1; i >= 0 && within; i--) if (over[i].y < y && !at(over[i])) within += Math.sign(over[i].up);
+    return within ? { from: Math.max(0, ground(), below?.y ?? 0), to: y } : undefined;
   }
 
   /** Of a place on an underside that is about level: the air under it, down to the next thing, and how much solid is over it, m. Nothing for one that is inside something. */
@@ -91,6 +98,12 @@ export class Faces {
       for (let d = BESIDE; d <= far && at !== undefined; d += BESIDE) { const last: number = at; at = this.over(x + d * Math.cos(angle), z + d * Math.sin(angle)).find((o) => o.up < 0 && Math.abs(o.y - last) <= BESIDE)?.y; }
       return at !== undefined;
     });
+  }
+
+  /** Of a place on an underside: the air under it, as `under`, if it is the foot of a leg. */
+  leg(x: number, y: number, z: number, ground = () => 0): ReturnType<Faces['under']> {
+    const foot = this.under(x, y, z, ground);
+    return foot && foot.solid >= LEG.tall && !this.reaches(x, y + LEG.tall / 2, z, LEG.wide) && !this.between(x, y - 1, z, LEG.wide) && !this.goesOn(x, y, z, LEG.wide) ? foot : undefined;
   }
 
   /** Whether something solid stands on both sides of a point, level, no farther than this: a beam's legs. */

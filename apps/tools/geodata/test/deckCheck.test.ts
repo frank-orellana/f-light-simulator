@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { checkDecks, type DeckFault } from '../src/place/deckCheck.ts';
 import { otherSides } from '../src/place/decks.ts';
 import { emptyCover, encodeCityTile, tileBounds, type CityBuilding } from '../src/place/simCore.ts';
+import { Faces } from '../src/place/faces.ts';
 import type { Solid } from '../src/place/solid.ts';
 
 /** x east, y up, z north; the sides a box has: all but those named. */
@@ -58,6 +59,25 @@ test('a deck that is seen from below only has no top, until it gets one', () => 
   const [fault] = check(under).faults;
   assert.deepEqual([fault.kind, Math.round(fault.area)], ['no top', 600]);
   assert.deepEqual(check(closed(under)).faults, []);
+});
+
+/** What is bare at a place, of these things. */
+const bare = (x: number, y: number, z: number, up: number, ...of: Solid[]) => {
+  const faces = new Faces(), { points, triangles } = whole(...of);
+  faces.add(points.flat(), triangles.flat());
+  return faces.bare(x, y, z, up);
+};
+
+test('the edge of a thick plate has a top, where its side leans in by a hair', () => {
+  const lean: Solid = { ...deck, points: deck.points.map(([x, y, z]) => [x, y, y > 11 && !z ? 0.03 : z]) };
+  assert.equal(bare(30, 10, 0.015, -1, lean), undefined);
+  assert.deepEqual(bare(30, 10, 0.015, -1, { ...lean, triangles: lean.triangles.slice(2, 4) }), { from: 10, to: 10 });
+});
+
+test('a brace whose top ends inside a closed post, over another brace, is no solid air; without the post it is', () => {
+  const post = box([20, 24], [-4, 40], [3, 7]), lower = box([10, 23], [20, 22], [3.5, 6.5]), brace = box([10, 23], [25, 26], [3.5, 6.5], 'under');
+  assert.equal(bare(22, 26, 5, 1, post, lower, brace), undefined);
+  assert.deepEqual(bare(22, 26, 5, 1, lower, brace), { from: 22, to: 26 });
 });
 
 test('a pier that ends in the air is a leg without a foot; one down into the water is none, nor is a bar or a deep cross beam', () => {
