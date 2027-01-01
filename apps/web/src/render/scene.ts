@@ -386,6 +386,8 @@ export function startRenderer(
     before?.drop();
     before = undefined;
   }
+  /** Not made in setMap: a field keeps it, and with it all that setMap's own functions keep, so each field the one before it. */
+  const skipTrees = (box: Parameters<typeof worldTrees.setSkip>[0]) => { worldTrees.setSkip(box); };
   function setMap(map: FieldMap, keep = false) {
     const old = field, aids = airfieldAids, drop = () => { old?.dispose(); aids?.dispose(); };
     if (!keep) dropBefore();
@@ -403,7 +405,7 @@ export function startRenderer(
     worldAeroways.setMap(map, scenery);
     previewMarkers?.setMap(map);
     rings?.setMap(map);
-    field = buildField(scene, map, paint, scenery, season, world.water, world.baseTexture, (box) => worldTrees.setSkip(box), builds);
+    field = buildField(scene, map, paint, scenery, season, world.water, world.baseTexture, skipTrees, builds);
     airfieldAids = createAirfieldAids(scene, map, scenery);
     if (world.coversOrigin) field.showFallbackGround(false);
     fieldMap = map;
