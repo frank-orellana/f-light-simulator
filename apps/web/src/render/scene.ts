@@ -1014,7 +1014,7 @@ export function startRenderer(
       // Not drawn where nobody sees it: only made ready.
       builds.run(readied ? undefined : 'menu');
       // Half built, they would be asked for shaders that they do not keep.
-      const all = !unfinished && !cabinSteps && shadersAhead(readied ? AHEAD_MS : AHEAD_STILL, !field || !!(buildsNeeded() || slicesUnderWay()));
+      const all = !unfinished && !cabinSteps && shadersAhead(readied ? AHEAD_MS : AHEAD_STILL, !field);
       readied ||= all;
       if (sceneryOnTheWay()) settled = 0;
       else if (all) settled++;
