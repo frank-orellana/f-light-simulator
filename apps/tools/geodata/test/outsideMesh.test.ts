@@ -61,6 +61,14 @@ test('a house is solid and the air under a porch\'s roof is not, though its unde
   assert.ok(!solid(0, 5, 16));
 });
 
+test('the air under a narrow overhang is not solid, though most of its roof stands on the house', () => {
+  // One roof over both, and of both its halves the middle is over the house.
+  const walls = box([0, 0, -1], [5, 12, 2.6], STONE, ROOF).slice(2), edge = box([0, 9, 2.6], [5, 12, 4], STONE, ROOF).slice(2);
+  const solid = solidIn(partsOf([...walls, ...edge, ...quad([0, 12, -1], [0, 12, 4], [5, 12, 4], [5, 12, -1], ROOF)]));
+  for (const x of [0.5, 1, 2, 3, 4, 4.5]) assert.ok(!solid(x, 5, 3.6), `${x}: under it`);
+  assert.ok(solid(1, 11, 3.6) && solid(1, 5, 0), 'the roof, the house');
+});
+
 test('a shaft open under what stands on it is solid, and a bow over a dome gets no lid in the air', () => {
   const shaft = box([-3, 0, -3], [3, 20, 3], STONE, STONE).slice(2), cap = box([-4, 20, -4], [4, 24, 4], ROOF, ROOF);
   assert.ok(solidIn(partsOf([...shaft, ...cap]))(0, 10, 0));

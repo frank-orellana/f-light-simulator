@@ -144,10 +144,10 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       open. Not less slope for the paving: it would cover the runways.
 - [ ] The ground stands through some piers' decks, as its heights have the pier itself in them: 39 of 395 round Boston, by 0.4 m in the middle one and up to
       3.9 m (85 before sea piers were raised to 3.3 m over the water, core `worldPiers.ts`). One height per outline, or a step shows between its parts.
-- [ ] Air that is solid by landmarks from outside, 1 m and more from anything one sees (`ceilings` in geodata's `place/outsideMesh.ts`; points
-      in the air tried at random): Boston City Hall under its overhangs (223 of 20,208), American Indian museum under its ledges (134 of 17,269), African
-      American History museum behind its lattice and under its porch (85 of 13,690), Supreme Court between columns and wall (57 of 16,532).
-      Pieces (`PIECE`) of 4 m instead of 8 halve it, but the American Indian museum then has 21,000 triangles instead of 9,800: left so for now.
+- [ ] Air that is solid by landmarks from outside, 1 m and more from anything one sees, what is left (`ceilings` in geodata's `place/outsideMesh.ts`).
+      Of 20,000 points in the air tried at random by each of the 27: 177 in all (442 before pieces were asked at four places and split down to 4 m,
+      for 9 % more triangles): African American History museum 64 (behind its lattice, with few ways of sight open), Boston City Hall 47,
+      Supreme Court 32, American Indian museum 10, the others 0 to 7.
       `check-bridges` warns of another kind: a roof's edge, a cornice or a terrace that has a top and no underside in the model, so the air under it
       is solid, mostly within 1 m of the wall: 40 on the Mall and 28 in Boston, most of it at the State House (415 m² of edges). At Fenway Park
       five are farther than 2 m from a wall (some 50 m², under the stands).

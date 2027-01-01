@@ -31,8 +31,8 @@ export interface Placing {
 const GROUND = { level: 0.9, area: 40, high: 2, own: 1 };
 /** What lies on a face and is narrower than this is left out, m: seams between a roof's tiles, ribs, a window's bars. From 140 m, one pixel. Near: how near its middle has to be to the face. */
 const LINE = { wide: 0.15, near: 0.3 };
-/** Tops are looked under in pieces no longer than this, m. */
-const PIECE = 8;
+/** Tops are looked under in pieces no longer than this, m; and in ones down to `least` where there is air under a part of one only, or it starts not `like` as high, m. Undersides are in steps of `step`, for pieces beside each other to become one. */
+const PIECE = { most: 8, least: 4, like: 1.5, step: 0.25 };
 /** The library's colours are stronger and darker than our light and photos show them: so much of their colour stays, and they are lightened by this power. */
 const TONE = { colour: 0.65, light: 0.85 };
 /** What starts no higher than this over its own ground stands on it, m. */
@@ -231,7 +231,11 @@ function farBlocks(faces: readonly OutsideFace[], paint: (c: Colour) => Colour):
 function fewer(faces: OutsideFace[]): OutsideFace[] {
   const { low, high } = blockOf(faces), long = Math.max(high[0] - low[0], high[1] - low[1], high[2] - low[2]);
   if (long <= SLIGHT) return faces;
-  const { points, triangles } = solidOf(faces), [few] = MeshoptSimplifier.simplify(new Uint32Array(triangles.flat()), new Float32Array(points.flat()), 3, 0, Math.min(FINE, FINER * long), ['LockBorder', 'ErrorAbsolute']);
+  return simpler(faces, Math.min(FINE, FINER * long), ['LockBorder']);
+}
+/** In fewer faces, none farther than `off` from where they were, m. */
+function simpler(faces: readonly OutsideFace[], off: number, how: 'LockBorder'[]): OutsideFace[] {
+  const { points, triangles } = solidOf(faces), [few] = MeshoptSimplifier.simplify(new Uint32Array(triangles.flat()), new Float32Array(points.flat()), 3, 0, off, [...how, 'ErrorAbsolute']);
   return Array.from({ length: few.length / 3 }, (_, t): OutsideFace => ({ colour: faces[0].colour, p: [points[few[3 * t]], points[few[3 * t + 1]], points[few[3 * t + 2]]] }));
 }
 
@@ -246,14 +250,20 @@ function ceilings(faces: readonly OutsideFace[], sight: Sight): OutsideFace[] {
   // Asked piece by piece, as a roof's edge over a wall is not to hollow the house. How far under the top the air starts, 0: nowhere, NaN: not the same all over, and done.
   const add = (p: OutsideFace['p'], f: OutsideFace, from: number) => { if (from > 0) out.push({ ...f, p: [p[0], p[2], p[1]].map((q) => [q[0], q[1] - from, q[2]]) as unknown as OutsideFace['p'] }); };
   const under = (p: OutsideFace['p'], f: OutsideFace): number => {
-    const [a, b, c] = p, mids = [[a, b], [b, c], [c, a]].map(([q, r]): Point => [(q[0] + r[0]) / 2, (q[1] + r[1]) / 2, (q[2] + r[2]) / 2]);
-    if (Math.max(...[[a, b], [b, c], [c, a]].map(([q, r]) => Math.hypot(q[0] - r[0], q[2] - r[2]))) > PIECE) {
-      const four = [[a, mids[0], mids[2]], [mids[0], b, mids[1]], [mids[2], mids[1], c], mids] as unknown as OutsideFace['p'][], from = four.map((t) => under(t, f)), least = Math.min(...from);
-      if (Math.max(...from) - least < 1 && (least > 0 || Math.max(...from) === 0)) return least;
-      four.forEach((t, i) => add(t, f, from[i]));
-      return NaN;
+    const long = Math.max(...p.map((q, i) => Math.hypot(q[0] - p[(i + 1) % 3][0], q[2] - p[(i + 1) % 3][2])));
+    if (long <= PIECE.most) {
+      const middle = [0, 1, 2].map((k) => (p[0][k] + p[1][k] + p[2][k]) / 3) as unknown as Point, from = airUnder(middle, f);
+      const like = (at: Point) => { const d = airUnder(at, f); return d > 0 === from > 0 && Math.abs(d - from) < PIECE.like; };
+      if (long <= PIECE.least || p.every((q) => like([0, 1, 2].map((k) => 0.3 * middle[k] + 0.7 * q[k]) as unknown as Point))) return from < PIECE.step ? from : Math.floor(from / PIECE.step) * PIECE.step;
     }
-    const [x, y, z] = [0, 1, 2].map((k) => (a[k] + b[k] + c[k]) / 3);
+    const [a, b, c] = p, mids = [[a, b], [b, c], [c, a]].map(([q, r]): Point => [(q[0] + r[0]) / 2, (q[1] + r[1]) / 2, (q[2] + r[2]) / 2]);
+    const four = [[a, mids[0], mids[2]], [mids[0], b, mids[1]], [mids[2], mids[1], c], mids] as unknown as OutsideFace['p'][], from = four.map((t) => under(t, f)), least = Math.min(...from);
+    if (Math.max(...from) - least < 1 && (least > 0 || Math.max(...from) === 0)) return least;
+    four.forEach((t, i) => add(t, f, from[i]));
+    return NaN;
+  };
+  /** How far under a place on a top the air starts; 0: nowhere. */
+  const airUnder = ([x, y, z]: Point, f: OutsideFace): number => {
     let next = 0;
     for (const o of cells.get(cell(x, z)) ?? []) { const h = o === f ? undefined : heightOn(o.p, x, z); if (h !== undefined && h < y - 0.02 && h > next) next = h; }
     const airy = (d: number) => sight.airy([x + 1e-3, y - d, z + 1e-3]);
@@ -266,7 +276,7 @@ function ceilings(faces: readonly OutsideFace[], sight: Sight): OutsideFace[] {
     return Math.max(THICK, above);
   };
   for (const f of levels) if (way(f.p)[1] > 0) add(f.p, f, under(f.p, f));
-  return out;
+  return out.length ? simpler(out, 0.02, []) : out;
 }
 /** A tower's shaft that ends open under what stands on it gets a top there, which nobody sees, to be solid: only one without a yard, whose walls are all on its outline. */
 function lidded(faces: OutsideFace[], sight: Sight): OutsideFace[] {
