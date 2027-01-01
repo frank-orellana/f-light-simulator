@@ -1886,14 +1886,24 @@ Slow on every phone, and worst when the game starts. Time until the first scene 
 So the order matters (`startScene` and `menuLoading` in `App.vue`):
 1. The start menu's aircraft, alone. It loads under the welcome and the mode screen, and the menu
    keeps every aircraft it has loaded (`turntable.ts`): choosing a map does not load it again.
-2. Once the player has picked no other for 2 s, or taps Fly: the 3D view, with the model of the
-   aircraft in the menu (`prepareModel` in `scene.ts`), then the scenery.
-3. Fly on the map already built keeps it.
+2. Once it turns, the files of the map that is chosen: what the flight will ask for first, one behind the other at low priority
+   (`mapAhead.ts`, `aheadFiles.ts`), into the places' own store or the browser's cache. None is unpacked, read or drawn, and there is no second 3D view:
+   the menu is a canvas with a turning aircraft. Another map chosen drops what is left of the last one's. On a connection that saves data it does not happen.
+   A file that the menu gave up on is asked for again by the flight.
+3. At Fly the menu's aircraft stops, and the flight's view is made (`startFlight`, App.vue), once; the next flights have it already, and the map
+   stays built, not drawn, while the menu is up. A map's own ground and every tile of ground are worked out in a worker (`groundMaker.ts`),
+   during which the page makes the view and asks for shaders.
    **A material of the streamed world needs a stand-in** (`standInFor`, `standIns.ts`), which asks for its shader at the start; without one Firefox
-   holds the picture while it is made. Every tile of ground is worked out in a worker (`groundMaker.ts`).
+   holds the flight while it is made.
 4. A free flight then starts under a loading screen, held, until nothing round the start is missing (`sceneryWaits` in `scene.ts`:
-   tiles and photos on their way, builds, shaders), 12 s at most (`settleScenery` in `App.vue`). Meanwhile the build queue
-   takes 100 ms of a frame, not 2 to 8, still the oldest job first (far parts of a city whose skyline already stands there are not waited for, `addFar`): Babylon draws solid meshes in the order they came into
+   tiles and photos on their way, builds; then `sceneryReady`, shaders), 12 s at most (`settleScenery` in `App.vue`). Meanwhile nothing is drawn, the
+   build queue works between the frames for 60 ms at a time (`buildUnseen`), and twice a second what there is asks for its shaders, one mesh of each sort
+   (`shadersReady`). Ground comes first, then the rest, then the photos, and the trees' pictures last (`pictureTurn`): Firefox has the page wait with a
+   large upload until the shaders asked for before are made. Far parts of a city whose skyline already stands there are not waited for (`addFar`), and take their turn with the rest
+   once one flies: as the last of all a headset had Boston's only after 28 s.
+   Who goes into VR meanwhile sees the headset's own loading view until the first picture, which waits until all of it is there: drawn before, the
+   Mall had black trees (their pictures wait in `pictureTurn`, taken for there) and no city for 7 s.
+   Jobs of one kind are done oldest first: Babylon draws solid meshes in the order they came into
    the scene, so an order of building stays for the whole flight (newest first loaded no sooner and made the Quest 3 miss
    3 to 4.5 % of its frames instead of 1 %). Once a z9 tile or photo has come, all finer ones on the way down are asked
    for at once (`worldTerrain.ts`): level by level the Mall's photos took 5.3 s, now 2.4 s. The loading screen, High,
@@ -1911,7 +1921,6 @@ not drawn. So that the ground does not go for a moment (0.1 to 0.4 s on a PC):
 - the scenery as it was stays until the new one has its shaders and trees, 5 s at most (`before` in `scene.ts`);
 - the world's trees and houses stay too, tile by tile: trees until the new ones' shader has drawn any (`before` in `worldTrees.ts`), 5 s at most, houses until all
   cells of their tile are built (`before` in `worldBuildings.ts`). `test/leftBehind.test.ts` looks for both in every frame, and for what would stay behind;
-- behind the menu the new one is drawn until it is ready (`warm`);
 - a pass over the whole picture (`fxaa.ts`) goes on the camera only once its shader is made: until then it shows nothing at all;
 - a light is turned off only once it is off the scene's list (`sceneryShade.ts`): Babylon draws with the shader it had while
   the next is made, but not for a mesh that lost a light.
@@ -1929,7 +1938,20 @@ The 20 s from the first moment the player sees it, Fly pressed 1.5 s after the m
 - **Thin instances are frozen with `freezeStill` (`tiles.ts`)**, not `freezeWorldMatrix`: Babylon goes through every copy again for
   bounds it has. A map's trees at once: 433-717 ms in one frame with the CPU 4× slower, gone.
 
-From Fly, it waits for what is left of the scenery, in the menu; a player who looks longer waits less.
+From Fly to flying, and the frames over 50 ms in the menu before it. High, cold, 1 January 2027; main (1e21721d) / with the map built behind the menu (perf/first-seconds-8) / now.
+The laptop: 2 runs, Radeon integrated, Chromium at 3440 × 1440, Firefox at 1920 × 1080; the phones one run each.
+
+| | Fly after 1.5 s in the menu, s | Fly after 10 s, s | Menu, over 50 ms |
+|---|---|---|---|
+| Boston, laptop, Firefox | 12.8 / 6.7 / 8.5 | 7.1 / 1.3 / 7.9 | 21 / 25 / 0 |
+| Boston, laptop, Chromium | 8.3 / 5.0 / 6.4 | 3.3 / 1.5 / 6.3 | 23 / 10 / 0 |
+| Marshfield, laptop, Firefox | 8.8 / 4.8 / 7.2 | 4.3 / 1.4 / 6.7 | 16 / 27 / 0 |
+| Marshfield, laptop, Chromium | 5.6 / 3.2 / 4.8 | 2.3 / 1.5 / 4.8 | 19 / 10 / 0 |
+| Boston, S21 Ultra | 7.9 / 12.1 / 6.0 | 2.9 / 1.5 / 6.2 | 25 / 15 / 0 |
+| Marshfield, kPad, Low | 9.8 / 7.6 / 7.6 | 2.9 / 1.8 / 8.6 | 27 / 35 / 0 |
+
+So no device needs a still aircraft in the menu. Who stays there long waits longer after Fly than when the map was built meanwhile: the price of a menu that is only a menu.
+The menu downloads 64 MB for Boston and 18 MB for Marshfield (the map's own 56 and 9), all in after some 4 s here.
 
 **What makes the first seconds stutter** (`pnpm bench --first --why`, RTX 2060, 3440 × 1440, 2026-12-30), and so what to keep to:
 
@@ -1957,6 +1979,7 @@ From Fly, it waits for what is left of the scenery, in the menu; a player who lo
   large upload (`SyncPing` in a profile), and the canvas's own size, which Babylon asks several times a frame (kept in `shaderFences.ts`, 0.5 s).
 - **What is never drawn is not brought up to date**: the aircraft's shadow map is fitted to where its parts are, once, and one not drawn yet was still at
   the map's middle: no shadow until the aircraft moved (`sun.ts`).
+- Chrome opens the computer's sound device at the first click, which holds the page for 0.5 s of the Fly wait. Asking for the devices before did not help.
 
 `pnpm bench --menu`, CPU 4× slower (2026-12-15), Low / Medium, s: the first aircraft shows 1.9 / 1.9, another picked
 0.6 / 0.6, Fly until the menu closes 4.6 / 13.7, until the model shows 3.8 / 11.9.
@@ -2005,7 +2028,7 @@ to reload, and telemetry has a `fatal` `frames_failed`. The guard costs less tha
 Check: `pnpm playthrough "frames throw"`.
 
 The preview (`preview.ts`) and the flight (`scene.ts`) are two engines with a WebGL context each, so
-a model is still parsed and compiled twice.
+a model is parsed and compiled twice; the flight's only at Fly.
 
 On players' devices: `pnpm stats`, "Aircraft models by device", from the `model_load` events (which
 `?debug=1` also writes to the console). A flight model's time is mostly spent while the player is in the

@@ -31,6 +31,12 @@ In one session, in this order. Details: [platforms.md](platforms.md), "Quest 3 i
       yours do, and is it held at a good place and tilt? It still moves by the grip. Also flying with the Xbox pad or the Pocket instead of the remotes.
 
 ## Fly it and say what to change
+- [ ] The start menu is now an empty canvas with the turning aircraft: until Fly only the map's files are downloaded, nothing of it is built.
+      In the menu: does the aircraft turn without a stop, also in Firefox, on your laptop and on the phone? After Fly: is the loading screen too long
+      for you (Boston, High, laptop: some 6 to 8 s, whether you wait in the menu or not; before, 3 to 7 s after 10 s in the menu and up to
+      13 s if you pressed Fly at once)? Is all that is near there when it goes, and does the far city come in unnoticed a few seconds later?
+      Your choice: leave it so, or build the map behind the menu again (Fly after 1 to 2 s, but the aircraft stands still for the first
+      3 to 5 s). Between them: start to build when the last step before Fly is opened. The aircraft turns everywhere: no device needed it still.
 - [ ] The Ground view on a screen: the radio below is your 3D model too, its sticks moving with yours and the video on its screen (phone, tablet and computer).
       Its antennas are left out, as they stood before the aircraft. Now smaller and leaning back.
       Move it with a finger or the mouse, size it with two fingers or the wheel, double tap or click to put it back: good size and tilt to start with?
