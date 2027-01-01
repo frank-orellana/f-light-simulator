@@ -9,7 +9,7 @@
 //   1. Apron concrete polygons  (zOffset +2.0, zOffsetUnits +30)
 //   2. Taxiway asphalt ribbons  (zOffset +1.5, zOffsetUnits +24)
 //   3. Yellow centrelines, hold-short bars & H (zOffset +1.0, zOffsetUnits +18)
-// Each also lies a fraction of a millimetre over the one before (onGround.ts, LIFTS).
+// Each also lies a fraction of a millimetre over the one before (onGround.ts, LIFTS). The lines are never thinner than a pixel (thinLines.ts).
 // Runways (+0.5 / +12) sit above centrelines; local (+2.5/+36) and world (+3/+42) terrain sit below.
 // Loaded tiles also register surface hit-testers into FieldMap.world so wheels roll smoothly
 // on asphalt/concrete and streamed trees stay clear of taxiways and aprons.
@@ -32,13 +32,14 @@ import {
 } from '@f-light/core/worldAeroways';
 import { noShine } from './noShine';
 import { Footing, type BuildQueue } from './buildQueue';
-import { createShapes, GroundTriangles, joined, Laid, layShapes, LIFTS, slabTop, type GroundPart, type OnGround, type Shapes } from './onGround';
+import { createLines, createShapes, GroundTriangles, joined, Laid, layShapes, LIFTS, slabTop, type GroundPart, type OnGround, type Shapes } from './onGround';
 import { createParkedAirliners } from './parkedAirliners';
 import { ribbonOf } from './ribbon';
 import { receiveShade } from './sceneryShade';
 import { Seams } from './seams';
 import { standInFor } from './standIns';
 import { createTaxiwaySigns, signSolids } from './taxiwaySigns';
+import { SIDE, thinLines } from './thinLines';
 import { AEROWAY_REACH } from '@f-light/core/startTiles';
 import { fetchTileFile, groundUnder, isDue, later, type Asked } from './worldFiles';
 import type { createWorldPiers } from './worldPiers';
@@ -163,6 +164,10 @@ function appendRibbon(shapes: Shapes, points: readonly Pt2[], halfWidth: number,
     const base = addCorner(shapes, ...from.left);
     for (const [x, z] of [from.right, to.right, to.left]) addCorner(shapes, x, z);
     shapes.indices.push(base, base + 1, base + 3, base + 1, base + 2, base + 3);
+    if (shapes.sides) for (const [{ left, right }, first] of [[from, -1], [to, 1]] as const) {
+      const x = (right[0] - left[0]) / 2, z = (right[1] - left[1]) / 2;
+      shapes.sides.push(x, z, first, x, z, -first);
+    }
   }
 }
 
@@ -186,6 +191,8 @@ function appendRingOutline(shapes: Shapes, x: number, z: number, innerR: number,
     const ca = Math.cos(a), sa = Math.sin(a);
     inner.push(addCorner(shapes, x + ca * innerR, z + sa * innerR));
     outer.push(addCorner(shapes, x + ca * outerR, z + sa * outerR));
+    const half = (outerR - innerR) / 2;
+    shapes.sides?.push(ca * half, sa * half, -1, ca * half, sa * half, 1);
   }
   for (let i = 0; i < sides; i++) {
     const next = (i + 1) % sides;
@@ -280,11 +287,13 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
   lineMat.specularColor = Color3.Black();
   lineMat.zOffset = 1;
   lineMat.zOffsetUnits = 18;
+  thinLines(lineMat);
   receiveShade(lineMat, false);
   noShine(lineMat);
   lineMat.freeze();
   standInFor(scene, apronMat, { uvs: true, shadows: true });
   standInFor(scene, taxiMat, { shadows: true });
+  standInFor(scene, lineMat, { shadows: true });
 
   const parked = createParkedAirliners(scene, builds);
   const signs = createTaxiwaySigns(scene);
@@ -313,7 +322,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
   }
 
   /** A layer of a tile, one mesh; none where nothing is in it. */
-  function meshOf(name: string, { positions, indices }: OnGround, material: StandardMaterial, cx: number, cz: number): Mesh {
+  function meshOf(name: string, { positions, indices, sides }: OnGround, material: StandardMaterial, cx: number, cz: number): Mesh {
     const data = new VertexData();
     data.positions = positions;
     data.normals = levelNormals(positions.length);
@@ -321,6 +330,10 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
     data.indices = indices;
     const mesh = new Mesh(name, scene);
     data.applyToMesh(mesh);
+    if (material === lineMat) {
+      mesh.setVerticesData(SIDE, sides, false, 3);
+      mesh.alphaIndex = 1; // after the streets, before all else seen through
+    }
     mesh.material = material;
     mesh.position.set(cx, 0, cz);
     mesh.isPickable = false;
@@ -333,9 +346,9 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
   /** A tile's shapes: aprons and helipads, taxiways, and what is painted on them. In steps, as an apron's outline may take ms to cut up. */
   function* shapesOf({ aprons, taxiways, helipads }: WorldAeroways, bars: readonly HoldBar[], r: TileRect, decks: readonly (Structure | undefined)[]) {
     const width = r.x1 - r.x0, depth = r.z1 - r.z0, at = ([u, v]: readonly [number, number]): Pt2 => [r.x0 + u * width, r.z0 + v * depth];
-    const apron = createShapes(), pave = createShapes(), line = createShapes();
+    const apron = createShapes(), pave = createShapes(), line = createLines();
     /** Those on a pier. */
-    const padApron = createShapes(), padLine = createShapes();
+    const padApron = createShapes(), padLine = createLines();
     for (const { ring } of aprons) {
       const { pts, tris } = triangulatePolygon(ring.map(at));
       if (!tris.length) continue;

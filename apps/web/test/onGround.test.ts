@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TerrainChunk } from '@f-light/core/terrain';
-import { GroundTriangles, Laid, layShapes, slabTop, type GroundPart, type OnGround, type Shapes, joined } from '../src/render/onGround.ts';
+import { createLines, GroundTriangles, Laid, layShapes, slabTop, type GroundPart, type OnGround, type Shapes, joined } from '../src/render/onGround.ts';
+import { ribbonOf } from '../src/render/ribbon.ts';
 
 const hills = (x: number, z: number) => 2 * Math.sin(x / 17) + Math.cos(z / 11);
 
@@ -161,8 +162,36 @@ test("paving over the map's own slab lies on the slab's top, all of it, and on t
 });
 
 test('what is laid on a pier and what lies on the ground beside it become one', () => {
-  const one = (x: number, y: number) => ({ positions: new Float32Array([x, y, 0, x + 1, y, 0, x, y, 1]), normals: new Float32Array(0), indices: new Uint32Array([0, 1, 2]) });
-  const { positions, normals, indices } = joined(one(0, 1), one(5, 3));
+  const one = (x: number, y: number) => ({ positions: new Float32Array([x, y, 0, x + 1, y, 0, x, y, 1]), normals: new Float32Array(0), sides: new Float32Array([1, 0, -1, 1, 0, 1, 1, 0, y]), indices: new Uint32Array([0, 1, 2]) });
+  const { positions, normals, indices, sides } = joined(one(0, 1), one(5, 3));
+  assert.deepEqual([...sides].slice(8, 10).concat(sides[17]), [1, 1, 3]);
   assert.deepEqual([...indices], [0, 1, 2, 3, 4, 5]);
   assert.deepEqual([positions.length, positions[9], positions[10], normals.length], [18, 5, 3, 0]);
+});
+
+test("each corner of a painted line knows the line's middle beside it, also where the ground cuts it and at a bend", () => {
+  const land = ground(-100, -100, 5, 40), half = 0.14, lines = createLines();
+  for (const { from, to } of ribbonOf([[-60, -50], [10, 5], [70, 8]], half)) {
+    const first = lines.corners.length / 2;
+    for (const [{ left, right }, out] of [[from, -1], [to, 1]] as const) for (const [[x, z], side] of (out < 0 ? [[left, -1], [right, 1]] : [[right, 1], [left, -1]]) as [[number, number], number][]) {
+      lines.corners.push(x, z);
+      lines.sides.push((right[0] - left[0]) / 2, (right[1] - left[1]) / 2, side);
+    }
+    lines.indices.push(first, first + 1, first + 3, first + 1, first + 2, first + 3);
+  }
+  const now = { tiles: () => [], partsIn: () => [land], heightAt: () => 0 }, job = layShapes([{ shapes: lines, lift: 0 }, { shapes: { corners: [0, 0, 9, 0, 0, 9], indices: [0, 1, 2] }, lift: 0 }], 10, 20, now, new GroundTriangles(), new Laid(false));
+  let step = job.next();
+  while (!step.done) step = job.next();
+  const [{ positions: p, sides }, plain] = step.value!.parts;
+  assert.ok(sides.length === p.length && p.length > 3 * 100);
+  assert.equal(plain.sides.length, 0); // not those of the layer before
+  for (let i = 0; i < p.length; i += 3) {
+    const [x, z] = [10 + p[i] - sides[i] * sides[i + 2], 20 + p[i + 2] - sides[i + 1] * sides[i + 2]];
+    const off = Math.min(...[[-60, -50, 10, 5], [10, 5, 70, 8]].map(([ax, az, bx, bz]) => {
+      const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
+      return Math.hypot(x - ax - t * (bx - ax), z - az - t * (bz - az));
+    }));
+    assert.ok(off < 1e-3, `${off} beside the middle at ${x}, ${z}`);
+    assert.ok(Math.abs(sides[i + 2]) < 1.001 && Math.abs(Math.hypot(sides[i], sides[i + 1]) - half) < 0.01);
+  }
 });

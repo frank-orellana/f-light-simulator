@@ -35,8 +35,8 @@ export function slabTop({ x, z, width, length, top, heading = 0 }: Pick<Structur
   return { x, z, positions, normals: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], indices: [0, 1, 2, 0, 2, 3], x0: x - wide, z0: z - deep, x1: x + wide, z1: z + deep, top };
 }
 
-/** What to draw; positions from the place it was laid round, the height as it is. normals: none where not asked for. */
-export interface OnGround { positions: Float32Array; normals: Float32Array; indices: Uint32Array }
+/** What to draw; positions from the place it was laid round, the height as it is. normals: none where not asked for. sides: of a painted line (Shapes), else none. */
+export interface OnGround { positions: Float32Array; normals: Float32Array; indices: Uint32Array; sides: Float32Array }
 
 /** Of each triangle: x, y, z and the normal of its three corners, its area from above twice over, the box it lies in, and whether it is on a seam: 1, 0, or -1 until asked. */
 const CORNER = 6, AREA = 3 * CORNER, BOX = AREA + 1, SEAM = BOX + 4, TRIANGLE = SEAM + 1;
@@ -207,6 +207,12 @@ export class Laid {
   private lift = 0;
   /** x and z of a place on the lower side of each step it closed, one after the other. */
   private beside: number[] = [];
+  private sides = new Float32Array(0);
+  /** What `sides` is at a place: for each of its three numbers, how much more a metre along x and along z, and at the place (sx, sz). */
+  private readonly slope = new Float64Array(9);
+  private sided = false;
+  private sx = 0;
+  private sz = 0;
 
   /** shaded: with the ground's normals. */
   constructor(shaded: boolean) { this.shaded = shaded; }
@@ -218,6 +224,26 @@ export class Laid {
     this.lift = lift;
     this.corners = this.used = 0;
     this.beside = [];
+    this.sided = false;
+  }
+
+  /** The sides (Shapes) of the next triangle's corners, from p, q and r on in the list: what is cut from it gets its own share of them. */
+  side(sides: ArrayLike<number>, p: number, q: number, r: number, px: number, pz: number, qx: number, qz: number, rx: number, rz: number) {
+    const { slope } = this, ux = qx - px, uz = qz - pz, vx = rx - px, vz = rz - pz, area = ux * vz - uz * vx || Infinity;
+    this.sided = true;
+    this.sx = px;
+    this.sz = pz;
+    for (let k = 0; k < 3; k++) {
+      const at = sides[p + k], u = sides[q + k] - at, v = sides[r + k] - at;
+      slope[3 * k] = (u * vz - v * uz) / area;
+      slope[3 * k + 1] = (v * ux - u * vx) / area;
+      slope[3 * k + 2] = at;
+    }
+  }
+
+  private sideAt(corner: number, x: number, z: number) {
+    const { sides, slope } = this;
+    for (let k = 0; k < 3; k++) sides[3 * corner + k] = slope[3 * k] * (x - this.sx) + slope[3 * k + 1] * (z - this.sz) + slope[3 * k + 2];
   }
 
   /** Lays p, q, r on the ground, either way round. */
@@ -239,6 +265,10 @@ export class Laid {
       const positions = this.positions = roomFor(this.positions, 3 * (corners + n));
       const normals = this.normals = this.shaded ? roomFor(this.normals, 3 * (corners + n)) : this.normals;
       const indices = this.indices = roomFor(this.indices, this.used + 3 * (n - 2));
+      if (this.sided) {
+        this.sides = roomFor(this.sides, 3 * (corners + n));
+        for (let i = 0; i < n; i++) this.sideAt(corners + i, shape[2 * i], shape[2 * i + 1]);
+      }
       for (let i = 0, o = 3 * corners; i < n; i++, o += 3) {
         const x = shape[2 * i], z = shape[2 * i + 1];
         const wb = ((x - ax) * (cz - az) - (z - az) * (cx - ax)) / area, wc = ((bx - ax) * (z - az) - (bz - az) * (x - ax)) / area, wa = 1 - wb - wc;
@@ -274,8 +304,10 @@ export class Laid {
         if (Math.abs(s1 - s0) < ON || !seams.below(line, side, s0, y0, s1, y1)) continue;
         const { found } = seams, count = found.length / 3, from = this.corners, back = s1 < s0;
         const positions = this.positions = roomFor(this.positions, 3 * (from + 2 * count)), indices = this.indices = roomFor(this.indices, this.used + 6 * count);
+        if (this.sided) this.sides = roomFor(this.sides, 3 * (from + 2 * count));
         for (let k = 0; k < count; k++) for (const low of AXES) {
           const o = 3 * (from + 2 * k + low), s = found[3 * k];
+          if (this.sided) this.sideAt(from + 2 * k + low, axis ? s : line.at, axis ? line.at : s);
           positions[o] = (axis ? s : line.at) - this.x0;
           positions[o + 1] = found[3 * k + 1 + low] + lift + (low ? -UNDER : OVER);
           positions[o + 2] = (axis ? line.at : s) - this.z0;
@@ -296,7 +328,7 @@ export class Laid {
   /** All of them, in lists of their own. beside: where else the ground's height matters to them, x and z of each place. */
   take(): OnGround & { beside: number[] } {
     const { corners, used, beside } = this;
-    return { beside, positions: this.positions.slice(0, 3 * corners), normals: this.normals.slice(0, this.shaded ? 3 * corners : 0), indices: this.indices.slice(0, used) };
+    return { beside, positions: this.positions.slice(0, 3 * corners), normals: this.normals.slice(0, this.shaded ? 3 * corners : 0), indices: this.indices.slice(0, used), sides: this.sides.slice(0, this.sided ? 3 * corners : 0) };
   }
 }
 
@@ -309,12 +341,16 @@ export function joined(a: OnGround, b: OnGround): OnGround {
     return all;
   };
   const from = a.positions.length / 3;
-  return { positions: both(a.positions, b.positions), normals: both(a.normals, b.normals), indices: both(a.indices, b.indices.map((i) => i + from)) };
+  return { positions: both(a.positions, b.positions), normals: both(a.normals, b.normals), sides: both(a.sides, b.sides), indices: both(a.indices, b.indices.map((i) => i + from)) };
 }
 
-/** Flat shapes seen from above, not yet on the ground: x and z of each corner, and three corners a triangle. */
-export interface Shapes { corners: number[]; indices: number[] }
+/**
+ * Flat shapes seen from above, not yet on the ground: x and z of each corner, and three corners a triangle. sides, of painted lines
+ * only: of each corner x and z from the line's middle to its right edge there, and how far out it is itself, -1 to 1 (thinLines.ts).
+ */
+export interface Shapes { corners: number[]; indices: number[]; sides?: number[] }
 export const createShapes = (): Shapes => ({ corners: [], indices: [] });
+export const createLines = () => ({ ...createShapes(), sides: [] as number[] });
 
 /** The box round shapes. */
 function boxOf(all: readonly Shapes[]): TileRect {
@@ -332,10 +368,11 @@ function boxOf(all: readonly Shapes[]): TileRect {
 const STEP = 1;
 
 /** Lays the shapes' triangles from the t-th index on, for a ms or so: the index to go on from. */
-function layFrom(t: number, { corners: c, indices }: Shapes, ground: GroundTriangles, laid: Laid): number {
+function layFrom(t: number, { corners: c, indices, sides }: Shapes, ground: GroundTriangles, laid: Laid): number {
   const until = performance.now() + STEP;
   do {
     const p = 2 * indices[t], q = 2 * indices[t + 1], r = 2 * indices[t + 2];
+    if (sides) laid.side(sides, 3 * indices[t], 3 * indices[t + 1], 3 * indices[t + 2], c[p], c[p + 1], c[q], c[q + 1], c[r], c[r + 1]);
     laid.triangle(ground, c[p], c[p + 1], c[q], c[q + 1], c[r], c[r + 1]);
     t += 3;
   } while (t < indices.length && performance.now() < until);
