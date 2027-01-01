@@ -55,7 +55,7 @@ const around = await serve((req, res) => {
 const pageAt = `http://localhost:${around.port}/`;
 const EVERYTHING = 'autoplay; fullscreen; gamepad; screen-wake-lock; xr-spatial-tracking; clipboard-write';
 
-const IGNORED = [/Failed to load resource: the server responded with a status of 404/, /\[blocked\]|permissions? policy|feature policy/i];
+const IGNORED = [/Failed to load resource: the server responded with a status of 404/, /\[blocked\]|permissions? policy|feature policy/i, /Cookie .signed. has been rejected/]; // the last is an answer of the try
 const problems: string[] = [], told: [string, string][] = [];
 const tell = (what: string, how: unknown) => { told.push([what, String(how)]); console.log(`  ${what}: ${how}`); };
 
@@ -147,7 +147,9 @@ try {
     tell('An arrow key in flight', `${(await seen(frame)).keydown > before ? 'arrives' : 'does not arrive'}, and the page around ${await scrolled() > 0 ? 'scrolls' : 'stays'}`);
     await page.mouse.wheel(0, 200);
     await page.waitForTimeout(1000);
-    tell('The mouse wheel in flight', `the page around ${await scrolled() > 0 ? 'scrolls' : 'stays'}`);
+    const moved = await scrolled();
+    tell('The mouse wheel in flight', `the page around ${moved > 0 ? 'scrolls' : 'stays'}`);
+    if (moved > 0) problems.push('in flight, the keys or the mouse wheel scroll the page around the game');
     await page.evaluate(() => { scrollTo(0, 0); });
     await page.mouse.click(600, 20); // on the page around, and back
     const away = (await seen(frame)).keydown;
@@ -160,11 +162,12 @@ try {
     const tab = await popup;
     tell('A tab of its own from the game', tab ? 'opens' : 'does not open');
     await tab?.close();
+    await page.bringToFront(); // Firefox leaves it behind, where nothing is drawn or pressed
     await game.click({ position: { x: 480, y: 200 } });
     tell('Full screen asked for after a click', await frame.evaluate(() => Promise.race([document.documentElement.requestFullscreen().then(() => `yes, ${innerWidth} x ${innerHeight}`), new Promise((over) => { setTimeout(over, 3000, 'no answer'); })]).catch((err: Error) => `refused (${err.name})`)));
   }, context);
   await step('The same page opened again, and the game at its own address', async () => {
-    const { page, frame } = await open(context, { allow: EVERYTHING });
+    const { page, frame } = await open(context, { allow: EVERYTHING }, /asset_load/); // it leaves while the aircraft loads
     await frame.getByRole('button', { name: /Free flight/ }).or(frame.locator('button.continue')).first().waitFor();
     const saved = () => localStorage.getItem('try') === '1'; // allowed() left it there
     tell('The save after the page is opened again', await frame.evaluate(saved) ? 'there' : 'gone');
@@ -217,7 +220,7 @@ try {
     const page = await own.newPage();
     await page.goto(`${pageAt}?own=1`);
     await page.waitForTimeout(3000);
-    const shown = await Promise.all(page.frames().slice(1).map((f) => f.locator('#app').count().catch(() => 0)));
+    const shown = await Promise.all(page.frames().slice(1).map((f) => Promise.race([f.locator('#app').count().catch(() => 0), page.waitForTimeout(5000)])));
     tell('With today’s headers', shown.some(Boolean) ? 'shown' : 'refused');
   });
 } finally {
