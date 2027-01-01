@@ -110,7 +110,8 @@ export class GroundBuilder {
     positions[3 * n + 1] = this.heightAt(col, row) - (low ? skirt : 0);
     positions[3 * n + 2] = row * dz - ((z0 + z1) / 2 - z0);
     const east = (this.heightAt(col + 1, row) - this.heightAt(col - 1, row)) / (2 * dx), north = (this.heightAt(col, row + 1) - this.heightAt(col, row - 1)) / (2 * dz);
-    const long = Math.sqrt(east * east + 1 + north * north); // not Math.hypot: it makes garbage
+    // not Math.hypot: it makes garbage. A lower corner's is half as long: the ground's detail stops there (groundDetail.ts).
+    const long = Math.sqrt(east * east + 1 + north * north) * (low ? 2 : 1);
     normals[3 * n] = -east / long;
     normals[3 * n + 1] = 1 / long;
     normals[3 * n + 2] = -north / long;

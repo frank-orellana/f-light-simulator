@@ -11,10 +11,12 @@ import type { StandardMaterial } from '@babylonjs/core/Materials/standardMateria
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
+import type { Engine } from '@babylonjs/core/Engines/engine';
 import type { Effect } from '@babylonjs/core/Materials/effect';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
+import { isWeakMobileGpu } from '@f-light/core/gpu';
 import type { SceneryDetail } from '@f-light/core/settings';
 
 const FILE = 'ground/detail.png';
@@ -47,15 +49,17 @@ vec3 groundPattern(vec2 at, float size, float blur) {
 }
 // A photo's ground: the pattern its colour suggests, green or tan grass, brown dirt, grey paving.
 // near, broad: the patterns there, NEAR_SIZE and BROAD_SIZE wide (clods and tufts: what is left of it from the chase view).
+// Straight ramps, not smoothstep: each was a tenth of a millisecond on a tablet's graphics chip.
+float ramp(float from, float to, float x) { return clamp((x - from) / (to - from), 0.0, 1.0); }
 vec3 patternedPhoto(vec3 colour, vec3 near, vec3 broad, float amount) {
   float most = max(colour.r, max(colour.g, colour.b)), least = min(colour.r, min(colour.g, colour.b));
-  float grey = 1.0 - smoothstep(0.05, 0.14, (most - least) / max(most, 0.05));
-  float grass = smoothstep(-0.16, 0.02, colour.g - colour.r);
+  float grey = 1.0 - ramp(0.05, 0.14, (most - least) / max(most, 0.05));
+  float grass = ramp(-0.16, 0.02, colour.g - colour.r);
   float close = mix(mix(near.g, near.r, grass), near.b * 0.6, grey);
   vec3 light = vec3(close * 0.8 + (broad.g * 0.55 + broad.r * 0.25) * (1.0 - grey));
   // Green grass differs in hue too: its light blades are straw, its shade is a deep green, and patches of it are drier.
   // Its mean is nothing in each colour, so from afar a lawn is as green as its photo.
-  float green = smoothstep(0.0, 0.05, colour.g - colour.r) * (1.0 - grey);
+  float green = ramp(0.0, 0.05, colour.g - colour.r) * (1.0 - grey);
   vec3 blades = (near.r * 1.05 + broad.r * 0.4) * vec3(1.12, 1.0, 1.04) + broad.g * vec3(0.48, 0.36, 0.44);
   return colour * (1.0 + mix(light, blades, green) * amount);
 }
@@ -161,8 +165,19 @@ export function detailGround(material: StandardMaterial, scenery: SceneryDetail,
   new GroundDetail(material, detailTexture(material.getScene()), kind, strength, scenery === 'low');
 }
 
-/** The world's ground keeps its whole detail this far from the eye and has none past the end, m: no edge shows where a tile goes without. */
-const WORLD_WHOLE = 500, WORLD_END = 1000;
+/**
+ * The world's ground keeps its whole detail this far from the eye and has none past the end, m: no edge shows where a tile
+ * goes without. Nearer on a weak tablet's or phone's chip, which has under a millisecond to spare for all of it on High.
+ */
+const REACH = { whole: 500, end: 1000 }, REACH_WEAK = { whole: 50, end: 100 };
+const reaches = new WeakMap<AbstractEngine, typeof REACH>();
+function reachOf(engine: AbstractEngine) {
+  let reach = reaches.get(engine);
+  if (!reach) reaches.set(engine, reach = isWeakMobileGpu((engine as Engine).getGlInfo?.().renderer) ? REACH_WEAK : REACH);
+  return reach;
+}
+/** GLSL: 1 up to the first distance, 0 from the second, by the distance's square, which needs no root. */
+const fade = ({ whole, end }: typeof REACH) => `clamp(${(end ** 2 / (end ** 2 - whole ** 2)).toFixed(6)} - far * ${(1 / (end ** 2 - whole ** 2)).toExponential(6)}, 0.0, 1.0)`;
 
 /**
  * The detail of the world's tiles (worldTerrain.ts): as a map's own photo ground has it, only on tiles near the eye.
@@ -190,7 +205,20 @@ class WorldDetail extends MaterialPluginBase {
     effect.setFloat4('detailFrom', a, b, c, d);
   }
   override getCustomCode(shaderType: string): Record<string, string> | null {
-    if (shaderType !== 'fragment') return null;
+    // None on the skirts between tiles, where it would show as a dotted line: their lower corners' normals are
+    // short (core groundBuilder.ts), and it is gone a few centimetres down. Told apart in each pixel, by the slope
+    // of its triangle, it was a third of what the detail cost a tablet.
+    if (shaderType === 'vertex') return {
+      CUSTOM_VERTEX_DEFINITIONS: `
+#ifdef WORLD_DETAIL
+varying float detailHere;
+#endif`,
+      CUSTOM_VERTEX_MAIN_END: `
+#ifdef WORLD_DETAIL
+  detailHere = 1.0 - 200.0 * max(0.99 - length(normal), 0.0);
+#endif`,
+    };
+    const reach = reachOf(this._material.getScene().getEngine());
     const turned = (size: number, from: string) => {
       const c = Math.cos(turnOf(size)).toFixed(9), s = Math.sin(turnOf(size)).toFixed(9);
       return `(texture2D(groundDetail, vec2(at.x * ${c} - at.y * ${s}, at.x * ${s} + at.y * ${c}) / ${size.toFixed(1)} + ${from}).rgb - 0.5)`;
@@ -202,18 +230,20 @@ uniform sampler2D groundDetail;
 uniform float detailOn;
 uniform float detailTile;
 uniform vec4 detailFrom;
+varying float detailHere;
 ${DETAIL_SHADER}
 #endif`,
       // One answer for a whole tile, so what the slopes across the picture are is still known inside.
       CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `
 #ifdef WORLD_DETAIL
   if (detailTile * detailOn > 0.0) {
-    // Not on the skirts between tiles (groundMaterial.ts).
-    vec3 face = cross(dFdx(vPositionW), dFdy(vPositionW));
-    float amount = (1.0 - groundWet) * step(0.2 * length(face), abs(face.y))
-      * (1.0 - smoothstep(${WORLD_WHOLE.toFixed(1)}, ${WORLD_END.toFixed(1)}, distance(vPositionW, vEyePosition.xyz)));
-    vec2 at = vPositionW.xz;
-    baseColor.rgb = patternedPhoto(baseColor.rgb, ${turned(NEAR_SIZE, 'detailFrom.xy')}, ${turned(BROAD_SIZE, 'detailFrom.zw')}, amount);
+    vec3 away = vPositionW - vEyePosition.xyz;
+    float far = dot(away, away);
+    if (far < ${(reach.end ** 2).toFixed(1)}) {
+      vec2 at = vPositionW.xz;
+      float amount = (1.0 - groundWet) * clamp(detailHere, 0.0, 1.0) * ${fade(reach)};
+      baseColor.rgb = patternedPhoto(baseColor.rgb, ${turned(NEAR_SIZE, 'detailFrom.xy')}, ${turned(BROAD_SIZE, 'detailFrom.zw')}, amount);
+    }
   }
 #endif`,
     };
@@ -233,7 +263,7 @@ export function detailWorld(material: StandardMaterial) {
 
 /** As a tile is about to be drawn: whether any of it is near enough for detail. */
 export function detailTile(mesh: AbstractMesh, effect: Effect) {
-  const { minimumWorld: a, maximumWorld: b } = mesh.getBoundingInfo().boundingBox, eye = mesh.getScene().activeCamera!.globalPosition;
+  const { minimumWorld: a, maximumWorld: b } = mesh.getBoundingInfo().boundingBox, scene = mesh.getScene(), eye = scene.activeCamera!.globalPosition;
   const dx = Math.max(a.x - eye.x, eye.x - b.x, 0), dy = Math.max(a.y - eye.y, eye.y - b.y, 0), dz = Math.max(a.z - eye.z, eye.z - b.z, 0);
-  effect.setFloat('detailTile', dx * dx + dy * dy + dz * dz < WORLD_END * WORLD_END ? 1 : 0);
+  effect.setFloat('detailTile', dx * dx + dy * dy + dz * dz < reachOf(scene.getEngine()).end ** 2 ? 1 : 0);
 }
