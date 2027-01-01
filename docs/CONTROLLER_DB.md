@@ -349,7 +349,7 @@ writes them from pinned commits (`scripts/import-controller-facts.ts`), `padFact
 | Pads Chrome and Edge give the standard layout themselves, by system | Chromium's `gamepad_standard_mappings_*` (BSD) | 79 |
 | The same for Firefox: only the ids, as its file is MPL | Firefox's `GamepadRemapping.cpp` | 35 |
 | Whether it talks XInput, so Windows gives it the standard layout | Chromium's `gamepad_id_list.cc` (BSD) | 550, of them 218 XInput |
-| Maker, for a device with no name | `usb.ids`, the USB ID list (BSD or GPL, at our choice) | 3,430 |
+| Maker, for a device with no name | `usb.ids`, the USB ID list (BSD or GPL, at our choice) | 3,428 |
 
 The labels are an inference from the type: a maker may print others. An id listed with two types gets
 none. Left out: products' names in `usb.ids` (they mostly repeat SDL's), how each browser moves the

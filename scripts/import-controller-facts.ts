@@ -8,6 +8,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromiumIds, chromiumRemaps, firefoxRemaps, makersFromUsbIds, typesFromSdl, type ControllerFacts, type UsbMakers } from '../packages/core/src/controllers/factsDb.ts';
+import { brandProblems } from '../apps/tools/asset-pipeline/brand/scan.ts';
 import { help } from './help.ts';
 
 help(import.meta.url);
@@ -60,7 +61,8 @@ const facts: ControllerFacts = {
 };
 const makers: UsbMakers = {
   at, source: { ...source('usb', FILES.usb[1], 'BSD-3-Clause or GPL-2.0-or-later'), version: /^# Version: (\S+)/m.exec(text.usb)?.[1] ?? '' },
-  makers: makersFromUsbIds(text.usb),
+  // Not the two that make real aircraft: their names stay out of what we ship (docs/aircraft-references.md).
+  makers: Object.fromEntries(Object.entries(makersFromUsbIds(text.usb)).filter(([, name]) => !brandProblems('', 'content', name).length)),
 };
 /** One line for each list or maker: a newer version's changes are then few lines. */
 const lines = (data: object) => JSON.stringify(data, null, 1).replace(/\[\s+([^[\]{}]*?)\s+\]/g, (_, list: string) => `[${list.replace(/\s+/g, ' ')}]`);
