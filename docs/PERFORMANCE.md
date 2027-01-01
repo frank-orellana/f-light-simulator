@@ -1902,7 +1902,8 @@ So the order matters (`startScene` and `menuLoading` in `App.vue`):
    large upload until the shaders asked for before are made. Far parts of a city whose skyline already stands there are not waited for (`addFar`), and take their turn with the rest
    once one flies: as the last of all a headset had Boston's only after 28 s.
    Who goes into VR meanwhile sees the headset's own loading view until the first picture, which waits until all of it is there: drawn before, the
-   Mall had black trees (their pictures wait in `pictureTurn`, taken for there) and no city for 7 s.
+   Mall had black trees (their pictures wait in `pictureTurn`, taken for there) and no city for 7 s. Babylon must not even ask for the headset's
+   picture meanwhile, or that is shown black instead (`leaveLoadingView` in `multiview.ts`).
    Jobs of one kind are done oldest first: Babylon draws solid meshes in the order they came into
    the scene, so an order of building stays for the whole flight (newest first loaded no sooner and made the Quest 3 miss
    3 to 4.5 % of its frames instead of 1 %). Once a z9 tile or photo has come, all finer ones on the way down are asked

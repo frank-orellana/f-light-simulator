@@ -14,7 +14,7 @@ function enterWith(xr: object, headStartEnds: () => void = () => {}) {
     require: (id: string) => {
       if (id.includes('webXRDefaultExperience')) return { WebXRDefaultExperience: { CreateAsync: async () => xr } };
       if (id.includes('webXRManagedOutputCanvas')) return { WebXRManagedOutputCanvasOptions: { GetDefaults: () => ({ canvasOptions: {} }) } };
-      if (id === './multiview') return { drawEyesTogether() {} };
+      if (id === './multiview') return { drawEyesTogether() {}, leaveLoadingView() {} };
       if (id === './headStart') return { giveHeadStart: () => headStartEnds };
       if (id === './xrBoard') return { createXrBoard() { assert.fail('No board before entry succeeds'); } };
       throw new Error('Unexpected import ' + id);

@@ -542,7 +542,7 @@ export function useVrSession(deps: VrSessionDeps) {
         vr = null;
       };
       endVr = ended;
-      vr = await enterVr(renderer.scene, null, ended, undefined, 'local');
+      vr = await enterVr(renderer.scene, null, ended, undefined, 'local', renderer.vrWaits);
       xrSource.attach(vr.session);
       renderer.setVr(vr);
       inVr.value = true;

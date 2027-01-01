@@ -9,11 +9,13 @@ import '@babylonjs/core/Engines/Extensions/engine.multiview';
 import '@babylonjs/core/XR/features/WebXRLayers';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import { FloatingOriginCurrentScene, GetFullOffsetViewProjectionToRef } from '@babylonjs/core/Materials/floatingOriginMatrixOverrides';
+import { MultiviewRenderTarget } from '@babylonjs/core/Materials/Textures/MultiviewRenderTarget';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import { Matrix } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import type { WebXRFeaturesManager } from '@babylonjs/core/XR/webXRFeaturesManager';
 import { WebXRFeatureName } from '@babylonjs/core/XR/webXRFeaturesManager';
+import type { WebXRSessionManager } from '@babylonjs/core/XR/webXRSessionManager';
 
 /** Babylon's own, which its types leave out. */
 interface MultiviewScene {
@@ -44,4 +46,17 @@ export function drawEyesTogether(engine: AbstractEngine, features: WebXRFeatures
   features.enableFeature(WebXRFeatureName.LAYERS, 'latest', {
     preferMultiviewOnInit: true, projectionLayerInit: { scaleFactor: pixels },
   }, true, false);
+}
+
+/**
+ * While waits() says so, the headset gets no picture and keeps its own loading view. Babylon asks for the headset's picture in every frame, drawn
+ * or not, and with layers one that was asked for is shown: black. Meanwhile the camera gets a small one of the same sort: the shaders are made for it.
+ */
+export function leaveLoadingView(scene: Scene, session: WebXRSessionManager, waits: () => boolean): void {
+  const picture = session.getRenderTargetTextureForView.bind(session), fit = session.trySetViewportForView.bind(session);
+  let small: MultiviewRenderTarget | undefined;
+  const held = () => !!session.session.renderState.layers?.length && waits();
+  session.getRenderTargetTextureForView = (view) => held() ? small ??= new MultiviewRenderTarget(scene, 16) : picture(view);
+  session.trySetViewportForView = (viewport, view) => held() || fit(viewport, view);
+  session.onXRSessionEnded.addOnce(() => small?.dispose());
 }
