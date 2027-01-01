@@ -62,6 +62,7 @@ import { ControlWatch } from '@f-light/core/controlWatch';
 import { nextView, startRenderer, VIEWS, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { treeShape } from '@f-light/core/trees';
 import {  loadTreeFile } from './render/field';
+import { endAhead, loadAhead } from './platform/mapAhead';
 import { catalogFor, getBasicAirport, NoPlace, placeNameOf, placesAway } from './platform/places';
 import { i18n, setLanguage, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
@@ -578,14 +579,16 @@ function changeSetup(id: string, setup: AircraftSetup) {
     renderer?.setAircraft(look);
   }
 }
+const flyable = (id: string) => [findAircraft(id), ...AIRCRAFT].find((a) => a && isFlyable(a) && isShown('aircraft', a.id))!;
+const lookOf = (spec: AircraftSpec) => withSetup(spec.flight!.look, profile.value.setups[spec.id]);
 /**
  * Puts the chosen aircraft on the runway, or where the flown one is (keepPlace); falls back to
  * the first flyable one.
  */
 function useAircraft(id: string, keepPlace = false) {
-  const spec = [findAircraft(id), ...AIRCRAFT].find((a) => a && isFlyable(a) && isShown('aircraft', a.id))!;
+  const spec = flyable(id);
   if (spec.floats !== findAircraft(flown.value ?? '')?.floats) keepPlace = false; // from water to wheels, or back
-  look = withSetup(spec.flight!.look, profile.value.setups[spec.id]);
+  look = lookOf(spec);
   flown.value = spec.id;
   renderer?.setAircraft(look);
   session.span = spec.span;
@@ -623,12 +626,13 @@ const farStart = (usual: MapAnchor | undefined) => (usual && !usual.spawn && !on
 /**
  * A free flight starts under a loading screen, until the scenery round the start is drawn: built in view, it stutters for
  * seconds. START_WAIT seconds at most (a slow connection or device: the rest comes in flight), and SCENERY_QUIET frames
- * in a row with nothing missing, as one tile in asks for the next. Not in VR, where a dark view would be all there is.
+ * in a row with nothing missing, as one tile in asks for the next. Who goes into VR meanwhile waits in the headset's own
+ * loading view; a flight begun in VR has none, as the last picture would stand still before the eyes.
  */
 const sceneryLoading = ref(false);
-const SCENERY_QUIET = 12;
+const SCENERY_QUIET = 6;
 let sceneryWaited = 0, sceneryQuiet = 0;
-let builtAnew = false; // the 3D view, behind the menu (applyGraphics)
+let builtAnew = false; // the 3D view, while the menu is up (applyGraphics)
 watch(flying, (now) => {
   if (now && builtAnew && !inVr.value) coverScenery(true);
   if (now) builtAnew = false;
@@ -641,7 +645,9 @@ function coverScenery(on: boolean) {
 function settleScenery(elapsed: number) {
   sceneryWaited += elapsed;
   sceneryQuiet = renderer?.sceneryWaits() ? 0 : sceneryQuiet + 1;
-  if (sceneryQuiet >= SCENERY_QUIET || sceneryWaited >= START_WAIT) coverScenery(false);
+  // Asked at once too, for the shaders of what is out of view to be made meanwhile.
+  const ready = (sceneryQuiet === 1 || sceneryQuiet >= SCENERY_QUIET) && renderer?.sceneryReady();
+  if ((sceneryQuiet >= SCENERY_QUIET && ready) || sceneryWaited >= START_WAIT) coverScenery(false);
 }
 function watchStart(elapsed: number) {
   const at = session.startAt;
@@ -771,6 +777,7 @@ function cancelStart() {
   flightsAsked++;
   flightDropped();
   starting.value = false;
+  renderer?.setCovered(false);
 }
 async function fly(choice: FlightChoice) {
   const asked = ++flightsAsked, latest = () => asked === flightsAsked;
@@ -779,7 +786,9 @@ async function fly(choice: FlightChoice) {
     reportError({ level: 'warning', code: 'flight_start_slow', message: `${what}: not up after ${SLOW_START_MS / 1000} s`, source: choice.mode });
   }, SLOW_START_MS);
   if (profile.value.graphics.goggles !== 'off') toGoggles();
+  const cover = !inVr.value;
   starting.value = true;
+  endAhead();
   flightAsked();
   try {
     // Painted before the scenery holds the script, else the menu just stands still: a
@@ -787,7 +796,7 @@ async function fly(choice: FlightChoice) {
     // VR: the page is not drawn there, and its frames never come while the headset draws.
     await nextTick();
     if (!inVr.value) await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
-    await startFlight(choice, latest);
+    await startFlight(choice, latest, cover);
   } catch (e) {
     const away = e instanceof NoPlace && e.away ? e.slug : undefined;
     if (!away) reportError({ level: 'error', code: 'flight_start', message: `${what}: ${describeError(e)}`, source: choice.mode });
@@ -799,6 +808,7 @@ async function fly(choice: FlightChoice) {
     clearTimeout(slow);
     if (latest()) {
       starting.value = false;
+      renderer?.setCovered(sceneryLoading.value); // it could not start
       resetSettling(START_SECONDS); // and forgets the last flight's rates: they say nothing of this one
     }
   }
@@ -826,7 +836,8 @@ async function enterVrAsked() {
   await startVr(); // that fails: it says so, and the flight goes on in the window
   vrEntering.value = vrAsk.value = false;
 }
-async function startFlight(choice: FlightChoice, latest: () => boolean) {
+/** cover: under a loading screen (sceneryLoading). */
+async function startFlight(choice: FlightChoice, latest: () => boolean, cover: boolean) {
   reportFrames(); // the last flight's, before its aircraft is changed
   const lessonAssist = choice.mode === 'training' ? findTutorial(choice.tutorial)?.assist : undefined;
   const ownAssist = isAssistLevel(choice.assist) ? choice.assist : DEFAULT_ASSIST;
@@ -838,9 +849,14 @@ async function startFlight(choice: FlightChoice, latest: () => boolean) {
   session.wind = windIn(profile.value.wind, choice.mode);
   save();
   await graphicsBack;
-  if (!renderer && !startRendering()) return; // tapped before the menu's aircraft was in
+  look = lookOf(flyable(choice.aircraft)); // the first flight's view is made now, with this one
   const newPreset = await applyPlanned();
-  await useMap(choice.map, choice.mode === 'race' ? choice.track : undefined);
+  // The first flight's view is made while a worker has the map's ground.
+  await useMap(choice.map, choice.mode === 'race' ? choice.track : undefined, () => {
+    if (!renderer) startRendering();
+    if (latest()) renderer?.setCovered(cover);
+  });
+  if (!renderer && (graphicsFailed.value || !startRendering())) return;
   // The renderer takes the new preset's scenery with its next frame: still under the loading screen.
   if (newPreset) await new Promise((drawn) => requestAnimationFrame(() => setTimeout(drawn)));
   if (!latest()) return;
@@ -866,7 +882,7 @@ async function startFlight(choice: FlightChoice, latest: () => boolean) {
     startMission(choice);
   }
   speed.value = 1; // a lesson or race at the last flight's 4× would be over before it is understood
-  coverScenery(choice.mode === 'freeflight' && !inVr.value);
+  coverScenery(cover);
   flying.value = true;
   hasFlown.value = true;
   if (profile.value.soundVolume > 0 && sound.needsGesture()) showHint(t.inGame.soundUnlock);
@@ -1132,7 +1148,7 @@ function frame(elapsed: number) {
     raceArrowTarget = gate ? gateMiddle(gate) : null;
   }
   const startSpot = session.start();
-  if (renderer && (raceArrowTarget || profile.value.osd.show.homeArrow)) {
+  if (renderer && drawing.value && (raceArrowTarget || profile.value.osd.show.homeArrow)) {
     renderer.screenPoint(raceArrowTarget ?? startSpot, home);
     status.homeX = home.x;
     status.homeY = home.y;
@@ -1256,6 +1272,7 @@ function startRendering(): Renderer | undefined {
   }
   // What the scene holds, for pnpm smoke maps (e2e/mapMemory.ts).
   if (import.meta.env.MODE === 'bench') Object.assign(globalThis, { __scene: () => renderer?.scene, __session: session });
+  renderer.setDrawing(drawing.value);
   if (look) renderer.setAircraft(look);
   renderer.setSolid(solidAt, (x, z, below) => session.sim.world.heightAt(x, z, below));
   renderer.setWind((point) => session.sim.world.air(point, session.sim.time).wind);
@@ -1267,7 +1284,6 @@ function startRendering(): Renderer | undefined {
   if (trainingSnapshot.value) showTraining(trainingSnapshot.value);
   const activeRace = race.getRunner();
   if (activeRace) renderer.setRace(activeRace.track, raceStartSlot(activeRace));
-  renderer.setDrawing(drawing.value);
   return renderer;
 }
 /** The 3D view stops behind the full-screen start menu, settings and controller setup, but not
@@ -1277,34 +1293,39 @@ watch(startMenuUp, (up) => {
   if (!up) startScene().catch(reportAsyncError);
 });
 watch(drawing, (on) => renderer?.setDrawing(on));
-watch(() => settingsOpen.value || calibrating.value, coverTurntable); // the menu's aircraft, under them
-/**
- * The 3D view with the last map and aircraft, parked behind the start menu. It waits till the
- * player has the menu's aircraft in view and picks no other for a moment: built on the same
- * thread, the scenery holds back every aircraft until it is done.
- */
+watch(() => settingsOpen.value || calibrating.value || starting.value, coverTurntable); // the menu's aircraft, under them; a flight that starts has the computer to itself
+/** The 3D view with the last map and aircraft, for what shows it without Fly (a layout's editor, a benchmark): the start menu has none behind it. */
 async function startScene() {
   await graphicsBack;
   if (renderer) return;
-  const active = startRendering();
-  if (!active) return;
-  if (menuModel) active.prepareModel(menuModel);
+  if (!startRendering()) return;
   await useMap(previewSlug.value || profile.value.flight.map).catch((e: unknown) => {
     if (!(e instanceof NoPlace)) throw e;
-    return useMap(undefined); // only behind the menu: Fly says what is wrong
+    return useMap(undefined); // Fly says what is wrong
   });
 }
-const BROWSING_MS = 2000;
-let browsing: ReturnType<typeof setTimeout> | undefined;
-let menuModel: string | undefined; // of the aircraft the menu shows
-/** The menu's aircraft is on its way, or in: its flight model next, while the player looks at it. */
-function menuLoading(on: boolean, aircraft?: AircraftSpec) {
-  clearTimeout(browsing);
-  if (on) return;
-  menuModel = aircraft?.flight?.look.model;
-  if (renderer) {
-    if (menuModel) renderer.prepareModel(menuModel);
-  } else browsing = setTimeout(() => { if (startMenuUp.value && canvas.value) startScene().catch(reportAsyncError); }, BROWSING_MS);
+/** What the menu is set to fly, and whether its aircraft is in: the map's files come after that. */
+let menuChoice: FlightChoice | undefined, menuAircraftIn = false;
+const loadMenuMap = () => {
+  const places = getPlaces();
+  if (places && menuChoice && menuAircraftIn && startMenuUp.value && !starting.value) loadAhead(menuChoice, drawnGraphics.value.scenery, places).catch(() => undefined); // Fly says what is wrong
+};
+function menuLoading(on: boolean) {
+  menuAircraftIn ||= !on;
+  loadMenuMap();
+}
+watch(() => drawnGraphics.value.scenery, loadMenuMap);
+function menuChose(choice: FlightChoice) {
+  menuChoice = choice;
+  loadMenuMap();
+}
+/** Until the first 3D view is up, whose frames do it then: the menu too goes by the controllers. */
+let menuFrame = 0, menuFrameAt = 0;
+function menuFrames(now: number) {
+  if (renderer) return;
+  menuFrame = requestAnimationFrame(menuFrames);
+  frame((now - menuFrameAt) / 1000);
+  menuFrameAt = now;
 }
 
 /** From the settings screen: the player chose, so the game no longer changes the preset. */
@@ -1411,7 +1432,6 @@ async function drawAgain(restored: Promise<void>, staysAway: () => void) {
     graphicsAway.value = true;
     return;
   }
-  if (menuModel) renderer!.prepareModel(menuModel);
   if (flying.value) coverScenery(true);
 }
 
@@ -1454,8 +1474,8 @@ onMounted(async () => {
   findPlaces();
   if (linkedPlace) flyLinkedPlace(linkedPlace).catch(reportAsyncError);
   useAircraft(profile.value.flight.aircraft); // shown parked behind the start screen
-  // Else once the menu's aircraft shows (menuLoading), also under the welcome screen.
   const mapReady = benchOn || !startMenuUp.value ? startScene() : undefined;
+  if (!mapReady) menuFrame = requestAnimationFrame((now) => { menuFrameAt = now; menuFrames(now); });
   if (benchOn) {
     mapReady!.then(async () => {
       flying.value = true;
@@ -1484,7 +1504,7 @@ onBeforeUnmount(() => {
   removeEventListener('keydown', recordingKey);
   removeEventListener('click', onUiClick, { capture: true });
   document.removeEventListener('visibilitychange', onVisibility);
-  clearTimeout(browsing);
+  cancelAnimationFrame(menuFrame);
   stopProfileSync();
   removeEventListener('hashchange', onHashChange);
   renderer?.stop();
@@ -1507,7 +1527,7 @@ onErrorCaptured((_err, instance) => {
 </script>
 
 <template>
-  <canvas :key="canvasKey" ref="canvas" />
+  <canvas :key="canvasKey" ref="canvas" :class="{ unseen: (starting || sceneryLoading) && !inVr }" />
 
   <div v-if="graphicsFailed || graphicsAway || graphicsStopped" class="graphics-error" role="alert">
     <p>{{ graphicsAway ? t.graphicsAway : graphicsStopped ? t.graphicsStopped : t.graphicsError }}</p>
@@ -1540,7 +1560,7 @@ onErrorCaptured((_err, instance) => {
     :closable="canReturn" :after-run="hasFlown" :first-visit="firstVisit" :switch-bound="!!mapping?.flightMode"
     :switch-level="status.assistBySwitch ? status.assist : undefined" :pad-hints="!!pad?.standard" @fly="flyFromMenu" @resume="resumeWith" @change="pickAssist" @configure="setupFor = $event" @settings="settingsOpen = true" @close="flying = true"
     :recordings="!!recordings" @save-recording="saveRecording" @open-recording="openRecording().catch(reportAsyncError)"
-    @loading="menuLoading"
+    @loading="menuLoading" @chosen="menuChose"
   />
 
   <PoiPreviewHud
@@ -1740,6 +1760,8 @@ kbd {
   border: 1px solid currentColor; border-radius: 4px; opacity: 0.7;
   font: 600 0.8em/1.4 system-ui, sans-serif; text-align: center;
 }
+/* Under a loading screen: Firefox hands over each frame of a canvas it might have to show, and the page waits for it. */
+canvas.unseen { visibility: hidden; }
 .race-loading {
   position: fixed; inset: 0; z-index: 7; display: flex; align-items: center; justify-content: center;
   background: #0b1016; color: #fff; font: 600 20px/1.4 system-ui, sans-serif;

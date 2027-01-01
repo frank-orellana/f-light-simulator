@@ -29,6 +29,7 @@ const PREFIX = 'f-light-place:';
 const AT_ONCE = 6;
 const keyOf = ({ slug, version }: Pick<ResolvedPlaceEntry, 'slug' | 'version'>) => `${slug}@${version}`;
 const cacheOf = (entry: ResolvedPlaceEntry) => PREFIX + keyOf(entry);
+export { cacheOf as placeCacheOf };
 const canStore = () => typeof caches !== 'undefined';
 
 /** A place of the list as it was written: it lasts for years, and may be broken. */

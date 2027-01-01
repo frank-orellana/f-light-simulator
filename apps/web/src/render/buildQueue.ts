@@ -9,7 +9,7 @@ import type { TerrainChunk } from '@f-light/core/terrain';
  */
 const LEAST = 2, MOST = 8, A_JOB = 0.2;
 /** The same while a loading screen covers the view: no smooth frame is owed, only one now and then for its shaders. */
-const COVERED = 100;
+const COVERED = 60;
 /**
  * ms of a frame left free, for what comes between two of them and the last step begun; and what one builds even with less left.
  * A headset's picture is not done with the script: the page waits for the graphics process to have drawn it too, hands
@@ -62,6 +62,20 @@ export const buildsWaiting = () => waiting;
 /** Those that something is missing without: not the last ones, which only make the scene lighter to draw. */
 export const buildsNeeded = () => needed;
 
+let keeping = false;
+const kept: (() => void)[] = [];
+/** Under a loading screen, until all is built: pictureTurn waits. */
+export function keepPictures(on: boolean) {
+  keeping = on;
+  if (!on) for (const go of kept.splice(0)) go();
+}
+export const picturesKept = () => keeping;
+/**
+ * For a large picture to be given to the GPU: under a loading screen once the rest is built, else at once. Firefox has the page wait
+ * until the graphics process comes to it, and that has the shaders to make first: 1.7 s at Boston, in which the page can build.
+ */
+export const pictureTurn = () => new Promise<void>((go) => { if (keeping) kept.push(go); else go(); });
+
 export function createBuildQueue() {
   const quick = new Map<object, Job>(), jobs = new Map<object, Job>(), ground = new Map<object, Job>(), last = new Map<object, Job>(), far = new Map<object, Job>();
   /** The one begun and not done yet: no other starts before it ends. Of the last ones too, but that waits for all others. */
@@ -80,7 +94,7 @@ export function createBuildQueue() {
     add(key: object, job: Job) { add(jobs, key, job); },
     /** The same, before all of those: ground, which the rest stands on. */
     addGround(key: object, job: Job) { add(ground, key, job); },
-    /** Before the ground too: a short step each that shows at once on ground already there, as a photo does. A tile of ground takes as long as 25 of them. */
+    /** Before the ground too: a short step each that shows at once on ground already there, as a photo does. A tile of ground takes as long as 25 of them. Under a loading screen after all of it (pictureTurn). */
     addQuick(key: object, job: Job) { add(quick, key, job); },
     /** As add, but a loading screen does not wait for it: what stands far off and has something in its place until then. In flight it is one of the others, in its turn. */
     addFar(key: object, job: Job) { add(far, key, job); },

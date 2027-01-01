@@ -7,6 +7,7 @@ import { InternalTexture, InternalTextureSource } from '@babylonjs/core/Material
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Pixels } from './png';
+import { picturesKept, pictureTurn } from './buildQueue';
 import { inSlices } from './slices';
 
 /** No pixels: why not. */
@@ -90,6 +91,10 @@ export function pngTexture(scene: Scene, url: string, onLoad?: () => void): Text
     engine.onContextLostObservable.remove(losing);
   };
   readPng(new URL(url, location.href).href).then(async (pixels) => {
+    // Taken for there while it waits, when nobody sees it: Babylon asks for no shader of a material whose picture is missing.
+    internal.isReady = picturesKept();
+    await pictureTurn();
+    internal.isReady = false;
     if (wanted()) await inSlices(upload(engine, internal, pixels, wanted), () => !wanted());
     done();
     if (!wanted()) return;

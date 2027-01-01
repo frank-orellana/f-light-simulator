@@ -10,7 +10,7 @@ import { afterSeen } from '../platform/seen';
 /** The aircraft on a turntable, turning slowly by itself: drag to turn it. The slot: buttons over it. */
 const props = defineProps<{ aircraft: AircraftSpec; name: string }>();
 /** loading: an aircraft is on its way (true), or is in and drawn, or will not be: no 3D here, or closed before (false). */
-const emit = defineEmits<{ loading: [on: boolean, aircraft?: AircraftSpec] }>();
+const emit = defineEmits<{ loading: [on: boolean] }>();
 
 const holder = ref<HTMLElement>();
 const loading = ref(true);
@@ -46,7 +46,7 @@ onMounted(() => {
   holder.value!.append(table.canvas);
   table.onLoading = (on) => {
     loading.value = on;
-    emit('loading', on, props.aircraft);
+    emit('loading', on);
   };
   putOn(table, props.aircraft);
   table.onLoading(table.loading);

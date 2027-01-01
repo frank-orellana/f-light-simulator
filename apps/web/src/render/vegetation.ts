@@ -138,6 +138,9 @@ function treesInfo(folder: string) {
   return reading;
 }
 
+/** What every map's trees are drawn with, but for the nearest. */
+export const pictureFiles = () => ['trees.json', 'billboards.png', 'impostor.png', 'impostor-normal.png'].map((file) => `${treeFolder()}/${file}`);
+
 /** One of a set's own pictures, packed once it has loaded; not one of normals, whose light gets blotchy by it. */
 function picture(scene: Scene, folder: string, file: string, pack = true) {
   const t: Texture = pngTexture(scene, `${folder}/${file}`, pack ? () => packPhoto(scene, t) : undefined);

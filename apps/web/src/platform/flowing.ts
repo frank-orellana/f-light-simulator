@@ -47,10 +47,13 @@ async function unlessQuiet<T>(url: string, coming: Promise<T>, stop: (why: Error
   }
 }
 
-/** The server's answer, its body still to come (readWhole). Fails when none comes. */
+/**
+ * The server's answer, its body still to come (readWhole). Fails when none comes. Asked for behind all else: where the
+ * world's files come from the game's own host without HTTP/2, a browser asks it six at a time.
+ */
 export async function firstAnswer(url: string): Promise<Response> {
   const stop = new AbortController();
-  return unlessQuiet(url, fetch(url, { signal: stop.signal }), (why) => { stop.abort(why); });
+  return unlessQuiet(url, fetch(url, { priority: 'low', signal: stop.signal }), (why) => { stop.abort(why); });
 }
 
 /** All of an answer's body. Fails, and lets the connection go, once its data stops coming. */

@@ -141,7 +141,7 @@ async function settle() {
     assert.ok(frame < 5000, 'the scene never gets ready');
     draw!(performance.now());
     await new Promise((done) => { setTimeout(done); });
-    calm = view.sceneryWaits() ? 0 : calm + 1;
+    calm = view.sceneryWaits() || !view.sceneryReady() ? 0 : calm + 1;
   }
 }
 

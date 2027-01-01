@@ -1,6 +1,7 @@
 // Files fetched and read by a worker: the page gets one message with all of each. Fetched by the page, a file took it
 // some eight turns of 0.3 to 1 ms (its name looked for among those kept, the answer, each piece of it, its end), and as
 // several come at once those went on into the time of the next frame: half of the late frames of a flight in a headset.
+import type { AheadPlan } from './aheadFiles.ts';
 import { getFile, type FileAnswer, type FileTask } from './fileAnswer.ts';
 import { answered, countKeptSize, fetching, filesTold, type FileTold } from './downloads.ts';
 
@@ -40,8 +41,8 @@ function hear({ data: { id, answer, failed, told } }: MessageEvent<FileNews>) {
   if (answer) one.resolve(answer); else one.reject(new Error(failed));
 }
 
-/** A file, kept or fetched (fileAnswer.ts). began: its body has begun to come, and takes a while. */
-export function readFile(task: FileTask, began: () => void): Promise<FileAnswer> {
+const absolute = (url: string) => new URL(url, location.href).href; // the worker is in another folder
+function byWorker(): Worker | undefined {
   // The desktop app's own addresses (flight://) are counted as the page reads them (downloads.ts).
   if (last >= 0 && !worker && typeof Worker !== 'undefined' && location.protocol.startsWith('http')) try {
     worker = new Worker(new URL('./fileWorker.ts', import.meta.url), { type: 'module' });
@@ -50,10 +51,18 @@ export function readFile(task: FileTask, began: () => void): Promise<FileAnswer>
   } catch {
     without();
   }
-  const by = worker;
+  return worker;
+}
+/** A file, kept or fetched (fileAnswer.ts). began: its body has begun to come, and takes a while. */
+export function readFile(task: FileTask, began: () => void): Promise<FileAnswer> {
+  const by = byWorker();
   if (!by) return onPage(task, began);
   return new Promise((resolve, reject) => {
     asked.set(++last, { task, began, resolve, reject });
-    by.postMessage({ ...task, url: new URL(task.url, location.href).href, id: last });
+    by.postMessage({ ...task, url: absolute(task.url), key: absolute(task.key), id: last });
   });
+}
+/** Files to fetch before they are needed (fetchPlan); only where a worker does it. */
+export function planFiles(plan: AheadPlan | undefined) {
+  (plan ? byWorker() : worker)?.postMessage({ plan });
 }

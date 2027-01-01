@@ -161,11 +161,15 @@ let flownTiles: TileSource = Promise.resolve(undefined);
 export function setTilesFor(entry: ResolvedPlaceEntry | undefined): void {
   flownTiles = tilesOf(entry);
 }
+/** The folder a map's distant scenery is in, and the list of its packs. */
+export async function tileFolder(of: TileSource): Promise<typeof remoteTiles> {
+  await tilesKnown;
+  return await of ?? remoteTiles;
+}
 /** Where the places server has a tile (path: kind/z/x/y with its extension), alone or in a pack; undefined: it does not. of: a map other than the flown one. */
 export async function remoteTileAt(path: string, of: TileSource = flownTiles): Promise<{ url: string; packed: boolean } | undefined> {
   if (!PLACES_BASE_URL) return undefined;
-  await tilesKnown;
-  const { folder, list } = await of ?? remoteTiles;
+  const { folder, list } = await tileFolder(of);
   if (!list) return { url: resolveUrlPath(PLACES_BASE_URL, `${folder}/${path}`), packed: false };
   const pack = packOf(path), set = packSet(list, pack);
   return set ? { url: resolveUrlPath(PLACES_BASE_URL, `packs/${set}/${pack}`), packed: true } : undefined;

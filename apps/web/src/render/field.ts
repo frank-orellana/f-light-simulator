@@ -217,16 +217,20 @@ const loadBuildings = (file: string): Promise<BuildingRow[]> => fetch(file).then
 /**
  * The map on its terrain file (FieldMap.terrainFile) with its buildings (buildingsFile),
  * fetched once while it is kept (keptMaps.ts): the same object every time. The map as it is without a terrain file, or when
- * it fails to load (flat, with hills).
+ * it fails to load (flat, with hills). meanwhile: what the page does once the ground is being worked out, beside it, or there is none to be.
  */
-export function loadTerrain(map: FieldMap): Promise<FieldMap> {
-  if (!map.terrainFile) return Promise.resolve(map);
-  let loaded = onTerrain.get(map.id);
-  if (!loaded) {
+export function loadTerrain(map: FieldMap, meanwhile?: () => void): Promise<FieldMap> {
+  let loaded = map.terrainFile ? onTerrain.get(map.id) : Promise.resolve(map);
+  if (loaded) meanwhile?.();
+  else {
     loaded = Promise.all([
-      placeFetch(map.terrainFile).then((r) => r.arrayBuffer()),
+      placeFetch(map.terrainFile!).then((r) => r.arrayBuffer()),
       map.buildingsFile ? loadBuildings(map.buildingsFile) : [],
-    ]).then(async ([file, buildings]) => withTerrain(withBuildings(map, buildings), await readTerrain(file)));
+    ]).then(async ([file, buildings]) => {
+      const coming = readTerrain(file);
+      meanwhile?.();
+      return withTerrain(withBuildings(map, buildings), await coming);
+    });
     loaded.catch(() => onTerrain.delete(map.id)); // try again next time
     onTerrain.set(map.id, map.id, loaded);
   }

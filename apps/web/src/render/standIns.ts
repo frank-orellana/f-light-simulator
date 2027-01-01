@@ -34,3 +34,22 @@ export function standInFor(scene: Scene, material: Material, { colours, uvs, sha
 export function askStandIns(scene: Scene) {
   for (const mesh of standIns.get(scene)?.splice(0) ?? []) mesh.isReady(true);
 }
+
+/** What of a mesh its shader depends on. */
+const sortOf = (mesh: Mesh) => [mesh.material!.uniqueId, mesh.receiveShadows, mesh.instances.length > 0 || mesh.hasThinInstances, mesh.useVertexColors, mesh.skeleton?.uniqueId, mesh.morphTargetManager?.uniqueId, mesh.getVerticesDataKinds().join()].join('|');
+/**
+ * Asks for the shaders of all there is, and says whether they are made: one mesh for each sort. Babylon's scene.isReady asks every mesh, and each
+ * works out anew what its shader is: 0.6 s of a laptop's Firefox over a city; and no further than the first that waits, so they
+ * were made one after the other.
+ */
+export function shadersReady(scene: Scene): boolean {
+  const sorts = new Map<string, Mesh>();
+  for (const mesh of scene.meshes) {
+    if (!(mesh instanceof Mesh) || !mesh.subMeshes?.length || !mesh.material) continue; // an instance is as its source
+    const sort = sortOf(mesh);
+    if (!sorts.has(sort)) sorts.set(sort, mesh);
+  }
+  let ready = true;
+  for (const mesh of sorts.values()) if (!mesh.isReady(true)) ready = false;
+  return ready;
+}

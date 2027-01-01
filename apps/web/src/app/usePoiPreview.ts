@@ -68,8 +68,8 @@ export function usePoiPreview(deps: PoiPreviewDeps) {
   }
 
   /** Puts the session and the scenery on this map (the default one if unknown), on its terrain. */
-  const useMap = (id: string | undefined, courseId?: string) => keptMaps.whileLoading(id ?? findMap(undefined).id, loadMap(id, courseId));
-  async function loadMap(id: string | undefined, courseId?: string) {
+  const useMap = (id: string | undefined, courseId?: string, meanwhile?: () => void) => keptMaps.whileLoading(id ?? findMap(undefined).id, loadMap(id, courseId, meanwhile));
+  async function loadMap(id: string | undefined, courseId?: string, meanwhile?: () => void) {
     const t0 = performance.now();
     if (previewSlug.value) {
       previewStats.loading = true;
@@ -79,7 +79,7 @@ export function usePoiPreview(deps: PoiPreviewDeps) {
     const catalog = places ? await catalogFor(id, places) : placeCatalog.value;
     const resolved = await resolveMap(id, catalog);
     const tManifest = performance.now();
-    const terrain = await loadTerrain(resolved);
+    const terrain = await loadTerrain(resolved, meanwhile);
     const testMap = deps.getTestMap();
     const base = import.meta.env.DEV && courseId && isTestTrack(courseId) && testMap?.map === terrain.id
       ? { ...terrain, objects: testMap } : terrain;

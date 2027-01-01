@@ -1,8 +1,9 @@
 // Fetches files for files.ts, apart from the game's own thread. What the browser tells of each (Resource Timing) it tells here: passed on.
+import { fetchPlan, type AheadPlan } from './aheadFiles';
 import { getFile, type FileTask } from './fileAnswer';
 import type { FileNews } from './files';
 
-const port = self as unknown as { onmessage: (event: MessageEvent<FileTask & { id: number }>) => void; postMessage(news: FileNews, moved?: Transferable[]): void };
+const port = self as unknown as { onmessage: (event: MessageEvent<(FileTask & { id: number }) | { plan?: AheadPlan }>) => void; postMessage(news: FileNews, moved?: Transferable[]): void };
 /** A body that takes longer than this is told of before it is in, ms: the loading screen waits for what comes. */
 const SLOW = 1000;
 const told: FileNews['told'] = [];
@@ -15,7 +16,9 @@ if (typeof PerformanceObserver !== 'undefined') new PerformanceObserver((list) =
   setTimeout(() => { if (told.length) port.postMessage({ told: told.splice(0) }); }, SLOW);
 }).observe({ type: 'resource' });
 
-port.onmessage = ({ data: { id, ...task } }) => {
+port.onmessage = ({ data }) => {
+  if (!('id' in data)) return void fetchPlan(data.plan).catch(() => undefined); // the flight fetches them, and says what is wrong
+  const { id, ...task } = data;
   let slow: ReturnType<typeof setTimeout> | undefined;
   const began = (answer: Response) => {
     slow = setTimeout(() => { port.postMessage({ id, told: told.splice(0) }); }, SLOW);

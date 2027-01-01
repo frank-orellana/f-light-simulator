@@ -362,7 +362,7 @@ function lineOf(scene: Scene): Texture[] {
     }
     if (!job) {
       const from = underlying(internal);
-      if (!internal.isReady || !from) { line.push(line.shift()!); return; } // read again after a lost context
+      if (!internal.isReady || !internal.width || !from) { line.push(line.shift()!); return; } // read again after a lost context, or taken for there before it is in (pngTexture)
       job = { steps: packing(gl, from, internal.width, internal.height), internal, from };
     }
     const { done, value } = job.steps.next();

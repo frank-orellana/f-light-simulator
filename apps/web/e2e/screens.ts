@@ -1217,9 +1217,11 @@ export const lostContext = Object.assign(async (page: Page, note: Note) => {
     const samples = parseFlightRecording(JSON.parse(readFileSync(await file.path(), 'utf8')))!.samples;
     return { from: samples[0], to: samples.at(-RECORDING_STRIDE)! };
   };
-  for (const until = Date.now() + SLOW; (await graphics()).lost && Date.now() < until;) await page.waitForTimeout(250); // the game's own, behind the menu
+  await page.locator('.stage .drag').waitFor({ timeout: SLOW }); // the menu's aircraft: there is no view of the game yet
   await lose();
-  await drawn('in the menu');
+  await page.waitForTimeout(1000);
+  for (const until = Date.now() + SLOW; !(await graphics()).live && Date.now() < until;) await page.waitForTimeout(250);
+  if (!(await graphics()).live) note('lost context, in the menu: its aircraft is never drawn again');
   await fly.first().click();
   await loading.waitFor();
   await lose();

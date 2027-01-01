@@ -78,7 +78,7 @@ const props = defineProps<{
  * aircraft shown is on its way, or is in (or there is none to wait for).
  */
 const emit = defineEmits<{
-  fly: [choice: FlightChoice]; resume: [choice: FlightChoice]; change: [choice: FlightChoice]; configure: [aircraft: string]; settings: []; close: []; saveRecording: []; openRecording: []; loading: [on: boolean, aircraft?: AircraftSpec];
+  fly: [choice: FlightChoice]; resume: [choice: FlightChoice]; change: [choice: FlightChoice]; configure: [aircraft: string]; settings: []; close: []; saveRecording: []; openRecording: []; loading: [on: boolean]; chosen: [choice: FlightChoice];
 }>();
 
 const mode = ref<FlightMode>(props.initial.mode);
@@ -91,13 +91,13 @@ onMounted(() => {
   if (screen.value !== 'mode') return;
   // No aircraft on this screen: the likely one loads meanwhile, for the next.
   try {
-    const table = turntable(), next = aircraft.value;
+    const table = turntable();
     table.onLoading = (on) => {
       if (!on) table.preview.setShown(false); // drawn once, off the page: its shaders are in
-      emit('loading', on, next);
+      emit('loading', on);
     };
     table.preview.setShown(true);
-    putOn(table, next);
+    putOn(table, aircraft.value);
   } catch {
     emit('loading', false); // no 3D here: the preview says so when it is asked for
   }
@@ -251,6 +251,15 @@ const choice = (): FlightChoice => (mode.value === 'race' && raceTrack.value
       tutorial: tutorial.value.id,
     }
   : { aircraft: aircraft.value.id, mode: mode.value, map: map.value, assist: assist.value, realism: pickedRealism(), start: start.value });
+/** Looked at, its map's files are downloaded: told once the player stays at it. */
+const CHOSEN_MS = 500;
+let chosen: ReturnType<typeof setTimeout> | undefined;
+watch(choice, (now) => {
+  clearTimeout(chosen);
+  chosen = setTimeout(() => { emit('chosen', now); }, CHOSEN_MS);
+});
+onMounted(() => { emit('chosen', choice()); });
+onBeforeUnmount(() => { clearTimeout(chosen); });
 /**
  * Only flyable selections are remembered: a coming-soon one couldn't be flown next time either.
  * Over a paused run nothing is kept until Resume or New: Back to <run> cancels the changes.
@@ -415,7 +424,7 @@ defineExpose({ navigate, confirm, goBack, escape });
               v-for="c in categories" :key="c" :aria-pressed="c === aircraft.category" @click="pickType(c)"
             >{{ t.categories[c] }}</button>
           </div>
-          <AircraftPreview :aircraft="aircraft" :name="text(aircraft).name" @loading="(on, a) => emit('loading', on, a)">
+          <AircraftPreview :aircraft="aircraft" :name="text(aircraft).name" @loading="emit('loading', $event)">
             <!-- The aircraft before and after this one in its type, a picture of each. -->
             <button
               v-for="p in peeks" :key="p.side" class="peek" :class="p.side"
@@ -546,7 +555,7 @@ defineExpose({ navigate, confirm, goBack, escape });
             </button>
             <AircraftPreview
               v-if="trainingAircraftSpec" :aircraft="trainingAircraftSpec" :name="text(trainingAircraftSpec).name"
-              @loading="(on, a) => emit('loading', on, a)"
+              @loading="emit('loading', $event)"
             />
           </template>
           <p v-else class="desc">{{ t.trainingNoAircraft }}</p>
@@ -612,7 +621,7 @@ defineExpose({ navigate, confirm, goBack, escape });
             </button>
             <AircraftPreview
               v-if="raceAircraftSpec" :aircraft="raceAircraftSpec" :name="text(raceAircraftSpec).name"
-              @loading="(on, a) => emit('loading', on, a)"
+              @loading="emit('loading', $event)"
             />
           </template>
           <p v-else class="desc">{{ t.raceNoAircraft }}</p>
@@ -688,7 +697,7 @@ defineExpose({ navigate, confirm, goBack, escape });
             </button>
             <AircraftPreview
               v-if="missionAircraftSpec" :aircraft="missionAircraftSpec" :name="text(missionAircraftSpec).name"
-              @loading="(on, a) => emit('loading', on, a)"
+              @loading="emit('loading', $event)"
             />
           </template>
           <p v-else class="desc">{{ t.missionNoAircraft }}</p>

@@ -38,7 +38,7 @@ import { createBoundary } from './boundary';
 import { buildField, inFront, type Field } from './field';
 import { setSteadyTrees } from './softEdges';
 import { createSun } from './sun';
-import { buildsNeeded, createBuildQueue, createFrameRoom } from './buildQueue';
+import { buildsNeeded, createBuildQueue, createFrameRoom, keepPictures } from './buildQueue';
 import { slicesUnderWay } from './slices';
 import { tilesAwaited } from './worldFiles';
 import { createFarMountains } from './farMountains';
@@ -69,7 +69,7 @@ import { createAmbientOcclusion } from './ambientOcclusion';
 import { createFxaa } from './fxaa';
 import { compileBeside } from './shaderFences';
 import { shareShaders } from './sameShaders';
-import { askStandIns } from './standIns';
+import { askStandIns, shadersReady } from './standIns';
 import { buildHeli, type HeliModel } from './heli';
 import { buildLowModel, type LowModel } from './lowModel';
 import { createRemoteGlow } from './xrGlow';
@@ -123,8 +123,6 @@ const ownDepth = (look: AirplaneLook) => !look.cockpit.cabin;
 
 export interface Renderer {
   setAircraft(look: AirplaneLook): void;
-  /** Loads an aircraft's model before it is flown, so setAircraft shows it at once. Keeps the latest only. */
-  prepareModel(name: string): void;
   /** Builds this map's scenery in place of the last one's. */
   setMap(map: FieldMap, rebuild?: boolean): void;
   /** Sets the 3D spatial markers and optional aircraft part callout, with words on it (tag) or arrows (empty hides all). */
@@ -204,8 +202,10 @@ export interface Renderer {
   setDrawing(on: boolean): void;
   /** A loading screen is over the view: what is still to be built takes more of each frame, and is done sooner. */
   setCovered(on: boolean): void;
-  /** Whether scenery round the camera is still on its way, being built, or without its shaders. */
+  /** Whether scenery round the camera is still on its way or being built. */
   sceneryWaits(): boolean;
+  /** Whether all there is can be drawn, its shaders made; of the aircraft its low detail, if the full model is not in yet. */
+  sceneryReady(): boolean;
   stop(): void;
 }
 
@@ -408,7 +408,6 @@ export function startRenderer(
       old?.dispose();
       oldAids?.dispose();
     }
-    warm = false; // its scenery's shaders, also when its detail changed behind the menu
     ({ scenery, season } = getGraphics());
     world.setMap(map, scenery, season);
     farMountains.setMap(map, scenery === 'high' || scenery === 'ultra');
@@ -454,13 +453,14 @@ export function startRenderer(
   let cabin: Cabin | undefined;
   let moving: MovingModel | undefined;
   let low: LowModel | undefined; // until the full model can be drawn
+  let standIn: (() => void) | undefined; // makes that, once the aircraft is to be seen without the full one
   let heli: HeliModel | undefined;
   let worn: LoadedModel['container'] | undefined; // the full model, as it was loaded
   let shownLook = ''; // the aircraft shown (or loading), to keep it when asked for again
   function setAircraft(look: AirplaneLook) {
     training?.clearHighlight();
     ghost.invalidate();
-    // Flying the aircraft parked behind the menu: it stays, model and all, not loaded again.
+    // Flying the aircraft again: it stays, model and all, not loaded again.
     const key = JSON.stringify(look);
     if (key === shownLook) return;
     shownLook = key;
@@ -476,19 +476,23 @@ export function startRenderer(
     low?.dispose();
     heli?.dispose();
     worn?.dispose(); // or the scene keeps it, with all its shapes, for as long as the page is open
-    cockpit = cabin = moving = low = heli = worn = undefined;
+    cockpit = cabin = moving = low = heli = worn = standIn = undefined;
     if (look.heli) heli = buildHeli(scene, plane, look.heli);
     const file = flyableModel(look.model);
-    if (file) low = buildLowModel(scene, plane, file, !heli);
-    if (heli && low) heli.wear(low.rotors);
     if (look.cockpit.cabin) {
       cabin = buildCabin(scene, plane, look.cockpit.width, COCKPIT_LAYER, !!heli, look.cockpit.panelX);
       cabin.node.position.set(...look.cockpit.eye);
-    } else if (!look.quad && !heli && !low?.cockpit) {
-      cockpit = buildCockpit(look.cockpit.width);
-      cockpit.position.set(...look.cockpit.eye);
     }
     drawOwnParts(scene, ownDepth(look) ? plane.getChildMeshes() : []);
+    standIn = () => {
+      standIn = undefined;
+      if (file) low = buildLowModel(scene, plane, file, !heli);
+      if (low) heli?.wear(low.rotors);
+      if (!low?.cockpit) plainCockpit(look);
+      drawOwnParts(scene, ownDepth(look) ? plane.getChildMeshes() : []);
+      shadowCasters = undefined;
+      cover?.changed();
+    };
     loadModel(look.model, load).catch(reportAsyncError);
     shadowCasters = undefined;
     cover?.changed();
@@ -508,21 +512,6 @@ export function startRenderer(
   const OWN_DEPTH_MODELS = new Set(AIRCRAFT.flatMap(({ flight }) => (flight && ownDepth(flight.look) ? [flight.look.model] : [])));
   /** An RC aircraft's parts are drawn in a depth range of their own, decided before its shaders are made. */
   const loadForFlight = (name: string) => loadAircraftModel(scene, name, 'flight', ({ materials }) => { if (OWN_DEPTH_MODELS.has(name)) drawInOwnDepth(materials); });
-  /** A model loaded before its aircraft is flown, not in the scene yet: the one shown in the start menu. */
-  let ahead: { name: string; model: Promise<LoadedModel> } | undefined;
-  function prepareModel(name: string) {
-    if (name === current?.model || name === ahead?.name) return;
-    ahead?.model.then((m) => m.container.dispose(), () => {});
-    const next = ahead = { name, model: loadForFlight(name) };
-    // Its shaders too. Failed: loaded again when flown, which reports it.
-    next.model.then((m) => m.ready(), () => { if (ahead === next) ahead = undefined; });
-  }
-  function takeModel(name: string) {
-    if (ahead?.name !== name) return loadForFlight(name);
-    const { model } = ahead;
-    ahead = undefined;
-    return model;
-  }
 
   /** Puts the aircraft's 3D model in the place of its low detail once it can be drawn; keeps that if it fails. */
   let loads = 0;
@@ -531,7 +520,7 @@ export function startRenderer(
   async function loadModel(name: string, load: number) {
     let loaded: LoadedModel;
     try {
-      loaded = await takeModel(name);
+      loaded = await loadForFlight(name);
       // Its shaders first, or nothing shows meanwhile. One that never compiles: the rest of it is drawn.
       await Promise.race([loaded.ready('low'), new Promise((resolve) => { setTimeout(resolve, SHADERS_MS); })]);
     } catch (e) {
@@ -567,7 +556,8 @@ export function startRenderer(
     if (model.meshes.some((m) => m.layerMask === COCKPIT_LAYER)) {
       cockpit?.dispose();
       cockpit = undefined;
-    }
+    } else if (!cockpit && current) plainCockpit(current);
+    standIn = undefined;
     // The rest, one draw per material and layer; the parts found by name stay apart.
     mergeStillParts(plane, model.meshes, ({ name }) => isMovingPart(name) || HIGHLIGHTED_PARTS.has(name) || FPV_CAMERA.includes(name));
     training?.clearHighlight();
@@ -575,6 +565,13 @@ export function startRenderer(
     low = undefined;
     shadowCasters = undefined;
     cover?.changed();
+  }
+
+  /** For an aircraft whose model has no cockpit, nor a cabin of its own; an RC one is not sat in. */
+  function plainCockpit(look: AirplaneLook) {
+    if (look.cockpit.cabin || look.quad || heli) return;
+    cockpit = buildCockpit(look.cockpit.width);
+    cockpit.position.set(...look.cockpit.eye);
   }
 
   /**
@@ -805,8 +802,18 @@ export function startRenderer(
   const cost: FrameCost = { cpu: 0, sim: 0, scenery: 0, draws: 0, triangles: 0 };
 
   let lastFrame = performance.now();
-  let drawing = true, covered = false;
-  let warm = false; // drawn until its shaders are built, so flying does not start with a stall
+  let drawing = true, covered = false, lastAsked = -Infinity;
+  /** Under a loading screen, while the map is built, nothing is drawn, and so often its shaders are asked for, to be made meanwhile, ms. */
+  const UNSEEN = 500;
+  /** Then builds go on between the frames, one turn after the other: in the frames, what workers have read and worked out waited for 2 s to be heard. */
+  let unseen: ReturnType<typeof setTimeout> | undefined;
+  const sceneryWaits = () => !!(tilesAwaited() || buildsNeeded() || slicesUnderWay());
+  function buildUnseen() {
+    unseen = undefined;
+    if (!covered || !drawing || stopped) return;
+    builds.run(true);
+    if (buildsNeeded()) unseen = setTimeout(buildUnseen);
+  }
   drawFrames(scene, () => {
     const graphics = getGraphics();
     const now = performance.now();
@@ -844,7 +851,8 @@ export function startRenderer(
     if (stopped) return; // by the game, in onFrame: too slow, it changes to a preset with other antialiasing, in a new view
     const simEnd = performance.now();
     if (before && (now > before.until || (field?.whole && scene.isReady()))) dropBefore();
-    if (!drawing && warm) return;
+    if (!drawing) return; // where nobody sees it, nothing is drawn or made
+    if (!covered) standIn?.();
     const { position, orientation } = state;
 
     plane.position.set(...position);
@@ -961,12 +969,18 @@ export function startRenderer(
     const wholePicture = !vr && graphics.goggles === 'off' ? (freeCamActive && freeCam) || main.camera : undefined;
     fxaa.update(graphics.antialias === 'fxaa' ? wholePicture : undefined);
     occlusion.update(graphics.scenery === 'ultra' ? wholePicture : undefined);
-    renderScene(scene);
-    warm ||= scene.isReady();
+    if (covered && fieldMap && !tilesAwaited() && !buildsNeeded()) keepPictures(false);
+    // Also under a loading screen, while tiles are still to come: for the shaders that only a picture asks for, the shadows' and the batches'.
+    // A headset has no such screen and shows its own until the first picture: that waits until all is there.
+    if (!covered || !(vr ? sceneryWaits() : buildsNeeded())) renderScene(scene);
+    else if (now - lastAsked > UNSEEN) {
+      lastAsked = now;
+      shadersReady(scene);
+    }
     // Last, in what is left of the frame: it shows in the next one.
     const drawn = performance.now();
     const on = vr ? 'headset' : 'screen';
-    builds.run(covered, frameRoom(dt * 1000, drawn - now, on), on);
+    if (covered) unseen ||= setTimeout(buildUnseen); else builds.run(false, frameRoom(dt * 1000, drawn - now, on), on);
     const built = performance.now() - drawn;
     cost.cpu = drawn + built - now;
     cost.sim = simEnd - simStart;
@@ -1005,14 +1019,11 @@ export function startRenderer(
   askStandIns(scene);
   return {
     setAircraft(look) {
-      if (JSON.stringify(look) !== shownLook) warm = false; // its shaders
       setAircraft(look);
     },
-    prepareModel,
     setMap(map, rebuild = false) {
-      if (!rebuild && map === fieldMap) return placePilot(map); // built already, behind the menu or for the last flight
+      if (!rebuild && map === fieldMap) return placePilot(map); // built already, for the last flight
       if (!rebuild && field && fieldMap && sameButObjects(map, fieldMap)) {
-        warm = false;
         dropBefore();
         if (map.structures !== fieldMap.structures) field.setBuildings(map.structures);
         if (map.objects !== fieldMap.objects) field.setObjects(map.objects);
@@ -1138,9 +1149,12 @@ export function startRenderer(
     setDrawing(on) {
       drawing = on;
     },
-    setCovered(on) { covered = on; },
-    // The scene last: it asks every mesh.
-    sceneryWaits: () => !!(tilesAwaited() || buildsNeeded() || slicesUnderWay()) || !scene.isReady(),
+    setCovered(on) { keepPictures(covered = on); },
+    sceneryWaits,
+    sceneryReady() {
+      standIn?.();
+      return shadersReady(scene);
+    },
     stop() {
       window.removeEventListener('resize', resize);
       canvas.removeEventListener('webglcontextlost', onContextLost);
