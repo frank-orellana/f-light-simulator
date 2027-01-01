@@ -44,7 +44,7 @@ import type { TreeBox } from './worldTrees';
 import { createMapObjects, paintedMesh } from './mapObjects';
 import { buildRunwayOverlay } from './runwayOverlay';
 import { createTreeBatches, isSkipped } from './treeBatch';
-import { createBatch, isBatched, isDrawnLate } from './batch';
+import { createBatch, isBatched, isDrawnLate, timesBatched } from './batch';
 import { createPool } from './pool';
 import type { BuildQueue } from './buildQueue';
 import { slabTop, type GroundPart } from './onGround';
@@ -399,13 +399,14 @@ export function buildField(
   // out of reach. Babylon does some work for every candidate, disabled or not, before it
   // skips it: thousands of tiles cost milliseconds a frame on a phone.
   const lists = createMeshLists();
-  let stale = true;
+  let stale = true, batchedThen = -1;
   const laidOn = [...parts, ...builtStructures.slabs];
   const streets = createStreets(scene, map, parts.length ? laidOn : parts, scenery, () => { stale = true; });
   const added = scene.onNewMeshAddedObservable.add(() => { stale = true; });
   const removedMesh = scene.onMeshRemovedObservable.add(() => { stale = true; });
   scene.getActiveMeshCandidates = () => {
-    if (stale) {
+    if (stale || timesBatched() !== batchedThen) {
+      batchedThen = timesBatched();
       treeBatches.look();
       let looked = scene.meshes.filter((m) => !shadowOnly.has(m) && !isBatched(m) && (!(m instanceof Mesh && (reaches.has(m) || streets?.meshes.has(m))) || m.isEnabled(false)));
       const late = looked.filter(isDrawnLate);
@@ -519,6 +520,7 @@ export function buildField(
     nearest = planted.nearest;
     nearest?.showAll(treesShown);
     for (const [mesh, far] of planted.reach) reaches.set(mesh, far);
+    stale = true;
     lastEye.x = Infinity; // show and hide the new tiles at the next update
     planted.show(season);
     forests.push(planted);
@@ -553,10 +555,9 @@ export function buildField(
       boxes.forEach((box, mesh) => {
         const away = Math.min(apart(box, eye), apart(box, aircraft));
         const shown = (box.tree ? treesShown : buildingsShown) && away <= box.far;
-        if (mesh.isEnabled(false) !== shown) mesh.setEnabled(shown);
+        if (mesh.isEnabled(false) !== shown) { mesh.setEnabled(shown); stale = true; } // only then: making the lists goes through every mesh of the scene
         if (box.near) mesh.isVisible = away <= dense * dense;
       });
-      stale = true;
     },
     showTrees(shown) {
       treesShown = shown;
