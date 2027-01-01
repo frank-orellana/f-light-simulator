@@ -1259,6 +1259,30 @@ been worth 234 k -> 156 k triangles and 48-50 -> 56-57 fps on the kPad. Around M
   hides no longer has the cameras' mesh lists made anew. What it won in VR: "VR: both eyes in one pass". Taxiways, aprons and their lines are still a mesh a tile:
   as batches they gained no phone anything.
 
+### Painted lines thinner than a pixel
+
+Taxiway lines (0.28 m) are thinner than a pixel from some 300 m on; seen flat across the view, far sooner. As plain geometry a pixel had the line or not: rows of dots
+that moved with the camera, in Low's picture and in FXAA's. `render/thinLines.ts` draws them now, and any painted line should be drawn so:
+
+- Each corner knows the line's middle beside it (`Shapes.sides` in `onGround.ts`, kept as the ground's triangles cut the line) and goes out to the side until the line
+  and half a pixel beside it fit. Each pixel takes as much paint as the line covers of it, so it grows fainter with the distance and never wider, smooth at any
+  antialiasing. Seen through like the streets, right after them: no triangle, draw or material more.
+- **Lines on a road that is drawn anyway** are cheaper yet in the road's own pixels (`facades.ts`, material `lanes`): the Golden Gate Bridge's. Not for taxiways: where two
+  cross, one's paving would hide the other's line.
+- Cost: none to measure (`pnpm bench` at Logan on Low, before and after: the same draws and triangles, times within the runs' spread).
+- Measured at Logan, 1,720 x 720, the camera moving 3 cm a frame for 16 frames: at places all along the lines, what the line adds to the 5 x 5 pixels round each (the picture
+  with and without the line's meshes: `isVisible`, as the game itself sets `setEnabled` twice a second). How often a place had under a quarter of its own mean, and how much it varied:
+
+| | Low, before | after | High (FXAA), before | after |
+|---|---|---|---|---|
+| 300 m up, lines at 0.7 to 1.5 km | 28 %, 84 % | 0 %, 5 % | 29 %, 92 % | 0 %, 7 % |
+| 300 m up, 1.5 to 4 km | 51 %, 136 % | 0 %, 7 % | 43 %, 115 % | 0 %, 9 % |
+| 50 m up, 0.7 to 1.5 km | 54 %, 140 % | 0 %, 8 % | 45 %, 123 % | 0 %, 15 % |
+
+- **No offset by slope for what is laid on the ground** (`zOffset`; `zOffsetUnits` is fine). Cut along the ground's triangles it has slivers, for which the GPU works out far too steep a
+  slope: they went behind the ground, as single light pixels in a slanting row that blinked (4.3 a frame 8 m over the south apron, now none). The ground has its own 2.5 slopes back,
+  which is enough. Streets (`streets.ts`) still have one.
+
 ### Ground photos
 
 Over Boston the Blackview's picture stopped for up to a second as ground photos came in, its script idle. Babylon gives a

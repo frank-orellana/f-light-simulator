@@ -13,6 +13,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Measure them on the Quest 3.
       - [ ] If they are as cheap there as on desktop, give Medium the scenery's shadows too,
         perhaps without the 4096 map (it takes 80 MB, the three 120).
+- [ ] Streets (`render/streets.ts`) still have an offset by their slope, as the paving had until 2027-01-01 (PERFORMANCE.md, "Painted lines thinner than a pixel"):
+      look for single pixels of ground that blink in them from the air, and take the slope part away if they are there.
 - [ ] World terrain:
       - [ ] Host the tiles (R2 behind the CDN).
       - [ ] Bake more of the world.
