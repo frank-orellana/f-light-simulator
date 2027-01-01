@@ -132,8 +132,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Monument Valley (SIGHTS.md, "Monument Valley"), before it is published:
       - [ ] Its photos (Utah 2011, Arizona 2017) from the USGS or AWS, as for the Grand Canyon.
 - [ ] Hoover Dam (SIGHTS.md, "Hoover Dam"), before it is published:
-      - [ ] Sharper up close (Frank, 2026-12-31): the dam's model and the ground round it both look soft. For later.
-      - [ ] The rock beside the dam's ends has a jagged edge from close by.
+      - [ ] Still soft or plain up close: the photo on the steep slopes by the dam's ends, the brown visitor centre, the asphalt on the crest.
+      - [ ] Small teeth left: low on the dam's Arizona edge, and along the ledges and the road's edge by the car park (the finer ground on steep parts).
       - [ ] Compare heights as for Monument Valley.
       - [ ] Measure it on phones. On Frank's PC it costs about what Boston does.
       - [ ] It loads slowly: 32 s on High and 84 s on Ultra in `pnpm bench` (processor 4x slower), its tiles already made. Washington took 60 s on High.
