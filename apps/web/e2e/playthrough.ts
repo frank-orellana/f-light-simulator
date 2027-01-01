@@ -167,6 +167,11 @@ async function limited(run: Run) {
   await Promise.race([play(run), late]);
   clearTimeout(timer);
 }
+/** The page opens as for a player whose last flight was this one. */
+const lastFlew = (page: Page, flight: Run['flight']) => page.addInitScript(
+  (text) => { if (!localStorage.getItem('f-light.profile')) localStorage.setItem('f-light.profile', text); },
+  JSON.stringify({ ...defaultProfile(), updatedAt: 1, showWelcome: false, flight }));
+
 async function play(run: Run) {
   const started = Date.now();
   const page = await browser.newPage({ viewport: { width: 900, height: 560 }, locale: 'en-US', ...(process.env.CI && { userAgent: WINDOWS }) });
@@ -197,8 +202,7 @@ async function play(run: Run) {
   page.on('console', (m) => { if (!leaving) said(m); });
   if (args.browser === 'firefox') await page.addInitScript(logInWords);
   await page.addInitScript(pretend);
-  await page.addInitScript((text) => { if (!localStorage.getItem('f-light.profile')) localStorage.setItem('f-light.profile', text); },
-    JSON.stringify({ ...defaultProfile(), updatedAt: 1, showWelcome: false, flight: run.flight }));
+  await lastFlew(page, run.flight);
   await withoutWorld(page, run.kind === 'tool' ? tools[toolOf(run).of]!.url : server.url);
   if (run.kind === 'tool' && toolOf(run).of === 'geodata') await geodataApi(page, tools.geodata!.url);
   try {
@@ -254,10 +258,18 @@ async function play(run: Run) {
 }
 
 // A server just started prepares each file when first asked: one page alone gets them all ready. Five at once, on a
-// busy computer, all waited longer than a page may take.
+// busy computer, all waited longer than a page may take. It stays until the menu's aircraft is in: the code that loads
+// models is asked for after the page itself, and five pages asking at once had one wait over 30 s for it (load_stuck).
 if (runs.some((r) => r.kind !== 'tool')) {
   const first = await browser.newPage();
-  await first.goto(server.url, { timeout: 120_000 }).finally(() => first.close());
+  try {
+    await lastFlew(first, { aircraft: 'cadet', mode: 'freeflight', map: 'marshfield' });
+    await first.goto(server.url, { timeout: 120_000 });
+    const stage = first.locator('.stage').first(), free = first.locator('button').filter({ hasText: /Free flight/, visible: true }).first();
+    await stage.or(free).first().waitFor({ timeout: 120_000 });
+    if (!await stage.isVisible()) await free.click();
+    await first.locator('.stage .drag').first().waitFor({ timeout: 120_000 }); // "drag to turn it": the aircraft is in
+  } finally { await first.close(); }
 }
 /**
  * On CI, a run whose page could not load a file is played once more, alone on a fresh page: GitHub's shared
