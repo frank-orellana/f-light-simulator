@@ -103,12 +103,14 @@ void main() {
   gl_FragColor = vec4(haze + over, there);
 }`;
 
-/** The mean of what is there (over -1) at the bearings to each side. */
-function evened(at: (n: number) => number): number {
+const around = (b: number) => (b + BEARINGS) % BEARINGS;
+/** The mean of what is there (over -1) at a bearing and those to each side. */
+function evened(of: Float32Array, b: number): number {
   let sum = 0, count = 0;
   for (let n = -EVEN; n <= EVEN; n++) {
-    if (at(n) <= -1) continue;
-    sum += at(n);
+    const one = of[around(b + n)];
+    if (one <= -1) continue;
+    sum += one;
     count++;
   }
   return count ? sum / count : -1;
@@ -147,10 +149,9 @@ export function createFarMountains(scene: Scene) {
   // Made once, not each frame: garbage makes a phone stutter.
   const eyeAt: [number, number, number] = [0, 0, 0], seen: [number, number] = [0, 0];
   const groundAt = (x: number, z: number) => map?.world?.heightAt(x, z);
-  const around = (b: number) => (b + BEARINGS) % BEARINGS;
 
   const footAt = (b: number) => Math.max(LOWEST, slopes[around(b - 1)], slopes[b], slopes[around(b + 1)]);
-  const riseAt = (b: number) => evened((n) => tops[around(b + n)]) - footAt(b);
+  const riseAt = (b: number) => evened(tops, b) - footAt(b);
   /** What the shader is told of a bearing, once those beside it are known. */
   function setFade(b: number) {
     const rise = riseAt(b);
@@ -223,7 +224,7 @@ export function createFarMountains(scene: Scene) {
           tops[b] += (seen[0] - tops[b]) * ease;
           rises[b] += (seen[1] - rises[b]) * ease;
         } else slopes[b] = tops[b] = rises[b] = -1;
-        const now = skylineClear(riseAt(known), evened((n) => rises[around(known + n)]));
+        const now = skylineClear(riseAt(known), evened(rises, known));
         clear[known] += (now - clear[known]) * (anew ? 1 : 0.3);
         setFade(around(known - TAPER));
       }
