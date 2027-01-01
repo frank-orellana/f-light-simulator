@@ -1,7 +1,7 @@
 // Where two parts of the ground meet, each has its own corners along the line and its own height there (they were simplified
-// one by one), up to decimetres apart. The ground hides that step behind skirts; paving laid on its triangles has the same step,
-// with nothing in it but that skirt: a row of pixels of grass. So the paving's higher side gets an upright edge too, down to the
-// lower side's ground (onGround.ts). The paving itself is not raised to close it: wheels and a whoop's rings stand on the ground drawn.
+// one by one), up to decimetres apart. The ground hides that step behind skirts; paving and streets laid on its triangles have the same step,
+// with nothing in it but that skirt: a row of pixels of grass. So their higher side gets an upright edge too, down to the
+// lower side's ground (onGround.ts). They are not raised to close it: wheels and a whoop's rings stand on the ground drawn.
 // The sides are known by their skirts (core terrainMesh.ts, groundBuilder.ts), which hang wherever two edges may not fit.
 
 /** How near the same place is, m: 32-bit positions in two parts are not quite equal. Corners are metres apart. */

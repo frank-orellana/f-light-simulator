@@ -3,6 +3,7 @@
 import type { Street } from '@f-light/core/streetFile';
 import { GroundTriangles, Laid, type GroundPart, type OnGround } from './onGround.ts';
 import { ribbonOf, type Cut, type Place, type Stretch } from './ribbon.ts';
+import { Seams } from './seams.ts';
 
 /** No longer stretch, m: each is in one tile. */
 const LONGEST = 60;
@@ -44,7 +45,7 @@ export const OUT = LONGEST / 2 + 15;
 const STEP = 16;
 
 /** Written over by each square, one at a time: thousands are in a long flight. */
-const found = new GroundTriangles(), laid = new Laid(true);
+const found = new GroundTriangles(new Seams()), laid = new Laid(true);
 
 /** The ground's triangles under the streets of tile i, j, good until the next call; a part of the ground at each step. */
 export function* groundUnder(parts: readonly GroundPart[], i: number, j: number, side: number): Generator<undefined, GroundTriangles> {

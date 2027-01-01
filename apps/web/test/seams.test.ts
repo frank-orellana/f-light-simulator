@@ -18,8 +18,8 @@ function terrain(): Terrain {
 }
 
 /** A square turned by 0.2, laid on them. */
-function lay(seams?: Seams) {
-  const found = new GroundTriangles(seams), laid = new Laid(false), at = ([x, z]: number[]) => [x * Math.cos(0.2) - z * Math.sin(0.2), x * Math.sin(0.2) + z * Math.cos(0.2)];
+function lay(seams?: Seams, shaded = false) {
+  const found = new GroundTriangles(seams), laid = new Laid(shaded), at = ([x, z]: number[]) => [x * Math.cos(0.2) - z * Math.sin(0.2), x * Math.sin(0.2) + z * Math.cos(0.2)];
   const [a, b, c, d] = [[-200, -180], [190, -180], [190, 200], [-200, 200]].map(at);
   found.begin(-250, -250, 250, 250);
   for (const block of terrainBlocks(terrain())) found.add({ ...block, x0: block.x - 128, z0: block.z - 128, x1: block.x + 128, z1: block.z + 128 });
@@ -77,6 +77,20 @@ test('paving over pieces of ground that do not meet has no hole between them', (
   assert.ok(plain.filter(({ open }) => open > 0.05).length > 100, 'without the seams there are');
   assert.deepEqual(closed.filter(({ open }) => open > 3e-3), []);
   assert.deepEqual(closed.filter(({ step, faces }) => step > 0.01 && !faces), [], 'seen from the lower side');
+});
+
+test('a street, which has the ground\'s light, has it on a seam\'s upright edge too', () => {
+  const { positions: p, normals, indices } = lay(new Seams(), true);
+  assert.equal(normals.length, p.length);
+  let upright = 0;
+  for (let t = 0; t < indices.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => 3 * indices[t + k]);
+    if (Math.abs((p[b] - p[a]) * (p[c + 2] - p[a + 2]) - (p[b + 2] - p[a + 2]) * (p[c] - p[a])) > 1e-4) continue;
+    upright++;
+    // The ground's own, near upright here; one left out would be 0, one from another square anything.
+    for (const k of [a, b, c]) assert.ok(normals[k + 1] > 0.9 && Math.hypot(normals[k], normals[k + 1], normals[k + 2]) < 1.001, `${normals.slice(k, k + 3)}`);
+  }
+  assert.ok(upright > 50);
 });
 
 test('it lies where the ground is drawn, which aircraft stand on: a seam raises nothing', () => {

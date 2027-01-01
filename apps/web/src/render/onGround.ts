@@ -305,12 +305,15 @@ export class Laid {
         const { found } = seams, count = found.length / 3, from = this.corners, back = s1 < s0;
         const positions = this.positions = roomFor(this.positions, 3 * (from + 2 * count)), indices = this.indices = roomFor(this.indices, this.used + 6 * count);
         if (this.sided) this.sides = roomFor(this.sides, 3 * (from + 2 * count));
+        const normals = this.normals = this.shaded ? roomFor(this.normals, 3 * (from + 2 * count)) : this.normals;
         for (let k = 0; k < count; k++) for (const low of AXES) {
           const o = 3 * (from + 2 * k + low), s = found[3 * k];
           if (this.sided) this.sideAt(from + 2 * k + low, axis ? s : line.at, axis ? line.at : s);
           positions[o] = (axis ? s : line.at) - this.x0;
           positions[o + 1] = found[3 * k + 1 + low] + lift + (low ? -UNDER : OVER);
           positions[o + 2] = (axis ? line.at : s) - this.z0;
+          // Lit as the side it goes on from, or it would show as a line of its own.
+          if (this.shaded) for (let n = 0, t = (s - s0) / (s1 - s0); n < 3; n++) normals[o + n] = normals[3 * (first + p) + n] * (1 - t) + normals[3 * (first + q) + n] * t;
         }
         // From k to k + 1, the top first; seen from the lower side.
         for (let k = 0, o = from; k + 1 < count; k++, o += 2) {
