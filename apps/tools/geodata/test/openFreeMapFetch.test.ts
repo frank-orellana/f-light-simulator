@@ -29,8 +29,10 @@ test('a planet build gone from OpenFreeMap: the TileJSON is fetched again, no em
 });
 
 test('OpenFreeMap failing: an error, and nothing cached to stand for an empty tile', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] }); // it waits 1, 2 and 3 s between its tries
+  const passing = setInterval(() => { t.mock.timers.tick(1000); });
   globalThis.fetch = (async () => new Response(null, { status: 503 })) as typeof fetch;
-  t.after(() => { globalThis.fetch = realFetch; });
+  t.after(() => { globalThis.fetch = realFetch; clearInterval(passing); });
   await assert.rejects(fetchCachedOpenFreeMapPbf({ z: 14, x: 4139, y: 7574 }), /HTTP 503/);
   assert.equal(existsSync(tileFile(4139)), false);
 });

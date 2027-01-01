@@ -152,7 +152,7 @@ test('objectBoxesOf: boxes follow the object turned, tilted and stretched', () =
 const piece = (points: Vec3[], extra: Partial<RoadPiece> = {}): RoadPiece => ({ id: 'r', kind: 'kartTrack', points: points.map((position) => ({ position })), ...extra });
 const kart = findProp('kartTrack') as PropKind;
 const top = (boxes: ObjectBox[], x: number, z: number) => levelsAt(boxes, x, z)[0];
-const ribbonTop = (road: RoadPiece, x: number, z: number) => roadSurfaceAt(road, kart, x, z)[0];
+const ribbonTop = (road: RoadPiece, x: number, z: number) => roadSurfaceAt(road, kart)(x, z)[0];
 
 /**
  * Samples the drawn ribbon of a road: points inside it, `inset` in from its edges, must stand
@@ -160,6 +160,7 @@ const ribbonTop = (road: RoadPiece, x: number, z: number) => roadSurfaceAt(road,
  * edges (and past a banked slab's leaning side) must stand on nothing, ribbon or boxes.
  */
 function sampleRibbon(road: RoadPiece, inset = 0.15) {
+  const surface = roadSurfaceAt(road, kart), ribbon = (x: number, z: number) => surface(x, z)[0];
   const boxes = roadBoxes(road, kart);
   let inside = 0, outside = 0;
   for (const rows of roadSurface(road, kart)) {
@@ -173,7 +174,7 @@ function sampleRibbon(road: RoadPiece, inset = 0.15) {
         const lean = (kart.road?.thickness ?? 0) * Math.abs(l[1] - r[1]) / Math.hypot(w, l[1] - r[1]);
         for (const s of [inset / w, 0.25, 0.5, 0.75, 1 - inset / w]) {
           const x = l[0] + (r[0] - l[0]) * s, z = l[2] + (r[2] - l[2]) * s;
-          const want = ribbonTop(road, x, z), got = top(boxes, x, z);
+          const want = ribbon(x, z), got = top(boxes, x, z);
           assert.ok(want !== undefined && got !== undefined && near(want, got, ROAD_TOLERANCE + 1e-6), `at ${x}, ${z}: ribbon ${want}, boxes ${got}`);
           inside++;
         }
@@ -182,8 +183,8 @@ function sampleRibbon(road: RoadPiece, inset = 0.15) {
           // Only points truly that far from the ribbon: at a sharp bend's inner corner, a step
           // out from one stretch lands on the next one's edge.
           const clear = Array.from({ length: 12 }, (_, k) => (k * Math.PI) / 6)
-            .every((a) => ribbonTop(road, x + Math.cos(a) * (out - ROAD_TOLERANCE), z + Math.sin(a) * (out - ROAD_TOLERANCE)) === undefined);
-          if (!clear || ribbonTop(road, x, z) !== undefined) continue;
+            .every((a) => ribbon(x + Math.cos(a) * (out - ROAD_TOLERANCE), z + Math.sin(a) * (out - ROAD_TOLERANCE)) === undefined);
+          if (!clear || ribbon(x, z) !== undefined) continue;
           assert.equal(top(boxes, x, z), undefined, `no solid road outside the ribbon at ${x}, ${z}`);
           outside++;
         }

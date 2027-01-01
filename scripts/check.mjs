@@ -8,9 +8,10 @@
 //                       the render guard's visit (pnpm renders)
 //   pnpm check --browser   only what --full adds to lint, types and tests: GitHub does the two side by side
 //                       (--part 2/3: the second of three parts of its screens, for as many machines; the first does the rest too)
+//   pnpm check --only tests   the tests without lint and types; --only code: lint and types without them. Two of GitHub's machines share it so
 //   pnpm check --github    all of it, of the commit you are on, on GitHub's machines (--no-renders: nothing here; checkOnGitHub.ts)
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism, constants, setPriority } from 'node:os';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +28,8 @@ if (process.argv.includes('--github')) {
 const root = fileURLToPath(new URL('..', import.meta.url));
 const browser = process.argv.includes('--browser') && !process.argv.includes('--full');
 const part = browser && process.argv.includes('--part') ? process.argv[process.argv.indexOf('--part') + 1] : undefined;
+const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : undefined;
+if (only !== undefined && !['tests', 'code'].includes(only)) throw new Error(`--only ${only}: use tests or code`);
 const full = browser || process.argv.includes('--full');
 
 // GitHub checks everything, whatever its command says.
@@ -40,9 +43,13 @@ const PROJECTS = [
   ['@f-light/core', 'packages/core'], ['@f-light/server', 'apps/server'],
   ...['asset-pipeline', 'race-track-builder', 'game-controllers', 'geodata', 'app-updates'].map((name) => [name, `apps/tools/${name}`]),
 ];
+/** The projects that `pnpm lint` goes through. */
+const LINTED_PROJECTS = globSync(['apps/*/src', 'apps/tools/*/src', 'packages/core/src'], { cwd: root }).map((src) => src.replaceAll('\\', '/').replace(/\/src$/, ''));
+const ESLINT = 'node node_modules/eslint/bin/eslint.js --max-warnings 0';
 /** Each step's name, its command and the folder of the project it checks (none: all of them). */
-const STEPS = [
-  ['lint', 'pnpm lint'],
+const EVERY = [
+  // As `pnpm lint`, each project by itself: its types are its own anyway, and together they took longer than all else.
+  ...LINTED_PROJECTS.map((folder) => [`lint: ${folder.split('/').pop()}`, `${ESLINT} "${folder}/src/**/*.{ts,vue}"`, folder]),
   ['unused code', 'pnpm knip'],
   ['types: web', 'pnpm --filter @f-light/web exec vue-tsc --noEmit', 'apps/web'],
   // Its tests and browser tools, with Node's types (apps/web/tsconfig.test.json).
@@ -60,6 +67,9 @@ const STEPS = [
   ['types: desktop', 'pnpm --filter @f-light/desktop build', 'apps/desktop'],
   ['tests: desktop', 'pnpm --filter @f-light/desktop test', 'apps/desktop'],
 ];
+// The longest go first: one begun last is waited for alone.
+const LONGEST = ['tests: core', 'lint: web', 'tests: web', 'tests: geodata', 'tests: asset-pipeline'], turnOf = ([name]) => (LONGEST.includes(name) ? LONGEST.indexOf(name) : LONGEST.length);
+const STEPS = EVERY.filter(([name]) => !only || name.startsWith('tests: ') === (only === 'tests')).sort((a, b) => turnOf(a) - turnOf(b));
 const FULL = [
   ['web: build', 'pnpm --filter @f-light/web build:bundle'],
   ['web: smoke test', 'pnpm --filter @f-light/web smoke:built'],
@@ -72,10 +82,13 @@ const FULL = [
   ...(process.env.CI ? [] : [['web: renders', 'node apps/web/e2e/renders.ts']]),
 ].filter(([name]) => !part || part.startsWith('1/') || name === 'web: screens');
 
+// What Node makes of each source is kept for the next process that reads it: hundreds of test files load the same ones.
+const NODE_COMPILE_CACHE = `${root}node_modules/.cache/f-light/compiled`;
+
 const run = ([name, command]) => new Promise((resolve) => {
   const started = Date.now();
   let output = '';
-  const child = spawn(command, { cwd: root, shell: true });
+  const child = spawn(command, { cwd: root, shell: true, env: { ...process.env, NODE_COMPILE_CACHE } });
   child.stdout.on('data', (d) => { output += d; });
   child.stderr.on('data', (d) => { output += d; });
   child.on('error', (error) => { output += `\n${error.message}\n`; });
@@ -103,12 +116,13 @@ function plan() {
   const steps = STEPS.flatMap(([name, command, project]) => {
     if (!all && project && !scope.affected(project, changed)) return [];
     if (!all && name === 'unused code' && !changed.some((file) => /\.(ts|vue|mjs|cjs|js|json)$/.test(file))) return [];
-    if (!all && name === 'lint') {
-      if (!files.length) return [];
+    if (!all && name.startsWith('lint')) {
+      const own = files.filter((file) => file.startsWith(`${project}/`));
+      if (!own.length) return [];
       // Past this the list no longer fits a command line.
-      if (files.length <= MOST_LINTED) command = `node node_modules/eslint/bin/eslint.js --max-warnings 0 ${files.map((file) => `"${file}"`).join(' ')}`;
+      if (own.length <= MOST_LINTED) command = `${ESLINT} ${own.map((file) => `"${file}"`).join(' ')}`;
     }
-    return [{ step: [name, command], mark: `${process.version} ${scope.mark(project, name === 'lint' ? /^(apps|packages)\// : undefined)}` }];
+    return [{ step: [name, command], mark: `${process.version} ${scope.mark(project)}` }];
   });
   const left = steps.filter(({ step, mark }) => passedBefore[step[0]] !== mark);
   if (left.length < steps.length) console.log(`Passed already on the same files: ${steps.filter((s) => !left.includes(s)).map(({ step }) => step[0]).join(', ')}`);

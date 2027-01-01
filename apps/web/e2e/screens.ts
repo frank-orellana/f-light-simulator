@@ -755,13 +755,19 @@ export async function trackBuilder(page: Page, note: Note) {
   if (!await editing(page)) note('track builder: adding a gate changes nothing');
   await press(page, 'Undo');
 }
-/** The model editor: every model's picture drawn, one of each category opened, a box added and undone; then the same box on a phone. */
-export async function modelEditor(page: Page, note: Note) {
+/** The model editor with its catalogue open. */
+async function catalogueOf(page: Page) {
   await page.setViewportSize({ width: 1280, height: 720 }); // wider than its view for phones (compact.css)
   await page.locator('.left .steps li').first().waitFor();
   const open = page.locator('.bar button.which'), cards = page.locator('.catalogue .card');
   await open.click();
   await cards.first().waitFor();
+  return { open, cards };
+}
+
+/** The model editor's catalogue: every model's picture drawn. */
+export async function modelPictures(page: Page, note: Note) {
+  const { cards } = await catalogueOf(page);
   // A picture is drawn when its card comes into sight, from the same meshes and paint as the editor.
   for (const card of await cards.all()) {
     await card.scrollIntoViewIfNeeded();
@@ -769,6 +775,11 @@ export async function modelEditor(page: Page, note: Note) {
       note(`model editor: no picture of ${await card.getAttribute('data-id')}`);
     }
   }
+}
+
+/** The model editor: one model of each category opened, a box added and undone; then the same box on a phone. */
+export async function modelEditor(page: Page, note: Note) {
+  const { open, cards } = await catalogueOf(page);
   const kinds = page.locator('.catalogue .kinds button:not(:first-child)');
   const count = await kinds.count();
   if (!count) note('model editor: no categories');

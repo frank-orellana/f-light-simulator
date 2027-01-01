@@ -100,10 +100,10 @@ export function createScope({ files, read }: Tree) {
       || (SOURCE.test(f) && files.has(f) && (f.endsWith('.d.ts') || AMBIENT.test(read(f))))),
     affected: (project: string, changed: string[]) => changed.some((f) => !isDoc(f, project) && reachTo(project)(f)),
     toLint,
-    /** The content of all that a project's checks read (none: every source, or those under `folders`), in a few letters: the same, the same result. */
-    mark(project: string | undefined, folders = /^/) {
+    /** The content of all that a project's checks read (none: every source), in a few letters: the same, the same result. */
+    mark(project: string | undefined) {
       const hash = createHash('sha1');
-      const reach = project ? reachTo(project) : (file: string) => folders.test(file) && (file.endsWith('.json') || SOURCE.test(file));
+      const reach = project ? reachTo(project) : (file: string) => file.endsWith('.json') || SOURCE.test(file);
       for (const [file, content] of files) if (EVERYTHING.test(file) || reach(file)) hash.update(`${file} ${content}\n`);
       return hash.digest('hex');
     },

@@ -9,6 +9,8 @@
     "strict": true,
     "noImplicitOverride": true,
     "noEmit": true,
+    // What was found stays beside each tsconfig (*.tsbuildinfo, not in git): the next check looks at what changed and all it reaches.
+    "incremental": true,
     "allowImportingTsExtensions": true,
     // Each file on its own, as Vite, esbuild and Node read them: types are only erased (so no enums
     // or constructor(private x)), and what is imported as a type says so.

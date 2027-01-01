@@ -3,13 +3,16 @@
 
 /** About how long a run takes on GitHub, in seconds, with another beside it. A wrong one makes a part longer; it leaves nothing out. */
 const SECONDS: Record<string, number> = {
-  'tool model editor': 130, 'screen lost context': 110, 'screen menu again in VR': 80, 'screen menu again': 65,
-  'screen guided calibration': 60, 'screen bug report': 35, 'screen controller setup': 35, 'screen flight recording': 35,
-  'tool track builder': 35, 'screen controls card': 25, 'screen power inputs': 25, 'screen second thumb': 25,
-  'race marshfield-tree-pylons': 30, 'race town-strip-loop': 30, 'race town-karting': 25,
+  'tool model pictures': 130, 'tool model editor': 90, 'screen lost context': 125, 'screen menu again in VR': 90, 'screen menu again': 85,
+  'screen bug drafts': 80, 'screen guided calibration': 50, 'screen bug report': 40, 'screen controller setup': 35, 'screen remembered': 35,
+  'screen second thumb': 30, 'screen flight recording': 30, 'screen power inputs': 25, 'tool track builder': 25, 'screen VR question too late': 25,
+  'screen lost context in VR': 20, 'screen controls card': 20, 'screen VR question': 20, 'screen starts': 20, 'tool geodata': 20,
+  'lesson rc-heli-controller': 30, 'lesson fpv-drone-controller': 30, 'lesson rc-heli-forward': 30, 'race marshfield-tree-pylons': 30, 'race town-karting': 25,
+  'mission town-delivery': 25, 'lesson rc-plane-controller': 25, 'lesson real-plane-takeoff': 25, 'lesson real-plane-controller': 25, 'lesson real-heli-hover': 25,
+  'race town-strip-loop': 25, 'lesson rc-plane-controls': 25,
 };
 const OTHER = 15;
-/** What the first part of the screens' machine does besides (check.yml: the build and the smoke test), as long as this many seconds of runs. */
+/** What the first part of the screens' machine does besides (check.yml), as long as this many seconds of runs: in Chromium more, in Firefox less. */
 const FIRST = 70;
 
 /** The runs of part `2/3`, the longest first; the longest left goes to the part with the least to do. */
