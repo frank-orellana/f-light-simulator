@@ -284,7 +284,7 @@ for the LLC's account and domain: the address is built into each version of the 
   any tile: the credit, the ODbL, and that anyone may reuse those tiles. A tile with no source, or that could not
   be built, is left out: the panel says how many. A photo whose own source does not answer stops the release
   instead (`tileToRelease`), as a coarser source's would go in its place: what was made is kept, so release again when it answers.
-  So does one that its bridges and boats could not be taken out of.
+  So does one that its bridges and boats could not be taken out of. The test app is built all the same, without Boston's scenery packed, and says so.
 - A city's own 3D model (`city`; on the Test store: Boston's, Washington's and Zurich's) goes with the maps in reach of it. A new city needs, before its first
   release: its source and licence in `osmLicence.ts` and in the list of maps' credits (`MapDataCredit.vue`).
 - To fly it: `VITE_PLACES_BASE_URL` for the game's dev server, `places-dev/practice` or the test address.

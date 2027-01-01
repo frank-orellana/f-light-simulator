@@ -109,6 +109,7 @@ if (linux) {
   if (!existsSync(appImage)) throw new Error('Not made: ' + appImage);
   if (!process.argv.includes('--no-smoke')) node('apps/desktop/smoke.ts', appImage);
   console.log(`${app.name} for Linux, ${built}\nAppImage: ${size(appImage)}`);
+  for (const said of scenery.left) console.warn(said);
   process.exit();
 }
 await Promise.all([
@@ -134,3 +135,4 @@ if (feed) {
 if (!process.argv.includes('--no-smoke')) node('apps/desktop/smoke.ts', join(unpacked, `${slug}.exe`), ...(channel ? [`--${channel}`] : []));
 if (channel) console.log(keepWindows(channel, setup, portable, built) ? 'Other computers can download it: App updates.' : 'Not kept to download: it has changes not committed, or a newer one is kept.');
 console.log(`${app.name} for Windows, ${built}\nInstaller: ${size(setup)}\nPortable:  ${size(portable)}`);
+for (const said of scenery.left) console.warn(said);

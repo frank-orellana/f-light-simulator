@@ -4,7 +4,8 @@ import type { NetworkInterfaceInfo } from 'node:os';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { appBuild, computerAddresses } from './appBuild.ts';
+import { UnfitPhoto } from '../apps/tools/geodata/src/place/onDemandTiles.ts';
+import { appBuild, computerAddresses, mapScenery } from './appBuild.ts';
 
 const at = (address: string, internal = false) => [{ address, family: 'IPv4', internal } as NetworkInterfaceInfo];
 const folder = mkdtempSync(join(tmpdir(), 'addresses-')), file = join(folder, 'addresses.json'), none = join(folder, 'none.json');
@@ -30,4 +31,14 @@ test('--server= is the only address, and the other apps have none', () => {
 test('the test app shows the maps that are not released; the players\' own has no developer feature', () => {
   assert.ok(appBuild(['--test']).features.split(',').includes('drafts'));
   assert.equal(appBuild([]).features, '');
+});
+
+test('a map with a photo that is not fit for players is not packed, and says why; one that only lacks a tile is', async () => {
+  const tiles = [1, 2, 3].map((x) => ({ kind: 'imagery' as const, tile: { z: 15, x, y: 1 }, name: `imagery/15/${x}/1.jpg` }));
+  const asked: number[] = [], photo = Buffer.from('photo');
+  const unfit = await mapScenery(tiles, async ({ tile: { x } }) => { asked.push(x); if (x === 1) throw new UnfitPhoto('its source did not answer'); return photo; });
+  assert.deepEqual([unfit.files.size, unfit.why, asked], [0, 'its source did not answer', [1, 2, 3]]);
+  const lacks = await mapScenery(tiles, async ({ tile: { x } }) => (x === 1 ? null : photo));
+  assert.deepEqual([lacks.files.size, lacks.missing, lacks.why], [2, ['imagery/15/1/1.jpg'], undefined]);
+  await assert.rejects(mapScenery(tiles, async () => { throw new Error('a fault'); }), /a fault/);
 });

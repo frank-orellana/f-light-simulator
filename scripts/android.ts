@@ -61,3 +61,4 @@ if (channel) {
   if (isChannel(channel)) console.log(keepApp(channel, apk, version) ? 'Phones can update to it.' : 'Not for phones to update to: it has changes not committed, or a newer one is kept.');
 }
 console.log(`${app.name}, ${version}\n${apk}: ${(statSync(apk).size / 1048576).toFixed(1)} MB`);
+for (const said of scenery.left) console.warn(said);

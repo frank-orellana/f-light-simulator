@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { DEV_FEATURES } from '../apps/web/devFeatures.ts';
 import { tileAreas } from '../apps/web/ownTiles.ts';
 import { TEST_API, TEST_FEATURES, TEST_STORE } from '../apps/web/testServers.ts';
+import type { FlightTile } from '../apps/tools/geodata/src/place/flightTiles.ts';
 import type { PlaceManifest } from '../apps/tools/geodata/src/place/manifest.ts';
 
 const root = resolve(import.meta.dirname, '..');
@@ -77,39 +78,65 @@ export const announce = ({ channel, name, store, computers }: AppBuild, system: 
   console.log(`Building ${name} for ${system}, ${version}\n  maps: ${channel === 'test' ? `${store}, and Boston packed` : store || 'only what is packed'}${computers.length > 1 ? `\n  or, when that does not answer: ${computers.slice(1).join(', ')}` : ''}`);
 
 /**
- * The scenery packed into an app, by file name: Boston's in the test app, from Geodata's built places (F_LIGHT_PLACES names
- * another copy's); what is missing there, or in a format of before, is built first. areas: for vite.config.ts.
+ * A map's tiles, by name, and the names of those that are not there; why: it has a photo that must not go to players
+ * (UnfitPhoto), so none of it is packed. Every tile is asked for all the same: the next build has them at once.
  */
-export async function packedScenery(channel: Build): Promise<{ files: Map<string, Buffer>; areas: string }> {
+export async function mapScenery(tiles: readonly FlightTile[], tileOf: (tile: FlightTile) => Promise<Buffer | null>): Promise<{ files: Map<string, Buffer>; missing: string[]; why?: string }> {
+  const { UnfitPhoto } = await import('../apps/tools/geodata/src/place/onDemandTiles.ts');
+  const files = new Map<string, Buffer>(), missing: string[] = [];
+  let why: string | undefined;
+  await Promise.all(tiles.map(async (tile) => {
+    try {
+      const data = await tileOf(tile);
+      if (data) files.set(tile.name, data); else missing.push(tile.name);
+    } catch (e) {
+      if (!(e instanceof UnfitPhoto)) throw e;
+      why ??= e.why;
+    }
+  }));
+  return why ? { files: new Map(), missing: [], why } : { files, missing };
+}
+
+/**
+ * The scenery packed into an app, by file name: Boston's in the test app, from Geodata's built places (F_LIGHT_PLACES names
+ * another copy's); what is missing there, or in a format of before, is built first. areas: for vite.config.ts. left: what to
+ * say at the end of the build of a map that is not packed, whose scenery the app then gets from the Test store.
+ */
+export async function packedScenery(channel: Build): Promise<{ files: Map<string, Buffer>; areas: string; left: string[] }> {
   const files = new Map<string, Buffer>();
-  if (channel !== 'test') return { files, areas: '{}' };
+  if (channel !== 'test') return { files, areas: '{}', left: [] };
   const { flightTiles } = await import('../apps/tools/geodata/src/place/flightTiles.ts');
-  const { getOrBakeWorldTile } = await import('../apps/tools/geodata/src/place/onDemandTiles.ts');
+  const { tileToRelease } = await import('../apps/tools/geodata/src/place/onDemandTiles.ts');
   const { LICENCE_TEXT } = await import('../apps/tools/geodata/src/place/osmLicence.ts');
   const { PLACES_DIR } = await import('../apps/tools/geodata/src/paths.ts');
   const { openIndex } = await import('../apps/tools/geodata/src/db.ts');
   const db = openIndex(), tilesFrom = process.env.F_LIGHT_APP_TILES; // another copy's, taken over first (app-updates)
-  const sizes = new Map<string, number>(), missing: string[] = [];
+  const sizes = new Map<string, number>(), missing: string[] = [], left: string[] = [];
   for (const slug of PACKED) {
     const manifest = JSON.parse(readFileSync(join(root, 'apps/web/public/places', slug, 'place.json'), 'utf8')) as PlaceManifest;
     // As a release to players, and the city's own 3D model with it.
-    await Promise.all(flightTiles(manifest).map(async ({ kind, tile, name }) => {
+    const map = await mapScenery(flightTiles(manifest), ({ kind, tile, name }) => {
       const newer = tilesFrom && join(tilesFrom, name), own = join(PLACES_DIR, 'tiles', name);
       if (newer && existsSync(newer)) {
         mkdirSync(dirname(own), { recursive: true });
         copyFileSync(newer, own);
       }
-      const data = await getOrBakeWorldTile(db, kind, tile, PLACES_DIR);
-      if (!data) return void missing.push(name);
+      return tileToRelease(db, kind, tile, PLACES_DIR);
+    });
+    missing.push(...map.missing);
+    if (map.why) left.push(`${manifest.name} is not packed: ${map.why}. The app gets its scenery from the Test store, so it has none without a connection. Build again later to pack it.`);
+    for (const [name, data] of map.files) {
+      const kind = name.split('/')[0];
       files.set(`tiles/${name}`, data);
       sizes.set(kind, (sizes.get(kind) ?? 0) + data.length);
-    }));
+    }
   }
+  for (const said of left) console.warn(said);
   if (missing.length) console.warn(`${missing.length} tiles are not there, or could not be built: ${missing.slice(0, 5).join(', ')}...`);
   console.log(`Packed scenery (${PACKED.join(', ')}): ${files.size} tiles; ` + [...sizes].map(([kind, n]) => `${kind} ${(n / 1048576).toFixed(1)} MB`).join(', '));
   const areas = JSON.stringify(tileAreas([...files.keys()].map((name) => name.slice('tiles/'.length))));
   files.set('tiles/LICENCE.txt', Buffer.from(LICENCE_TEXT));
-  return { files, areas };
+  return { files, areas, left };
 }
 
 export function writeScenery(files: ReadonlyMap<string, Buffer>, dist: string) {
