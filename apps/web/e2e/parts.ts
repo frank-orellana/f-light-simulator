@@ -3,7 +3,7 @@
 
 /** About how long a run takes on GitHub, in seconds, with another beside it. A wrong one makes a part longer; it leaves nothing out. */
 const SECONDS: Record<string, number> = {
-  'tool model pictures': 130, 'tool model editor': 90, 'screen lost context': 125, 'screen menu again in VR': 90, 'screen menu again': 85,
+  'tool model pictures': 160, 'tool model editor': 60, 'screen lost context': 125, 'screen menu again in VR': 90, 'screen menu again': 85,
   'screen bug drafts': 80, 'screen guided calibration': 50, 'screen bug report': 40, 'screen controller setup': 35, 'screen remembered': 35,
   'screen second thumb': 30, 'screen flight recording': 30, 'screen power inputs': 25, 'tool track builder': 25, 'screen VR question too late': 25,
   'screen lost context in VR': 20, 'screen controls card': 20, 'screen VR question': 20, 'screen starts': 20, 'tool geodata': 20,
