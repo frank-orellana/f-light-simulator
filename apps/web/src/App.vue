@@ -1315,9 +1315,9 @@ function menuLoading(on: boolean) {
   loadMenuMap();
 }
 watch(() => drawnGraphics.value.scenery, loadMenuMap);
-function menuChose(choice: FlightChoice) {
+function menuChose(choice?: FlightChoice) {
   menuChoice = choice;
-  loadMenuMap();
+  if (choice) loadMenuMap(); else endAhead();
 }
 /** Until the first 3D view is up, whose frames do it then: the menu too goes by the controllers. */
 let menuFrame = 0, menuFrameAt = 0;

@@ -78,7 +78,7 @@ const props = defineProps<{
  * aircraft shown is on its way, or is in (or there is none to wait for).
  */
 const emit = defineEmits<{
-  fly: [choice: FlightChoice]; resume: [choice: FlightChoice]; change: [choice: FlightChoice]; configure: [aircraft: string]; settings: []; close: []; saveRecording: []; openRecording: []; loading: [on: boolean]; chosen: [choice: FlightChoice];
+  fly: [choice: FlightChoice]; resume: [choice: FlightChoice]; change: [choice: FlightChoice]; configure: [aircraft: string]; settings: []; close: []; saveRecording: []; openRecording: []; loading: [on: boolean]; chosen: [choice?: FlightChoice];
 }>();
 
 const mode = ref<FlightMode>(props.initial.mode);
@@ -251,11 +251,12 @@ const choice = (): FlightChoice => (mode.value === 'race' && raceTrack.value
       tutorial: tutorial.value.id,
     }
   : { aircraft: aircraft.value.id, mode: mode.value, map: map.value, assist: assist.value, realism: pickedRealism(), start: start.value });
-/** Looked at, its map's files are downloaded: told once the player stays at it. */
+/** Looked at, its map's files are downloaded: told once the player stays at it; and at once, without one, that the map is left. */
 const CHOSEN_MS = 500;
 let chosen: ReturnType<typeof setTimeout> | undefined;
-watch(choice, (now) => {
+watch(choice, (now, was) => {
   clearTimeout(chosen);
+  if (now.map !== was.map) emit('chosen');
   chosen = setTimeout(() => { emit('chosen', now); }, CHOSEN_MS);
 });
 onMounted(() => { emit('chosen', choice()); });
