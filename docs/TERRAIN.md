@@ -128,19 +128,24 @@ coarse mesh with one small photo, drawn on High and Ultra. A flat place gets no 
   `mountains.jpg` (1024 × 512, the cloudless Sentinel-2 mosaic, credited with the map's pictures).
   For a place already built: `pnpm places build <ID> --only=mountains` changes nothing else in it.
 - **Drawing** (`render/farMountains.ts`): one draw, no lights, no shadows, not in the physics. They are where they really are on the
-  screen, but in the depth buffer they stand at about 11.2 km, and they are drawn after the ground. So nearer ground hides them,
+  screen, but in the depth buffer they stand at about 11.2 km, and they are drawn after the ground, the very last of what is solid (`drawnLate(mesh, true)`): they
+  write no depth, so ground drawn after them would paint its faded shape over them, a range cut off in mid-air. So nearer ground hides them,
   while ground beyond, faded to the sky's colour, does not cut its shape out of them, and the cameras' far end
   (and with it the depth's precision) stays as it is.
 - **Haze** of their own, towards `scene.fogColor`: with distance they lose contrast (to a third every 90 km) and, sooner,
   colour (20 km); what is darker than the haze keeps 60 % of the difference, so a wood far off is blue, not black. It is in their colour alone.
 - **Fade**, in how far they are seen through (or a near ridge, faded, cuts its shape out of those behind), by whichever is least of:
-  - the skyline's height as seen from the eye now, for 256 bearings, 8 a frame: from the top of the faded ground (9 to 11.5 km), at most
+  - the skyline's height as seen from the eye now, for 256 bearings round the eye, 8 a frame (after a jump all at once): from the top of the faded ground (9 to 11.5 km), at most
     0.05 (rise over distance) under the eye's level, up to 90 % of the skyline there. The skyline is evened out over 10°, and one that
     rises less than 0.03 fades as a whole, wholly under 0.006: so no small top stands alone over the haze;
     one that rises less than 0.02 over the field (150 m over the origin's height, seen from there) fades as a whole too, wholly under 0.013: of a far, flat rim only
     a hairline along its top would float in the sky (core `skylineClear`);
   - the height over the field, whatever the eye's, up to 0.03: from high up it looks over the low country the file leaves out;
-  - the distance, from 11.5 to 18 km, and the last 5° at the ends of a stretch.
+  - the distance, from 11.5 to 18 km from the eye, and from 12 to 16 km from the place's origin, where the file begins; and the last 5° at the ends of a stretch.
+- **No sharp ends:** how clear they are as a whole changes by at most an eighth from a bearing (1.4°) to the next (core `tapered`), so a range that ends, or goes behind
+  a fogged hill, thins out over 11°.
+- **After a change look from elsewhere than the field too:** `pnpm shot --map ktvl --eye 0,300,31000 --look 5600,100,36600` (Lake Tahoe). Keep the point looked at
+  within 12 km of the eye and below it: the free camera comes no farther from it, and stands somewhere else without a word.
 - **The triangles face the other way** from Babylon's default (`sideOrientation`): without it only the slopes turned away are drawn, each
   range cut off below in a straight line.
 

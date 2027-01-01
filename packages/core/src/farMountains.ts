@@ -178,6 +178,8 @@ function ridgeCell(x: number, z: number): number {
   return Math.min(RIDGE_ROWS, Math.max(0, row)) * RIDGE_BEARINGS + (b + RIDGE_BEARINGS) % RIDGE_BEARINGS;
 }
 
+/** Nearer the field than half a row before the first there are none, m squared. */
+const NONE_TO = mountainDistance(-0.5 * MOUNTAIN_ROWS / RIDGE_ROWS) ** 2;
 /** How far each row of the ridges is, and where the next begins, squared (m); which way each bearing's cell ends. */
 const ROW_AT = Float64Array.from({ length: RIDGE_ROWS + 1 }, (_, row) => mountainDistance(row * MOUNTAIN_ROWS / RIDGE_ROWS));
 const ROW_ENDS = Float64Array.from({ length: RIDGE_ROWS }, (_, row) => mountainDistance((row + 0.5) * MOUNTAIN_ROWS / RIDGE_ROWS) ** 2);
@@ -194,9 +196,10 @@ export function ridgeSlopes(ridges: Float32Array, x: number, z: number, bearing:
   let fromLow = -1, fromHigh = -1, r = 0, b = Math.round(bearing / (2 * Math.PI) * RIDGE_BEARINGS) & last;
   for (let row = 0; row <= RIDGE_ROWS; row++) {
     const d = ROW_AT[row], px = x + east * d, pz = z + north * d, far = px * px + pz * pz;
+    if (far < NONE_TO) continue; // the field, looked over from its other side
     while (r < RIDGE_ROWS && far >= ROW_ENDS[r]) r++;
     while (r > 0 && far < ROW_ENDS[r - 1]) r--;
-    for (let turns = 0; turns < last && px * END_NORTH[b] - pz * END_EAST[b] >= 0; turns++) b = (b + 1) & last; // never for ever, at the very middle
+    for (let turns = 0; turns < last && px * END_NORTH[b] - pz * END_EAST[b] >= 0; turns++) b = (b + 1) & last; // never for ever
     for (let before = (b - 1) & last; px * END_NORTH[before] - pz * END_EAST[before] < 0; before = (b - 1) & last) b = before;
     const top = ridges[r * RIDGE_BEARINGS + b];
     fromLow = Math.max(fromLow, (top - low) / d);
@@ -217,6 +220,19 @@ const smooth = (from: number, to: number, x: number) => {
  * the second, from which up they are drawn, only a thin strip along the top would float in the sky (a far, flat rim).
  */
 export const skylineClear = (overFog: number, overField: number) => smooth(0.006, 0.03, overFog) * smooth(0.013, 0.02, overField);
+
+/** Wholly gone at one bearing, they are wholly there this many on at the soonest. */
+export const TAPER = 8;
+/**
+ * How clear they are at a bearing, 0..1, no sooner clear than TAPER allows after one beside it where they are less so, or not there: a
+ * range that ends, or goes behind a fogged hill, thins out instead of breaking off.
+ */
+export function tapered(clear: ArrayLike<number>, at: number): number {
+  const n = clear.length;
+  let least = clear[at];
+  for (let i = 1; i < TAPER; i++) least = Math.min(least, clear[(at + i) % n] + i / TAPER, clear[(at - i + n) % n] + i / TAPER);
+  return least;
+}
 
 /** Whether a bearing (degrees) is in one of the sectors, or this near to it. */
 export const inSectors = (sectors: readonly MountainSector[], bearing: number, near = 0) =>

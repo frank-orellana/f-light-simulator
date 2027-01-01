@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as fc from 'fast-check';
 import {
-  decodeMountains, earthDrop, encodeMountains, fogSlope, inSectors, MOUNTAIN_COLUMNS, MOUNTAIN_FAR, MOUNTAIN_NEAR, MOUNTAIN_ROWS, mountainDistance, mountainMesh, mountainRidges, mountainSectors, ridgeSlopes, skylineClear,
+  decodeMountains, earthDrop, encodeMountains, fogSlope, inSectors, MOUNTAIN_COLUMNS, MOUNTAIN_FAR, MOUNTAIN_NEAR, MOUNTAIN_ROWS, mountainDistance, mountainMesh, mountainRidges, mountainSectors, ridgeSlopes, skylineClear, TAPER, tapered,
 } from '../src/farMountains.ts';
 
 /** A skyline every half degree: 0.1 but for [from, to, angle] stretches. */
@@ -105,7 +105,8 @@ test('the skyline is read from the cells its bearing goes through, from any plac
     let most = -1;
     for (let row = 0; row <= 32; row++) {
       const d = mountainDistance(row * MOUNTAIN_ROWS / 32);
-      most = Math.max(most, (ridges[cell(x + Math.sin(bearing) * d, z + Math.cos(bearing) * d)] - y) / d);
+      const px = x + Math.sin(bearing) * d, pz = z + Math.cos(bearing) * d;
+      if (Math.hypot(px, pz) >= mountainDistance(-0.5 * MOUNTAIN_ROWS / 32)) most = Math.max(most, (ridges[cell(px, pz)] - y) / d); // nearer the field there are none
     }
     return most;
   };
@@ -123,4 +124,12 @@ test('a skyline low over the haze or over the field is not drawn at all, a high 
   assert.equal(skylineClear(0.05, 0.012), 0, 'the North Rim, 300 m over the field at 25 km');
   assert.ok(skylineClear(0.03, 0.017) > 0.5, "the mesas west of Monument Valley's rim");
   assert.equal(skylineClear(0.05, 0.05), 1);
+});
+
+test('no range breaks off: how clear it is changes little from bearing to bearing, and is never more than it was', () => {
+  fc.assert(fc.property(fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { minLength: 20, maxLength: 60 }), (clear) => {
+    const out = clear.map((_, i) => tapered(clear, i));
+    out.forEach((v, i) => assert.ok(v <= clear[i] && v >= 0 && Math.abs(v - out[(i + 1) % out.length]) <= 1 / TAPER + 1e-9));
+  }));
+  assert.equal(tapered(new Float32Array(40).fill(1), 3), 1);
 });
