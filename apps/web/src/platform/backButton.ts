@@ -20,8 +20,8 @@ export function guardBackButton(back: () => void): () => void {
   }
 
   let armed = false;
-  const arm = () => {
-    if (armed) return;
+  const arm = (e: Event) => {
+    if (armed || !e.isTrusted) return; // not pressEscape's, for a gamepad's B
     armed = true;
     history.pushState(GUARD, '');
     removeEventListener('pointerdown', arm, true);

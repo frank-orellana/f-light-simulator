@@ -4,6 +4,7 @@
 import { onMounted, ref } from 'vue';
 import { t } from '../i18n';
 import { ensureFocus, moveFocus } from './controllerFocus';
+import { vWindow } from './windows';
 
 defineProps<{ /** The headset is asked for its VR session. */ entering: boolean }>();
 const emit = defineEmits<{ enter: []; flat: [] }>();
@@ -18,13 +19,11 @@ function enter() {
   if (!needsPress.value) emit('enter');
 }
 const navigate = (dx: number, dy: number) => { moveFocus(cards.value!, dx, dy); };
-const confirm = () => ensureFocus(cards.value!)?.click();
-defineExpose({ navigate, confirm });
 </script>
 
 <template>
   <div
-    class="backdrop" role="dialog" aria-modal="true" aria-labelledby="vr-choice"
+    class="backdrop" role="dialog" v-window aria-labelledby="vr-choice"
     @keydown.left.prevent="navigate(-1, 0)" @keydown.right.prevent="navigate(1, 0)"
     @keydown.up.prevent="navigate(0, -1)" @keydown.down.prevent="navigate(0, 1)"
   >

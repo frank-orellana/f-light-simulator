@@ -12,6 +12,7 @@ import { BUG_ADDED, BUG_LIMITS, pictureByDefault } from '@f-light/core/bugReport
 import { t } from '../i18n';
 import BugDrafts from './BugDrafts.vue';
 import BugPictures from './BugPictures.vue';
+import { keepTab, vWindow } from './windows';
 
 // The report being written. saved: it is one of the drafts. A new one's words stay until it is sent or a draft, over a
 // reload too; the files added, while the page is open.
@@ -213,6 +214,7 @@ async function copyId() {
 }
 
 bugKeys.value = (e) => {
+  keepTab(e);
   if (e.key === 'Escape') close();
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submit().catch(reportAsyncError);
 };
@@ -238,7 +240,7 @@ const resultText = { sending: () => t.bug.onItsWay, sent: () => t.bug.sent, kept
     </aside>
 
     <div v-if="bugOpen" class="veil" :class="{ low }" :style="seen && { top: `${seen.top}px`, height: `${seen.height}px`, '--seen': `${seen.height}px` }">
-      <form ref="dialog" class="dlg" role="dialog" aria-modal="true" aria-labelledby="bug-title" @submit.prevent="submit" @paste="paste">
+      <form ref="dialog" class="dlg" role="dialog" v-window aria-labelledby="bug-title" @submit.prevent="submit" @paste="paste">
         <div class="head">
           <h2 id="bug-title">{{ listing ? t.bug.drafts : t.bug.report }}</h2>
           <button v-if="bugDrafts.length && !listing && !saved && !result" type="button" class="list" @click="listing = true">{{ t.bug.drafts }} ({{ bugDrafts.length }})</button>

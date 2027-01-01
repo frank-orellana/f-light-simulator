@@ -29,6 +29,7 @@ import { prefersTouch } from '../platform/device';
 import { keyLabel } from './keyHints';
 import { savedControllerLabel } from './controllerName';
 import { downloadController } from './controllerFile';
+import { vWindow } from './windows';
 
 export type SettingsTab = 'general' | 'controls' | 'graphics' | 'osd' | 'account';
 const TABS: SettingsTab[] = ['general', 'controls', 'graphics', 'osd', ...(ACCOUNTS ? ['account' as const] : [])];
@@ -166,7 +167,7 @@ async function importFile(e: Event) {
 </script>
 
 <template>
-  <div class="settings" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  <div class="settings" role="dialog" v-window aria-labelledby="settings-title">
     <header class="hd">
       <h1 id="settings-title">{{ t.settings }}</h1>
       <button class="done" @click="emit('close')">{{ t.done }}</button>

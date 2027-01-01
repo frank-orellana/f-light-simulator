@@ -3,6 +3,7 @@ import {
   CONTROL_NAMES, detectBinding, followBinding, invertBinding, isCentred, mirrorHalf, updateRanges,
   type Binding, type ControlName, type Mapping, type Range,
 } from '@f-light/core/input';
+import { listensToPad } from './windows.ts';
 
 /** Seconds an input stays detected, unchanged, before moving on by itself. */
 export const AUTO_NEXT = 3;
@@ -70,6 +71,7 @@ export function useCalibration(
   raw: Readonly<Ref<number[]>>, axes: () => number, onDone: (m: Mapping) => void,
 ) {
   const step = ref(0);
+  listensToPad(() => step.value > 0);
   const candidate = shallowRef<Binding | null>(null);
   /** A centred control's input that moves one way only (a button, a pedal): its first half,
    *  kept while the player shows the input for the other way. */

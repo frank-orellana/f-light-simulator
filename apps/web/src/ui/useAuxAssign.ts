@@ -10,6 +10,7 @@ import {
   type AuxName, type Binding, type Range,
 } from '@f-light/core/input';
 import { useAutoNext, useBusyInput } from './useCalibration';
+import { listensToPad } from './windows.ts';
 
 /** Buttons can step it a position at a time: a switch, or a lever with notches (flaps). */
 export const steppable = (name: AuxName) => auxSteps(name) > 0;
@@ -38,6 +39,7 @@ export function useAuxAssign(
   /** The first way of a control that works both ways, on an input that gives one only. */
   const half = shallowRef<Binding | null>(null);
   const { busy, reset: resetBusy, look } = useBusyInput();
+  listensToPad(() => !!assigning.value);
   let rest: number[] = [];
   let ranges: Range[] = [];
   let single = false;

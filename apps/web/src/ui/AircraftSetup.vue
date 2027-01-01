@@ -11,6 +11,7 @@ import {
 import { RATED_LEVELS, type RatedLevel } from '@f-light/core/quadcopter';
 import { CAMERA_FOV, CAMERA_TILT_MAX, CAMERA_TILT_MIN, STICK_RATE_MIN, cameraFov, cameraTilt, levelRatesOf, ratesOf, type AircraftSetup } from '@f-light/core/setup';
 import { t } from '../i18n';
+import { vWindow } from './windows';
 
 const props = defineProps<{ aircraft: AircraftSpec; setup: AircraftSetup }>();
 const emit = defineEmits<{ change: [setup: AircraftSetup]; close: [] }>();
@@ -132,7 +133,7 @@ const curves = computed(() => {
 </script>
 
 <template>
-  <div class="setup" role="dialog" aria-modal="true" :aria-label="t.setupTitle(name)">
+  <div class="setup" role="dialog" v-window :aria-label="t.setupTitle(name)">
     <div class="sheet">
       <header>
         <h1>{{ t.setupTitle(name) }}</h1>

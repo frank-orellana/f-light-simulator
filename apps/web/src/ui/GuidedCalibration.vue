@@ -40,6 +40,7 @@ import EmaxE8Drawing from './EmaxE8Drawing.vue';
 import SetupSticks from './SetupSticks.vue';
 import { useAuxAssign, withOtherButton } from './useAuxAssign';
 import { AUTO_NEXT, useCalibration } from './useCalibration';
+import { vWindow } from './windows';
 
 const props = defineProps<{
   type: ControllerType; mode: StickMode; name: string; axes: number;
@@ -478,7 +479,7 @@ const copyOptions = computed(() => [
 </script>
 
 <template>
-  <div class="gc" role="dialog" aria-modal="true" :aria-label="t.guided.title" @pointerdown.capture="stay">
+  <div class="gc" role="dialog" v-window="{ checks: true, moved: stay }" :aria-label="t.guided.title" @pointerdown.capture="stay">
     <div class="app">
       <header class="hd">
         <div class="prog" role="img" :aria-label="t.guided.progress(index + 1, steps.length)">
@@ -611,7 +612,7 @@ const copyOptions = computed(() => [
     </div>
 
     <div v-if="leaving" class="veil">
-      <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="guided-leave">
+      <div class="dlg" role="dialog" v-window aria-labelledby="guided-leave">
         <h2 id="guided-leave">{{ t.guided.leaving.title }}</h2>
         <button class="primary" @click="saveAndLeave">{{ t.guided.leaving.save }}</button>
         <button @click="leave">{{ t.guided.leaving.discard }}</button>

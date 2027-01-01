@@ -30,6 +30,7 @@ import SetupSticks from './SetupSticks.vue';
 import { doesWhatTheDefaultDoes, openIssues } from '@f-light/core/controllers/defaults';
 import { knownDb, selectedKnown, system } from '../input/knownControllers';
 import { browserAdvice } from './browserAdvice';
+import { vWindow } from './windows';
 
 const props = defineProps<{
   deviceId: string; index: number;
@@ -331,7 +332,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
 </script>
 
 <template>
-  <div class="cs" role="dialog" aria-modal="true" :aria-label="t.setupScreen.title">
+  <div class="cs" role="dialog" v-window="{ checks: true }" :aria-label="t.setupScreen.title">
     <div class="app">
       <header class="hd">
         <button class="back" :aria-label="t.back" @click="close">‹</button>
@@ -444,7 +445,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
       @done="guidedDone" @exit="guided = false" @pick="pick"
     />
     <div v-if="leaving" class="veil">
-      <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="setup-leave">
+      <div class="dlg" role="dialog" v-window aria-labelledby="setup-leave">
         <h2 id="setup-leave">{{ t.guided.leaving.title }}</h2>
         <button class="primary" @click="saveAndLeave">{{ t.guided.leaving.save }}</button>
         <button @click="discardAndLeave">{{ t.guided.leaving.discard }}</button>

@@ -12,6 +12,7 @@ import sportArt from '../assets/welcome/aircraft-sport.svg';
 import heliArt from '../assets/welcome/aircraft-heli.svg';
 import whoopArt from '../assets/welcome/aircraft-whoop.svg';
 import racerArt from '../assets/welcome/aircraft-racer.svg';
+import { vWindow } from './windows';
 
 /**
  * The welcome message at start, till the player turns it off: what the game is best played
@@ -45,6 +46,10 @@ onMounted(() => {
   }, 250);
 });
 onBeforeUnmount(() => clearInterval(timer));
+// Escape goes on to the menu, and does nothing to the menu under it.
+const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); emit('done', never.value); } };
+onMounted(() => addEventListener('keydown', onKey, true));
+onBeforeUnmount(() => removeEventListener('keydown', onKey, true));
 const hold = () => { held.value = true; };
 
 const fullscreenOffered = computed(() => props.touch && canFullscreen && !fullscreen.value);
@@ -89,7 +94,7 @@ const SKY_ART = [
         </div>
       </div>
 
-      <div class="card" role="dialog" aria-labelledby="welcome-title" @pointerdown="hold" @keydown="hold">
+      <div class="card" role="dialog" v-window aria-labelledby="welcome-title" @pointerdown="hold" @keydown="hold">
         <div class="head">
           <h1 id="welcome-title">{{ touch ? t.welcome.headlineTouch : t.welcome.headline }}</h1>
           <p class="works">{{ t.welcome.works }}</p>

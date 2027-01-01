@@ -31,7 +31,7 @@ import { canFullscreen, canRotateScreen, fullscreen, rotateScreen, toggleFullscr
 import MapPicture from './MapPicture.vue';
 import { choiceName } from './startName';
 import StartPicker from './StartPicker.vue';
-import { ensureFocus, moveFocus } from './controllerFocus';
+import { ensureFocus, focusedIn, moveFocus, press } from './controllerFocus';
 import trainingModeArt from '../assets/modes/mode-training.svg';
 import freeflightModeArt from '../assets/modes/mode-freeflight.svg';
 import raceModeArt from '../assets/modes/mode-race.svg';
@@ -334,15 +334,15 @@ watch(screen, async () => {
   await nextTick();
   if (root.value) ensureFocus(root.value);
 });
-function navigate(dx: number, dy: number) {
+/** note: a box over the menu with buttons of its own (App), worked as a part of it. */
+function navigate(dx: number, dy: number, note?: HTMLElement) {
   padNav.value = true;
-  if (root.value) moveFocus(root.value, dx, dy);
+  moveFocus(root.value!, dx, dy, note);
 }
-function confirm() {
+function confirm(note?: HTMLElement) {
   padNav.value = true;
-  if (!root.value) return;
-  const el = ensureFocus(root.value);
-  if (el && el.tagName !== 'INPUT') el.click();
+  const el = (note && focusedIn(note)) ?? ensureFocus(root.value!);
+  if (el) press(el);
 }
 /** Back to the whole list of maps; false: nothing was searched. */
 function clearSearch(): boolean {

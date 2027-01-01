@@ -5,6 +5,7 @@ import type { TutorialProgress } from '@f-light/core/progress';
 import type { TrainingSnapshot } from '@f-light/core/training';
 import { t } from '../i18n';
 import { achievementLabel } from './achievementLabel';
+import { vWindow } from './windows';
 
 const props = defineProps<{
   snapshot: TrainingSnapshot;
@@ -45,7 +46,7 @@ const scoreLabel = (key: string) =>
 </script>
 
 <template>
-  <div class="backdrop" role="dialog" aria-modal="true" aria-labelledby="lesson-done">
+  <div class="backdrop" role="dialog" v-window aria-labelledby="lesson-done">
     <div class="card" :class="{ wide: grade.breakdown.length }">
       <header class="head">
         <p class="name">{{ lessonName }}</p>

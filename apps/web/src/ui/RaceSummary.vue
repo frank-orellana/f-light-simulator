@@ -8,6 +8,7 @@ import type { LapRecord } from '@f-light/core/race/runner';
 import { t } from '../i18n';
 import { raceTime } from './raceTime';
 import { nextTip } from './raceTips';
+import { vWindow } from './windows';
 
 const props = defineProps<{
   track: string;
@@ -29,7 +30,7 @@ const tip = nextTip(t.race.tips.length);
 </script>
 
 <template>
-  <div class="backdrop" role="dialog" aria-modal="true" aria-labelledby="race-done">
+  <div class="backdrop" role="dialog" v-window aria-labelledby="race-done">
     <div class="card" :class="{ wide: showLaps }">
       <header class="head">
         <p class="name">{{ track }}</p>

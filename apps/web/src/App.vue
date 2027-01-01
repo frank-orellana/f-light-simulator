@@ -1007,11 +1007,13 @@ function toggleOutside() {
     view.value = inside;
   }
 }
+/** The note about a controller, over the view or the menu. */
+const padNote = ref<HTMLElement>();
 const {
-  startMenuRef, vrChoiceRef, menuNavActive, backToFlight, padMenu, cardPad, flownKind, startPauses, padStart,
+  startMenuRef, menuNavActive, backToFlight, padMenu, cardPad, flownKind, startPauses, padStart,
 } = usePadMenuNav({
-  pad, padName, padConfig, mapping, startMenuUp, welcomeUp, starting, settingsOpen, calibrating, setupFor,
-  controlsOpen, flying, vrAsk, inVr, canReturn, raceDone, trainingComplete, missionDone, flown, flownDrone, cancelStart,
+  pad, padName, padConfig, mapping, startMenuUp, starting, padNote,
+  controlsOpen, flying, inVr, canReturn, flown, flownDrone, cancelStart,
 });
 /** The "?" button (the controls card) is over the view. */
 const helpShown = computed(() => flying.value && !previewSlug.value && !inVr.value && !settingsOpen.value && !editingLayout.value
@@ -1063,7 +1065,7 @@ function frame(elapsed: number) {
   if (sceneryLoading.value && flying.value) settleScenery(elapsed);
   let running = flying.value && !vrAsk.value && !controlsOpen.value && !vrGuideOpen.value && !settingsOpen.value && !calibrating.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
     && !raceDone.value && !raceLoading.value && !groundLoading.value && !sceneryLoading.value && !missionDone.value && !replay.value && !bugOpen.value && !graphicsStopped.value;
-  padMenu(running, input);
+  padMenu(running);
   running &&= flying.value;
   flightRuns = running;
   // Reset and view buttons or switches: once per move to on, never while a menu is open
@@ -1692,17 +1694,17 @@ onErrorCaptured((_err, instance) => {
     @keys="changeKeys" @key-rates="changeKeyRates" @stick-mode="changeStickMode"
   />
 
-  <VrChoice v-if="vrAsk && flying && !settingsOpen" ref="vrChoiceRef" :entering="vrEntering" @enter="enterVrAsked" @flat="vrAsk = false" />
+  <VrChoice v-if="vrAsk && flying && !settingsOpen" :entering="vrEntering" @enter="enterVrAsked" @flat="vrAsk = false" />
   <button v-else-if="vrReady && flying && !inVr" class="vr-enter" @click="startVr">{{ t.enterVr }}</button>
 
   <!-- Not over the settings, where it would cover the controller's own buttons. -->
-  <aside v-if="suggestCalibration && !settingsOpen" class="calibrate-prompt" :class="{ 'over-menu': startMenuUp }" role="alert">
+  <aside v-if="suggestCalibration && !settingsOpen" ref="padNote" class="calibrate-prompt" :class="{ 'over-menu': startMenuUp }" role="alert">
     <span>{{ knownPrompt }}</span>
     <button @click="calibrating = true">{{ padKnown ? t.knownController.check : t.calibrate }}</button>
     <button v-if="padKnown?.flies" @click="keepKnown">{{ t.knownController.keep }}</button>
     <button @click="laterFor.add(pad!.key)">{{ t.later }}</button>
   </aside>
-  <aside v-else-if="padAdvice && !settingsOpen" class="calibrate-prompt" :class="{ 'over-menu': startMenuUp }" role="status">
+  <aside v-else-if="padAdvice && !settingsOpen" ref="padNote" class="calibrate-prompt" :class="{ 'over-menu': startMenuUp }" role="status">
     <span>{{ padAdvice.text }}</span>
     <button @click="adviceSeen.add(pad!.key)">{{ t.knownController.gotIt }}</button>
   </aside>
@@ -1746,6 +1748,10 @@ canvas { width: 100%; height: 100%; display: block; touch-action: none; }
 @media ((orientation: portrait) and (max-width: 500px)) or ((orientation: landscape) and (max-height: 500px)) {
   .calibrate-prompt.over-menu { bottom: calc(64px + env(safe-area-inset-bottom)); }
 }
+/* A window takes the focus itself as it opens (ui/windows.ts). */
+[aria-modal="true"]:focus { outline: none; }
+/* Worked with a controller: always shown where it is, also after a mouse was used. */
+[data-pad-nav] [aria-modal="true"] :focus, [data-pad-nav] .calibrate-prompt :focus { outline: 3px solid #6fd0ff; outline-offset: 2px; }
 /* Beside the controller icon (ControllerStatus) while a controller flies, else in its place. */
 .controls-help {
   position: fixed; z-index: 4; width: 34px; min-height: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px;

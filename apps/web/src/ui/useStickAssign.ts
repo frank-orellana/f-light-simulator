@@ -9,6 +9,7 @@ import {
   type Binding, type ControlName, type Range,
 } from '@f-light/core/input';
 import { useAutoNext, useBusyInput, useSmoothInputs } from './useCalibration';
+import { listensToPad } from './windows.ts';
 
 export function useStickAssign(
   raw: Readonly<Ref<number[]>>,
@@ -23,6 +24,7 @@ export function useStickAssign(
   const half = shallowRef<Binding | null>(null);
   /** What was found, waiting for Use it or Try again. */
   const found = shallowRef<Binding | null>(null);
+  listensToPad(() => !!assigning.value && !found.value);
   const { busy, reset: resetBusy, look } = useBusyInput();
   let rest: number[] = [];
   let ranges: Range[] = [];

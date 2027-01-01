@@ -5,6 +5,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { CONTROL_NAMES, type InputName } from '@f-light/core/input';
 import type { ControllerType } from '@f-light/core/profile';
 import { t } from '../i18n';
+import { vWindow } from './windows';
 
 const props = defineProps<{ name: InputName; type: ControllerType }>();
 const emit = defineEmits<{ assign: []; close: [] }>();
@@ -25,7 +26,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey, true));
 
 <template>
   <div class="veil" @click.self="emit('close')">
-    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="control-help-title">
+    <div class="dlg" role="dialog" v-window aria-labelledby="control-help-title">
       <h2 id="control-help-title">{{ title }}</h2>
       <div>{{ t.setupScreen.does[name] }}</div>
       <div class="usual">{{ usual }}</div>

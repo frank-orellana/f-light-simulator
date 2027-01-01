@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue';
 import type { MissionSnapshot } from '@f-light/core/mission/runner';
 import { t } from '../i18n';
 import { raceTime } from './raceTime';
+import { vWindow } from './windows';
 
 const props = defineProps<{
   missionId: string;
@@ -18,7 +19,7 @@ const reasonText = computed(() => (props.snapshot.reason ? t.mission.reasons[pro
 </script>
 
 <template>
-  <div class="backdrop" role="dialog" aria-modal="true" aria-labelledby="mission-done">
+  <div class="backdrop" role="dialog" v-window aria-labelledby="mission-done">
     <div class="card">
       <header class="head">
         <p class="name">{{ title }}</p>

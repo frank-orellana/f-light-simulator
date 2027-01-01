@@ -23,6 +23,7 @@ import PocketDrawing from './PocketDrawing.vue';
 import EmaxE8Drawing from './EmaxE8Drawing.vue';
 import PadDrawing from './PadDrawing.vue';
 import type { JoyConParts } from './xboxParts';
+import { vWindow } from './windows';
 
 const props = defineProps<{
   /** The controller, if one is set up: its name, controls and how many axes it has. parts, hotas, joycon, switchPro, pocket, emaxE8: to draw it. */
@@ -74,7 +75,7 @@ onMounted(() => close.value?.focus());
 
 <template>
   <div class="veil" @click.self="emit('close')">
-    <div class="card" role="dialog" aria-modal="true" aria-labelledby="controls-card-title">
+    <div class="card" role="dialog" v-window aria-labelledby="controls-card-title">
       <header>
         <h2 id="controls-card-title">{{ tab === 'pad' && pad ? pad.name : t.keyboard }}</h2>
         <div v-if="pad && keys" class="tabs" role="tablist">

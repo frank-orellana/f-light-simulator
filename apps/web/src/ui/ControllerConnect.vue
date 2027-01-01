@@ -3,6 +3,7 @@
 // The setup opens by itself once one is found (App); Exit or Escape leaves.
 import { onBeforeUnmount, onMounted } from 'vue';
 import { t } from '../i18n';
+import { vWindow } from './windows';
 
 const emit = defineEmits<{ exit: [] }>();
 const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') emit('exit'); };
@@ -11,7 +12,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
 </script>
 
 <template>
-  <div class="gc" role="dialog" aria-modal="true" :aria-label="t.guided.title">
+  <div class="gc" role="dialog" v-window :aria-label="t.guided.title">
     <header><button @click="emit('exit')">{{ t.guided.exit }}</button></header>
     <main>
       <h1>{{ t.guided.connect.title }}</h1>
