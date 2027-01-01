@@ -1727,7 +1727,15 @@ the browser offers `OCULUS_multiview`; elsewhere each eye is drawn as before.
   them shown for 0.2 s; the flush alone taken out, still 3 of 3. Now a shader asked for in a frame is made once it is done.
 - **A drawn picture goes to the graphics chip at once**, not with what the script does next: `render/headStart.ts` ends each picture with a `gl.flush()`. Left to wait while the script went on for
   110 ms and more (tiles built under the loading screen's 100 ms a frame), it often lost its depth too, with no shader in it. The Mall, cold, ten starts each in turns: 9 pictures lost, in 8 of 10
-  starts, against 2, in 2 of 10. None of 5,900 pictures with a shorter script was lost.
+  starts, against 2, in 2 of 10.
+- **One picture can still lose its depth some 2 s after VR begins**, and no change of ours has ended that. Boston, High, cold, on main 52de308e, not filmed: 7 of 18 starts,
+  one picture each. Of the 27 such pictures on main and in the tries below, 21 came 1.5-2.8 s after VR's first frame; the draws and the script were the same just before and
+  after. Lost all the same: the picture in one piece, with a flush before and after it (2 of 8 starts), without packing photos (2 of 7), with the page hidden, so that the browser
+  draws nothing of its own (1 of 2). A guess, for its time only: the headset's own change from its home to the game, which its log puts there (`WORLD_CHANGE`, 2.0 s).
+  The board "Loading the map…" covers that time: none lost in 32 starts with the scene first shown after 2.2-4.4 s, but only 4 of those were in Boston. Should it still be
+  seen there, keep the board up until 3 s after VR's first frame.
+- To count such pictures: with the first draw, a hidden point that writes its depth; before the depth is cleared for the boards, an occlusion query with the same point (`EQUAL`):
+  0 samples is a lost picture. Make the point's shader between two frames, or it costs the first picture its depth itself. Take ten starts a side: after 4 without a loss it looked gone.
 - **Antialiasing costs 1-3 ms**; the soft edges of the leaves 1-2 ms, nearly all of it on the near trees' models: since 2026-12-31 only trees beyond
   400 m have them ("Distant trees that flicker"), the table's fourth row. Before (f1411ae2, soft on all) and after on the Quest 3, `--map marshfield`,
   two runs each in the order before, after, after, before. By now the game is near the headset's 72 fps, so it is the GPU that gains, not the frame rate:
