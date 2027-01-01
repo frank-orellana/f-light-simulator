@@ -1045,6 +1045,10 @@ On High the S21 Ultra's GPU is what is held back once it is warm, so less GPU wo
 What is left at those places is no one thing: of 7.2 million cycles in the dam's flight, the ground's close-up pattern is 0.8, water 0.5, photos 0.5; of
 8.1 in Back Bay, the maths of the windows is 1.2 (not their picture) and the scenery's shadow 1.
 
+The windows' maths, rewritten piece by piece in the running page (S21, Back Bay, scatter 0.05 of 7.9): only the height of the reflected view, without the rest
+of it, gained: 0.27 there; built, 3 % fewer cycles downtown, 2 in Back Bay, none shown at the harbour. What is the same all over a wall handed on by the corners (`flat`) instead of worked out in each pixel cost 0.6 more: on this
+chip a value from the corners is dearer than a little maths. No road lanes, no lot for each window, no courses: 0.1 at most each.
+
 Woods, all together: S21 High 27 -> 37 fps, Blackview Low 32 -> 35. Warm, 12 Boston flights in a row on the S21:
 58-59 fps through the 9th, then 52, 48, 46 (was 43-44 from the 5th or 6th).
 

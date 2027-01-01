@@ -205,7 +205,7 @@ varying highp vec4 vWallAt;
 uniform mediump sampler2DArray wallPictures;
 float wallChance(highp vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.y); }`,
       CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `
-mediump float wallMirror = 0.0;
+mediump float wallMirror = 0.0, facing = 0.0; // facing: how straight the wall is looked at
 {
   // Whole again: a hair off between corners, neighbouring pixels counted different windows on one wall.
   highp int code = int(vWallAt.w + 0.5), kind = code & 7;
@@ -249,7 +249,8 @@ mediump float wallMirror = 0.0;
         pane *= 0.55 + 0.9 * own;
         if (kind < 4) pane = mix(pane, vec3(0.5, 0.49, 0.45), 0.55 * near * step(0.72, own) * clamp((fract(p.y) - 1.3 + own * 0.7) / w.y + 0.5, 0.0, 1.0));
       }
-      mediump float edge = 1.0 - clamp(abs(dot(viewDirectionW, normalW)), 0.0, 1.0), edge2 = edge * edge;
+      facing = dot(viewDirectionW, normalW);
+      mediump float edge = 1.0 - min(abs(facing), 1.0), edge2 = edge * edge;
       wallMirror = (look.b + (look.r - look.b) * edge2 * edge2 * edge) * (0.8 + 0.4 * own);
       wall = mix(wall, pane, look.r);
     }
@@ -259,7 +260,7 @@ mediump float wallMirror = 0.0;
       // The sky and the ground opposite, in the glass: not lit by the sun as the wall is.
       CUSTOM_FRAGMENT_BEFORE_FOG: `
 if (wallMirror > 0.0) {
-  mediump float up = reflect(-viewDirectionW, normalW).y;
+  mediump float up = 2.0 * facing * normalW.y - viewDirectionW.y; // of the view reflected: all of it costs an Adreno 2 to 3 % over a city
   mediump vec3 seen = up > 0.0 ? mix(vec3(0.66, 0.75, 0.84), vec3(0.36, 0.55, 0.8), sqrt(up)) : mix(vec3(0.66, 0.75, 0.84), vec3(0.4, 0.43, 0.43), min(1.0, -up * 5.0));
   color.rgb = mix(color.rgb, seen, clamp(wallMirror, 0.0, 1.0));
 }`,
