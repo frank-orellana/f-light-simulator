@@ -426,6 +426,7 @@ export function startRenderer(
   let moving: MovingModel | undefined;
   let low: LowModel | undefined; // until the full model can be drawn
   let heli: HeliModel | undefined;
+  let worn: LoadedModel['container'] | undefined; // the full model, as it was loaded
   let shownLook = ''; // the aircraft shown (or loading), to keep it when asked for again
   function setAircraft(look: AirplaneLook) {
     training?.clearHighlight();
@@ -445,7 +446,8 @@ export function startRenderer(
     moving?.dispose();
     low?.dispose();
     heli?.dispose();
-    cockpit = cabin = moving = low = heli = undefined;
+    worn?.dispose(); // or the scene keeps it, with all its shapes, for as long as the page is open
+    cockpit = cabin = moving = low = heli = worn = undefined;
     if (look.heli) heli = buildHeli(scene, plane, look.heli);
     const file = flyableModel(look.model);
     if (file) low = buildLowModel(scene, plane, file, !heli);
@@ -510,6 +512,7 @@ export function startRenderer(
     const model = loaded.container;
     if (load !== loads || scene.isDisposed) return model.dispose(); // another aircraft was picked meanwhile
     model.addAllToScene();
+    worn = model;
     // The loader's root node turns glTF's right-handed axes into the scene's.
     for (const node of model.rootNodes) node.parent = plane;
     const nodes = [...model.transformNodes, ...model.meshes];
