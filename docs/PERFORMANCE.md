@@ -114,7 +114,7 @@ Babylon's version. It needs a computer with a GPU and Playwright's Chromium
 | `pnpm bench --menu` | Times the start menu: first aircraft, another picked, Fly until the menu closes and the model shows (Loading) |
 | `pnpm prof flight` | When a scene costs more: which functions, garbage, textures and meshes |
 
-Options: `--preset high`, `--only flight,ground`, `--aircraft tourer`, `--season autumn` (a lower
+Options: `--preset high`, `--only flight,ground` (a scene of another map, such as `crissyField`, brings its `--map` along), `--aircraft tourer`, `--season autumn` (a lower
 sun, so longer shadows), `--throttle 4` (the CPU slowed this many times), `--runs 3` (of each
 build, with `--against`), `--size 360x594`, `--no-streamed`, `--tree-set` and `--tree-near` (other trees: "Tree sets on trial"). `--software` draws with the processor: `work` then
 shows what pixels cost, as on a phone with a slow GPU (with `--throttle 1`).
