@@ -21,7 +21,11 @@ const alive = (pid: number) => {
 };
 
 /** Waits until no other heavy run is on, then takes the turn until this program ends, or until what it returns is called. */
-export async function takeTurn(what: string, file = FILE, lookMs = 2000, say: (waiting: string) => void = console.log): Promise<() => void> {
+export async function takeTurn(what: string, file?: string, lookMs?: number, say?: (waiting: string) => void): Promise<() => void>;
+/** Waits at most so long, ms: undefined when the other still runs then. */
+export async function takeTurn(what: string, file: string | undefined, lookMs: number | undefined, say: ((waiting: string) => void) | undefined, mostMs: number): Promise<(() => void) | undefined>;
+export async function takeTurn(what: string, file = FILE, lookMs = 2000, say: (waiting: string) => void = console.log, mostMs = Infinity): Promise<(() => void) | undefined> {
+  const since = Date.now();
   mkdirSync(dirname(file), { recursive: true });
   const write = (flag: string) => writeFileSync(file, JSON.stringify({ pid: process.pid, what, at: Date.now() } satisfies Turn), { flag });
   for (let said = false; ; ) {
@@ -42,6 +46,7 @@ export async function takeTurn(what: string, file = FILE, lookMs = 2000, say: (w
       say(`Waiting for its turn: ${other.what} is on (one heavy run at a time).`);
       said = true;
     }
+    if (Date.now() - since > mostMs) return undefined;
     await wait(lookMs);
   }
   const still = setInterval(() => write('w'), SAY_MS);

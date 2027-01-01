@@ -10,7 +10,8 @@
 //                       (--part 2/3: the second of three parts of its screens, for as many machines; the first does the rest too)
 //   pnpm check --only tests   the tests without lint and types; --only code: lint and types without them. Two of GitHub's machines share it so
 //   pnpm check --github    all of it, of the commit you are on, on GitHub's machines (--no-renders: nothing here; checkOnGitHub.ts)
-import { spawn } from 'node:child_process';
+// A check of everything that finds another heavy run on this computer waits two minutes for it; then GitHub checks the commit, if all is committed.
+import { execFileSync, spawn } from 'node:child_process';
 import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
 import { availableParallelism, constants, setPriority, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -148,8 +149,16 @@ try { passedBefore = JSON.parse(readFileSync(MEMORY, 'utf8')); } catch { /* the 
 const failed = [];
 const queue = browser ? [] : plan();
 // Lint and types of everything take some 6 GB: one copy of the repo at a time, and one at a time in the browser.
-const turn = async (part) => (process.env.CI ? () => {} : takeTurn(`${part} of pnpm check in ${root}`));
-let over = queue.length >= STEPS.length / 2 ? await turn('lint, types and tests') : () => {};
+const turn = async (part, most) => (process.env.CI ? () => {} : takeTurn(`${part} of pnpm check in ${root}`, undefined, undefined, undefined, most));
+/** So long it waits for another heavy run, ms: a bake can take hours, GitHub checks a commit in seven minutes. */
+const PATIENCE = 2 * 60_000;
+const committed = () => !execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }).trim();
+let over = queue.length >= STEPS.length / 2 ? await turn('lint, types and tests', committed() ? PATIENCE : Infinity) : () => {};
+if (!over) {
+  console.log('It still runs: GitHub checks this commit instead.');
+  process.argv.push('--no-renders');
+  await import('./checkOnGitHub.ts'); // ends the program
+}
 await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, async () => {
   for (let next = queue.shift(); next; next = queue.shift()) {
     const failure = await run(next.step);

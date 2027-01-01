@@ -15,6 +15,7 @@ test('a second heavy run waits for the first; a turn left by a program that is g
     const over = await takeTurn('first', file, 5);
     let second = false;
     const waiting = takeTurn('second', file, 5).then((done) => { second = true; return done; });
+    assert.equal(await takeTurn('in a hurry', file, 5, undefined, 20), undefined);
     await wait(40);
     assert.equal(second, false);
     over();

@@ -123,7 +123,7 @@ into the root `package.json`. `pnpm check` fails on a root command that the dash
   (`node_modules/.cache/f-light/compiled`). GitHub starts with neither, so there every type is worked out anew.
 - **The full check on GitHub:** `pnpm check --github` (`scripts/checkOnGitHub.ts`) checks the commit you are on there, in some 6 minutes, and runs here only what needs
   a graphics card (`pnpm renders`, 1 minute). It is the usual way (Frank, 2026-12-31): the computer stays cool and free for maps, pictures and
-  benchmarks. Several branches may be checked at once. `pnpm check --full` does it all here.
+  benchmarks. Several branches may be checked at once. `pnpm check --full` does it all here. One that would check everything here goes there by itself when another heavy run (a bake, a benchmark) keeps it waiting for 2 minutes and nothing is uncommitted.
 - **The computer stays usable:** it runs at a lower priority than other programs, and each test run has at most four processes.
   A check of everything (its lint alone takes 3 GB) and the flights of `--full` go one at a time on the computer: a second, from any copy of
   the repo, says whose turn it is and waits (`scripts/turn.ts`).
