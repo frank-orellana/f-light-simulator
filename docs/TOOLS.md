@@ -480,6 +480,8 @@ adb -s T102664GB21394591939 shell ip -f inet addr show wlan0   # no answer: its 
 - On USB too, `adb devices` shows it twice, and a lock holds only the name it was taken with: **always lock and check the USB serial**, whichever you use.
 - `adb reverse` and `forward` work over Wi-Fi as over the cable, so pages still open at `127.0.0.1`; each name has its own list of them.
 - `adb kill-server` drops every Wi-Fi device: connect again.
+- The kPad: measure memory and loading over Wi-Fi. During a start its USB link can reset (5 of 8 starts of one build, none of another with as little memory
+  left: 0.1 to 0.3 of 3.7 GB, in both). Neither adbd nor the tablet restarts, and lmkd kills only background apps; the cause is not known, `dmesg` may not be read.
 - "disallowed connect to tcp:5300" from the Quest can take the adb server down for every device, those of other workers too. If `adb devices` then
   shows none or does not answer: `adb start-server`, and `adb connect IP:5555` for each device on Wi-Fi.
 
