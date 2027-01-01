@@ -12,6 +12,7 @@ const { CreateBox } = await import('@babylonjs/core/Meshes/Builders/boxBuilder')
 const { createTreeBatches, skipTiles } = await import('../src/render/treeBatch.ts');
 const { fadeWithDistance } = await import('../src/render/distanceFade.ts');
 const { isBatched } = await import('../src/render/batch.ts');
+const { createTreeGather } = await import('../src/render/treeGather.ts');
 const { freezeStill, instances } = await import('../src/render/tiles.ts');
 const { asBuilt, createTreeOrder } = await import('../src/render/treeOrder.ts');
 
@@ -190,7 +191,8 @@ test('What is gathered for a camera has every tree it can see, from near to far,
   const eye = new Vector3(-200, 20, -200), turn = new Vector3(0.2, 0.6, 0);
   for (let frame = 0; frame < 400; frame++) {
     eye.addInPlaceFromFloats(1.5 * Math.sin(frame / 60), 0.1 * Math.sin(frame / 20), 1.5 * Math.cos(frame / 70));
-    turn.addInPlaceFromFloats(0.004 * Math.cos(frame / 15), 0.02 * Math.sin(frame / 40), 0.03 * Math.cos(frame / 25));
+    turn.addInPlaceFromFloats(0.004 * Math.cos(frame / 15), 0.01 * Math.sin(frame / 40), 0.015 * Math.cos(frame / 25));
+    scene._frameId = frame;
     camera.position.copyFrom(eye);
     camera.rotation.copyFrom(turn);
     camera.computeWorldMatrix();
@@ -268,5 +270,34 @@ test('What was gathered goes with the trees or with the camera, and a camera tha
   assert.equal(gathered().length, 0);
   assert.ok(scene.geometries.length < geometries);
   assert.equal(camera.onDisposeObservable.observers.filter((o) => !o._willBeUnregistered).length, observers - 1);
+  scene.dispose();
+});
+
+test('Batches that were gathered in one frame are not again, and while the eye turns too fast for it the tiles are drawn', () => {
+  const { scene, camera, tiles } = hovering(3, 5), boxes = tiles.map((mesh) => {
+    const { minimumWorld: a, maximumWorld: b, centerWorld: { x, y, z } } = mesh.getBoundingInfo().boundingBox;
+    return { mesh, reach: Infinity, x, y, z, x0: a.x, y0: a.y, z0: a.z, x1: b.x, y1: b.y, z1: b.z };
+  });
+  const gathers = ['one', 'another'].map((name) => createTreeGather(name, tiles[0], 0, 1000, 300)), engine = scene.getEngine();
+  let sent = 0, frame = 0;
+  engine.updateDynamicVertexBuffer = () => { sent++; };
+  /** How many were gathered in each frame, two buffers each, and whether both had them; after so much more of a move and a turn in each. */
+  const fly = (frames: number, metres: number, turn: number) => Array.from({ length: frames }, () => {
+    camera.position.z += metres;
+    camera.rotation.y += turn;
+    camera.computeWorldMatrix();
+    scene.updateTransformMatrix(true);
+    sent = 0;
+    frame++;
+    const all = gathers.map((gather) => gather.of(boxes, camera.globalPosition, scene.frustumPlanes, frame));
+    return all.every(Boolean) ? sent / 2 : 'tiles';
+  });
+  const ahead = fly(33, 1, 0);
+  assert.equal(ahead[0], 2);
+  assert.ok(ahead.slice(1).every((n) => n !== 'tiles' && Number(n) < 2), `${ahead}`);
+  assert.ok(ahead.slice(1).filter((n) => n === 1).length >= 8);
+  assert.deepEqual(fly(3, 0, 0.03).slice(1), ['tiles', 'tiles']);
+  assert.deepEqual(fly(2, 0, 0), [2, 0], 'at once when it is over');
+  for (const gather of gathers) gather.dispose();
   scene.dispose();
 });

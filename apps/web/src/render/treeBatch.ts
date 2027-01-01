@@ -138,7 +138,7 @@ class TreeHost extends Mesh {
       this.gathers.set(camera, gather = createTreeGather(this.name, this, Math.sqrt(this.near), Math.sqrt(this.far), REACH));
       camera.onDisposeObservable.add(this.letGo);
     }
-    return gather.of(this.shown, camera.globalPosition, planes);
+    return gather.of(this.shown, camera.globalPosition, planes, this.getScene().getFrameId());
   }
 
   /** Asked by whatever is about to draw for a camera: here it picks the trees, or the tiles and their cells. */
