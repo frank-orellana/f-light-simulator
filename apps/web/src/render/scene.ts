@@ -865,7 +865,8 @@ export function startRenderer(
     // Half built, they would be asked for shaders that they do not keep.
     const shaders = unfinished || cabinSteps ? 'waits' : shadersAhead(readied ? AHEAD_MS : AHEAD_STILL, !field), all = shaders === 'ready';
     // Only the field and the aircraft before it is ready: what the world hands the GPU would hold up the shaders, 0.8 s in Firefox.
-    if (readied || unfinished || cabinSteps) builds.run(readied ? undefined : 'menu', TURNING_ROOM);
+    // Covered: a flight behind the settings whose view was made anew. No aircraft turns there, and the flight waits for all of it.
+    if (readied || covered || unfinished || cabinSteps) builds.run(readied && !covered ? undefined : 'menu', TURNING_ROOM);
     readied ||= all;
     if (sceneryOnTheWay()) settled = 0;
     else if (all) settled++;
