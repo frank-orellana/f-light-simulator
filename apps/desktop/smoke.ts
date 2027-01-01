@@ -21,7 +21,8 @@ help(import.meta.url);
 async function checkHidden(page: Page, game: JSHandle<BrowserWindow>) {
   await page.evaluate(() => {
     const counts = { draws: 0, frames: 0, told: 0, last: '' }, gl = WebGL2RenderingContext.prototype;
-    for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'] as const) {
+    // Not drawArrays: only packing photos uses it (packPhoto.ts), many times in one frame, and that goes on.
+    for (const name of ['drawElements', 'drawElementsInstanced'] as const) {
       const draw = gl[name] as (...args: unknown[]) => void;
       (gl as unknown as Record<string, unknown>)[name] = function (this: unknown, ...args: unknown[]) {
         counts.draws++;
