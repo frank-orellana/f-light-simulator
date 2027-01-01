@@ -1,34 +1,15 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { test } from 'node:test';
-import { heat, stillHot } from './heat.ts';
 import { exitCodeOf, jobSummary, quoted, roomFor, type Job } from './jobState.ts';
 import { verdict } from './jobVerdict.ts';
 
 const GB = 2 ** 30;
 
-test('hot at 80, and until it is back at 60', () => {
-  assert.equal(stillHot([79, 30], false), false);
-  assert.equal(stillHot([80, 30], false), true);
-  assert.equal(stillHot([61, 30], true), true);
-  assert.equal(stillHot([60, 30], true), false);
-  assert.equal(stillHot([NaN, 81], false), true);
-  assert.equal(stillHot([NaN, NaN], true), false);
-  const folder = mkdtempSync(join(tmpdir(), 'f-light-heat-')), file = join(folder, 'hot');
-  try {
-    const at = (processor: number) => heat(file, () => ({ processor, card: NaN })).hot;
-    assert.deepEqual([at(70), at(85), at(70), at(59), at(70)], [false, true, true, false, false]);
-    assert.equal(existsSync(file), false);
-  } finally { rmSync(folder, { recursive: true, force: true }); }
-});
-
 test('a heavy step needs a cool computer and 6 GB', () => {
-  const cool = { processor: 55, card: 40, hot: false };
+  const cool = { processor: 55, card: 40, hot: false, why: '', resumeAt: 65 };
   assert.equal(roomFor(cool, 7 * GB), undefined);
   assert.equal(roomFor(cool, 5 * GB)?.reason, 'memory');
-  assert.match(roomFor({ ...cool, processor: 84, hot: true }, 7 * GB)!.why, /^cooling: processor 84 °C/);
+  assert.match(roomFor({ ...cool, processor: 84, hot: true, why: 'x' }, 7 * GB)!.why, /^cooling: processor 84 °C.*waits for 65/);
 });
 
 test('words after -- stay words for the shell', () => {

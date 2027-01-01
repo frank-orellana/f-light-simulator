@@ -2,7 +2,7 @@
 // in a few lines. It runs in the foreground: the agent puts it in the background with its own tool.
 //   pnpm job run NAME -- COMMAND ...     one command; more steps: --step "..." --step "..." (they stop at the first failure).
 //                                        Steps run in the system's shell (cmd on Windows), in the folder you are in.
-//   pnpm job run NAME --heavy -- ...     each step waits until the computer is cool (hot at 80 °C, until 60 again), 6 GB are
+//   pnpm job run NAME --heavy -- ...     each step waits until the computer is cool (`pnpm load --heat` says so), 6 GB are
 //                                        free and no other heavy job or full check runs, in any copy
 //   pnpm job wait NAME [--max SECONDS]   returns when it ends, or after 230 s at most (give the call 240 s). Exit code:
 //                                        0 done, 1 failed, 3 still running, 2 no such job

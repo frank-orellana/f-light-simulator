@@ -69,6 +69,12 @@ devices **before** the push, against the build before it: the Quest, and the S21
 which needs nobody there and no lock (Frank, 2026-12-28). The Pavilion also works for others: measure there (`--on pavilion`) only while nobody holds its copy (`pnpm copies`). Name them in the worker's task. Then update `~/.f-light/orchestrator.md`, and
 [todo/FRANK.md](todo/FRANK.md) when Frank should try it.
 
+### When the computer is hot
+Keep the dashboard's "Heat watch" running (docs/TOOLS.md, "When it is hot") and listen to its events with one background command that ends
+at the next one, started again after each:
+`f=~/.f-light/heat/events.log; n=$(wc -l < $f); until [ $(wc -l < $f) -gt $n ]; do sleep 5; done; tail -n 1 $f`. At HOT start no heavy work and tell the
+workers that run some without `pnpm job --heavy`; at COOL go on.
+
 ### Merging a worker's branch
 1. Main has not moved: push the reviewed commit itself, `git push origin SHA:main`, then `git pull --ff-only` in copy 0 and delete the remote branch.
 2. Main has moved: rebase in a free copy, `pnpm check`, push that SHA. Not `pnpm ship` for a rebased branch that is already on the remote.

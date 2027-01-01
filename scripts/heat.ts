@@ -1,18 +1,64 @@
-// How hot this computer is, and whether heavy work may start (Frank, 2027-01-01): at HOT start nothing heavy until it is
-// back at COOL. `pnpm load` shows the temperatures; `pnpm job --heavy` waits by them.
+// How hot this computer is, and whether heavy work may start (Frank, 2027-01-01). `pnpm load --heat` (heatWatch.ts) reads
+// the temperatures every 2 s and says by their averages when it is hot and when it is cool again; `pnpm job --heavy` and
+// `pnpm load` ask here. The limits are in ~/.f-light/heat/settings.json, for every copy of the repo.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 
-export const HOT = 80, COOL = 60;
-/** It was hot: this file stands until a reading at COOL, as what is between may start or not by where it came from. */
-const FILE = join(homedir(), '.f-light', 'hot');
-/** Longer than it takes to cool: past this nobody has looked, and the reading alone decides. */
-const FORGET_MS = 30 * 60_000;
+export interface HeatSettings {
+  everySeconds: number;
+  /** Hot when the average of any of these times reaches its limit, °C. */
+  limits: { seconds: number; degrees: number }[];
+  /** Cool again when the average of the shortest of them is back at this, °C. */
+  resumeAt: number;
+  keepDays: number;
+}
+export const DEFAULTS: HeatSettings = {
+  everySeconds: 2,
+  limits: [{ seconds: 10, degrees: 95 }, { seconds: 60, degrees: 92 }, { seconds: 300, degrees: 85 }],
+  resumeAt: 65,
+  keepDays: 60,
+};
+/** °C; NaN without a sensor. */
+export interface Temperatures { processor: number; card: number }
+/** What is remembered for every program on this computer. */
+export interface HeatState { at: number; processor: number | null; card: number | null; averages?: Record<string, (number | null)[]>; hot: boolean; why: string; watch?: number }
 
-/** °C: the board's sensor, which follows the processor's load, and the graphics card. Windows only; NaN without a sensor. */
-export function readTemperatures(): { processor: number; card: number } {
+export const HEAT_FOLDER = join(homedir(), '.f-light', 'heat');
+/** Without a look in this time, whether it was hot before no longer counts. */
+export const FORGET_MS = 30 * 60_000;
+/** The watch writes every 2 s: past this it does not run. */
+const FRESH_MS = 15_000;
+
+/** The settings, from the file where it says something else than the defaults. */
+export function heatSettings(folder = HEAT_FOLDER): HeatSettings {
+  let text: string;
+  try { text = readFileSync(join(folder, 'settings.json'), 'utf8'); } catch { return DEFAULTS; }
+  const settings = { ...DEFAULTS, ...(JSON.parse(text) as Partial<HeatSettings>) };
+  const numbers = [settings.everySeconds, settings.resumeAt, settings.keepDays, ...settings.limits.flatMap((l) => [l.seconds, l.degrees])];
+  if (!settings.limits.length || numbers.some((n) => !(n > 0)) || settings.limits.some((l) => l.degrees <= settings.resumeAt)) {
+    throw new Error(`${join(folder, 'settings.json')}: every number above 0, and every limit above resumeAt`);
+  }
+  return { ...settings, limits: [...settings.limits].sort((a, b) => a.seconds - b.seconds) };
+}
+
+export function readState(folder = HEAT_FOLDER): HeatState | undefined {
+  try { return JSON.parse(readFileSync(join(folder, 'now.json'), 'utf8')) as HeatState; } catch { return undefined; }
+}
+export function writeState(state: HeatState, folder = HEAT_FOLDER) {
+  mkdirSync(folder, { recursive: true });
+  const file = join(folder, 'now.json'), fresh = `${file}.${process.pid}`;
+  writeFileSync(fresh, JSON.stringify(state));
+  // Windows refuses while another program reads it; the next reading comes in 2 s.
+  try { renameSync(fresh, file); } catch { /* next time */ }
+}
+/** The watch that runs now, if one does. */
+export const watchRunning = (state: HeatState | undefined, now = Date.now()) => (state?.watch && now - state.at < FRESH_MS ? state.watch : undefined);
+export const wasHot = (state: HeatState | undefined, now = Date.now()) => !!state?.hot && now - state.at < FORGET_MS;
+
+/** One reading: the board's sensor, which follows the processor's load, and the graphics card. Windows only. */
+export function readTemperatures(): Temperatures {
   const run = (program: string, args: string[]) => {
     try { return Number(execFileSync(program, args, { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim() || NaN); } catch { return NaN; }
   };
@@ -22,22 +68,14 @@ export function readTemperatures(): { processor: number; card: number } {
   };
 }
 
-/** Whether it counts as hot, by the hottest reading and whether it was hot before. */
-export function stillHot(degrees: number[], wasHot: boolean): boolean {
-  const most = Math.max(...degrees.filter((d) => !Number.isNaN(d)));
-  return most >= HOT || (wasHot && most > COOL);
-}
-
-/** The temperatures now and whether heavy work must wait, remembered for every program on this computer. */
-export function heat(file = FILE, read = readTemperatures) {
-  const temperatures = read();
-  let wasHot = false;
-  try { wasHot = Date.now() - statSync(file).mtimeMs < FORGET_MS; } catch { /* it was not */ }
-  const hot = stillHot([temperatures.processor, temperatures.card], wasHot);
-  if (!hot) rmSync(file, { force: true });
-  else if (!wasHot || Math.max(temperatures.processor || 0, temperatures.card || 0) >= HOT) {
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, '');
-  }
-  return { ...temperatures, hot };
+/** The temperatures now and whether heavy work must wait: as the watch says, or else by one reading, which the lowest
+ * limit then judges, as nothing tells how long it has been so. */
+export function heat(folder = HEAT_FOLDER, read = readTemperatures): Temperatures & { hot: boolean; why: string; resumeAt: number } {
+  const state = readState(folder), { limits, resumeAt } = heatSettings(folder);
+  if (state && watchRunning(state)) return { processor: state.processor ?? NaN, card: state.card ?? NaN, hot: state.hot, why: state.why, resumeAt };
+  const now = read(), most = Math.max(now.processor || 0, now.card || 0), limit = Math.min(...limits.map((l) => l.degrees));
+  const before = wasHot(state), hot = most >= limit || (before && most > resumeAt);
+  const why = !hot ? '' : before && state ? state.why : `a reading of ${most} °C, limit ${limit}`;
+  writeState({ at: Date.now(), ...now, hot, why }, folder);
+  return { ...now, hot, why, resumeAt };
 }

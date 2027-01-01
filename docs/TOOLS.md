@@ -378,9 +378,17 @@ The PC ran out of memory about 20 times from 2026-12-19 to 26, with several heav
   has the newest), or the new copy builds what is missing. The servers on 5173, 8787, 8790 and 5190 belong to one copy: use them, or other ports.
 - **What is slowing it:** `pnpm load` lists the busiest programs and the copy each belongs to. The dashboard's "Load watch"
   (`pnpm load --watch`) writes the same to `~/.f-light/load.log` when the computer struggles; `pnpm load --log` shows it.
-- **When it is hot:** the first line of `pnpm load` also gives the processor's and the graphics card's temperature. At 80 °C
-  or more start nothing heavy on it (checks, builds, bakes, benchmarks) until it is back at 60 °C (Frank, 2027-01-01). Light work, and
-  benchmarks on the phones, the tablet, the Quest and the laptops, go on meanwhile. The processor's figure
+- **When it is hot:** the first line of `pnpm load` also gives the processor's and the graphics card's temperature. When
+  it says HOT, start nothing heavy on it (checks, builds, bakes, benchmarks) until it is cool again (Frank, 2027-01-01). Light work, and
+  benchmarks on the phones, the tablet, the Quest and the laptops, go on meanwhile. The dashboard's "Heat watch" (`pnpm load --heat`)
+  decides: it reads both every 2 s and calls it hot when the average of 10 s reaches 95 °C, of 1 min 92 °C or of 5 min 85 °C,
+  until the average of 10 s is back at 65 °C. `pnpm job --heavy` waits by it before each step; a step that runs goes on.
+  Without the watch one reading decides, hot from 85 °C. In `~/.f-light/heat/`:
+  - `~/.f-light/heat/settings.json`: the times, limits, 65 °C and days kept; a change counts at once, but for `everySeconds` (restart it).
+  - `~/.f-light/heat/events.log`: a line at each event, `… HOT processor: 1 min average 92.3 °C, limit 92; …` or `… COOL …`. To listen: `tail -n 0 -F` on it.
+  - `~/.f-light/heat/now.json`: the last reading and averages. A file for each day, such as `2027-01-01.csv`, has every reading, to plot.
+
+  The processor's figure
   is the board's own sensor, the only one Windows gives without administrator rights; the processor's limit is 95 °C.
 - **What each worker does:** `pnpm workers` (`--watch`), and in which copies of the repo, from the logs of the agents the orchestrator started (ORCHESTRATOR.md).
 - **What each conversation cost:** `pnpm workers --usage --hours 400`: steps, summaries, size and cost a step, sessions and workers.
@@ -390,13 +398,12 @@ The PC ran out of memory about 20 times from 2026-12-19 to 26, with several heav
   when the job ends or after 230 s at most, in up to six lines: state, how long it ran and waited and why, the failed tests
   or errors of `pnpm check` and `pnpm check --github`, the WORSE lines of `pnpm bench`, the result of a place build, otherwise
   the last lines. Exit code: 0 done, 1 failed or lost, 3 still running, 2 no such job. `pnpm job` lists the jobs of all copies.
-  `--heavy` (checks, builds, bakes, benchmarks on this PC): before each step it waits until the PC is cool (80 °C, then until
-  60 °C), 6 GB are free and no other heavy job or `pnpm check` runs; a job that ended without tidying up holds nobody back.
+  `--heavy` (checks, builds, bakes, benchmarks on this PC): before each step it waits until the PC is cool (above), 6 GB are free and no other heavy job or `pnpm check` runs; a job that ended without tidying up holds nobody back.
   ```
   > pnpm job wait hot-try --max 20
   hot-try: still waiting to start · ran 3 s · waited 20 s (cooling 20 s)
   step 1 of 1: echo cooled
-  cooling: processor 84 °C, graphics card 29 °C (hot at 80, waits for 60)
+  cooling: processor 84 °C, graphics card 29 °C (processor: 5 min average 85.2 °C, limit 85; waits for 65)
   log: C:/Users/<you>/.f-light/jobs/hot-try.log
   ```
 - **What the work cost, by kind, and whether a change made it cheaper:** `pnpm workers --cost --since 05:00 [--until 09:00]`

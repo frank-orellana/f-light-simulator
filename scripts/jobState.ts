@@ -1,5 +1,4 @@
 // What `pnpm job` keeps of a job, and how it says it.
-import { HOT, COOL } from './heat.ts';
 import { cut, linesWritten, verdict } from './jobVerdict.ts';
 
 export interface Job {
@@ -21,10 +20,10 @@ export interface Job {
 const GB = 2 ** 30, FREE_GB = 6;
 
 /** Why a heavy step may not start now, if it may not. */
-export function roomFor(heat: { processor: number; card: number; hot: boolean }, free: number): { reason: 'cooling' | 'memory'; why: string } | undefined {
+export function roomFor(heat: { processor: number; card: number; hot: boolean; why: string; resumeAt: number }, free: number): { reason: 'cooling' | 'memory'; why: string } | undefined {
   if (heat.hot) {
     const degrees = [heat.processor && `processor ${heat.processor} °C`, heat.card && `graphics card ${heat.card} °C`].filter(Boolean).join(', ');
-    return { reason: 'cooling', why: `cooling: ${degrees} (hot at ${HOT}, waits for ${COOL})` };
+    return { reason: 'cooling', why: `cooling: ${degrees} (${heat.why}; waits for ${heat.resumeAt})` };
   }
   if (free < FREE_GB * GB) return { reason: 'memory', why: `memory: ${(free / GB).toFixed(1)} GB free, waits for ${FREE_GB}` };
   return undefined;

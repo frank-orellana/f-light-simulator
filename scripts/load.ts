@@ -4,12 +4,14 @@
 //   pnpm load --watch    until stopped: writes it to ~/.f-light/load.log only when the computer struggles (the
 //                        processor over 90 % for a minute, or less than 3 GB of memory free). Costs nothing otherwise.
 //   pnpm load --log      what the watch wrote last
+//   pnpm load --heat     until stopped: watches the temperature, and says when heavy work must pause (heatWatch.ts)
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { cpus, freemem, homedir, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
-import { COOL, heat, HOT } from './heat.ts';
+import { heat } from './heat.ts';
+import { watchHeat } from './heatWatch.ts';
 import { help } from './help.ts';
 
 help(import.meta.url);
@@ -30,8 +32,8 @@ const usedSince = (from: ReturnType<typeof times>) => {
 
 /** The temperatures as text; '' without a sensor. */
 function temperatures(): string {
-  const { processor: board, card } = heat();
-  return [board && `processor ${board} °C${board >= HOT ? ` (hot: start nothing heavy until it is under ${COOL})` : ''}`, card && `graphics card ${card} °C`].filter(Boolean).map((t) => `, ${t}`).join('');
+  const { processor: board, card, hot, why, resumeAt } = heat();
+  return [board && `processor ${board} °C`, card && `graphics card ${card} °C`, hot && `HOT (${why}): start nothing heavy until it is back at ${resumeAt} °C`].filter(Boolean).map((t) => `, ${t}`).join('');
 }
 
 interface Program { id: number; parent: number; name: string; line: string; cores: number; gb: number }
@@ -67,6 +69,8 @@ if (process.argv.includes('--log')) {
   let text = '';
   try { text = readFileSync(LOG, 'utf8'); } catch { /* never struggled */ }
   console.log(text.split(/\n(?=\d{4}-)/).slice(-10).join('\n') || 'Nothing written: the computer did not struggle while the watch ran.');
+} else if (process.argv.includes('--heat')) {
+  watchHeat();
 } else if (process.argv.includes('--watch')) {
   mkdirSync(FOLDER, { recursive: true });
   console.log(`Watching; writes to ${LOG}`);

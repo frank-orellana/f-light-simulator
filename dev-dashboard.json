@@ -54,6 +54,14 @@
       "cmdHints": ["load.ts", "--watch"]
     },
     {
+      "id": "heat-watch",
+      "kind": "custom",
+      "name": "Heat watch",
+      "description": "Reads the processor's and the graphics card's temperature every 2 s, and says when heavy work must pause and when it may go on: pnpm job --heavy listens. Limits, events and every reading in ~/.f-light/heat. One is enough for every copy.",
+      "command": "pnpm load --heat",
+      "cmdHints": ["load.ts", "--heat"]
+    },
+    {
       "id": "bench-station",
       "kind": "custom",
       "name": "Benchmark Station",
@@ -148,12 +156,13 @@
       "category": "app",
       "params": [
         { "name": "--log", "description": "What the Load watch service wrote when the computer struggled." },
-        { "name": "--watch", "description": "Keep watching, and write to ~/.f-light/load.log only then (the Load watch service)." }
+        { "name": "--watch", "description": "Keep watching, and write to ~/.f-light/load.log only then (the Load watch service)." },
+        { "name": "--heat", "description": "Keep watching the temperature, and say when heavy work must pause (the Heat watch service)." }
       ]
     },
     "job": {
       "summary": "Runs a long command with its output in a log, waits for it at most 230 s at a time, and gives its verdict in a few lines.",
-      "details": "`run NAME [--heavy] -- COMMAND...` runs in the foreground, so put it in the background yourself. --heavy: before each step it waits for the computer to cool (80 °C, then until 60 °C), for 6 GB free and for the other heavy jobs. `wait NAME` ends with 0 done, 1 failed or lost, 3 still running, 2 no such job. State and logs in ~/.f-light/jobs.",
+      "details": "`run NAME [--heavy] -- COMMAND...` runs in the foreground, so put it in the background yourself. --heavy: before each step it waits for the computer to cool (the Heat watch's limits), for 6 GB free and for the other heavy jobs. `wait NAME` ends with 0 done, 1 failed or lost, 3 still running, 2 no such job. State and logs in ~/.f-light/jobs.",
       "category": "app",
       "runnable": true,
       "supportsArgs": true,
