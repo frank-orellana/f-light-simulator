@@ -14,9 +14,9 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Water that reflects the sky.
       - [ ] Aircraft models with finer textures.
 - [ ] Every screen by keyboard and by gamepad: 16 faults, with steps and pictures, in GitHub issue 223 (2027-01-01, every screen at five sizes, EN and ES).
-      - [ ] First, 1, 2, 6 and 7: one function that keeps Tab and the d-pad in the topmost window. Now a gamepad does nothing in the settings or any other
-        window over the menu, and with the bug report open it presses buttons in the menu behind it.
-      - [ ] 3 to 5 and 8: the new controller's note covers a result's buttons and can't be answered with the pad; in Spanish on a phone "?" and the last kind of lesson are out of reach.
+      - [ ] 3: the new controller's note covers a result's buttons. In flight a gamepad can't answer the note: there it only flies.
+      - [ ] 5: in Spanish on a phone "?" is out of reach.
+      - [ ] The touch layout editor by gamepad: it isn't a window, so the d-pad does nothing there.
       - [ ] 9 to 15: text cut or overlapping, most at 360 px wide.
       - [ ] 16: buttons under 44 px, first a lesson's three buttons in flight (23 px).
 - [ ] In-game menu: the remaining choices in docs/design/README.md, "Built differently from the mocks".

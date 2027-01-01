@@ -124,6 +124,20 @@ Every view drawn is a camera pass, and the radio screen is a second one, so scen
   compares commits and runs on phones and headsets (PERFORMANCE.md); `performance` telemetry
   events report the frame rate per device and preset, from the Android app with how hot the phone got.
 
+## Windows, by keyboard and gamepad
+`apps/web/src/ui/windows.ts` knows which windows are open and which is in front; the keyboard and the gamepad work that
+one, never what is behind it.
+- **A new window:** `v-window` on its root element, and nothing else: it gets the focus as it opens and gives it back as
+  it closes, Tab stays inside, and with a standard gamepad the d-pad or left stick moves, A presses and B is Escape.
+  So it must close, or go back, on Escape. A question inside a window takes its own `v-window`.
+- **A window that shows what the controller does** (its setup, guided calibration): `v-window="{ checks: true }"`. Only the
+  d-pad moves there, and A and B count only after it.
+- **While a screen waits for a stick or button:** `listensToPad(() => waiting)`, and the gamepad moves nothing.
+- **Moving** (`ui/controllerFocus.ts`) goes by where controls are on the screen and scrolls to them; left and right
+  change a slider or a select. The new controller's note counts with the start menu, not in flight, where the
+  controller only flies. `app/usePadMenuNav.ts` reads the gamepad.
+- Tests: `apps/web/test/windows.test.ts`, and the playthrough `screen windows`.
+
 ## Seams for later features
 - **Multiplayer:** `Simulation` holds aircraft by id, takes controls per id, has no browser
   dependency. Plan for server-authoritative state sync; do not assume floating-point

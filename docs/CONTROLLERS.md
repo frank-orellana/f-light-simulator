@@ -3,6 +3,7 @@
 > **For agents.** How the game reads controllers and maps inputs to functions (code below). Reading
 > and mapping: "Raw input kinds", "Functions", "Which input can drive which function". Guessing a
 > setup: "Recognising a controller", "Best guesses". The setup screen: "Live view", "Setup flow".
+> Menus and windows by gamepad: ARCHITECTURE.md, "Windows, by keyboard and gamepad".
 > Remaining work: "Gaps" and todo/controllers.md. Known models and layouts: CONTROLLER_DB.md.
 
 Controllers are a main feature of f-light, not an extra. A player plugs in what they own (an
