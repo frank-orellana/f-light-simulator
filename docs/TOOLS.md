@@ -41,6 +41,7 @@ into the root `package.json`. `pnpm check` fails on a root command that the dash
 | Type-check every package and build the game, or run every package's tests | `pnpm build`, `pnpm test` (`pnpm check` runs the types and tests, with lint) |
 | Know if everything still holds (lint, types and tests) | `pnpm check`: what differs from origin/main and all that uses it ([more](#what-pnpm-check-runs)); `--full` runs everything and adds the build, a smoke test, `pnpm playthrough screen tool` and `pnpm renders` (not on GitHub, which draws too slowly for it); `--browser` runs only what `--full` adds. GitHub runs all of it on pull requests and every push to main, side by side, with every mission, race and lesson (`pnpm playthrough "mission " "race " "lesson "`), the screens shared among machines (`--part 2/3`: `apps/web/e2e/parts.ts`, which has how long each takes) |
 | Push what I committed | `pnpm ship`: pulls, checks the two together, pushes |
+| Put a reviewed branch on main, and hear whether main is green | `pnpm ship BRANCH --watch`, in the background ("Pushing") |
 | See how something looks | `pnpm shot cockpit`, `pnpm shot --at 950,700`: a picture from anywhere, without the menus |
 | Take the pictures of the maps in the menu anew, or one map's | `pnpm map-previews`, `pnpm map-previews kbos`: no place is built or released for it ([more](CONTENT_RELEASES.md#pictures-of-the-maps)) |
 | Know if the game survives a lost graphics context (a phone that slept) | `pnpm playthrough "lost context"`: in the menu, loading, in flight, paused, in VR; `pnpm lost-context --map kbos`: pictures, and what the scene holds before and after; `--crash`: Chrome's GPU process crashes, a real loss; `--on SERIAL`: in a flight on a USB phone, and `--sleep`: its screen off for a minute (last: a phone with a PIN stays locked; `--home` instead puts the game behind the home screen) |
@@ -600,3 +601,7 @@ backend or device, the preset and the exact message.
 ## Pushing
 `pnpm ship` wants everything committed. It stops without pushing if the pull conflicts or a check
 fails, and starts again if someone else pushed meanwhile; after a `--full`, then with the ordinary check of what our change reaches.
+
+`pnpm ship BRANCH` puts a reviewed branch on main as it is, the very commit that was checked, deletes it on GitHub and takes it in
+here. If main has moved since, it changes nothing and says how to rebase. `--watch`, with either or alone, waits for main's full check and
+says how it ended; give it as a background command, then one answer replaces all looking.

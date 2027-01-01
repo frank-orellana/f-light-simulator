@@ -375,6 +375,15 @@
         {
           "name": "--full",
           "description": "Runs `pnpm check --full` (including web build and smoke test) before pushing."
+        },
+        {
+          "name": "<branch or commit>",
+          "description": "Instead of your own commits: a reviewed branch on GitHub becomes main as it is, and is deleted there. Only when main has not moved since it began.",
+          "example": "scenery/yards"
+        },
+        {
+          "name": "--watch",
+          "description": "Then waits for main's full check on GitHub and says how it ended."
         }
       ]
     },

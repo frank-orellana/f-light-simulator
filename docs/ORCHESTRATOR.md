@@ -77,11 +77,10 @@ command that ends when it has been hot for 10 minutes on end (waking at each eve
 stop or move what of ours heats the computer, and tell Frank if it stays so.
 
 ### Merging a worker's branch
-1. Main has not moved: push the reviewed commit itself, `git push origin SHA:main`, then `git pull --ff-only` in copy 0 and delete the remote branch.
-2. Main has moved: rebase in a free copy, `pnpm check`, push that SHA. Not `pnpm ship` for a rebased branch that is already on the remote.
+1. `pnpm ship BRANCH --watch` in copy 0, in the background: the reviewed commit becomes main, the branch goes, and one answer says whether main is green.
+2. It says so when main has moved: rebase in a free copy, `pnpm check`, push the branch, then again. Not a bare `pnpm ship` there.
 3. Pull requests: `gh pr ready N`, `gh pr merge N --rebase --match-head-commit SHA`.
 4. Where AGENTS.md asks for the full check first: `pnpm check --github` with the branch checked out. Pushing a `check/...` branch by hand starts nothing.
-   Then read main's own run (`gh run list -b main -L 2`).
 5. New code for maps, models or tiles changes nothing that is already built: rebuild it, then restart geodata through the dashboard (AGENTS.md, Tools).
 
 ### Checkpoint: the test site, four test apps, maps as drafts
