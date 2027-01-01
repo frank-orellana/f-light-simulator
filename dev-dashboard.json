@@ -251,6 +251,8 @@
         { "name": "--offline=kdca,lszh", "description": "desktop, test or dev app: the first map, flown online, flies again without a connection; the second is refused. Some 2 min." },
         { "name": "--shots=<folder>", "description": "desktop, with --offline, and maps: pictures." },
         { "name": "--starts", "description": "maps: how many starts.", "default": "12" },
+        { "name": "--repeat", "description": "maps: in place of other maps, a thing done again and again on the first of them: preset, season, aircraft, menu, reset or away (over streamed ground and back).", "example": "preset" },
+        { "name": "--snapshots=<folder>", "description": "maps: the page's heap after the fourth start and after the last, to find what holds on to what." },
         { "name": "--fly", "description": "maps: seconds at full throttle on each map, which streams more.", "default": "0" }
       ],
       "examples": ["preview", "desktop"]

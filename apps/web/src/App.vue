@@ -1253,7 +1253,7 @@ function startRendering(): Renderer | undefined {
     return undefined;
   }
   // What the scene holds, for pnpm smoke maps (e2e/mapMemory.ts).
-  if (import.meta.env.MODE === 'bench') Object.assign(globalThis, { __scene: () => renderer?.scene });
+  if (import.meta.env.MODE === 'bench') Object.assign(globalThis, { __scene: () => renderer?.scene, __session: session });
   if (look) renderer.setAircraft(look);
   renderer.setSolid(solidAt, (x, z, below) => session.sim.world.heightAt(x, z, below));
   renderer.setWind((point) => session.sim.world.air(point, session.sim.time).wind);
