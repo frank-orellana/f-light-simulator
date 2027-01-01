@@ -134,11 +134,14 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Landmarks as models of the library, so that they are edited in the model editor (Frank, 2026-12-30). What is designed by hand becomes a model; what is computed from a city's data or scans
       (ordinary buildings, bridges and terminals) stays computed; race gates, training markers and cockpit gauges stay in code. Compare pictures and triangles before each one is replaced. In this order:
 - [ ] Streets have no surface (OpenStreetMap's `surface`): dirt roads, such as Monument Valley's drive, are drawn as asphalt on Medium and up.
+- [ ] Single pixels of the ground in aprons and taxiways, in a row (Boston Logan, south apron: 15 pixels in the worst view on High, 70 on Low): steps in the paving's own mesh. It is laid
+      on the ground's triangles (`render/onGround.ts`), so where two blocks of the ground do not meet in height, it has the same step and nothing in it. It needs skirts of its own there, set back as
+      the ground's are (`render/groundOffset.ts`), or an apron's would show through the taxiway on it. They were hidden among the dashes of the ground's skirts.
 - [ ] The ground stands through some piers' decks, as its heights have the pier itself in them: 39 of 395 round Boston, by 0.4 m in the middle one and up to
       3.9 m (85 before sea piers were raised to 3.3 m over the water, core `worldPiers.ts`). One height per outline, or a step shows between its parts.
 - [ ] Air that is solid by landmarks from outside, 1 m and more from anything one sees, what is left (`ceilings` in geodata's `place/outsideMesh.ts`).
       Of 20,000 points in the air tried at random by each of the 27: 154 in all: African American History museum 64 (behind its lattice, with few ways of sight open), Boston City Hall 47,
-      Supreme Court 15, American Indian museum 11, the others 0 to 5.
+      Supreme Court 15, American Indian museum 11, the others 0 to 4.
       `check-bridges` warns of another kind: a roof's edge, a cornice or a terrace that has a top and no underside in the model, so the air under it
       is solid, mostly within 1 m of the wall: 35 on the Mall (219 m², 315 before) and 36 in Boston (322 m², 511 before), most of it at the State House (214 m² of edges, 403 before). At Fenway Park
       five are farther than 2 m from a wall (some 50 m², under the stands).
