@@ -61,6 +61,8 @@ const BASE_PX = 2048;
 const SHARP = [{ half: 1600, zoom: 15, px: [1024, 2048] }, { half: 400, zoom: 16, px: [1024, 1024] }];
 /** Seconds between painting one again as photos come in: each time its smaller copies are made anew. */
 const SHARP_EVERY = 0.4;
+/** The windows of a map whose ground's own photos are such tiles; zoom: the finest that shows, at least a texel for each of theirs. */
+const WINDOWS = [{ half: 1600, zoom: 15 }, { half: 400, zoom: 17 }, { half: 100, zoom: Infinity }];
 /** Maps this near a city have its sharp ground, m. */
 const CITY_REACH = 30_000;
 /** On Ultra the ground (its shape and its photo) is as fine this many times farther away. */
@@ -243,7 +245,7 @@ function* tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile
 /** A square of ground with the photos over it painted on it; next: where it goes once those are there; fresh: photos that came since. */
 interface PaintedGround {
   canvas: PhotoCanvas; texture: Texture; x: number; z: number; half: number; ready: boolean;
-  next: { x: number; z: number }; fresh: TileKey[]; zoom?: number;
+  next: { x: number; z: number }; fresh: TileKey[]; zoom: number;
 }
 
 const within = (t: TileKey, over: TileKey) => t.z >= over.z && t.x >> (t.z - over.z) === over.x && t.y >> (t.z - over.z) === over.y;
@@ -290,9 +292,9 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     onCoversOrigin?.(next);
   };
   const painter = createPhotoPainter(scene);
-  const paintedGround = (name: string, px: number, half: number): PaintedGround => {
+  const paintedGround = (name: string, px: number, half: number, zoom = Infinity): PaintedGround => {
     const canvas = painter.canvas(name, px);
-    return { canvas, texture: canvas.texture, x: 0, z: 0, half, ready: false, next: { x: 0, z: 0 }, fresh: [] };
+    return { canvas, texture: canvas.texture, x: 0, z: 0, half, ready: false, next: { x: 0, z: 0 }, fresh: [], zoom };
   };
   let base: PaintedGround | undefined;
   let baseHandle: WorldBaseTexture | undefined;
@@ -301,7 +303,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   const windows: PaintedGround[] = [];
   const windowPx = 1024;
   /** Those over a city, on a map with photos of its own, the wider first. */
-  const sharp: (PaintedGround & { zoom: number; painted: number })[] = [];
+  const sharp: (PaintedGround & { painted: number })[] = [];
   /** The cities near the map, and those on its own ground, which the windows are for. */
   let cities: DetailZone[] = [], sharpZones: DetailZone[] = [];
   /** Whether a tile's photo is worth painting on the base: finer ones only show in the windows. */
@@ -409,7 +411,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   function letGo() {
     for (const entry of imagery.values()) {
       if (!entry.file || !entry.texture || base?.fresh.includes(entry.tile)) continue;
-      if ([...windows, ...sharp].some((w) => entry.tile.z <= (w.zoom ?? Infinity) && placeIn(w, entry.tile))) continue;
+      if ([...windows, ...sharp].some((w) => entry.tile.z <= w.zoom && placeIn(w, entry.tile))) continue;
       entry.texture.dispose();
       entry.texture = undefined;
     }
@@ -461,7 +463,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     for (const w of windows) if (!w.ready || w.fresh.length || leaves(w)) {
       yield;
       if (base !== ground) return;
-      done = paintWindow(w, paintable()) && done;
+      done = paintWindow(w, paintable().filter((e) => e.tile.z <= w.zoom)) && done;
     }
     if (done) letGo();
     else scheduleBaseFlush();
@@ -522,7 +524,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
             }
             if (!entry.overlapsBase) return;
             if (base && inBase(tile.z)) base.fresh.push(tile);
-            for (const w of windows) w.fresh.push(tile);
+            for (const w of windows) if (tile.z <= w.zoom) w.fresh.push(tile);
             if (base?.fresh.length || windows.length) scheduleBaseFlush();
             for (const w of sharp) {
               if (tile.z <= w.zoom && r.x1 > w.x - w.half && r.x0 < w.x + w.half && r.z1 > w.z - w.half && r.z0 < w.z + w.half) w.fresh.push(tile);
@@ -748,14 +750,14 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
         const reach = skip;
         if (!map.imagery?.length && (map.bundledTiles?.size || map.detailPolygons?.length || map.detailTiles?.length
           || map.detailZones?.some(zone => zone.maxZoom >= MAX_TERRAIN_ZOOM))) {
-          for (const half of [1600, 400, 100]) windows.push(paintedGround('localTiles', windowPx, half));
+          for (const { half, zoom } of WINDOWS) windows.push(paintedGround('localTiles', windowPx, half, zoom));
         }
         // The windows are only for the map's own ground: beyond it each tile has its photo on its own mesh.
         if (map.imagery?.length) cities = cityZones(map.origin, CITY_REACH, skip);
         sharpZones = cities.filter((c) => c.maxZoom > MAX_TERRAIN_ZOOM && isWithin(c.x, c.z, skip));
         if (sharpZones.length) {
           for (const { half, zoom, px } of SHARP) {
-            sharp.push({ ...paintedGround('cityGround', px[scenery === 'low' || scenery === 'medium' ? 0 : 1], half), zoom, painted: 0 });
+            sharp.push({ ...paintedGround('cityGround', px[scenery === 'low' || scenery === 'medium' ? 0 : 1], half, zoom), painted: 0 });
           }
         }
         const ground = base;
