@@ -229,9 +229,9 @@ class WorldDetail extends MaterialPluginBase {
     effect.setFloat3('detailWall', x % WALL_REPEAT, y % WALL_REPEAT, z % WALL_REPEAT);
   }
   override getCustomCode(shaderType: string): Record<string, string> | null {
-    // None on the skirts between tiles, where it would show as a dotted line: their lower corners' normals are
-    // short (core groundBuilder.ts), and it is gone a few centimetres down. Told apart in each pixel, by the slope
-    // of its triangle, it was a third of what the detail cost a tablet.
+    // None on the skirts between tiles, where it would show as a dotted line: their corners' normals are short
+    // (core groundBuilder.ts). Told apart in each pixel, by the slope of its triangle, it was a third of what the
+    // detail cost a tablet.
     if (shaderType === 'vertex') return {
       CUSTOM_VERTEX_DEFINITIONS: `
 #ifdef WORLD_DETAIL

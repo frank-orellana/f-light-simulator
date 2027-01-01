@@ -34,12 +34,12 @@ function oldGround({ rect: r, size, heights, base, skirt, skip, colour }: GridGr
   const max = size - 1, dx = (r.x1 - r.x0) / max, dz = (r.z1 - r.z0) / max, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
   const yAt = (col: number, row: number) => heights[Math.min(max, Math.max(0, row)) * size + Math.min(max, Math.max(0, col))] - base;
   const positions: number[] = [], normals: number[] = [], uvs: number[] = [], colors: number[] = [], indices: number[] = [], starts: number[] = [];
-  const made = new Int32Array(2 * size * size).fill(-1);
-  const corner = (col: number, row: number, low: boolean) => {
-    const at = row * size + col, key = low ? size * size + at : at;
+  const made = new Int32Array(3 * size * size).fill(-1);
+  const corner = (col: number, row: number, of: number) => { // 0: the ground's, 1 and 2: a skirt's upper and lower edge's
+    const at = row * size + col, key = of * size * size + at;
     if (made[key] >= 0) return made[key];
-    positions.push(col * dx - (cx - r.x0), yAt(col, row) - (low ? skirt : 0), row * dz - (cz - r.z0));
-    const sx = (yAt(col + 1, row) - yAt(col - 1, row)) / (2 * dx), sz = (yAt(col, row + 1) - yAt(col, row - 1)) / (2 * dz), l = Math.hypot(sx, 1, sz) * (low ? 2 : 1);
+    positions.push(col * dx - (cx - r.x0), yAt(col, row) - (of === 2 ? skirt : 0), row * dz - (cz - r.z0));
+    const sx = (yAt(col + 1, row) - yAt(col - 1, row)) / (2 * dx), sz = (yAt(col, row + 1) - yAt(col, row - 1)) / (2 * dz), l = Math.hypot(sx, 1, sz) * (of ? 2 : 1);
     normals.push(-sx / l, 1 / l, -sz / l);
     uvs.push(col / max, row / max);
     colors.push(...(colour.heights[at] <= colour.sea ? colour.below : colour.above), 1);
@@ -52,14 +52,14 @@ function oldGround({ rect: r, size, heights, base, skirt, skip, colour }: GridGr
     const inside = (i: number) => Math.abs(r.x0 + col(i) * dx) < skip && Math.abs(r.z0 + row(i) * dz) < skip;
     const onBorder = (p: number, q: number) => (col(p) === col(q) && (col(p) === 0 || col(p) === max))
       || (row(p) === row(q) && (row(p) === 0 || row(p) === max));
-    const at = (i: number, low = false) => corner(col(i), row(i), low);
+    const at = (i: number, of = 0) => corner(col(i), row(i), of);
     for (let t = 0; t < triangles.length; t += 3) {
       const a = triangles[t];
       let b = triangles[t + 1], c = triangles[t + 2];
       if (inside(a) && inside(b) && inside(c)) continue;
       if ((col(b) - col(a)) * (row(c) - row(a)) - (row(b) - row(a)) * (col(c) - col(a)) <= 0) [b, c] = [c, b];
       indices.push(at(a), at(b), at(c));
-      for (const [p, q] of [[a, b], [b, c], [c, a]]) if (onBorder(p, q)) indices.push(at(p), at(p, true), at(q), at(q), at(p, true), at(q, true));
+      for (const [p, q] of [[a, b], [b, c], [c, a]]) if (onBorder(p, q)) indices.push(at(p, 1), at(p, 2), at(q, 1), at(q, 1), at(p, 2), at(q, 2));
     }
     if (!bores.length) continue;
     const own = indices.splice(start);

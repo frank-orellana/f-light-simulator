@@ -23,11 +23,14 @@ test('the ground is made in blocks, on the terrain, seen from above', () => {
     for (let i = 0; i < p.length; i += 3) {
       const below = terrainHeight(terrain, p[i] + x, p[i + 2] + z) - p[i + 1];
       assert.ok(Math.abs(below) < 0.01 || Math.abs(below - 6) < 0.01 || Math.abs(below - 0.04) < 0.01, 'on the ground or a skirt\'s foot');
-      assert.ok(normals[i + 1] > 0.5);
+      assert.ok(normals[i + 1] > 0.25);
     }
     for (let t = 0; t < indices.length; t += 3) {
       const [a, b, c] = [indices[t] * 3, indices[t + 1] * 3, indices[t + 2] * 3];
       area += ((p[b + 2] - p[a + 2]) * (p[c] - p[a]) - (p[b] - p[a]) * (p[c + 2] - p[a + 2])) / 2; // skirts have none
+      // The game tells a skirt by its corners' short normals, and sets it back as far as the ground (groundOffset.ts).
+      const upright = Math.abs((p[b] - p[a]) * (p[c + 2] - p[a + 2]) - (p[b + 2] - p[a + 2]) * (p[c] - p[a])) < 1e-3;
+      for (const q of [a, b, c]) assert.ok(Math.abs(Math.hypot(normals[q], normals[q + 1], normals[q + 2]) - (upright ? 0.5 : 1)) < 1e-4, 'only a skirt is marked, all of it');
     }
   }
   assert.ok(Math.abs(Math.abs(area) - (count * chunk) ** 2) < 1, `${area}`);

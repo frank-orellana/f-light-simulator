@@ -71,6 +71,8 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
   The ground is some 200 blocks of 2 × 2 chunks (1 km) in a few shared buffers (`render/pool.ts`), so two to four draws, with skirts only where neighbouring chunks
   of different detail do not fit, seen from one side. Coarser versions for far away come later, in the background (`farBlock`): they measure
   their error square to the ground, so on a wall their skirts reach as much deeper as that error is straight down, or the sky shows through.
+  A skirt's corners are its own, marked by a normal half as long: the game draws it as far back as the ground it hangs from (`render/groundOffset.ts`), or its edge shows
+  through taxiways seen along the ground, as dashes one pixel high.
 - **Tunnels** are exceptions to the one height a place (core `tunnels.ts`): some numbers each (mouths, width, vault, cuttings). The world's ground is cut
   where it crosses their space, and there the physics has air, road, walls and vault. Drawn by `render/worldTunnels.ts`. Only through the world's tiles so far, not
   a map's own terrain file.

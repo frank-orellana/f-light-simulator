@@ -29,6 +29,8 @@ type GroundData = Readonly<Record<'positions' | 'normals' | 'uvs' | 'colors' | '
 
 /** The most indices a triangle adds: itself, and a skirt of two under each side. */
 const MOST = 21;
+/** Whose a corner is: the ground's, or a skirt's upper or lower edge's. */
+const GROUND = 0, TOP = 1, FOOT = 2;
 const grown = (list: Float64Array, length: number) => { const more = new Float64Array(length); more.set(list); return more; };
 
 /** Those not in use: a tile and another's far versions may be under way at once. */
@@ -43,13 +45,13 @@ export class GroundBuilder {
   private indices = new Uint32Array(3 * 8192);
   private corners = 0;
   private count = 0;
-  /** The corners made, by grid point; those of the skirts' lower edge after all of the ground's. */
+  /** The corners made, by grid point; those of the skirts' upper edges after all of the ground's, and then those of their lower. */
   private made = new Int32Array(0);
   private ground!: GridGround;
 
   /** One to build this ground with. Should its tile go before done(), it is simply let go. */
   static take(ground: GridGround): GroundBuilder {
-    const builder = idle.pop() ?? new GroundBuilder(), points = 2 * ground.size ** 2;
+    const builder = idle.pop() ?? new GroundBuilder(), points = 3 * ground.size ** 2;
     builder.ground = ground;
     builder.corners = builder.count = 0;
     if (builder.made.length < points) builder.made = new Int32Array(points);
@@ -71,9 +73,9 @@ export class GroundBuilder {
       const ax = v[2 * a], ay = v[2 * a + 1];
       if ((v[2 * b] - ax) * (v[2 * c + 1] - ay) - (v[2 * b + 1] - ay) * (v[2 * c] - ax) <= 0) { const other = b; b = c; c = other; }
       if (this.count + MOST > this.indices.length) { const more = new Uint32Array(2 * this.indices.length); more.set(this.indices); this.indices = more; }
-      this.indices[this.count++] = this.corner(v[2 * a], v[2 * a + 1], false);
-      this.indices[this.count++] = this.corner(v[2 * b], v[2 * b + 1], false);
-      this.indices[this.count++] = this.corner(v[2 * c], v[2 * c + 1], false);
+      this.indices[this.count++] = this.corner(v[2 * a], v[2 * a + 1], GROUND);
+      this.indices[this.count++] = this.corner(v[2 * b], v[2 * b + 1], GROUND);
+      this.indices[this.count++] = this.corner(v[2 * c], v[2 * c + 1], GROUND);
       this.edge(v, a, b, max);
       this.edge(v, b, c, max);
       this.edge(v, c, a, max);
@@ -84,13 +86,13 @@ export class GroundBuilder {
   private edge(v: Uint16Array, p: number, q: number, max: number) {
     const px = v[2 * p], py = v[2 * p + 1], qx = v[2 * q], qy = v[2 * q + 1];
     if (!((px === qx && (px === 0 || px === max)) || (py === qy && (py === 0 || py === max)))) return;
-    const top = this.corner(px, py, false), under = this.corner(px, py, true), next = this.corner(qx, qy, false), { indices } = this;
+    const top = this.corner(px, py, TOP), under = this.corner(px, py, FOOT), next = this.corner(qx, qy, TOP), { indices } = this;
     indices[this.count++] = top;
     indices[this.count++] = under;
     indices[this.count++] = next;
     indices[this.count++] = next;
     indices[this.count++] = under;
-    indices[this.count++] = this.corner(qx, qy, true);
+    indices[this.count++] = this.corner(qx, qy, FOOT);
   }
 
   /** A grid point's height as drawn, that of the nearest on the tile for one beside it. */
@@ -99,19 +101,19 @@ export class GroundBuilder {
     return heights[(row < 0 ? 0 : row > max ? max : row) * size + (col < 0 ? 0 : col > max ? max : col)] - base;
   }
 
-  /** The corner at a grid point, or low, under it: made once. */
-  private corner(col: number, row: number, low: boolean) {
-    const { rect: { x0, z0, x1, z1 }, size, skirt, colour } = this.ground, at = row * size + col, key = low ? size * size + at : at;
+  /** The corner at a grid point, of the ground or of a skirt: made once. */
+  private corner(col: number, row: number, of: 0 | 1 | 2) {
+    const { rect: { x0, z0, x1, z1 }, size, skirt, colour } = this.ground, at = row * size + col, key = of * size * size + at;
     if (this.made[key] >= 0) return this.made[key];
     const n = this.corners++, max = size - 1, dx = (x1 - x0) / max, dz = (z1 - z0) / max;
     this.room(this.corners);
     const { positions, normals, uvs, colors } = this;
     positions[3 * n] = col * dx - ((x0 + x1) / 2 - x0);
-    positions[3 * n + 1] = this.heightAt(col, row) - (low ? skirt : 0);
+    positions[3 * n + 1] = this.heightAt(col, row) - (of === FOOT ? skirt : 0);
     positions[3 * n + 2] = row * dz - ((z0 + z1) / 2 - z0);
     const east = (this.heightAt(col + 1, row) - this.heightAt(col - 1, row)) / (2 * dx), north = (this.heightAt(col, row + 1) - this.heightAt(col, row - 1)) / (2 * dz);
-    // not Math.hypot: it makes garbage. A lower corner's is half as long: the ground's detail stops there (groundDetail.ts).
-    const long = Math.sqrt(east * east + 1 + north * north) * (low ? 2 : 1);
+    // not Math.hypot: it makes garbage. A skirt's is half as long, by which the game knows it (groundDetail.ts, groundOffset.ts).
+    const long = Math.sqrt(east * east + 1 + north * north) * (of === GROUND ? 1 : 2);
     normals[3 * n] = -east / long;
     normals[3 * n + 1] = 1 / long;
     normals[3 * n + 2] = -north / long;

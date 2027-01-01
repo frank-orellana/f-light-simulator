@@ -52,7 +52,7 @@ class Builder {
   private vertices = 0;
   private count = 0;
   /**
-   * Under each vertex, the last of the skirts' lower corners made, or -1; under one of those, the one made before it.
+   * Under each vertex, the last of the skirts' corners made, or -1; under one of those, the one made before it.
    * drop: how deep each hangs, m.
    */
   private lower = new Int32Array(4096);
@@ -183,14 +183,14 @@ class Builder {
     this.found[this.edgeAt(i, j)] = this.edgeCount++;
   }
 
-  /** Another vertex this far under vertex i, lit the same. */
+  /** A skirt's corner this far under vertex i, lit the same; its normal is half as long, by which the game knows it (groundOffset.ts). */
   private under(i: number, depth: number) {
     for (let is = this.lower[i]; is >= 0; is = this.lower[is]) if (this.drop[is] === depth) return is;
     const n = this.another(), { positions: p, normals, lower } = this;
     p[3 * n] = p[3 * i];
     p[3 * n + 1] = p[3 * i + 1] - depth;
     p[3 * n + 2] = p[3 * i + 2];
-    for (let k = 0; k < 3; k++) normals[3 * n + k] = normals[3 * i + k];
+    for (let k = 0; k < 3; k++) normals[3 * n + k] = normals[3 * i + k] / 2;
     this.drop[n] = depth;
     lower[n] = lower[i];
     lower[i] = n;
@@ -205,9 +205,9 @@ class Builder {
    */
   private skirt(i: number, j: number, deep: number) {
     const p = this.positions, low = this.lowest + 1e-3, depth = p[3 * i + 1] <= low && p[3 * j + 1] <= low ? SHALLOW_SKIRT : deep;
-    const li = this.under(i, depth), lj = this.under(j, depth);
-    this.triangle(i, li, j);
-    this.triangle(j, li, lj);
+    const ti = this.under(i, 0), tj = this.under(j, 0), li = this.under(i, depth), lj = this.under(j, depth);
+    this.triangle(ti, li, tj);
+    this.triangle(tj, li, lj);
   }
 
   /**
