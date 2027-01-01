@@ -273,7 +273,7 @@ let pilotOf: FieldMap | undefined;
 const KEPT_MS = 5000;
 const sceneryOnTheWay = () => !!(tilesOnTheWay() || buildsNeeded() || slicesUnderWay());
 /** Behind the menu: ms at a time for the shaders, while the menu's aircraft stands still and once it turns, and how often all must be ready: a tile that is in may ask for the next. */
-const AHEAD_STILL = 6, AHEAD_MS = 2, WORTH = 2, SETTLED = 2;
+const AHEAD_STILL = 12, AHEAD_MS = 2, WORTH = 2, SETTLED = 2;
 
 export function startRenderer(
   canvas: HTMLCanvasElement,
@@ -433,7 +433,7 @@ export function startRenderer(
     rings?.setMap(map);
     const steps = unfinished = buildField(scene, map, paint, scenery, season, world.water, world.baseTexture, (box) => worldTrees.setSkip(box), builds);
     if (drawing) putField(atOnce(steps));
-    else builds.addGround(steps, function* () {
+    else builds.addFirst(steps, function* () {
       while (steps === unfinished) { // not when another map was asked for
         const { done, value } = steps.next();
         if (done) return putField(value);
@@ -503,7 +503,7 @@ export function startRenderer(
     if (look.cockpit.cabin) {
       const steps = cabinSteps = buildCabin(scene, plane, look.cockpit.width, COCKPIT_LAYER, !!heli, look.cockpit.panelX);
       if (drawing) putCabin(atOnce(steps), look);
-      else builds.add(steps, function* () {
+      else builds.addFirst(steps, function* () {
         while (steps === cabinSteps) { // not when another aircraft was picked
           const { done, value } = steps.next();
           if (done) return putCabin(value, look);
@@ -860,9 +860,10 @@ export function startRenderer(
   let packing = false, between = false;
   /** Some of what the flight needs, while it is not drawn. */
   function makeReady() {
-    builds.run(readied ? undefined : 'menu');
     // Half built, they would be asked for shaders that they do not keep.
-    const all = !unfinished && !cabinSteps && shadersAhead(readied ? AHEAD_MS : AHEAD_STILL, !field);
+    const shaders = unfinished || cabinSteps ? 'waits' : shadersAhead(readied ? AHEAD_MS : AHEAD_STILL, !field), all = shaders === 'ready';
+    // The world round it in the time that is left: the menu's aircraft waits for the shaders, not for that.
+    if (readied || shaders !== 'asking') builds.run(readied ? undefined : 'menu');
     readied ||= all;
     if (sceneryOnTheWay()) settled = 0;
     else if (all) settled++;
