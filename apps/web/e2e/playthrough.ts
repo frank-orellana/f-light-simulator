@@ -181,7 +181,8 @@ async function play(run: Run) {
   /** The emulated headset, whose session outlives the GPU there, asks the lost context for its colours. */
   const emulatorLost = (text: string) => run.name === 'screen lost context in VR' && text.includes('iwer.js');
   /** Told, as it should be: the screen itself looks for it. */
-  const madeToFail = (text: string) => run.name.startsWith('screen frames throw') && (text.includes(MADE_TO_FAIL) || text.includes('frames_failed'));
+  // A new view's lighting lookup is drawn as its shader is in: failed there, Babylon says so in five messages, and only the last, its Error, says by what.
+  const madeToFail = (text: string) => run.name.startsWith('screen frames throw') && (text.includes(MADE_TO_FAIL) || /frames_failed|: (Unable to compile effect|Uniforms|Attributes|Defines):/.test(text));
   page.on('pageerror', (err) => { if (!leaving && !madeToFail(err.message) && !emulatorLost(err.stack ?? '')) note(run, `page error: ${(err.stack ?? err.message).split('\n').slice(0, 3).join(' | ')}`); });
   const said = (m: ConsoleMessage) => {
     const text = m.text().includes('JSHandle@') ? `${m.text()} (an object nobody could read: perhaps harmless)` : m.text();
