@@ -82,7 +82,8 @@ try {
   electron.context().on('weberror', error => errors.push(error.error().message));
   electron.context().on('console', message => {
     // 503: our test server has no accounts yet, and says so when asked who is signed in.
-    if (message.type() === 'error' && !/status of (404|503)/.test(message.text())) errors.push(message.text());
+    // A start of over 30 s is a warning: GitHub's Windows computer draws with its processor.
+    if (message.type() === 'error' && !/status of (404|503)|flight_start_slow/.test(message.text())) errors.push(message.text());
   });
   const page = await electron.firstWindow();
   page.setDefaultTimeout(60_000);
