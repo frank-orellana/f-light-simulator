@@ -10,7 +10,7 @@ import Dropdown from '../Dropdown.vue';
 import { status } from '../live';
 import Live from '../Live.vue';
 import { cardBottom } from '../cardSpace';
-import { COMPACT_FLAPS, DRONE_OSD, RACE_LIFT, SHORT_FLAPS, lowRace, placementAt, placementOf, placementStyle, useCanRotate, useCompact, useLow, useOrientation, useShort } from './layout';
+import { COMPACT_FLAPS, DRONE_OSD, RACE_LIFT, SHORT_FLAPS, lowRace, placementAt, placementOf, placementStyle, shortData, useCanRotate, useCompact, useLow, useOrientation, useShort } from './layout';
 import { defaultRadio, savedRadio, usualWidth } from './radioPlace';
 import OsdRace from './OsdRace.vue';
 import type { RaceSnapshot } from '@f-light/core/race/runner';
@@ -101,7 +101,7 @@ const shown = (item: OsdItem) => on(item) && osdItemFor(item, category.value) &&
 const orientation = useOrientation();
 const canRotate = useCanRotate(orientation);
 const compact = useCompact(), short = useShort(), low = useLow();
-const flapsStyle = computed(() => (compact.value ? { ...itemStyle('flightData'), ...placementStyle(short.value ? SHORT_FLAPS : COMPACT_FLAPS[orientation.value]) } : itemStyle('flightData')));
+const flapsStyle = computed(() => (compact.value ? { ...itemStyle('flightData'), bottom: 'auto', ...placementStyle(short.value ? SHORT_FLAPS : COMPACT_FLAPS[orientation.value]) } : itemStyle('flightData')));
 
 /** Anything that can be dragged: an element, or the editor's own toolbar. */
 type Target = PlacedOsdItem | 'toolbar';
@@ -133,9 +133,10 @@ function itemStyle(item: PlacedOsdItem) {
   const style = placementStyle(placement(item), scaleOf(item));
   const lifted = item === 'race' && orientation.value === 'landscape' && !osdLayoutOf(props.osd, category.value).places.landscape.race
     && dragged.value?.target !== 'race';
+  const beside = item === 'flightData' && short.value && !osdLayoutOf(props.osd, category.value).places.landscape.flightData && dragged.value?.target !== item;
   // Those buttons lie over the top right corner: a frame rate box placed there stands left of them, so its position can be read.
   const at = placement(item), aside = item === 'performance' && props.cornerTaken && at.x > 0.9 && at.y < 0.1;
-  return { ...style, ...(aside && { marginLeft: `-${props.cornerTaken}px` }), ...(lifted && (low.value ? lowRace(besideRace(), scaleOf(item)) : RACE_LIFT)), ...(item === 'droneOsd' && underCard()), '--osd-bg': `rgba(0, 0, 0, ${osdOpacity(props.osd, item)})` };
+  return { ...style, ...(aside && { marginLeft: `-${props.cornerTaken}px` }), ...(lifted && (low.value ? lowRace(besideRace(), scaleOf(item)) : RACE_LIFT)), ...(beside && shortData(scaleOf(item))), ...(item === 'droneOsd' && underCard()), '--osd-bg': `rgba(0, 0, 0, ${osdOpacity(props.osd, item)})` };
 }
 
 /** What the right edge holds beside the race info on a low screen, px: the help button, or a phone's flaps' buttons; on a very low one the stick, which reaches up to it. */

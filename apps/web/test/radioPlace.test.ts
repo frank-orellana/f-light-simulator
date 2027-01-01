@@ -22,6 +22,13 @@ test('by default small, centred at the bottom, its screen all in the area', () =
   }
 });
 
+test('in a low window, a phone on its side with the browser\'s bars, its texts still have room', () => {
+  assert.equal(usualWidth(778, 248), 105);
+  assert.ok(usualWidth(900, 412) > 105);
+  const low = { left: 8, top: 8, right: 770, bottom: 240 }, { y, width } = defaultRadio(low, 778, 248);
+  assert.ok(y + width * 5 / 18 < low.bottom && y - width * 5 / 18 > 124, 'its screen in the lower half');
+});
+
 test('grown, it goes up and keeps its foot', () => {
   const foot = (grown: number) => { const at = defaultRadio(area, 900, 412, grown); return at.y + at.width * RADIO_SHAPE / 2; };
   near(foot(1), foot(1.4));
