@@ -150,8 +150,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       is solid, mostly within 1 m of the wall: 40 on the Mall and 28 in Boston, most of it at the State House (415 m² of edges). At Fenway Park
       five are farther than 2 m from a wall (some 50 m², under the stands).
 - [ ] A helipad on a pier is laid on the water below it, not on the deck: Boston, (-3611, 640) on kbos (`render/worldAeroways.ts`).
-- [ ] The first parked airliners take 26 to 41 ms in one frame, and the first taxiway signs 15 (kbos, desktop, High; `render/parkedAirliners.ts`,
-      `taxiwaySigns.ts`): they are made as the first tile with some comes near. Make them at load, or in steps.
 - [ ] Steep walls, what is left: a shadow longer than 60 m from a wall's foot stays (geodata `photoWalls.ts`); upright rock has no thin layers, as neither the photo from above nor the heights show them; and Monument Valley south of 37.0 (the Mittens, Merrick Butte) waits for the USGS's 1 m heights of Arizona there.
 - [ ] Distant mountains seen from close by, far from the field, hang in the air with a sharp end: Lake Tahoe, 31 km north of ktvl's runway, looking north-east (`render/farMountains.ts`: a sector's edge, and its foot faded).
 - [ ] Free the photo tiles' textures once the windows round the camera are painted (`letGo` in `render/worldTerrain.ts` keeps those): some 40 MB (29 tiles of 1.4 MB, computed, not measured). Painting a window again then decodes its tiles again.

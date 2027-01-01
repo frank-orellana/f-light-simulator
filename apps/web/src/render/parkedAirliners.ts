@@ -10,14 +10,16 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import type { Scene } from '@babylonjs/core/scene';
-import { airlinerModel, paintedMaterial, type ParkedAirliner } from '@f-light/core/model/airliners';
-import { withoutCovered } from '@f-light/core/model/covered';
-import type { Detail } from '@f-light/core/levels';
-import { modelMeshes } from '@f-light/core/model/mesh';
+import type { ParkedAirliner } from '@f-light/core/model/airliners';
 import type { SceneryDetail } from '@f-light/core/settings';
 import type { StandSize } from '@f-light/core/worldAeroways';
+import { reportAsyncError } from '../platform/errors';
+import { airlinerShape, DIM, type AirlinerKind, type AirlinerShape } from './airlinerShape';
+import type { ShapeAnswer } from './airlinerWorker';
+import type { BuildQueue } from './buildQueue';
 import { noShine } from './noShine';
 import { receiveShade } from './sceneryShade';
+import { whileWaiting } from './worldFiles';
 
 /** How far each is drawn in full (0: never), as a low model, and at all, m. */
 const REACH: Record<SceneryDetail, { full: number; low: number; far: number }> = {
@@ -27,14 +29,10 @@ const REACH: Record<SceneryDetail, { full: number; low: number; far: number }> =
   ultra: { full: 200, low: 1000, far: 3500 },
 };
 const MOVED = 30;
-/** What of the narrow one's low model stands for every size far off, and how long the sizes are beside it. */
-const FAR_PARTS = ['fuselagePlain', 'wingPlain', 'finPlain', 'tailplanePlain'];
+/** How long the sizes are beside the narrow one, whose plain shape stands for all far off. */
 const LENGTH: Record<StandSize, number> = { regional: 31 / 39.5, narrow: 1, wide: 63 / 39.5 };
-/** These paints under the game's sun are lighter than the models' own. */
-const DIM = 0.8;
 
-/** What has this for red takes its instance's paint: every colour in one draw. */
-const PAINTED = -1;
+/** Gives what has a red below 0 (airlinerShape.ts) its instance's paint: every colour in one draw. */
 class Paint extends MaterialPluginBase {
   constructor(material: Material) {
     super(material, 'AirlinerPaint', 220, { AIRLINER_PAINT: false });
@@ -55,17 +53,56 @@ attribute vec3 paint;
   }
 }
 
-export function createParkedAirliners(scene: Scene) {
-  const tiles = new Map<string, readonly ParkedAirliner[]>(), made = new Map<string, Mesh>();
+export function createParkedAirliners(scene: Scene, builds: BuildQueue) {
+  const tiles = new Map<string, readonly ParkedAirliner[]>(), made = new Map<AirlinerKind, Mesh>();
   let material: StandardMaterial | undefined;
   let scenery: SceneryDetail = 'medium', enabled = true, stale = false, version = 0, casting = '';
   let atX = Infinity, atZ = Infinity;
   const one = new Vector3(1, 1, 1), turn = new Quaternion(), place = new Vector3(), matrix = new Matrix(), scale = new Vector3(), colour = new Color3();
 
-  function meshOf(size: StandSize, detail: Detail, far: boolean): Mesh {
-    const key = far ? 'far' : `${size} ${detail}`;
-    let mesh = made.get(key);
-    if (mesh) return mesh;
+  /** Those asked for, here or not. */
+  const asked = new Set<AirlinerKind>(), coming = new Map<AirlinerKind, () => void>();
+  let worker: Worker | undefined, gone = false;
+
+  /** Has one made by the worker, or by the page where there is none; drawn once it is there. */
+  function ask(kind: AirlinerKind) {
+    if (asked.has(kind)) return;
+    asked.add(kind);
+    // Those in full are not waited for by the loading screen: the low one stands there meanwhile.
+    const here = new Promise<void>((done) => { coming.set(kind, done); });
+    if (!kind.endsWith('high')) whileWaiting(here).catch(reportAsyncError);
+    try {
+      worker ??= startWorker();
+      worker.postMessage(kind);
+    } catch {
+      withoutWorker();
+    }
+  }
+
+  function startWorker() {
+    const one = new Worker(new URL('./airlinerWorker.ts', import.meta.url), { type: 'module' });
+    one.onerror = withoutWorker;
+    one.onmessage = ({ data: { kind, shape } }: MessageEvent<ShapeAnswer>) => { make(kind, () => shape); };
+    return one;
+  }
+
+  function withoutWorker() {
+    for (const kind of coming.keys()) make(kind, () => airlinerShape(kind));
+  }
+
+  function make(kind: AirlinerKind, shapeOf: () => AirlinerShape) {
+    builds.add({}, () => {
+      const done = coming.get(kind);
+      if (!done || gone) return;
+      coming.delete(kind);
+      made.set(kind, meshOf(kind, shapeOf()));
+      stale = true;
+      done();
+      if (!coming.size) { worker?.terminate(); worker = undefined; }
+    });
+  }
+
+  function meshOf(kind: AirlinerKind, shape: AirlinerShape): Mesh {
     if (!material) {
       material = new StandardMaterial('parkedAirliners', scene);
       material.specularColor = Color3.Black();
@@ -73,37 +110,36 @@ export function createParkedAirliners(scene: Scene) {
       new Paint(material);
       receiveShade(material, true);
     }
-    const model = airlinerModel(size), painted = paintedMaterial(model), positions: number[] = [], normals: number[] = [], colors: number[] = [], indices: number[] = [];
-    // A square-edged body will do far off.
-    const plain = () => ({ ...model, parts: model.parts.filter((p) => FAR_PARTS.includes(p.id))
-      .map((p) => (p.shape === 'loft' ? { ...p, sections: p.sections.map((s) => ({ ...s, round: 0 })) } : p)) });
-    for (const part of far ? modelMeshes(plain(), 'low') : withoutCovered(modelMeshes(model, detail).filter((p) => p.seen !== 'never'), model.materials)) {
-      const from = positions.length / 3, { r, g, b } = Color3.FromHexString(model.materials[part.material].colour).scale(DIM);
-      for (const v of part.positions) positions.push(v);
-      for (const v of part.normals) normals.push(v);
-      for (let i = 0; i < part.positions.length; i += 3) colors.push(part.material === painted ? PAINTED : r, g, b, 1);
-      for (const i of part.indices) indices.push(i + from);
-    }
-    mesh = new Mesh(`parkedAirliners:${key}`, scene);
-    Object.assign(new VertexData(), { positions, normals, colors, indices }).applyToMesh(mesh);
+    const mesh = new Mesh(`parkedAirliners:${kind}`, scene);
+    Object.assign(new VertexData(), shape).applyToMesh(mesh);
     mesh.material = material;
     mesh.sideOrientation = Material.ClockWiseSideOrientation;
     mesh.receiveShadows = true;
     mesh.isPickable = false;
-    made.set(key, mesh);
+    mesh.setEnabled(false); // until write has put some there
     return mesh;
   }
 
   function write(x: number, z: number) {
     const { full, low, far } = REACH[scenery], shown = new Map<Mesh, { matrices: number[]; paints: number[] }>();
     let near = '';
+    const sizes = new Set([...tiles.values()].flatMap((parked) => parked.map((p) => p.size)));
+    if (sizes.size) ask('far');
+    for (const size of sizes) ask(`${size} low`);
+    if (full) for (const size of sizes) ask(`${size} high`);
     if (enabled) for (const parked of tiles.values()) for (const p of parked) {
       const away = Math.hypot(p.x - x, p.z - z);
       if (away > far) continue;
-      const plain = away > low, mesh = plain ? meshOf('narrow', 'low', true) : meshOf(p.size, away < full ? 'high' : 'low', false);
+      // The one for so far, or the next plainer one until that is made.
+      const kinds: AirlinerKind[] = ['far'];
+      if (away <= low) kinds.unshift(`${p.size} low`);
+      if (away < full) kinds.unshift(`${p.size} high`);
+      const kind = kinds.find((k) => made.has(k));
+      if (!kind) continue;
+      const plain = kind === 'far', mesh = made.get(kind)!;
       let on = shown.get(mesh);
       if (!on) shown.set(mesh, on = { matrices: [], paints: [] });
-      if (!plain) near += `${p.x},${p.z} `;
+      if (!plain) near += `${kind} ${p.x},${p.z} `;
       Quaternion.RotationYawPitchRollToRef(p.heading, 0, 0, turn);
       // Counted from where the camera is, for the numbers to stay small.
       Matrix.ComposeToRef(plain ? scale.setAll(LENGTH[p.size]) : one, turn, place.set(p.x - x, p.y, p.z - z), matrix);
@@ -145,6 +181,9 @@ export function createParkedAirliners(scene: Scene) {
       write(x, z);
     },
     dispose() {
+      gone = true;
+      worker?.terminate();
+      for (const done of coming.values()) done();
       for (const mesh of made.values()) mesh.dispose();
       material?.dispose();
     },

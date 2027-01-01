@@ -279,7 +279,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
   noShine(lineMat);
   lineMat.freeze();
 
-  const parked = createParkedAirliners(scene);
+  const parked = createParkedAirliners(scene, builds);
   const signs = createTaxiwaySigns(scene);
   const loaded = new Map<string, TileEntry>();
   /** Used again by each tile: a job begun runs to its end before the next (BuildQueue). */
@@ -393,6 +393,8 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
     activeMap.world?.setSolids(name, [...airliners.flatMap(airlinerSolids), ...signSolids(marks.signs, groundAt)]);
     yield;
 
+    if (isGone()) return;
+    if (marks.signs.length) yield* signs.makeReady();
     if (isGone()) return;
     signs.set(name, marks.signs, cx, cz, width / 2, ground);
   }

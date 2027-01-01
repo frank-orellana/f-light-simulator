@@ -24,7 +24,8 @@ const LOOKS: Record<SignPanel['kind'], { row: number; back: string; ink: string 
 };
 const SIDE = 1024, WIDE = 64, HIGH = 112, IN_ROW = SIDE / WIDE;
 
-function letterTexture(scene: Scene): DynamicTexture {
+/** In steps: the first letter, whose font the browser looks for, and the copy to the graphics card take 6 ms each. */
+function* letterTexture(scene: Scene): Generator<void, DynamicTexture> {
   const texture = new DynamicTexture('taxiwaySigns', { width: SIDE, height: SIDE }, scene, true);
   const ctx = texture.getContext() as CanvasRenderingContext2D;
   ctx.textAlign = 'center';
@@ -50,6 +51,7 @@ function letterTexture(scene: Scene): DynamicTexture {
       ctx.stroke();
       ctx.restore();
     });
+    yield;
   }
   texture.update(true);
   texture.anisotropicFilteringLevel = 4;
@@ -71,15 +73,15 @@ export function createTaxiwaySigns(scene: Scene) {
   const tiles = new Map<string, Tile>();
   let material: StandardMaterial | undefined, reach = REACH.medium, enabled = true;
 
-  function materialOf(): StandardMaterial {
-    if (material) return material;
+  function* makeReady(): Generator<void, void> {
+    if (material) return;
+    const letters = yield* letterTexture(scene);
     material = new StandardMaterial('taxiwaySigns', scene);
-    material.diffuseTexture = letterTexture(scene);
+    material.diffuseTexture = letters;
     material.specularColor = Color3.Black();
     material.emissiveColor = new Color3(0.3, 0.3, 0.3); // lit from inside
     noShine(material);
     material.freeze();
-    return material;
   }
 
   function drop(name: string) {
@@ -88,6 +90,8 @@ export function createTaxiwaySigns(scene: Scene) {
   }
 
   return {
+    /** Before the first signs: what they are drawn with, in steps of a job (BuildQueue). */
+    makeReady,
     /** Those of a tile round cx, cz, `half` from there to its sides; none: it is gone. */
     set(name: string, signs: readonly TaxiwaySign[], cx: number, cz: number, half: number, groundAt: Ground) {
       drop(name);
@@ -128,7 +132,7 @@ export function createTaxiwaySigns(scene: Scene) {
       }
       const mesh = new Mesh(`taxiwaySigns@${name}`, scene);
       Object.assign(new VertexData(), { positions, normals, uvs, indices }).applyToMesh(mesh);
-      mesh.material = materialOf();
+      mesh.material = material!;
       mesh.position.set(cx, 0, cz);
       mesh.isPickable = false;
       mesh.freezeWorldMatrix();

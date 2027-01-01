@@ -151,6 +151,11 @@ const isFine = (file: string) => file.startsWith('imagery/') && parseInt(file.sl
 let waiting = 0, fine = 0, fineSince = 0;
 /** The world's tile files on their way, photos too: what is drawn isn't all there yet. */
 export const tilesOnTheWay = () => waiting;
+/** Counts something else that what is drawn still lacks with them, until it is there. */
+export async function whileWaiting<T>(coming: Promise<T>): Promise<T> {
+  waiting++;
+  try { return await coming; } finally { waiting--; }
+}
 const SILENCE_MS = 3000;
 /**
  * Whether the loading screen waits for tiles: not for fine photos alone once nothing came for SILENCE_MS, as there may be none.
