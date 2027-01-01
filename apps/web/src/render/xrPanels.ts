@@ -229,6 +229,7 @@ function board(scene: Scene, name: string, width: number, height: number, px: nu
   material.emissiveColor = Color3.White();
   material.disableLighting = true;
   material.backFaceCulling = false;
+  material.freeze(); // never changed: only what is drawn on its texture
   mesh.material = material;
   const ctx = texture.getContext() as unknown as CanvasRenderingContext2D;
   const size = texture.getSize();
@@ -364,10 +365,12 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   laserMaterial.emissiveColor = new Color3(0.55, 0.8, 1);
   laserMaterial.disableLighting = true;
   laserMaterial.alpha = 0.8;
+  laserMaterial.freeze(); // never changed
   /** The lit edge's amber, as what a lesson lights: it shows on the sky and on the ground. */
   const edgeMaterial = new StandardMaterial('vr-edge', scene);
   edgeMaterial.emissiveColor = Color3.FromHexString('#ffaa44');
   edgeMaterial.disableLighting = true;
+  edgeMaterial.freeze(); // never changed
   const lasers: Mesh[] = [];
   function laser(i: number) {
     if (!lasers[i]) {
