@@ -1,8 +1,10 @@
 // What each city of core cityModels.ts is made from.
 import { withAlcatraz } from './alcatraz.ts';
 import { withTollPlaza } from './tollPlaza.ts';
-import { bostonBridges, bostonParts } from './bostonModels.ts';
+import { BRIDGE, bostonBridges, bostonParts } from './bostonModels.ts';
+import { lackingDecksOf } from './cityDecks.ts';
 import type { CityReader } from './cityTiles.ts';
+import type { Look } from './cityWalls.ts';
 import { hooverDam } from './hooverDam.ts';
 import { libraryBridges } from './libraryBridges.ts';
 import type { CityId } from './simCore.ts';
@@ -16,6 +18,10 @@ const withBridges = (city: CityId, read: CityReader): CityReader => async functi
 /** The library's alone: the others of these cities are the scans' (scanned.ts). */
 const onlyLibrary = (city: CityId): CityReader => async function* (tile) { yield* libraryBridges(city, tile); };
 
+/** With the decks that a laser scan marks and `bridges`, all those of its other sources, lack. */
+const withDecks = (city: CityId, bridges: CityReader, read: CityReader, look?: Look): CityReader => { const lacking = lackingDecksOf(city, bridges, look); return async function* (tile) { yield* lacking(tile); yield* read(tile); }; };
+const BRIDGES = { boston: withBridges('boston', bostonBridges), washington: onlyLibrary('washington') };
+
 export const CITY_SOURCES: Readonly<Record<CityId, {
   read: CityReader;
   /** Its own source alone: without the library's bridges and the landmarks from outside. */
@@ -26,8 +32,8 @@ export const CITY_SOURCES: Readonly<Record<CityId, {
   source: string;
   photos: readonly string[];
 }>> = {
-  boston: { read: withBridges('boston', withLandmarks('boston', bostonParts)), own: bostonParts, bridges: withBridges('boston', bostonBridges), source: 'us-ma-boston-3d-models', photos: ['us-ma-massgis-ortho-2025'] },
-  washington: { read: withBridges('washington', withLandmarks('washington', washingtonParts)), own: washingtonParts, bridges: onlyLibrary('washington'), source: 'us-dc-3d-models-2013', photos: ['us-dc-ortho-2025', 'us-naip'] },
+  boston: { read: withDecks('boston', BRIDGES.boston, withBridges('boston', withLandmarks('boston', bostonParts)), { facade: 'plain', wall: BRIDGE }), own: bostonParts, bridges: BRIDGES.boston, source: 'us-ma-boston-3d-models', photos: ['us-ma-massgis-ortho-2025'] },
+  washington: { read: withDecks('washington', BRIDGES.washington, withBridges('washington', withLandmarks('washington', washingtonParts))), own: washingtonParts, bridges: BRIDGES.washington, source: 'us-dc-3d-models-2013', photos: ['us-dc-ortho-2025', 'us-naip'] },
   zurich: { read: swissParts, own: swissParts, source: 'ch-swissbuildings3d', photos: ['ch-swissimage'] },
   sanfrancisco: { read: withBridges('sanfrancisco', withTollPlaza(withAlcatraz(sanFrancisco))), own: sanFrancisco, bridges: onlyLibrary('sanfrancisco'), source: 'us-3dep-lidar-ept', photos: ['us-naip'] },
   hooverdam: { read: withBridges('hooverdam', hooverDam), own: hooverDam, bridges: onlyLibrary('hooverdam'), source: 'us-3dep-dem-1m', photos: ['us-naip'] },

@@ -108,7 +108,7 @@ export function parseObj(text: string) {
 /** Parts that a bridge is cut into, m a side: a tile holds what is near its middle. */
 const SPAN = 300;
 /** A bridge's colour, and that of those which are known, by the model's name. */
-const BRIDGE = [182, 178, 170] as const;
+export const BRIDGE = [182, 178, 170] as const;
 const PAINT: Record<string, readonly [number, number, number]> = { 'Tobin-Bridge': [92, 140, 126] };
 
 /** The current models in one of the city's tiles, each with its Wavefront file. */

@@ -1,6 +1,6 @@
 // Bridges out of a laser scan: a grid of their decks' heights becomes decks with an underside, piers
 // where a deck is well above what is under it, and the arches that a plan names. For scanBuildings.ts.
-import { fillHoles, roofSolid } from './scannedRoofs.ts';
+import { fillHoles, roofSolid, type Detail } from './scannedRoofs.ts';
 import type { ScanGrid } from './lidar.ts';
 import type { LowerDeck } from './scanned.ts';
 import type { Solid } from './solid.ts';
@@ -76,7 +76,7 @@ function lowerDeck(grid: ScanGrid, { line, width }: LowerDeck, west: number, sou
  * Every bridge of a grid of decks. west, south: the area's corner, which the plan's places are not counted from.
  * blockOf: which block a place is in (m from that corner), below 65535, or undefined where nothing is wanted; else those of BLOCK, of each bridge by itself.
  */
-export function deckParts(grid: ScanGrid, { piers, lower = [] }: { piers?: readonly XY[]; lower?: readonly LowerDeck[] }, { west, south }: { west: number; south: number }, triangulate: Triangulate, blockOf?: (x: number, z: number) => number | undefined): DeckPart[] {
+export function deckParts(grid: ScanGrid, { piers, lower = [], detail }: { piers?: readonly XY[]; lower?: readonly LowerDeck[]; /** How closely a deck is followed, if not as a roof is. */ detail?: Detail }, { west, south }: { west: number; south: number }, triangulate: Triangulate, blockOf?: (x: number, z: number) => number | undefined): DeckPart[] {
   const { width: W, height: H, cell, top, sum, hits } = grid, parts: DeckPart[] = [], seen = new Uint8Array(W * H), has = (o: number) => top[o] === top[o];
   for (const deck of lower) parts.push(...deckParts(lowerDeck(grid, deck, west, south), {}, { west, south }, triangulate, blockOf));
   for (let first = 0; first < seen.length; first++) {
@@ -98,7 +98,7 @@ export function deckParts(grid: ScanGrid, { piers, lower = [] }: { piers?: reado
     const roof = new Float32Array(w * h).fill(NaN);
     for (const o of cells) roof[(Math.floor(o / W) - j0) * w + o % W - i0] = top[o];
     const deck = fillHoles({ width: w, height: h, cell, roof }), on = (x: number, z: number) => deck[Math.floor(z / cell) * w + Math.floor(x / cell)];
-    const whole = roofSolid({ width: w, height: h, cell, roof: deck, thick: THICK, block: Uint16Array.from(deck, (_, o) => blockAt(o % w, Math.floor(o / w))) }, triangulate);
+    const whole = roofSolid({ width: w, height: h, cell, roof: deck, thick: THICK, detail, block: Uint16Array.from(deck, (_, o) => blockAt(o % w, Math.floor(o / w))) }, triangulate);
     const blocks = new Map<number, Solid>(), of = (x: number, z: number) => {
       const k = blockAt(x / cell, z / cell);
       let s = blocks.get(k);

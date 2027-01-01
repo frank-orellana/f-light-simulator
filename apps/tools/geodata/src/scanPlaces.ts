@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { help } from '../../../../scripts/help.ts';
 import { inLanes, lane } from './cityLanes.ts';
+import { frameOf } from './place/cityDecks.ts';
 import { keepFile, keptFile } from './keepFile.ts';
 import { BUILD_CACHE, COMPUTER_SETTINGS, DATA, PLACES_DIR } from './paths.ts';
 import { CITY_SCANS, scansOf, type Flown } from './place/cityScans.ts';
@@ -30,7 +31,7 @@ import { placesOf } from './place/trial.ts';
 
 help(import.meta.url);
 
-/** A tile is looked at this far over its edge, m: what the edge cuts is judged whole. */
+/** Two faults of a kind this near to each other are one, m. */
 const OVER = 30;
 /** At most as many at once: each wants a core, 1 GB and the line. */
 const LANES = 4;
@@ -64,12 +65,11 @@ async function main() {
 
 /** One tile's faults, as they were if nothing has changed. */
 async function look(tile: TileKey, places: string): Promise<Found> {
-  const from = Date.now(), city = cityOf(tile)!, b = tileBounds(tile), origin = { lat: (b.south + b.north) / 2, lon: (b.west + b.east) / 2, elevation: 0 }, scans = await scansOf(b, city);
+  const from = Date.now(), city = cityOf(tile)!, b = tileBounds(tile), frame = frameOf(tile), { origin, x0, z0 } = frame, scans = await scansOf(b, city);
   if (!scans.length) throw new Error(`no scan of ${tileName(tile)}`);
   const stamp = stampOf(tile, places, scans.flatMap((s) => s.scan)), file = join(BUILD_CACHE, 'scan-seen', 'faults', `${tileName(tile).replaceAll('/', '-')}.json`), kept = keptFile(file);
   if (kept) { const was = JSON.parse(kept.toString()) as Found; if (was.stamp === stamp) return was; }
-  const r = tileRect(origin, tile), x0 = Math.floor(r.x0) - OVER, z0 = Math.floor(r.z0) - OVER, frame: Frame = { origin, x0, z0, width: Math.ceil(r.x1) + OVER - x0, height: Math.ceil(r.z1) + OVER - z0, cell: 1 };
-  const ours = readOurs(readerOf(places), frame), faults: Placed[] = [], used: Flown[] = [], newer: ReturnType<typeof sawOf>[] = [];
+  const r = tileRect(origin, tile), ours = readOurs(readerOf(places), frame), faults: Placed[] = [], used: Flown[] = [], newer: ReturnType<typeof sawOf>[] = [];
   // The newest scan says what it saw, and the next one only what is left.
   for (const scan of scans) {
     const seen = await readSeen(scan.scan, frame), saw = sawOf(seen, ours);
