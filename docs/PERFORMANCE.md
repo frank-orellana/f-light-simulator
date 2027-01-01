@@ -395,6 +395,10 @@ How to compare on a device:
   cost by itself, so the older build needs that fix too.
 - **`work` is not a frame.** The benchmark's `work` adds script and GPU one after the other and waits for the GPU, which also makes the script look slower than
   it is. It compares builds; to say what a part costs a player, compare the game's own frames with the part shown and hidden, at 120 Hz.
+- **On the kPad (Mali) `work`, and the layers of `--layers`, leave out most of the pixels**: the one pixel they read comes back before the rest is drawn.
+  Over the Mall the ground is 1.5 ms of `work` and 24 of the game's own frame, and pixels saved by the changes of 1 January 2027 left `work` as it was.
+  Compare its `fps` there, in scenes under 60, and know that it goes in steps: a frame waits for the screen, 33 or 50 ms. What stands below of this tablet by
+  `work` (corners against pixels above all) may be wrong.
 - **To test the resolution**, set the hardware scaling and then hold it: `engine.setHardwareScalingLevel(n); engine.setHardwareScalingLevel = () => {}`.
   `scene.ts` sets it back every frame, so without that the test changes nothing. Move the camera with `__bench.show({ eye, look })`: the world's origin follows it.
 - On the S21 Ultra, GPU cycles a frame (`/sys/class/kgsl/kgsl-3d0/gpu_clock_stats`: time busy at each clock)
@@ -1049,7 +1053,7 @@ Kept, the picture the same:
 - The scenery's shadow maps have 2 bytes of depth a pixel, not 4: some 50 MB less of the GPU's memory. No faster.
 
 Tried, nothing to gain:
-- One matrix for the three shadow maps instead of three: adding three more costs nothing either.
+- One matrix for the three shadow maps instead of three: adding three more costs nothing either (the kPad gains: "What cities cost the kPad on High").
 - The canvas is cleared, left for the aircraft's shadow map and come back to, which on a phone's GPU can mean storing and loading it whole. A second
   such trip a frame costs nothing on the kPad and at most 2 % (within the scatter) on the S21. Babylon's `lazyCanvasClear` does not
   help: the browser clears the canvas itself at a frame's first draw, so Babylon does it first, whatever the setting.
@@ -1340,29 +1344,46 @@ only where a new one came, and not those that finer ones cover. The same picture
   (`deepDecks` in `cityModels.ts`): the 1.6 m of a scanned deck are under a pixel at 3.4 km, 1080 lines high, and drew a row of dashes. It is done while
   a tile's far mesh is built, up to 5 ms for a tile full of bridges on the PC, in steps under one (12 ms once in a run over all tiles); no more triangles, no tile made again.
 
-### What downtown San Francisco costs the kPad on High: the buildings' triangles (31 December 2026)
+### What cities cost the kPad on High: pixels, not corners (1 January 2027)
 
-kPad, High, 2000x864 (the browser kept its bars), `--map ksfo --only sanFranciscoDowntown`, on f8169baf: 27 fps (seven runs, 26.3 to 27.6), 28 to 30 ms
-of `work` a frame, 7 of them script, 84 draws. With a layer hidden it is shorter by: buildings 14 to 17 ms, ground 3 to 5, trees 3 to 4.
+One page, each variant between two frames of the scene as it is, the game's own loop, 2000x864 (the browser kept its bars), ms a frame saved; the scatter is 0.5 over
+Boston and the Mall, 1.5 downtown San Francisco, where a frame is mostly two refreshes of the screen (33 ms).
 
-- **Photo tiles are not worth a texture array.** They share one material and go as one batch already (`worldTerrain.ts`, `worldImg`): a texture, two small
-  values and a draw each.
-- **More than half of the buildings' part is geometry.** Clipped to 16x16 pixels, their corners still worked out, they save 5 to 6 ms; cut to one triangle a
-  draw, 11 to 12. `fewPixels` came out slower than the whole picture in every run here: don't conclude from it on this tablet. Nor from
-  `RASTERIZER_DISCARD`, which saves about as much as hiding them.
-- Of 166 k triangles sent (counted from the tiles; the tablet's own count is 169 k) 127 k face the eye inside the picture, 26 k are beside it, 13 k face away.
+| Left out | San Francisco, downtown | Back Bay | Boston, downtown | Mall from the air | Monument |
+|---|---|---|---|---|---|
+| a whole frame, the first change below in | 32 | 46 | 48 | 47 | 48 |
+| the ground | 5 | 15 | 13 | 24 | 21 |
+| the kept shadows | 6 | 12 | 14 | 13 | 10 |
+| the trees | 3 | 7 | 4 | 9 | 15 |
+| the buildings (what is behind them is drawn instead) | 12 | 0 | -6 | 1 | 0 |
 
-| Tried | fps, before -> after | |
+- **A building's faces that share their corners: 1 to 2 ms at best, not built.** All the city's corners worked out twice cost 1.4 ms downtown San Francisco (0.7 to 3.3), and to share
+  them would leave 36 to 44 % of them (counted from the tiles of four cities): under 1 ms. A trial with wrong colours had given 28.5 -> 30.0 fps, two runs each (31 December).
+  It would need more worked out in each pixel, which is what the tablet waits for.
+- Tried there on 31 December: far shapes from 600 m, not 1,400 m, 27.2 -> 30.4 fps, but it looks worse; near or far by the middle of a tile's part, 27.4 -> 27.6. Photo tiles are one
+  batch already: nothing to win from a texture array.
+- Downtown San Francisco's walls: windows 7 ms, kept shadows 6, both in the pixels. No gain from the walls' shader written otherwise: colour and normal `flat`, the windows' picture read
+  only where there are windows, no slant filtering (it looks worse too). Walls' depth first: 5 ms slower; far to near: 3 slower.
+- The Mall's ground: kept shadows 10, close-up pattern 7, water 6.5, photos 5 (they overlap).
+
+**Now**, the same picture:
+- What is far from the aircraft is drawn without the aircraft's shadow map on High and Ultra too (`showsShade` in `aircraftShade.ts`): 2 to 4 ms in Boston and San Francisco, under 1 over the Mall.
+- The corners hand on where a pixel is in the kept maps (`relate` in `sceneryShade.ts`), and a map's ground without photos of its own reads its sharpest photo first and no more if that
+  covers the rest (`windowUnder` in `groundMaterial.ts`): 1.5 ms at the Monument, 0.6 over the Mall, one scene each.
+
+**What the kept shadows cost**, with these changes and the shorter pattern of the ground in:
+
+| kPad, High, 2000x864, 1 January | on | off |
 |---|---|---|
-| A corner hands nothing on to the pixels (no colour, normal, window data) | geometry no cheaper | packing them is not worth it |
-| Faces of a building share corners | 28.5 -> 30.0 | real, small; not built |
-| Far shapes from 600 m, not 1,400 m: 51 k triangles fewer, looks worse | 27.2 -> 30.4 | the most a middle shape could give; it would take new tiles for every city |
-| Near or far by the middle of a tile's part, not its edge: 12 k fewer | 27.4 -> 27.6 | one run each |
-| Parts a quarter of the size | not run | 17 k fewer by count, for some 350 more parts to draw |
+| Mall from the air | 40.6 ms, 24.6 fps | 30.7 ms, 32.6 fps |
+| Monument | 42.2, 23.7 | 34.2, 29.3 |
+| Back Bay | 44.0, 22.7 | 32.6, 30.6 |
+| San Francisco, downtown | 34.1, 29.3 | 26.3, 38.0 |
+| flight over Boston, two runs | 25.1 and 23.3 fps | 33.3 and 33.6 |
+| flight over the Mall, two runs | 20.2 and 20.3 | 25.4 and 25.0 |
 
-The shared corners were measured against a build with the same wrong colours and no corners shared, two runs each: the wrong colours alone gave 1.2 fps. To build it for real,
-what belongs to a face (normal, colour, where its windows start) has to come from one corner of each triangle (`flat`), and where on the wall a pixel is from
-its position (`facades.ts`, `cityModels.ts` `meshData`). Not known: whether `flat` costs anything on these phones, and what the other devices gain.
+Left, and not done: the windows (7 ms; fewer looks worse), the water (6.5 over the Potomac), the trees' pixels, and the rest of the kept shadows: one look
+in the map for four saves 2 ms, with harder edges.
 
 ### What held the kPad back at San Francisco's airport: the ground's triangles (26 December 2026)
 

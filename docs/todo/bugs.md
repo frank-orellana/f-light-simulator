@@ -18,6 +18,8 @@ Known issues, to deal with later:
       - [ ] Right after Vite re-optimises the Babylon dependencies, the first load can fail a
         shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon import.
 - [ ] Performance, found with `pnpm bench` (PERFORMANCE.md):
+      - [ ] On the kPad its `work` and `--layers` leave out most of the pixels (PERFORMANCE.md, "On a phone or a headset"): time there by frames, or find a wait that holds for them.
+      - [ ] It counts no redrawn kept shadow maps ("map draws" is 0 in flight too): it looks for their lights in `scene.lights`, which `sceneryShade.ts` takes them out of.
       - [ ] A cross-country flight in `pnpm bench` with the streamed world, from tiles kept on disk
         (it leaves that world out, so it missed December's stutter). Count the frames over 50 and
         100 ms and the tiles asked for while standing still (should be 0).
