@@ -70,8 +70,9 @@ function grass(): Float32Array {
   return out;
 }
 function dirt(): Float32Array {
-  const out = rough(16, 6, 0.85);
-  stones(out, 700, 1.2, 8, () => 0.5 + (rand() - 0.5) * 1.6);
+  // No stone wider than 3 cm: beside a model aircraft larger ones were pale discs.
+  const out = rough(16, 6, 0.9);
+  stones(out, 2600, 0.8, 3, () => (rand() - 0.5) * 2.4);
   return out;
 }
 function paving(): Float32Array {
