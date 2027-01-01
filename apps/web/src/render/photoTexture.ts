@@ -23,11 +23,27 @@ function without() {
   asked.clear();
 }
 
+/** A photo decoded. A frame is still to be turned over, as it is put in the texture. */
+export type DecodedPhoto = ImageBitmap | VideoFrame;
 /**
- * The photo decoded, by a worker, for photoTexture or to be closed; rejected if it cannot be. Made on the page, Chrome
- * turns it over there: 1 to 2 ms of a headset's for each of 512 pixels.
+ * Firefox decodes a photo on the page whatever asks for it, a worker too, and then again some of them as they are put in the texture:
+ * 260 ms for a map's own. Only its decoder of moving pictures works beside the page. In Chrome those frames are slower to put in.
  */
-export function readPhoto(photo: Blob): Promise<ImageBitmap> {
+const beside = typeof ImageDecoder !== 'undefined' && typeof navigator !== 'undefined' && navigator.userAgent.includes('Firefox/');
+async function asFrame(photo: Blob): Promise<VideoFrame> {
+  const decoder = new ImageDecoder({ data: await photo.arrayBuffer(), type: photo.type || 'image/jpeg' });
+  try {
+    return (await decoder.decode()).image;
+  } finally {
+    decoder.close();
+  }
+}
+
+/** The photo decoded, for photoTexture or to be closed; rejected if it cannot be. */
+export const readPhoto = (photo: Blob): Promise<DecodedPhoto> => (beside ? asFrame(photo).catch(() => byWorker(photo)) : byWorker(photo));
+
+/** Made on the page, Chrome turns it over there: 1 to 2 ms of a headset's for each of 512 pixels. */
+function byWorker(photo: Blob): Promise<ImageBitmap> {
   if (last >= 0 && !worker) try {
     worker = new Worker(new URL('./photoWorker.ts', import.meta.url), { type: 'module' });
     worker.onerror = without;
@@ -49,16 +65,17 @@ export function readPhoto(photo: Blob): Promise<ImageBitmap> {
 }
 
 /** A decoded photo as a texture; it is closed. */
-export function photoTexture(scene: Scene, image: ImageBitmap): Texture {
+export function photoTexture(scene: Scene, image: DecodedPhoto): Texture {
   try {
     if (scene.isDisposed) throw new Error('the scene is gone');
-    const { width, height } = image, engine = scene.getEngine() as ThinEngine, gl = engine._gl;
+    const frame = 'displayWidth' in image, width = frame ? image.displayWidth : image.width, height = frame ? image.displayHeight : image.height, engine = scene.getEngine() as ThinEngine, gl = engine._gl;
     const internal = new InternalTexture(engine, InternalTextureSource.Raw);
     internal.width = internal.baseWidth = width;
     internal.height = internal.baseHeight = height;
     internal.format = Constants.TEXTUREFORMAT_RGBA;
     engine._bindTextureDirectly(gl.TEXTURE_2D, internal, true);
     gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(width, height))) + 1, gl.RGBA8, width, height);
+    engine._unpackFlipY(frame); // the worker has turned the others over
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, image);
     engine.updateTextureSamplingMode(Constants.TEXTURE_TRILINEAR_SAMPLINGMODE, internal, true); // makes the copies
     internal.isReady = true;
