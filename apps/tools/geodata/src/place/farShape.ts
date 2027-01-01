@@ -28,6 +28,15 @@ const OPENING = 4;
 const SMALL = { area: 30, share: 0.005 };
 /** A corner nearer than this to the line past it is none, m. */
 const STRAIGHT = 0.1;
+/**
+ * A dark pane in a light wall, an arch or a great window, stays if it has this area, m² (from 950 m some 15 pixels), is no
+ * wider than this, is this far from its wall's colour, 0..1, and the pictures show as much of it as one side from straight before it. All of a
+ * model's or none, as half its windows look like holes: none if there are more than the most, or if less than this share of them stand in
+ * rows, or they are less than it of its panes from the least area on. Each is laid as two triangles so far before the wall as that is from far, m, whose own may be so far off the
+ * pane. Without them the two rows of arches of a stadium become a plain wall where its far shape takes over. Two triangles make fewer pixels right
+ * than WORTH asks, but a row of panes is seen, as scattered pixels are not.
+ */
+const PANE = { area: 12, least: 2, share: 0.7, wide: 8, contrast: 0.15, most: 200, before: 0.6, off: 4 };
 const WELD = 0.005, ROOF = 0.35, SUN = [0.5, 0.7, 0.5];
 
 const cross = ([a, b, c]: Triangle): Point => {
@@ -197,6 +206,56 @@ function fromOutline(inside: Uint8Array, { wide, high, sides }: Camera): Float32
   return out;
 }
 
+interface Pane<L> { look: L; n: Point; ring: Point[]; area: number }
+/** Its panes that show: see PANE. */
+function panesOf<L extends { wall: Colour }>(parts: readonly Part<L>[], camera: Camera): Pane<L>[] {
+  const near = new Float32Array(camera.size).fill(-Infinity), who = new Int32Array(camera.size).fill(-1), out: Pane<L>[] = [], pieces = parts.flatMap(({ look, faces }) => piecesOf(faces).map((piece) => ({ look, piece })));
+  pieces.forEach(({ piece }, i) => { for (const p of piece) camera.draw(p, wayOf(p), (o, z) => { if (z > near[o]) { near[o] = z; who[o] = i; } }); });
+  const pixels = new Uint32Array(pieces.length);
+  for (const i of who) if (i >= 0) pixels[i]++;
+  pieces.forEach(({ look, piece }, i) => {
+    const area = piece.reduce((sum, p) => sum + Math.hypot(...cross(p)) / 2, 0), n = wayOf(piece[0]), level = Math.hypot(n[0], n[2]), all = piece.flat(), at = all[0];
+    if (area < PANE.least || pixels[i] * VIEW.pixel ** 2 < area || Math.abs(n[1]) > ROOF || all.some((q) => Math.abs((q[0] - at[0]) * n[0] + (q[1] - at[1]) * n[1] + (q[2] - at[2]) * n[2]) > STRAIGHT)) return;
+    const u = [n[2] / level, -n[0] / level], along = all.map((q) => q[0] * u[0] + q[2] * u[1]), a = Math.min(...along), b = Math.max(...along), low = Math.min(...all.map((q) => q[1]));
+    // As high as its area makes it: an arch's corners are not filled.
+    const high = low + area / (b - a) * level, middle = at[0] * n[0] + at[1] * n[1] + at[2] * n[2];
+    if (b - a > PANE.wide || piece.some((p) => cross(p).reduce((sum, v, k) => sum + v * n[k], 0) < 0)) return;
+    const corner = (x: number, y: number): Point => { const d = (middle - y * n[1]) / level ** 2; return [x * u[0] + d * n[0], y, x * u[1] + d * n[2]]; };
+    out.push({ look, n, area, ring: [corner(a, low), corner(b, low), corner(b, high), corner(a, high)] });
+  });
+  const sum = (some: readonly Pane<L>[]) => some.reduce((all, { area }) => all + area, 0), large = out.filter(({ area }) => area >= PANE.area);
+  // One of a row: two more as large and as high stand near it.
+  const isLike = (a: Pane<L>, b: Pane<L>) => a !== b && Math.abs(a.area - b.area) < 0.25 * a.area && Math.abs(a.ring[0][1] - b.ring[0][1]) < 0.5 && Math.hypot(a.ring[0][0] - b.ring[0][0], a.ring[0][2] - b.ring[0][2]) < 3 * Math.hypot(a.ring[0][0] - a.ring[1][0], a.ring[0][2] - a.ring[1][2]);
+  const rows = large.filter((a) => large.filter((b) => isLike(a, b)).length > 1);
+  return large.length > PANE.most || Math.min(sum(large) / sum(out), rows.length / large.length) < PANE.share ? [] : large;
+}
+/** Those panes on the walls as they are from far. */
+function onWalls<L extends { wall: Colour }>(panes: readonly Pane<L>[], walls: readonly Part<L>[]): Part<L>[] {
+  const faces = walls.flatMap(({ look, faces }) => faces.map((p) => ({ p, n: wayOf(p), look }))), out = new Map<L, Triangle[]>();
+  for (const { look, n, ring } of panes) {
+    const middle = [0, 1, 2].map((k) => ring.reduce((sum, q) => sum + q[k] / 4, 0));
+    // How far before the pane its wall is, looked for a little in from a corner.
+    const wall = ring.map((corner) => {
+      const q = corner.map((v, k) => v + 0.1 * (middle[k] - v));
+      let most = -Infinity, of: L | undefined;
+      for (const { p: [a, b, c], n: w, look: own } of faces) {
+        const facing = w[0] * n[0] + w[1] * n[1] + w[2] * n[2];
+        if (facing < 0.5) continue;
+        const d = ((a[0] - q[0]) * w[0] + (a[1] - q[1]) * w[1] + (a[2] - q[2]) * w[2]) / facing;
+        if (d <= most || Math.abs(d) > PANE.off) continue;
+        const at: Point = [q[0] + d * n[0], q[1] + d * n[1], q[2] + d * n[2]];
+        if ([[a, b], [b, c], [c, a]].every(([e, f]) => cross([e, f, at]).reduce((sum, v, k) => sum + v * w[k], 0) >= -1e-6)) { most = d; of = own; }
+      }
+      return { most, of };
+    });
+    if (wall.some(({ of }) => !of || of.wall.reduce((sum, v, k) => sum + Math.abs(v - look.wall[k]), 0) / 765 < PANE.contrast)) continue;
+    const [a, b, c, d] = ring.map((q, i) => q.map((v, k) => v + (wall[i].most + PANE.before) * n[k]) as unknown as Point), some = out.get(look) ?? [];
+    for (const p of [[a, b, c], [a, c, d]] as Triangle[]) some.push(cross(p).reduce((sum, v, k) => sum + v * n[k], 0) > 0 ? p : [p[0], p[2], p[1]]);
+    out.set(look, some);
+  }
+  return [...out].map(([look, some]) => ({ look, faces: some }));
+}
+
 interface Piece<L> { look: L; steps: { faces: Triangle[]; print?: Print }[]; at: number }
 
 /** A model's parts, each of one look, as they are drawn from far away. MeshoptSimplifier has to be ready. */
@@ -233,7 +292,8 @@ export function farShape<L extends { wall: Colour; roof: Colour }>(parts: readon
     }
     pieces.push({ look, steps, at: 0 });
   }
-  return chosen(pieces, camera, { want, inside, off, nearest });
+  const walls = chosen(pieces, camera, { want, inside, off, nearest });
+  return [...walls, ...onWalls(panesOf(parts, camera), walls)];
 }
 
 /** The pieces, each as fine as its share of the picture is worth. */

@@ -151,6 +151,14 @@ test('far away a dome stays round, a wall straight, and windows go', () => {
   assert.ok(wide > 19 && wide < 21.5, `${wide} m`);
 });
 
+test('far away a row of large dark openings stays, in two triangles each, and a few among small windows do not', () => {
+  const DARK: Colour = [30, 30, 30], pane = (x: number, y: number, wide: number, high: number) => quad([x, y, 20.05], [x + wide, y, 20.05], [x + wide, y + high, 20.05], [x, y + high, 20.05], DARK);
+  const dark = (panes: OutsideFace[][]) => partsOf([...box([-30, 0, -20], [30, 12, 20], STONE, ROOF), ...panes.flat()]).reduce((n, p) => { const { wall } = p.look(); return n + (wall[0] < 100 ? p.far!.triangles.length : 0); }, 0);
+  const arches = Array.from({ length: 10 }, (_, i) => pane(-27 + 5.5 * i, 2, 3.5, 5)), windows = Array.from({ length: 50 }, (_, i) => pane(-29 + 2.3 * (i % 25), 8 + 1.9 * Math.floor(i / 25), 1.5, 1.6));
+  assert.equal(dark(arches), 20);
+  assert.equal(dark([...arches.slice(0, 2), ...windows]), 0);
+});
+
 test('its shape for far away is small', () => {
   const many = Array.from({ length: 200 }, (_, i) => box([-10 + (i % 20), 1 + Math.floor(i / 20), 10], [-9.5 + (i % 20), 1.6 + Math.floor(i / 20), 10.1], GRASS, GRASS, true)).flat();
   assert.ok(partsOf([...box([-10, 0, -10], [10, 12, 10], STONE, ROOF), ...many]).reduce((n, p) => n + (p.far?.triangles.length ?? 0), 0) <= 400);
