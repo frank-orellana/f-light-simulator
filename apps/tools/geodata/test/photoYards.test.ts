@@ -14,8 +14,8 @@ const maps = async (t: { x: number; y: number }) => (t.x === home.x && t.y === h
 
 type Colour = readonly number[];
 const SPRING = { yard: [172, 158, 146], wood: [144, 138, 134] }, SUMMER = { yard: [105, 122, 80], wood: [62, 80, 48] }, DESERT = { yard: [196, 150, 118], wood: [185, 142, 110] };
-/** What the land cover takes for trees, as photographed: salt marsh on San Francisco Bay, and junipers at the Grand Canyon. */
-const SALT_MARSH = { yard: [172, 158, 146], wood: [121, 122, 105] }, JUNIPERS = { yard: [172, 158, 146], wood: [127, 121, 105] };
+/** What the land cover takes for trees, as photographed: salt marsh on San Francisco Bay, and at the Grand Canyon junipers, dark pines and snow on them. */
+const SALT_MARSH = { yard: [172, 158, 146], wood: [121, 122, 105] }, JUNIPERS = { yard: [172, 158, 146], wood: [127, 121, 105] }, PINES = { yard: [172, 158, 146], wood: [82, 81, 77] }, SNOW = { yard: [172, 158, 146], wood: [168, 169, 171] };
 const ASPHALT = [150, 151, 153];
 const shown = (photo: { yard: Colour; wood: Colour }, u: number, v: number) => (Math.abs(v - STREET) < m(4) || (u > DRIVE[0] && u < DRIVE[1]) ? ASPHALT : v > WOOD && u < EAST ? photo.wood : photo.yard);
 
@@ -64,8 +64,8 @@ test('streets, drives, roofs and marsh keep their photo, and so does what is far
   assert.deepEqual(await at(0.85, 0.5), SPRING.yard, 'open land');
 });
 
-test('a photo with trees in leaf, of a desert, or with marsh or junipers for trees stays as it is', async () => {
-  for (const photo of [SUMMER, DESERT, SALT_MARSH, JUNIPERS]) {
+test('a photo with trees in leaf, of a desert, or with marsh, junipers, dark pines or snow for trees stays as it is', async () => {
+  for (const photo of [SUMMER, DESERT, SALT_MARSH, JUNIPERS, PINES, SNOW]) {
     const { at, has } = painted(photo, 15);
     assert.equal(await has(home), false);
     for (let u = 0.11; u < 0.6; u += 0.03) for (const v of [0.12, 0.3, 0.7, 0.9]) assert.deepEqual(await at(u, v), shown(photo, u, v));

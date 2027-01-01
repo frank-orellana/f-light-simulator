@@ -31,8 +31,8 @@ const HOUSE = [40, 500] as const;
 const REACH = [22, 42] as const, WANDER = 14;
 /** Houses and trees are kept in so many cells a side of the home tile (some 7 m), and so many past its edge. */
 const CELLS = 256, PAST = 16;
-/** A tree without leaves: less green than this (green less red, a share of its light; salt marsh that the land cover takes for trees is near it), and less sandy (red less blue; junipers on dry ground are more). */
-const LEAFLESS = 0.01, SANDY = 0.12;
+/** A tree without leaves: less green than this (green less red, a share of its light; salt marsh that the land cover takes for trees is near it), and less sandy (red less blue; junipers on dry ground are more). And its light: conifers on a dry plateau are darker, and snow is brighter. */
+const LEAFLESS = 0.01, SANDY = 0.13, BARE_LIGHT = [90, 155] as const;
 /** The share of a place's trees without leaves that makes its photo one of early spring, from and wholly, and how many pixels of trees tell. */
 const SPRING = [0.35, 0.43] as const, TELLING = [300, 1500] as const;
 /** The edges of what the map has are soft over this, m: of streets and houses, and of fields, marsh and works. */
@@ -129,7 +129,7 @@ export function yardPainter(photo: RawPhoto, maps: YardMaps = world): YardPainte
       const [r, g, b] = [rgb[at * 3], rgb[at * 3 + 1], rgb[at * 3 + 2]], l = light(r, g, b);
       if (!tree[at] || r + g + b < 6) continue;
       votes[1]++;
-      if ((g - r) / l < LEAFLESS && (r - b) / l < SANDY) votes[0]++;
+      if ((g - r) / l < LEAFLESS && (r - b) / l < SANDY && l > BARE_LIGHT[0] && l < BARE_LIGHT[1]) votes[0]++;
     }
     return { house, tree, votes };
   });
