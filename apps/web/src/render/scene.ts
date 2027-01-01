@@ -864,8 +864,8 @@ export function startRenderer(
     if (!readied) askStandIn(scene); // one at a time: what is built next to it goes on
     // Half built, they would be asked for shaders that they do not keep.
     const shaders = unfinished || cabinSteps ? 'waits' : shadersAhead(readied ? AHEAD_MS : AHEAD_STILL, !field), all = shaders === 'ready';
-    // The world round it in the time that is left: the menu's aircraft waits for the shaders, not for that.
-    if (readied || shaders !== 'asking') builds.run(readied ? undefined : 'menu', TURNING_ROOM);
+    // Only the field and the aircraft before it is ready: what the world hands the GPU would hold up the shaders, 0.8 s in Firefox.
+    if (readied || unfinished || cabinSteps) builds.run(readied ? undefined : 'menu', TURNING_ROOM);
     readied ||= all;
     if (sceneryOnTheWay()) settled = 0;
     else if (all) settled++;
