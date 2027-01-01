@@ -3,11 +3,11 @@
 // XRInputSource carries its own Gamepad (xr-standard mapping). Each hand is its own
 // controller, keyed "xr:<profile>:<hand>", a name of its layout in the controller database, read the
 // same way (axes, then buttons) and combined like the other controllers.
-import { shallowRef } from 'vue';
+import { computed, shallowRef, type ComputedRef } from 'vue';
 import { mappingNamed } from '@f-light/core/controllers/layouts';
 import { controlsFromMapping } from '@f-light/core/controllers/match';
 import { SEED_DB } from '@f-light/core/controllers/seed';
-import { CONTROL_NAMES, flownControls, InputArbiter, resetSteps, type Binding, type ControlName, type Controls, type InputName, type Mapping, type SourceReading, type StickMode, type SwitchSteps } from '@f-light/core/input';
+import { CONTROL_NAMES, copyMapping, flownControls, InputArbiter, resetSteps, type Binding, type ControlName, type Controls, type InputName, type Mapping, type SourceReading, type StickMode, type SwitchSteps } from '@f-light/core/input';
 import { KeptPower, type PowerNow } from '@f-light/core/power';
 import { mappingInMode, type Profile } from '@f-light/core/profile';
 import { knownFor } from './knownControllers';
@@ -52,6 +52,20 @@ export function createXrRemotes(profile: () => Profile, testDefaults: () => bool
     return shipped && powerAt(shipped, p.vrPower);
   }
 
+  /** Each remote's mapping, made again only when its setup changes: it is read every frame. */
+  const mappings = new Map<string, { axes: number; buttons: number; flown: ComputedRef<Mapping | null> }>();
+  function flownMapping(r: XrRemote): Mapping | null {
+    let made = mappings.get(r.key);
+    if (made?.axes !== r.axes || made.buttons !== r.buttons) {
+      const flown = computed(() => {
+        const m = mappingFor(r);
+        return m && copyMapping(m); // plain, and every part of it watched
+      });
+      mappings.set(r.key, made = { axes: r.axes, buttons: r.buttons, flown });
+    }
+    return made.flown.value;
+  }
+
   const source: InputSource & {
     attach(s: XRSession): void;
     detach(): void;
@@ -73,7 +87,7 @@ export function createXrRemotes(profile: () => Profile, testDefaults: () => bool
       xrRemotes.value = remotes;
       const readings: SourceReading[] = [];
       for (const r of remotes) {
-        const m = mappingFor(r);
+        const m = flownMapping(r);
         if (!m) continue;
         if (!steps.has(r.key)) { steps.set(r.key, {}); powers.set(r.key, new KeptPower()); }
         // A hand binds only its own stick's controls: the other hand's are left to it.
