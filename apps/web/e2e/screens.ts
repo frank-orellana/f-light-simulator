@@ -258,6 +258,36 @@ export async function dPad(page: Page, note: Note) {
   await turn(null);
 }
 
+/** A window in front is the one the keyboard and a gamepad work (ui/windows.ts): the settings, and the bug report over them. */
+export async function windows(page: Page, note: Note) {
+  const tap = async (button: number) => {
+    for (const down of [[button], []]) {
+      await page.evaluate((d) => { Object.assign(globalThis, { __down: d }); }, down);
+      await drawn(page);
+    }
+  };
+  const inside = (window: string, does: string) => page.waitForFunction((w) => document.activeElement?.closest('[aria-modal]')?.matches(w), window, { timeout: SLOW })
+    .catch(() => note(`windows: ${does}, and the focus is not in ${window}`));
+  const opener = page.locator('.start button').filter({ hasText: 'Settings', visible: true }).first();
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  await inside('.settings', 'the settings opened');
+  await page.keyboard.press('Shift+Tab');
+  await inside('.settings', 'Shift+Tab before its first control');
+  await page.keyboard.press('Tab');
+  await inside('.settings', 'Tab after its last control');
+  await page.keyboard.press('F9');
+  await inside('.bug .dlg', 'the bug report opened');
+  for (const button of [13, 13, 12, 15]) await tap(button);
+  await inside('.bug .dlg', 'the d-pad used');
+  await tap(1);
+  await page.locator('.bug .dlg').waitFor({ state: 'detached', timeout: SLOW }).catch(() => note('windows: B does not close the bug report'));
+  await inside('.settings', 'the bug report closed');
+  await tap(1);
+  await page.locator('.settings[role=dialog]').waitFor({ state: 'detached', timeout: SLOW }).catch(() => note('windows: B does not close the settings'));
+  if (!await opener.evaluate((el) => el === document.activeElement)) note('windows: the settings closed, and the focus is not back on their button');
+}
+
 /** In flight, the ? beside the controller icon: an Xbox-style pad drawn, a flight stick as a list, and the
  *  keys; the flight waits, and Esc closes the card and no more. */
 export async function controlsCard(page: Page, note: Note) {
