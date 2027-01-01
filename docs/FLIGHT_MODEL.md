@@ -117,7 +117,8 @@ fuselage side can come later.
   fuselage blocks it where it is strongest. Kits balance what's left with the motor mount's
   **right thrust** and **down thrust** angles, which the spec has too.
 - **Battery sag:** voltage drops with load and charge, so power fades during a flight. A pack
-  runs down only when its capacity is kept (a setting, off by default: `aircraft.ts`).
+  runs down only when its capacity is kept (a setting, off by default: `aircraft.ts`). Empty, it
+  gives nothing more: the motor stops.
 
 Full-size light aircraft have a piston engine on a fixed-pitch prop (`PistonPower`, with fuel).
 RC glow and gas engines come later: same propeller, different power curve.

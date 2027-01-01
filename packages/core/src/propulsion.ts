@@ -185,7 +185,8 @@ export class ElectricPower extends PropDrive {
     const rest = this.restVolts(), packResistance = cells * resistance;
     const wanted = (throttle * rest - this.omega / this.kv)
       / (this.motor.resistance + throttle * throttle * packResistance);
-    const motorAmps = this.motor.braking ? wanted : Math.max(0, wanted);
+    // Empty, the pack gives nothing more: the speed controller stops the motor, which coasts.
+    const motorAmps = capacity && s.charge === 0 ? 0 : this.motor.braking ? wanted : Math.max(0, wanted);
     s.volts = Math.max(0, rest - throttle * motorAmps * packResistance);
     const friction = this.idleCurrent * Math.min(1, this.omega / 50);
     this.torque = (motorAmps - friction) / this.kv;
