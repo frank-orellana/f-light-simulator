@@ -1,4 +1,5 @@
 // For buildPlaceOut.test.ts: every download answers at once, a grey photo, ground at sea level and a road bridge through each map tile.
+// MADE_UP_ANSWER, '503 some.server': what that server answers instead.
 import sharp from 'sharp';
 
 const flat = (r: number, g: number, b: number) => sharp({ create: { width: 256, height: 256, channels: 3, background: { r, g, b } } });
@@ -18,8 +19,11 @@ const map = new Uint8Array(field(3, [
 const { setTimeout } = globalThis;
 globalThis.setTimeout = ((run: () => void) => setTimeout(run, 0)) as typeof globalThis.setTimeout;
 
+const [status, server] = process.env.MADE_UP_ANSWER?.split(' ') ?? [];
+
 globalThis.fetch = (async (address: string | URL) => {
   const url = String(address);
+  if (server && url.includes(server)) return new Response(null, { status: Number(status) });
   if (url.endsWith('/planet')) return Response.json({ tiles: ['https://map.test/{z}/{x}/{y}.pbf'] });
   if (url.endsWith('.pbf')) return new Response(map);
   if (url.includes('terrarium')) return new Response(ground);

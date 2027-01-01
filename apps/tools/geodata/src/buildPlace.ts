@@ -50,7 +50,7 @@ import { writePlacesIndex } from './place/placesIndex.ts';
 import { buildTerrain, TERRAIN_HALF } from './place/terrain.ts';
 import { isTileAddress, network, TILE } from './place/tiles.ts';
 import { planAreas } from './place/sharpAreas.ts';
-import { bakeSingleImageryTile, FellBack, resolveSourcesById, bakeWorldImagery, resolveWorldImagerySources } from './place/worldImagery.ts';
+import { bakeSingleImageryTile, resolveSourcesById, bakeWorldImagery, resolveWorldImagerySources } from './place/worldImagery.ts';
 import { bakeSingleTerrainTile, bakeWorldTiles } from './place/worldTerrain.ts';
 import { bakeWorldTrees } from './place/worldTrees.ts';
 import { help } from '../../../../scripts/help.ts';
@@ -438,13 +438,16 @@ if (stepAsked('ground')) {
     // Stage beside the place, so a missing source tile cannot publish a partial package.
     const stage = join(placesDir, '.' + place.slug + '-tiles');
     rmSync(stage, { recursive: true, force: true });
-    const fellBack = new FellBack();
     try {
       for (const t of plan.photos) {
         const lacking = new Set<string>();
         const bytes = await bakeSingleImageryTile(t, cascade, { used: photoCredits, lacking, requireComplete: true, pixels: plan.photoPixels.get(tileName(t)), clean: cleanPhoto });
+        // It stays with the place, and goes to players with it: not from a coarser source because a better one is down.
+        if (lacking.size) {
+          throw new Error(`${place.slug} not built: ${[...lacking].join(' and ')} did not answer for photo ${tileName(t)}, and a coarser source's would be in its place. `
+            + 'The place stays as it was, and the photos downloaded are kept: build again when it answers.');
+        }
         if (!bytes) throw new Error(`Missing ${source.id} tile ${tileName(t)}`);
-        fellBack.add(lacking);
         write(join(stage, 'imagery', tileName(t) + '.jpg'), bytes);
       }
       for (const t of plan.terrain) write(join(stage, 'terrain', tileName(t) + '.bin'), await bakeSingleTerrainTile(t));
@@ -453,7 +456,6 @@ if (stepAsked('ground')) {
     } finally {
       rmSync(stage, { recursive: true, force: true });
     }
-    fellBack.tell(place.slug);
   } else if (existsSync(tileDir)) rmSync(tileDir, { recursive: true, force: true });
 }
 if (imageryPlan && doStep('ground')) {

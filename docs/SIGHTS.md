@@ -316,7 +316,8 @@ and the shadow at its foot, up to 60 m out, but not a longer one, and where all 
 - **How:** a source in `defaultSources.ts` says which flight it is in its address, `.../mosaic/{naip:az-2019}/tiles/...` (`us-az-naip-2019` is the pattern). The service wants a saved
   search there, and ends each after a day, so geodata registers it when a photo is needed (`place/savedSearch.ts`), keeps its id in the build cache (`photo-searches/`) and registers it
   anew shortly before its end or when it is refused (HTTP 410). Nothing to do by hand. If that fails, it says so once and waits 10 minutes.
-- **A photo that fell back:** while a source does not answer, the next one (the basemap) is used. `pnpm places build` then ends the step with how many photos lack which source: build again.
+- **A photo that fell back:** while a source does not answer, the next one (the basemap) is used. For a place's own sharp photos `pnpm places build` stops instead, and says which source: the place stays as it was and what was downloaded is kept, so build again when it answers
+  (a source that has no photo there, a 404, is no fault: the next one fills in). For the world round it, the build ends the step with how many photos lack which source: build again.
   The server logs each, and does not keep it, so it is made again the next time it is asked for.
 - **To look at a year first,** POST its search to `https://planetarycomputer.microsoft.com/api/data/v1/mosaic/register`; it answers with a `searchid`:
 
