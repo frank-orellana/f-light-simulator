@@ -28,10 +28,12 @@ export const multiply = (a: Quat, b: Quat): Quat => [
   a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
   a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
 ];
+/** v + w t + u × t, where u is q's x, y, z and t = 2 u × v. Written out: the views turn several a frame, and each vector on the
+ *  way was garbage. Each number is read once: from a watched object of Vue's a read is slow. */
 export const rotate = (q: Quat, v: Vec3): Vec3 => {
-  const u: Vec3 = [q[0], q[1], q[2]];
-  const t = scale(cross(u, v), 2);
-  return add(add(v, scale(t, q[3])), cross(u, t));
+  const x = q[0], y = q[1], z = q[2], w = q[3], vx = v[0], vy = v[1], vz = v[2];
+  const tx = (y * vz - z * vy) * 2, ty = (z * vx - x * vz) * 2, tz = (x * vy - y * vx) * 2;
+  return [vx + tx * w + (y * tz - z * ty), vy + ty * w + (z * tx - x * tz), vz + tz * w + (x * ty - y * tx)];
 };
 export const fromAxisAngle = (axis: Vec3, angle: number): Quat => {
   const s = Math.sin(angle / 2);

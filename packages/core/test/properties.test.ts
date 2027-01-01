@@ -8,7 +8,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import * as fc from 'fast-check';
 import { Cells } from '../src/cells.ts';
 import { applyPoiFlatten, heightAt, type Poi } from '../src/map.ts';
-import { multiply, normalize, rotate, rotateInto, turnBy, unrotateInto, type Quat, type Vec3 } from '../src/math.ts';
+import { add, cross, multiply, normalize, rotate, rotateInto, scale, turnBy, unrotateInto, type Quat, type Vec3 } from '../src/math.ts';
 import { parseTrack, TrackError } from '../src/race/track.ts';
 import { decodeStreets, encodeStreets, STREET_KINDS, type Street } from '../src/streetFile.ts';
 import { decodeTerrain, encodeTerrain, terrainHeight, type TerrainChunk } from '../src/terrain.ts';
@@ -192,7 +192,8 @@ const flying = (position: Vec3, velocity: Vec3 = [0, 0, 0], extra: Partial<Aircr
 test('rotations keep lengths, undo each other and compose as the quaternion product', async () => {
   await fc.assert(fc.property(unit, unit, vector, (a, b, v) => {
     const out: Vec3 = [0, 0, 0], back: Vec3 = [0, 0, 0];
-    const turned = rotate(a, v);
+    const turned = rotate(a, v), axis: Vec3 = [a[0], a[1], a[2]], t = scale(cross(axis, v), 2);
+    assert.deepEqual(turned, add(add(v, scale(t, a[3])), cross(axis, t)), 'as its formula in vectors, to the last digit');
     assert.ok(Math.abs(Math.hypot(...turned) - Math.hypot(...v)) <= tolFor(v));
     assert.ok(close(rotateInto(out, a, v), turned, tolFor(v)));
     assert.ok(close(unrotateInto(back, a, turned), v, tolFor(v)));
