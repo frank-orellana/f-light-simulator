@@ -4,59 +4,44 @@ import type { FieldMap, Structure } from '@f-light/core/map';
 import { MAX_TERRAIN_ZOOM, tileRect, WORLD_PHOTO_VERSION, type TileKey } from '@f-light/core/worldTiles';
 import { readPack, tileIn } from '@f-light/core/tilePacks';
 import { reportMissing } from '../platform/errors';
-import { answered, countKept, fetching } from '../platform/downloads.ts';
+import { readFile } from '../platform/files.ts';
+import type { FileAnswer } from '../platform/fileAnswer.ts';
 import { askPlace, placeFetch } from '../platform/placeFiles';
 import { remoteTileAt, type TileSource } from '../platform/places';
 import { cacheKey } from '../platform/urlPath.ts';
-import { isTile } from './isTile';
 
 const TILE_CACHE = 'f-light-world-tiles-v1';
-/** Packs of tiles kept at most, about 200 MB; past it the oldest go, KEEP staying. Counted once every CHECK new ones. */
-const MOST = 1500, KEEP = 1000, CHECK = 50;
-let added = 0;
-async function trimTiles(cache: Cache) {
-  const keys = await cache.keys();
-  if (keys.length > MOST) for (const key of keys.slice(0, keys.length - KEEP)) await cache.delete(key);
-}
 /** Drops the world's tiles kept from past flights. */
 export const clearTiles = () => caches.delete(TILE_CACHE);
-
-/** Good for less than an hour: from Geodata on a developer's computer, which makes its tiles again. A store's never change. */
-const remade = (res: Response) => Number(/max-age=(\d+)/.exec(res.headers.get('cache-control') ?? '')?.[1] ?? Infinity) < 3600;
 
 /** After NONE requests in a row without an answer the server is taken as gone, and only what is kept is used for AWAY_MS. */
 const NONE = 4, AWAY_MS = 5_000;
 let unanswered = 0, lastAsked = 0;
 /** How often it was gone and came back. */
 let timesGone = 0;
-async function ask(url: string): Promise<Response> {
-  if (unanswered >= NONE && Date.now() - lastAsked < AWAY_MS) throw new Error('No connection: ' + url);
-  lastAsked = Date.now();
-  const start = performance.now();
-  // 5xx: a proxy, or the desktop app, that reaches no server.
-  const res = answered(url, await fetch(url).catch((err: unknown) => { unanswered++; throw err; }), start);
-  if (res.status >= 500) {
-    unanswered++;
-    throw new Error(`${res.status} ${url}`);
-  }
-  if (unanswered >= NONE) timesGone++;
-  unanswered = 0;
-  return res;
-}
-
+/** Tiles being read, and when the last one was in, ms; 0: none yet. */
+let reading = 0, lastCame = 0;
 /** A file of the places server, kept in the browser's cache once fetched (not in development). */
-async function fetchKept(url: string): Promise<Response> {
-  const useCache = !import.meta.env.DEV && typeof caches !== 'undefined';
-  const cache = useCache ? await caches.open(TILE_CACHE).catch(() => undefined) : undefined;
-  const hit = await cache?.match(cacheKey(url)).catch(() => undefined);
-  if (hit?.ok && !remade(hit)) {
-    countKept(url, hit);
-    return hit;
-  }
-  fetching(url);
-  const res = await ask(url).catch((err: unknown) => { if (hit?.ok) return hit; throw err; });
-  if (cache && res !== hit && res.ok) void cache.put(cacheKey(url), res.clone()).then(() => (++added % CHECK ? undefined : trimTiles(cache))).catch(() => {});
-  return res;
+async function fetchKept(url: string): Promise<FileAnswer> {
+  const away = unanswered >= NONE && Date.now() - lastAsked < AWAY_MS;
+  if (!away) lastAsked = Date.now();
+  let slow = false;
+  try {
+    const answer = await readFile({ url, key: cacheKey(url), cache: import.meta.env.DEV ? undefined : TILE_CACHE, away }, () => {
+      slow = true;
+      reading++;
+    });
+    if (answer.asked && answer.kept) unanswered++;
+    else if (answer.asked) {
+      if (unanswered >= NONE) timesGone++;
+      unanswered = 0;
+    }
+    if (!answer.kept) lastCame = performance.now();
+    return answer;
+  } catch (err) {
+    if (!away) unanswered++;
+    throw err;
+  } finally { if (slow) reading--; }
 }
 
 /**
@@ -86,23 +71,17 @@ export const later = (clock: number) => ({ at: clock + AGAIN, gone: timesGone })
 /** Whether to ask for it once more: after AGAIN, or as soon as a server that was gone is back. */
 export const isDue = ({ again }: Asked, clock: number) => !!again && (clock > again.at || (again.gone !== timesGone && unanswered < NONE));
 
-/** Tiles being read, and when the last one was in, ms; 0: none yet. */
-let reading = 0, lastCame = 0;
-async function read<T>(body: Promise<T>): Promise<T> {
-  reading++;
-  try {
-    return await body;
-  } finally {
-    reading--;
-    lastCame = performance.now();
-  }
-}
+/** A tile's answer: that of its file, or what a pack has of it. */
+type TileAnswer = Pick<FileAnswer, 'status' | 'type'> & { body: ArrayBuffer | Uint8Array<ArrayBuffer> };
+/** As isTile. */
+const isFile = ({ status, type }: TileAnswer) => status >= 200 && status < 300 && !type.includes('text/html');
+const answerOf = async (res: Response): Promise<TileAnswer> => ({ status: res.status, type: res.headers.get('content-type') ?? '', body: await res.arrayBuffer() });
 
 type Pack = Map<string, Uint8Array<ArrayBuffer>>;
 /** The packs read last, the newest at the end: a pack's tiles are asked for one after the other. */
 const packs = new Map<string, Promise<Pack | undefined>>(), AT_HAND = 24;
 async function readFrom(url: string): Promise<Pack | undefined> {
-  const pack = packs.get(url) ?? fetchKept(url).then(async (res) => (isTile(res) ? readPack(new Uint8Array(await read(res.arrayBuffer()))) : undefined));
+  const pack = packs.get(url) ?? fetchKept(url).then((file) => (isFile(file) ? readPack(new Uint8Array(file.body)) : undefined));
   packs.delete(url);
   packs.set(url, pack);
   if (packs.size > AT_HAND) packs.delete(packs.keys().next().value!);
@@ -112,12 +91,12 @@ async function readFrom(url: string): Promise<Pack | undefined> {
 }
 
 /** A tile from the places server (terrain/13/2466/3037.bin); undefined: it has none; rejected: it did not say. of: a map other than the flown one, here and below. */
-export async function fetchRemoteTile(file: string, of?: TileSource): Promise<Response | undefined> {
+export async function fetchRemoteTile(file: string, of?: TileSource): Promise<TileAnswer | undefined> {
   const at = await remoteTileAt(file, of);
   if (!at) return undefined;
   if (!at.packed) return isFine(file) ? inTurn(() => fetchKept(at.url)) : fetchKept(at.url);
   const tiles = await readFrom(at.url), tile = tiles && tileIn(tiles, file);
-  return tile && new Response(tile, { headers: { 'content-type': file.includes('.jpg') ? 'image/jpeg' : 'application/octet-stream' } });
+  return tile && { status: 200, type: file.includes('.jpg') ? 'image/jpeg' : 'application/octet-stream', body: tile };
 }
 
 const OWN = __OWN_TILES__;
@@ -126,20 +105,20 @@ const OWN = __OWN_TILES__;
  * area where it has that layer's and zoom's: asking for each tile, and then the places server, was some
  * 600 requests for nothing in one flight over Boston, each a wait on a phone.
  */
-export async function fetchOwnTile(file: string): Promise<Response | undefined> {
+export async function fetchOwnTile(file: string): Promise<TileAnswer | undefined> {
   const [layer, zoom, column, row] = file.split('/'), area = OWN[`${layer}/${zoom}`], x = parseInt(column, 10), y = parseInt(row, 10);
   if (!area || x < area[0] || x > area[1] || y < area[2] || y > area[3]) return undefined;
   const res = await fetch(`tiles/${file}`);
   if (res.status >= 500) throw new Error(`${res.status} ${file}`);
-  return res;
+  return answerOf(res);
 }
 
 /** The first source's file that is one; undefined: none has it; rejected: none of those that answered, and another did not. */
-async function firstOf(is: (res: Response) => boolean, ...sources: (() => Promise<Response | undefined>)[]): Promise<Response | undefined> {
+async function firstOf(is: (file: TileAnswer) => boolean, ...sources: (() => Promise<TileAnswer | undefined>)[]): Promise<TileAnswer | undefined> {
   const silent: unknown[] = [];
   for (const source of sources) {
-    const res = await source().catch((err: unknown) => { silent.push(err); return undefined; });
-    if (res && is(res)) return res;
+    const file = await source().catch((err: unknown) => { silent.push(err); return undefined; });
+    if (file && is(file)) return file;
   }
   if (silent.length) throw silent[0];
   return undefined;
@@ -179,9 +158,9 @@ export async function fetchPhoto(name: string, bundled?: FieldMap['bundledTiles'
 
 async function photoFile(name: string, bundled?: FieldMap['bundledTiles'], of?: TileSource): Promise<Blob | undefined> {
   const kept = bundled?.get(`tiles/imagery/${name}.jpg`);
-  const photo = await firstOf((res) => res.ok && !!res.headers.get('content-type')?.startsWith('image/'),
-    async () => (kept ? askPlace(kept) : undefined), () => fetchOwnTile(`imagery/${name}.jpg`), () => fetchRemoteTile(`imagery/${name}.jpg?v=${WORLD_PHOTO_VERSION}`, of));
-  return photo && read(photo.blob());
+  const photo = await firstOf((file) => isFile(file) && file.type.startsWith('image/'),
+    async () => (kept ? answerOf(await askPlace(kept)) : undefined), () => fetchOwnTile(`imagery/${name}.jpg`), () => fetchRemoteTile(`imagery/${name}.jpg?v=${WORLD_PHOTO_VERSION}`, of));
+  return photo && new Blob([photo.body], { type: photo.type });
 }
 
 /**
@@ -192,8 +171,8 @@ export async function fetchTileFile(layer: string, name: string, version?: numbe
   waiting++;
   try {
     const path = `${layer}/${name}.bin${version ? `?v=${version}` : ''}`;
-    const file = await firstOf(isTile, () => fetchOwnTile(path), () => fetchRemoteTile(path, of));
-    return file && await read(file.arrayBuffer());
+    const file = await firstOf(isFile, () => fetchOwnTile(path), () => fetchRemoteTile(path, of));
+    return file && (file.body instanceof ArrayBuffer ? file.body : file.body.slice().buffer);
   } finally {
     waiting--;
   }

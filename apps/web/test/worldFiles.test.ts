@@ -105,7 +105,7 @@ test('a tile Geodata makes again is asked for again, and the kept one serves wit
     fetch: async () => { asked++; if (body === '502') return new Response('', { status: 502 }); if (!online) throw new TypeError('offline'); return new Response(body, { headers: { 'cache-control': age } }); },
   });
   const { fetchRemoteTile } = await import('../src/render/worldFiles.ts');
-  const get = async (file: string) => { const text = await (await fetchRemoteTile(file))!.text(); await new Promise((r) => setTimeout(r)); return text; };
+  const get = async (file: string) => { const text = new TextDecoder().decode((await fetchRemoteTile(file))!.body); await new Promise((r) => setTimeout(r)); return text; };
   for (const [file, how, then] of [['geodata.bin', 'public, max-age=600', 'new'], ['store.bin', 'public, max-age=31536000, immutable', 'old']]) {
     [age, body, online] = [how, 'old', true];
     assert.equal(await get(file), 'old');

@@ -20,8 +20,10 @@ const had = new Set<string>();
 /** Of those, the store's that came, with their sizes: come again, the browser had them, which it does not tell of the store's. */
 const came = new Map<string, number | undefined>();
 
-/** Counts what the browser has not told of yet; undefined: nothing is counted here. */
-let arrived: (() => void) | undefined;
+/** What the browser tells of a file that is in. */
+export type FileTold = Pick<PerformanceResourceTiming, 'name' | 'startTime' | 'requestStart' | 'responseStart' | 'responseEnd' | 'responseStatus' | 'encodedBodySize' | 'transferSize' | 'initiatorType'>;
+/** Counts one; and what the browser has not told of yet. undefined: nothing is counted here. */
+let add: ((file: FileTold) => void) | undefined, arrived: (() => void) | undefined;
 
 /** Where the maps come from, if the browser tells nothing of what comes from there. */
 let untold: string | undefined;
@@ -42,7 +44,7 @@ export function countDownloads({ api, app, places }: Page) {
   if (typeof PerformanceObserver === 'undefined' || !PerformanceObserver.supportedEntryTypes?.includes('resource')) return;
   const own = new URL('/', location.href).href, apiAt = api && absolute(api), placesAt = places && absolute(places);
   untold = placesAt?.startsWith(own) && !own.startsWith('http') ? placesAt : undefined;
-  const add = (file: PerformanceResourceTiming) => {
+  const count = (file: FileTold) => {
     const { name: url, startTime: start, responseEnd: end, responseStatus: status, encodedBodySize: size, transferSize, initiatorType } = file;
     const said = sizes.get(url);
     sizes.delete(url);
@@ -61,13 +63,22 @@ export function countDownloads({ api, app, places }: Page) {
     if (!told && had.has(url)) came.set(url, said);
     downloads.network({ url, start, end, kind, bytes: size || said, firstByte: told ? file.responseStart - file.requestStart : undefined });
   };
-  const observer = new PerformanceObserver((list) => { (list.getEntries() as PerformanceResourceTiming[]).forEach(add); });
-  (performance.getEntriesByType('navigation') as PerformanceResourceTiming[]).forEach(add); // the page itself
+  const observer = new PerformanceObserver((list) => { (list.getEntries() as PerformanceResourceTiming[]).forEach(count); });
+  (performance.getEntriesByType('navigation') as PerformanceResourceTiming[]).forEach(count); // the page itself
   observer.observe({ type: 'resource', buffered: true });
-  arrived = () => { (observer.takeRecords() as PerformanceResourceTiming[]).forEach(add); };
+  add = count;
+  arrived = () => { (observer.takeRecords() as PerformanceResourceTiming[]).forEach(count); };
 }
 /** Files that are in but not told of yet, counted: before the sums are read. */
 export const countArrived = () => { arrived?.(); };
+
+/** What a worker's browser told of files it fetched (fileWorker.ts), times since 1970; said: what the answer for one said its size is. */
+export function filesTold(files: readonly FileTold[], said?: { url: string; size?: number }) {
+  if (!add) return;
+  if (said?.size) sizes.set(absolute(said.url), said.size);
+  const since = performance.timeOrigin;
+  for (const file of files) add({ ...file, startTime: file.startTime - since, responseEnd: file.responseEnd - since });
+}
 
 /** The server's answer for a file asked for at `start` (performance.now()), its body still to come: what to read it from. */
 export function answered(url: string, answer: Response, start: number): Response {
@@ -93,10 +104,11 @@ function counted(url: string, answer: Response, start: number, bytes?: number): 
 }
 
 /** A file found among those the game keeps: counted the first time. */
-export function countKept(url: string, file: Response) {
+export const countKept = (url: string, file: Response) => { countKeptSize(url, Number(file.headers.get('content-length'))); };
+export function countKeptSize(url: string, size?: number) {
   if (had.has(url)) return;
   had.add(url);
-  downloads.cached(Number(file.headers.get('content-length')) || 0);
+  downloads.cached(size || 0);
 }
 
 /** A file the game keeps is about to be fetched. forLater: to fly its map offline another time, not for this flight. */
