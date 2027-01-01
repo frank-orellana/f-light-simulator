@@ -55,6 +55,7 @@ uniform sampler2D sharpPhoto1;
 #endif
 
 ${DETAIL_SHADER}
+#define NONE 0.002 // less than a step of any colour
 float coverage(vec4 s, vec2 at) {
   vec2 d = s.z - abs(at - s.xy);
   return clamp(min(d.x, d.y) / s.w, 0.0, 1.0);
@@ -62,11 +63,17 @@ float coverage(vec4 s, vec2 at) {
 
 vec3 photoLayer(vec3 under, sampler2D image, vec4 s, vec2 at, float shown) {
   if (shown <= 0.0) return under;
+  return mix(under, texture2D(image, (at - s.xy + s.z) / (2.0 * s.z)).rgb, shown);
+}
+
+// The same from the top down: what is over the rest first, left: how much of what is under it still shows.
+void windowUnder(inout vec3 colour, inout float left, sampler2D image, vec4 s, vec2 at) {
+  float shown = left > NONE ? coverage(s, at) : 0.0;
+  if (shown <= 0.0) return;
   vec4 pixel = texture2D(image, (at - s.xy + s.z) / (2.0 * s.z));
-#ifdef TILE_WINDOWS
-  shown *= pixel.a;
-#endif
-  return mix(under, pixel.rgb, shown);
+  shown *= pixel.a * left;
+  colour += pixel.rgb * shown;
+  left -= shown;
 }
 
 #ifdef SHARP_WINDOW
@@ -126,11 +133,14 @@ vec3 groundBase(vec3 world) {
 
 vec3 groundColour(vec3 world, vec3 up, vec3 eye) {
 #ifdef TILE_WINDOWS
-  // Some windows extend past the available tiles. Alpha reveals the coarser ground there.
-  vec3 colour = groundBase(world);
-  colour = photoLayer(colour, photo0, square0, world.xz, coverage(square0, world.xz));
-  colour = photoLayer(colour, photo1, square1, world.xz, coverage(square1, world.xz));
-  colour = photoLayer(colour, photo2, square2, world.xz, coverage(square2, world.xz));
+  // Some windows extend past the available tiles: alpha shows the coarser ground there. Where the sharpest covers all,
+  // which is most of what is near, it is the only one read.
+  vec3 colour = vec3(0.0);
+  float left = 1.0;
+  windowUnder(colour, left, photo2, square2, world.xz);
+  windowUnder(colour, left, photo1, square1, world.xz);
+  windowUnder(colour, left, photo0, square0, world.xz);
+  if (left > NONE) colour += groundBase(world) * left;
 #else
   // Skip lower photos only where a sharper layer completely covers them.
   // At the edges keep the original coarse-to-fine blending order.
