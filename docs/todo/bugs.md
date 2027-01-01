@@ -48,9 +48,6 @@ Known issues, to deal with later:
         heat. The trees drawn near to far? Try without `setRenderingOrder` (`scene.ts`).
       - [ ] Texture memory: 110 to 390 MB on Low by map (San Francisco and the Hoover Dam most; Blackview, 2026-12-31), 280 on High. A map's own photos are packed as they load
         (PERFORMANCE.md, Ground photos). Left: the world's windows and base picture, painted as one flies, and the trees' pictures.
-      - [ ] On a slow phone the ground can still be without photos 20 s after the loading screen, by the queue's length for a minute (Blackview, Low, Grand Canyon, 2026-12-31). All of them
-        are there and decoded within 10 s, then some 200 of them wait in the build queue (`addGround`) behind the ground's tiles, of which it builds 3 to 4
-        a second. A photo is one short step: let photos go before the tiles that come after the first ones, or take one between two tiles.
       - [ ] Garbage on High, `pnpm prof --capture` on the PC, 2026-12-29: 53 KB a frame standing still (`ground`), about 71 in
         flight. Every collection is a stutter in VR. Left in flight: new mesh copies for the trees that come near (`make` and
         `copyOf` in `tiles.ts`, 15), Babylon's own drawing, the frame in App.vue (10, with the flight step's 3.5), `worldTerrain.ts` (3).

@@ -581,6 +581,9 @@ kPad over Boston, Medium: 31 -> 58 fps, frames over 100 ms 35 -> 0.
   is late whatever is built: it takes 2-8 ms as before, and so does any device with more than 120 jobs waiting.
 - **What arrives together is work too**: ten ground photos of 512 px came at once, 2-3 ms each on the page. Photos are read in a
   worker (`render/photoWorker.ts`) and sent to the GPU as jobs of the queue; the water's pictures are painted a part at a time.
+- **Short jobs that show at once go before the ground's tiles** (`addQuick`): photos, painting them on the map's own ground, and asking the
+  server for the next ones. On the Blackview a tile takes 30 to 75 ms, so the 8 ms a frame build about 4 tiles a second, and a photo takes 2.6 ms:
+  behind 86 tiles, 196 photos that were all in waited 20 s ("The ground's photos after the loading screen", below).
 - **Look whether the scenery keeps up**: with a fixed 2 ms, long frames fell but 287 jobs waited at the end of the flight. Compare how long
   each kind of job waits for its start, not how many wait: new kinds of job raise that number by themselves.
 - **Loops belong in functions of their own, not right in the generator**: there the same loop takes 2x as long
@@ -1238,6 +1241,21 @@ frame, 48-67 ms on the S21, 16 on the kPad, under 8 on the Quest, among longer o
 
 `groundMaterial.ts` checks the top photo's coverage before sampling lower layers, and skips a lower one only under a fully
 opaque higher one. Lower anisotropy or detail on trees and ground gained nothing on the older devices: keep visible detail.
+
+#### The ground's photos after the loading screen
+
+Blackview, Low, tourer, from map to map in one tab, first and second time, 31 December 2026; seconds after the loading screen went (below 0: before), photos behind
+the ground's tiles in the queue -> before them, nearest first, their painter's shader asked for with the map:
+
+| | Near ground has a photo | 9 of 10 photos in | All tiles built | Frames over 50 ms in 40 s |
+|---|---|---|---|---|
+| Grand Canyon | 29.0, 2.5 -> 1.0, -5.2 | 31.6, 18.6 -> 15.1, 13.9 | 30.4, 18.0 -> 31.7, 22.0 | 139, 100 -> 105, 84 |
+| Boston | 10.3, 5.5 -> 5.1, 4.4 | 24.5, 21.1 -> 12.6, 11.6 | 23.1, 19.7 -> 20.7, 20.0 | 115, 84 -> 107, 89 |
+| San Francisco | 6.1, 2.7 -> 4.8, 0.4 | 19.8, 15.7 -> 11.1, 6.7 | 18.6, 14.4 -> 19.7, 15.2 | 109, 82 -> 96, 83 |
+| Marshfield | -0.2, -1.9 -> -1.8, -2.1 | 11.2, 8.8 -> 2.8, 4.1 | 10.2, 7.8 -> 10.1, 9.0 | 74, 54 -> 64, 44 |
+
+Near: within 3 km, the streamed photos, not the map's own, which Boston's and San Francisco's airports have from the start. What is left there is not the
+queue's: the page waits for the GPU for 1 to 7 s at a time (the two 4096 px photos, shaders) and asks for no tile meanwhile.
 
 ### Ultra's ambient occlusion from the depth drawn (26 December 2026)
 
