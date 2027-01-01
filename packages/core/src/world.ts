@@ -4,7 +4,7 @@
 // hangar or a building, which can be landed on and flown into.
 import { isBuildingKind } from './buildings.ts';
 import { Cells } from './cells.ts';
-import { heightAt, waterDepth, type FieldMap, type Structure, type SurfaceKind, type Tree } from './map.ts';
+import { heightAt, heightUnder, under as heightFound, waterDepth, type FieldMap, type Structure, type SurfaceKind, type Tree } from './map.ts';
 import { magnitude, setVec, vec3, type Vec3 } from './math.ts';
 import { boxStructure, objectBoxes, type MapObjects } from './props.ts';
 import { over, roofOver } from './roofs.ts';
@@ -510,7 +510,8 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
       }
       if (inTree(p, out)) { out.waterDepth = 0; return out; }
       const x = p[0], z = p[2];
-      const h = height(x, z);
+      heightUnder(map, p);
+      const h = heightFound[0];
       if (inTunnel(x, p[1], z, h)) {
         const wall = open.depth > 0;
         out.depth = wall ? open.depth : open.road - p[1];
