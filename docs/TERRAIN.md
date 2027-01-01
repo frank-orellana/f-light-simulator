@@ -61,6 +61,10 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
   grid (`flattenToMesh`). The file rounds it to 1 cm, and the game meshes it again within 2 cm: once it has (`terrainSteps`), the
   terrain's heights are that mesh's, and `terrainHeight` takes the triangle drawn there (`heightInCell`), not a mean of the cell's four
   corners, which was metres off on a canyon's walls. So the physics stands on what is drawn, to a tenth of a millimetre.
+- **Seams.** Each chunk is simplified by itself, often from heights of another zoom than its neighbour's, so left at that their edges differ by up to both tolerances: a step
+  that stops a taxiing model (0.35 m in Logan's south apron), or 50 m in a cliff. So the builder first simplifies each edge once for the two chunks (`place/terrainSeams.ts`),
+  between samples that both have and with the coarser one's heights, and both meshes keep to that line. Only rounding is left, the file's 1 cm and the game's 2.
+  `pnpm places check-seams [slug ...]` measures it in built maps, as the game draws and flies them.
 - **Water.** Level samples (lakes, rivers, the sea) may stray 0.3 m at most, whatever the chunk's tolerance
   (`src/place/levelWater.ts`); the streamed tiles the same, and those coarser than z12 take the water's height
   from finer ones, as theirs has the banks averaged in. It costs up to a sixth more triangles in most tiles with
@@ -75,9 +79,10 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
   their error square to the ground, so on a wall their skirts reach as much deeper as that error is straight down, or the sky shows through.
   A skirt's corners are its own, marked by a normal half as long: the game draws it as far back as the ground it hangs from (`render/groundOffset.ts`), or its edge shows
   through taxiways seen along the ground, as dashes one pixel high.
-  Paving (`render/worldAeroways.ts`) is laid on the ground's triangles, so it has the same steps (to 0.35 m in Logan's south apron) and would have nothing in them: its higher side
-  gets an upright edge there, down to the lower ground (`render/seams.ts`). It is never raised to close them: aircraft stand on the ground drawn. A neighbour that changes
-  level and so its height by over 1 cm has the paving laid again, edge and all. Streets have the steps without the edge.
+  Paving (`render/worldAeroways.ts`) and streets (`render/streetRibbons.ts`) are laid on the ground's triangles, so they have the steps that the ground has where two parts meet
+  (decimetres in the streamed tiles, a centimetre or two in a map's own ground: "Seams" above) and would have nothing in them: their higher side
+  gets an upright edge there, down to the lower ground (`render/seams.ts`), lit as the street it goes on from. They are never raised to close them: aircraft stand on the ground drawn.
+  A streamed neighbour that changes level and so its height by over 1 cm has the paving laid again, edge and all. Streets lie on a map's own ground only, which never changes.
 - **Tunnels** are exceptions to the one height a place (core `tunnels.ts`): some numbers each (mouths, width, vault, cuttings). The world's ground is cut
   where it crosses their space, and there the physics has air, road, walls and vault. Drawn by `render/worldTunnels.ts`. Only through the world's tiles so far, not
   a map's own terrain file.
@@ -90,9 +95,6 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
 - **Better data where it exists.** USGS 3DEP 1 m lidar on level ground too (shapes of runways,
   ditches and dunes; steep ground has it). Copernicus DEM GLO-30 (30 m, free, with attribution) for the rest of
   the world, sharper and newer than SRTM.
-- **Seams.** Neighbouring chunks are simplified separately, so their edge heights can
-  differ by up to the coarser one's tolerance. Skirts hide this from the eye, but the
-  physics sees a step that small. If it matters, simplify both edges together.
 
 ## Distant mountains
 
