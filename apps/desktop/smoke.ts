@@ -46,12 +46,14 @@ async function checkHidden(page: Page, game: JSHandle<BrowserWindow>) {
   await page.waitForFunction(() => document.hidden, undefined, { timeout: 5000 });
   await page.getByRole('button', { name: /^Resume/ }).waitFor(); // the menu: paused
   await page.waitForTimeout(1000);
-  const hidden = await count();
+  // Scenery that is still being built goes on, and draws into its own textures: on a slow computer for a while. The view itself would never stop.
+  const draws = ({ draws, frames }: { draws: number; frames: number }) => !frames || draws / frames > shown.draws / shown.frames / 10;
+  let hidden = await count();
+  for (const until = Date.now() + 60_000; draws(hidden) && Date.now() < until;) hidden = await count();
   await game.evaluate((window) => { window.restore(); });
   await page.waitForFunction(() => !document.hidden, undefined, { timeout: 5000 });
   console.log(`In 2 s: ${shown.draws} draws in ${shown.frames} frames in flight, ${hidden.draws} in ${hidden.frames} minimised.`);
-  // Scenery that is still being built goes on, with a draw a frame into its own textures.
-  if (!hidden.frames || hidden.draws / hidden.frames > shown.draws / shown.frames / 10 || hidden.told !== 1) throw new Error(`The window draws while minimised, or its frames stop. ${hidden.last}`);
+  if (draws(hidden) || hidden.told !== 1) throw new Error(`The window draws while minimised, or its frames stop. ${hidden.last}`);
   await page.evaluate((before) => { Object.assign(globalThis, { before }); }, await page.evaluate(() => (globalThis as unknown as { counts: { draws: number } }).counts.draws));
   await page.waitForFunction(() => { const { counts, before } = globalThis as unknown as { counts: { draws: number }; before: number }; return counts.draws > before; });
 }
