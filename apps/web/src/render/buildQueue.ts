@@ -21,7 +21,7 @@ const FLOOR = 1, MANY = 120;
 
 /**
  * What a job says that gave the GPU a picture: 5 ms of a laptop's graphics process with Firefox, next to nothing of the page's. 30
- * of them in one frame, in time by the page's clock, held the screen for 0.2 s: so many a frame, unless nobody sees it.
+ * of them in one frame, in time by the page's clock, held the screen for 0.2 s: so many a frame, unless nobody sees it; the rest of the frame is the ground's.
  */
 export const PICTURE = 'picture';
 const PICTURES = 2;
@@ -85,15 +85,16 @@ export function createBuildQueue() {
           let done: boolean | undefined = true; // also when it throws: not tried for ever
           try { ({ done } = now.steps.next()); } finally { if (done) { if (now === begun) begun = undefined; else begunLast = undefined; } }
         } else {
-          const list = first.size ? first : quick.size ? quick : ground.size ? ground : jobs.size ? jobs : last, [next] = list;
-          if (!next) break;
+          const list = first.size ? first : quick.size && (under || pictures < PICTURES) ? quick : ground.size ? ground : jobs.size ? jobs : quick.size ? undefined : last;
+          const [next] = list ?? [];
+          if (!list || !next) break;
           const [key, job] = next;
           list.delete(key);
           const steps = job();
           if (steps === PICTURE) pictures++;
           else if (steps) { if (list === last) begunLast = { key, steps }; else begun = { key, steps }; }
         }
-      } while (performance.now() < until && (under || pictures < PICTURES));
+      } while (performance.now() < until);
       needed = first.size + quick.size + jobs.size + ground.size + (begun ? 1 : 0);
       waiting = needed + last.size + (begunLast ? 1 : 0);
     },

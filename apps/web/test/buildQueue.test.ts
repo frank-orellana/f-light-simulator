@@ -126,7 +126,7 @@ test('what the place itself is comes before the ground round it', () => {
 });
 
 test('a frame that is seen gives the GPU two pictures, one that is not all of them', () => {
-  const give = () => { let given = 0; const queue = createBuildQueue(); for (let i = 0; i < 5; i++) queue.add({}, () => { given++; return PICTURE; }); return { queue, given: () => given }; };
+  const give = () => { let given = 0; const queue = createBuildQueue(); for (let i = 0; i < 5; i++) queue.addQuick({}, () => { given++; return PICTURE; }); return { queue, given: () => given }; };
   const seen = give(), unseen = give();
   seen.queue.run();
   assert.equal(seen.given(), 2);
@@ -134,4 +134,17 @@ test('a frame that is seen gives the GPU two pictures, one that is not all of th
   assert.equal(seen.given(), 4);
   unseen.queue.run('loading');
   assert.equal(unseen.given(), 5);
+});
+
+test('pictures over the two do not keep the ground, or end what is light to draw half-way', () => {
+  const queue = createBuildQueue(), done: string[] = [];
+  queue.addLast({}, function* () { for (let i = 0; i < 3; i++) { const end = performance.now() + 10; while (performance.now() < end); yield; } done.push('last'); });
+  queue.run();
+  queue.addLast({}, () => { done.push('other'); });
+  for (let i = 0; i < 3; i++) queue.addQuick({}, () => { done.push('picture'); return PICTURE; });
+  queue.addGround({}, () => { done.push('ground'); });
+  queue.run();
+  assert.deepEqual(done, ['picture', 'picture', 'ground']);
+  for (let i = 0; i < 9; i++) queue.run();
+  assert.deepEqual(done, ['picture', 'picture', 'ground', 'picture', 'last', 'other']);
 });
