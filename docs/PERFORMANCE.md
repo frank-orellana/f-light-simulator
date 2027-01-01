@@ -1307,11 +1307,30 @@ second over Zurich, two runs without and two with them, in the order without, wi
 ### Ground detail
 
 The close-up pattern on photo ground (`groundDetail.ts`) costs 0.6-3 ms a frame on the S21 Ultra and kPad at slant
-filtering 2×, the setting on every preset (8× cost the S21 3.7 ms); Ultra raises it to 16×. Under 0.3 ms in VR. No gain from
-skipping the pattern far away or simpler sums.
+filtering 2×, the setting on every preset (8× cost the S21 3.7 ms); Ultra raises it to 16×. Under 0.3 ms in VR. What its parts cost is below.
 
 The world's tiles, past a map's own ground, have it too (`detailWorld`): whole to 500 m, gone at 1 km, and a tile wholly past that skips it by one
-answer for the tile. S21 Ultra, High, 31 December, one run each: `work` at `crissyField` and `goldenGate` 17.7 ms before, 17.6 with it, both at the screen's 120 fps.
+answer for the tile. On weak phone and tablet chips (core `isWeakMobileGpu`) it is whole to 50 m and gone at 100 m. S21 Ultra, High, 31 December, one run
+each: `work` at `crissyField` and `goldenGate` 17.7 ms before, 17.6 with it, both at the screen's 120 fps.
+
+What the world's tiles' detail costs the kPad (Mali-G52) on High at `crissyField`, ms a frame more than without it (31 December). One page drew it in turns
+with each version of the shader, so a run repeats to about 0.3 ms; at 1.7 times the pixels the screen's 60 fps hides nothing:
+
+| | 1.7 times its pixels | its own pixels |
+|---|---|---|
+| as first made | +3.9 to +4.1 | |
+| skirts marked in their corners (`groundBuilder.ts`), straight ramps for `smoothstep`, no root | +2.9 | +1.0 |
+| that, blades on green ground only, to 1 km | +3.1 | +0.8 |
+| to 150 m | +2.7 | +0.4 |
+| to 100 m (now, on such chips) | +2.2 | +0.0, +0.2 |
+| the fine pattern to 50 m, the broad one to 1 km | | +0.6 |
+
+- The benchmark itself, in turns: 59.0-59.6 fps without the detail, 52.4-53.4 with it as first made, 58.1-59.1 now.
+- The tablet has under a millisecond to spare there. Each read of the picture over all the ground takes 0.7-0.9 at 1.7 times its pixels, the sums about as much as one.
+- Telling the skirts apart in each pixel by the triangle's slope (`dFdx`, `dFdy`) took about 1.4 ms at 1.7 times its pixels.
+- No gain: `mediump`, slant filtering 1× rather than 2×, the pattern's coordinates worked out per corner.
+- Past 100 m the ground is its photo only: near the ground it does not show, from 40 m up it is smoother than on other devices.
+- Blackview, Low, at 16 times its pixels: +1.9 ms for the detail as first made, so about 0.1 at its own.
 
 On a wall (`steepness` in `groundMaterial.ts`: from 41° on, wholly from 57°) the pattern is laid along it and by height, on Ultra only
 (`STEEP_ROCK`, set in `field.ts`). The wall's colour costs nothing to draw: it is in the photo's tiles (geodata `place/photoWalls.ts`), for every preset.
