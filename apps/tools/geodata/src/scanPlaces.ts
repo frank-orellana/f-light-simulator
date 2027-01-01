@@ -24,7 +24,7 @@ import { projectOf } from './place/lidar.ts';
 import { readOurs, type Ours, type ReadTile, type TileKind } from './place/ourGround.ts';
 import { compare, type Fault, type FaultKind } from './place/scanCompare.ts';
 import { scanPicture } from './place/scanPicture.ts';
-import { readSeen, sawAll, type Frame, type Seen } from './place/scanSeen.ts';
+import { readSeen, sawOf, type Frame, type Seen } from './place/scanSeen.ts';
 import { ancestorTile, cityOf, geoToLocal, localToGeo, MAX_TERRAIN_ZOOM, tileBounds, tileName, tileOf, tileRect, WORLD_BUILDING_ZOOM, type GeoPoint, type TileKey } from './place/simCore.ts';
 import { placesOf } from './place/trial.ts';
 
@@ -37,8 +37,8 @@ const LANES = 4;
 /** What is kept is thrown away when one of these changes. */
 const RULES = ['scanCompare', 'ourGround', 'scanSeen', 'unmarkedRoofs', 'cityScans'].map((f) => readFileSync(new URL(`place/${f}.ts`, import.meta.url)));
 
-interface Placed extends Fault { lat: number; lon: number }
-interface Found { stamp: string; scan: string; year?: number; faults: Placed[]; seconds: number }
+interface Placed extends Fault { lat: number; lon: number; /** Of the scan that says so. */ year?: number }
+interface Found { stamp: string; scans: string[]; faults: Placed[]; seconds: number }
 
 const placesDir = process.env.F_LIGHT_PLACES ? PLACES_DIR : livePlaces();
 
@@ -69,19 +69,28 @@ async function look(tile: TileKey, places: string): Promise<Found> {
   const stamp = stampOf(tile, places, scans.flatMap((s) => s.scan)), file = join(BUILD_CACHE, 'scan-seen', 'faults', `${tileName(tile).replaceAll('/', '-')}.json`), kept = keptFile(file);
   if (kept) { const was = JSON.parse(kept.toString()) as Found; if (was.stamp === stamp) return was; }
   const r = tileRect(origin, tile), x0 = Math.floor(r.x0) - OVER, z0 = Math.floor(r.z0) - OVER, frame: Frame = { origin, x0, z0, width: Math.ceil(r.x1) + OVER - x0, height: Math.ceil(r.z1) + OVER - z0, cell: 1 };
-  const ours = readOurs(readerOf(places), frame), { scan, seen } = await bestOf(scans, ours, (s) => readSeen(s, frame));
-  const { faults } = compare(seen, ours, { scanYear: scan.year, modelYear: CITY_SCANS[city]?.model });
-  const found: Found = {
-    stamp, scan: scan.scan.map(projectOf).join(' + '), year: scan.year, seconds: Math.round((Date.now() - from) / 1000),
-    faults: faults.filter((f) => f.x >= r.x0 && f.x < r.x1 && f.z >= r.z0 && f.z < r.z1).map((f) => { const [lat, lon] = localToGeo(origin, f.x, f.z); return { ...f, lat, lon }; }),
-  };
+  const ours = readOurs(readerOf(places), frame), faults: Placed[] = [], used: Flown[] = [], newer: ReturnType<typeof sawOf>[] = [];
+  // The newest scan says what it saw, and the next one only what is left.
+  for (const scan of scans) {
+    const seen = await readSeen(scan.scan, frame), saw = sawOf(seen, ours.wet);
+    for (const f of compare(seen, ours, { scanYear: scan.year, modelYear: CITY_SCANS[city]?.model }).faults) {
+      const i = Math.floor(f.x - x0), j = Math.floor(f.z - z0);
+      if (f.x < r.x0 || f.x >= r.x1 || f.z < r.z0 || f.z >= r.z1 || !saw.at(i, j) || newer.some((n) => n.at(i, j))) continue;
+      const [lat, lon] = localToGeo(origin, f.x, f.z);
+      faults.push({ ...f, lat, lon, year: scan.year });
+    }
+    used.push(scan);
+    if (saw.all) break;
+    newer.push(saw);
+  }
+  const found: Found = { stamp, scans: used.map((s) => `${s.scan.map(projectOf).join(' + ')} (${s.year})`), seconds: Math.round((Date.now() - from) / 1000), faults };
   keepFile(file, JSON.stringify(found));
   return found;
 }
 
 /** What the first scan saw that has no gaps there, or the last. */
 async function bestOf(scans: readonly Flown[], ours: Ours, read: (scan: readonly string[]) => Promise<Seen>) {
-  for (const scan of scans.slice(0, -1)) { const seen = await read(scan.scan); if (sawAll(seen, ours.wet)) return { scan, seen }; }
+  for (const scan of scans.slice(0, -1)) { const seen = await read(scan.scan); if (sawOf(seen, ours.wet).all) return { scan, seen }; }
   const scan = scans.at(-1)!;
   return { scan, seen: await read(scan.scan) };
 }
@@ -117,8 +126,8 @@ async function rank(city: string, places: string, { top, box, kinds, lanes, out 
   const all: Found[] = [];
   process.env.F_LIGHT_PLACES = places;
   const failed = await inLanes<Found>(fileURLToPath(import.meta.url), lanes, tiles, (one, t) => { all.push(one); console.error(`${all.length} of ${tiles.length}: ${tileName(t)}, ${one.faults.length} faults, ${one.seconds} s`); });
-  const maps = mapsIn(places), shown: (Placed & { year?: number; shot?: string })[] = [];
-  for (const f of all.flatMap((t) => t.faults.map((one) => ({ ...one, year: t.year }))).sort((a, b) => b.score - a.score)) {
+  const maps = mapsIn(places), shown: (Placed & { shot?: string })[] = [];
+  for (const f of all.flatMap((t) => t.faults).sort((a, b) => b.score - a.score)) {
     if ((kinds && !kinds.includes(f.kind)) || (box && (f.lat < box[0] || f.lon < box[1] || f.lat > box[2] || f.lon > box[3]))) continue;
     // One bridge is many pieces, and a tile's edge cuts a house in two.
     if (shown.some((s) => s.kind === f.kind && Math.hypot(...geoToLocal({ lat: s.lat, lon: s.lon, elevation: 0 }, f.lat, f.lon)) < Math.max(OVER, s.long / 2))) continue;
@@ -126,7 +135,7 @@ async function rank(city: string, places: string, { top, box, kinds, lanes, out 
   }
   mkdirSync(out, { recursive: true });
   const file = join(out, `${city}.json`);
-  writeFileSync(file, `${JSON.stringify({ city, places, tiles: tiles.length, scans: [...new Set(all.map((t) => `${t.scan} (${t.year})`))], faults: shown.map(({ x: _x, z: _z, ...f }, i) => ({ place: i + 1, ...f })) }, null, 1)}\n`);
+  writeFileSync(file, `${JSON.stringify({ city, places, tiles: tiles.length, scans: [...new Set(all.flatMap((t) => t.scans))], faults: shown.map(({ x: _x, z: _z, ...f }, i) => ({ place: i + 1, ...f })) }, null, 1)}\n`);
   shown.slice(0, top).forEach((f, i) => { console.log(`${String(i + 1).padStart(3)}  ${String(f.score).padStart(5)}  ${f.lat.toFixed(5)},${f.lon.toFixed(5)}  ${tell(f)}\n            ${f.shot}`); });
   const count = Object.keys(WORD).map((kind) => `${kind} ${shown.filter((f) => f.kind === kind).length}`).join(', ');
   console.log(`${city}: ${tiles.length} tiles, ${shown.length} faults (${count}), ${shown.filter((f) => f.changed).length} of them maybe changed since; ${Math.round((Date.now() - from) / 1000)} s\n${file}`);
@@ -149,7 +158,7 @@ function shotOf(f: Placed, maps: ReturnType<typeof mapsIn>): string | undefined 
 async function inspect(origin: GeoPoint, radius: number, along: number, places: string, out: string) {
   const cell = 1, side = 2 * (radius + 6), frame: Frame = { origin, x0: -side * cell / 2, z0: -side * cell / 2, width: side, height: side, cell };
   const [south, west] = localToGeo(origin, -radius, -radius), [north, east] = localToGeo(origin, radius, radius), tile = tileOf(origin.lat, origin.lon, WORLD_BUILDING_ZOOM), city = cityOf(tile);
-  const scans = await scansOf({ south, west, north, east }, city);
+  const scans = (await scansOf({ south, west, north, east }, city)).filter((s) => s.whole);
   if (!scans.length) throw new Error('No scan known there: outside America only the cities of place/cityScans.ts have one');
   // The ways of the two sections, and the scan's points beside each.
   const ways = [along, along + 90].map((d) => { const a = d * Math.PI / 180; return { degrees: (d % 360 + 360) % 360, x: Math.sin(a), z: Math.cos(a), points: [] as [number, number][] }; });

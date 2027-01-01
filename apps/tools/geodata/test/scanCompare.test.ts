@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Ours } from '../src/place/ourGround.ts';
 import { compare, type FaultKind } from '../src/place/scanCompare.ts';
-import { MARK, type Seen } from '../src/place/scanSeen.ts';
+import { MARK, sawOf, type Seen } from '../src/place/scanSeen.ts';
 
 const SIDE = 120, GROUND = 10;
 type Box = [west: number, south: number, east: number, north: number];
@@ -77,5 +77,14 @@ describe('our tiles against a scan', () => {
     each([0, 80, SIDE, SIDE], (o) => { ours.wet[o] = 1; });
     solid([30, 90, 90, 105], 25);
     assert.deepEqual(found(), []);
+  });
+
+  it('knows where the scan saw nothing', () => {
+    const { scan, ours, each } = field();
+    each([0, 0, 40, SIDE], (o) => { scan.high[o] = NaN; scan.hits[o] = 0; });
+    const saw = sawOf(scan, ours.wet);
+    assert.deepEqual([saw.all, saw.at(20, 60), saw.at(90, 60)], [false, false, true]);
+    each([0, 0, 40, SIDE], (o) => { ours.wet[o] = 1; });
+    assert.ok(sawOf(scan, ours.wet).all, 'water has no points');
   });
 });

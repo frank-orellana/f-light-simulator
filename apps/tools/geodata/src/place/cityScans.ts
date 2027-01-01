@@ -47,11 +47,11 @@ const inRing = (ring: Ring, lon: number, lat: number) => {
   return is;
 };
 
-export interface Flown { scan: readonly string[]; year?: number }
-/** The scans to hold a box against, the best first: the newer ones that have all of it by their outlines (rough, and some have gaps: nine places are asked), then the city's own. Those of one are read together. */
+export interface Flown { scan: readonly string[]; year?: number; /** Its outline goes round all of the box. */ whole: boolean }
+/** The scans to hold a box against, the best first: the newer ones that have some of it by their outlines (rough: nine places are asked), then the city's own. Those of one are read together. */
 export async function scansOf(box: Bounds, city?: CityId): Promise<Flown[]> {
   const at = [0, 0.5, 1].flatMap((u) => [0, 0.5, 1].map((v) => [box.west + u * (box.east - box.west), box.south + v * (box.north - box.south)] as const));
-  const has = (await usgsOutlines()).filter((o) => at.every(([lon, lat]) => o.rings.some(([outer, ...holes]) => inRing(outer, lon, lat) && !holes.some((h) => inRing(h, lon, lat))))).sort((a, b) => b.year - a.year);
   const own = city && CITY_SCANS[city]?.scan, since = own ? yearOf(own[0])! : 0;
-  return [...has.filter((o) => o.year > since).map((o) => ({ scan: [o.url], year: o.year })), ...own ? [{ scan: own, year: since }] : []];
+  const has = (await usgsOutlines()).filter((o) => o.year > since).map((o) => ({ ...o, in: at.filter(([lon, lat]) => o.rings.some(([outer, ...holes]) => inRing(outer, lon, lat) && !holes.some((h) => inRing(h, lon, lat)))).length }));
+  return [...has.filter((o) => o.in).sort((a, b) => b.year - a.year).map((o) => ({ scan: [o.url], year: o.year, whole: o.in === at.length })), ...own ? [{ scan: own, year: since, whole: true }] : []];
 }

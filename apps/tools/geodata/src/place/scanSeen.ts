@@ -22,18 +22,26 @@ export interface Seen extends Frame {
 }
 export const MARK = { building: 1, deck: 2, water: 4 };
 
-/** Whether a scan saw the land of its frame: outlines of scans go round gaps too. */
-export function sawAll({ width: W, height: H, high, hits }: Seen, wet: Uint8Array): boolean {
-  const BLOCK = 20;
+/** Where a scan saw the land of its frame, in blocks of 20 m: outlines of scans go round gaps too. `all`: it has none; `at`: whether it saw what is round a cell. */
+export function sawOf({ width: W, height: H, high, hits }: Seen, wet: Uint8Array): { all: boolean; at: (i: number, j: number) => boolean } {
+  const BLOCK = 20, across = Math.floor(W / BLOCK), up = Math.floor(H / BLOCK), blind = new Uint8Array(across * up);
   let all = 0, seen = 0;
-  for (let z = 0; z + BLOCK <= H; z += BLOCK) for (let x = 0; x + BLOCK <= W; x += BLOCK) {
+  for (let v = 0; v < up; v++) for (let u = 0; u < across; u++) {
     let dry = 0, points = 0;
-    for (let j = z; j < z + BLOCK; j++) for (let o = j * W + x; o < j * W + x + BLOCK; o++) { if (!wet[o]) dry++; if (hits[o] || high[o] === high[o]) points++; }
+    for (let j = v * BLOCK; j < (v + 1) * BLOCK; j++) for (let o = j * W + u * BLOCK, end = o + BLOCK; o < end; o++) { if (!wet[o]) dry++; if (hits[o] || high[o] === high[o]) points++; }
     if (dry < BLOCK * BLOCK / 2) continue;
     all++;
-    if (points) seen++;
+    if (points) seen++; else blind[v * across + u] = 1;
   }
-  return all > 0 && seen > 0.98 * all;
+  const near = (i: number, most: number) => Math.min(most - 1, Math.max(0, i));
+  return {
+    all: all > 0 && seen > 0.98 * all,
+    at: (i, j) => {
+      const u = Math.floor(i / BLOCK), v = Math.floor(j / BLOCK);
+      for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) if (blind[near(v + q, up) * across + near(u + p, across)]) return false;
+      return true;
+    },
+  };
 }
 
 /** Raised when what is kept changes. */

@@ -147,7 +147,8 @@ pnpm job run scan-dc --heavy -- pnpm places scan rank washington --lanes 4   # t
 ```
 
 - **Which scan:** `src/place/cityScans.ts` has one table by city, used by every tool that reads scans. A place that a newer
-  scan of USGS covers gets that one (their public list of outlines, cached); elsewhere in America the newest there is.
+  scan of USGS covers gets that one (their public list of outlines, cached); elsewhere in America the newest there is. Where the
+  newest saw only a part, the next one says the rest.
 - **What counts:** what one sees from 300 m: 6 m across and 3 m high, and less for a bridge's deck. The score is the face one
   would see, more for what looks broken. Trees, cranes, cars and ships don't count. "Maybe changed since" marks what the open
   map or the city's model knows and an older scan does not (or the other way round); it counts a quarter.
