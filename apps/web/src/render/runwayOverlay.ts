@@ -286,8 +286,8 @@ export function buildRunwayOverlay(scene: Scene, runways: readonly Structure[], 
   mat.specularColor = Color3.Black();
   // Positive depth bias keeps runways behind buildings and aircraft wheels (0), while staying
   // strictly ahead of taxiway centrelines (+18), taxiways (+24), aprons (+30), local terrain (+36),
-  // and world terrain (+42). Intersecting runways never fight: each is drawn only where no other lies over it.
-  mat.zOffset = 0.5;
+  // and world terrain (+42). None by its slope, as those have none (worldAeroways.ts).
+  // Intersecting runways never fight: each is drawn only where no other lies over it.
   mat.zOffsetUnits = 12;
   noShine(mat);
   mat.freeze();

@@ -6,11 +6,13 @@
 // centre (float32-safe under floating origin), laid on the ground's own triangles (onGround.ts): a
 // large flat triangle sank into the ground between its corners, or floated over it. Positive depth bias keeps ALL ground layers behind
 // vertical buildings and aircraft (zOffset 0) so aprons never bleed through terminal walls:
-//   1. Apron concrete polygons  (zOffset +2.0, zOffsetUnits +30)
-//   2. Taxiway asphalt ribbons  (zOffset +1.5, zOffsetUnits +24)
-//   3. Yellow centrelines, hold-short bars & H (zOffset +1.0, zOffsetUnits +18)
+//   1. Apron concrete polygons  (zOffsetUnits +30)
+//   2. Taxiway asphalt ribbons  (zOffsetUnits +24)
+//   3. Yellow centrelines, hold-short bars & H (zOffsetUnits +18)
 // Each also lies a fraction of a millimetre over the one before (onGround.ts, LIFTS). The lines are never thinner than a pixel (thinLines.ts).
-// Runways (+0.5 / +12) sit above centrelines; local (+2.5/+36) and world (+3/+42) terrain sit below.
+// Runways (+12) sit above centrelines; local (+2.5 slopes, +36) and world (+3, +42) terrain sit below. None of these has an offset by its
+// slope (zOffset): laid on the ground, it is cut into slivers here and there, for which the GPU works out far too steep a slope, and they went
+// behind the ground: rows of single light pixels that blinked as the camera moved.
 // Loaded tiles also register surface hit-testers into FieldMap.world so wheels roll smoothly
 // on asphalt/concrete and streamed trees stay clear of taxiways and aprons.
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -267,7 +269,6 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
   const apronMat = new StandardMaterial('worldAerowayApron', scene);
   apronMat.diffuseTexture = apronTex;
   apronMat.specularColor = Color3.Black();
-  apronMat.zOffset = 2;
   apronMat.zOffsetUnits = 30;
   receiveShade(apronMat, false);
   noShine(apronMat);
@@ -276,7 +277,6 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
   const taxiMat = new StandardMaterial('worldAerowayTaxiway', scene);
   taxiMat.diffuseColor = Color3.FromHexString('#3d4045');
   taxiMat.specularColor = Color3.Black();
-  taxiMat.zOffset = 1.5;
   taxiMat.zOffsetUnits = 24;
   receiveShade(taxiMat, false);
   noShine(taxiMat);
@@ -285,7 +285,6 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue, groundIn: 
   const lineMat = new StandardMaterial('worldAerowayLine', scene);
   lineMat.diffuseColor = Color3.FromHexString('#e5b526');
   lineMat.specularColor = Color3.Black();
-  lineMat.zOffset = 1;
   lineMat.zOffsetUnits = 18;
   thinLines(lineMat);
   receiveShade(lineMat, false);
