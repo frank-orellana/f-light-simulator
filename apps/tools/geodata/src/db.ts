@@ -11,7 +11,7 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS sources (
   id TEXT PRIMARY KEY,          -- e.g. 'faa-nasr', 'us-ma-massgis-ortho-2025'
   name TEXT NOT NULL,
-  kind TEXT NOT NULL,           -- airports | imagery | buildings | landcover | dem | landmarks
+  kind TEXT NOT NULL,           -- the layer: sources.ts, SourceRecord
   coverage TEXT NOT NULL,       -- geographic/temporal extent
   licence TEXT NOT NULL,        -- licence name or summary
   credit TEXT,                  -- required or suggested attribution text

@@ -8,7 +8,12 @@ export type BBox = [number, number, number, number];
 export interface SourceRecord {
   id: string;
   name: string;
+  /** The layer it serves: airports | imagery | dem | landcover | buildings | bridges | roads | walls | lights | landmarks | aeroways. */
   kind: string;
+  /** In the list in code only, not in the index: used by a map; tried (a sample fetched and looked at); candidate (only read about); rejected (terms or quality). */
+  state?: 'used' | 'tried' | 'candidate' | 'rejected';
+  /** Its record in provenance.json, where that has the same data: the details are there. */
+  provenance?: string;
   coverage: string;
   licence: string;
   credit?: string | null;
