@@ -33,6 +33,7 @@ import { noShine } from './noShine';
 import { photoTexture, readPhoto } from './photoTexture';
 import { createPhotoPainter, type PhotoCanvas, type PlacedPhoto } from './photoPainter';
 import { photoChain } from './photoChain';
+import { standInFor } from './standIns';
 import { createWorldWater } from './worldWater';
 import { reportMissing } from '../platform/errors';
 import { askPlace } from '../platform/placeFiles';
@@ -271,6 +272,8 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   detailWorld(photoMaterial);
   setBack(photoMaterial, WORLD_SLOPE, WORLD_BACK);
   photoMaterial.freeze();
+  standInFor(scene, material, { colours: true });
+  standInFor(scene, photoMaterial, { uvs: true });
   const plain = createBatch('worldGround', scene, { shadow: false, last: true }), photos = createBatch('worldImg', scene, { shadow: false, last: true });
   const loaded = new Map<string, Loaded>();
   const coarseTerrain = new Map<string, CoarseTerrainEntry>();
