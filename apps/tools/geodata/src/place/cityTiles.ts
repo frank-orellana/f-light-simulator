@@ -18,6 +18,8 @@ const within = (ring: [number, number][], [x, z]: readonly [number, number]) => 
   ring.forEach(([a, b], i) => { const [c, d] = ring[(i + 1) % ring.length]; if ((b > z) !== (d > z) && x < a + (c - a) * (z - b) / (d - b)) is = !is; });
   return is;
 };
+/** From the least of them to the most, and a hair more. */
+const span = (of: number[]) => [Math.min(...of) - 1e-3, Math.max(...of) + 1e-3] as const;
 const ROAD = [112, 112, 114] as const;
 
 /** One building of a city's model, or one part of a bridge. */
@@ -103,11 +105,16 @@ export async function bakeCityTile(tile: TileKey, parts: CityReader, photos: rea
   }
   const scanned = cover.slice();
   // Nothing else stands among the terminals: the scan has all that there is. What its plan leaves out (a parked airliner) is no building of the city's either.
-  for (const plan of near.length ? scanPlans() : []) for (let y = 0; y < COVER; y++) for (let x = 0; x < COVER; x++) {
-    const u = (x + 0.5) / COVER, v = (y + 0.5) / COVER, at = geoToLocal({ ...plan.origin, elevation: 0 }, b.south + v * (b.north - b.south), b.west + u * (b.east - b.west));
-    const zones = plan.zones.filter((z) => within(z.outline, at));
-    if (zones.length) setCover(cover, u, v);
-    if (zones.some((z) => z.skip)) setCover(scanned, u, v);
+  for (const plan of near.length ? scanPlans() : []) {
+    const origin = { ...plan.origin, elevation: 0 }, [west, south] = geoToLocal(origin, b.south, b.west), [east, north] = geoToLocal(origin, b.north, b.east);
+    // Nothing is within a zone that is not within its box, a hair wider.
+    const zones = plan.zones.map((z) => ({ z, xs: span(z.outline.map((p) => p[0])), ys: span(z.outline.map((p) => p[1])) })).filter(({ xs, ys }) => xs[0] <= east && xs[1] >= west && ys[0] <= north && ys[1] >= south);
+    if (zones.length) for (let y = 0; y < COVER; y++) for (let x = 0; x < COVER; x++) {
+      const u = (x + 0.5) / COVER, v = (y + 0.5) / COVER, at = geoToLocal(origin, b.south + v * (b.north - b.south), b.west + u * (b.east - b.west));
+      const on = zones.filter(({ z, xs, ys }) => at[0] >= xs[0] && at[0] <= xs[1] && at[1] >= ys[0] && at[1] <= ys[1] && within(z.outline, at));
+      if (on.length) setCover(cover, u, v);
+      if (on.some(({ z }) => z.skip)) setCover(scanned, u, v);
+    }
   }
 
   for await (const part of parts(tile)) {
