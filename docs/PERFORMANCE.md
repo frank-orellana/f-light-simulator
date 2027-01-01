@@ -1574,7 +1574,8 @@ on the same airport: each keeps its own.
 map in one tab through the game's menu, and each start gives the memory of the page and of Chrome's GPU process as Android
 counts them, the page's objects and arrays after a collection, and what the scene and WebGL hold (`e2e/mapMemory.ts`).
 `--shots FOLDER` keeps a picture of each start, `--fly 30` flies on each map. `pc` for the serial: here, in headless Chromium, without the two processes' memory.
-It has no limits: compare a map with itself a lap later. Maps differ, and the last ones are kept (two to five by the device's memory).
+`--repeat preset` (or `season`, `aircraft`, `menu`, `reset`, `away`) does that again and again on one map instead, a row for each round, and
+`--snapshots FOLDER` keeps the page's heap after the fourth row and after the last. It has no limits: compare a map with itself a lap later. Maps differ, and the last ones are kept (two to five by the device's memory).
 
 The Blackview (4 GB), Low, San Francisco, Boston, the Mall and the Grand Canyon in turns, 12 starts, MB, 31 December 2026:
 
@@ -1601,6 +1602,24 @@ The Blackview (4 GB), Low, San Francisco, Boston, the Mall and the Grand Canyon 
   | Grand Canyon | 108, 156, 204 | 73, 74, 74 | 182, 207, 232 | 166, 166, 167 | 268 |
 
   So look for a growth in a build, not in the dev server or a test of the source.
+- **The same of other things done again and again** (`--repeat`, a build, PC, 1 January 2027): nothing else grows. MB, the second start or round and the last one:
+
+  | | Map, preset | Rounds | Objects | Arrays | WebGL textures | buffers |
+  |---|---|---|---|---|---|---|
+  | `preset`: Low, Medium, High | Boston | 7 | 315, 326 | 144, 148 | 382, 382 | 85, 85 |
+  | the same before `de453e59` | Boston | 4 | 328, 446 | 147, 182 | 382, 382 | 85, 85 |
+  | `preset`: Low, Medium, High | Grand Canyon | 8 | 76, 83 | 187, 194 | 340, 338 | 111, 111 |
+  | `preset`: Medium, Ultra (another renderer each time) | Boston | 6 | 382, 387 | 187, 187 | 470, 470 | 92, 91 |
+  | `season` | Boston, Medium | 7 | 234, 237 | 117, 117 | 307, 307 | 43, 43 |
+  | `aircraft` | Boston, Medium | 7 | 243, 246 | 116, 116 | 303, 303 | 41, 41 |
+  | `menu` | Boston, Medium | 7 | 234, 236 | 117, 117 | 307, 307 | 40, 40 |
+  | `reset`, 20 times a round | Boston, Medium | 7 | 234, 235 | 117, 117 | 307, 307 | 41, 41 |
+  | `away` | Boston, Medium | 7 | 297, 295 | 172, 172 | 300, 299 | 128, 124 |
+  | `away` | Grand Canyon, Medium | 7 | 51, 52 | 200, 200 | 256, 256 | 163, 165 |
+
+  The objects' last 1 MB is the flight log of the developer features, which keeps 3 minutes. Streamed tiles stay up to a number: 160 of ground,
+  200 photos, 64 of trees, 40 of buildings (`KEEP` in `render/world*.ts`; fewer trees and buildings with little memory). Till then a flight that goes on
+  adds to them: at the Grand Canyon, where a flight starts in the air, 7 MB a round looked like a leak until each round began at the start again.
 - **A heap snapshot finds the holder:** two of them a lap apart, then the ArrayBuffers that only the second has, and who holds them. Follow a
   WeakMap's entry from its key only, or the path shown leads the wrong way.
 - **A whole game in a frame** (the bench and the station, `dev/benchRunner.ts`) lets go of all it had when the frame is removed: no document,
