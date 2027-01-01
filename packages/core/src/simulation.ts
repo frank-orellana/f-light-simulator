@@ -53,7 +53,7 @@ export class Simulation {
    */
   advance(elapsed: number, controlsFor: (id: string) => Controls) {
     if (!Number.isFinite(elapsed)) return;
-    this.pending += Math.min(elapsed, MAX_ADVANCE);
+    this.pending = Math.min(this.pending + elapsed, MAX_ADVANCE); // what a call cut off by an error left is not caught up either
     while (this.pending >= STEP) {
       this.pending -= STEP;
       this.time += STEP;

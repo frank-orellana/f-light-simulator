@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { AIRCRAFT, createFlightModel, isFlyable } from '../src/aircraft.ts';
 import { finiteState, type AircraftState } from '../src/flightModel.ts';
 import { NEUTRAL } from '../src/input.ts';
-import { Simulation, STEP } from '../src/simulation.ts';
+import { MAX_ADVANCE, Simulation, STEP } from '../src/simulation.ts';
 
 const flyable = AIRCRAFT.filter(isFlyable);
 const flying = (a: typeof flyable[number]) => {
@@ -60,4 +60,15 @@ test('an elapsed that is no number passes no time, and the next frame flies', ()
   assert.equal(sim.ahead, 0);
   sim.advance(STEP * 2.5, () => NEUTRAL);
   assert.ok(Math.abs(sim.time - STEP * 2) < 1e-12);
+});
+
+test('a step that throws is not flown again, and what it left of its frame adds up to no leap later', () => {
+  const { model, sim } = flying(flyable[0]), step = model.step.bind(model);
+  let fail = true, steps = 0;
+  model.step = (...args) => { steps++; if (fail) throw new Error('step'); step(...args); };
+  for (let i = 0; i < 100; i++) assert.throws(() => sim.advance(0.1, () => NEUTRAL), /step/);
+  assert.equal(steps, 100);
+  fail = false;
+  sim.advance(0.1, () => NEUTRAL);
+  assert.ok(steps - 100 <= MAX_ADVANCE / STEP + 1, `${steps - 100} steps at once`);
 });
