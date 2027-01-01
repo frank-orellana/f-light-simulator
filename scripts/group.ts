@@ -27,6 +27,7 @@ const GROUPS: Record<string, Group> = {
     trial: { does: 'a change of maps or tiles, tried beside the live ones, then swapped in: [NAME start | build | tiles | serve | compare | swap | undo | drop]', file: 'src/trialPlaces.ts', in: GEODATA },
     'city-tiles': { does: 'the city tiles around maps', file: 'src/cityTiles.ts', in: GEODATA },
     'check-bridges': { does: 'faults under the bridges of built city tiles: [ICAO [km]]', file: 'src/checkBridges.ts', in: GEODATA },
+    scan: { does: 'the laser scan against our tiles: at LAT,LON [--radius 60] [--along DEGREES], or a city\'s worst faults: rank CITY [--top 40] [--box south,west,north,east]', file: 'src/scanPlaces.ts', in: GEODATA },
     'check-seams': { does: "steps between the chunks of built maps' own ground: [SLUG ...]", file: 'src/checkSeams.ts', in: GEODATA },
     'match-photos': { does: "gives one flight's photo another's colours, in numbers: FIRST SECOND --box south,north,west,east", file: 'src/matchPhotos.ts', in: GEODATA },
     streets: { does: 'the streets of all built maps and world tiles again, the rest as it is: [--check] [--offline]', file: 'src/remakeStreets.ts', in: GEODATA },

@@ -137,6 +137,27 @@ Only the scan's pieces over those buildings are fetched, and kept in the build c
 `buildings.json`, so the picture and the collisions share it. It works for any airport with a scan; without the setting a
 build is as before.
 
+### Scans
+
+Laser scans say what stands in a city to a few centimetres, so faults of our tiles are found by a command and not by eye:
+
+```sh
+pnpm places scan at 38.8819,-77.0112              # one place: ground, tops, what differs, two sections, in words; and a picture
+pnpm job run scan-dc --heavy -- pnpm places scan rank washington --lanes 4   # the city's worst faults first, each with its `pnpm shot`
+```
+
+- **Which scan:** `src/place/cityScans.ts` has one table by city, used by every tool that reads scans. A place that a newer
+  scan of USGS covers gets that one (their public list of outlines, cached); elsewhere in America the newest there is.
+- **What counts:** what one sees from 300 m: 6 m across and 3 m high, and less for a bridge's deck. The score is the face one
+  would see, more for what looks broken. Trees, cranes, cars and ships don't count. "Maybe changed since" marks what the open
+  map or the city's model knows and an older scan does not (or the other way round); it counts a quarter.
+- **What is kept:** of each tile the scan as a grid of 1 m (about 10 MB, in the build cache under `scan-seen`) and its faults, which are
+  used again until the tile, the scan or the rules change. Lists and pictures go to `data/scans-compared/`.
+- **What it cannot see:** anything under trees; what is narrower than 6 m (piers, footbridges, masts); walls, windows and colours; a map's
+  own finer ground (it looks at the world tiles); and, where a city's buildings were made from the same scan
+  (San Francisco), what the finder of roofs misses in both.
+- The Washington scan of 2014 marks overlapping passes with 17 and 18 (elsewhere bridges and noise): `overlaps` in `cityScans.ts`.
+
 ### Safety rails
 - Sources whose `automated_download` is `no` or `tool_only` are blocked (explicit override checkbox if you have written permission).
 - Per-source concurrency, delay, and tile caps follow the policy (`yes`: 6 parallel up to 250k; fair-use/unknown: 1–2 parallel with delay and 5k–20k caps).
