@@ -1139,6 +1139,12 @@ triangle goes where it makes most pixels right in pictures from eight sides: of 
 a dome lost its drum before a roof of the same stone. For 9 % more triangles the outline is wrong by 0.9 % of the picture instead of 4.1 %, the colours
 by 2.8 % instead of 4.3 %. It takes 0.1 to 12 s a model. `WORTH.pixels` sets how many triangles there are: 22 gives 9,260 for the 27 (8,466 before), 20 gives 9,500.
 
+**Near by, on High** (the Satellite, a quiet laptop) the landmarks' own triangles cost 0.9 ms of work at the museums and 1.1 ms in downtown Boston, the flights
+nothing: triangles, as all in sight stands within 1400 m, where its far shape takes over. They are in a few parts of a tile (an eighth of it each way), so **a part with over
+11,000 triangles goes over to its far shape at 950 m on High too**, as on Medium (`DENSE` in `cityModels.ts`, `dense` in `worldBuildings.ts`), in any city: 6 parts
+in Washington, 13 in Boston, San Francisco's airport, none in Zurich. With 10,000 the Capitol, Lincoln and Reagan National's terminal would be plain blocks from there,
+for nothing won in those views. Small parts stay until 600 m everywhere: without them the State House has no windows.
+
 ### What windows cost over Boston
 
 The windows still cost the kPad some 5 fps on Medium. Less work in each pixel by more at each corner

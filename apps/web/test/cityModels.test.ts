@@ -59,6 +59,16 @@ test('the small parts only close by; what was built is kept; nothing once hidden
   assert.ok(built.every((m) => !m.isEnabled()));
 });
 
+test('a part with very many triangles goes over to what stands for it nearer than the rest', () => {
+  const columns = { ...building, faces: [{ ...wall, corners: Array.from({ length: 5501 }, () => wall.corners).flat() }, ...building.faces.slice(1)] }, from = built.length;
+  const other = cityMeshes({ cover: emptyCover(), buildings: [columns, { ...building, u: 0.2 }] }, rect, 'dense', scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => { if (m) built.push(m); });
+  const names = (x: number, dense?: number) => { other.show(x, 2200, { ...reach, dense }); runAll(); return built.slice(from).filter((m) => m.isEnabled()).map((m) => m.name).sort(); };
+  assert.deepEqual(names(1900), ['worldCity@dense/0', 'worldCity@dense/1']);
+  assert.deepEqual(names(1900, 600), ['worldCity@dense/1', 'worldCityFar@dense/0']);
+  assert.deepEqual(names(1650, 600), ['worldCity@dense/0', 'worldCity@dense/1']);
+  other.dispose();
+});
+
 test('what it has stays until the right one is built', () => {
   const other = make(), from = built.length;
   other.show(4000, 2200, reach);

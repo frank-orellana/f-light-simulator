@@ -17,6 +17,8 @@ const PARTS = 8;
 const STEP = 1500;
 /** A face turned up more than this is roof. */
 const ROOF = 0.35;
+/** A part with more triangles than this close by is dense: a landmark with its columns has as many as the blocks round it together. Less, and the Capitol would be a plain block from 950 m. */
+const DENSE = 11_000;
 
 interface Placed { b: CityBuilding; x: number; ground: number; z: number }
 /** Which of a building's faces: from, to. */
@@ -28,14 +30,14 @@ const KINDS = {
 } satisfies Record<string, { name: string; faces: Range }>;
 type Kind = keyof typeof KINDS;
 interface Part {
-  x: number; z: number; buildings: Placed[];
+  x: number; z: number; buildings: Placed[]; dense: boolean;
   /** Built when first wanted; empty: it has none. */
   meshes: Partial<Record<Kind, readonly Mesh[]>>;
   /** What each waits in the build queue by. */
   keys: Record<Kind, object>;
 }
 
-interface Within { reach: number; itself: number; detail: number; long: number }
+interface Within { reach: number; itself: number; detail: number; long: number; /** `itself` of a dense part; none: as the others. */ dense?: number }
 export interface CityMeshes {
   /** What they are made of. */
   readonly city: CityTile;
@@ -60,12 +62,17 @@ export function cityMeshes(
   const width = rect.x1 - rect.x0, depth = rect.z1 - rect.z0;
   const parts = Array.from({ length: PARTS * PARTS }, (_, i): Part => ({
     x: rect.x0 + (i % PARTS + 0.5) * width / PARTS, z: rect.z0 + (Math.floor(i / PARTS) + 0.5) * depth / PARTS,
-    buildings: [], meshes: {}, keys: { near: {}, small: {}, far: {} },
+    buildings: [], dense: false, meshes: {}, keys: { near: {}, small: {}, far: {} },
   }));
   for (const b of city.buildings) {
     const x = rect.x0 + b.u * width, z = rect.z0 + b.v * depth;
     const at = Math.min(PARTS - 1, Math.floor(b.v * PARTS)) * PARTS + Math.min(PARTS - 1, Math.floor(b.u * PARTS));
     parts[at].buildings.push({ b, x, z, ground: b.sea ? sea : heightAt(x, z) });
+  }
+  for (const part of parts) {
+    let corners = 0;
+    for (const { b } of part.buildings) for (let f = 0; f < b.own; f++) corners += b.faces[f].corners.length;
+    part.dense = corners > 3 * DENSE;
   }
   /** long: how long its buildings are at least, unless tall. */
   const sky: { meshes?: readonly Mesh[]; long?: number; key: object } = { key: {} };
@@ -93,7 +100,7 @@ export function cityMeshes(
   return {
     city,
     show(x, z, within) {
-      const { reach, itself, detail, long } = within;
+      const { reach, detail, long } = within;
       /** Shows what there is of them; whether that is all that is wanted. */
       const showOwn = () => {
         let whole = true;
@@ -106,6 +113,7 @@ export function cityMeshes(
         }
         for (const part of parts) {
           if (!part.buildings.length) continue;
+          const itself = (part.dense && within.dense) || within.itself;
           const away = Math.hypot(x - part.x, z - part.z); // to its middle: from its edge, what is 230 m behind that would count as near too
           const kind: Kind = away < itself ? 'near' : 'far', other = kind === 'near' ? 'far' : 'near';
           const need: Kind[] = away < detail ? [kind, 'small'] : [kind];
