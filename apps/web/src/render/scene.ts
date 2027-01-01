@@ -271,7 +271,7 @@ let pilotOf: FieldMap | undefined;
 
 const sceneryOnTheWay = () => !!(tilesOnTheWay() || buildsNeeded() || slicesUnderWay());
 /** Behind the menu: ms a frame for the shaders, while the menu's aircraft stands still and once it turns, and how often all must be ready: a tile that is in may ask for the next. */
-const AHEAD_STILL = 8, AHEAD_MS = 2, SETTLED = 2;
+const AHEAD_STILL = 24, AHEAD_MS = 2, SETTLED = 2;
 
 export function startRenderer(
   canvas: HTMLCanvasElement,
