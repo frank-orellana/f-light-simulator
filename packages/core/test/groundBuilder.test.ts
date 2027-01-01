@@ -39,7 +39,7 @@ function oldGround({ rect: r, size, heights, base, skirt, skip, colour }: GridGr
     const at = row * size + col, key = low ? size * size + at : at;
     if (made[key] >= 0) return made[key];
     positions.push(col * dx - (cx - r.x0), yAt(col, row) - (low ? skirt : 0), row * dz - (cz - r.z0));
-    const sx = (yAt(col + 1, row) - yAt(col - 1, row)) / (2 * dx), sz = (yAt(col, row + 1) - yAt(col, row - 1)) / (2 * dz), l = Math.hypot(sx, 1, sz);
+    const sx = (yAt(col + 1, row) - yAt(col - 1, row)) / (2 * dx), sz = (yAt(col, row + 1) - yAt(col, row - 1)) / (2 * dz), l = Math.hypot(sx, 1, sz) * (low ? 2 : 1);
     normals.push(-sx / l, 1 / l, -sz / l);
     uvs.push(col / max, row / max);
     colors.push(...(colour.heights[at] <= colour.sea ? colour.below : colour.above), 1);
