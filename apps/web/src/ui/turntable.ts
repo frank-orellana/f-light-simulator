@@ -2,6 +2,7 @@
 // its shaders and the models it has loaded stay while the menu is open, so opening the list of
 // maps and coming back does not load the aircraft again. It is made under the welcome screen,
 // so the aircraft is in by the time the menu shows.
+import { ref, watch } from 'vue';
 import { reportAsyncError } from '../platform/errors';
 import type { AircraftSpec } from '@f-light/core/aircraft';
 import { createPreview, type Preview } from '../render/preview';
@@ -16,7 +17,10 @@ export interface Turntable {
   onLoading?: (on: boolean) => void;
 }
 
-let current: Turntable | undefined, covered = false;
+let current: Turntable | undefined;
+/** A full screen is over the menu, or a flight starts from it: nobody waits for the turntable, and drawing it slows the rest. */
+export const covered = ref(false);
+watch(covered, (on) => current?.preview.setCovered(on), { flush: 'sync' });
 
 /** The menu's turntable, made when there is none. Throws when there is no 3D here. */
 export function turntable(): Turntable {
@@ -30,14 +34,8 @@ export function turntable(): Turntable {
       table.onLoading?.(on);
     }),
   };
-  table.preview.setCovered(covered);
+  table.preview.setCovered(covered.value);
   return (current = table);
-}
-
-/** A full screen opened over the menu, or closed: nobody sees the turntable, and drawing it slows that screen. */
-export function coverTurntable(on: boolean) {
-  covered = on;
-  current?.preview.setCovered(on);
 }
 
 /** Puts this aircraft on it, unless it is the one there. */

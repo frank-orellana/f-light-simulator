@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { AircraftSpec } from '@f-light/core/aircraft';
-import { putOn, turntable, type Turntable } from './turntable';
+import { covered, putOn, turntable, type Turntable } from './turntable';
 import { t } from '../i18n';
 import { reportError } from '../platform/telemetry';
 import { describeError } from '../platform/errors';
@@ -19,7 +19,7 @@ const failed = ref(false);
 const STUCK_MS = 30_000;
 const stuck = ref(false);
 let stopTimer: (() => void) | undefined;
-watch(loading, (on) => {
+watch(() => loading.value && !covered.value, (on) => {
   stopTimer?.();
   stopTimer = undefined;
   stuck.value = false;

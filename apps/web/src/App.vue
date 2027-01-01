@@ -118,7 +118,7 @@ import { useRecordings } from './app/useRecordings';
 import { useTraining } from './app/useTraining';
 import { useViewControls } from './app/useViewControls';
 import { useVrSession } from './app/useVrSession';
-import { coverTurntable } from './ui/turntable';
+import { covered as menuCovered } from './ui/turntable';
 
 /** The aircraft was put somewhere (any reset): a race must not count gates across the jump. */
 let movedByReset = false;
@@ -1294,7 +1294,7 @@ watch(startMenuUp, (up) => {
   if (!up) startScene().catch(reportAsyncError);
 });
 watch(drawing, (on) => renderer?.setDrawing(on));
-watch(() => settingsOpen.value || calibrating.value || starting.value, coverTurntable); // the menu's aircraft, under them; a flight that starts has the computer to itself
+watch(() => settingsOpen.value || calibrating.value || starting.value, (on) => { menuCovered.value = on; }); // the menu's aircraft, under them; a flight that starts has the computer to itself
 /** The 3D view with the last map and aircraft, for what shows it without Fly (a layout's editor, a benchmark): the start menu has none behind it. */
 async function startScene() {
   await graphicsBack;
