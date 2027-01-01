@@ -61,8 +61,8 @@ export function decodeWorldPiers(buffer: ArrayBuffer | Uint8Array): WorldPier[] 
 /** Every tile of piers that meets the square of `reach` m each way round x, z. */
 export const worldPierTilesAround = worldTreeTilesAround;
 
-/** How high a deck's top is over the water, m: a pier in the sea stands clear of the tide. */
-const OVER = { dock: 0.5, lake: 1.1, sea: 2.6 };
+/** How high a deck's top is over the water, m: a pier in the sea stands clear of the tide, and of the ridge that the ground's heights often have where it is (Boston: 2.6 to 3.2). */
+const OVER = { dock: 0.5, lake: 1.1, sea: 3.3 };
 /** How thick a deck is, m. */
 export const PIER_DECK = 0.4;
 

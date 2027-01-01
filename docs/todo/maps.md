@@ -142,6 +142,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       them none are left. They hang upright, so the slope part of the ground's depth offset hardly moves them, while the paving's moves it far
       back. Possible fix: top corners of their own for the skirts, marked, and set back in `GroundOffset`'s shader; see to it that no cracks
       open. Not less slope for the paving: it would cover the runways.
+- [ ] The ground stands through some piers' decks, as its heights have the pier itself in them: 39 of 395 round Boston, by 0.4 m in the middle one and up to
+      3.9 m (85 before sea piers were raised to 3.3 m over the water, core `worldPiers.ts`). One height per outline, or a step shows between its parts.
 - [ ] Air that is solid by landmarks from outside, 1 m and more from anything one sees (`ceilings` in geodata's `place/outsideMesh.ts`; points
       in the air tried at random): Boston City Hall under its overhangs (223 of 20,208), American Indian museum under its ledges (134 of 17,269), African
       American History museum behind its lattice and under its porch (85 of 13,690), Supreme Court between columns and wall (57 of 16,532).
