@@ -212,6 +212,6 @@ export const lackingDecksOf = (city: CityId, own: CityReader, look = LOOK, { det
   for (const { x, z, solid } of parts) {
     const [lat, lon] = localToGeo(origin, Math.min(r.x1 - 0.5, Math.max(r.x0 + 0.5, x + x0)), Math.min(r.z1 - 0.5, Math.max(r.z0 + 0.5, z + z0))), [cx, cz] = geoToLocal(origin, lat, lon);
     const moved = compact(solid);
-    yield { solid: { ...moved, points: moved.points.map(([a, y, b]) => [a + x + x0 - cx, y, b + z + z0 - cz]) }, centre: { lat, lon, elevation: 0 }, lot: 0, look: () => look, error: 1, fine, bridge: true };
+    yield { solid: { ...moved, points: moved.points.map(([a, y, b]) => [a + x + x0 - cx, y, b + z + z0 - cz]) }, centre: { lat, lon, elevation: 0 }, lot: 0, look: () => look, error: 1, fine, bridge: true, loose: true };
   }
 };
