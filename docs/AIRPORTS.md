@@ -138,7 +138,7 @@ What stands in the way, by piece of work:
   Boston's old town 98.5% is found and 98% of what is found is right; of Logan 97% and 99%, parked airliners left out. Boston's scan is of a season without leaves:
   under evergreen trees it is not measured. **A second witness** (`place/roofWitness.ts`) looks at what only these rules for tall and ragged roofs let in and no
   outline knows: it goes if an aerial's near infrared is that of leaves (`greenAt` of the city in `scanCities.ts`: NAIP by year, public domain), or if the scan has
-  no ground round it, which is water: a ship. Containers and cranes pass both. The open map may not be that witness: nothing of it comes into the city layer
+  no ground round it, which is water: a ship. What an outline knows goes only if nearly all round it is water: a crane on a quay. Containers and cranes on land pass. The open map may not be that witness: nothing of it comes into the city layer
   (docs/DECISIONS.md). For an airport: `"unmarked": true` in its plan in `scans/`. For a whole city
   (`place/scanModels.ts`): a line in `place/scanCities.ts`, a box in core `CITIES`, and what its walls are like; its tiles are then
   measured when asked for, about a minute or two each, or beforehand with `pnpm --filter geodata city-tiles KSFO`. A free map of outlines is
