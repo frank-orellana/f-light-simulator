@@ -13,7 +13,7 @@ import {
   encodeWorldBuildings, random, tileBounds, type BuildingKind, type TileKey, type WorldBuilding,
 } from './simCore.ts';
 import { boxes, joinRoofs, rectangle, rise, separate, type Footprint, type Part, type Point } from './footprints.ts';
-import { raise, UNKNOWN, type Standing } from './mapHeights.ts';
+import { raise, restsOfMap, UNKNOWN, type Standing } from './mapHeights.ts';
 import { network, sleep } from './tiles.ts';
 
 /**
@@ -235,8 +235,8 @@ function classifyBuilding(
   return { kind: 'building', eave: 8 + rand() * 6 };
 }
 
-/** Bakes a single z14 OpenFreeMap MVT tile into an FLWB binary buffer. scan: of a city, what stands in its laser scan. */
-export async function bakeSingleOpenFreeMapBuildingTile(tile: TileKey, scan?: Standing): Promise<Uint8Array> {
+/** Bakes a single z14 OpenFreeMap MVT tile into an FLWB binary buffer. scan: of a city, what stands in its laser scan; cover: where its own model has buildings. */
+export async function bakeSingleOpenFreeMapBuildingTile(tile: TileKey, { scan, cover }: { scan?: Standing; cover?: Uint8Array } = {}): Promise<Uint8Array> {
   const pbf = await fetchCachedOpenFreeMapPbf(tile);
   if (!pbf) return encodeWorldBuildings([]);
   const raw = decodeMvtBuildings(pbf);
@@ -271,6 +271,8 @@ export async function bakeSingleOpenFreeMapBuildingTile(tile: TileKey, scan?: St
   separate(found);
   // Once it is settled what stands where: of two that overlap, the one whose height the map knows keeps its place.
   if (scan) for (const building of unknown) await raise(building, scan);
+  const rests = scan && cover ? await restsOfMap(found.flatMap((b) => b.parts), cover, scan, widthM, heightM) : [];
+  found.push(...rests.map((part): (typeof found)[number] => ({ kind: 'building', measured: true, parts: [part] })));
   const out: WorldBuilding[] = [];
   for (const b of found) {
     joinRoofs(b);

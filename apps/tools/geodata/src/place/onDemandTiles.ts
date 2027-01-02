@@ -20,7 +20,7 @@ import { scannedBuildings, solidOf } from './scanned.ts';
 import { standingOn } from './mapHeights.ts';
 import { ESA_WORLDCOVER_FOREST } from './recipes.ts';
 import {
-  cityOf, isCityTile, isOwnWorldTrees, isStreetFile, isWorldAeroways, isWorldBuildings, isWorldTrees, isWorldPiers, isWorldWater, WORLD_PIER_ZOOM, MAX_TERRAIN_ZOOM, MAX_DETAIL_ZOOM, tileBounds, tileName, WORLD_AEROWAY_ZOOM, WORLD_BUILDING_ZOOM, WORLD_STREET_ZOOM, WORLD_TILES, WORLD_WATER_ZOOM,
+  cityOf, decodeCityTile, isCityTile, isScanned, isOwnWorldTrees, isStreetFile, isWorldAeroways, isWorldBuildings, isWorldTrees, isWorldPiers, isWorldWater, WORLD_PIER_ZOOM, MAX_TERRAIN_ZOOM, MAX_DETAIL_ZOOM, tileBounds, tileName, WORLD_AEROWAY_ZOOM, WORLD_BUILDING_ZOOM, WORLD_STREET_ZOOM, WORLD_TILES, WORLD_WATER_ZOOM,
   WORLD_TREE_ZOOM, type TileKey,
 } from './simCore.ts';
 import { bakeCoarseTerrainTile } from './worldGlobal.ts';
@@ -259,7 +259,13 @@ async function make(db: DatabaseSync, kind: DynamicTileKind, tile: TileKey, plac
         out = await bakeSingleEsaTreeTile(tile, esaSampler, ESA_WORLDCOVER_FOREST);
         detail = 'world-esa-worldcover';
       } else if (kind === 'buildings') {
-        out = await bakeSingleOpenFreeMapBuildingTile(tile, await standingOn(tile));
+        // Of a city with a scan: what its own model leaves out is told from that model's tile, which has to be there first.
+        const scan = await standingOn(tile), city = scan && !isScanned(tile) ? (await make(db, 'city', tile, placesDir)).data : undefined;
+        if (city === null) {
+          lacking.add("the city's model");
+          unfit = `the city's own model did not answer for the buildings ${name}`;
+        }
+        out = await bakeSingleOpenFreeMapBuildingTile(tile, { scan, cover: city ? decodeCityTile(city).cover : undefined });
         detail = 'world-openfreemap-buildings';
       } else if (kind === 'streets') {
         out = await bakeStreetTile(tile);
