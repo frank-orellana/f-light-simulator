@@ -19,7 +19,7 @@ export const en = {
 
   noticeTitle: 'This is a test version',
   noticeBreaks: '<strong>Things break,</strong> and your saved progress may be wiped at any time.',
-  noticeSends: 'It sends us usage and performance information, unless you turn that off.',
+  noticeSends: 'It sends us usage and performance information, unless you turn that off. In the EU and the UK, it asks you first.',
 
   playTitle: 'Play on the web',
   play: 'Play',
@@ -98,12 +98,20 @@ export const en = {
   sentNotTitle: 'Not in them',
   sentNotName: 'Your name or email',
   sentNotIp: 'Your internet (IP) address: it isn’t stored',
-  sentOff: '<strong>They are on from the start.</strong> To turn them off: in the game, open Settings, General, Privacy, and switch off “Share anonymous usage data”.',
+  sentOff: '<strong>In the EU, Iceland, Liechtenstein, Norway and the UK, the game asks you first.</strong> Elsewhere they are on from the start. To change it: in the game, open Settings, General, Privacy, and use the switch “Share usage data”.',
   sentKept: 'Reports are deleted after 180 days; a backup copy can hold them for longer. If a page here crashes, Chrome and Edge may send a short crash report on their own, without the number; that switch doesn’t stop it.',
 
   bugsTitle: 'Found a bug?',
   bugsText: 'Report it from inside the game: press <kbd>F9</kbd>, or the small bug at the left edge of the screen. Say what happened and what you expected.',
   bugsMore: 'Your settings and what device this is go with it. So do a picture of the screen, the game’s log and the last minutes of your flight, unless you leave them out. Nothing is sent until you press Send. You get a short number, such as <code>K7FQ2</code>, to mention it by.',
+
+  privacyTitle: 'Privacy and contact',
+  privacyGuest: 'You play as a guest: this test has no accounts, no ads and no trackers from other companies. Your settings and progress stay on your device. To remove them, clear this site’s data in your browser.',
+  privacyReports: 'The game sends us usage reports, without your name or email. In the EU, Iceland, Liechtenstein, Norway and the UK, it asks you first. To know that, our server looks at your country and doesn’t store it. You can turn reports off at any time. What is in them:',
+  privacyBugs: 'A bug report goes only when you press Send.',
+  privacyAddress: 'Cloudflare delivers this site and passes on what the game sends to our server. Both see your internet (IP) address for that. Our server doesn’t store it.',
+  privacyKept: 'We delete usage reports and bug reports after 180 days. Backup copies of our database can hold them for longer.',
+  privacyContact: 'Questions, or a bug report you want deleted (give us its number)? Write to',
 
   disclaimer: 'The aircraft are inspired by real classes of aircraft. They are not affiliated with, endorsed or sponsored by any manufacturer, and carry no manufacturer’s names or marks.',
   maps: 'Maps:',

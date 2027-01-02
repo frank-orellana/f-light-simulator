@@ -119,6 +119,12 @@ What stands in the way, by piece of work:
   `build-place` and `city-tiles` end with it. The terrain tiles must be in the
   same data folder: without them the ground counts as 0 m, and legs that stand on land are reported. It only warns: a fault is the source's, a map with one is better
   than none, and some may be false alarms.
+- **Where a bridge meets the land** (core `deckRoads.ts`, `render/streetRibbons.ts`; the game does it as it draws, for a deck from any source, and no tile holds any of it:
+  streets are OpenStreetMap's, and its licence may not come into the city tiles). A street marked as a bridge goes on over the deck under it, at the deck's height and in the
+  streets' own asphalt, and so does a street that goes on from its end; one that passes below stays on the ground. Where the deck ends over our ground, a bank takes the road
+  down: 8 % steep, else 15 %, within 45 m; it begins no wider than the deck and widens to the street on the way. The library's bridges have their road drawn, which the game knows by its colour (`hasRoad`; a new model's colour goes there, and a test asks for it), and the ground at their ends is made level with it (`banks` in `place/libraryBridges.ts`): they get neither. Railways, footbridges and a bridge whose street our data lacks get neither.
+  `pnpm places check-bridges ends CITY` measures it, worst first: the gap in the drawn road and the step between deck and ground, by the old way and now. What it still
+  lists has a deck or an embankment missing in the source. Ends of bridges with a gap over 2 m, 2027-01-01: Washington 172 -> 54 of 747, Boston 205 -> 126 of 1275, San Francisco 268 -> 114 of 713.
 - **A bridge at its true height** (`place/bridgeHeights.ts`, `pnpm --filter geodata scan-bridge-heights`): all of it moves with its deck, a lower
   deck and the trusses too; only what stands on the ground or in the water is stretched. Triangles over 60 m long are cut where the
   deck would else be more than 0.3 m off the scan.
@@ -126,13 +132,21 @@ What stands in the way, by piece of work:
   LAZ files by sheet: the points are read alike, the list of files is not.
 - **Out of an unmarked scan** (2026-12-26, `place/unmarkedRoofs.ts`): roofs are found from the points alone, without outlines. A roof stops
   the light, where leaves let some through; it is smooth; it is wider than a mast; and most of it is a wide middle, where a parked
-  plane is mostly body and wings. Tried where the scan's own marks tell how right it is: of Boston's old town 93% is found and 97%
-  of what is found is right; of Logan 92% and 99%, with every parked airliner left out. Boston's scan is of a season without leaves:
-  under evergreen trees it is not measured. For an airport: `"unmarked": true` in its plan in `scans/`. For a whole city
+  plane is mostly body and wings. Over 12 m high, where no plane is, machines may cut a roof into narrow pieces: one counts if 15% of it
+  is as even as only what is built is (0.1 m; a tree's crown has hardly any), or if it is over 30 m high and 250 m² large; and an end full
+  of machines goes with the roof that it touches if it stops three quarters of the light (cypresses stop less). Tried where the scan's own marks tell how right it is (by 0.5 m cells, 2027-01-01): of
+  Boston's old town 98.5% is found and 98% of what is found is right; of Logan 97% and 99%, parked airliners left out. Boston's scan is of a season without leaves:
+  under evergreen trees it is not measured. **A second witness** (`place/roofWitness.ts`) looks at what only these rules for tall and ragged roofs let in and no
+  outline knows: it goes if an aerial's near infrared is that of leaves (`greenAt` of the city in `scanCities.ts`: NAIP by year, public domain), or if the scan has
+  no ground round it, in an area larger than a yard, which is water: a ship. What an outline knows goes only if nearly all round it is such water: a crane on a quay. Containers and cranes on land pass. The open map may not be that witness: nothing of it comes into the city layer
+  (docs/DECISIONS.md). For an airport: `"unmarked": true` in its plan in `scans/`. For a whole city
   (`place/scanModels.ts`): a line in `place/scanCities.ts`, a box in core `CITIES`, and what its walls are like; its tiles are then
   measured when asked for, about a minute or two each, or beforehand with `pnpm --filter geodata city-tiles KSFO`. A free map of outlines is
   worth having there: with it every house has its own straight walls, and one height out of the scan if it is smaller than 400 m². Without
   one only what is larger than 400 m² is taken: of small houses among trees the scan makes lumps, and the open map has them.
+- **A model out of a scan may have only part of a building,** yet it hides the open map's. What it leaves bare then stays as a box as high as the open map says
+  (core `restsOf`), if that is at least 400 m² and a quarter of the building, and the building 9 to 40 m high: four fifths of that is built by San Francisco's scan.
+  Only where the city is `scanned` in core `CITIES`: what Boston's or Washington's own models leave bare are courtyards and the feet of towers.
 - **A scan may stop at its county's border:** San Francisco's has the city, another one the airport. A plan can name both.
 - **Coordinates:** Massachusetts State Plane is known (`statePlane.ts`); an ArcGIS server gives degrees when asked (`outSR=4326`), so
   Washington needed nothing. Swiss LV95 is known (`swissCoordinates.ts`, to a few cm of swisstopo's own service). Needed: Dutch

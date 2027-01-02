@@ -80,8 +80,17 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **Usage reports stay anonymous** (Frank, 2026-12-28): nothing links an install id to an account, signed in or not. The one
   exception is a bug report on which the player ticked "Contact me": it keeps both, and the box says so. Unticked, nothing
   of the account is saved with it.
-- **Accounts: no age or country questions** (Frank, 2026-12-28). Anybody can make an account, and guests keep sending anonymous
-  usage reports. It replaces the check of US 13+ and the EU's 13 to 16. Somebody who
+- **Usage reports: ask first in the EU and the UK** (Frank, 2026-12-31), and in Iceland, Liechtenstein and Norway; elsewhere they are on
+  from the start. The server says whether to ask, from Cloudflare's country header, and never stores or logs the country. Until the
+  answer, and where the country is unknown, nothing is sent and no device number is made; the next start asks the server again. A strip
+  along the bottom of the start menu asks (Frank, 2027-01-02), never in flight: it covers nothing, and says what is shared, why, and that
+  Settings can change it. Both answers are equal, no answer is no yes, and who flies without one is asked again in the menu. It doesn't
+  say "anonymous", as a random number for the device goes along. The choice stays on the device, and Settings can change it. The profile's switch
+  is on for everybody who never touched it, so a player there whose switch is on is asked, also one who played before; what their
+  device kept from then is deleted unsent. Who turned reports off, or said they are under 13, is not asked.
+  Core `usageConsent.ts`, web `app/useUsageReports.ts`.
+- **Accounts: no age or country questions** (Frank, 2026-12-28). Anybody can make an account, and guests send anonymous
+  usage reports too (in the EU and the UK once they say yes). It replaces the check of US 13+ and the EU's 13 to 16. Somebody who
   tells us they are under 13 plays as a guest, through the launch. Parental consent comes later, if enough families ask, through a
   service such as Kids Web Services and not a flow of our own. How it works: ACCOUNTS.md, Players under 13.
 - **Installed apps sign in with a token, the website with its cookie** (2026-12-28): an app's page is another site than the
@@ -237,6 +246,10 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   The distance is measured flat, so the area's edge is a wall at any height. The restart follows
   the track's crash rule (back at the previous gate, or from the beginning). It is about races: free flight, training and missions keep today's flying area. Design and open
   points: [RACING.md](RACING.md), "The race area"; the work: todo/maps.md, "Race areas".
+
+- **Races are practice or ranked** (2027-01-02, Frank), against cheating. Practice may be offline, against oneself or friends on the same
+  computer. Ranked is online, timed by the game and by the server, against everyone; only its times reach a leaderboard.
+  [RACING.md](RACING.md), "Practice and ranked".
 
 - **A race is flown in one flight mode** (2026-12-23, Frank). Changing the assist level starts the
   race again, so each time belongs to one leaderboard.

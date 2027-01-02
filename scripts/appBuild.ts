@@ -5,6 +5,7 @@ import { homedir, networkInterfaces } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { DEV_FEATURES } from '../apps/web/devFeatures.ts';
 import { tileAreas } from '../apps/web/ownTiles.ts';
+import { GAME_NAME, GAME_SHORT } from '../packages/core/src/gameName.ts';
 import { TEST_API, TEST_FEATURES, TEST_STORE } from '../apps/web/testServers.ts';
 import type { FlightTile } from '../apps/tools/geodata/src/place/flightTiles.ts';
 import type { PlaceManifest } from '../apps/tools/geodata/src/place/manifest.ts';
@@ -66,7 +67,7 @@ export function appBuild(args: readonly string[] = process.argv.slice(2)): AppBu
   const channel: Build = args.includes('--dev') ? 'dev' : args.includes('--test') ? 'test' : '';
   const computers = channel === 'dev' ? thisComputer(args) : [], dev = serversAt(computers[0] ?? '');
   return {
-    channel, computers, name: `f-light ${channel || 'simulator'}`,
+    channel, computers, name: channel ? `${GAME_SHORT} ${channel}` : GAME_NAME,
     store: { dev: dev.places, test: TEST_STORE, '': PUBLIC_STORE }[channel],
     api: { dev: dev.api, test: TEST_API, '': '' }[channel],
     features: { dev: Object.keys(DEV_FEATURES).join(), test: TEST_FEATURES, '': '' }[channel],

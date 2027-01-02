@@ -1,13 +1,13 @@
 // What the built tiles have on a piece of ground, on the same grid as the laser scan (scanSeen.ts), to hold the two against each other: the
 // ground, the city's model with the open map's buildings where the game shows them, bridges, water. And what of it hangs in the air.
-import { standsAt } from '@f-light/core/citySolids';
+import { restsOf, standsAt } from '@f-light/core/citySolids';
 import { decodeWorldBuildings } from '@f-light/core/worldBuildings';
 import { decodeWorldPiers, pierBoxes } from '@f-light/core/worldPiers';
 import { SEA_LEVEL } from '@f-light/core/worldTiles';
 import { decodeWorldWater, WATER_SIDE, WORLD_WATER_ZOOM, wetCell } from '@f-light/core/worldWater';
 import { landOf } from './deckCheck.ts';
 import type { Frame } from './scanSeen.ts';
-import { decodeCityTile, localToGeo, tileOf, tileRect, WORLD_BUILDING_ZOOM, type TileKey } from './simCore.ts';
+import { decodeCityTile, isScanned, localToGeo, tileOf, tileRect, WORLD_BUILDING_ZOOM, type TileKey } from './simCore.ts';
 import { heights } from './solid.ts';
 
 type Point = readonly [x: number, y: number, z: number];
@@ -96,6 +96,7 @@ export function readOurs(read: ReadTile, frame: Frame, withFaces = false): Ours 
       if (x < x0 - 200 || x > x1 + 200 || z < z0 - 200 || z > z1 + 200) continue;
       box(mapped, one);
       if (!(city && standsAt(city.cover, b.u, b.v, b.width, b.length, b.heading, east, north))) box(open, one, shown);
+      else if (isScanned(tile)) for (const rest of restsOf(city.cover, b, east, north)) box(open, { ...rest, x: r.x0 + rest.u * east, z: r.z0 + rest.v * north, top: landAt(x, z) + rest.eave }, shown);
     }
   }
   const roof = heights(roofs, x0, z0, W, H, cell), deck = heights(decks, x0, z0, W, H, cell);

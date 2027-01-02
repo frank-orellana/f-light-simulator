@@ -17,7 +17,8 @@ import { findTrack, isTestTrack, loadModels, raceAircraft, setTestTrack } from '
 import { errorLog } from '../platform/debug';
 import { reportAsyncError } from '../platform/errors';
 import { loadGhost, saveGhost } from '../platform/ghostStore';
-import { setTelemetryEnabled, track } from '../platform/telemetry';
+import { track } from '../platform/telemetry';
+import { pauseUsageReports } from '../platform/usageChoice';
 import type { Renderer } from '../render/scene';
 import type { FlightChoice } from '../ui/StartMenu.vue';
 import { t } from '../i18n';
@@ -233,7 +234,7 @@ export function useRace(deps: RaceDeps) {
       test = { ...test, slots: test.slots.map((s) => (s.agl && !s.speed ? { ...s, speed: AIRPLANE_RESPAWN_SPEED } : s)) };
     }
     setTestTrack(test);
-    setTelemetryEnabled(false);
+    pauseUsageReports();
     deps.welcomeUp.value = false;
     await deps.fly({ ...flight, mode: 'race', track: test.id, map: test.map, aircraft });
     return true;

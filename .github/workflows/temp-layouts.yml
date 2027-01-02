@@ -13,4 +13,8 @@ jobs:
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @f-light/web exec playwright install chromium
-      - run: node apps/web/e2e/layouts.ts --lang ${{ matrix.lang }} --device ${{ matrix.device }}
+      - run: node apps/web/e2e/layouts.ts --lang ${{ matrix.lang }} --device ${{ matrix.device }} --update --pictures pics
+      - if: always()
+        run: |
+          echo "LIST $(tr -d '\n' < apps/web/e2e/layoutFaults.json)"
+          cd pics && for f in *controller* usage* menu-free*; do echo "PIC ${f%.jpg} $(base64 -w0 $f)"; done

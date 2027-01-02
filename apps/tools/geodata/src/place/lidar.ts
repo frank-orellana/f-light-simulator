@@ -19,6 +19,8 @@ export interface ScanGrid {
   sum: Float32Array; hits: Uint16Array;
   /** Of a plan of bridges with outlines: the cells in them. */
   inside?: Uint8Array;
+  /** Of an unmarked scan: the roofs that want a second witness (roofWitness.ts). */
+  late?: Uint8Array;
   latAt: (z: number) => number; lonAt: (x: number) => number;
 }
 /** The scan's own marks. */
@@ -79,7 +81,7 @@ export async function readScan(plan: ScanPlan, keep = true): Promise<ScanGrid> {
   }
   const inside = rings.length ? grid.inside = mark(rings, W, H) : undefined, unmarked = !!bridges?.unmarked;
   const loose = plan.unmarked && !bridges ? { above: new Uint8Array(n), through: new Uint8Array(n) } : undefined;
-  const done = () => { if (loose) grid.top = findRoofs({ ...grid, ...loose }, plan.armless ? { ...RULES, arm: 0, bridge: 0 } : RULES); return grid; };
+  const done = () => { if (loose) grid.top = findRoofs({ ...grid, ...loose }, plan.armless ? { ...RULES, arm: 0, bridge: 0 } : RULES, grid.late = new Uint8Array(n)); return grid; };
   if (existsSync(file)) {
     const bytes = readFileSync(file);
     top.set(new Float32Array(bytes.buffer, bytes.byteOffset, n));

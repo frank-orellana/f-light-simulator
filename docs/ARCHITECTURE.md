@@ -33,9 +33,9 @@ Routers in `apps/server/src/routes/` take `Stores` (interfaces in `src/stores/`)
 See apps/server/README.md for adding an endpoint.
 In dev, the web app calls `/api/*`, which Vite proxies to `wrangler dev` on :8787, one shared
 by every copy of the repo on the computer (`API_PORT` for a copy's own; apps/server/README.md).
-**Telemetry** (`POST /v1/events`): anonymous, opt-out in the menu, install id is a random
-UUID per browser. Events: `controller_seen`, `controller_saved` (type, name, channel
-layout), `session_start`, and `error` (level warning/error/fatal, code, message, coarse
+**Telemetry** (`POST /v1/events`): anonymous, opt-out in the menu, asked first in the EU and the UK (`app/useUsageReports.ts`; in the strip of `ui/BottomStrip.vue`), install id is a random
+UUID per browser. Events: `controller_seen`, `controller_saved` (type, channel
+layout; never the name the player gave it, as no report carries what a player typed), `session_start`, and `error` (level warning/error/fatal, code, message, coarse
 browser and GPU), which the server stores in its own `errors` table. Report errors with
 `reportError()` in `apps/web/src/platform/telemetry.ts`. `platform/errors.ts` reports uncaught
 errors (codes `uncaught`, `unhandled_rejection`, `vue`); others in use: `shader_compile`,
@@ -132,10 +132,13 @@ one, never what is behind it.
   So it must close, or go back, on Escape. A question inside a window takes its own `v-window`.
 - **A window that shows what the controller does** (its setup, guided calibration): `v-window="{ checks: true }"`. Only the
   d-pad moves there, and A and B count only after it.
+- **The layout editor** is a window while it is open, without a root element of its own (`startWindow`, `endWindow` in `ui/osd/Osd.vue`). Each element
+  can take the focus; picked without a finger, it gets a slider for each way in the toolbar, as there is no dragging.
 - **While a screen waits for a stick or button:** `listensToPad(() => waiting)`, and the gamepad moves nothing.
 - **Moving** (`ui/controllerFocus.ts`) goes by where controls are on the screen and scrolls to them; left and right
-  change a slider or a select. The new controller's note counts with the start menu, not in flight, where the
-  controller only flies. `app/usePadMenuNav.ts` reads the gamepad.
+  change a slider or a select. The strip along the bottom (`ui/BottomStrip.vue`: a new controller, the question about
+  usage reports, a browser's known problems; one at a time, which one is App.vue's `stripAbout`) counts with the start menu,
+  below it, not in flight, where the controller only flies. `app/usePadMenuNav.ts` reads the gamepad.
 - Tests: `apps/web/test/windows.test.ts`, and the playthrough `screen windows`.
 
 ## Seams for later features

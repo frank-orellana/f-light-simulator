@@ -32,12 +32,14 @@ export const CITIES: readonly {
   centre: { lat: number; lon: number; radius: number };
   /** Places outside its middle that one flies close to, and the finest photo there: z15 is 1.9 m a pixel, z16 0.9 m, z17 0.5 m. */
   spots?: readonly { lat: number; lon: number; radius: number; zoom: number }[];
+  /** Its models are made out of a laser scan, which may have only part of a building. */
+  scanned?: true;
 }[] = [
   { id: 'boston', south: 42.228, north: 42.4, west: -71.192, east: -70.985, centre: { lat: 42.356, lon: -71.062, radius: 2500 } },
   { id: 'washington', south: 38.79, north: 38.996, west: -77.12, east: -76.909, centre: { lat: 38.8893, lon: -77.03, radius: 2500 } },
   { id: 'zurich', south: 47.33, north: 47.5, west: 8.45, east: 8.62, centre: { lat: 47.373, lon: 8.542, radius: 2500 } },
   // Its airport too, what lies between, and the Bay Bridge to Oakland's shore.
-  { id: 'sanfrancisco', south: 37.596, north: 37.834, west: -122.516, east: -122.327, centre: { lat: 37.791, lon: -122.406, radius: 2500 }, spots: [
+  { id: 'sanfrancisco', scanned: true, south: 37.596, north: 37.834, west: -122.516, east: -122.327, centre: { lat: 37.791, lon: -122.406, radius: 2500 }, spots: [
     { lat: 37.8076, lon: -122.4757, radius: 900, zoom: 15 }, // the Golden Gate's south end
     { lat: 37.8076, lon: -122.4757, radius: 350, zoom: 17 }, // its toll plaza
     { lat: 37.8326, lon: -122.4811, radius: 100, zoom: 14 }, // its north end: the road meets ground levelled for it, which z13 (30 m) cannot hold
@@ -70,9 +72,12 @@ export function cityArea(origin: GeoPoint): Area | undefined {
   return { x0: x0 - PAST_CITY, x1: x1 + PAST_CITY, z0: z0 - PAST_CITY, z1: z1 + PAST_CITY };
 }
 /** The city whose model a tile holds, if any. */
-export function cityOf(tile: TileKey): CityId | undefined {
+export const cityOf = (tile: TileKey): CityId | undefined => cityAt(tile)?.id;
+/** Whether the models in a tile are made out of a laser scan. */
+export const isScanned = (tile: TileKey) => !!cityAt(tile)?.scanned;
+function cityAt(tile: TileKey) {
   const t = tileBounds(tile);
-  return CITIES.find((c) => c.west < t.east && c.east > t.west && c.south < t.north && c.north > t.south)?.id;
+  return CITIES.find((c) => c.west < t.east && c.east > t.west && c.south < t.north && c.north > t.south);
 }
 
 const MAGIC = 0x4d434c46; // "FLCM" in little-endian

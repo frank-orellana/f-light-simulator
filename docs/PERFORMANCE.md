@@ -119,6 +119,7 @@ Babylon's version. It needs a computer with a GPU and Playwright's Chromium
 | `pnpm bench --servers` | The benchmark servers running now in any copy, and the commit each serves |
 | `pnpm bench --menu` | Times the start menu: first aircraft, another picked, Fly until the menu closes and the model shows (Loading) |
 | `pnpm bench --first` | How smooth the menu until Fly (10 s; `--fly 1.5`) and a flight's first 30 s are, as a player opens the game (below) |
+| `pnpm bench --cross` | Flies 12 km away from the map over a made-up world that streams in as it goes: frames and tasks over 50 and 100 ms. Fails when tiles are asked for while the camera stands still (below) |
 | `pnpm prof flight` | When a scene costs more: which functions, garbage, textures and meshes |
 
 Options: `--preset high`, `--only flight,ground` (a scene of another map, such as `crissyField`, brings its `--map` along), `--aircraft tourer`, `--season autumn` (a lower
@@ -134,6 +135,12 @@ Firefox by default: it fills the main screen, so leave the computer alone, and i
 with a comma between, in turns. `--on SERIAL`: in the Chrome of a phone on USB (it holds the phone's lock; its shaders stay kept
 when cold). **`--why`** also says what ran in each long frame, by functions, WebGL calls and the browser's own
 threads; slower, so its times are not for comparing.
+
+**A flight across country** (`--cross`, `e2e/benchCross.ts`): from Marshfield 12 km north at 200 m/s, 160 m up, by the clock, so that a slow
+computer has as much to load in a second as a fast one. The world is made up as it is asked for (`e2e/madeTiles.ts`: hills, photos, 4000 trees and 900
+houses on each tile, streets), the same on every computer, and each tile takes 30 ms to come. No water, piers or other airports, and no packs: each tile
+alone, as from Geodata. `held` counts the script's own tasks; where the processor draws, they say more than the frames. Before it leaves and once it has
+arrived the camera stands still for 20 s, and any tile asked for then fails the run.
 
 **Regression checks** cover draw calls (median, and the
 most in one frame), triangles, shadow maps redrawn, texture memory and GPU buffers. **Times** depend on the
@@ -1247,7 +1254,9 @@ been worth 234 k -> 156 k triangles and 48-50 -> 56-57 fps on the kPad. Around M
 - Ribbons are cut along the drawn ground's triangles (`render/onGround.ts`): laid on core `heightAt` the ground showed through.
   Taxiways, aprons and their lines (`render/worldAeroways.ts`) are laid by the same code, a tile a build job of steps of about 1 ms (a large apron's outline 3). They are
   laid once, on the exact ground, and again only where its height has moved over 1 cm: not for its coarser far versions.
-- Where streets cross, the stencil lets one of them paint each pixel.
+- Where streets cross, the stencil lets one of them paint each pixel. What is on a deck or a bank is laid first, so that it wins over the ground's. It is looked up in the kept shadow maps as its deck is (`receiveShade`), or it takes the deck's own shadow in stripes.
+- Roads over bridges ([AIRPORTS.md](AIRPORTS.md), "Where a bridge meets the land") are in the same squares: no draw and no material more, about 100 to 130 triangles a square that has
+  any (at most 5,000, in Boston). A square whose bridges come or go is made again while the old one stays. On the PC a step of it takes 0.3 ms as a rule, 2 ms in one of 20, 16 ms at worst. Not measured on a phone.
 - A tile is made in steps (a part of the ground, or 16 stretches of street), 1 ms a frame, from 250 m before it shows; one that should show
   already, 8 ms a frame. The nearest one is made while the map loads, wherever it is, which also builds the shader, and the last one is kept. Before,
   the first tile and its shader came in flight: on the Blackview two frames of 63 to 128 ms, 92 and 96 frames into `flight`, with any trees. They are gone.
@@ -1902,11 +1911,15 @@ So the order matters (`startScene` and `menuLoading` in `App.vue`):
    **A material of the streamed world needs a stand-in** (`standInFor`, `standIns.ts`), which asks for its shader at the start; without one Firefox
    holds the flight while it is made.
 4. A free flight then starts under a loading screen, held, until nothing round the start is missing (`sceneryWaits` in `scene.ts`:
-   tiles and photos on their way, builds; then `sceneryReady`, shaders), 12 s at most (`settleScenery` in `App.vue`). Meanwhile nothing is drawn, the
+   tiles and photos on their way, builds; then `sceneryReady`, shaders, and two whole pictures drawn), 12 s at most (`settleScenery` in `App.vue`). Meanwhile nothing is drawn, the
    build queue works between the frames for 60 ms at a time (`buildUnseen`), and twice a second what there is asks for its shaders, one mesh of each sort
    (`shadersReady`). Ground comes first, then the rest, then the photos, and the trees' pictures last (`pictureTurn`): Firefox has the page wait with a
    large upload until the shaders asked for before are made. Far parts of a city whose skyline already stands there are not waited for (`addFar`), and take their turn with the rest
    once one flies: as the last of all a headset had Boston's only after 28 s.
+   **The graphics card has to be done too** (`lastPicture.ts`, a fence after each picture, one picture at a time): a hidden canvas does not hold the page up, so six
+   pictures were given in 0.1 s, the loading screen went, and the first frame in sight stood still until the card had drawn them all. Norwood, Chromium on GitHub drawing with
+   the processor, 6 starts each, the longest frame begun in the first 0.1 s in sight, before -> after: Medium 300 to 750 -> 67 to 183 ms, High 217 to 383 -> 183 to 267 ms (a frame
+   there takes 100 to 200); Fly to the flight 4.7 -> 3.2 s and 4.9 -> 3.5 s. Not in VR, where a board is drawn meanwhile.
    Who goes into VR meanwhile sees a board of ours that says so (`createVrLoading` in `xrPanels.ts`) until the first picture, which waits until all
    of it is there: drawn before, the Mall had black trees (their pictures wait in `pictureTurn`, taken for there) and no city for 7 s. With nothing
    drawn a headset shows black, not its own loading view (Quest 3, 2027-01-01). For the board to stand still the build queue's turns are short there
@@ -1914,7 +1927,11 @@ So the order matters (`startScene` and `menuLoading` in `App.vue`):
    no more waiting (the headset turns the last one with the head); its longest gap 0.4 s.
    Jobs of one kind are done oldest first: Babylon draws solid meshes in the order they came into
    the scene, so an order of building stays for the whole flight (newest first loaded no sooner and made the Quest 3 miss
-   3 to 4.5 % of its frames instead of 1 %). Once a z9 tile or photo has come, all finer ones on the way down are asked
+   3 to 4.5 % of its frames instead of 1 %). So a map's own ground and houses come in as empty meshes, in that order, and the build queue
+   fills them, a block of ground or 50 houses at a time (`field.ts`); the loading screen waits for them, and a map left halfway drops them.
+   Chromium on GitHub, the CPU 4x slower, High, the median of 8 loads, before -> after: `setMap` 813 -> 259 ms at Norwood and 532 -> 477 ms in Boston,
+   and the task it is in, the longest of most loads, 1247 -> 777 ms and 1199 -> 1100 ms. What is left at once is mostly the streets. A map set with nothing
+   over the view, and another graphics preset, still build at once: there is no screen to wait behind. Once a z9 tile or photo has come, all finer ones on the way down are asked
    for at once (`worldTerrain.ts`): level by level the Mall's photos took 5.3 s, now 2.4 s. The loading screen, High,
    1920 × 947, before -> after: National Mall 6.1 -> 5.4 s, Boston 4.5 -> 4.1 s, Marshfield 2.6 -> 2.5 s.
    A tile that is answered, with a 404 or an error too, is done; one not answered yet is waited for. Players are never asked to wait for

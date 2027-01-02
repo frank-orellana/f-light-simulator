@@ -12,6 +12,7 @@ import { eventRoutes } from './routes/events.ts';
 import { placeRoutes } from './routes/places.ts';
 import { profileRoutes } from './routes/profile.ts';
 import { reportRoutes } from './routes/reports.ts';
+import { usageRoutes } from './routes/usage.ts';
 import type { Stores } from './stores/index.ts';
 
 /** Everything the routes depend on: built from platform bindings in index.ts, or by tests. */
@@ -37,6 +38,8 @@ export interface AppDeps {
   ownerAccess?: OwnerAccess;
   /** Better Auth configuration. When omitted, /v1/auth/* returns 503 auth_not_configured. */
   auth?: AuthConfig;
+  /** The country of a request that comes with none, on a local dev server only (routes/usage.ts). */
+  localCountry?: string;
 }
 
 /** What createApp takes: the deps, with the clock optional. */
@@ -99,6 +102,7 @@ export function createApp({ now = Date.now, appOrigins = [], ...rest }: AppOptio
   app.get('/v1/health', (c) => c.json({ ok: true }));
   app.route('/v1/events', eventRoutes(deps));
   app.route('/v1/reports', reportRoutes(deps));
+  app.route('/v1/usage', usageRoutes(deps));
   app.route('/v1/bugs', bugRoutes(deps, auth));
   app.route('/v1/controllers', controllerRoutes(deps));
   app.route('/v1/places', placeRoutes(deps));

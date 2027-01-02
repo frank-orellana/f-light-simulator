@@ -47,6 +47,7 @@ pnpm scan-buildings logan          # an airport's buildings from a public laser 
 pnpm city-tiles KSFO               # the city tiles round a place beforehand, three at once: out of a scan each takes a minute or two
                                    # or round a point: pnpm city-tiles 37.79,-122.4 3
 pnpm check-bridges KSFO            # looks under the bridges of the built city tiles round a place (without one: all of them)
+pnpm check-bridges ends boston     # where its roads go onto a deck or off it: gaps and steps, worst first
 pnpm check-seams kbos              # steps between the chunks of a built place's own ground (without one: all places)
 
 # Optional: upsert/refresh the default source rows into data/index.sqlite

@@ -28,7 +28,7 @@ into the root `package.json`. `pnpm check` fails on a root command that the dash
 | Make the Windows downloads, or on Linux the AppImage | `pnpm desktop build` (as players get it), on Windows with `--test` or `--dev` the other two apps: an installer and a portable exe in `apps/desktop/out`, then the smoke test (`--no-smoke`: without) ([details](#windows-downloads)) |
 | Get the dev and test apps on a phone or another computer | App updates in the dashboard, or `pnpm --filter app-updates dev`; then `http://<this computer>:4320` there, or on the phone the dev app's Settings, General ([how](#updating-from-the-phone)) |
 | Check the combined size of places, race courses and scenery | `pnpm places bundle --target android` (`web`, `android`, `ios`, `desktop`, `steam`, `quest`), from place settings and `content/targets.json` (Geodata Releases), dependencies included. `pnpm android` and the desktop builds run it with `--dist`, which verifies content files and removes the other places from the build |
-| Test maps without a connection, in the Windows test or dev app | `pnpm smoke desktop apps/desktop/out/test/win-unpacked/f-light-test.exe --test --offline=kdca,lszh` (`--shots=<folder>`; CONTENT_RELEASES.md, Downloads and offline maps) |
+| Test maps without a connection, in the Windows test or dev app | `pnpm smoke desktop apps/desktop/out/test/win-unpacked/cadet-flight-test.exe --test --offline=kdca,lszh` (`--shots=<folder>`; CONTENT_RELEASES.md, Downloads and offline maps) |
 | See what the game can do in another site's page | `pnpm --filter @f-light/web build`, then `pnpm smoke framed` (`--browser firefox --headed`, `--browser webkit`): the copy and the page are both on this computer. By hand on GitHub too (Actions > In a frame; PLATFORMS.md, Inside other sites' pages) |
 | Test the desktop bundle | `pnpm smoke desktop` with the local API running: a temporary profile, checks the API and sandbox, that the 3D view shows a picture and the aircraft moves, and closes |
 | Know which files, exports and dependencies nothing uses | `pnpm knip` (knip.json lists the entries it can't find itself: Electron's preload, the Node API server, dev pages, Blender's scripts). Part of `pnpm check` |
@@ -52,6 +52,7 @@ into the root `package.json`. `pnpm check` fails on a root command that the dash
 | See a lesson or VR step by step without playing it | `pnpm storyboard --open`: a picture of each moment, in a page ([more](#storyboards)) |
 | Read a lesson's steps in plain words, without playing it | `pnpm lessons rc-plane-controller`: its steps in order (`pnpm lessons` lists the lessons; `--open` a page with the pictures) ([more](#lessons)) |
 | Know if everything still plays, start to pause, before testing by hand | `pnpm playthrough` (every aircraft, mission, race and lesson, every setting, the controller setup, the track builder, model editor and Geodata tool; `pnpm playthrough lesson` for some; `pnpm playthrough screen --browser firefox` for the screens in Firefox, all but VR; on CI a run whose page lost a file is played once more, and right the second time it passes with a warning) |
+| Know if a screen's text is cut, its buttons lie over one another or are too small, or a keyboard or gamepad can't reach one | `node apps/web/e2e/layouts.ts` (`--lang es`, the words of a screen's name; `--pictures DIR --marks`: pictures with each fault framed): every screen at 360 × 640, 844 × 390 and 1280 × 720, in both languages. Only faults not in `apps/web/e2e/layoutFaults.json` fail; fixed one there? `--update` takes it off |
 | Know if a screen renders every frame when it should rest (flickering dropdowns, a busy computer) | `pnpm renders`; dev builds also say so in the console ([more](#render-guard)) |
 | Know if a change made drawing slower | `pnpm bench` |
 | Compare speed and pictures with another commit | `pnpm bench --against main~3` |
@@ -59,6 +60,7 @@ into the root `package.json`. `pnpm check` fails on a root command that the dash
 | Know how long the start menu and the start of a flight take | `pnpm bench --menu`; `--against main~3` compares |
 | Know whether the menu and a flight's first seconds stutter, and why | `pnpm bench --first --preset ultra --map kbos`, in Firefox or `--browser chromium`; `--against main`; `--why`: what ran in each long frame; `--on SERIAL`: on a phone (PERFORMANCE.md, "The first seconds") |
 | Start the game a few times on a phone, the tablet or the Quest (VR too) and compare two builds | `pnpm devices starts s21 --build main --build here` ("Starts on a device" below) |
+| Know whether a long flight stutters as the world streams in | `pnpm bench --cross`; `--against main~3` compares (PERFORMANCE.md, "A flight across country") |
 | Find what makes it slow | `pnpm prof flight`: the functions, garbage, textures and meshes of one scene |
 | Know what the flight step allocates, per aircraft | `pnpm alloc` (`--aircraft whoop`, `--wind gusty`, `--field`, `--max 64` to fail above it; with `--field`, a run in which the aircraft crashes or lands, as heliPiston and tourer may, reads low): bytes and µs per step in Node; opt-in, too noisy for CI |
 | Measure on a phone, a tablet or a Quest on USB without touching it | `pnpm bench --on SERIAL --map national-mall --preset high` (`--against REF`: that commit first; the S21 Ultra: with `--app`); a Quest need not be worn, nor for VR (`--vr`) (PERFORMANCE.md, "On a phone or a headset") |
@@ -95,6 +97,7 @@ into the root `package.json`. `pnpm check` fails on a root command that the dash
 | Redraw the weeping willow's hanging curtain strips (`willowCurtains.png`), and print the `crops` | `pnpm --filter asset-pipeline willow-atlas [OUT.png]`; then the `crops` into `weepingWillow.json` and rebuild it (MODELS.md, "Polishing a forest tree") |
 | Build a real place, terrain or world tiles | `pnpm places build <ICAO>` and others (TERRAIN.md) |
 | Look under every bridge of the built city tiles for air that the game crashes in, decks without a top, and piers that end in the air | `pnpm places check-bridges` (all), `pnpm places check-bridges KBOS [km]`; `build-place` and `city-tiles` run it when they are done (AIRPORTS.md, "Under bridges") |
+| How well the bridges of a city join the land: the gap in the road and the step in height at each end, worst first | `pnpm places check-bridges ends boston [--top 20] [--places NAME\|DIR]` (AIRPORTS.md, "Where a bridge meets the land") |
 | Measure the steps between the chunks of a built map's own ground | `pnpm places check-seams [slug ...]` (TERRAIN.md, "Seams") |
 | What stands at a place by the laser scan and by our tiles: ground, tops, what differs, two sections, in words and one picture | `pnpm places scan at LAT,LON [--radius 60] [--along DEGREES]` (apps/tools/geodata/README.md, "Scans") |
 | The worst faults of a city's built tiles against the laser scan: buildings missing, too many or off their height, holes and steps in bridges, what hangs in the air | `pnpm job run NAME --heavy -- pnpm places scan rank CITY [--top 40] [--box south,west,north,east] [--kind hole,hangs]`; each line with its `pnpm shot` |
@@ -206,7 +209,7 @@ The test app takes Boston from this copy's Geodata, and builds there every tile 
 before: some 10 minutes the first time, seconds after that. To save it, set `F_LIGHT_PLACES` to the
 `apps/tools/geodata/data/places` of a copy that has them (what is missing is then built in that copy).
 Sizes on 2026-12-25: test 137.2 MB, of which Boston's scenery is 142 MB (its 3D model 94 MB); the players' own 46.6 MB.
-The test app is saved as `.cache/android/f-light-test.apk`; `pnpm smoke android SERIAL --test` tests it.
+The test app is saved as `.cache/android/cadet-flight-test.apk`; `pnpm smoke android SERIAL --test` tests it.
 
 The APK requires Android 11 (API 30) or newer. Use the kPad for minimum-version tests.
 Use the BV4900Pro only with the browser (`pnpm bench --on BV4900ProUS0007641 --preset low`), for stress and regression tests, not as a target (DECISIONS.md, Target device).
@@ -219,7 +222,7 @@ Capacitor sync generates the local Gradle project paths after pnpm installs pack
 
 Each builds `apps/web/dist-android` in Android mode with no remote API (but the dev and test apps', and no remote places in the players' own),
 checks branding, syncs Capacitor and assembles a debug APK. A preview being served stays as it is. From Android 17 the dev app
-asks to reach the home network: refused, it has only what is packed. The debug ID is `com.flightsimulator.flight.debug`; the base ID is
+asks to reach the home network: refused, it has only what is packed. The debug ID is `com.cadetflight.simulator.debug`; the base ID is
 provisional until Play registration; the debug key belongs to the build machine.
 
 ### This computer's addresses
@@ -288,22 +291,22 @@ Three apps, which install side by side, as Android's: each has its own name, Sta
 
 | | Maps and servers | Folder in `apps/desktop/out` |
 |---|---|---|
-| `pnpm desktop build`: f-light simulator | only what is packed; no servers (the app answers 404) | `players` |
-| `pnpm desktop build --test`: f-light test | the Test store's, Boston's scenery packed; our test server's API, which has no sign-in yet | `test` |
-| `pnpm desktop build --dev`: f-light dev | this computer's dev server, API and Geodata, over the home network ([its addresses](#this-computers-addresses)) | `dev` |
+| `pnpm desktop build`: Cadet Flight Simulator | only what is packed; no servers (the app answers 404) | `players` |
+| `pnpm desktop build --test`: Cadet Flight test | the Test store's, Boston's scenery packed; our test server's API, which has no sign-in yet | `test` |
+| `pnpm desktop build --dev`: Cadet Flight dev | this computer's dev server, API and Geodata, over the home network ([its addresses](#this-computers-addresses)) | `dev` |
 
 Run them on Windows. Each builds the game, checks branding and every packed place, and has electron-builder
 (`apps/desktop/build.ts`, DECISIONS.md, Desktop) replace its folder's files. For the players':
 
-- `f-light-setup-<version>.exe`, the installer: one click, no administrator, for the current Windows
+- `cadet-flight-setup-<version>.exe`, the installer: one click, no administrator, for the current Windows
   user, with a Start menu entry.
-- `f-light-portable-<version>.exe`, the game in one file. A build's first start unpacks it into
-  `%LOCALAPPDATA%\f-light simulator portable` (410 MB) and shows a progress bar for some 6 s; later
+- `cadet-flight-portable-<version>.exe`, the game in one file. A build's first start unpacks it into
+  `%LOCALAPPDATA%\Cadet Flight Simulator portable` (410 MB) and shows a progress bar for some 6 s; later
   starts take under a second. A newer build replaces the older one there; delete the folder
   with the exe when done with it.
-- `win-unpacked/`, the app in both, whose `f-light.exe` the smoke test flies.
+- `win-unpacked/`, the app in both, whose `cadet-flight.exe` the smoke test flies.
 
-**On Linux** the same `pnpm desktop build` makes the players' app alone, `f-light-<version>.AppImage`: the game in one file,
+**On Linux** the same `pnpm desktop build` makes the players' app alone, `cadet-flight-<version>.AppImage`: the game in one file,
 for a player to mark as executable and open. It needs no libfuse2, which today's Ubuntu leaves out. Its page is kept in a sandbox as on Windows
 where the system lets a program make one; where it does not, as Ubuntu since 24.04, the app starts without it rather than not at
 all (electron-builder's start script decides). It does not update itself yet. The **Linux app** workflow builds and flies it when
@@ -324,7 +327,7 @@ computer's addresses the dev app uses is decided there too. Sign-in cookies stay
 served from, for example a `desktop/windows/` folder beside the places on R2:
 `$env:FLIGHT_UPDATE_URL = "https://<your host>/desktop/windows/"; pnpm desktop build` in
 PowerShell. The address goes into the app, and the build prints the three files to upload to that
-folder: `latest.yml`, `f-light-setup-<version>.exe` and its `.blockmap`. Upload each new version's
+folder: `latest.yml`, `cadet-flight-setup-<version>.exe` and its `.blockmap`. Upload each new version's
 three (the new `latest.yml` replaces the old one; older installers can stay). An installed copy
 checks the folder's `latest.yml` at each launch, downloads a newer version in the background and
 installs it when the game is closed, showing nothing (`apps/desktop/update.cjs`). It never checks
@@ -332,6 +335,8 @@ when Steam starts it, and a build without the variable never checks. A new versi
 `version` in `apps/web/package.json`, or it is not seen as newer: `pnpm version:bump` (or `minor`, `major`,
 `0.4.0`) raises it there and in the desktop app and core together. Without the variable, the build
 says so and the installed app does not update itself. The portable exe never does.
+Windows tells apps apart by their id: an installer of another id adds a second app and leaves the first as it is, which would then find the same update at
+every launch. So no build with another id or name may ever have been given this folder; the apps called f-light, until 2027-01-02, had none.
 
 The shell's rules are in `apps/desktop/policy.cjs`, tested by `pnpm --filter @f-light/desktop test`
 (part of `pnpm check`): the content security policy (the game's origin plus `origins.json`, which
@@ -344,7 +349,7 @@ Both desktop tests use temporary profiles. They check launch mode, sandbox, bund
 catalog, the preload API, API availability or isolation, fullscreen on and off, free flight, mute on hide
 and minimize, and audio restoration, and relaunch to verify the saved welcome choice.
 The Windows job runs, with software rendering, on pull requests, pushes to main and manual Check runs.
-To retest an existing folder: `node apps/desktop/smoke.ts "<full path to f-light.exe>"`.
+To retest an existing folder: `node apps/desktop/smoke.ts "<full path to cadet-flight.exe>"`.
 
 Before packaging, check which generated tiles are present (a clean checkout has none). Every
 listed place must be shippable and match the manifest's sizes and SHA-256 hashes; unlisted place

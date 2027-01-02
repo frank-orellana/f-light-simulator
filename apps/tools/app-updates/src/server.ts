@@ -29,10 +29,10 @@ function download(pathname: string): { file: KeptFile; name: string; type: strin
   const [, exe, part] = /^\/windows-(\w+)-(setup|portable)\.exe$/.exec(pathname) ?? [], apk = /^\/(\w+)\.apk$/.exec(pathname)?.[1];
   if (isChannel(exe) && (part === 'setup' || part === 'portable')) {
     const app = keptWindows(exe);
-    return app && { file: app[part], name: `f-light-${exe}-${part}-${app.build}.exe`, type: 'application/vnd.microsoft.portable-executable' };
+    return app && { file: app[part], name: `cadet-flight-${exe}-${part}-${app.build}.exe`, type: 'application/vnd.microsoft.portable-executable' };
   }
   const app = isChannel(apk) ? keptApp(apk) : undefined;
-  return app && { file: app, name: `f-light-${apk}-${app.build}.apk`, type: 'application/vnd.android.package-archive' };
+  return app && { file: app, name: `cadet-flight-${apk}-${app.build}.apk`, type: 'application/vnd.android.package-archive' };
 }
 
 export async function answer(req: IncomingMessage, res: ServerResponse): Promise<void> {

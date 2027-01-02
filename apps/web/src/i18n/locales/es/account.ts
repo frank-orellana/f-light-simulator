@@ -74,7 +74,7 @@ export const account = {
     changePassword: 'Cambiar contraseña',
     passwordSaved: 'Contraseña guardada.',
     dataTitle: 'Tus datos',
-    dataNote: 'Descarga tu perfil y tus métodos vinculados en JSON. La eliminación borra tu cuenta. Los informes de uso son anónimos, así que ninguna de las dos los incluye: caducan a los 180 días.',
+    dataNote: 'Descarga tu perfil y tus métodos vinculados en JSON. La eliminación borra tu cuenta. Los informes de uso no están vinculados a tu cuenta, así que ninguna de las dos los incluye: caducan a los 180 días.',
     exportData: 'Exportar mis datos',
     exported: 'Datos de la cuenta descargados.',
     deleteAccount: 'Eliminar cuenta',

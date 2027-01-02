@@ -39,7 +39,7 @@ const LIMITS = {
   tree: 36,
 };
 /** How we find what stands in a scan: as scanBuildings.ts, but narrow arms, decks and roofs of every shape too. */
-const STANDS = { ...RULES, tree: LIMITS.tree, wide: LIMITS.half, share: 0, least: 36, arm: Infinity };
+const STANDS = { ...RULES, tree: LIMITS.tree, wide: LIMITS.half, share: 0, least: 36, arm: Infinity, side: Infinity };
 /** What weighs in the score: a broken bridge shows more than a house that is 4 m too low, and a hill's shape hardly. */
 const WEIGHT: Record<FaultKind, number> = { missing: 1, extra: 1, height: 1, hole: 3, 'no deck': 1.5, deck: 1.5, lies: 2, step: 2, hangs: 3, ground: 0.1 };
 /** Ships are shorter than this, m, or lie along the shore. */

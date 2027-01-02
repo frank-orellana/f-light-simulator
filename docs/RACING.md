@@ -49,6 +49,10 @@ Decided (2026-12-23):
     and flying close to the haze starts a countdown, then a restart as after a crash; indoors the world is the room,
     with a low-quality backdrop outside its windows (see "The race area").
 
+Decided (2027-01-02):
+15. **Two kinds of race, against cheating: practice and ranked** (see "Practice and ranked").
+    Only ranked times stand against everyone's.
+
 Added here, because they are cheap now and costly later:
 - **Fair timing.** Times are sim time, interpolated inside the physics step, so they do not
   depend on frame rate (see "Timing").
@@ -617,6 +621,26 @@ Not built now; what keeps it possible:
 - Other pilots are drawn like ghosts (no collision between aircraft at first).
 - One room mechanism for races, free flight and the phone as a controller ("Networking
   once" in TODO.md).
+
+### Practice and ranked
+
+Frank, 2027-01-02, against cheating. Not built.
+
+| | Practice | Ranked |
+|---|---|---|
+| Connection | May be offline | Online |
+| Against | Oneself, or friends on the same computer | Everyone |
+| Timed by | The game | The game and the server |
+| Counts for | Personal bests and ghosts on the device | The leaderboards |
+
+- What is built today is practice: its times never reach a board, also not later, once the player is online or signed in.
+- Not to be confused with the track format `practice` (core `race/track.ts`: endless laps, nothing kept), which needs another name when this is built.
+- The mode is chosen before the start. A ranked race that loses its connection ends as practice.
+- What follows for the building of it (ours, to be settled then): the server notes start, gate crossings and finish by its own clock as
+  they arrive, and compares them with the game's times. The two never agree exactly (the connection's delay, and sim time
+  runs slower than real time below 10 fps, "Timing"), so the board shows the game's time, and the server refuses one that its own
+  clock, the order of the gates or the speed between them contradicts. That does not catch a changed game that flies
+  by itself or alters the physics: for that the whole run is sent along and checked ("Recording and ghosts", Later).
 
 ## Telemetry and progress
 

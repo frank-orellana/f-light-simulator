@@ -247,8 +247,8 @@ export class Laid {
     for (let k = 0; k < 3; k++) sides[3 * corner + k] = slope[3 * k] * (x - this.sx) + slope[3 * k + 1] * (z - this.sz) + slope[3 * k + 2];
   }
 
-  /** Lays p, q, r on the ground, either way round. */
-  triangle(ground: GroundTriangles, px: number, pz: number, qx: number, qz: number, rx: number, rz: number) {
+  /** Lays p, q, r on the ground, either way round. on: whether it may lie on a triangle, by that one's height at a place where it would. */
+  triangle(ground: GroundTriangles, px: number, pz: number, qx: number, qz: number, rx: number, rz: number, on?: (y: number, x: number, z: number) => boolean) {
     const { x0, z0, lift } = this, { at } = ground, { list, found } = ground.within(Math.min(px, qx, rx), Math.min(pz, qz, rz), Math.max(px, qx, rx), Math.max(pz, qz, rz));
     // A sharp bend folds some over.
     const up = (qx - px) * (rz - pz) - (qz - pz) * (rx - px) > 0;
@@ -262,6 +262,12 @@ export class Laid {
       if (n) n = keepLeftOf(n, bx, bz, cx, cz);
       if (n) n = keepLeftOf(n, cx, cz, ax, az);
       if (!n) continue;
+      if (on) {
+        let x = 0, z = 0;
+        for (let i = 0; i < n; i++) { x += shape[2 * i] / n; z += shape[2 * i + 1] / n; }
+        const wb = ((x - ax) * (cz - az) - (z - az) * (cx - ax)) / area, wc = ((bx - ax) * (z - az) - (bz - az) * (x - ax)) / area;
+        if (!on(at[g + 1] * (1 - wb - wc) + at[b + 1] * wb + at[c + 1] * wc, x, z)) continue;
+      }
       const { corners } = this;
       const positions = this.positions = roomFor(this.positions, 3 * (corners + n));
       const normals = this.normals = this.shaded ? roomFor(this.normals, 3 * (corners + n)) : this.normals;
@@ -329,6 +335,17 @@ export class Laid {
     at[g + SEAM] = on;
   }
 
+  /** A flat piece in the air, lit as level ground: x, y and z of its corners, counter-clockwise as seen. */
+  piece(...corners: readonly (readonly [number, number, number])[]) {
+    const from = this.corners, n = corners.length, positions = this.positions = roomFor(this.positions, 3 * (from + n));
+    const normals = this.normals = roomFor(this.normals, 3 * (from + n)), indices = this.indices = roomFor(this.indices, this.used + 3 * (n - 2));
+    corners.forEach(([x, y, z], i) => {
+      positions.set([x - this.x0, y + this.lift, z - this.z0], 3 * (from + i));
+      normals.set([0, 1, 0], 3 * (from + i));
+    });
+    for (let i = 2; i < n; i++) { indices.set([from, from + i - 1, from + i], this.used); this.used += 3; }
+    this.corners += n;
+  }
   /** How many corners there are so far. */
   get size() { return this.corners; }
 

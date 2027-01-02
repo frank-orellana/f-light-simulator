@@ -9,7 +9,11 @@ import { withPreset, type GraphicsPreset } from '@f-light/core/settings';
 import { parseFlightRecording, RECORDING_STRIDE } from '@f-light/core/flightRecording';
 import { encodeWorldWater, WATER_SIDE } from '@f-light/core/worldWater';
 import { readFileSync } from 'node:fs';
-import type { Locator, Page, Request, Route } from 'playwright';
+import { createServer, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import type { Locator, Page, Request } from 'playwright';
+import { root } from './game.ts';
 
 /** The longest wait for the page to answer: GitHub builds the scenery with no graphics card, which holds it. */
 export const SLOW = process.env.CI ? 60_000 : 15_000;
@@ -554,8 +558,8 @@ const flightCode = (preset: GraphicsPreset) => Object.assign(async (page: Page, 
 });
 export const flightCodeLow = flightCode('low'), flightCodeUltra = flightCode('ultra');
 
-/** The places index each silent-server page holds back until let go. */
-const heldIndex = new WeakMap<Page, () => Promise<void>>();
+/** The places index each silent-server page holds back until let go; over: it is not asked any more. */
+const heldIndex = new WeakMap<Page, { letGo(): void; over(): void }>();
 /** A server that never answers does not hold up a flight to a place that is here; and a start that takes long can be called off. */
 export async function silentServer(page: Page, note: Note) {
   const fly = page.locator('button.fly').first(), cancel = page.getByRole('button', { name: 'Cancel', exact: true });
@@ -564,24 +568,38 @@ export async function silentServer(page: Page, note: Note) {
   if (!await page.locator('[inert] button.fly').count()) note('the menu can be used while a flight loads');
   await cancel.click();
   if (await page.locator('[inert]').count()) note('the menu does not come back after Cancel');
-  await heldIndex.get(page)?.();
+  heldIndex.get(page)?.letGo();
   await fly.click();
   // The game waits 3 s for the server (PATIENCE_MS, platform/places.ts), then loads the place itself, which on CI's
   // software graphics can take longer than 10 s even when nothing holds it up; a server that does hold it still fails.
   await fly.waitFor({ state: 'detached', timeout: process.env.CI ? SLOW : 10_000 })
     .catch(() => note('a silent places server holds up a flight to a packed place'));
   await page.unrouteAll({ behavior: 'ignoreErrors' });
+  heldIndex.get(page)?.over();
 }
 /**
  * Before the game opens: its places server never answers, and the place index waits. Set before, not by a reload
  * while the menu still loads its shaders: Firefox reports each file a reload stops, and the page being left the
  * shaders it then cannot build (6 of 7 Firefox failures in December, the retry on a fresh page too).
+ * The index begins to answer at once and its end waits: the game gives up on an answer that does not begin in 15 s
+ * (platform/fetchAnswer.ts) and reports it, and on a slow computer Cancel was pressed later than that.
  */
 silentServer.before = async (page: Page) => {
   await page.route('**/places-dev/**', () => undefined);
-  let own: Route | undefined;
-  await page.route('**/places/index.json', (route) => { own = route; });
-  heldIndex.set(page, async () => { await own?.fallback(); });
+  const index = readFileSync(join(root, 'public/places/index.json')), waiting = new Set<ServerResponse>();
+  let gone = false;
+  const server = createServer((_, answer) => {
+    answer.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+    if (gone) answer.end(index);
+    else { answer.write(' '); waiting.add(answer); } // a space before JSON is nothing
+  });
+  await new Promise<void>((done) => { server.listen(0, '127.0.0.1', done); });
+  const { port } = server.address() as AddressInfo;
+  await page.route('**/places/index.json', (route) => route.continue({ url: `http://127.0.0.1:${port}/` }));
+  heldIndex.set(page, {
+    letGo() { gone = true; for (const answer of waiting) answer.end(index); },
+    over() { server.close(); server.closeAllConnections(); },
+  });
 };
 
 /** FPV goggles on a computer: what lies over the flight once for each eye, no buttons until a tap, and the menu as ever. */
@@ -595,8 +613,8 @@ export async function goggles(page: Page, note: Note) {
   await page.locator('.settings[role=dialog]').getByRole('button', { name: 'Done' }).click(); // Esc would leave the full screen first
   await fly.click();
   await fly.waitFor({ state: 'detached', timeout: SLOW });
-  const later = page.locator('.calibrate-prompt button').last();
-  if (await later.isVisible()) await later.click(); // a question to tap an answer to comes first
+  const later = page.locator('.strip button').last();
+  if (await later.isVisible()) await later.click(); // the new controller's note comes first, for some seconds
   await eyes.nth(1).waitFor({ state: 'attached', timeout: SLOW }).catch(() => note('goggles: the flight is not shown once for each eye'));
   const each = await eyes.locator('.osd').count();
   if (each !== 2) note(`goggles: the readouts are there ${each} times, not once for each eye`);

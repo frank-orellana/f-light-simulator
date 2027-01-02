@@ -19,7 +19,7 @@ import { help } from '../../../../scripts/help.ts';
 import { inLanes, lane } from './cityLanes.ts';
 import { frameOf } from './place/cityDecks.ts';
 import { keepFile, keptFile } from './keepFile.ts';
-import { BUILD_CACHE, COMPUTER_SETTINGS, DATA, PLACES_DIR } from './paths.ts';
+import { BUILD_CACHE, DATA } from './paths.ts';
 import { CITY_SCANS, scansOf, type Flown } from './place/cityScans.ts';
 import { projectOf } from './place/lidar.ts';
 import { readOurs, type Ours, type ReadTile, type TileKind } from './place/ourGround.ts';
@@ -27,7 +27,7 @@ import { compare, type Fault, type FaultKind } from './place/scanCompare.ts';
 import { scanPicture } from './place/scanPicture.ts';
 import { readSeen, sawOf, type Frame, type Seen } from './place/scanSeen.ts';
 import { ancestorTile, cityOf, geoToLocal, localToGeo, MAX_TERRAIN_ZOOM, tileBounds, tileName, tileOf, tileRect, WORLD_BUILDING_ZOOM, type GeoPoint, type TileKey } from './place/simCore.ts';
-import { placesOf } from './place/trial.ts';
+import { livePlaces, placesIn } from './whichPlaces.ts';
 
 help(import.meta.url);
 
@@ -36,15 +36,13 @@ const OVER = 30;
 /** At most as many at once: each wants a core, 1 GB and the line. */
 const LANES = 4;
 /** What is kept is thrown away when one of these changes. */
-const RULES = ['scanCompare', 'ourGround', 'scanSeen', 'unmarkedRoofs', 'cityScans'].map((f) => readFileSync(new URL(`place/${f}.ts`, import.meta.url)));
+const RULES = ['scanCompare', 'ourGround', 'scanSeen', 'unmarkedRoofs', 'cityScans'].map((f) => `place/${f}.ts`).concat('../../../../packages/core/src/citySolids.ts').map((f) => readFileSync(new URL(f, import.meta.url)));
 
 interface Placed extends Fault { lat: number; lon: number; /** Of the scan that says so. */ year?: number }
 interface Found { stamp: string; scans: string[]; faults: Placed[]; seconds: number }
 
-const placesDir = process.env.F_LIGHT_PLACES ? PLACES_DIR : livePlaces();
+const placesDir = livePlaces();
 
-function settings(): { places?: string; placeWork?: string } { return existsSync(COMPUTER_SETTINGS) ? JSON.parse(readFileSync(COMPUTER_SETTINGS, 'utf8')) : {}; }
-function livePlaces() { return resolve(settings().places ?? PLACES_DIR); }
 function readerOf(places: string): ReadTile { return (kind, tile) => keptFile(fileOf(places, kind, tile)); }
 function fileOf(places: string, kind: TileKind, tile: TileKey) { return join(places, 'tiles', kind, `${tileName(tile)}.bin`); }
 
@@ -53,8 +51,7 @@ async function main() {
     radius: { type: 'string', default: '60' }, along: { type: 'string', default: '90' }, places: { type: 'string' }, top: { type: 'string', default: '40' }, box: { type: 'string' },
     kind: { type: 'string' }, lanes: { type: 'string', default: '3' }, out: { type: 'string' },
   } });
-  const trial = o.places && /^[\w-]+$/.test(o.places) ? placesOf(join(settings().placeWork ?? join(DATA, 'place-work'), 'trials', o.places)) : undefined;
-  const places = trial && existsSync(trial) ? trial : o.places ? resolve(o.places) : placesDir;
+  const places = placesIn(o.places);
   if (!existsSync(join(places, 'tiles', 'terrain'))) throw new Error(`No tiles in ${places}`);
   const out = resolve(o.out ?? join(DATA, 'scans-compared'));
   const at = /^(-?[\d.]+),(-?[\d.]+)$/.exec(where ?? '');

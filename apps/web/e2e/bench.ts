@@ -12,6 +12,9 @@
 //                                 times and the pictures
 //   pnpm bench --menu             how long the aircraft take to show in the start menu, and the
 //                                 flight to start; with --against, before and after
+//   pnpm bench --cross            a flight of 12 km away from the map, over made-up ground, photos, trees, houses and streets that stream
+//                                 in (e2e/benchCross.ts): frames and tasks over 50 and 100 ms; fails when tiles are asked for while the
+//                                 camera stands still. With --against, before and after
 //   pnpm bench --first            how smooth the menu, until Fly (--fly 10: s after its aircraft is there), and the flight's first 30 s are, as played: scenery streamed,
 //                                 --browser firefox (or chromium), filling the main screen (Chromium: without a window, --size 3440x1440), --map marshfield,
 //                                 cold and warm (--cold: only that); --why: what ran in the longest frames (e2e/benchFirst.ts); --against REF:
@@ -55,6 +58,7 @@ import { GAME_TREES } from '../src/dev/treeSet.ts';
 import { currentVersion } from '../version.ts';
 import { help } from '../../../scripts/help.ts';
 import { build, builds, buildRef, made, noScenery, PLAYED } from './builds.ts';
+import { madeWorld, measureCross, showCross, type CrossTimes } from './benchCross.ts';
 import { measureFirst, showFirst, type FirstTimes } from './benchFirst.ts';
 import { measureMenu, type MenuTimes } from './benchMenu.ts';
 import { showHistory, showResults, showServers } from './benchResults.ts';
@@ -72,7 +76,7 @@ help(import.meta.url);
 const { values: args } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== '--'), // pnpm passes its own -- on
   options: {
-    save: { type: 'boolean' }, first: { type: 'boolean' }, why: { type: 'boolean' }, cold: { type: 'boolean' }, fly: { type: 'string', default: '10' }, browser: { type: 'string', default: 'firefox' }, url: { type: 'string' }, menu: { type: 'boolean' }, serve: { type: 'boolean' }, results: { type: 'boolean' },
+    save: { type: 'boolean' }, first: { type: 'boolean' }, why: { type: 'boolean' }, cold: { type: 'boolean' }, fly: { type: 'string', default: '10' }, browser: { type: 'string', default: 'firefox' }, url: { type: 'string' }, menu: { type: 'boolean' }, cross: { type: 'boolean' }, serve: { type: 'boolean' }, results: { type: 'boolean' },
     history: { type: 'boolean' }, servers: { type: 'boolean' }, station: { type: 'boolean' }, on: { type: 'string' }, vr: { type: 'boolean' }, layers: { type: 'boolean' }, commit: { type: 'string' }, note: { type: 'string' }, against: { type: 'string' },
     preset: { type: 'string' }, aircraft: { type: 'string', default: 'tourer' }, only: { type: 'string' }, season: { type: 'string', default: 'summer' },
     size: { type: 'string' }, software: { type: 'boolean' }, device: { type: 'string' }, map: { type: 'string' }, details: { type: 'boolean' },
@@ -100,6 +104,9 @@ const streamed = args['no-streamed'] || args.map || args.against || args.softwar
 
 const baselineFile = join(root, 'e2e', 'bench-baseline.json');
 
+/** The made-up tiles asked for (--cross). */
+const asked: string[] = [];
+
 type Reports = Record<string, BenchReport>; // by preset
 /**
  * The same in every run and on every computer, so a little more fails: over this share, and at least this much. Of the shadow
@@ -111,9 +118,9 @@ type Baseline = Record<string, Record<string, Record<Gated, number>>>;
 
 
 /** On this port, or the next free one: another may be serving to a device. lan: to other devices too, with the API (PLAYED). */
-async function serve(outDir: string, port: number, lan = false) {
+async function serve(outDir: string, port: number, lan = false, plugins: Plugin[] = []) {
   // Left out, the proxy is the dev server's (vite.config.ts), which has the API.
-  const server = await preview({ root, logLevel: 'warn', build: { outDir }, preview: { port, host: lan ? '0.0.0.0' : '127.0.0.1', ...(!lan && { proxy: openPlaces() }) } });
+  const server = await preview({ root, logLevel: 'warn', plugins, build: { outDir }, preview: { port, host: lan ? '0.0.0.0' : '127.0.0.1', ...(!lan && { proxy: openPlaces() }) } });
   return { url: server.resolvedUrls!.local[0], server };
 }
 
@@ -335,6 +342,25 @@ async function menu(browser: Browser, urls: Record<string, string>, presets: str
   }
 }
 
+/** The flight across country, of one build or two in turns. Whether nothing was asked for standing still. */
+async function cross(browser: Browser, urls: Record<string, string>, presets: string[]) {
+  const [width, height] = args.size!.split('x').map(Number);
+  const shots = join(perf, 'shots', 'last');
+  let asks = false;
+  for (const preset of presets) {
+    const seen: [string, CrossTimes][] = [];
+    for (let i = 0; i < runs; i++) {
+      for (const [side, url] of inTurn(Object.entries(urls), i)) {
+        console.log(`${preset}: run ${i + 1} of ${runs}${side ? `, ${side}` : ''}`);
+        seen.push([`${side} ${i + 1}`.trim(), await measureCross(browser, url, asked, { preset, throttle: Number(args.throttle), size: { width, height } }, i ? undefined : join(shots, `${preset}-cross${side && `-${side}`}.png`))]);
+      }
+    }
+    console.log(`\n${preset}, CPU ${args.throttle}× slower, ${args.size}: each run`);
+    asks = showCross(seen) || asks;
+  }
+  return !asks;
+}
+
 /** The first seconds of the menu and of a flight, of one build or two in turns: the median of the runs. */
 async function first(urls: Record<string, string>, presets: string[]) {
   for (const map of (args.map ?? STREAMED.map).split(',')) for (const browser of args.on ? ['chromium'] : args.browser.split(',')) for (const fly of args.fly.split(',')) await firstOf(urls, presets, map, browser, fly);
@@ -403,7 +429,7 @@ try {
   const version = currentVersion(); // as the build stamps it
   const here = build(root, args.serve ? 'serve' : args.first ? 'first' : 'here', { ...how, env: args.serve || args.first ? PLAYED : undefined });
   // Each copy of the repo has its own port to serve on (cadet-env-1: 4321), so the address stays as it was.
-  const { url, server } = await serve(here, args.serve ? 4320 + Number(/\d+$/.exec(thisCopy().copy)?.[0] ?? 9) : Number(args.port), args.serve);
+  const { url, server } = await serve(here, args.serve ? 4320 + Number(/\d+$/.exec(thisCopy().copy)?.[0] ?? 9) : Number(args.port), args.serve, args.cross ? [madeWorld(asked)] : undefined);
   servers.push(server);
   if (trees.tree_set) {
     const sets = await fetch(`${url}tree-set/`).then((res) => res.json() as Promise<string[]>);
@@ -421,7 +447,7 @@ try {
   }
   const others: Record<string, string> = {};
   for (const [i, { ref, dir }] of refBuilds.entries()) {
-    const at = await serve(dir, Number(args.port) + 1 + i);
+    const at = await serve(dir, Number(args.port) + 1 + i, false, args.cross ? [madeWorld(asked)] : undefined);
     servers.push(at.server);
     others[refBuilds.length > 1 ? ref : 'before'] = at.url;
   }
@@ -430,6 +456,7 @@ try {
   if (devices) failed = !await onDevices(devices, other ? [{ url: other.url, note: `before (${args.against})` }, { url, note: 'after' }] : [{ url }], presets);
   else if (args.first) await first(other ? { ...others, after: url } : { now: url }, presets);
   else if (args.menu) await menu(browser!, other ? { before: other.url, after: url } : { now: url }, presets);
+  else if (args.cross) failed = !await cross(browser!, other ? { before: other.url, after: url } : { '': url }, presets);
   else if (other) await compare(browser!, other.url, url, presets);
   else {
     const reports: Reports = {}, around: BenchReport[] = [];

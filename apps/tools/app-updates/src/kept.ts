@@ -50,7 +50,7 @@ function keep<P extends string>(app: App, from: Record<P, string>, version: stri
   const time = Date.now().toString(36), files = {} as Record<P, KeptFile>;
   for (const part of Object.keys(from) as P[]) {
     // A name of its own each time: a device may still be downloading the one before.
-    const file = `f-light-${name}-${build}-${time}${part && `-${part}`}${app.system === 'windows' ? '.exe' : '.apk'}`;
+    const file = `cadet-flight-${name}-${build}-${time}${part && `-${part}`}${app.system === 'windows' ? '.exe' : '.apk'}`;
     copyFileSync(from[part], join(folder, file));
     files[part] = { file, bytes: statSync(from[part]).size };
   }
@@ -58,7 +58,7 @@ function keep<P extends string>(app: App, from: Record<P, string>, version: stri
   writeFileSync(`${list}.new`, JSON.stringify(about(files, { version, build, made: new Date().toISOString() }), null, 2) + '\n');
   renameSync(`${list}.new`, list);
   for (const old of readdirSync(folder)) {
-    if (!old.startsWith(`f-light-${name}-`) || mine.includes(old)) continue;
+    if (!old.startsWith(`cadet-flight-${name}-`) || mine.includes(old)) continue;
     try { rmSync(join(folder, old)); } catch { /* being downloaded: the next build takes it away */ }
   }
   return true;

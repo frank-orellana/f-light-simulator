@@ -14,10 +14,9 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Water that reflects the sky.
       - [ ] Aircraft models with finer textures.
 - [ ] Every screen by keyboard and by gamepad: 16 faults, with steps and pictures, in GitHub issue 223 (2027-01-01, every screen at five sizes, EN and ES).
-      - [ ] 3: the new controller's note covers a result's buttons. In flight a gamepad can't answer the note: there it only flies.
       - [ ] 9: with a pad connected, a phone's menu header does not fit (StartMenu.vue).
       - [ ] 15: on a phone on its side the bug report's tab still touches the edge of the menu's first chip; its words are free.
-      - [ ] 16: what is left of the buttons under 44 px: the start menu (36 to 40), the settings (30 to 40), "?" in flight and the new controller's note.
+      - [ ] 16: what is left of the buttons under 44 px: the start menu (36 to 40), the settings (30 to 40) and "?" in flight.
             Elsewhere `ui/fingers.css` gives each a larger target that nobody sees.
 - [ ] In-game menu: the remaining choices in docs/design/README.md, "Built differently from the mocks".
 - [ ] Welcome screen:

@@ -11,10 +11,10 @@ def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 def channel = project.findProperty('flightChannel') ?: ''
 
 android {
-    namespace = "com.flightsimulator.flight"
+    namespace = "com.cadetflight.simulator"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.flightsimulator.flight"
+        applicationId "com.cadetflight.simulator"
         minSdkVersion rootProject.ext.minSdkVersion
         // The build number: Android then refuses an older one over a newer (adb install -d allows it).
         versionCode((project.findProperty('flightBuild') ?: '1') as Integer)

@@ -49,15 +49,28 @@ function holdWelcome() {
     card.closest('.welcome')!.classList.add('held');
   }).observe(document, { childList: true, subtree: true });
 }
-/** In the page, before its scripts: a gamepad at rest, whose buttons are in __down. */
-function pretend() {
+/**
+ * In the page, before its scripts: the strip along the bottom stays until it is answered, as with the mouse over it. A note on a
+ * controller goes by itself after some seconds, so by chance a screen was seen with it or without. asks: the server has the player asked about usage reports.
+ */
+function holdStrip(asks: boolean) {
+  new MutationObserver(() => {
+    const strip = document.querySelector('section.strip');
+    if (strip && !Object.hasOwn(strip, 'matches')) Object.assign(strip, { matches: (selector: string) => selector === ':hover' || Element.prototype.matches.call(strip, selector) });
+  }).observe(document, { childList: true, subtree: true });
+  const media = matchMedia, send = fetch;
+  globalThis.matchMedia = (query) => media.call(globalThis, query === '(hover: hover)' ? 'all' : query);
+  globalThis.fetch = (what, how) => (String(what).endsWith('/v1/usage/ask-first') ? Promise.resolve(Response.json({ ask: asks })) : send.call(globalThis, what, how));
+}
+/** In the page, before its scripts: a gamepad at rest, whose buttons are in __down. known: one that the game has a set-up for. */
+function pretend(known: boolean) {
   Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); // automation: the game would ignore controllers
   const page = globalThis as unknown as Pretend;
   page.__down = [];
   page.__reads = 0;
   navigator.sendBeacon = () => true; // its telemetry is no player's
   navigator.getGamepads = () => (page.__reads++, [{
-    id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, mapping: 'standard', connected: true, timestamp: performance.now(), axes: [0, 0, 0, 0],
+    id: known ? 'Xbox 360 Controller (XInput STANDARD GAMEPAD)' : 'Long Name USB Flight Stick (Vendor: 0e0f Product: 1234)', index: 0, mapping: known ? 'standard' : '' as GamepadMappingType, connected: true, timestamp: performance.now(), axes: [0, 0, 0, 0],
     buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: page.__down.includes(i), touched: false, value: page.__down.includes(i) ? 1 : 0 })),
   }]) as unknown as Gamepad[];
 }
@@ -144,13 +157,16 @@ const click = async (page: Page, selector: string, nth = 0) => {
   await page.locator(selector).filter({ visible: true }).nth(nth).click({ timeout: SLOW });
   await page.waitForTimeout(200);
 };
-const NOTE = '.calibrate-prompt button'; // on a new controller: its set-up, looks right, later
+const STRIP = 'section.strip', NOTE = `${STRIP} button`; // on a new controller: its set-up, looks right, later
 type Open = (page: Page, noted?: boolean) => Promise<unknown>;
-/** The menu's first page, the note on the new controller answered, or left. */
+/** The menu's first page, the note on the new controller answered, or the strip left as it is. */
 const toModes: Open = async (page, noted) => {
   await page.locator('.start').waitFor();
   await page.locator(NOTE).first().waitFor();
-  if (!noted) await click(page, NOTE, 1);
+  if (!noted) {
+    await click(page, NOTE, 1);
+    await page.locator(STRIP).waitFor({ state: 'detached' });
+  }
   const modes = page.locator('.start .modes').filter({ visible: true }), back = page.locator('.start header button.icon').first();
   await modes.or(back).first().waitFor();
   if (!await modes.count()) await back.click();
@@ -180,8 +196,8 @@ const lessonOver = async (page: Page) => {
   await result.waitFor();
 };
 const racer: Profile['flight'] = { aircraft: 'racer', mode: 'freeflight', map: 'marshfield' };
-/** inFlight: the controller flies there, and its Start opens the menu: the d-pad goes through nothing. */
-interface Screen { name: string; open: Open; profile?: Partial<Profile>; noted?: true; inFlight?: true }
+/** noted: with the strip along the bottom. asked: about usage reports. noPad: no d-pad there: in flight the controller flies, and its Start opens the menu, or it is one that the game does not know. */
+interface Screen { name: string; open: Open; profile?: Partial<Profile>; noted?: true; asked?: true; unknown?: true; noPad?: true }
 const SCREENS: Screen[] = [
   { name: 'welcome', profile: { showWelcome: true }, open: (page) => page.locator('.welcome.held').waitFor() },
   { name: 'menu, flight modes', open: toModes },
@@ -199,17 +215,18 @@ const SCREENS: Screen[] = [
   { name: 'guided calibration', open: async (page) => { await setup(page); await click(page, '.cs header button.accent'); await page.locator('.gc').waitFor(); } },
   { name: 'layout editor', open: async (page) => { await settings(3)(page); await click(page, '.settings .main button.ctl:not(.seg *)', -1); await page.locator('.osd.editing').waitFor(); } },
   { name: 'bug report', open: async (page) => { await toModes(page); await page.keyboard.press('F9'); await page.locator('.bug .dlg').waitFor(); } },
-  { name: 'flight', open: flight(1), inFlight: true },
-  { name: 'flight, quad', profile: { flight: racer }, open: flight(1), inFlight: true },
-  { name: 'flight, a lesson', open: flight(0), inFlight: true },
-  { name: 'flight, a race', open: flight(2), inFlight: true },
-  { name: 'flight, a mission', open: flight(3), inFlight: true },
+  { name: 'flight', open: flight(1), noPad: true },
+  { name: 'flight, quad', profile: { flight: racer }, open: flight(1), noPad: true },
+  { name: 'flight, a lesson', open: flight(0), noPad: true },
+  { name: 'flight, a race', open: flight(2), noPad: true },
+  { name: 'flight, a mission', open: flight(3), noPad: true },
   { name: 'flight, paused', open: flight(1, async (page) => { await page.keyboard.press('Escape'); await page.locator('.start').waitFor(); }) },
   { name: 'controls card', open: flight(1, async (page) => { await page.locator('.controls-help').evaluate((el: HTMLElement) => { el.click(); }); await page.locator('#controls-card-title').waitFor(); }) },
   { name: 'a lesson\'s result', open: flight(0, lessonOver) },
   { name: 'new controller, over the menu', noted: true, open: mode(1) },
-  { name: 'new controller, in flight', noted: true, open: flight(1), inFlight: true },
-  { name: 'new controller, over a result', noted: true, open: flight(0, lessonOver) },
+  { name: 'new controller, in flight', noted: true, open: flight(1), noPad: true },
+  { name: 'unknown controller, over the menu', noted: true, unknown: true, open: mode(1), noPad: true },
+  { name: 'usage question, over the menu', noted: true, asked: true, open: async (page) => { await page.locator(`${STRIP} [role=status]`).waitFor(); await mode(1)(page, true); } },
 ];
 
 const found: Faults = {}, said = new Map<string, string>(), looked = new Set<string>(), broken: string[] = [];
@@ -220,7 +237,8 @@ async function look(lang: string, { touch, sizes }: (typeof DEVICES)[number], sc
   const started = Date.now();
   // Each in a browser of its own, as it were: what the last one kept would be there too.
   const context = await browser.newContext({ locale: lang === 'es' ? 'es-ES' : 'en-US', userAgent: WINDOWS, hasTouch: touch, isMobile: touch, reducedMotion: 'reduce' });
-  await context.addInitScript(pretend);
+  await context.addInitScript(pretend, !screen.unknown);
+  await context.addInitScript(holdStrip, !!screen.asked);
   await context.addInitScript(auditTools);
   await context.addInitScript(holdWelcome);
   const page = await context.newPage();
@@ -257,7 +275,7 @@ async function look(lang: string, { touch, sizes }: (typeof DEVICES)[number], sc
       await page.waitForTimeout(200);
       const at = `${lang} ${sizeName(size)}`;
       for (const c of await twice(() => unreachedByTab(page), ({ id }) => id, listed(at, 'not by Tab'))) note(at, 'not by Tab', c);
-      if (!screen.inFlight) for (const c of await twice(() => unreachedByPad(page), ({ id }) => id, listed(at, 'not by the d-pad'))) note(at, 'not by the d-pad', c);
+      if (!screen.noPad) for (const c of await twice(() => unreachedByPad(page), ({ id }) => id, listed(at, 'not by the d-pad'))) note(at, 'not by the d-pad', c);
       looked.add(`${screen.name} ${at}`);
     }
   } catch (err) {

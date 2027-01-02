@@ -18,6 +18,7 @@ import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import type { FieldMap } from '@f-light/core/map';
 import { treeSolids, type TreeSolids } from '@f-light/core/trees';
 import { treeFolder } from './treeSet';
+import { drawFrames, renderScene } from '../render/frames';
 import { receiveShade } from '../render/sceneryShade';
 import { createSun } from '../render/sun';
 import { loadTrees, modelMeshes, treeMeshes } from '../render/vegetation';
@@ -103,8 +104,8 @@ const triangles = near.map((parts) => parts.reduce((sum, mesh) => sum + mesh.get
 label.textContent = `kinds ${trees.info.kinds.join('/')} (front to back) | near ${triangles} tris | billboards ${meshes.billboards[0].getTotalIndices() / 3} tris | impostor ${meshes.impostor.subMeshes[0].indexCount / 3}`;
 
 const aircraft = [MeshBuilder.CreateBox('aircraft', { size: 0.01 }, scene)]; // without one Babylon leaves all shadows out
-engine.runRenderLoop(() => {
+drawFrames(scene, () => {
   sun.update('all', false, aircraft, camera.target, casting, camera.target, () => 0);
-  scene.render();
+  renderScene(scene);
 });
 window.addEventListener('resize', () => engine.resize());

@@ -486,7 +486,7 @@ keep rotor RPM in green, watch low-G and vortex ring warnings.)*
   unlocked achievements (the lesson's, and the track's when it finishes).
 - **Assist:** a pilot may fly a lesson in another assist level, except where the lesson sets
   `requireAssist` (`fpv-drone-acro`: `acro`), which warns when switched away.
-- **Telemetry** (`packages/core/src/telemetry.ts`, anonymous, opt-out, no IPs; ARCHITECTURE.md):
+- **Telemetry** (`packages/core/src/telemetry.ts`, anonymous, opt-out or asked first, no IPs; ARCHITECTURE.md):
   `tutorial_start` `{ tutorial, track, aircraft, map, assist, xr }` and `tutorial_finish`
   `{ tutorial, aircraft, completed, stepReached, attempts, seconds, xr }`, to see where players
   get stuck. `completed` means every step was done (the grade is not sent); a lesson left,

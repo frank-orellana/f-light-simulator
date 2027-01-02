@@ -36,15 +36,15 @@ test('email detection and default display name avoid exposing email addresses', 
 });
 
 test('public names reject disguised roles, branding and profanity in both languages', () => {
-  for (const name of ['Аdmіn', 'ＯＦＦＩＣＩＡＬ', 'ѕupp0rt', 'stаff', 'm.o.d', 'F-Light Team', 'a\u200bdmin']) {
+  for (const name of ['Аdmіn', 'ＯＦＦＩＣＩＡＬ', 'ѕupp0rt', 'stаff', 'm.o.d', 'F-Light Team', 'Cadet Flight', 'The C4det-Fl1ght Team', 'a\u200bdmin']) {
     assert.deepEqual(validateDisplayName(name), { ok: false, error: 'reserved' }, name);
   }
-  for (const handle of ['4dm1n', 'official_team', 'f_l1ght', 'mod01']) assert.equal(validateHandle(handle).ok, false);
+  for (const handle of ['4dm1n', 'official_team', 'f_l1ght', 'cadet_flight', 'mod01']) assert.equal(validateHandle(handle).ok, false);
   for (const name of ['f.u.c.k', 'shіt', 'mierda', 'sh1t123']) {
     assert.deepEqual(validateDisplayName(name), { ok: false, error: 'profanity' }, name);
   }
   assert.deepEqual(validateHandle('pilot_sh1t'), { ok: false, error: 'profanity' });
-  for (const name of ['Cassidy', 'Model Pilot', 'José', '飛行士', 'Flight School']) {
+  for (const name of ['Cassidy', 'Model Pilot', 'José', '飛行士', 'Flight School', 'Air Cadet']) {
     assert.equal(validateDisplayName(name).ok, true, name);
   }
 });
