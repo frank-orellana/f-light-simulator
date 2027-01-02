@@ -9,7 +9,7 @@ import { finishSite, LOGIN_SCOPES, loginProblem, siteFiles, siteHeaders, siteNam
 const SITE = ['index.html', '_headers', 'play/index.html', 'play/version.json', 'play/content/index.json'];
 
 test('the site has a plain host name of its own', () => {
-  assert.equal(siteName(new URL(TEST_SITE).hostname), 'f-light-test.frank-orellana.com');
+  assert.equal(siteName(new URL(TEST_SITE).hostname), 'test.cadetflight.com');
   for (const name of ['https://play.example.com', 'play.example.com/', 'localhost', 'Play.example.com', 'a..b', "a.b'c", '-a.example.com']) assert.throws(() => siteName(name), /Not a host name/, name);
   assert.throws(() => siteName(new URL(TEST_API).hostname), /needs a name of its own/);
 });

@@ -218,7 +218,7 @@
     },
     "test-site": {
       "summary": "Our test server and test site: a whole checkpoint for testers, or one part: the API, the web game, flights on the site, the database here or back.",
-      "details": "`checkpoint` does all of it, with the maps' drafts and the four test apps; without --yes it only says what it would do. By hand: `deploy-api` first, then `deploy-web` (https://f-light-test.frank-orellana.com; needs `wrangler login`, and a terminal or --yes). The server is named in ~/.f-light/test-server.json. `backup` copies its database to ~/.f-light/backups/api-test while the API runs: it can hold e-mail addresses, never put it in the repo. `restore FILE` puts one back and asks you to type restore: run that one in a terminal.",
+      "details": "`checkpoint` does all of it, with the maps' drafts and the four test apps; without --yes it only says what it would do. By hand: `deploy-api` first, then `deploy-web` (https://test.cadetflight.com; needs `wrangler login`, and a terminal or --yes). The server is named in ~/.f-light/test-server.json. `backup` copies its database to ~/.f-light/backups/api-test while the API runs: it can hold e-mail addresses, never put it in the repo. `restore FILE` puts one back and asks you to type restore: run that one in a terminal.",
       "category": "data",
       "runnable": true,
       "supportsArgs": true,

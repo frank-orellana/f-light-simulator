@@ -1,6 +1,6 @@
 # Landing page of the test site
 
-The first page of https://f-light-test.frank-orellana.com, in English (`/`) and Spanish (`/es/`); the game is at `/play/`.
+The first page of https://test.cadetflight.com, in English (`/`) and Spanish (`/es/`); the game is at `/play/`.
 Its design: `docs/design/README.md`, direction A. No framework and no packages: `buildLanding()` in `build.ts` fills in the
 page and writes it to a folder. The step that puts the test site together calls it (`scripts/webTestSite.ts`).
 

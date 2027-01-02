@@ -72,10 +72,10 @@ email-only staging test, start with Cloudflare and **one** mail provider. Google
 
 ### Test site
 
-`https://f-light-test.frank-orellana.com`: a landing page, and the web game at `/play/` with the test server's API. Online since 2026-12-30, without accounts for now (DECISIONS.md, Accounts).
+`https://test.cadetflight.com`: a landing page, and the web game at `/play/` with the test server's API. Online since 2026-12-30, without accounts for now (DECISIONS.md, Accounts).
 The steps, who does each and how to check: [The test site](../../apps/server/README.md#the-test-site).
 
-- [ ] Once the LLC exists and Frank wants accounts in the test builds: `TEST_ACCOUNTS` to true (`apps/web/testServers.ts`), the landing page's list of what is not sent
+- [ ] Once the LLC exists and Frank wants accounts in the test builds: first the test API to cadetflight.com, the site's domain now, or browsers hold the session cookie back; then `TEST_ACCOUNTS` to true (`apps/web/testServers.ts`), the landing page's list of what is not sent
       names the account again and its text on bugs "Contact me", his sign-in settings on the test server (step 3), and a deploy. To look at then: the session cookie over https, and
       Google, Steam and email with real accounts.
 - [ ] Backups by themselves (a timer) and a copy off that machine and this computer, once the data there matters: `pnpm test-site backup` is by hand.

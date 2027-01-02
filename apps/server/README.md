@@ -118,18 +118,21 @@ goes in front (it must set `cf-connecting-ip`, by which requests are limited).
 - Its sign-in is not switched on yet: [The test site](#the-test-site), step 3. About 145 MB of memory with the world's airports in it.
 
 ### The test site
-`https://f-light-test.frank-orellana.com`, beside that API: open to everybody who has the link, not for search engines. `pnpm test-site deploy-web`
+`https://test.cadetflight.com`, beside that API: open to everybody who has the link, not for search engines. `pnpm test-site deploy-web`
 publishes it as a Cloudflare Worker with files only (`f-light-web-test`); the DNS record and the certificate come with it. At `/` the landing page
 (`apps/landing`), at `/play/` the web game built with Vite mode `test`: the test API and Test store, drafts shown, tag `web-test`.
 A file that is not there is a real 404 in both. `--dry-run` does all but publish and says what publishing still needs.
 
-In this order. (Another name must be on the API's domain, or browsers hold the session cookie back.)
+The old address, `f-light-test.frank-orellana.com`, sends people on with the path they asked for: the Worker `f-light-web-test-old`, one line of code
+(`fetch: (r) => { const u = new URL(r.url); return Response.redirect('https://test.cadetflight.com' + u.pathname + u.search, 302); }`). It goes about 2027-02-01 (docs/todo/platforms.md).
+
+In this order. (Before accounts are on here, the API has to move to cadetflight.com too: browsers hold the session cookie back between two domains.)
 
 1. **Log in (Frank, once).** wrangler, with what this needs and no more:
    `pnpm --filter @f-light/server exec wrangler login --scopes account:read user:read workers:write workers_scripts:write workers_routes:write zone:read`.
    A login for `pnpm db:pull` or the production Worker needs more (`d1:write`) and replaces this one.
 2. **API first (agent).** `pnpm test-site backup`, then `pnpm test-site deploy-api`: the new site needs the new API, never the other way round. It applies the migrations the
-   server lacks. Check: `curl -si -H "Origin: https://f-light-test.frank-orellana.com" https://api-test.frank-orellana.com/v1/health` has `access-control-allow-origin` with that name.
+   server lacks. Check: `curl -si -H "Origin: https://test.cadetflight.com" https://api-test.frank-orellana.com/v1/health` has `access-control-allow-origin` with that name.
 3. **Sign-in (Frank).** Not before his LLC exists (docs/DECISIONS.md, Accounts): the test builds have no accounts (`TEST_ACCOUNTS` in `apps/web/testServers.ts`). Not before step 2: only from migration 0014 on are Google's tokens not stored. On the server:
 
    ```sh
