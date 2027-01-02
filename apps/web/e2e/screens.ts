@@ -544,6 +544,8 @@ const flightCode = (preset: GraphicsPreset) => Object.assign(async (page: Page, 
   page.on('request', code);
   await page.locator('.stage .drag').waitFor({ timeout: SLOW });
   do await page.waitForTimeout(500); while (Date.now() - asked < 3000);
+  // The controller's note goes by itself about now, and Fly moves down with the menu's edge: a press just then is lost.
+  await page.locator('section.strip').waitFor({ state: 'detached', timeout: SLOW });
   flying = true;
   await page.locator('button.fly').first().click();
   await page.locator('button.fly').waitFor({ state: 'detached', timeout: SLOW });
