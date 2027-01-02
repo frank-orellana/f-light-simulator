@@ -137,7 +137,7 @@ test('what only the looser rules let in goes if it is green or afloat, unless a 
   // Three alike, cut into narrow pieces by machines: on land, in leaves, in water.
   const blocks = [[10, 10], [60, 10], [60, 60]] as const;
   for (const [x, z] of blocks) put(x, z, x + 24, z + 24, (a, b) => 40 + (Math.floor(a / 3) + Math.floor(b / 3)) % 2 * 3);
-  for (let o = 0; o < s.hits.length; o++) if (o % W * CELL > 48 && o / W * CELL > 48) { s.hits[o] = 0; s.sum[o] = 0; }
+  for (let o = 0; o < s.hits.length; o++) if (o / W * CELL > 44) { s.hits[o] = 0; s.sum[o] = 0; }
   const late = new Uint8Array(W * H), top = findRoofs(s, RULES, late), all = blocks.map(([x, z]) => has(top, x + 12, z + 12));
   assert.deepEqual(all, [true, true, true]);
   late.fill(1);
