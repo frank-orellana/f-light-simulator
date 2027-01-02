@@ -472,7 +472,7 @@ onBeforeUnmount(() => {
 });
 const deviceOptions = computed(() => props.devices.map((d) => ({ value: d.index, text: d.ready ? d.name : t.controllerNotSetUp(d.name) })));
 const typeOptions = computed(() => CONTROLLER_TYPES.map((k) => ({ value: k, text: t.controllerTypes[k] })));
-const modeOptions = computed(() => STICK_MODES.map((m) => ({ value: m, text: t.stickModes[m] })));
+const modeOptions = computed(() => STICK_MODES.map((m) => ({ value: m, text: t.stickModeName(m) })));
 const copyOptions = computed(() => [
   { value: '', text: t.chooseController, disabled: true }, ...props.others.map((o) => ({ value: o.key, text: o.label })),
 ]);
@@ -515,6 +515,7 @@ const copyOptions = computed(() => [
               </label>
               <label v-if="asksMode" class="line">{{ t.guided.stickMode }}
                 <Dropdown :value="mode" :options="modeOptions" @focus="stay" @change="mode = $event" />
+                <span class="muted does">{{ t.stickModes[mode] }}</span>
               </label>
               <div class="line load">
                 <span v-if="loaded" class="got">{{ t.guided.load.loaded }}</span>
@@ -622,6 +623,7 @@ const copyOptions = computed(() => [
   </div>
 </template>
 
+<style scoped src="./fingers.css"></style>
 <style scoped>
 .gc {
   position: fixed; inset: 0; z-index: 20; container-type: size; overflow: hidden;
@@ -669,6 +671,8 @@ p { margin: 0; color: #c2d0dc; max-width: 560px; }
 .card { display: flex; flex-direction: column; gap: 8px; width: min(100%, 420px); max-height: 100%; overflow: auto; text-align: left; }
 .art.done .card { flex: 0 1 auto; min-height: 0; }
 .line { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; background: #17222e; border: 1px solid transparent; }
+.line:has(.does) { flex-wrap: wrap; }
+.does { flex: 1 1 100%; font-size: 13px; }
 .line.lit { border-color: #3ecf8e; }
 .load { flex-direction: column; align-items: stretch; background: transparent; border: 1px dashed #2c3d4e; gap: 6px; font-size: 13px; }
 .load .row { display: flex; gap: 8px; align-items: center; }

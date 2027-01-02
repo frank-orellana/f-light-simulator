@@ -290,6 +290,7 @@ const resultText = { sending: () => t.bug.onItsWay, sent: () => t.bug.sent, kept
   </div>
 </template>
 
+<style scoped src="./fingers.css"></style>
 <style scoped src="./bugButtons.css"></style>
 <style scoped>
 .bug { color: #eef3f7; font: 15px/1.4 system-ui, sans-serif; }
@@ -300,9 +301,10 @@ textarea:focus-visible { outline: 3px solid #6fd0ff; outline-offset: 2px; }
   width: 24px; min-height: 40px; padding: 0; border-left: 0; border-radius: 0 8px 8px 0; background: rgb(13 20 28 / 0.6); opacity: 0.55;
 }
 .tab:hover, .tab:focus-visible, .tab.seen { opacity: 1; }
+.tab::after { content: none; }
 .tab::before { content: ''; position: absolute; inset: -4px -8px -4px 0; } /* a finger's width */
 .tab svg { display: block; width: 18px; height: 18px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
-.tab.seen::after { content: ''; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: #ff5a4f; }
+.tab.seen::after { content: ''; left: auto; transform: none; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: #ff5a4f; }
 .count { position: absolute; right: 2px; bottom: 1px; font-size: 10px; line-height: 1; font-weight: 700; }
 .alert {
   position: fixed; left: calc(32px + env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); z-index: 110; display: flex; align-items: center; gap: 8px;
@@ -327,7 +329,7 @@ h2 { font-size: 19px; }
 textarea {
   flex: 1; min-height: 130px; box-sizing: border-box; width: 100%; padding: 10px; resize: vertical; font: inherit; color: inherit; background: #0a1017; border: 1px solid #2c3d4e; border-radius: 8px;
 }
-.add { align-self: flex-start; display: flex; align-items: center; min-height: 40px; box-sizing: border-box; padding: 0 14px; border: 1px dashed #4a6076; border-radius: 8px; cursor: pointer; }
+.add { align-self: flex-start; display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border: 1px dashed #4a6076; border-radius: 8px; cursor: pointer; }
 .add input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .add:focus-within { outline: 3px solid #6fd0ff; outline-offset: 2px; }
 .added { margin: 0; padding: 0; list-style: none; }
@@ -338,7 +340,7 @@ textarea {
 .along { color: #a9b8c6; font-size: 13px; }
 .along { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
 .along span { flex: 1 1 100%; }
-.along label { min-height: 36px; color: #eef3f7; font-size: 14px; }
+.along label { min-height: 44px; color: #eef3f7; font-size: 14px; }
 .along .contact { flex: 1 1 100%; }
 .contact input { flex: none; }
 .along label { display: flex; align-items: center; gap: 6px; }
@@ -368,6 +370,14 @@ textarea {
   .alert { top: 50px; transform: none; }
   .dlg { --pad: 12px; gap: 8px; }
   textarea { min-height: 70px; }
+}
+/* A phone: no wider than the screens' own margin, so it covers none of their words. The same finger finds it. */
+@media (orientation: portrait) and (max-width: 500px), (orientation: landscape) and (max-height: 500px) {
+  .tab { width: 12px; border-radius: 0 6px 6px 0; }
+  .tab svg { width: 11px; height: 11px; stroke-width: 2.4; }
+  .tab::before { right: -19px; }
+  .tab.seen::after { top: 2px; right: 2px; }
+  .count { right: 1px; }
 }
 /* Written in over a keyboard: the words fill what it leaves. */
 .low { --top: max(4px, env(safe-area-inset-top)); place-items: start center; padding: var(--top) 4px 4px; } /* Android shows its status bar with the keyboard */

@@ -98,6 +98,7 @@ function takeOut() {
   </div>
 </template>
 
+<style scoped src="./fingers.css"></style>
 <style scoped src="./bugButtons.css"></style>
 <style scoped>
 .picture { min-width: 0; }
@@ -114,10 +115,11 @@ canvas.pen { touch-action: none; outline: 2px solid #ff5a4f; }
 .small.out { opacity: 0.45; }
 .under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; min-height: 40px; font-size: 13px; }
 .under span { color: #a9b8c6; }
-.under label { display: flex; align-items: center; gap: 6px; }
+.under label { min-height: 44px; display: flex; align-items: center; gap: 6px; }
 .under button { min-height: 36px; padding: 0 10px; white-space: nowrap; }
 .strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 6px; }
 .small { width: 64px; height: 44px; padding: 0; overflow: hidden; }
+.small::after { content: none; }
 span.small { box-sizing: border-box; border: 1px dashed #4a6076; border-radius: 8px; }
 .small[aria-pressed=true] { outline: 2px solid #6fd0ff; }
 .small img { display: block; width: 100%; height: 100%; object-fit: cover; }

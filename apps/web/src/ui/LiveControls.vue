@@ -149,7 +149,9 @@ function clear(name: ControlName) {
 </template>
 
 <style scoped src="./setupRows.css">
-.middle { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; flex: 1 1 100%; }
+/* Narrower than its list's longest choice, the words stay whole and the list goes below them. */
+.middle { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; flex: 1 1 100%; min-width: 0; }
+.middle select { max-width: 100%; }
 .middle-note { flex: 1 1 100%; }</style>
 <style scoped>
 @container (max-width: 420px) or (max-height: 420px) { .inline-demo { display: none; } }
