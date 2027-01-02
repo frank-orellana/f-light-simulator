@@ -69,7 +69,7 @@ test('mails', () => {
 
 test('the landing page', () => {
   const folder = mkdtempSync(join(tmpdir(), 'landing-'));
-  buildLanding(folder, { build: '1', date: new Date() });
+  buildLanding(folder, { build: '1', date: new Date(), contact: 'players@example.com' });
   for (const file of ['index.html', 'es/index.html']) {
     const text = readFileSync(join(folder, file), 'utf8');
     assert.ok(found(text, /<title>(.*)<\/title>/).startsWith(GAME_NAME));

@@ -46,8 +46,7 @@ test('it has the contact address, and is not made without a real one', () => {
   for (const [name] of PAGES) assert.match(site.page(name), /<a href="mailto:players@example\.com">players@example\.com<\/a>/);
   for (const contact of ['CONTACT-ADDRESS-FROM-FRANK', '', '[contact address]', 'name@', 'a b@example.com', '"@example.com'])
     assert.throws(() => build({ contact }), /no contact address yet/, contact);
-  // What contact.ts holds: Frank's address, or a placeholder that the build refuses.
-  assert.ok(!contactProblem(CONTACT) || CONTACT === 'CONTACT-ADDRESS-FROM-FRANK');
+  assert.equal(contactProblem(CONTACT), undefined);
 });
 
 test('the build, its time and the first download are as given; a download not known has no line', () => {
