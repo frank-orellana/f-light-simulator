@@ -415,6 +415,7 @@
           "name": "--menu",
           "description": "Measures how long the start menu aircraft preview and flight launch take."
         },
+        { "name": "--cross", "description": "A flight of 12 km away from the map over made-up ground, photos, trees, houses and streets that stream in: frames and tasks over 50 and 100 ms. Fails when tiles are asked for while the camera stands still." },
         { "name": "--first", "description": "How smooth the menu until Fly and a flight's first 30 s are, cold and warm, as played: long frames and the time lost in them (use with --map, --preset, --against, --runs). Firefox fills the main screen meanwhile." },
         { "name": "--browser <name>", "description": "With --first: firefox (default) or chromium (without a window).", "example": "--browser chromium" },
         { "name": "--why", "description": "With --first: also what ran in each long frame (slower)." },
