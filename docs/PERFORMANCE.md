@@ -1247,7 +1247,9 @@ been worth 234 k -> 156 k triangles and 48-50 -> 56-57 fps on the kPad. Around M
 - Ribbons are cut along the drawn ground's triangles (`render/onGround.ts`): laid on core `heightAt` the ground showed through.
   Taxiways, aprons and their lines (`render/worldAeroways.ts`) are laid by the same code, a tile a build job of steps of about 1 ms (a large apron's outline 3). They are
   laid once, on the exact ground, and again only where its height has moved over 1 cm: not for its coarser far versions.
-- Where streets cross, the stencil lets one of them paint each pixel.
+- Where streets cross, the stencil lets one of them paint each pixel. What is on a deck or a bank is laid first, so that it wins over the ground's.
+- Roads over bridges ([AIRPORTS.md](AIRPORTS.md), "Where a bridge meets the land") are in the same squares: no draw and no material more, about 100 to 130 triangles a square that has
+  any (at most 5,000, in Boston). A square whose bridges come or go is made again while the old one stays. On the PC a step of it takes 0.3 ms as a rule, 2 ms in one of 20, 16 ms at worst. Not measured on a phone.
 - A tile is made in steps (a part of the ground, or 16 stretches of street), 1 ms a frame, from 250 m before it shows; one that should show
   already, 8 ms a frame. The nearest one is made while the map loads, wherever it is, which also builds the shader, and the last one is kept. Before,
   the first tile and its shader came in flight: on the Blackview two frames of 63 to 128 ms, 92 and 96 frames into `flight`, with any trees. They are gone.
