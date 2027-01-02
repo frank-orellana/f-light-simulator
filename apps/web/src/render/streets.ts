@@ -66,6 +66,8 @@ const ROUND = 150;
 const MOVED = 0.1;
 /** Decks are not set back in depth as the ground is, and come 8 steps forward as roofs do (houses.ts): a road on them comes forward by what the material goes back and so much more, in steps of the buffer. */
 const BACK = 33, AHEAD = 16;
+/** In the vertex shader: on a deck, or the bank at its end. Those cast shadows, so the road on them is looked up in the shadow maps as they are, or takes the deck's own in stripes. */
+const ON_DECK = `(length(normal) > ${(RAISED.deck - 0.02).toFixed(2)} && length(normal) < ${(RAISED.bank + 0.02).toFixed(2)})`;
 /** The bit of the stencil that says a street is painted here. */
 const STENCIL = 1;
 const NO_CLEARANCE = { ends: 0, sides: 0, other: 0 };
@@ -125,7 +127,7 @@ export function createStreets(scene: Scene, map: FieldMap, parts: readonly Terra
   material.stencil.opStencilDepthPass = Constants.REPLACE;
   noShine(material);
   new StreetFade(material, reach);
-  receiveShade(material, false);
+  receiveShade(material, ON_DECK);
   detailGround(material, scenery, 'paving');
   material.freeze(); // never changed
 
