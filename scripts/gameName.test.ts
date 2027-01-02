@@ -11,8 +11,8 @@ import { appTitle } from '../apps/web/appTitle.ts';
 import { GAME_NAME, GAME_SHORT } from '../packages/core/src/gameName.ts';
 
 const read = (file: string) => readFileSync(join(import.meta.dirname, '..', file), 'utf8');
-/** Not the packages (@f-light/core) nor what is kept under it (f-light.profile, f-light:places): no player sees those. */
-const OLD = /(?<!@)\bf-light(?![/.:]\w)|(?<!Cadet )\bflight sim(ulator)?\b/i;
+/** Not the packages (@f-light/core) nor what is kept under it (f-light.profile, ~/.f-light): no player sees those. */
+const OLD = /(?<![@.])\bf-light(?![/.:]\w)|(?<!Cadet )\bflight sim(ulator)?\b/i;
 const found = (text: string, pattern: RegExp) => { const [, match] = pattern.exec(text) ?? []; assert.ok(match, String(pattern)); return match; };
 
 test('page titles, the manifest and the labels of the apps', () => {
