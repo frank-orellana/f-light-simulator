@@ -1,0 +1,20 @@
+name: temp-frames
+on: { push: { branches: [tmp/field-frames] } }
+permissions: { contents: read }
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { preset: [medium, high], rate: [2, 4] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { fetch-depth: 20 }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @f-light/web exec playwright install chromium
+      - run: |
+          F=apps/web/src/render; cp -r $F /tmp/after
+          git checkout -q 4db5a261 -- $F && python3 mark.py && node apps/web/e2e/slow.ts before ${{ matrix.rate }} 4 ${{ matrix.preset }}
+          cp /tmp/after/* $F/ 2>/dev/null || true; python3 mark.py && node apps/web/e2e/slow.ts after ${{ matrix.rate }} 4 ${{ matrix.preset }}
