@@ -16,7 +16,7 @@ import type { Scene } from '@babylonjs/core/scene';
 /** Metres out to which the ground keeps its whole offset: as far as aeroways are drawn (worldAeroways.ts). */
 const WHOLE_TO = 3500;
 /** Clip space runs from -w to w, and a depth buffer has 24 bits: one step is this times w. */
-const STEP = 2 / 2 ** 24;
+export const DEPTH_STEP = 2 / 2 ** 24;
 /** A skirt goes back by so much of what the slope does to the ground: its own normal is the ground's only about. Nothing but sky is behind it. */
 const SKIRT = 1.5;
 
@@ -43,7 +43,7 @@ class GroundOffset extends MaterialPluginBase {
     return {
       CUSTOM_VERTEX_DEFINITIONS: 'uniform highp float skirtBack;',
       CUSTOM_VERTEX_MAIN_END: `{
-        float groundStep = ${STEP.toExponential(8)} * gl_Position.w;
+        float groundStep = ${DEPTH_STEP.toExponential(8)} * gl_Position.w;
         float groundFar = ${WHOLE_TO.toFixed(1)} / max(gl_Position.w, ${WHOLE_TO.toFixed(1)});
         float groundBack = min(float(GROUND_BACK) * groundFar * groundFar, 0.5 * (gl_Position.w - gl_Position.z) / groundStep);
         gl_Position.z -= (float(GROUND_BACK) - max(groundBack, 0.0)) * groundStep;
