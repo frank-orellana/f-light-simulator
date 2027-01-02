@@ -56,6 +56,11 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Decks after the rule for stacked roads (`pnpm places scan rank`; trial `stacked`, to be swapped in): at SFO 28 m roofs of the terminals are missing in strips 7 to 8 m wide
             (37.61670,-122.38929; 37.61465,-122.38850; 37.61781,-122.38729), which are roofs, not tracks; in Alexandria a building of the open map covers the Metro's track (38.80221,-77.06895: 32 m, the scan
             has the track at 11 m); a footbridge with lower ramps beside it comes out 1 m low (42.35607,-71.07338).
+- [ ] Heights and missing buildings after the rules of `seaHeights.ts` and `mapHeights.ts` ([AIRPORTS.md](../AIRPORTS.md); trial `heights`, to be swapped in):
+      - [ ] Reagan National's northern Terminal 2 garage is missing (38.85385,-77.04532: 76 x 132 m, 14 m high): `scans/national.json` says that all there is built, and its shapes have only scraps of it.
+      - [ ] Waterfront Station in Washington (38.8777,-77.0175, five buildings) is 8 m too low: the city's model has that block 8 m lower than it is.
+      - [ ] Heights that the open map does know and the scan has lower, mostly houses in Maryland and Virginia by 4 to 6 m: the scan may be older, so no rule lowers them.
+      - [ ] Zurich's buildings at their heights from the sea, as Boston's (`swissModels.ts` counts them from a ground of its own; no scan is set up to check it against).
 - [ ] GPS support: start at the closest airport (2026-12-18, Frank).
 - [ ] A Japanese garden and a minigolf course (Frank's idea, 2026-12-22). Their models are ready, as sets of the
       model catalogue (MODELS.md, "The catalogue" and "Minigolf pieces"); none is on a map yet.
