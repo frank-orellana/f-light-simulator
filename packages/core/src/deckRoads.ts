@@ -128,10 +128,10 @@ export const roadOf = ({ points, bridge }: { points: readonly (readonly [number,
 const SAME = 0.5;
 
 /**
- * Says of each place of these streets what it lies on and how high. A street that the map has on a bridge begins where a deck is, if it can where there is
- * only one, and is followed from there both ways: to what is as high as it was, a deck or else the ground. So a ramp under another bridge stays under it,
- * and with its own deck missing there it is nowhere. One that goes on from the end of such a street is followed from there, as decks go on past what the map
- * calls a bridge. Any other is on the ground, and goes on onto a deck that begins at its height.
+ * Says of each place of these streets what it lies on and how high. The streets that the map has on bridges are taken as the lines that they make together, and each
+ * line takes the way from its one end to the other that costs least (COST): on decks that go on at one height, also where the line runs just beside one. So a ramp
+ * under another bridge stays under it, and with its own deck missing there it is nowhere. A street that goes on from the end of such a line is followed from there,
+ * as decks go on past what the map calls a bridge. Any other is on the ground, and goes on onto a deck that begins at its height.
  */
 export function followRoads(roads: readonly Road[], decks: DeckTops, ground: (x: number, z: number) => number): void {
   for (const _ of followingRoads(roads, decks, ground)); // to the end
@@ -149,8 +149,9 @@ export function* followingRoads(roads: readonly Road[], decks: DeckTops, ground:
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const m of met.get(keyOf((cell(x) + i) % 32768, (cell(z) + j) % 32768)) ?? []) if (Math.hypot(m.x - x, m.z - z) < SAME) return m.y;
     return undefined;
   };
-  for (const road of roads) if (road.bridge) {
-    if (follow(road, decks, ground)) meet(road);
+  for (const chain of chainsOf(roads)) {
+    yield* followChain(chain, decks, ground, highAt);
+    for (const { road } of chain.parts) if (road.follows) meet(road);
     yield;
   }
   // From one to the next, as long as there are more on decks.
@@ -230,37 +231,137 @@ function* bank(roads: readonly Road[], decks: DeckTops, ground: (x: number, z: n
   }
 }
 
-/** One of them, from a place where its height is known, or by itself. Whether a deck has any of it. */
+/** Streets on bridges that go on from each other's ends, as one line: the map cuts a bridge where its name, its lanes or a limit changes. */
+interface Chain { parts: { road: Road; /** Against its own way. */ back: boolean }[]; /** Whether another street, on no bridge, is at its first and last place. */ joins: [boolean, boolean] }
+/** The next street of a line goes on within about 35 degrees. */
+const STRAIGHT = 0.82;
+
+/** The bridges' streets as lines, the longest first: a short one between two levels is known by the one that it joins. */
+function chainsOf(roads: readonly Road[]): Chain[] {
+  type Side = { road: Road; /** At its last place. */ last: boolean; out: [number, number] };
+  const ends = new Map<number, Side[]>(), plain = new Map<number, XZ[]>(), cell = (v: number) => Math.floor(v / SAME) % 32768;
+  const near = <T>(all: Map<number, T[]>, x: number, z: number) => [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => all.get(keyOf(cell(x) + i, cell(z) + j)) ?? []));
+  const put = <T>(all: Map<number, T[]>, { x, z }: XZ, what: T) => { const k = keyOf(cell(x), cell(z)), list = all.get(k); if (list) list.push(what); else all.set(k, [what]); };
+  for (const road of roads) if (road.bridge) {
+    const { places } = road, n = places.length - 1;
+    for (const last of [false, true]) {
+      const p = places[last ? n : 0], q = places[last ? Math.max(0, n - 2) : Math.min(n, 2)], far = Math.hypot(p.x - q.x, p.z - q.z) || 1;
+      put(ends, p, { road, last, out: [(p.x - q.x) / far, (p.z - q.z) / far] });
+    }
+  }
+  if (!ends.size) return [];
+  for (const road of roads) if (!road.bridge) for (const [x, z] of road.corners) if (near(ends, x, z).length) put(plain, { x, z }, { x, z });
+  const at = ({ road, last }: Side) => road.places[last ? road.places.length - 1 : 0], next = new Map<Road, [Side?, Side?]>();
+  for (const sides of ends.values()) for (const one of sides) {
+    const p = at(one), pairs = near(ends, p.x, p.z).filter((o) => o.road !== one.road && Math.hypot(at(o).x - p.x, at(o).z - p.z) < SAME);
+    const turn = (a: Side, b: Side) => -a.out[0] * b.out[0] - a.out[1] * b.out[1], best = (a: Side, of: Side[]) => of.reduce<Side | undefined>((m, o) => (turn(a, o) > Math.max(STRAIGHT, m ? turn(a, m) : 0) ? o : m), undefined);
+    const other = best(one, pairs);
+    // Each is the other's straightest.
+    if (!other || best(other, [one, ...pairs.filter((o) => o.road !== other.road)])?.road !== one.road) continue;
+    const mine = next.get(one.road) ?? [];
+    mine[one.last ? 1 : 0] = other;
+    next.set(one.road, mine);
+  }
+  const done = new Set<Road>(), out: Chain[] = [];
+  for (const road of roads) {
+    if (!road.bridge || done.has(road)) continue;
+    done.add(road);
+    const parts: Chain['parts'] = [{ road, back: false }];
+    for (const ahead of [true, false]) for (let side = next.get(road)?.[ahead ? 1 : 0]; side && !done.has(side.road); side = next.get(side.road)?.[side.last ? 0 : 1]) {
+      done.add(side.road);
+      if (ahead) parts.push({ road: side.road, back: side.last }); else parts.unshift({ road: side.road, back: !side.last });
+    }
+    const joins = ([first, last]: Chain['parts'][number][]) => [[first, false] as const, [last, true] as const].map(([{ road: r, back }, end]) => {
+      const p = r.places[back === end ? 0 : r.places.length - 1];
+      return near(plain, p.x, p.z).some((q) => Math.hypot(q.x - p.x, q.z - p.z) < SAME);
+    }) as [boolean, boolean];
+    out.push({ parts, joins: joins([parts[0], parts[parts.length - 1]]) });
+  }
+  const long = ({ parts }: Chain) => parts.reduce((sum, { road: { places } }) => sum + places[places.length - 1].along, 0);
+  return out.map((c) => [c, long(c)] as const).sort((a, b) => b[1] - a[1]).map(([c]) => c);
+}
+interface XZ { x: number; z: number }
+
+/**
+ * What a metre of a bridge's street costs on each thing, for the whole line to take the way that costs least: nothing on a deck under its middle; on one that only begins beside
+ * it, for each metre that it is off, as the map's line runs along a deck's edge at times; on the ground; on nothing at all, and on nothing under a higher deck, where no scan saw
+ * its own. And once: for each metre that it climbs more than `steep` a metre, and for each metre that it is off where it meets another bridge's street, or the ground at a street's.
+ */
+const COST = { beside: 0.1, ground: 0.95, nothing: 1, hidden: 0.5, climb: 3, steep: 0.08, meets: 5, lands: 1, most: 20 };
+/** A deck is looked for so far beside a street's middle where there is none under it, m. */
+const OFF = [2.5, 5];
+/** Where nothing was under it for a while, the next deck is no more than this off, m. */
+const BLIND = 6;
+interface State { y: number; on: RoadPlace['on']; cost: number; /** So far on nothing, m. */ gone: number; from?: State }
+
+/** Says what each place of a line of bridges lies on: the way from its one end to the other that costs least. */
+function* followChain({ parts, joins }: Chain, decks: DeckTops, ground: (x: number, z: number) => number, highAt: (x: number, z: number) => number | undefined): Generator<undefined, void> {
+  const line = parts.flatMap(({ road: { places }, back }) => (back ? [...places].reverse() : places)), n = line.length;
+  const under = line.map(({ x, z }) => decks.at(x, z));
+  if (!under.some((l) => l.length)) return;
+  const levels = line.map(({ x, z }, i): { y: number; off: number }[] => {
+    const found = under[i].map((y) => ({ y, off: 0 })), a = line[Math.max(0, i - 1)], b = line[Math.min(n - 1, i + 1)], far = Math.hypot(b.x - a.x, b.z - a.z) || 1, ex = -(b.z - a.z) / far, ez = (b.x - a.x) / far;
+    for (const off of OFF) for (const side of WAYS) for (const y of decks.at(x + side * off * ex, z + side * off * ez)) if (!found.some((f) => Math.abs(f.y - y) < ONE / 2)) found.push({ y, off });
+    return found;
+  });
+  let states: State[] = [];
+  const isEnd = (i: number) => (i === 0 && joins[0]) || (i === n - 1 && joins[1]);
+  for (let i = 0; i < n; i++) {
+    const { x, z } = line[i], land = ground(x, z), d = i ? Math.hypot(x - line[i - 1].x, z - line[i - 1].z) : 0, met = i && i < n - 1 ? undefined : highAt(x, z), now: State[] = [];
+    const reach = (y: number, on: RoadPlace['on'], each: number, once: number) => {
+      let best: State | undefined;
+      if (!i) best = { y, on, cost: once, gone: 0 };
+      for (const s of states) {
+        const rise = s.y === s.y ? Math.abs(y - s.y) : 0, blind = s.on === ON.nothing, may = Math.min(blind && on === ON.deck ? BLIND : CLIMB.most, CLIMB.step + CLIMB.blind * (s.gone + d));
+        if (rise > may && !(on === ON.ground && s.on === ON.ground)) continue;
+        const cost = s.cost + each * d + once + (on === ON.ground && s.on === ON.ground ? 0 : COST.climb * Math.max(0, rise - COST.steep * (s.gone + d)));
+        if (!best || cost < best.cost) best = { y, on, cost, gone: 0, from: s };
+      }
+      if (best) now.push(best);
+    };
+    const least = isEnd(i) ? Math.min(...levels[i].map((l) => Math.abs(l.y - land))) : 0;
+    if (met !== undefined && !levels[i].some((l) => Math.abs(l.y - met) < ONE / 2)) levels[i].push({ y: met, off: OFF[0] }); // the other's deck
+    const off = (y: number) => (met !== undefined ? Math.min(COST.most, COST.meets * Math.max(0, Math.abs(y - met) - ONE / 3)) : isEnd(i) ? Math.min(COST.most / 3, COST.lands * Math.max(0, Math.abs(y - land) - least)) : 0);
+    for (const l of levels[i]) if (l.y >= land) reach(l.y, ON.deck, COST.beside * l.off, off(l.y));
+    reach(land, ON.ground, COST.ground, off(land));
+    // On nothing: as high as it was, one for each height that it may have come from.
+    const none = (i === 0 || i === n - 1) && levels[i].length ? COST.most / 2 : 0;
+    const gone = (s: State): State => ({ y: s.y, on: ON.nothing, gone: s.gone + d, from: s, cost: s.cost + none + d * (levels[i].some((l) => l.y > s.y + ONE) ? COST.hidden : COST.nothing) });
+    if (!i) now.push({ y: NaN, on: ON.nothing, cost: none, gone: 0 });
+    for (const s of states.map(gone).sort((a, b) => a.cost - b.cost)) if (!now.some((o) => o.on === ON.nothing && (Math.abs(o.y - s.y) < 0.5 || (o.y !== o.y && s.y !== s.y)))) now.push(s);
+    states = now;
+    if (i % 32 === 31) yield;
+  }
+  const way: State[] = [];
+  for (let s: State | undefined = states.reduce((a, b) => (b.cost < a.cost ? b : a)); s; s = s.from) way.push(s);
+  way.reverse();
+  let from = 0;
+  for (const { road, back } of parts) {
+    const all = way.slice(from, from += road.places.length);
+    if (back) all.reverse();
+    if (!all.some((s) => s.on === ON.deck)) continue;
+    road.places = road.places.map((p, i) => ({ ...p, y: all[i].y, on: all[i].on }));
+    road.follows = true;
+  }
+}
+
+/** A street on no bridge, from a place where its height is known, or from its beginning on the ground. Whether a deck has any of it. */
 function follow(road: Road, decks: DeckTops, ground: (x: number, z: number) => number, known?: { at: number; y: number }): boolean {
-  const { places, bridge } = road, levels = places.map(({ x, z }) => decks.at(x, z)), n = places.length;
+  const { places } = road, levels = places.map(({ x, z }) => decks.at(x, z)), to = places.slice();
   if (!levels.some((l) => l.length)) return false;
   const lands = places.map(({ x, z }) => ground(x, z));
   /** Gives how many places are on a deck. */
-  const walk = (from: number, way: 1 | -1, y: number, to: RoadPlace[]) => {
-    let blind = 0, decked = 0;
-    for (let i = from; i >= 0 && i < n; i += way) {
-      const gone = i === from ? 0 : Math.abs(places[i].along - places[i - way].along), may = Math.min(CLIMB.most, CLIMB.step + CLIMB.blind * (blind + gone));
-      const deck = levels[i].find((l) => Math.abs(l - y) <= may && l >= lands[i]);
-      if (deck !== undefined) { y = deck; blind = 0; decked++; to[i] = { ...places[i], y, on: ON.deck }; }
-      else if (!bridge || Math.abs(lands[i] - y) <= may) { y = lands[i]; blind = 0; to[i] = { ...places[i], y, on: ON.ground }; }
-      else { blind += gone; to[i] = { ...places[i], y, on: ON.nothing }; }
+  const walk = (from: number, way: 1 | -1, y: number) => {
+    let decked = 0;
+    for (let i = from; i >= 0 && i < places.length; i += way) {
+      const may = Math.min(CLIMB.most, CLIMB.step + CLIMB.blind * (i === from ? 0 : Math.abs(places[i].along - places[i - way].along))), deck = levels[i].find((l) => Math.abs(l - y) <= may && l >= lands[i]);
+      if (deck !== undefined) decked++;
+      y = deck ?? lands[i];
+      to[i] = { ...places[i], y, on: deck === undefined ? ON.ground : ON.deck };
     }
     return decked;
   };
-  const both = (at: number, y: number) => { const to = places.slice(); return { decked: walk(at, 1, y, to) + walk(at, -1, y, to), to }; };
-  let best = known || !bridge ? both(known?.at ?? 0, known?.y ?? lands[0]) : { decked: 0, to: places };
-  if (bridge) {
-    // The first one may be another bridge's over it, where its own is missing: the walk that finds most decks is right.
-    const seen = new Set<number>(), order = places.map((_, i) => i).filter((i) => levels[i].length).sort((a, b) => levels[a].length - levels[b].length || a - b);
-    for (let tries = 0; tries < 4 && best.decked <= order.length / 2; tries++) {
-      const start = order.find((i) => !seen.has(i));
-      if (start === undefined) break;
-      const one = both(start, levels[start][0]);
-      one.to.forEach((p, i) => { if (p.on === ON.deck) seen.add(i); });
-      if (one.decked > best.decked) best = one;
-    }
-  }
-  if (!best.decked) return false;
-  road.places = best.to;
+  if (!(walk(known?.at ?? 0, 1, known?.y ?? lands[0]) + walk(known?.at ?? 0, -1, known?.y ?? lands[0]))) return false;
+  road.places = to;
   return road.follows = true;
 }

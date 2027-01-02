@@ -52,6 +52,29 @@ test('of two decks over each other each road keeps to its own, and is nowhere wh
   assert.equal(at(gone, 90).on, ON.nothing);
 });
 
+test('a bridge that the map has in pieces is one line: each goes on at the height of the one before', () => {
+  // From 45 on another bridge is over it, and its own deck has a hole at the cut.
+  const decks = [deck(0, 48, 6), deck(56, 200, 6), deck(45, 205, 12)], pieces: Line[] = [[[0, 0], [50, 0]], [[120, 0], [50, 0]], [[120, 0], [200, 0]]];
+  for (const order of [[0, 1, 2], [2, 1, 0]]) {
+    const roads = run(decks, order.map((i) => ({ points: pieces[i], bridge: true as const })), () => 0);
+    for (const r of roads) for (const p of r.places) assert.ok(p.on === ON.deck ? Math.abs(p.y - 6) < 1e-6 : p.on === ON.nothing && p.x >= 48 && p.x <= 56, `${p.x}: ${p.on} ${p.y}`);
+  }
+});
+
+test('a bridge\'s line just beside its deck is at the deck\'s height, one further off is on none', () => {
+  const line = (z: number): { points: Line; bridge: true } => ({ points: [[0, 8], [40, z], [90, z], [130, 8]], bridge: true });
+  const [near] = run([deck(0, 130, 7)], [line(13)], () => 0), [far] = run([deck(0, 130, 7)], [line(19)], () => 0);
+  assert.ok(near.places.every((p) => p.on === ON.deck && Math.abs(p.y - 7) < 1e-6));
+  assert.equal(at(far, 65).on, ON.nothing);
+  assert.equal(at(far, 2).on, ON.deck);
+});
+
+test('a ramp is on the deck of the bridge that it leaves, not on the one under it', () => {
+  const decks = [deck(0, 200, 12), deck(100, 160, 5, 30), deck(60, 160, 12, 30), deck(60, 160, 12, 15)];
+  const [, ramp] = run(decks, [{ points: [[0, 0], [60, 0], [200, 0]], bridge: true }, { points: [[150, 30], [110, 30], [60, 0]], bridge: true }], () => 0);
+  assert.ok(ramp.places.every((p) => p.on === ON.deck && Math.abs(p.y - 12) < 1e-6));
+});
+
 test('a deck whose road is drawn already is followed, and not laid on', () => {
   const tops = new DeckTops();
   tops.add(deck(0, 50, 3, 0, { facade: 'lanes' }), 0, 0, 0);
