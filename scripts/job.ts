@@ -4,7 +4,9 @@
 //                                        Steps run in the system's shell (cmd on Windows), in the folder you are in.
 //   pnpm job run NAME --heavy -- ...     starts when the computer is cool (`pnpm load --heat` says so), then goes on when it
 //                                        is not; each step waits for 6 GB free and for the other heavy jobs and full
-//                                        checks, in any copy
+//                                        checks, in any copy. After 6 h in which it did not cool it gives up, and fails
+//   pnpm job run NAME --long -- ...      light work of more than some ten minutes, which keeps the computer warm: starts once no
+//                                        heavy job waits for it to cool, or after 2 h. What runs is never paused or stopped
 //   pnpm job wait NAME [--max SECONDS]   returns when it ends, or after 230 s at most (give the call 240 s). Exit code:
 //                                        0 done, 1 failed, 3 still running, 2 no such job
 //   pnpm job                             the jobs of all copies; state and logs are in ~/.f-light/jobs/
@@ -15,7 +17,8 @@ import { basename, join, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { heat } from './heat.ts';
 import { help } from './help.ts';
-import { describeJob, exitCodeOf, jobSummary, quoted, roomFor, type Job } from './jobState.ts';
+import { roomToStart, type Computer } from './jobRoom.ts';
+import { describeJob, exitCodeOf, jobSummary, quoted, type Job } from './jobState.ts';
 import { verdict } from './jobVerdict.ts';
 import { HELD_BY, takeTurn } from './turn.ts';
 
@@ -24,7 +27,7 @@ const cutAt = process.argv.indexOf('--');
 if (cutAt < 0 || process.argv.slice(0, cutAt).some((a) => a === '--help' || a === '-h')) help(import.meta.url);
 
 const FOLDER = join(homedir(), '.f-light', 'jobs'), ROOT = resolve(import.meta.dirname, '..');
-const LOOK_MS = 20_000, LONGEST_WAIT_S = 230;
+const LONGEST_WAIT_S = 230;
 const fileOf = (name: string, end: 'json' | 'log') => join(FOLDER, `${name}.${end}`);
 
 const read = (name: string): Job | null => { try { return JSON.parse(readFileSync(fileOf(name, 'json'), 'utf8')) as Job; } catch { return null; } };
@@ -34,6 +37,7 @@ const save = (job: Job) => {
   // Windows refuses while a reader has it open: the next save writes it.
   try { renameSync(`${file}.tmp`, file); } catch { writeFileSync(file, `${JSON.stringify(job, null, 2)}\n`); }
 };
+const jobNames = () => { try { return readdirSync(FOLDER).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)); } catch { return []; /* none yet */ } };
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (err) { return (err as NodeJS.ErrnoException).code === 'EPERM'; } };
 
 /** The end of a file from `from` on, at most the last megabyte. */
@@ -61,52 +65,27 @@ function endChild() {
   else child.kill();
 }
 
-/** Waits for room for a heavy step (a cool computer only for the first: work that runs is not paused), counts what it waits for, and takes the turn. */
-async function room(job: Job, note: (line: string) => void): Promise<() => void> {
-  /** Closes the wait on now, and opens the next: `why` is what it says meanwhile. */
-  const waiting = (next?: { reason: string; why: string }) => {
-    const { on } = job;
-    if (next && on?.reason === next.reason) {
-      job.waitingFor = next.why;
-    } else {
-      if (on) job.waited[on.reason] = (job.waited[on.reason] ?? 0) + Date.now() - on.since;
-      if (next) note(`waiting: ${next.why}`);
-      job.on = next && { reason: next.reason, since: Date.now() };
-      job.waitingFor = next?.why ?? '';
-    }
-    if (next) job.phase = 'waiting';
-    save(job);
-  };
-  const full = () => roomFor(job.step === 1 ? heat() : undefined, freemem());
-  for (;;) {
-    const why = full();
-    if (why) {
-      waiting(why);
-      await wait(LOOK_MS);
-      continue;
-    }
-    const over = await takeTurn(`pnpm job ${job.name} in ${ROOT}`, undefined, 2000, (other) => waiting({ reason: 'another heavy job', why: other }));
-    // It may have become hot while the other ran.
-    if (!full()) {
-      waiting();
-      return over;
-    }
-    over();
-  }
-}
+/** What the runner asks of this computer. */
+const computer: Computer = {
+  now: Date.now, wait, heat, free: freemem,
+  others: (name) => jobNames().flatMap((other) => (other === name ? [] : read(other) ?? [])).filter((job) => !job.ended && alive(job.pid)),
+  turn: (name, say) => takeTurn(`pnpm job ${name} in ${ROOT}`, undefined, 2000, say),
+};
 
 async function run(words: string[]): Promise<number> {
   const name = nameOf(words.shift());
   const steps: string[] = [];
-  let heavy = false;
+  let heavy = false, long = false;
   while (words[0]?.startsWith('--')) {
     const option = words.shift();
     if (option === '--') break;
     if (option === '--heavy') heavy = true;
+    else if (option === '--long') long = true;
     else if (option === '--step' && words[0]) steps.push(words.shift()!);
-    else throw new Error(`pnpm job run has no option "${option}": --heavy, --step "COMMAND", then -- COMMAND.`);
+    else throw new Error(`pnpm job run has no option "${option}": --heavy, --long, --step "COMMAND", then -- COMMAND.`);
   }
   if (words.length) steps.push(quoted(words));
+  if (heavy && long) throw new Error('--heavy or --long, not both: a heavy job waits for the computer itself, a long one only lets heavy ones start first.');
   if (!steps.length) throw new Error('Nothing to run: pnpm job run NAME -- COMMAND');
   const before = read(name);
   if (before && !before.ended && alive(before.pid)) {
@@ -114,7 +93,7 @@ async function run(words: string[]): Promise<number> {
     return 2;
   }
   mkdirSync(FOLDER, { recursive: true });
-  const job: Job = { name, pid: process.pid, copy: basename(ROOT), heavy, steps, step: 0, phase: 'waiting', waitingFor: '', waited: {}, started: Date.now(), stepAt: 0, verdict: [] };
+  const job: Job = { name, pid: process.pid, copy: basename(ROOT), heavy, ...(long && { long }), steps, step: 0, phase: 'waiting', waitingFor: '', waited: {}, started: Date.now(), stepAt: 0, verdict: [] };
   save(job);
   const log = fileOf(name, 'log'), fd = openSync(log, 'w');
   const note = (line: string) => writeSync(fd, `## ${new Date().toLocaleTimeString('sv')} ${line}\n`);
@@ -123,7 +102,12 @@ async function run(words: string[]): Promise<number> {
   let code = 0;
   for (const [i, command] of steps.entries()) {
     job.step = i + 1;
-    const over = heavy ? await room(job, note) : () => {};
+    const over = await roomToStart(job, computer, { note, save: () => { save(job); } });
+    if (!over) {
+      code = 1;
+      job.verdict = [job.waitingFor];
+      break;
+    }
     note(`step ${i + 1} of ${steps.length}: ${command}`);
     Object.assign(job, { phase: 'running', waitingFor: '', stepAt: fstatSync(fd).size });
     save(job);
@@ -169,9 +153,7 @@ async function waitFor(words: string[]): Promise<number> {
 }
 
 function list(): number {
-  let names: string[] = [];
-  try { names = readdirSync(FOLDER).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)); } catch { /* none yet */ }
-  const jobs = names.flatMap((n) => read(n) ?? []).sort((a, b) => b.started - a.started).slice(0, 15);
+  const jobs = jobNames().flatMap((n) => read(n) ?? []).sort((a, b) => b.started - a.started).slice(0, 15);
   console.log(jobs.length ? jobs.map((job) => describeJob(job, alive(job.pid), Date.now())).join('\n') : 'No jobs yet.');
   return 0;
 }
