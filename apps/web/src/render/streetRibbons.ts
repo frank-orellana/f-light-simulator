@@ -26,6 +26,9 @@ const between = (a: Place, b: Place, t: number): [number, number] => [a[0] + (b[
 const cutAt = (from: Cut, to: Cut, t: number): Cut => ({ left: between(from.left, to.left, t), right: between(from.right, to.right, t) });
 export const middle = ({ left, right }: Cut): [number, number] => between(left, right, 0.5);
 
+/** A cut with only these shares of its left and right half. */
+const narrowed = (cut: Cut, [left, right]: readonly [number, number]): Cut => ({ left: between(middle(cut), cut.left, left), right: between(middle(cut), cut.right, right) });
+
 const isSkipped = ({ from, to }: Stretch, skip: (x: number, z: number) => boolean) => skip(...middle(cutAt(from, to, 0.5))) || skip(...middle(from)) || skip(...middle(to));
 const keyAt = ({ from, to }: Stretch, side: number) => { const [x, z] = middle(cutAt(from, to, 0.5)); return `${Math.floor(x / side)},${Math.floor(z / side)}`; };
 
@@ -75,10 +78,20 @@ export function* roadsOnDecks(streets: readonly Street[], decks: DeckTops, land:
 
 function stretchesOf({ places, corners }: Road, of: Street, decks: DeckTops): StreetStretch[] {
   const out: StreetStretch[] = [], half = of.width_m / 2, at: number[] = [];
+  /** The banks that begin narrower than the street: the first stretch of each, which way it goes down, and the shares of its halves there. */
+  const widening: { at: number; way: 1 | -1; wide: readonly [number, number] }[] = [];
   places.forEach(({ x, z }, i) => { const c = corners[at.length]; if (c && c[0] === x && c[1] === z) at.push(i); });
   const isAt = (cut: Cut, c: number) => { const [x, z] = middle(cut); return Math.hypot(x - corners[c][0], z - corners[c][1]) < 1e-3; };
   /** Of places on a deck: those where it is no road of its own. */
   const paints = places.map(({ x, z, y, on }) => on === ON.deck && !decks.isRoad(x, z, y));
+  /** How much of the way from a cut's middle to its left and right ends the deck of this height goes. */
+  const reachOf = (cut: Cut, y: number) => [cut.left, cut.right].map((end) => {
+    const has = (t: number) => decks.at(...between(middle(cut), end, t)).some((top) => Math.abs(top - y) < LEVEL.near + LEVEL.leans * half * t);
+    if (has(1)) return 1;
+    let on = 0, off = 1;
+    for (let k = 0; k < 6; k++) { const t = (on + off) / 2; if (has(t)) on = t; else off = t; }
+    return on;
+  });
   let c = 0;
   for (const piece of ribbonOf(corners, half)) {
     const { from, to } = piece;
@@ -124,8 +137,24 @@ function stretchesOf({ places, corners }: Road, of: Street, decks: DeckTops): St
       }
       if (on > 0.95) continue; // it goes on under the ground
       const edge = deck === p ? a + on * (b - a) : b - on * (b - a), y = deck.y - UNDER;
-      if (deck === p) out.push({ ...part(edge - half, edge), bank: [y, y] }, { ...part(edge, b), bank: [y, other.y] });
-      else out.push({ ...part(a, edge), bank: [other.y, y] }, { ...part(edge, edge + half), bank: [y, y] });
+      // No wider than the deck is, or it would stand out beside its end. A slanting end is whole further in.
+      const inside = deck === p ? edge - half : edge + half, cut = (d: number) => cutAt(from, to, d / long);
+      const [one, two] = [inside, 2 * inside - edge].map((d) => reachOf(cut(d), deck.y)), wide = [Math.max(one[0], two[0]), Math.max(one[1], two[1])] as const;
+      const flat = { from: narrowed(cut(Math.min(edge, inside)), wide), to: narrowed(cut(Math.max(edge, inside)), wide), of, bank: [y, y] as const };
+      if (deck === p) out.push(flat, { ...part(edge, b), bank: [y, other.y] });
+      else out.push({ ...part(a, edge), bank: [other.y, y] }, flat);
+      if (Math.min(...wide) < 1) widening.push({ at: out.length - (deck === p ? 1 : 2), way: deck === p ? 1 : -1, wide });
+    }
+  }
+  // And from there on wider, up to the street's own width where the bank ends.
+  for (const { at, way, wide } of widening) {
+    let end = at, long = 0, gone = 0;
+    const longOf = ({ from, to }: Stretch) => { const [ax, az] = middle(from), [bx, bz] = middle(to); return Math.hypot(bx - ax, bz - az); };
+    for (; out[end]?.bank && out[end].bank![0] !== out[end].bank![1]; end += way) long += longOf(out[end]);
+    for (let i = at; i !== end; i += way) {
+      const s = out[i], next = gone + longOf(s), by = (d: number) => [wide[0] + (1 - wide[0]) * d / long, wide[1] + (1 - wide[1]) * d / long] as const;
+      out[i] = { ...s, from: narrowed(s.from, by(way > 0 ? gone : next)), to: narrowed(s.to, by(way > 0 ? next : gone)) };
+      gone = next;
     }
   }
   return out;

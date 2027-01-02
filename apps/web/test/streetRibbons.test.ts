@@ -152,3 +152,18 @@ test('a road goes on over a bridge: on its deck, and on a bank from its end to t
   assert.ok(Math.abs(high(80.3, 100.2)) < 1e-6);
   for (let i = 0; i < p.length; i += 3) if (p[i] < 115) assert.ok(Math.abs(Math.hypot(n[i], n[i + 1], n[i + 2]) - RAISED.deck) < 1e-5 || Math.abs(Math.hypot(n[i], n[i + 1], n[i + 2]) - RAISED.bank) < 1e-5);
 });
+
+test('a bank begins no wider than its deck, and widens to the street\'s width on the way down', () => {
+  // The deck goes 2 m to one side of the line and 10 m to the other; the street is 10 m wide.
+  const land = (x: number) => (x < 120 ? -1 : Math.min(0, -1 + (x - 120) / 10)), decks = new DeckTops();
+  decks.add({ points: new Float32Array([40, 0, 98, 40, 0, 110, 120, 0, 110, 120, 0, 98]), faces: [{ corners: [0, 2, 1, 0, 3, 2] }], own: 1, facade: 'plain', roof: [146, 144, 140], sea: true } as unknown as CityBuilding, 0, 0, 0);
+  for (const points of [[[44, 100], [190, 100]], [[190, 100], [44, 100]]] as [number, number][][]) {
+    const over = street(points, { bridge: true, width_m: 10 });
+    const banks = whole(roadsOnDecks([over], decks, land, 250, '0,0', nowhere)).get(over)!.filter(({ bank }) => bank);
+    const low = banks.flatMap(({ from, to }) => [from, to]).map(({ left, right }) => [(left[0] + right[0]) / 2, Math.min(left[1], right[1]), Math.max(left[1], right[1])]).sort((a, b) => a[0] - b[0]);
+    assert.ok(banks.length > 1);
+    for (const [x, near, far] of low) { assert.ok(x > 120.1 || Math.abs(near - 98) < 0.1, `${x}: ${near}`); assert.ok(Math.abs(far - 105) < 1e-6 || x > 120.1); }
+    for (let i = 1; i < low.length; i++) assert.ok(low[i][1] <= low[i - 1][1] + 1e-6);
+    assert.ok(Math.abs(low[low.length - 1][1] - 95) < 1e-6);
+  }
+});
