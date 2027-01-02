@@ -8,6 +8,12 @@ Use [the bundled preview](../TOOLS.md) for local play. Package the release build
 `apps/web/dist`. Keep the API endpoint explicit per target and check the installed app
 with and without connectivity.
 
+- [ ] **The new name everywhere a player sees it** (docs/DECISIONS.md, Release). In this order:
+      1. the shown names: page titles, web manifest, landing page, mails, Android label, the apps' page, the tools' titles;
+      2. the apps' ids and the desktop app's program and data folder, once Frank has said which id: it can't change after
+         the first release in a store, and every installed app has to be installed anew;
+      3. the addresses on cadetflight.com, with the old test address sending people on, once Frank has the domain in Cloudflare;
+      4. the files that go with a map (`LICENCE_TEXT` in `apps/tools/geodata/src/place/osmLicence.ts`), at the next rebuild of all maps.
 - [ ] Compare store download sizes with [the Windows inventory](../TOOLS.md#windows-downloads). Decide
       which places each build bundles (`bundleIn`, DECISIONS.md, Maps and content) and how updates
       work within each store's size limits.

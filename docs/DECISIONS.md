@@ -15,6 +15,11 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   which wait for the LLC (todo/accounts.md); until then test builds are unsigned, and those TODOs
   stay open. A public beta comes after the liability and LLC review "before public beta"
   (todo/accounts.md). Steam, the Quest store, the iOS app and multiplayer come after the beta.
+- **The game's name is Cadet Flight Simulator, in short Cadet Flight** (Frank, 2027-01-01), the same in every
+  language; its domains are cadetflight.com and cadetflight.app. The long name stands where the game presents itself
+  (page title, landing page, stores, installer), the short one under an icon, in a sentence and with a channel
+  ("Cadet Flight test"). "f-light" stays only where no player sees it: packages (`@f-light/core`), `F_LIGHT_*`,
+  `~/.f-light`, storage keys, database names and the repository. Renaming those gains nothing and collides with all open work.
 
 ## Accounts
 

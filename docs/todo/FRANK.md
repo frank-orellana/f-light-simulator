@@ -89,7 +89,8 @@ In one session, in this order. Details: [platforms.md](platforms.md), "Quest 3 i
 ## Accounts, money and law
 Not needed to keep testing; the first three hold up the closed beta's sign-in. The full list, step by
 step: [accounts.md](accounts.md).
-- [ ] The game's name and domain: is it free, and which address sends the mail?
+- [ ] The game is called Cadet Flight Simulator (cadetflight.com and cadetflight.app are yours). Left: is the name free as a
+      trademark and on Steam and Google Play, and which address sends the mail?
 - [ ] A mail service: Resend (recommended) or Postmark.
 - [ ] Cloudflare: the domain, and separate addresses for testing and for players.
 - [ ] A Google Cloud project, if players should sign in with Google.
