@@ -134,7 +134,7 @@ What stands in the way, by piece of work:
   the light, where leaves let some through; it is smooth; it is wider than a mast; and most of it is a wide middle, where a parked
   plane is mostly body and wings. Over 12 m high, where no plane is, machines may cut a roof into narrow pieces: one counts if 15% of it
   is as even as only what is built is (0.1 m; a tree's crown has hardly any), or if it is over 30 m high and 250 m² large; and an end full
-  of machines goes with the roof that it touches. Tried where the scan's own marks tell how right it is (by 0.5 m cells, 2027-01-01): of
+  of machines goes with the roof that it touches if it stops three quarters of the light (cypresses stop less). Tried where the scan's own marks tell how right it is (by 0.5 m cells, 2027-01-01): of
   Boston's old town 99% is found and 98% of what is found is right; of Logan 97% and 99%, parked airliners left out. Boston's scan is of a season without leaves:
   under evergreen trees it is not measured. For an airport: `"unmarked": true` in its plan in `scans/`. For a whole city
   (`place/scanModels.ts`): a line in `place/scanCities.ts`, a box in core `CITIES`, and what its walls are like; its tiles are then

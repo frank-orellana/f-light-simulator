@@ -11,10 +11,10 @@ function scan(slope = 0) {
   const n = W * H, s: LooseScan = { width: W, height: H, cell: CELL, top: new Float32Array(n).fill(NaN), above: new Uint8Array(n), through: new Uint8Array(n), sum: new Float32Array(n), hits: new Uint16Array(n) };
   const ground = (o: number) => 10 + slope * Math.floor(o / W) * CELL;
   for (let o = 0; o < n; o++) { s.sum[o] = 3 * ground(o); s.hits[o] = 3; }
-  const put = (west: number, south: number, east: number, north: number, height: (x: number, z: number) => number, leaves = false) => {
+  const put = (west: number, south: number, east: number, north: number, height: (x: number, z: number) => number, leaves: boolean | number = false) => {
     for (let j = south / CELL; j < north / CELL; j++) for (let i = west / CELL; i < east / CELL; i++) {
       const o = j * W + i, random = (i * 7919 + j * 104729) % 97 / 97;
-      s.above[o] = 6; s.through[o] = leaves ? 4 : 0;
+      s.above[o] = 6; s.through[o] = leaves === true ? 4 : Number(leaves);
       if (!leaves) { s.sum[o] = 0; s.hits[o] = 0; }
       s.top[o] = height(i * CELL, j * CELL) + (leaves ? random * 5 : random * 0.05);
     }
@@ -113,6 +113,12 @@ test('an unmarked scan: trees as high as the building that they touch stay trees
   const found = findRoofs(s);
   assert.ok(has(found, 35, 35) && has(found, 49, 35));
   for (const x of [53, 60, 68]) assert.ok(!has(found, x, 35), `${x}`);
+});
+
+test('an unmarked scan: machines at a roof\'s end are of it, cypresses that stop most of the light and stand against it are not', () => {
+  const end = (light: number) => { const { s, put, has } = scan(); put(20, 20, 50, 50, () => 35); put(50, 20, 70, 50, (x, z) => 34 + ragged(x, z, 2), light); return has(findRoofs(s), 60, 35); };
+  assert.ok(end(1));
+  assert.ok(!end(2));
 });
 
 test('an unmarked scan: a tower\'s top with nothing even on it is a building where no wood is so high, and not lower', () => {

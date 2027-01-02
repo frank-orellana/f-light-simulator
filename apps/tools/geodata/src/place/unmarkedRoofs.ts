@@ -42,8 +42,8 @@ export const RULES = {
   arm: 200, bridge: 24,
   /** A rough patch with this share of its edge on a roof as high is part of the roof. */
   ring: 0.5,
-  /** The same for one higher than `plane` that stops the light: a roof's end full of machines has the street on its other sides. */
-  side: 0.15,
+  /** The same for one higher than `plane` that lets through no more than `shade` of the light: a roof's end full of machines has the street on its other sides. Cypresses let through 0.27 and more. */
+  side: 0.15, shade: 0.25,
   /** The smallest that is taken, m². */
   least: 40,
 };
@@ -194,6 +194,6 @@ export function findRoofs(scan: LooseScan, rules = RULES): Float32Array {
     }
   };
   fill((o) => high[o], rules.ring, 1);
-  fill((o) => high[o] && top[o] - ground(o) > rules.plane, rules.side, rules.through);
+  fill((o) => high[o] && top[o] - ground(o) > rules.plane, rules.side, rules.shade);
   return out;
 }
