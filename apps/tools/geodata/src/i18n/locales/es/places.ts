@@ -8,8 +8,8 @@ export const places = {
     serverError: (e: string) => `El servidor de geodata no respondió: ${e}`,
   },
   top: {
-    brand: 'f-light geodata',
-    brandTip: 'Construye lugares del mundo real (terreno, fotos, escenario) para f-light.',
+    brand: 'Cadet Flight geodata',
+    brandTip: 'Construye lugares del mundo real (terreno, fotos, escenario) para Cadet Flight.',
     places: 'Lugares', placesTip: 'Todos los lugares que estás construyendo o que ya publicaste.',
     releases: 'Publicaciones', releasesTip: 'Todos los lugares y carreras: qué tiene ahora el juego, qué está pendiente y qué lo bloquea.',
     sources: 'Fuentes', sourcesTip: 'Fuentes de imágenes, elevación y escenario: licencias, regiones, direcciones.',

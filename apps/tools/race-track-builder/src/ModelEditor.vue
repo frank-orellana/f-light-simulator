@@ -575,7 +575,7 @@ function onKey(e: KeyboardEvent) {
 const beforeUnload = (e: BeforeUnloadEvent) => { if (!keepNow() || (dirty.value && !saved.value)) e.preventDefault(); };
 
 onMounted(async () => {
-  document.title = `f-light tracks: ${tm.value.title}`;
+  document.title = `Cadet Flight tracks: ${tm.value.title}`;
   view = createModelView(canvas.value!, { pick, hover, drag: onDrag });
   view.setOptions(options.value);
   view.setMode(mode.value);

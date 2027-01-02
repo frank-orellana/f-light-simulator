@@ -5,8 +5,8 @@ export const es: Texts = {
   lang: 'es',
   otherLang: 'en',
   otherLanguage: 'English',
-  title: 'f-light simulator: versión de prueba',
-  description: 'Versión de prueba de f-light simulator. Aviones RC, helicópteros y drones en tu navegador.',
+  title: 'Cadet Flight Simulator: versión de prueba',
+  description: 'Versión de prueba de Cadet Flight Simulator. Aviones RC, helicópteros y drones en tu navegador.',
 
   skip: 'Ir a Jugar',
   testVersion: 'Versión de prueba',

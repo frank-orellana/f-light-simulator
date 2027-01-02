@@ -494,7 +494,7 @@ Rules when reindexing for the app:
 2. Respect \`source.licence\`, \`commercial_redistribution\` and \`attribution_text\`. If commercial_redistribution is not "yes", flag it and do not bundle it in a shipped build without asking.
 3. Several jobs may overlap an airport. Prefer the highest zoom and the newest imagery. Tiles under ~1.2 KB are probably blank (stats.tiny).
 4. Tile to lon/lat: lon = x/2^z*360-180; lat = atan(sinh(pi*(1-2*y/2^z))) in degrees.
-5. Do not re-download. If more detail is needed, ask the user to run a new job in the f-light geodata UI.
+5. Do not re-download. If more detail is needed, ask the user to run a new job in the Cadet Flight geodata UI.
 6. Google Maps/Bing imagery is not a source here and must not be scraped.
 `;
 

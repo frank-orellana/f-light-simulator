@@ -37,7 +37,7 @@ android {
             applicationIdSuffix channel ? '.' + channel : '.debug'
             // App info on the phone says which build it is: 0.2.0-test+2036
             versionNameSuffix((channel ? '-' + channel : '') + '+' + (project.findProperty('flightBuild') ?: 'unknown') + (project.hasProperty('flightDirty') ? '.dirty' : ''))
-            manifestPlaceholders = [appLabel: channel ? 'f-light ' + channel : '@string/app_name', plainHttp: channel == 'dev']
+            manifestPlaceholders = [appLabel: channel ? 'Cadet Flight ' + channel : '@string/app_name', plainHttp: channel == 'dev']
         }
         release {
             minifyEnabled true

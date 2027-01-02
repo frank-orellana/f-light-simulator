@@ -2,7 +2,7 @@
   "name": "race-track-builder",
   "private": true,
   "type": "module",
-  "description": "Track builder for f-light simulator: places gates, the course, start slots and race settings on a map, and saves tracks into packages/core (docs/RACING.md, Track builder).",
+  "description": "Track builder for Cadet Flight: places gates, the course, start slots and race settings on a map, and saves tracks into packages/core (docs/RACING.md, Track builder).",
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && tsc --noEmit -p tsconfig.node.json",

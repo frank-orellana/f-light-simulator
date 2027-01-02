@@ -1,5 +1,5 @@
 export const flight = {
-  title: 'f-light simulator',
+  title: 'Cadet Flight Simulator',
   vrEmulator: { legend: 'Emulated headset · drag: look around · click: trigger · right button: grip · Esc: pause · keys: fly' },
   treeTrial: { title: 'Trees', game: 'Game', focusOak: 'Focus oak', focusPine: 'Focus pine' },
   noController: 'No radio detected. Move a stick or press a switch.',

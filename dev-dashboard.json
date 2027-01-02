@@ -12,7 +12,7 @@
       "url": "http://localhost:5173",
       "healthUrl": "http://127.0.0.1:5173",
       "port": 5173,
-      "titleHint": "f-light dev",
+      "titleHint": "Cadet Flight dev",
       "cmdHints": ["apps/web", "vite"]
     },
     {
@@ -31,7 +31,7 @@
       "url": "http://localhost:4173",
       "healthUrl": "http://127.0.0.1:4173",
       "port": 4173,
-      "titleHint": "f-light preview",
+      "titleHint": "Cadet Flight preview",
       "cmdHints": ["vite", "preview"]
     },
     {
@@ -181,8 +181,8 @@
       "runnable": true,
       "supportsArgs": true,
       "params": [
-        { "name": "--test", "description": "The test app (f-light test)." },
-        { "name": "--dev", "description": "The dev app (f-light dev)." },
+        { "name": "--test", "description": "The test app (Cadet Flight test)." },
+        { "name": "--dev", "description": "The dev app (Cadet Flight dev)." },
         { "name": "--server=<url>", "description": "With --dev: the dev server's address, instead of this computer's own.", "example": "--server=http://10.0.0.5:5173" }
       ],
       "examples": ["", "--test", "--dev"]

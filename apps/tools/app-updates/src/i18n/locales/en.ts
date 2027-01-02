@@ -1,5 +1,5 @@
 export const en = {
-  title: 'f-light apps',
+  title: 'Cadet Flight apps',
   about: 'The apps built on this computer. dev is the code of now and needs this computer; test has the maps of the Test store.',
   systems: { android: 'Android', windows: 'Windows' },
   how: {

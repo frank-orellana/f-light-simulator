@@ -30,7 +30,7 @@ test('the page speaks the phone’s language and locks its buttons while buildin
   assert.match(page({ apps: {}, windows: {}, main: 2120 }, 'es-MX,es;q=0.9'), /versión 2120/);
   const busy = page({ apps: {}, windows: {}, building: { system: 'windows', channel: 'dev', since: Date.now() } }, 'en');
   assert.equal(busy.match(/ disabled>/g)?.length, 4);
-  assert.match(busy, /Building f-light dev for Windows/);
+  assert.match(busy, /Building Cadet Flight dev for Windows/);
 });
 
 test('the page offers both files for Windows with their sizes', () => {

@@ -1,4 +1,5 @@
 // The page a phone's or a computer's browser opens: to download an app, and to have the newest one built.
+import { GAME_SHORT } from '@f-light/core/gameName';
 import { en, type Strings } from './i18n/locales/en.ts';
 import { es } from './i18n/locales/es.ts';
 import type { Building } from './builder.ts';
@@ -13,13 +14,13 @@ export interface Status {
 
 export function page({ apps, windows, main, building, failed }: Status, languages = ''): string {
   const spanish = /^\s*es\b/i.test(languages), t: Strings = spanish ? es : en;
-  const name = ({ system, channel }: App) => t.app(`f-light ${channel}`, t.systems[system]);
+  const name = ({ system, channel }: App) => t.app(`${GAME_SHORT} ${channel}`, t.systems[system]);
   const link = (href: string, label: string, bytes: number) => `<a class="button" href="${href}" download>${label} · ${t.size((bytes / 1e6).toFixed(0))}</a>`;
   const card = (app: App) => {
     const { system, channel } = app, android = apps[channel], pc = windows[channel], here = system === 'windows' ? pc : android;
     const links = system === 'windows' ? pc && link(`/windows-${channel}-setup.exe`, t.setup, pc.setup.bytes) + link(`/windows-${channel}-portable.exe`, t.portable, pc.portable.bytes)
       : android && link(`/${channel}.apk`, t.download, android.bytes);
-    return `<section><h3>f-light ${channel}</h3><p>${here
+    return `<section><h3>${GAME_SHORT} ${channel}</h3><p>${here
       ? `${t.build(here.build)} · ${new Date(here.made).toLocaleString(spanish ? 'es' : 'en', { dateStyle: 'medium', timeStyle: 'short' })}` : t.none}</p>
 ${links ?? ''}<button data-build="${system}-${channel}"${building ? ' disabled' : ''}>${t.make(name(app))}</button></section>`;
   };

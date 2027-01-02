@@ -1,4 +1,4 @@
-# f-light server
+# Cadet Flight server
 
 Cloudflare Worker + D1: anonymous usage telemetry and client error reports (`POST /v1/events`,
 `GET /v1/health`, browser crash reports at `POST /v1/reports`), the controller database

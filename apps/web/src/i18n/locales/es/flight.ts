@@ -1,7 +1,7 @@
 import type { flight as enFlight } from '../en/flight';
 
 export const flight: typeof enFlight = {
-  title: 'f-light simulator',
+  title: 'Cadet Flight Simulator',
   vrEmulator: { legend: 'Visor emulado · arrastra: mirar · clic: gatillo · botón derecho: agarre · Esc: pausa · teclas: volar' },
   treeTrial: { title: 'Árboles', game: 'Juego', focusOak: 'Enfocar roble', focusPine: 'Enfocar pino' },
   noController: 'No se detecta la radio. Mueve un stick o acciona un interruptor.',

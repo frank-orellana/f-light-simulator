@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Flight Simulator",
-  "short_name": "Flight Sim",
+  "name": "Cadet Flight Simulator",
+  "short_name": "Cadet Flight",
   "start_url": "./",
   "scope": "./",
   "icons": [

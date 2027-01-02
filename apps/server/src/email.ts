@@ -1,6 +1,6 @@
 // Pluggable transactional email seam + localized OTP wording (en, es).
 // The Worker selects a sender using server-only configuration.
-
+import { GAME_SHORT } from '@f-light/core/gameName';
 
 export type AuthEmailType = 'sign-in' | 'email-verification' | 'forget-password' | 'change-email';
 
@@ -20,38 +20,38 @@ export type EmailLocale = 'en' | 'es';
 const TEMPLATES: Record<EmailLocale, Record<AuthEmailType, { subject: string; body: (otp: string) => string }>> = {
   en: {
     'sign-in': {
-      subject: 'Your f-light sign-in code',
-      body: (otp) => `Your f-light sign-in code is: ${otp}\n\nIt expires in 10 minutes. If you did not ask for this code, you can ignore this email.`,
+      subject: `Your ${GAME_SHORT} sign-in code`,
+      body: (otp) => `Your ${GAME_SHORT} sign-in code is: ${otp}\n\nIt expires in 10 minutes. If you did not ask for this code, you can ignore this email.`,
     },
     'email-verification': {
-      subject: 'Verify your f-light email',
-      body: (otp) => `Your f-light verification code is: ${otp}\n\nIt expires in 10 minutes.`,
+      subject: `Verify your ${GAME_SHORT} email`,
+      body: (otp) => `Your ${GAME_SHORT} verification code is: ${otp}\n\nIt expires in 10 minutes.`,
     },
     'forget-password': {
-      subject: 'Reset your f-light password',
-      body: (otp) => `Your f-light password reset code is: ${otp}\n\nIt expires in 10 minutes. If you did not request a password reset, you can ignore this email.`,
+      subject: `Reset your ${GAME_SHORT} password`,
+      body: (otp) => `Your ${GAME_SHORT} password reset code is: ${otp}\n\nIt expires in 10 minutes. If you did not request a password reset, you can ignore this email.`,
     },
     'change-email': {
-      subject: 'Confirm your new f-light email',
-      body: (otp) => `Your f-light email change code is: ${otp}\n\nIt expires in 10 minutes.`,
+      subject: `Confirm your new ${GAME_SHORT} email`,
+      body: (otp) => `Your ${GAME_SHORT} email change code is: ${otp}\n\nIt expires in 10 minutes.`,
     },
   },
   es: {
     'sign-in': {
-      subject: 'Tu código de acceso para f-light',
-      body: (otp) => `Tu código para iniciar sesión en f-light es: ${otp}\n\nCaduca en 10 minutos. Si no pediste este código, puedes ignorar este correo.`,
+      subject: `Tu código de acceso para ${GAME_SHORT}`,
+      body: (otp) => `Tu código para iniciar sesión en ${GAME_SHORT} es: ${otp}\n\nCaduca en 10 minutos. Si no pediste este código, puedes ignorar este correo.`,
     },
     'email-verification': {
-      subject: 'Verifica tu correo de f-light',
-      body: (otp) => `Tu código de verificación de f-light es: ${otp}\n\nCaduca en 10 minutos.`,
+      subject: `Verifica tu correo de ${GAME_SHORT}`,
+      body: (otp) => `Tu código de verificación de ${GAME_SHORT} es: ${otp}\n\nCaduca en 10 minutos.`,
     },
     'forget-password': {
-      subject: 'Restablece tu contraseña de f-light',
-      body: (otp) => `Tu código para restablecer la contraseña de f-light es: ${otp}\n\nCaduca en 10 minutos. Si no lo solicitaste, puedes ignorar este correo.`,
+      subject: `Restablece tu contraseña de ${GAME_SHORT}`,
+      body: (otp) => `Tu código para restablecer la contraseña de ${GAME_SHORT} es: ${otp}\n\nCaduca en 10 minutos. Si no lo solicitaste, puedes ignorar este correo.`,
     },
     'change-email': {
-      subject: 'Confirma tu nuevo correo de f-light',
-      body: (otp) => `Tu código para cambiar tu correo en f-light es: ${otp}\n\nCaduca en 10 minutos.`,
+      subject: `Confirma tu nuevo correo de ${GAME_SHORT}`,
+      body: (otp) => `Tu código para cambiar tu correo en ${GAME_SHORT} es: ${otp}\n\nCaduca en 10 minutos.`,
     },
   },
 };

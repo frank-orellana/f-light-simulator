@@ -310,7 +310,7 @@ async function onExport() {
   busy.value = false;
   if (!res.ok) { error.value = formatError(res.code); return; }
   try {
-    await saveFile('f-light-account.json', JSON.stringify(res.data, null, 2));
+    await saveFile('cadet-flight-account.json', JSON.stringify(res.data, null, 2));
     message.value = t.account.exported;
   } catch (e) {
     error.value = t.fileNotSaved;

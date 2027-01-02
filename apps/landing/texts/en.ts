@@ -4,8 +4,8 @@ export const en = {
   lang: 'en',
   otherLang: 'es',
   otherLanguage: 'Español',
-  title: 'f-light simulator: test version',
-  description: 'Test version of f-light simulator. RC planes, helicopters and drones in your browser.',
+  title: 'Cadet Flight Simulator: test version',
+  description: 'Test version of Cadet Flight Simulator. RC planes, helicopters and drones in your browser.',
 
   skip: 'Go to Play',
   testVersion: 'Test version',

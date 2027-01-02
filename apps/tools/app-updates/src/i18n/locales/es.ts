@@ -1,7 +1,7 @@
 import type { Strings } from './en.ts';
 
 export const es: Strings = {
-  title: 'Apps de f-light',
+  title: 'Apps de Cadet Flight',
   about: 'Las apps hechas en esta computadora. dev es el código de ahora y necesita esta computadora; test tiene los mapas de la tienda de pruebas.',
   systems: { android: 'Android', windows: 'Windows' },
   how: {
