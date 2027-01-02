@@ -1,19 +1,19 @@
 // What other graphics leave in the scene once they are changed in flight, and what is in sight meanwhile (leftBehind.test.ts: maps).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chosen, count, draw, MAPS, nothingStays, settle, view } from './fakeView.ts';
+import { chosen, clock, count, draw, MAPS, nothingStays, settle, view } from './fakeView.ts';
 
 test('ten times to other graphics and back: the world keeps its trees and houses in every frame, and nothing of the old stays', async () => {
   chosen.scenery = 'low';
   view.setMap(MAPS[1]);
   await settle();
-  const { scene } = view, slow = new WeakMap<object, number>(), { now } = performance;
-  let frame = 0, late = 0;
+  const { scene } = view, slow = new WeakMap<object, number>();
+  let frame = 0;
   // As on a slow device: each look at the clock is 3 ms on, so a frame has time for a step or two of what is built.
-  performance.now = () => now.call(performance) + (late += 3);
+  clock.look = 3;
   // The tiles reached only at first, before this map was there, to go at the next look at what is near, twice a second.
   for (let i = 0; i < 20; i++) {
-    late += 100;
+    clock.now += 100;
     draw();
   }
   await settle();
@@ -44,7 +44,7 @@ test('ten times to other graphics and back: the world keeps its trees and houses
     }
     counts.push(count());
   }
-  performance.now = () => now.call(performance) + late; // never back
+  clock.look = 0.01;
   scene.onNewMaterialAddedObservable.remove(made);
   assert.deepEqual(lost.slice(0, 5), [], `${lost.length} times a layer's tiles were gone`);
   nothingStays(counts);
