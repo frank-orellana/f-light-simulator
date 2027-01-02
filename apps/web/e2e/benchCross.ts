@@ -62,6 +62,11 @@ async function flyAcross([from, to, up, speed]: readonly [[number, number], [num
   const dx = to[0] - from[0], dz = to[1] - from[1], metres = Math.hypot(dx, dz), frames: Frame[] = [], tasks: Frame[] = [];
   const watch = new PerformanceObserver((list) => { for (const e of list.getEntries()) tasks.push({ at: e.startTime, ms: e.duration }); });
   watch.observe({ type: 'longtask' });
+  // None told is good news only where one would be: a browser that tells of none is found out with one of our own.
+  for (const from = performance.now(); performance.now() - from < 80;) { /* busy */ }
+  await new Promise((done) => { setTimeout(done, 200); });
+  if (!tasks.length) throw new Error('This browser tells of no long tasks');
+  tasks.length = 0;
   const start = performance.now();
   let last = start;
   for (let s = 0; s < 1;) {
