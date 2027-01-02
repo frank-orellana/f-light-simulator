@@ -47,7 +47,8 @@ const TIERS: { reach: number; step: number; size: number; trees: boolean; parts?
 /**
  * What casts looks itself up this far off its surface, in pixels: about what the soft edges
  * span. Nearer, walls the sun grazes would shade themselves in stripes. The last map's would be
- * higher than a house, so what casts does not use it.
+ * higher than a house, so what casts does not use it. What lies on a caster, as a road on a deck,
+ * is at the same depth as it and so is looked up the same.
  */
 const OFF = 1.85;
 /** Scenery this far above or below the ground at the middle still casts, m. */
@@ -260,12 +261,12 @@ class ReceiveShade extends MaterialPluginBase {
   /** The buffer last written and the matrices it was given (Shades.stamp). */
   private sent: { ubo?: UniformBuffer; stamp?: number } = {}; // changed in place: no garbage per mesh drawn
 
-  private readonly casts: boolean;
+  private readonly casts: boolean | string;
   /** Fewer looks a pixel (shadeAt), for a weak GPU. */
   private readonly quick: boolean;
 
-  constructor(material: StandardMaterial, casts: boolean) {
-    super(material, 'SceneryShade', 230, { SCENERY_SHADE: false, SCENERY_CASTS: false, SCENERY_QUICK: false, ...Object.fromEntries(SIZES.map((name) => [name, 1])) });
+  constructor(material: StandardMaterial, casts: boolean | string) {
+    super(material, 'SceneryShade', 230, { SCENERY_SHADE: false, SCENERY_CASTS: false, SCENERY_CASTS_PARTLY: false, SCENERY_QUICK: false, ...Object.fromEntries(SIZES.map((name) => [name, 1])) });
     this.quick = isWeakMobileGpu((material.getScene().getEngine() as Engine).getGlInfo?.().renderer);
     this.casts = casts;
     this.registerForExtraEvents = true; // for hardBindForSubMesh
@@ -275,7 +276,8 @@ class ReceiveShade extends MaterialPluginBase {
   override getClassName() { return 'SceneryShade'; }
   override prepareDefines(defines: Record<string, unknown>, scene: Scene, mesh: AbstractMesh) {
     defines.SCENERY_SHADE = shades.has(scene) && showsShade(mesh);
-    defines.SCENERY_CASTS = this.casts;
+    defines.SCENERY_CASTS = !!this.casts;
+    defines.SCENERY_CASTS_PARTLY = typeof this.casts === 'string';
     defines.SCENERY_QUICK = this.quick;
     SIZES.forEach((name, i) => { defines[name] = shades.get(scene)?.tiers[i].size ?? 1; });
     this.sent.ubo = this.sent.stamp = undefined; // the buffer may be laid out again, empty
@@ -331,7 +333,7 @@ varying highp vec3 vShadeOff;
 #ifdef SCENERY_SHADE
 vShadeAt = (shadePlace * vec4(vPositionW, 1.0)).xyz;
 #ifdef SCENERY_CASTS
-vShadeOff = mat3(shadePlace) * normalize(vNormalW);
+vShadeOff = mat3(shadePlace) * normalize(vNormalW)${typeof this.casts === 'string' ? ` * (${this.casts} ? 1.0 : 0.0)` : ''};
 #endif
 #endif`,
     };
@@ -377,8 +379,8 @@ mediump float sceneryShade() {
 #ifdef SCENERY_SHADE
   mediump float lit = 0.0, left = 1.0; // the share of the wider maps
 ${TIERS.map(({ reach, step, trees }, i) => `
-${trees ? '' : '#ifndef SCENERY_CASTS'}
-  if (left > 0.0) {
+${trees ? '' : '#if !defined(SCENERY_CASTS) || defined(SCENERY_CASTS_PARTLY)'}
+  if (left > 0.0${trees ? '' : '\n#ifdef SCENERY_CASTS_PARTLY\n    && dot(vShadeOff, vShadeOff) < 0.5\n#endif\n  '}) {
     highp vec3 at = vShadeAt;
 #ifdef SCENERY_CASTS
     at += vShadeOff * (${(OFF * 2 * reach).toFixed(1)} / float(SCENERY_SIZE${i}));
@@ -421,9 +423,10 @@ if (info.diffuse.g > 0.0) {
 
 /**
  * Shows the scenery's shadows on this material; casts: whether what it is on casts some itself
- * (Casters). Call before it is first drawn.
+ * (Casters) or lies on what does; where only part of it does, which, as a test in the vertex shader
+ * (of `normal`, say). Call before it is first drawn.
  */
-export function receiveShade(material: StandardMaterial, casts: boolean) {
+export function receiveShade(material: StandardMaterial, casts: boolean | string) {
   new ReceiveShade(material, casts);
 }
 

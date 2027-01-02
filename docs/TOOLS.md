@@ -28,7 +28,7 @@ into the root `package.json`. `pnpm check` fails on a root command that the dash
 | Make the Windows downloads, or on Linux the AppImage | `pnpm desktop build` (as players get it), on Windows with `--test` or `--dev` the other two apps: an installer and a portable exe in `apps/desktop/out`, then the smoke test (`--no-smoke`: without) ([details](#windows-downloads)) |
 | Get the dev and test apps on a phone or another computer | App updates in the dashboard, or `pnpm --filter app-updates dev`; then `http://<this computer>:4320` there, or on the phone the dev app's Settings, General ([how](#updating-from-the-phone)) |
 | Check the combined size of places, race courses and scenery | `pnpm places bundle --target android` (`web`, `android`, `ios`, `desktop`, `steam`, `quest`), from place settings and `content/targets.json` (Geodata Releases), dependencies included. `pnpm android` and the desktop builds run it with `--dist`, which verifies content files and removes the other places from the build |
-| Test maps without a connection, in the Windows test or dev app | `pnpm smoke desktop apps/desktop/out/test/win-unpacked/f-light-test.exe --test --offline=kdca,lszh` (`--shots=<folder>`; CONTENT_RELEASES.md, Downloads and offline maps) |
+| Test maps without a connection, in the Windows test or dev app | `pnpm smoke desktop apps/desktop/out/test/win-unpacked/cadet-flight-test.exe --test --offline=kdca,lszh` (`--shots=<folder>`; CONTENT_RELEASES.md, Downloads and offline maps) |
 | See what the game can do in another site's page | `pnpm --filter @f-light/web build`, then `pnpm smoke framed` (`--browser firefox --headed`, `--browser webkit`): the copy and the page are both on this computer. By hand on GitHub too (Actions > In a frame; PLATFORMS.md, Inside other sites' pages) |
 | Test the desktop bundle | `pnpm smoke desktop` with the local API running: a temporary profile, checks the API and sandbox, that the 3D view shows a picture and the aircraft moves, and closes |
 | Know which files, exports and dependencies nothing uses | `pnpm knip` (knip.json lists the entries it can't find itself: Electron's preload, the Node API server, dev pages, Blender's scripts). Part of `pnpm check` |
@@ -96,6 +96,7 @@ into the root `package.json`. `pnpm check` fails on a root command that the dash
 | Redraw the weeping willow's hanging curtain strips (`willowCurtains.png`), and print the `crops` | `pnpm --filter asset-pipeline willow-atlas [OUT.png]`; then the `crops` into `weepingWillow.json` and rebuild it (MODELS.md, "Polishing a forest tree") |
 | Build a real place, terrain or world tiles | `pnpm places build <ICAO>` and others (TERRAIN.md) |
 | Look under every bridge of the built city tiles for air that the game crashes in, decks without a top, and piers that end in the air | `pnpm places check-bridges` (all), `pnpm places check-bridges KBOS [km]`; `build-place` and `city-tiles` run it when they are done (AIRPORTS.md, "Under bridges") |
+| How well the bridges of a city join the land: the gap in the road and the step in height at each end, worst first | `pnpm places check-bridges ends boston [--top 20] [--places NAME\|DIR]` (AIRPORTS.md, "Where a bridge meets the land") |
 | Measure the steps between the chunks of a built map's own ground | `pnpm places check-seams [slug ...]` (TERRAIN.md, "Seams") |
 | What stands at a place by the laser scan and by our tiles: ground, tops, what differs, two sections, in words and one picture | `pnpm places scan at LAT,LON [--radius 60] [--along DEGREES]` (apps/tools/geodata/README.md, "Scans") |
 | The worst faults of a city's built tiles against the laser scan: buildings missing, too many or off their height, holes and steps in bridges, what hangs in the air | `pnpm job run NAME --heavy -- pnpm places scan rank CITY [--top 40] [--box south,west,north,east] [--kind hole,hangs]`; each line with its `pnpm shot` |
@@ -207,7 +208,7 @@ The test app takes Boston from this copy's Geodata, and builds there every tile 
 before: some 10 minutes the first time, seconds after that. To save it, set `F_LIGHT_PLACES` to the
 `apps/tools/geodata/data/places` of a copy that has them (what is missing is then built in that copy).
 Sizes on 2026-12-25: test 137.2 MB, of which Boston's scenery is 142 MB (its 3D model 94 MB); the players' own 46.6 MB.
-The test app is saved as `.cache/android/f-light-test.apk`; `pnpm smoke android SERIAL --test` tests it.
+The test app is saved as `.cache/android/cadet-flight-test.apk`; `pnpm smoke android SERIAL --test` tests it.
 
 The APK requires Android 11 (API 30) or newer. Use the kPad for minimum-version tests.
 Use the BV4900Pro only with the browser (`pnpm bench --on BV4900ProUS0007641 --preset low`), for stress and regression tests, not as a target (DECISIONS.md, Target device).

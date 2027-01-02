@@ -14,6 +14,8 @@ import { withoutCovered } from '@f-light/core/model/covered';
 import { modelMeshes, type Pieces } from '@f-light/core/model/mesh';
 import type { Model } from '@f-light/core/model/model';
 import { modelBounds } from '@f-light/core/model/solids';
+import { eachFrame } from '@web/platform/eachFrame';
+import { renderScene } from '@web/render/frames';
 import { hasSeasons, leafLook, type Season } from './forestTrees';
 import { createPaint } from './modelPaint';
 import { piecesOf } from './modelPieces';
@@ -23,6 +25,8 @@ const FOV = 0.5;
 /** The large picture's size, and how fast it turns, rad/s. */
 const LARGE = { width: 600, height: 440 };
 const TURN = 0.5;
+/** A small picture whose shaders or textures are not there by then is given up, ms: the others wait for it. */
+const READY_MS = 30_000;
 
 function studio() {
   const canvas = Object.assign(document.createElement('canvas'), SIZE);
@@ -57,14 +61,18 @@ function studio() {
   }
   const draw = (scene: Scene, { width, height }: typeof SIZE) => {
     if (canvas.width !== width || canvas.height !== height) engine.setSize(width, height);
-    scene.render();
+    renderScene(scene);
   };
   return {
     async picture(model: Model, season: Season): Promise<string> {
       const { scene } = stage(model, await piecesOf(model), season);
       try {
         // Asked often: Babylon's own whenReadyAsync looks only every 100 ms.
-        while (!scene.isReady()) await new Promise((soon) => { setTimeout(soon, 5); });
+        const until = performance.now() + READY_MS;
+        while (!scene.isReady()) {
+          if (performance.now() > until) throw new Error(`${model.id}: its picture is not ready to be drawn`);
+          await new Promise((soon) => { setTimeout(soon, 5); });
+        }
         draw(scene, SIZE);
         return canvas.toDataURL('image/jpeg', 0.85);
       } finally {
@@ -76,9 +84,8 @@ function studio() {
       const out = on.getContext('2d')!;
       Object.assign(on, LARGE);
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let frame = 0, last: number | undefined, ended = false, staged: ReturnType<typeof stage> | undefined;
+      let end: (() => void) | undefined, last: number | undefined, ended = false, staged: ReturnType<typeof stage> | undefined;
       const next = (now: number) => {
-        frame = requestAnimationFrame(next);
         const { scene, camera } = staged!;
         if (!scene.isReady()) return;
         // Shown at once; then it stands still while small pictures are to be drawn, which are wanted sooner.
@@ -92,9 +99,9 @@ function studio() {
       piecesOf(model).then((pieces) => {
         if (ended) return;
         staged = stage(model, pieces, season);
-        frame = requestAnimationFrame(next);
+        end = eachFrame(next);
       }).catch(console.error);
-      return () => { ended = true; cancelAnimationFrame(frame); staged?.scene.dispose(); };
+      return () => { ended = true; end?.(); staged?.scene.dispose(); };
     },
   };
 }

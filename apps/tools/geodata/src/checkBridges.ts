@@ -2,17 +2,23 @@
 //   pnpm check-bridges              all that are there
 //   pnpm check-bridges KBOS         within 8 km of an airport, a place or a point (lat,lon)
 //   pnpm check-bridges KBOS 20      within 20 km
+//   pnpm check-bridges ends boston  how well its bridges join the land: where a street goes onto a deck or off it, the gap in the drawn road and the
+//                                   step in height, worst first (bridgeEnds.ts). --top 40: so many of them; --places NAME: a trial's tiles, or a folder's
 // It warns and fails nothing: some of what it finds may be no fault. city-tiles and build-place run it when they are done.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { tellEnds } from './bridgeEnds.ts';
 import { cityTilesRound, inLanes, lane } from './cityLanes.ts';
 import { openIndex } from './db.ts';
 import { PLACES_DIR } from './paths.ts';
 import { bostonBridgeModels } from './place/bostonModels.ts';
+import { CITY_SOURCES } from './place/cities.ts';
 import { checkDecks, type DeckCheck, type DeckFault } from './place/deckCheck.ts';
 import { scannedBuildings, solidOf } from './place/scanned.ts';
-import { cityOf, geoToLocal, tileName, tileOf, WORLD_BUILDING_ZOOM, type TileKey } from './place/simCore.ts';
+import { cityOf, geoToLocal, tileName, tileOf, WORLD_BUILDING_ZOOM, type CityId, type TileKey } from './place/simCore.ts';
+import { placesIn } from './whichPlaces.ts';
 import { help } from '../../../../scripts/help.ts';
 
 help(import.meta.url);
@@ -31,7 +37,11 @@ const cityDir = join(PLACES_DIR, 'tiles', 'city');
 const read = (kind: 'city' | 'terrain', tile: TileKey) => { const file = join(PLACES_DIR, 'tiles', kind, `${tileName(tile)}.bin`); return existsSync(file) ? readFileSync(file) : undefined; };
 
 if (process.send) lane(async (tile) => checkDecks(tile, read));
-else {
+else if (process.argv[2] === 'ends') {
+  const { positionals: [, city], values: { places, top } } = parseArgs({ allowPositionals: true, args: process.argv.slice(2), options: { places: { type: 'string' }, top: { type: 'string', default: '20' } } });
+  if (!city || !(city in CITY_SOURCES)) throw new Error(`Which city? ${Object.keys(CITY_SOURCES).join(', ')}`);
+  tellEnds(placesIn(places), city as CityId, +top);
+} else {
   const [where, km = '8'] = process.argv.slice(2), from = Date.now();
   const tiles = (where ? await cityTilesRound(where, +km, openIndex()) : built()).filter((t) => existsSync(join(cityDir, `${tileName(t)}.bin`)));
   const all: DeckCheck[] = [];

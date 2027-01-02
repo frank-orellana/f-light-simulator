@@ -253,12 +253,12 @@
     },
     "places": {
       "summary": "Everything about maps: builds them and their city tiles, checks bridges and trees, says what a build packs, and loads the airports to search.",
-      "details": "`build` makes a map from apps/tools/geodata/place-settings/<slug>.json into data/places (a new airport gets a file; downloads are cached; it replaces the map as built before; publishes nothing). `rebuild`: many maps. `city-tiles`: a city's tiles. `check-bridges`: faults under the bridges of built tiles. `check-seams`: steps between the chunks of a map's own ground. `scan`: our city tiles against the laser scan, at one place or a whole city's worst faults. `match-photos`: the numbers that give one flight's photo another's colours. `trial`: a change of maps or world tiles on a copy of the live ones, then put in their place, or back. `streets`: the streets of all built maps and world tiles again, nothing else of them. `trees`: counts trees on streets and buildings. `bundle`: a build's places and budget; with --dist, verifies and trims its places folder. `load`: the world's airports to where the API searches them; needs Geodata running. `pnpm places build --help`: the options of one.",
+      "details": "`build` makes a map from apps/tools/geodata/place-settings/<slug>.json into data/places (a new airport gets a file; downloads are cached; it replaces the map as built before; publishes nothing). `rebuild`: many maps. `city-tiles`: a city's tiles. `check-bridges`: faults under the bridges of built tiles; `check-bridges ends CITY`: gaps and steps where its roads meet the land. `check-seams`: steps between the chunks of a map's own ground. `scan`: our city tiles against the laser scan, at one place or a whole city's worst faults. `match-photos`: the numbers that give one flight's photo another's colours. `trial`: a change of maps or world tiles on a copy of the live ones, then put in their place, or back. `streets`: the streets of all built maps and world tiles again, nothing else of them. `trees`: counts trees on streets and buildings. `bundle`: a build's places and budget; with --dist, verifies and trims its places folder. `load`: the world's airports to where the API searches them; needs Geodata running. `pnpm places build --help`: the options of one.",
       "category": "data",
       "runnable": true,
       "supportsArgs": true,
       "params": [
-        { "name": "<build SLUG | rebuild | city-tiles | check-bridges | check-seams | scan | match-photos | trial | streets | trees | bundle | load>", "description": "What to do. Blank lists them.", "examples": ["build kbos", "build kbos --only=skyline", "check-bridges KBOS", "check-seams kbos", "trial", "trial yards start", "trees kbos", "bundle --target android", "load"] },
+        { "name": "<build SLUG | rebuild | city-tiles | check-bridges | check-seams | scan | match-photos | trial | streets | trees | bundle | load>", "description": "What to do. Blank lists them.", "examples": ["build kbos", "build kbos --only=skyline", "check-bridges KBOS", "check-bridges ends boston", "check-seams kbos", "trial", "trial yards start", "trees kbos", "bundle --target android", "load"] },
         { "name": "--only=<part>", "description": "build: only this part: ground, terrain, features, mountains or skyline.", "example": "--only=skyline" },
         { "name": "--offline", "description": "build, streets: only what is cached; a missing tile is an error." },
         { "name": "--check", "description": "streets: what it would change, nothing written." },
@@ -268,7 +268,7 @@
         { "name": "--env", "description": "load: a deployed bucket, staging or production; needs `wrangler login`." },
         { "name": "--folder", "description": "load: a folder instead of a bucket." },
         { "name": "--radius=<m> --along=<degrees>", "description": "scan at: how far around, and which way the first section runs.", "default": "60 and 90" },
-        { "name": "--top=<n> --kind=<kinds>", "description": "scan rank: how many faults to list, and only of these kinds.", "default": "40, all", "example": "--top=20 --kind=hole,hangs" },
+        { "name": "--top=<n> --kind=<kinds>", "description": "scan rank: how many faults to list, and only of these kinds. --top also for check-bridges ends.", "default": "40, all", "example": "--top=20 --kind=hole,hangs" },
         { "name": "--box=<south,west,north,east>", "description": "scan rank: only the tiles that meet this box.", "example": "--box=38.88,-77.03,38.89,-77.01" }
       ],
       "examples": ["build marshfield", "build kbos --only=skyline", "bundle --target android"]
