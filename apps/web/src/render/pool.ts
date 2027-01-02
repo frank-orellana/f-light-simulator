@@ -108,8 +108,8 @@ function poolOf(scene: Scene, layout: Layout, origin?: { x: number; z: number })
     blocks.push(block);
     return block;
   }
-  /** A mesh round (x, z), in one of the blocks. others: the layout's bytes of each corner. */
-  return (name: string, material: Material, x: number, z: number, positions: ArrayLike<number>, others: ArrayBufferView, indices: ArrayLike<number>): Mesh => {
+  /** A mesh round (x, z), in one of the blocks. others: the layout's bytes of each corner; mesh: one that has nothing yet. */
+  return (name: string, material: Material, x: number, z: number, positions: ArrayLike<number>, others: ArrayBufferView, indices: ArrayLike<number>, mesh = new Mesh(name, scene)): Mesh => {
     const n = positions.length / 3, k = indices.length;
     blocks = blocks.filter((b) => !b.geometry.isDisposed()); // the last mesh gone from it
     let block: Block | undefined, at: number | undefined, from: number | undefined;
@@ -144,7 +144,6 @@ function poolOf(scene: Scene, layout: Layout, origin?: { x: number; z: number })
     gl.bufferSubData(gl.COPY_WRITE_BUFFER, start * own.BYTES_PER_ELEMENT, own);
     gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
 
-    const mesh = new Mesh(name, scene);
     geometry.applyToMesh(mesh);
     mesh.position.set(block.x, 0, block.z);
     mesh.material = material;
@@ -161,12 +160,12 @@ export type Pool = ReturnType<typeof createPool>;
 export function createPool(scene: Scene) {
   const add = poolOf(scene, WALLS);
   return {
-    /** A mesh of these walls round (x, z). */
-    mesh(name: string, material: Material, x: number, z: number, { positions, normals, colours, walls, indices }: WallData): Mesh {
+    /** A mesh of these walls round (x, z); into: one that has nothing yet. */
+    mesh(name: string, material: Material, x: number, z: number, { positions, normals, colours, walls, indices }: WallData, into?: Mesh): Mesh {
       const n = positions.length / 3, rest = new Uint32Array(4 * n), four = (data: ArrayBufferView) => new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4);
       const normal = four(normals), colour = four(colours), wall = four(walls);
       for (let i = 0; i < n; i++) { rest[4 * i] = normal[i]; rest[4 * i + 1] = colour[i]; rest[4 * i + 2] = wall[2 * i]; rest[4 * i + 3] = wall[2 * i + 1]; }
-      return add(name, material, x, z, positions, rest, indices);
+      return add(name, material, x, z, positions, rest, indices, into);
     },
   };
 }
@@ -175,11 +174,11 @@ export function createPool(scene: Scene) {
 export function createGroundPool(scene: Scene) {
   const add = poolOf(scene, GROUND, { x: 0, z: 0 });
   return {
-    /** A mesh of this ground round (x, z). */
-    mesh(name: string, material: Material, x: number, z: number, { positions, normals, indices }: Record<'positions' | 'normals' | 'indices', ArrayLike<number>>): Mesh {
+    /** A mesh of this ground round (x, z); into: one that has nothing yet. */
+    mesh(name: string, material: Material, x: number, z: number, { positions, normals, indices }: Record<'positions' | 'normals' | 'indices', ArrayLike<number>>, into?: Mesh): Mesh {
       const n = positions.length / 3, rest = new Int16Array(4 * n);
       for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) rest[4 * i + k] = Math.round(32767 * normals[3 * i + k]);
-      return add(name, material, x, z, positions, rest, indices);
+      return add(name, material, x, z, positions, rest, indices, into);
     },
   };
 }

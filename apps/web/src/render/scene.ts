@@ -419,7 +419,7 @@ export function startRenderer(
     worldAeroways.setMap(map, scenery);
     previewMarkers?.setMap(map);
     rings?.setMap(map);
-    field = buildField(scene, map, paint, scenery, season, world.water, world.baseTexture, skipTrees, builds);
+    field = buildField(scene, map, paint, scenery, season, world.water, world.baseTexture, skipTrees, builds, covered || keep); // else it is seen at once, and has to be whole
     airfieldAids = createAirfieldAids(scene, map, scenery);
     if (world.coversOrigin) field.showFallbackGround(false);
     fieldMap = map;
@@ -851,7 +851,7 @@ export function startRenderer(
     const state = onFrame(dt);
     if (stopped) return; // by the game, in onFrame: too slow, it changes to a preset with other antialiasing, in a new view
     const simEnd = performance.now();
-    if (before && (now > before.until || (field?.whole && scene.isReady()))) dropBefore();
+    if (before && field?.stands !== false && (now > before.until || (field?.whole && scene.isReady()))) dropBefore();
     if (!drawing) return; // where nobody sees it, nothing is drawn or made
     if (!covered) standIn?.();
     const { position, orientation } = state;

@@ -1914,7 +1914,11 @@ So the order matters (`startScene` and `menuLoading` in `App.vue`):
    no more waiting (the headset turns the last one with the head); its longest gap 0.4 s.
    Jobs of one kind are done oldest first: Babylon draws solid meshes in the order they came into
    the scene, so an order of building stays for the whole flight (newest first loaded no sooner and made the Quest 3 miss
-   3 to 4.5 % of its frames instead of 1 %). Once a z9 tile or photo has come, all finer ones on the way down are asked
+   3 to 4.5 % of its frames instead of 1 %). So a map's own ground and houses come in as empty meshes, in that order, and the build queue
+   fills them, a block of ground or 50 houses at a time (`field.ts`); the loading screen waits for them, and a map left halfway drops them.
+   Chromium on GitHub, the CPU 4x slower, High, the median of 8 loads, before -> after: `setMap` 813 -> 259 ms at Norwood and 532 -> 477 ms in Boston,
+   and the task it is in, the longest of most loads, 1247 -> 777 ms and 1199 -> 1100 ms. What is left at once is mostly the streets. A map set with nothing
+   over the view, and another graphics preset, still build at once: there is no screen to wait behind. Once a z9 tile or photo has come, all finer ones on the way down are asked
    for at once (`worldTerrain.ts`): level by level the Mall's photos took 5.3 s, now 2.4 s. The loading screen, High,
    1920 × 947, before -> after: National Mall 6.1 -> 5.4 s, Boston 4.5 -> 4.1 s, Marshfield 2.6 -> 2.5 s.
    A tile that is answered, with a 404 or an error too, is done; one not answered yet is waited for. Players are never asked to wait for

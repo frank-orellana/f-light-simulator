@@ -31,20 +31,10 @@ Known issues, to deal with later:
             - [ ] Look at `pnpm stats --remote` after a release: are the aircraft quicker on phones?
             - [ ] Phones, first load (dev server, 2026-12-17): the aircraft shows 5.8 s after opening
               on the kPad and the S21 Ultra (Frank's note: 15 s and 8 s before).
-            - [ ] The map's ground and buildings in pieces too (`buildField`: one task of 2 s with
-              the CPU 4× slower; the trees are done). Since 2026-12-23 1.9 s on the Blackview, was 4.3.
-              What is in it (Node on a fast PC, High, eight builds each, 2026-12-30; the runways' drawings and the photos not counted). No one part stands
-              out, so it needs cutting up, and the game to check it:
-              | ms | Norwood (`kowd`) | Boston (`kbos`) |
-              |---|---|---|
-              | All of `buildField` | 264 (152 to 538) | 129 (100 to 246) |
-              | Houses (`buildStructures`): gathered 64, their meshes 35, the walls' pictures 14 | 135 | 19 (the city's own tiles have the rest) |
-              | The ground's blocks copied into their shared buffers (`terrainMeshes`, `pool.ts`) | 56 | 46 |
-              | Streets cut up by square (`createStreets`, `add`, `streetTiles`) | 53 | 40 |
-                  - Where to cut: streets first, as `build()` already cuts up the ones that arrive in flight within a budget, and the map's own could go the
-                    same way. Then the ground, a block at a time, and the houses, a tile at a time (`Houses` is per tile already).
-                  - What to keep: solid meshes are drawn in the order they came into the scene (PERFORMANCE.md, Loading, 4), so the order must stay the same; the
-                    loading screen must wait for the pieces (`sceneryWaits`); a map left halfway must take its pieces with it.
+            - [ ] The map's streets in pieces too (`buildField`; the trees, the ground's blocks and the houses' tiles are done). They are now most of what
+              `setMap` does at once: 53 ms of 264 at Norwood and 40 of 129 in Boston (`createStreets`, `add`, `streetTiles`; Node on a fast PC,
+              High, 2026-12-30). `build()` already cuts up the ones that arrive in flight within a budget, and the map's own could go the same way.
+              Keep the order that solid meshes come into the scene, as `HOUSES` and `terrainMeshes` do (PERFORMANCE.md, Loading, 4).
             - [ ] Smaller tree pictures: `billboards.png` is 1.7 MB; KTX2, below.
       - [ ] The woods on Medium and High, slow on nearly every device (HP Pavilion 30 fps, S21 Ultra
         on High 10-15; Quest 3 flat 90 and 76 on 2026-12-23): on Medium, mostly the near trees' leaf

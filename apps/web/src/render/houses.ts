@@ -220,14 +220,14 @@ export class Houses {
     }
   }
 
-  /** The mesh, with data of its own. Nothing can be added after it. */
-  mesh(name: string, scene: Scene, material: Material, pool?: Pool) {
+  /** The mesh, with data of its own. Nothing can be added after it. into: one of the pool's that has nothing yet. */
+  mesh(name: string, scene: Scene, material: Material, pool?: Pool, into?: Mesh) {
     const n = this.corners, lists = this.lists!, indices = lists.indices.subarray(0, this.used);
     this.lists = undefined;
     const mesh = wallMesh(name, scene, material, this.x, this.z, {
       positions: new Float32Array(lists.positions.subarray(0, 3 * n)), normals: lists.normals.slice(0, 4 * n), colours: lists.colours.slice(0, 4 * n),
       walls: lists.walls.slice(0, 4 * n), indices: n > 65535 ? indices.slice() : new Uint16Array(indices),
-    }, pool);
+    }, pool, into);
     if (idle.length < MOST_IDLE) idle.push(lists);
     return mesh;
   }
@@ -236,8 +236,8 @@ export class Houses {
 /** What a mesh of walls and roofs is made of: 3 numbers a corner, then 4 of each of the rest (colours' alpha 0: a roof). */
 export interface WallData { positions: Float32Array; normals: Int8Array; colours: Uint8Array; walls: Int16Array; indices: IndicesArray }
 
-export function wallMesh(name: string, scene: Scene, material: Material, x: number, z: number, data: WallData, pool?: Pool) {
-  if (pool) return pool.mesh(name, material, x, z, data);
+export function wallMesh(name: string, scene: Scene, material: Material, x: number, z: number, data: WallData, pool?: Pool, into?: Mesh) {
+  if (pool) return pool.mesh(name, material, x, z, data, into);
   const mesh = new Mesh(name, scene), engine = scene.getEngine();
   mesh.setVerticesData(VertexBuffer.PositionKind, data.positions);
   // A byte each, a third of the memory.
