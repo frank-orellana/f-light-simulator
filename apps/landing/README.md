@@ -12,7 +12,7 @@ page and writes it to a folder. The step that puts the test site together calls 
 | `pictures/` | the pictures, made by the commands under "Pictures" |
 | `hero.ts`, `apps/web/e2e/landingHero.ts` | make the first screen's picture and its motion from the game |
 | `pictures.ts` | makes the smaller pictures from screenshots |
-| `contact.ts` | where players write to us. A placeholder until Frank gives the address: with it the page is not built, so `pnpm test-site deploy-web` stops |
+| `contact.ts` | where players write to us. Before a deploy, send it a mail and see that it arrives |
 | `build.ts` | the values from the build, and the file names by content |
 
 ## See it

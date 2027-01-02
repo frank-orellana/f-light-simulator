@@ -11,7 +11,7 @@ The most important first. Each is a **[bracket]** in the texts.
 1. **Usage reports in the EU and UK** (lawyer). The game asks there first ([DECISIONS.md](../DECISIONS.md)). To confirm: whether the bar's one
    sentence is enough without a link to this notice; whether Switzerland, or Jersey, Guernsey and the Isle of Man, need it too (they
    are not asked); and whether children may answer it.
-2. **Who is behind the game** (Frank): the legal name, a person or the planned LLC, and a contact address for players and parents.
+2. **Who is behind the game** (Frank): the legal name, a person or the planned LLC, and that the contact address, privacy@cadetflight.com, takes mail.
    A notice without them cannot be published.
 3. **Liability and warranty** (lawyer), above all for somebody who relies on the game for real flying.
 4. **Players under 13** (lawyer): is it enough to say "13 or older", with no age question? Children who play as guests can still send usage reports (in the EU and UK only after a yes) unless

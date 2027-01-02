@@ -6,7 +6,7 @@
 Last changed: **[date]**
 
 **[Legal name]** ("we") makes **[the game's name]** ("the game") and is responsible for the data described here. Write to
-us at **[contact address]**.
+us at **privacy@cadetflight.com**.
 
 ## In short
 
@@ -145,14 +145,14 @@ Deleting your account also removes it from bug reports you ticked. The reports t
 - **Delete** your account in Settings.
 
 Depending on where you live, you may have more rights, such as to object, to limit how we use your data, or to complain to your data
-protection authority. Write to **[contact address]**. For a bug report, give us its number.
+protection authority. Write to **privacy@cadetflight.com**. For a bug report, give us its number.
 
 ## Players under 13
 
 An account is for players of 13 and older. We do not ask for your age. If you tell the game that you are under 13, it makes no account, turns off usage
 reports on that device and lets you play as a guest. Your answer stays on the device.
 
-If we learn that a child under 13 has an account, we delete it and its data. Parents can write to **[contact address]**, also to ask
+If we learn that a child under 13 has an account, we delete it and its data. Parents can write to **privacy@cadetflight.com**, also to ask
 us to delete a bug report their child sent.
 
 ## Changes

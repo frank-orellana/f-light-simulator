@@ -1,6 +1,6 @@
-// Where players and parents write to us, on the landing page. Frank gives it: an address made for this, never anybody's
-// personal one. Until then this is no address, and the page is not built without one (build.ts), so it cannot be published so.
-export const CONTACT = 'CONTACT-ADDRESS-FROM-FRANK';
+// Where players and parents write to us, on the landing page. An address made for this, never anybody's personal
+// one (Frank, 2027-01-01). It has to take mail before the page is published: apps/landing/README.md. Without an address the page is not built (build.ts).
+export const CONTACT = 'privacy@cadetflight.com';
 
 /** Why `contact` cannot stand on a published page; undefined: it can. */
 export const contactProblem = (contact: string) =>
