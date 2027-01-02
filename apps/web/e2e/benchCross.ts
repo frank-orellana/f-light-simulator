@@ -63,8 +63,9 @@ async function flyAcross([from, to, up, speed]: readonly [[number, number], [num
   const watch = new PerformanceObserver((list) => { for (const e of list.getEntries()) tasks.push({ at: e.startTime, ms: e.duration }); });
   watch.observe({ type: 'longtask' });
   // None told is good news only where one would be: a browser that tells of none is found out with one of our own.
-  for (const from = performance.now(); performance.now() - from < 80;) { /* busy */ }
-  await new Promise((done) => { setTimeout(done, 200); });
+  // From a timer: what the test itself calls in the page does not count as a task of the page's.
+  setTimeout(() => { for (const from = performance.now(); performance.now() - from < 80;) { /* busy */ } });
+  await new Promise((done) => { setTimeout(done, 500); });
   if (!tasks.length) throw new Error('This browser tells of no long tasks');
   tasks.length = 0;
   const start = performance.now();
