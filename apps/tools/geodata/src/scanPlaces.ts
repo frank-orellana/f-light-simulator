@@ -36,7 +36,7 @@ const OVER = 30;
 /** At most as many at once: each wants a core, 1 GB and the line. */
 const LANES = 4;
 /** What is kept is thrown away when one of these changes. */
-const RULES = ['scanCompare', 'ourGround', 'scanSeen', 'unmarkedRoofs', 'cityScans'].map((f) => readFileSync(new URL(`place/${f}.ts`, import.meta.url)));
+const RULES = ['scanCompare', 'ourGround', 'scanSeen', 'unmarkedRoofs', 'cityScans'].map((f) => `place/${f}.ts`).concat('../../../../packages/core/src/citySolids.ts').map((f) => readFileSync(new URL(f, import.meta.url)));
 
 interface Placed extends Fault { lat: number; lon: number; /** Of the scan that says so. */ year?: number }
 interface Found { stamp: string; scans: string[]; faults: Placed[]; seconds: number }

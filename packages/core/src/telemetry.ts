@@ -1,4 +1,4 @@
-// Wire format for anonymous usage telemetry, shared by the web client and the server.
+// Wire format for usage reports (a random number per device, never linked to an account), shared by the web client and the server.
 import { isRuntime, type Runtime } from './runtime.ts';
 import { FLIGHT_MODES, type FlightMode } from './aircraft.ts';
 import { isAssistLevel, type AssistLevel } from './assist.ts';
@@ -12,7 +12,7 @@ import { osFromUserAgent } from './controllers/system.ts';
 import { DOWNLOAD_COUNTS, DOWNLOAD_KINDS, type DownloadKind, type Downloads, type FileSum } from './downloads.ts';
 
 export const TELEMETRY_VERSION = 1;
-export const LIMITS = { events: 50, name: 40, id: 200, text: 64, version: 48, message: 500, bytes: 32 * 1024 };
+export const LIMITS = { events: 50, id: 200, text: 64, version: 48, message: 500, bytes: 32 * 1024 };
 
 /** warning: worked around; error: a feature broke; fatal: the game cannot be played. */
 export const ERROR_LEVELS = ['warning', 'error', 'fatal'] as const;
@@ -50,8 +50,9 @@ export type TelemetryEvent =
     vendorId?: string; productId?: string; detectedType: ControllerType | null; relay?: string;
   }
   | {
+    // Without the name the player gave it: no report carries what a player typed. id names the device.
     type: 'controller_saved'; at: number; key: string;
-    controllerType: ControllerType; name?: string; layout?: Layout;
+    controllerType: ControllerType; layout?: Layout;
     stickMode?: StickMode; // the mode the layout was calibrated in
     // The same controller can read differently by system, browser and connection (a cable
     // or Bluetooth often shows as another product id or name): id is the browser's own name
@@ -212,7 +213,7 @@ export function validEvent(e: unknown): e is TelemetryEvent {
         && optStr(e.relay, LIMITS.text);
     case 'controller_saved':
       return str(e.key, LIMITS.id) && CONTROLLER_TYPES.includes(e.controllerType as ControllerType)
-        && optStr(e.name, LIMITS.name) && validLayout(e.layout)
+        && validLayout(e.layout)
         && (e.stickMode === undefined || isStickMode(e.stickMode))
         && optStr(e.id, LIMITS.id) && optStr(e.browser, LIMITS.text)
         && (e.standard === undefined || typeof e.standard === 'boolean')
@@ -327,7 +328,7 @@ const SKIPPED_TYPE = /^[a-z][a-z0-9_]{0,31}$/;
 const FIELDS: Record<TelemetryEvent['type'], string[]> = {
   controller_seen: ['type', 'at', 'key', 'id', 'vendorId', 'productId', 'detectedType', 'relay'],
   controller_saved: [
-    'type', 'at', 'key', 'controllerType', 'name', 'layout', 'stickMode',
+    'type', 'at', 'key', 'controllerType', 'layout', 'stickMode',
     'id', 'browser', 'standard', 'axes', 'buttons',
   ],
   session_start: ['type', 'at', 'aircraft', 'mode', 'locale', 'touch', 'assist'],

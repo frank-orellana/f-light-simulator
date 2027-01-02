@@ -6,13 +6,13 @@
 Last changed: **[date]**
 
 **[Legal name]** ("we") makes **[the game's name]** ("the game") and is responsible for the data described here. Write to
-us at **[contact address]**.
+us at **privacy@cadetflight.com**.
 
 ## In short
 
 - You can play without an account.
 - The game has no ads and no trackers from other companies. We do not sell data.
-- It sends us usage reports without your name. You can turn them off in Settings.
+- It sends us usage reports without your name. In the EU, Iceland, Liechtenstein, Norway and the UK, only if you say yes. You can turn them off in Settings.
 - With an account, we keep what you need to sign in and to continue on another device.
 - You can download your account's data and delete your account in Settings.
 
@@ -22,7 +22,8 @@ The game saves these in your browser or app, and they stay there unless a sectio
 
 - settings, controller setups, progress and your best laps;
 - maps you downloaded, and airports you picked;
-- a random number for this device, used in usage reports;
+- a random number for this device, used in usage reports, made only once they are on;
+- whether you said yes or no to usage reports;
 - reports that wait for a connection, and bug reports you have not sent: the text, and drafts with all that a report has (below);
 - a short record of what the game was doing, so that you can report a crash afterwards. It is removed after about a day, the
   next time you play;
@@ -32,14 +33,16 @@ We use cookies only for signing in. To remove all this, sign out and clear the g
 
 ## Usage reports
 
-They are on from the start **[whether we may do this in the EU, and what players must see first: lawyer]**. **Share anonymous
-usage data** in Settings turns them off. They tell us:
+In the EU, Iceland, Liechtenstein, Norway and the UK, the game asks you first **[whether the question says enough: lawyer]**. Until you
+choose **Yes, share**, it sends no usage report and makes no number for your device. In other countries they are on from the start. When the game
+cannot tell where you are, for example without a connection, they stay off until it can. **Share usage data** in Settings turns
+them on or off at any time. They tell us:
 
 - which aircraft, lessons and races are flown, and how they end;
 - how smoothly the game runs, with your graphics chip, processor cores, memory and the size of the
   picture drawn, and in the Android app how warm the device gets;
 - how much the game downloads and how long that takes, by kind of file (such as aircraft or trees) and by map;
-- which controllers are connected, how they are set up, **and the names you give them**. Do not put your own name there;
+- which controllers are connected and how they are set up, but not the names you give them;
 - the game's language, the kind of browser and system (such as "Firefox 146 Android"), and errors.
 
 Each report carries the random number of this device, so that we can count devices. It is never saved with your account, so we
@@ -47,7 +50,7 @@ cannot tell which reports are yours, except after a bug report on which you tick
 device gets a new number.
 
 **Crashes in Chrome and Edge:** when the page itself crashes, these browsers can send us a report on their own. It says why it
-crashed, where in the game you were, what you flew, and the kind of browser. It has no number. The switch in Settings does not stop it.
+crashed, where in the game you were, what you flew, and the kind of browser. It has no number. The switch in Settings does not stop it, nor does **No thanks**.
 
 ## Bug reports
 
@@ -86,6 +89,9 @@ The game does not show the pictures.
 Every website sees the internet (IP) address you come from. Our server uses it for a moment, to stop floods of requests. We do not store
 it with your account or reports. Cloudflare handles it too, to deliver and protect the game.
 
+Cloudflare also tells our server which country the address is from. Our server uses that to know whether to ask you about usage
+reports, and does not store it.
+
 ## Maps, searches and updates
 
 Maps come from our own servers, so no map company learns where you fly. When you search for an airport, our server answers and does
@@ -99,7 +105,7 @@ updater keeps apart from the one in usage reports. We do not save it. The switch
 | What | Why | Legal basis in the EU and UK |
 | --- | --- | --- |
 | Account | to sign you in and keep your progress | **[lawyer: likely the contract with you]** |
-| Usage reports and errors | to find faults and decide what to improve | **[lawyer: consent or legitimate interest]** |
+| Usage reports and errors | to find faults and decide what to improve | your consent, where we ask for it **[lawyer: confirm]** |
 | Bug reports | to repair the fault you tell us about, and to write back if you asked | **[lawyer]** |
 | Internet address | to protect the servers | **[lawyer: likely legitimate interest]** |
 
@@ -133,20 +139,20 @@ Deleting your account also removes it from bug reports you ticked. The reports t
 
 ## Your choices and rights
 
-- **Turn off** usage reports in Settings.
+- **Turn off** usage reports in Settings, also after you said yes.
 - **Download** your account's data in Settings. The file does not include usage or bug reports.
 - **Correct** your names in Settings.
 - **Delete** your account in Settings.
 
 Depending on where you live, you may have more rights, such as to object, to limit how we use your data, or to complain to your data
-protection authority. Write to **[contact address]**. For a bug report, give us its number.
+protection authority. Write to **privacy@cadetflight.com**. For a bug report, give us its number.
 
 ## Players under 13
 
 An account is for players of 13 and older. We do not ask for your age. If you tell the game that you are under 13, it makes no account, turns off usage
 reports on that device and lets you play as a guest. Your answer stays on the device.
 
-If we learn that a child under 13 has an account, we delete it and its data. Parents can write to **[contact address]**, also to ask
+If we learn that a child under 13 has an account, we delete it and its data. Parents can write to **privacy@cadetflight.com**, also to ask
 us to delete a bug report their child sent.
 
 ## Changes

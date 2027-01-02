@@ -23,7 +23,6 @@ const sp = ux.seenPage;
 const SHORT = 4;
 
 const uniq = (list: (string | null | undefined)[]) => [...new Set(list.filter((x): x is string => !!x))];
-const namesOf = (row: Seen) => uniq(row.saved.flatMap((s) => s.names ?? []));
 /** When it was last connected or saved. */
 const lastOf = (row: Seen) => Math.max(row.lastAt, ...row.saved.map((s) => s.lastAt ?? 0));
 
@@ -36,12 +35,11 @@ const groups = computed(() => {
   return [...by].map(([id, rows]) => {
     const shared = isSharedKey(rows[0].key);
     const model = props.db.models.find((m) => m.id === rows[0].modelId) ?? null;
-    const names = uniq(rows.flatMap(namesOf));
     const ids = uniq(rows.flatMap((r) => [r.key, ...r.ids]));
     const browsers = uniq(rows.flatMap((r) => r.saved.map((s) => s.browser)));
     const type = (model?.type ?? rows.flatMap((r) => r.saved)[0]?.controllerType ?? rows.find((r) => r.detectedType)?.detectedType ?? null) as ControllerType | null;
     return {
-      id, rows, shared, model, names, ids, browsers, type, title: (shared ? sp.xboxStyle : model?.name ?? names[0]) ?? rows[0].ids[0] ?? rows[0].key,
+      id, rows, shared, model, ids, browsers, type, title: (shared ? sp.xboxStyle : model?.name) ?? rows[0].ids[0] ?? rows[0].key,
       // One player can be behind several ids: the most any has, not their sum.
       installs: Math.max(...rows.map((r) => r.installs)), setups: rows.reduce((n, r) => n + r.saved.length, 0),
       lastAt: Math.max(...rows.map(lastOf)),
@@ -65,7 +63,7 @@ const shown = computed(() => {
   return groups.value.filter((g) => {
     if (where.value !== 'all' && (where.value === 'known') !== !!g.model) return false;
     if (type.value && g.type !== type.value) return false;
-    const text = [g.title, g.model?.maker, ...g.names, ...g.ids, ...g.browsers].join(' ').toLowerCase();
+    const text = [g.title, g.model?.maker, ...g.ids, ...g.browsers].join(' ').toLowerCase();
     return words.every((w) => text.includes(w));
   }).sort((a, b) => SORTS[sort.value](a, b) || a.title.localeCompare(b.title));
 });
@@ -117,7 +115,6 @@ function mapped(s: Seen['saved'][number]) {
         </div>
         <dl class="facts small">
           <dt>{{ sp.ids }}</dt><dd><code v-for="id in g.ids.slice(0, SHORT)" :key="id">{{ id }}</code><span v-if="g.ids.length > SHORT" class="muted">{{ sp.moreIds(g.ids.length - SHORT) }}</span></dd>
-          <template v-if="g.names.length"><dt>{{ sp.names }}</dt><dd>{{ g.names.join(', ') }}</dd></template>
           <template v-if="g.browsers.length"><dt>{{ sp.browsers }}</dt><dd>{{ g.browsers.join(', ') }}</dd></template>
         </dl>
         <div class="row foot">
@@ -141,7 +138,7 @@ function mapped(s: Seen['saved'][number]) {
       <h4>{{ ux.savedSetups }} ({{ row.saved.length }})</h4>
       <p class="small muted">{{ row.saved.length ? sp.setupsHelp : sp.noSetups }}</p>
       <details v-for="(s, i) in newestFirst(row)" :key="i" class="seen-setup">
-        <summary>{{ [when(s.lastAt), s.names?.join(', '), s.browser, tr.installs(s.installs), sp.controls(Object.keys(s.layout ?? {}).length)].filter(Boolean).join(' · ') }}</summary>
+        <summary>{{ [when(s.lastAt), s.browser, tr.installs(s.installs), sp.controls(Object.keys(s.layout ?? {}).length)].filter(Boolean).join(' · ') }}</summary>
         <p class="small muted">{{ t.controllerTypes[s.controllerType as ControllerType] ?? s.controllerType }}<template v-if="s.axes !== undefined"> · {{ tr.counts(!!s.standard, s.axes, s.buttons ?? 0) }}</template></p>
         <ul class="channel-list">
           <li v-for="m in mapped(s)" :key="m.name"><code>{{ m.channel }}</code><span>{{ m.action }}</span><span v-if="m.inverted" class="small muted">({{ tr.inverted }})</span></li>

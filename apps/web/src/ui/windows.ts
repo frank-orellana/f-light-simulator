@@ -26,28 +26,37 @@ export function placeFor(windows: readonly { el: { contains(other: never): boole
 }
 
 export const vWindow: Directive<HTMLElement, WindowOptions | undefined> = {
-  created(el, { value }) {
-    el.setAttribute('aria-modal', 'true');
-    el.tabIndex = -1; // takes the focus itself: focusing a control would already say something to some
-    opening.set(el, { el, options: value ?? {}, opener: document.activeElement as HTMLElement | null });
-  },
-  mounted(el) {
-    const w = opening.get(el)!;
-    if (!open.length) addEventListener('keydown', keepTab);
-    open.splice(placeFor(open, el), 0, w);
-    queueMicrotask(() => { // once Vue has put everything in the page
-      if (topWindow() === w && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
-    });
-  },
+  created: (el, { value }) => { prepare(el, value); },
+  mounted: bring,
   updated(el, { value }) { opening.get(el)!.options = value ?? {}; },
-  unmounted(el) {
-    const w = opening.get(el)!;
-    open.splice(open.indexOf(w), 1);
-    if (!open.length) removeEventListener('keydown', keepTab);
-    queueMicrotask(() => giveBack(w));
-  },
+  unmounted: endWindow,
 };
+/** What is on the screen all along becomes a window, until endWindow: the layout editor, over the elements it moves. */
+export function startWindow(el: HTMLElement) {
+  prepare(el);
+  bring(el);
+}
 const opening = new WeakMap<HTMLElement, OpenWindow>();
+function prepare(el: HTMLElement, options: WindowOptions = {}) {
+  el.setAttribute('aria-modal', 'true');
+  el.tabIndex = -1; // takes the focus itself: focusing a control would already say something to some
+  opening.set(el, { el, options, opener: document.activeElement as HTMLElement | null });
+}
+function bring(el: HTMLElement) {
+  const w = opening.get(el)!;
+  if (!open.length) addEventListener('keydown', keepTab);
+  open.splice(placeFor(open, el), 0, w);
+  queueMicrotask(() => { // once Vue has put everything in the page
+    if (topWindow() === w && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+  });
+}
+export function endWindow(el: HTMLElement) {
+  const w = opening.get(el)!;
+  open.splice(open.indexOf(w), 1);
+  el.removeAttribute('aria-modal');
+  if (!open.length) removeEventListener('keydown', keepTab);
+  queueMicrotask(() => giveBack(w));
+}
 
 /** The focus as the window closed: where it was before, if that is still there, in the window or menu now in
  *  front. Not to a button over the flight: the next Space or Enter flown would press it. */

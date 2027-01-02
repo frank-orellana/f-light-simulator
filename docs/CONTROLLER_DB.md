@@ -612,14 +612,18 @@ In the game (`packages/core/src/controllers/defaults.ts`, `apps/web/src/input/kn
 and `useGamepad`), only **shipped** mappings count:
 
 - A controller with no saved setup and an exact or close match flies at once with the known
-  setup (its type's dead zones added). It is not saved: the prompt names the model and asks
-  the player to check the controls (the setup opens on them, Save keeps them) or to keep them
-  as they are (Looks right). The guided calibration stays one button away. Exact and close
+  setup (its type's dead zones added). It is not saved: a strip along the bottom
+  (`ui/BottomStrip.vue`) names the model and offers to check the controls (the setup opens on them,
+  Save keeps them) or to keep them as they are (Looks right). The guided calibration stays one button away. Exact and close
   are worded apart ("made for another browser or system").
 - A centred stick's recorded rest is not used as the centre (`guessBinding`): one worn unit's would
   turn everyone else's. A player centres their own with Centre the sticks in the setup (`centredHere`).
-- A guess (same model, other counts) does not fly: the prompt says it looks like that model
+- A guess (same model, other counts) does not fly: the strip says it looks like that model
   but reads differently here, and the setup opens starting from its usual controls.
+- The strip goes by itself, as with Later: for this visit, and nothing is saved. After 4 s where the controller flies
+  at once, after 12 s where it needs the player (a guess, or not known at all): `READY_SECONDS` and `SETUP_SECONDS` in
+  `app/useControllers.ts`. A bar along its edge empties meanwhile. The time counts only while the strip can be seen, and
+  stands still while the mouse or the focus is on it (`ui/stripTime.ts`). It waits while a flight loads and over a result.
 - A saved setup always wins. Saving or keeping writes it to the player's profile as usual.
 - A known controller the player already set up (or one only guessed) offers **Load its usual
   controls** in the setup: on the Controls tab, beside the guided calibration when nothing is bound,

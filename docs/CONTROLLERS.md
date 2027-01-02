@@ -453,8 +453,8 @@ lists the rest), and a last check where switches react and sticks can be inverte
   controller has (not only its type).
 
 ## Telemetry
-`controller_seen` (key, id, ids, detected type, relay) and `controller_saved` (type, name,
-layout with hat, split and step details and rounded rest, browser and OS family, standard
+`controller_seen` (key, id, ids, detected type, relay) and `controller_saved` (type, never the
+player's own name for it, layout with hat, split and step details and rounded rest, browser and OS family, standard
 mapping, axis and button counts). Anonymous; see ARCHITECTURE.md. These decide which
 controllers get built-in profiles first and feed the community defaults.
 

@@ -124,8 +124,9 @@ export function drawDroneOsd(ctx: CanvasRenderingContext2D, w: number, h: number
     ctx.restore();
   }
 
-  // Craft name: top row, centred.
-  if (f.name) text(f.name.toUpperCase(), cx, row * 0.6, 'center');
+  // Craft name: top row, centred. Upright on a phone the flight data lies over the middle of that row: at the right, under the speed.
+  const narrow = w < h * 1.3;
+  if (f.name) text(f.name.toUpperCase(), narrow ? w - margin : cx, row * (narrow && f.speed ? 1.6 : 0.6), narrow ? 'right' : 'center');
 
   // Warnings: under the crosshair, blinking.
   if (f.warning && f.blink) text(f.warning, cx, cy + (rows === ROWS ? row * 4.2 : row * 1.3), 'center');

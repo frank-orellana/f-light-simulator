@@ -10,6 +10,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { buildLanding } from '../apps/landing/build.ts';
+import { CONTACT, contactProblem } from '../apps/landing/contact.ts';
 import { TEST_API, TEST_FEATURES, TEST_SITE, TEST_STORE } from '../apps/web/testServers.ts';
 import { currentVersion } from '../apps/web/version.ts';
 import { buildLabel } from '../packages/core/src/version.ts';
@@ -42,6 +43,9 @@ const WRANGLER = 'apps/server/node_modules/wrangler/bin/wrangler.js';
 
 const host = siteName(args.find((a) => a.startsWith('--host='))?.slice('--host='.length) ?? new URL(TEST_SITE).hostname);
 const origin = `https://${host}`, version = currentVersion();
+// A dry run stops too: the landing page is not made without it.
+const noContact = contactProblem(CONTACT);
+if (noContact) stop(`Not published: ${noContact}`);
 rmSync(folder, { recursive: true, force: true });
 mkdirSync(folder, { recursive: true });
 
@@ -59,7 +63,7 @@ console.log(`Building ${version} for ${origin}`);
 const built = node('apps/web/node_modules/vite/bin/vite.js', ['build', '--mode', 'test', '--outDir', join(site, GAME), '--emptyOutDir', '--logLevel', 'warn'],
   join(root, 'apps/web'), { VITE_API_URL: TEST_API, VITE_PLACES_BASE_URL: TEST_STORE });
 if (!built || !node('apps/tools/asset-pipeline/brand/check.ts', [])) stop('Not published: the build failed.');
-finishSite(site, (folder) => buildLanding(folder, { build: buildLabel(version), date: new Date(), firstDownloadMB: FIRST_DOWNLOAD_MB, vr: TEST_FEATURES.split(',').includes('vr') }));
+finishSite(site, (folder) => buildLanding(folder, { build: buildLabel(version), date: new Date(), contact: CONTACT, firstDownloadMB: FIRST_DOWNLOAD_MB, vr: TEST_FEATURES.split(',').includes('vr') }));
 const { problems, summary } = checkSite(site);
 if (problems.length) stop(`Not published:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`);
 console.log(summary);

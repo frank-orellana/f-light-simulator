@@ -88,23 +88,18 @@ function show(el: HTMLElement) {
 /**
  * Moves focus from the currently focused element in root along (dx, dy), where dx is right (+1)
  * or left (-1) and dy is down (+1) or up (-1). Returns true when focus landed on an element.
- * over: a box that lies over root, with controls of its own. It comes first, is gone through as one, and
- * a control under it is reached from it.
+ * beside: more controls that belong to it, not in it.
  */
-export function moveFocus(root: HTMLElement, dx: number, dy: number, over?: HTMLElement): boolean {
-  const roots = over ? [root, over] : root, active = focusedIn(roots);
+export function moveFocus(root: HTMLElement, dx: number, dy: number, beside?: HTMLElement): boolean {
+  const roots = beside ? [root, beside] : root, active = focusedIn(roots);
   if (!active) {
-    const first = over ? focusables(over)[0] : ensureFocus(root);
+    const first = ensureFocus(root);
     if (first) show(first);
     return !!first;
   }
-  const box = over?.contains(active) ? over : scrollers(active).find((s) => (dx ? s.x : s.y))?.el;
-  const next = (among: HTMLElement[]) => among[nearest(boxOf(active), among.map((el) => ({ ...boxOf(el), along: !!box?.contains(el) })), dx, dy)];
-  let to: HTMLElement | undefined = next(focusables(roots).filter((el) => el !== active && !scrolledAway(el, active)));
-  if (to && over && !over.contains(active) && !over.contains(to)) {
-    const { left, top, right, bottom } = boxOf(to);
-    if (over.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2))) to = next(focusables(over)) ?? focusables(over)[0] ?? to;
-  }
+  const box = scrollers(active).find((s) => (dx ? s.x : s.y))?.el;
+  const among = focusables(roots).filter((el) => el !== active && !scrolledAway(el, active));
+  const to = among[nearest(boxOf(active), among.map((el) => ({ ...boxOf(el), along: !!box?.contains(el) })), dx, dy)];
   if (to) show(to);
   return !!to;
 }

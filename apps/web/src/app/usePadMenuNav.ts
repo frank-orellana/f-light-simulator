@@ -30,8 +30,8 @@ export interface PadMenuNavDeps {
   mapping: ComputedRef<ControllerProfile['mapping'] | undefined>;
   startMenuUp: ComputedRef<boolean>;
   starting: Ref<boolean>;
-  /** A note over the view or the menu with buttons of its own, if one is up. */
-  padNote: Ref<HTMLElement | undefined>;
+  /** The strip along the bottom, if one is up: a part of the menu. */
+  strip: Ref<HTMLElement | undefined>;
   controlsOpen: Ref<boolean>;
   flying: Ref<boolean>;
   inVr: Ref<boolean>;
@@ -121,7 +121,7 @@ export function usePadMenuNav(deps: PadMenuNavDeps) {
     lastPadConfirm = confirmDown;
     if (confirmed && works) {
       if (top) { markNav(); pressInWindow(top.el); }
-      else menu?.confirm(deps.padNote.value);
+      else menu?.confirm(deps.strip.value);
     }
 
     const [dx, dy] = front && p && !(top && padListenedTo()) ? direction(gp ?? null, checks) : [0, 0];
@@ -136,7 +136,7 @@ export function usePadMenuNav(deps: PadMenuNavDeps) {
       steered = true;
       top.options.moved?.();
       moveInWindow(top.el, dx, dy);
-    } else menu!.navigate(dx, dy, deps.padNote.value);
+    } else menu!.navigate(dx, dy, deps.strip.value);
   }
 
   /** Start's raw channel when it opens the menu by default (defaultMenuChannel). In VR, where the

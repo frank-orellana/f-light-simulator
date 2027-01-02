@@ -55,6 +55,7 @@ const when = (at: number) => new Date(at).toLocaleString([], { dateStyle: 'short
   </div>
 </template>
 
+<style scoped src="./fingers.css"></style>
 <style scoped src="./bugButtons.css"></style>
 <style scoped>
 p { margin: 0; }

@@ -13,6 +13,7 @@ const seen = {
   type: 'controller_seen', at: 1, key: '1209:4f54', id: '1209-4f54-Radiomaster Pocket Joystick',
   vendorId: '1209', productId: '4f54', detectedType: 'radio',
 };
+// name: what the player called it, which a game opened before 2027-01-02 still sends.
 const saved = { type: 'controller_saved', at: 2, key: '1209:4f54', controllerType: 'radio', name: 'Pocket' };
 const body = (events: unknown[]) => JSON.stringify({ v: 1, installId, appVersion: '0.2.0', events });
 const post = (app: ReturnType<typeof createApp>, text: string, origin = ORIGIN) =>
@@ -100,7 +101,7 @@ test('D1 store: real SQL against SQLite', async () => {
   assert.deepEqual(rows.map((r) => [r.type, r.controller_key]), [
     ['controller_seen', '1209:4f54'], ['controller_saved', '1209:4f54'], ['session_start', null],
   ]);
-  assert.equal(JSON.parse(String(rows[1].payload)).name, 'Pocket');
+  assert.equal('name' in JSON.parse(String(rows[1].payload)), false, 'taken, without the name');
   assert.equal(await store.countSince(installId, 0), 3);
   assert.equal(await store.deleteOlderThan(6000), 3);
   assert.equal(await store.countSince(installId, 0), 0);

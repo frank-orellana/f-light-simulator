@@ -40,6 +40,7 @@ Drafts since 2026-12-28: [terms](../legal/TERMS.md), [privacy notice](../legal/P
 - [ ] Decide and build how players are told of a change that matters to them. The game has nothing for it yet.
 - [ ] PC agent: show both as pages in the game, readable with a controller and on a phone, also without an account and offline.
 - [ ] PC agent: links to them beside the sign-in form, in Settings (Privacy) and in the emails with codes.
+- [ ] A link to the privacy page in the strip that asks about usage reports (web `App.vue`, `usageAsk`), once that page is published.
 - [ ] The Spanish version of both, once the English text is final. Say in both which language counts.
 - [ ] Their public web addresses: Google's consent screen and the stores ask for them.
 - [ ] Whoever changes what the game or the server keeps or sends changes the privacy notice in the same commit.
@@ -75,6 +76,9 @@ email-only staging test, start with Cloudflare and **one** mail provider. Google
 `https://f-light-test.frank-orellana.com`: a landing page, and the web game at `/play/` with the test server's API. Online since 2026-12-30, without accounts for now (DECISIONS.md, Accounts).
 The steps, who does each and how to check: [The test site](../../apps/server/README.md#the-test-site).
 
+- [ ] Frank: privacy@cadetflight.com has to take mail before the page is published (Cloudflare, Email Routing, to a mailbox that is read), and his yes to
+      its text "Privacy and contact".
+      Until then `pnpm test-site deploy-web` stops.
 - [ ] Once the LLC exists and Frank wants accounts in the test builds: `TEST_ACCOUNTS` to true (`apps/web/testServers.ts`), the landing page's list of what is not sent
       names the account again and its text on bugs "Contact me", his sign-in settings on the test server (step 3), and a deploy. To look at then: the session cookie over https, and
       Google, Steam and email with real accounts.
@@ -182,7 +186,7 @@ never store IP addresses. The game stays playable without an account.
 - [ ] Review [registration and retention](../ACCOUNTS.md#registration-and-retention) with a privacy
       reviewer before opening registration: no age or country question, whether the game counts as made for a
       general audience (if not, it must ask the age), players under 13, usage reports on by default for guests
-      (above all in the EU), store age signals and store deletion requirements.
+      outside the EU and the UK, store age signals and store deletion requirements.
 - [ ] P2 device QA:
       - [ ] Phone, tablet, desktop and headset layouts on real hardware.
       - [ ] A controller over USB and Bluetooth, including browsers reporting identical layouts.

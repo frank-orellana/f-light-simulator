@@ -16,7 +16,7 @@ Anybody may play as a guest, without an account.
 An account is for players of 13 and older. If you are younger, play as a guest. If you are not yet an adult where
 you live, ask a parent or guardian to read these terms and agree to them for you.
 
-If you are a parent and your child under 13 has an account, write to us at **[contact address]** and we will delete it.
+If you are a parent and your child under 13 has an account, write to us at **privacy@cadetflight.com** and we will delete it.
 
 ## What you may do with the game
 
@@ -106,7 +106,7 @@ stop playing and delete your account.
 
 These terms follow the law of **[state or country]**. Disputes go to **[courts or another way: lawyer]**.
 
-Write to us at **[contact address]**.
+Write to us at **privacy@cadetflight.com**.
 
 ## Planned, not in the game yet
 

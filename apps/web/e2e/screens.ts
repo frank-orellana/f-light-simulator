@@ -613,8 +613,8 @@ export async function goggles(page: Page, note: Note) {
   await page.locator('.settings[role=dialog]').getByRole('button', { name: 'Done' }).click(); // Esc would leave the full screen first
   await fly.click();
   await fly.waitFor({ state: 'detached', timeout: SLOW });
-  const later = page.locator('.calibrate-prompt button').last();
-  if (await later.isVisible()) await later.click(); // a question to tap an answer to comes first
+  const later = page.locator('.strip button').last();
+  if (await later.isVisible()) await later.click(); // the new controller's note comes first, for some seconds
   await eyes.nth(1).waitFor({ state: 'attached', timeout: SLOW }).catch(() => note('goggles: the flight is not shown once for each eye'));
   const each = await eyes.locator('.osd').count();
   if (each !== 2) note(`goggles: the readouts are there ${each} times, not once for each eye`);

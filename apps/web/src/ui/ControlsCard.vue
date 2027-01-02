@@ -109,6 +109,7 @@ onMounted(() => close.value?.focus());
   </div>
 </template>
 
+<style scoped src="./fingers.css"></style>
 <style scoped>
 .veil {
   position: fixed; inset: 0; z-index: 30; display: flex; box-sizing: border-box; background: #05090d99;
@@ -124,7 +125,7 @@ h3 { margin: 10px 0 4px; font-size: 14px; color: #a9bac9; }
 footer span { flex: 1; color: #a9bac9; font-size: 13px; }
 button { min-height: 40px; padding: 0 14px; border: 1px solid #2c3d4e; border-radius: 10px; background: #17222e; color: inherit; font: inherit; cursor: pointer; }
 button:focus-visible { outline: 3px solid #6fd0ff; outline-offset: 2px; }
-.tabs { display: flex; gap: 4px; }
+.tabs { display: flex; gap: 4px; flex: none; }
 .tabs [aria-selected='true'] { border-color: #6fd0ff; background: #6fd0ff22; }
 .x { min-width: 40px; padding: 0; font-size: 22px; line-height: 1; }
 .scroll { min-height: 0; overflow: auto; }
