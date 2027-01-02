@@ -5,7 +5,7 @@ jobs:
   frames:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { preset: [medium, high], rate: [2, 4] } }
+    strategy: { fail-fast: false, matrix: { preset: [medium, high], rate: [1, 4] } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { fetch-depth: 20 }
@@ -16,5 +16,9 @@ jobs:
       - run: pnpm --filter @f-light/web exec playwright install chromium
       - run: |
           F=apps/web/src/render; cp -r $F /tmp/after
-          git checkout -q 4db5a261 -- $F && python3 mark.py && node apps/web/e2e/slow.ts before ${{ matrix.rate }} 4 ${{ matrix.preset }}
-          cp /tmp/after/* $F/ 2>/dev/null || true; python3 mark.py && node apps/web/e2e/slow.ts after ${{ matrix.rate }} 4 ${{ matrix.preset }}
+          for variant in before after fixed before after fixed; do
+            git checkout -q 4db5a261 -- $F
+            if [ $variant != before ]; then cp /tmp/after/*.ts $F/; fi
+            if [ $variant = fixed ]; then cp variants/*.ts $F/; fi
+            python3 mark.py && node apps/web/e2e/slow.ts $variant ${{ matrix.rate }} 3 ${{ matrix.preset }}
+          done

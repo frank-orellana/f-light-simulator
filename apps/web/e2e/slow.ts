@@ -8,6 +8,9 @@ for (const map of ['kowd']) for (let round = 0; round <= Number(rounds); round++
   const profile = defaultProfile();
   await page.addInitScript((text) => {
     localStorage.setItem('f-light.profile', text);
+    const ticks: number[] = (globalThis as never as { __ticks: number[] }).__ticks = [];
+    const tick = (now: number) => { ticks.push(now); requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
     const all: number[][] = (globalThis as never as { __long: number[][] }).__long = [];
     new PerformanceObserver((list) => { for (const e of list.getEntries()) all.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true });
   }, JSON.stringify({ ...profile, updatedAt: 1, showWelcome: false, graphics: { ...profile.graphics, scenery: preset, autoPreset: false }, flight: { aircraft: 'cadet', mode: 'freeflight', map } }));
@@ -24,8 +27,11 @@ for (const map of ['kowd']) for (let round = 0; round <= Number(rounds); round++
   await page.locator('.start .bar button.fly').last().click();
   await page.waitForFunction(() => (globalThis as never as { __log: { off?: number } }).__log?.off, undefined, { timeout: 60_000 });
   await page.waitForTimeout(6000);
-  const got = await page.evaluate(() => ({ log: (globalThis as never as { __log: unknown[][] & { off: number } }).__log.slice(), off: (globalThis as never as { __log: { off: number } }).__log.off, long: (globalThis as never as { __long: number[][] }).__long }));
+  const got = await page.evaluate(() => ({ ticks: (globalThis as never as { __ticks: number[] }).__ticks, log: (globalThis as never as { __log: unknown[][] & { off: number } }).__log.slice(), off: (globalThis as never as { __log: { off: number } }).__log.off, long: (globalThis as never as { __long: number[][] }).__long }));
   if (round) {
+    const gaps = got.ticks.slice(1).map((at, i) => [Math.round(got.ticks[i] - got.off), Math.round(at - got.ticks[i])]);
+    const within = (ms: number) => Math.max(...gaps.filter(([from, took]) => from + took > 0 && from < ms).map(([, took]) => took));
+    console.log(`SUM ${label} ${round} flight ${Math.round(got.off - fly)} gap within 100 ms ${within(100)}, 500 ms ${within(500)}; gaps ${gaps.filter(([from, took]) => from > -1500 && from < 600 && took > 45).map(([from, took]) => `${from}:${took}`).join(' ')}`);
     console.log(`FOUND ${label} ${round}: fly to flight ${Math.round(got.off - fly)} ms; long tasks (from the end): ${got.long.filter(([s]) => s > got.off - 1500 && s < got.off + 3000).map(([s, d]) => `${Math.round(s - got.off)}:${d}`).join(' ')}`);
     let last = '';
     for (const [at, dt, covered, tiles, builds, slices, whole, version, trees, draws, cpu, built] of got.log as (number | boolean)[][]) {
