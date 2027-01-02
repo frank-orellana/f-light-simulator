@@ -43,7 +43,11 @@ export function lackingDecks({ width: W, height: H, top, marks }: Pick<Seen, 'wi
   const deck = top.map((y, o) => (marks[o] & MARK.deck ? Math.round(10 * y) / 10 : NaN)), has = (o: number) => deck[o] === deck[o];
   const is = () => Uint8Array.from(deck, (_, o) => (has(o) ? 1 : 0));
   // Cells between its points too, but no wider than it is.
-  clearDecks(deck, W, H, within(within(is(), 1, W, H, RULE.near), 0, W, H, RULE.near).map((v) => 1 - v), undefined, RULE.near);
+  const inside = within(within(is(), 1, W, H, RULE.near), 0, W, H, RULE.near).map((v) => 1 - v), over = deck.slice();
+  clearDecks(deck, W, H, inside, undefined, RULE.near);
+  // A narrow road high over a wide one is no lorry on it.
+  clearDecks(over, W, H, inside, undefined, RULE.near, RULE.least);
+  for (let o = 0; o < deck.length; o++) if (over[o] - deck[o] > RULE.over) deck[o] = over[o];
   const taken = ours.map((y, o) => (off?.[o] || deck[o] - y < RULE.over ? 1 : 0)) as unknown as Uint8Array, whole = deck.slice();
   leaveOut(deck, W, H, Uint8Array.from(taken), RULE.beside);
   const core = within(within(is(), 0, W, H, RULE.least / 2).map((v) => 1 - v), 1, W, H, RULE.least / 2);

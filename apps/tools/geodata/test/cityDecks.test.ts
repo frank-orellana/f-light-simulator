@@ -66,3 +66,12 @@ test('a deck goes on over the road beyond its end while our ground dips there, a
   for (let x = 150; x < 168; x++) assert.ok(Math.abs(at(deck, x, 38) - 12) < 0.2, `${at(deck, x, 38)} at ${x}`);
   assert.ok(on.every((o) => o % W < 172 && Math.floor(o / W) >= 28 && Math.floor(o / W) < 48), 'on the road alone, and no further than the dip');
 });
+
+test('a narrow road high over a wide one stays whole, and the wide one under it', () => {
+  const seen = scan();
+  for (let o = 0; o < seen.top.length; o++) if (on(o % W, Math.floor(o / W), 100, 110, 0, H)) { seen.top[o] = 20; seen.marks[o] = MARK.deck; }
+  const deck = lackingDecks(seen, none());
+  for (let z = 5; z < 75; z++) assert.equal(at(deck, 105, z), 20, `${z}`);
+  assert.equal(at(deck, 95, 38), 12);
+  assert.equal(at(deck, 115, 38), 12);
+});
