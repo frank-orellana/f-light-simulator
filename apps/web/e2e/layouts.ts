@@ -1,0 +1,275 @@
+// Opens every screen of the game on a small phone, upright and on its side, and on a small computer, in English and
+// Spanish, and looks for what is cut off, covered, overlaps or is smaller than a finger (44 px), and for what Tab or a
+// pretend gamepad's d-pad cannot reach. The faults known are in layoutFaults.json: only new ones fail. It says
+// nothing about how a screen looks, nor about what the 3D view shows.
+//   node apps/web/e2e/layouts.ts                     all of it
+//   node apps/web/e2e/layouts.ts --lang es settings  Spanish alone, the screens whose name has this
+// Options: --device phone or computer (one of the two: on GitHub each has a machine);
+//   --update (puts layoutFaults.json right for what was looked at: read what it adds before you commit it),
+//   --pictures DIR (a picture of each screen; --marks: with a red frame round each fault).
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+import type { Page } from 'playwright';
+import { defaultProfile, type Profile } from '@f-light/core/profile';
+import { withPreset } from '@f-light/core/settings';
+import { help } from '../../../scripts/help.ts';
+import { devServer, launch, root, withoutWorld } from './game.ts';
+import { auditTools, type AuditTools, type Control, type Fault } from './layoutAudit.ts';
+import { compare, nameOf, updated, type Faults } from './layoutFaults.ts';
+
+help(import.meta.url);
+const { positionals, values: args } = parseArgs({
+  args: process.argv.slice(2).filter((arg) => arg !== '--'), allowPositionals: true,
+  options: { lang: { type: 'string' }, device: { type: 'string' }, update: { type: 'boolean' }, pictures: { type: 'string' }, marks: { type: 'boolean' } },
+});
+const LIST = join(root, 'e2e/layoutFaults.json');
+const LANGUAGES = (['en', 'es'] as const).filter((lang) => !args.lang || args.lang === lang);
+if (!LANGUAGES.length) throw new Error(`Not a language this knows: ${args.lang}`);
+/** A phone is opened once and turned: each opening loads a map, without a graphics card on GitHub. */
+const DEVICES = [
+  { name: 'phone', touch: true, sizes: [{ width: 360, height: 640 }, { width: 844, height: 390 }] },
+  { name: 'computer', touch: false, sizes: [{ width: 1280, height: 720 }] },
+].filter(({ name }) => !args.device || args.device === name);
+if (!DEVICES.length) throw new Error(`Not a device this knows: ${args.device}`);
+const sizeName = (s: { width: number; height: number }) => `${s.width}x${s.height}`;
+const SLOW = process.env.CI ? 90_000 : 30_000;
+/** Known controllers are listed by system: GitHub's Linux would have none for this one. */
+const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+
+interface Pretend { __down: number[]; __reads: number; __audit: AuditTools }
+/** In the page, before its scripts: the welcome stays. It goes by itself after 3 s, unless a key is pressed in it. */
+function holdWelcome() {
+  new MutationObserver((_, watch) => {
+    const card = document.querySelector('.welcome [role=dialog]');
+    if (!card) return;
+    watch.disconnect();
+    card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
+    card.closest('.welcome')!.classList.add('held');
+  }).observe(document, { childList: true, subtree: true });
+}
+/** In the page, before its scripts: a gamepad at rest, whose buttons are in __down. */
+function pretend() {
+  Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); // automation: the game would ignore controllers
+  const page = globalThis as unknown as Pretend;
+  page.__down = [];
+  page.__reads = 0;
+  navigator.sendBeacon = () => true; // its telemetry is no player's
+  navigator.getGamepads = () => (page.__reads++, [{
+    id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, mapping: 'standard', connected: true, timestamp: performance.now(), axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: page.__down.includes(i), touched: false, value: page.__down.includes(i) ? 1 : 0 })),
+  }]) as unknown as Gamepad[];
+}
+const faultsIn = (page: Page) => page.evaluate(() => (globalThis as unknown as Pretend).__audit.audit());
+const controlsIn = (page: Page) => page.evaluate(() => (globalThis as unknown as Pretend).__audit.controls());
+const focused = (page: Page) => page.evaluate(() => (globalThis as unknown as Pretend).__audit.focused());
+
+/** What the screen shows once it has stopped moving: the same twice. */
+async function settled(page: Page): Promise<Fault[]> {
+  let last = '';
+  for (let tries = 0; ; tries++) {
+    const found = await faultsIn(page), now = JSON.stringify(found.map(({ kind, id }) => kind + id));
+    if (now === last || tries === 12) return found;
+    last = now;
+    await page.waitForTimeout(150);
+  }
+}
+/** By Tab alone, once round. */
+async function unreachedByTab(page: Page): Promise<Control[]> {
+  const all = await controlsIn(page), left = new Map(all.map((c) => [c.id, c]));
+  for (let i = 0, idle = 0; i < all.length * 2 + 20 && left.size && idle < all.length + 20; i++) {
+    await page.keyboard.press('Tab');
+    const at = await focused(page);
+    idle = at && left.delete(at.id) ? 0 : idle + 1;
+  }
+  return [...left.values()];
+}
+const DPAD = [13, 15, 12, 14];
+/** By the d-pad alone, from wherever it starts: each way from each control it gets to. */
+async function unreachedByPad(page: Page): Promise<Control[]> {
+  const all = await controlsIn(page), left = new Map(all.map((c) => [c.id, c]));
+  /** All in the page: one call to it takes longer than a frame. */
+  const press = (from: string | undefined, button: number) => page.evaluate(async ([id, b]) => {
+    const game = globalThis as unknown as Pretend;
+    /** Two frames in which the game read the gamepad: a busy one may leave some out. */
+    const read = async () => {
+      for (let seen = 0, frames = 0, last = game.__reads; seen < 2 && frames < 100; frames++) {
+        await new Promise(requestAnimationFrame);
+        if (game.__reads > last) seen++;
+        last = game.__reads;
+      }
+    };
+    if (id) game.__audit.focus(id as string);
+    game.__down = [b as number];
+    await read();
+    game.__down = [];
+    await read();
+    return game.__audit.focused();
+  }, [from, button] as const);
+  await page.evaluate(() => { (document.activeElement as HTMLElement | null)?.blur(); });
+  const first = await press(undefined, DPAD[0]) ?? await press(undefined, DPAD[0]);
+  if (!first) return all;
+  // On from the one just reached, as a player goes: most presses get somewhere new. Back to an earlier one where none does.
+  const been = new Set([first.id]), way: { from: Control; tries: number[] }[] = [];
+  /** Left and right change a slider or a list: they lead nowhere, and would change the settings. */
+  const reach = (from: Control) => { been.add(from.id); left.delete(from.id); way.push({ from, tries: from.slides ? [13, 12] : [...DPAD] }); };
+  reach(first);
+  while (way.length && left.size) {
+    const { from, tries } = way.at(-1)!, button = tries.shift();
+    if (button === undefined) { way.pop(); continue; }
+    const to = await press(from.id, button);
+    if (to && !been.has(to.id)) reach(to);
+  }
+  return [...left.values()];
+}
+
+const click = async (page: Page, selector: string, nth = 0) => {
+  await page.locator(selector).filter({ visible: true }).nth(nth).click({ timeout: SLOW });
+  await page.waitForTimeout(200);
+};
+const NOTE = '.calibrate-prompt button'; // on a new controller: its set-up, looks right, later
+type Open = (page: Page, noted?: boolean) => Promise<unknown>;
+/** The menu's first page, the note on the new controller answered, or left. */
+const toModes: Open = async (page, noted) => {
+  await page.locator('.start').waitFor();
+  await page.locator(NOTE).first().waitFor();
+  if (!noted) await click(page, NOTE, 1);
+  const modes = page.locator('.start .modes').filter({ visible: true }), back = page.locator('.start header button.icon').first();
+  await modes.or(back).first().waitFor();
+  if (!await modes.count()) await back.click();
+  await modes.waitFor();
+};
+const mode = (nth: number): Open => async (page, noted) => { await toModes(page, noted); await click(page, '.start .modes > button', nth); };
+const settings = (tab: number): Open => async (page) => {
+  await toModes(page);
+  await click(page, '.start header button.text:not(.back)');
+  await click(page, '.settings[role=dialog] [role=tab]', tab);
+};
+const setup: Open = async (page) => { await settings(1)(page); await click(page, '.settings .main .card button.ctl'); await page.locator('.cs').waitFor(); };
+const flight = (nth: number, then?: (page: Page) => Promise<unknown>): Open => async (page, noted) => {
+  await mode(nth)(page, noted);
+  await page.locator('.start .bar button.fly').last().click();
+  await page.locator('.start').waitFor({ state: 'detached' });
+  await page.locator('.race-loading').waitFor({ state: 'detached' });
+  await page.waitForTimeout(800);
+  await then?.(page);
+};
+const lessonOver = async (page: Page) => {
+  const result = page.locator('.backdrop[role=dialog]'), skip = page.locator('.training-hud .actions button').last();
+  for (let i = 0; i < 60 && !await result.count(); i++) {
+    await skip.click({ timeout: 4000 }).catch(() => { /* gone meanwhile: the step passed by itself */ });
+    await page.waitForTimeout(150);
+  }
+  await result.waitFor();
+};
+const racer: Profile['flight'] = { aircraft: 'racer', mode: 'freeflight', map: 'marshfield' };
+/** inFlight: the controller flies there, and its Start opens the menu: the d-pad goes through nothing. */
+interface Screen { name: string; open: Open; profile?: Partial<Profile>; noted?: true; inFlight?: true }
+const SCREENS: Screen[] = [
+  { name: 'welcome', profile: { showWelcome: true }, open: (page) => page.locator('.welcome.held').waitFor() },
+  { name: 'menu, flight modes', open: toModes },
+  { name: 'menu, training', open: mode(0) },
+  { name: 'menu, free flight', open: mode(1) },
+  { name: 'menu, race', open: mode(2) },
+  { name: 'menu, mission', open: mode(3) },
+  { name: 'menu, maps', open: async (page) => { await mode(1)(page); await click(page, '.start .thumb button'); } },
+  { name: 'menu, where to start', open: async (page) => { await mode(1)(page); await click(page, '.start .start-place'); } },
+  { name: 'aircraft setup', open: async (page) => { await mode(1)(page); await click(page, '.start .configure'); await page.locator('.setup[role=dialog]').waitFor(); } },
+  { name: 'aircraft setup, quad', profile: { flight: racer }, open: async (page) => { await mode(1)(page); await click(page, '.start .configure'); await page.locator('.setup[role=dialog]').waitFor(); } },
+  ...['general', 'controls', 'graphics', 'flight display', 'account'].map((tab, i): Screen => ({ name: `settings, ${tab}`, open: settings(i) })),
+  { name: 'controller setup', open: setup },
+  { name: 'controller setup, its second tab', open: async (page) => { await setup(page); await click(page, '.cs [role=tab]', 1); } },
+  { name: 'guided calibration', open: async (page) => { await setup(page); await click(page, '.cs header button.accent'); await page.locator('.gc').waitFor(); } },
+  { name: 'layout editor', open: async (page) => { await settings(3)(page); await click(page, '.settings .main button.ctl:not(.seg *)', -1); await page.locator('.osd.editing').waitFor(); } },
+  { name: 'bug report', open: async (page) => { await toModes(page); await page.keyboard.press('F9'); await page.locator('.bug .dlg').waitFor(); } },
+  { name: 'flight', open: flight(1), inFlight: true },
+  { name: 'flight, quad', profile: { flight: racer }, open: flight(1), inFlight: true },
+  { name: 'flight, a lesson', open: flight(0), inFlight: true },
+  { name: 'flight, a race', open: flight(2), inFlight: true },
+  { name: 'flight, a mission', open: flight(3), inFlight: true },
+  { name: 'flight, paused', open: flight(1, async (page) => { await page.keyboard.press('Escape'); await page.locator('.start').waitFor(); }) },
+  { name: 'controls card', open: flight(1, async (page) => { await page.locator('.controls-help').evaluate((el: HTMLElement) => { el.click(); }); await page.locator('#controls-card-title').waitFor(); }) },
+  { name: 'a lesson\'s result', open: flight(0, lessonOver) },
+  { name: 'new controller, over the menu', noted: true, open: mode(1) },
+  { name: 'new controller, in flight', noted: true, open: flight(1), inFlight: true },
+  { name: 'new controller, over a result', noted: true, open: flight(0, lessonOver) },
+];
+
+const found: Faults = {}, said = new Map<string, string>(), looked = new Set<string>(), broken: string[] = [];
+const pictures = args.pictures && join(process.cwd(), args.pictures);
+if (pictures) mkdirSync(pictures, { recursive: true });
+
+async function look(lang: string, { touch, sizes }: (typeof DEVICES)[number], screen: Screen) {
+  const started = Date.now();
+  // Each in a browser of its own, as it were: what the last one kept would be there too.
+  const context = await browser.newContext({ locale: lang === 'es' ? 'es-ES' : 'en-US', userAgent: WINDOWS, hasTouch: touch, isMobile: touch, reducedMotion: 'reduce' });
+  await context.addInitScript(pretend);
+  await context.addInitScript(auditTools);
+  await context.addInitScript(holdWelcome);
+  const page = await context.newPage();
+  page.setDefaultTimeout(SLOW);
+  const profile = defaultProfile();
+  await page.addInitScript((text) => { localStorage.setItem('f-light.profile', text); }, JSON.stringify({
+    ...profile, updatedAt: 1, showWelcome: false, language: lang, graphics: withPreset(profile.graphics, 'low', false), flight: { aircraft: 'cadet', mode: 'freeflight', map: 'marshfield' }, ...screen.profile,
+  }));
+  await withoutWorld(page, server.url);
+  try {
+    await page.setViewportSize(sizes[0]);
+    await page.goto(server.url);
+    await screen.open(page, screen.noted);
+    const note = (at: string, kind: string, one: { where: string; what?: string }) => {
+      const name = nameOf(screen.name, kind, one.where);
+      if (!found[name]?.includes(at)) (found[name] ??= []).push(at);
+      said.set(`${name} ${at}`, one.what ?? '');
+    };
+    // First what is seen, at each size; then the keys, which move the focus and what scrolls.
+    for (const size of [...sizes].reverse()) {
+      await page.setViewportSize(size);
+      await page.waitForTimeout(300);
+      const at = `${lang} ${sizeName(size)}`, faults = await settled(page);
+      for (const f of faults) note(at, f.kind, f);
+      if (pictures) {
+        if (args.marks) await page.evaluate((ids) => { (globalThis as unknown as Pretend).__audit.mark(ids); }, faults.map((f) => f.id));
+        await page.screenshot({ path: join(pictures, `${screen.name.replace(/\W+/g, '-')}-${lang}-${sizeName(size)}.jpg`), type: 'jpeg', quality: 75 });
+        if (args.marks) await page.evaluate(() => { (globalThis as unknown as Pretend).__audit.mark([]); });
+      }
+    }
+    for (const size of sizes) {
+      await page.setViewportSize(size);
+      await page.waitForTimeout(200);
+      const at = `${lang} ${sizeName(size)}`;
+      for (const c of await unreachedByTab(page)) note(at, 'not by Tab', c);
+      if (!screen.inFlight) for (const c of await unreachedByPad(page)) note(at, 'not by the d-pad', c);
+      looked.add(`${screen.name} ${at}`);
+    }
+  } catch (err) {
+    broken.push(`${screen.name}, ${lang} ${sizes.map(sizeName).join(' and ')}: ${String(err).split('\n').slice(0, 12).join(' ')}`);
+  } finally {
+    await context.close();
+    console.log(`${lang} ${sizes.map(sizeName).join(' and ').padEnd(19)} ${screen.name.padEnd(34)} ${Math.round((Date.now() - started) / 1000)} s`);
+  }
+}
+
+const screens = SCREENS.filter((s) => !positionals.length || positionals.some((words) => s.name.includes(words)));
+if (!screens.length) throw new Error(`Nothing is called ${positionals.join(', ')}`);
+const server = await devServer(), browser = await launch(!!process.env.CI);
+const todo = screens.flatMap((screen) => LANGUAGES.flatMap((lang) => DEVICES.map((device) => () => look(lang, device, screen))));
+await todo.shift()!(); // alone: a server just started prepares each file when first asked
+// GitHub's computers have four cores, and draw with them.
+await Promise.all(Array.from({ length: process.env.CI ? 3 : 4 }, async () => { for (let next = todo.shift(); next; next = todo.shift()) await next(); }));
+await browser.close();
+await server.close();
+
+const known = JSON.parse(readFileSync(LIST, 'utf8')) as Faults;
+const wasLooked = (fault: string, at: string) => looked.has(`${fault.split(': ')[0]} ${at}`);
+if (args.update) {
+  writeFileSync(LIST, `${JSON.stringify(updated(known, found, wasLooked), null, 1).replace(/\[\n\s+/g, '[').replace(/",\n\s{2}"/g, '", "').replace(/"\n\s+\]/g, '"]')}\n`);
+  console.log(`${LIST} is put right`);
+}
+const { fresh, gone } = compare(known, found, wasLooked);
+for (const { fault, at } of fresh) console.log(`NEW  ${fault} (${at}) ${said.get(`${fault} ${at}`)}`);
+for (const { fault, at } of gone) console.log(`GONE ${fault} (${at})`);
+if (gone.length) console.log(`${process.env.GITHUB_ACTIONS ? '::warning::' : ''}${gone.length} faults listed in apps/web/e2e/layoutFaults.json are gone: take them off it (--update), or they can come back unseen`);
+for (const text of broken) console.log(`FAIL ${text}`);
+console.log(`\n${looked.size} screens looked at; faults: ${Object.values(found).flat().length}, new: ${fresh.length}`);
+process.exit((fresh.length && !args.update) || broken.length ? 1 : 0);

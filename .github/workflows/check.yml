@@ -1,6 +1,7 @@
 # What needs no GPU, side by side: every project's lint, types and tests (`pnpm check`); the web
 # game's production build, its smoke test (a flight in headless Chromium, WebGL in software), the
-# screens and the tools (`pnpm check --browser`); every mission, race and lesson; the smoke test in
+# screens and the tools (`pnpm check --browser`); every mission, race and lesson; the layout of
+# every screen; the smoke test in
 # Firefox and WebKit, with the screens in Firefox too; and the Windows app.
 # On pull requests, on every push to main (agents push straight to it), and by hand
 # (Actions > Check > Run workflow). The repository is public, so these runs cost no minutes.
@@ -88,6 +89,28 @@ jobs:
       - run: pnpm --filter @f-light/web exec playwright install chromium
       # With the space after each: "race" alone also names the racer's free flight.
       - run: node apps/web/e2e/playthrough.ts "mission " "race " "lesson " --part ${{ matrix.part }}
+
+  # Every screen at three sizes, for text cut off, controls over one another or too small, and what neither Tab nor a
+  # gamepad reaches: each language and size of device on a machine of its own.
+  layouts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [en, es]
+        device: [phone, computer]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The pnpm version comes from packageManager in package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @f-light/web exec playwright install chromium
+      - run: node apps/web/e2e/layouts.ts --lang ${{ matrix.lang }} --device ${{ matrix.device }}
 
   # The same smoke test in the other two browser engines (Firefox; WebKit stands in for
   # Safari), each on its own so one failing doesn't hide the other. Firefox's screens are shared by two.
