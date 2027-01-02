@@ -37,7 +37,7 @@ export async function* washingtonParts(tile: TileKey): AsyncGenerator<CityPart> 
       // The middle of one round a court or over an alley is on nobody's land: its largest faces are.
       const faces = read.triangles.map((t) => t.map((i) => read.points[i])).map(([a, b, c]) => ({ at: [(a[2] + b[2] + c[2]) / 3, (a[0] + b[0] + c[0]) / 3] as const, area: Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])) }));
       const record = recordAt([[centre.lat, centre.lon], ...faces.sort((p, q) => q.area - p.area).slice(0, 5).map(({ at }) => at)]);
-      yield { solid: outward({ points, triangles: read.triangles }), centre, lot, look: (tall, area) => washingtonWalls(record, tall, area, lot) };
+      yield { solid: outward({ points, triangles: read.triangles }), centre, zero: low, lot, look: (tall, area) => washingtonWalls(record, tall, area, lot) };
     }
   }
 }

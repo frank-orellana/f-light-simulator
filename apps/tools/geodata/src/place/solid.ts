@@ -15,7 +15,7 @@ export interface Solid { points: Point[]; triangles: [number, number, number][] 
 /** Corners this near are one, m. */
 const WELD = 0.02;
 /** Walls go on down into the ground by this, m, as it slopes. */
-const FOOT = 1.2;
+export const FOOT = 1.2;
 /** Parts whose box is smaller than this, m³, are detail, which shows from near only (never on Low)... */
 const SMALL = 150;
 /** ...unless they have this much level surface, m²: they are solid, so they must show. A bridge's piers do; a roof's boxes are too many to draw for the few that fly among them. */
@@ -207,12 +207,13 @@ function simpler(points: Point[], corners: number[], raised: boolean, error: num
 function levelled(points: Point[], triangles: number[][], foot: number): Solid {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const t of triangles) for (const i of t) { const [x, , z] = points[i]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-  const cell = Math.max(FAR_CELL, Math.max(x1 - x0, z1 - z0) / FAR_CELLS), edge = 4;
+  // On a slope a low wing's roof may lie under the ground at the middle: all is made that much higher, and put down again.
+  const cell = Math.max(FAR_CELL, Math.max(x1 - x0, z1 - z0) / FAR_CELLS), edge = 4, lift = Math.max(0, foot - FOOT);
   x0 -= edge * cell;
   z0 -= edge * cell;
   const width = Math.ceil((x1 - x0) / cell) + edge, height = Math.ceil((z1 - z0) / cell) + edge;
-  const made = roofSolid({ width, height, cell, roof: heights(triangles.map((t) => t.map((i) => points[i])), x0, z0, width, height, cell), detail: FAR }, triangulate);
-  return { triangles: made.triangles, points: made.points.map(([x, y, z]): Point => [x + x0, y < 0 ? -foot : y, z + z0]) };
+  const made = roofSolid({ width, height, cell, roof: heights(triangles.map((t) => t.map((i) => points[i])), x0, z0, width, height, cell).map((y) => y + lift), detail: FAR }, triangulate);
+  return { triangles: made.triangles, points: made.points.map(([x, y, z]): Point => [x + x0, y < 0 ? -foot : y - lift, z + z0]) };
 }
 /** The highest of these triangles over each cell's middle; NaN: none. What is past the grid's edge is left out. */
 export function heights(triangles: readonly (readonly Point[])[], x0: number, z0: number, width: number, height: number, cell: number): Float32Array {
@@ -238,7 +239,7 @@ function fewer(points: Point[], corners: number[], error: number): number[][] {
 }
 
 const lows = new WeakMap<Solid, number>();
-function lowest(solid: Solid): number {
+export function lowest(solid: Solid): number {
   let low = lows.get(solid);
   if (low === undefined) lows.set(solid, low = solid.points.reduce((m, p) => Math.min(m, p[1]), Infinity));
   return low;

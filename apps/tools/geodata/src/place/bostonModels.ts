@@ -213,7 +213,7 @@ export async function* bostonParts(tile: TileKey, bridges = false): AsyncGenerat
       // The ground's height is in metres, whatever its name says; the model's own are feet.
       const stands = grounded(read3d, meta.Gnd_El_Ft != null ? meta.Gnd_El_Ft / FOOT : meta.Z_MIn_Ft ?? 0, 1 / FOOT), { centre, solid } = placed(stands.model.triangles, stands.ground, stands.model.points);
       const recorded = parcels?.get((meta.Parcel_ID ?? '').replace(/\s/g, '').padStart(10, '0')), known = KNOWN[meta.Name ?? ''];
-      yield { solid, centre, lot, look: (tall, area) => dress(known ? { finish: known, year: recorded?.year ?? 0 } : recorded, tall, area, lot) };
+      yield { solid, centre, zero: stands.ground * FOOT, lot, look: (tall, area) => dress(known ? { finish: known, year: recorded?.year ?? 0 } : recorded, tall, area, lot) };
     }
   }
 }

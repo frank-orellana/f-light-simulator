@@ -10,6 +10,7 @@ import { libraryBridges } from './libraryBridges.ts';
 import type { CityId } from './simCore.ts';
 import { sanFrancisco } from './scanCities.ts';
 import { withLandmarks } from './outsideLandmarks.ts';
+import { atSeaHeights } from './seaHeights.ts';
 import { swissParts } from './swissModels.ts';
 import { washingtonParts } from './washingtonModels.ts';
 
@@ -32,8 +33,8 @@ export const CITY_SOURCES: Readonly<Record<CityId, {
   source: string;
   photos: readonly string[];
 }>> = {
-  boston: { read: withDecks('boston', BRIDGES.boston, withBridges('boston', withLandmarks('boston', bostonParts)), { facade: 'plain', wall: BRIDGE }), own: bostonParts, bridges: BRIDGES.boston, source: 'us-ma-boston-3d-models', photos: ['us-ma-massgis-ortho-2025'] },
-  washington: { read: withDecks('washington', BRIDGES.washington, withBridges('washington', withLandmarks('washington', washingtonParts))), own: washingtonParts, bridges: BRIDGES.washington, source: 'us-dc-3d-models-2013', photos: ['us-dc-ortho-2025', 'us-naip'] },
+  boston: { read: withDecks('boston', BRIDGES.boston, withBridges('boston', withLandmarks('boston', atSeaHeights(bostonParts))), { facade: 'plain', wall: BRIDGE }), own: bostonParts, bridges: BRIDGES.boston, source: 'us-ma-boston-3d-models', photos: ['us-ma-massgis-ortho-2025'] },
+  washington: { read: withDecks('washington', BRIDGES.washington, withBridges('washington', withLandmarks('washington', atSeaHeights(washingtonParts)))), own: washingtonParts, bridges: BRIDGES.washington, source: 'us-dc-3d-models-2013', photos: ['us-dc-ortho-2025', 'us-naip'] },
   zurich: { read: swissParts, own: swissParts, source: 'ch-swissbuildings3d', photos: ['ch-swissimage'] },
   sanfrancisco: { read: withDecks('sanfrancisco', BRIDGES.sanfrancisco, withBridges('sanfrancisco', withTollPlaza(withAlcatraz(sanFrancisco))), { facade: 'concrete', wall: [172, 170, 164], roof: [124, 123, 120] }), own: sanFrancisco, bridges: BRIDGES.sanfrancisco, source: 'us-3dep-lidar-ept', photos: ['us-naip'] },
   hooverdam: { read: withBridges('hooverdam', hooverDam), own: hooverDam, bridges: onlyLibrary('hooverdam'), source: 'us-3dep-dem-1m', photos: ['us-naip'] },

@@ -11,7 +11,7 @@ import { clearDecks, deckParts, leaveOut } from './scannedDecks.ts';
 import type { Detail } from './scannedRoofs.ts';
 import { scannedBuildings, solidOf } from './scanned.ts';
 import { MARK, readSeen, type Frame, type Seen } from './scanSeen.ts';
-import { geoToLocal, localToGeo, tileBounds, tileRect, type CityId, type TileKey } from './simCore.ts';
+import { geoToLocal, localToGeo, tileBounds, tileRect, type CityId, type GeoPoint, type TileKey } from './simCore.ts';
 import { heights } from './solid.ts';
 import { mercatorPixel } from './tiles.ts';
 import { triangulate } from './triangulate.ts';
@@ -136,14 +136,19 @@ export function ontoGround(deck: Float32Array, W: number, H: number, { sum, hits
 
 /** Our ground where `cells` are, from samples as far apart as the game's. */
 const STEP = 4, ZOOM = 15;
-async function groundAt({ origin, x0, z0, width: W }: Frame, cells: readonly number[]): Promise<(o: number) => number> {
-  const at = new Map<string, Promise<number>>(), ys = new Map<number, number>();
+/** At places east and north of an origin, m. */
+export function groundAt(origin: GeoPoint): (x: number, z: number) => Promise<number> {
+  const at = new Map<string, Promise<number>>();
   const sample = (i: number, j: number) => { const key = `${i}/${j}`; let y = at.get(key); if (!y) at.set(key, y = elevation(ZOOM, ...mercatorPixel(...localToGeo(origin, i * STEP, j * STEP), ZOOM))); return y; };
-  for (const o of cells) {
-    const x = (x0 + o % W + 0.5) / STEP, z = (z0 + Math.floor(o / W) + 0.5) / STEP, i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j;
+  return async (east, north) => {
+    const x = east / STEP, z = north / STEP, i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j;
     const [a, b, c, d] = await Promise.all([sample(i, j), sample(i + 1, j), sample(i, j + 1), sample(i + 1, j + 1)]);
-    ys.set(o, (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v);
-  }
+    return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+  };
+}
+async function groundOf({ origin, x0, z0, width: W }: Frame, cells: readonly number[]): Promise<(o: number) => number> {
+  const ground = groundAt(origin), ys = new Map<number, number>();
+  for (const o of cells) ys.set(o, await ground(x0 + o % W + 0.5, z0 + Math.floor(o / W) + 0.5));
   return (o) => ys.get(o) ?? Infinity;
 }
 
@@ -198,7 +203,7 @@ export const lackingDecksOf = (city: CityId, own: CityReader, look = LOOK, { det
   const off = mark(bridgeOutlines(origin).map((ring) => ring.map(([x, z]) => [(x - x0) / cell, (z - z0) / cell] as const)), W, H);
   const ours = heights(faces, x0, z0, W, H, cell), below = new Float32Array(W * H).fill(NaN), top = lackingDecks(seen, wholeDecks({ ...seen, deck: seen.deck! }), ours, off, below), taken = (o: number) => !!off[o] || ours[o] === ours[o];
   // First as far as the road goes, then only where our ground is under it.
-  ontoGround(top, W, H, seen, await groundAt(frame, ontoGround(top.slice(), W, H, seen, () => -Infinity, taken)), taken);
+  ontoGround(top, W, H, seen, await groundOf(frame, ontoGround(top.slice(), W, H, seen, () => -Infinity, taken)), taken);
   const grid: ScanGrid = { ...seen, top, latAt: (z) => localToGeo(origin, 0, z)[0], lonAt: (x) => localToGeo(origin, x, 0)[1] };
   const r = tileRect(origin, tile), across = Math.ceil((r.x1 - r.x0) / BLOCK) + 1;
   // A metre over its edge, as the next tile's cells are not quite these.

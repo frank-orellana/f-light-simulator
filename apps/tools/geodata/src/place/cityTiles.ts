@@ -32,6 +32,8 @@ export interface CityPart {
   look: (tall: number, area: number, lot: number) => Look;
   /** Its heights are from the sea, and its underside shows. */
   bridge?: boolean;
+  /** How high above the sea its height 0 is in the city's model, m, where that says so (seaHeights.ts). */
+  zero?: number;
   /** How far the shape for far away may be from its own, m. */
   error?: number;
   /** How far the one near by may be, m: for a model with more in it than shows. */
