@@ -1,8 +1,11 @@
 // Single tiles out of a file of the whole world: only the parts they need are read.
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { gzipSync } from 'node:zlib';
-import { newestPlanet, openPlanet, readIndex, tileNumber, type Entry } from '../src/planetFile.ts';
+import { newestPlanet, openPlanet, planetHere, readIndex, tileNumber } from '../src/planetFile.ts';
+import { madeUpPlanet } from './madeUpPlanet.ts';
 
 test('a tile\'s number in the file, as the format\'s own examples have it', () => {
   assert.deepEqual([[0, 0, 0], [1, 0, 0], [1, 0, 1], [1, 1, 1], [1, 1, 0], [2, 0, 0]].map(([z, x, y]) => tileNumber(z, x, y)), [0, 1, 2, 3, 4, 5]);
@@ -11,32 +14,10 @@ test('a tile\'s number in the file, as the format\'s own examples have it', () =
   assert.deepEqual([all.size, Math.min(...all), Math.max(...all)], [1024, 341, 1364]);
 });
 
-const number = (value: number) => {
-  const out = [];
-  for (; value >= 128; value = Math.floor(value / 128)) out.push(value % 128 + 128);
-  return [...out, value];
-};
-const index = (entries: Entry[]) => gzipSync(Buffer.from([entries.length, ...entries.map((e, i) => e.tile - (entries[i - 1]?.tile ?? 0)), ...entries.map((e) => e.run), ...entries.map((e) => e.length),
-  ...entries.map((e, i) => (i && e.at === entries[i - 1].at + entries[i - 1].length ? 0 : e.at + 1))].flatMap(number)));
-
-/** Three tiles of zoom 14, the last one for two places, behind an index of their own, far apart in the file. */
+/** Three tiles of zoom 14, the last one for two places. */
 function made() {
   const places = [[4960, 6070], [4961, 6070], [5000, 6100]].map(([x, y]) => ({ x, y, tile: tileNumber(14, x, y) })).sort((a, b) => a.tile - b.tile);
-  const data = places.map(({ x, y }) => gzipSync(`${x}/${y}`));
-  const entries: Entry[] = [];
-  let at = 300; // not at the start: an offset of its own
-  for (const [i, { tile }] of places.entries()) { entries.push({ tile, run: i === 2 ? 2 : 1, at, length: data[i].length }); at += data[i].length; }
-  const leaf = index(entries), root = index([{ tile: 1, run: 1, at: 0, length: 5 }, { tile: entries[0].tile, run: 0, at: 0, length: leaf.length }]);
-  const file = Buffer.alloc(5000), head: [number, number][] = [[8, 127], [16, root.length], [40, 1000], [48, leaf.length], [56, 2000]];
-  file.write('PMTiles', 0, 'latin1');
-  file[7] = 3;
-  for (const [field, value] of head) file.writeBigUInt64LE(BigInt(value), field);
-  file[97] = file[98] = 2;
-  file[99] = 1;
-  root.copy(file, 127);
-  leaf.copy(file, 1000);
-  data.forEach((d, i) => d.copy(file, 2000 + entries[i].at));
-  return { file, places };
+  return { file: madeUpPlanet(places.map(({ x, y, tile }, i) => ({ tile, run: i === 2 ? 2 : 1, data: `${x}/${y}` }))), places };
 }
 
 test('each tile comes as it was put in, with its index read once, and nothing where there is none', async () => {
@@ -65,4 +46,21 @@ test('the newest run of the planet, not of Monaco', () => {
   const list = ['areas/planet/20261227_080001_pt/tiles.pmtiles', 'areas/planet/20261220_080001_pt/tiles.pmtiles', 'areas/planet/20270103_080001_pt/done', 'areas/monaco/20270101_033001_pt/tiles.pmtiles'];
   assert.equal(newestPlanet(list.join('\n')), list[0]);
   assert.equal(newestPlanet(''), undefined);
+});
+
+test('this computer\'s copies: the newest whole one, not one that is still coming in, nor another folder', async (t) => {
+  const folder = mkdtempSync(join(tmpdir(), 'planets-')), { file, places: [{ x, y }] } = made();
+  t.after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 3 }));
+  assert.equal(planetHere(folder), undefined);
+  assert.equal(planetHere(''), undefined);
+  assert.equal(planetHere(join(folder, 'none')), undefined);
+  for (const [name, data] of [['20261220_080001_pt', file], ['20261227_080001_pt', file], ['20270103_080001_pt', file.subarray(0, -1)], ['20270110_080001_pt', file.subarray(0, 50)], ['notes', file]] as const) {
+    mkdirSync(join(folder, name));
+    writeFileSync(join(folder, name, 'tiles.pmtiles'), data);
+  }
+  mkdirSync(join(folder, '20270117_080001_pt'));
+  const copy = planetHere(folder)!;
+  assert.equal(copy.version, '20261227_080001_pt');
+  assert.equal(String(await (await openPlanet(copy.read))(14, x, y)), `${x}/${y}`);
+  await assert.rejects(copy.read(file.length - 2, 10), /2 bytes for 10/);
 });

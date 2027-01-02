@@ -6,7 +6,7 @@ import { after, test } from 'node:test';
 
 // The cache folder is read when the modules load.
 const cache = mkdtempSync(join(tmpdir(), 'clearings-'));
-process.env.F_LIGHT_BUILD_CACHE = cache;
+Object.assign(process.env, { F_LIGHT_BUILD_CACHE: cache, F_LIGHT_PLANETS: '' }); // not this computer's own planet
 after(() => rmSync(cache, { recursive: true, force: true }));
 const { clearTileTrees, streetsIn } = await import('../src/place/treeClearings.ts');
 const { network } = await import('../src/place/tiles.ts');

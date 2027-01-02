@@ -13,7 +13,7 @@ after(() => rmSync(home, { recursive: true, force: true }));
 /** paths.ts's folders, read in a fresh Node with these environment variables (they are read at import). */
 function pathsWith(env: Record<string, string>) {
   const clean = Object.fromEntries(
-    Object.entries(process.env).filter(([k]) => !['F_LIGHT_DATA', 'DOWNLOAD_DIR', 'F_LIGHT_BUILD_CACHE', 'F_LIGHT_PLACES'].includes(k)),
+    Object.entries(process.env).filter(([k]) => !['F_LIGHT_DATA', 'DOWNLOAD_DIR', 'F_LIGHT_BUILD_CACHE', 'F_LIGHT_PLACES', 'F_LIGHT_PLANETS'].includes(k)),
   );
   const script = `const p = await import(${JSON.stringify(new URL(`file://${pathsModule}`).href)}); console.log(JSON.stringify(p));`;
   const run = spawnSync(process.execPath, ['--input-type=module', '-e', script], { env: { ...clean, USERPROFILE: home, HOME: home, ...env }, encoding: 'utf8' });
@@ -49,7 +49,9 @@ test('paths: F_LIGHT_DATA moves everything; each folder can also be moved on its
 test('paths: the build cache that this computer\'s copies share; without its drive, or with F_LIGHT_DATA, a copy has its own', () => {
   const cache = join(home, 'cache'), own = join(root, 'data', 'cache', 'build');
   mkdirSync(join(home, '.f-light-sim'), { recursive: true });
-  writeFileSync(join(home, '.f-light-sim', 'settings.json'), JSON.stringify({ buildCache: cache }));
+  assert.equal(pathsWith({}).PLANETS, join(root, 'data', 'openfreemap'));
+  writeFileSync(join(home, '.f-light-sim', 'settings.json'), JSON.stringify({ buildCache: cache, planets: '/p' }));
+  assert.deepEqual([pathsWith({}).PLANETS, pathsWith({ F_LIGHT_PLANETS: '' }).PLANETS], ['/p', '']);
   assert.equal(pathsWith({}).BUILD_CACHE, own);
   mkdirSync(cache);
   const p = pathsWith({});

@@ -290,6 +290,9 @@ downloaded once. Name its folder in `~/.f-light-sim/settings.json`:
 
 - Without the setting, or while that folder is missing (an unplugged drive; it says so), a copy uses its
   own `data/cache/build`. `F_LIGHT_BUILD_CACHE` and `F_LIGHT_DATA` come before the setting.
+- `planets` in the same file names the folder with OpenFreeMap's weekly files (`VERSION/tiles.pmtiles`, 90 GB each): the map data of every place comes
+  from the newest whole one, or without it from the one on their site, a part at a time. `F_LIGHT_PLANETS` comes before it; the default is `data/openfreemap`.
+  Map tiles already in the build cache stay as they are. `node apps/tools/geodata/src/planetFile.ts LAT LON` tries it, with `--compare` against their tile server.
 - Only the build cache is shared. Built places, their tiles and the database stay each copy's own.
 - Several copies read and write it at once, so write to it with `keepFile` (`src/keepFile.ts`) only: a file
   is there whole or not at all.

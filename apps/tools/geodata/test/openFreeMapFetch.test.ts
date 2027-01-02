@@ -2,46 +2,72 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
+import { madeUpPlanet, planetSite } from './madeUpPlanet.ts';
 
-const cache = mkdtempSync(join(tmpdir(), 'geodata-ofm-'));
-process.env.F_LIGHT_BUILD_CACHE = cache;
+const cache = mkdtempSync(join(tmpdir(), 'geodata-ofm-')), planets = join(cache, 'planets');
+Object.assign(process.env, { F_LIGHT_BUILD_CACHE: cache, F_LIGHT_PLANETS: planets }); // no copy of the planet here at first
 const { fetchCachedOpenFreeMapPbf } = await import('../src/place/openFreeMapBuildings.ts');
+const { tileNumber } = await import('../src/planetFile.ts');
+const { network } = await import('../src/place/tiles.ts');
 
 const realFetch = globalThis.fetch;
 const tileFile = (x: number) => join(cache, 'openfreemap', '14', '7574', `${x}.pbf`);
-
-test('a planet build gone from OpenFreeMap: the TileJSON is fetched again, no empty tile kept', async (t) => {
-  // A week-old TileJSON naming an old build.
-  mkdirSync(join(cache, 'openfreemap'), { recursive: true });
-  writeFileSync(join(cache, 'openfreemap', 'tilejson.json'), JSON.stringify({ tiles: ['https://ofm.test/old/{z}/{x}/{y}.pbf'] }));
+const planet = (data: string) => madeUpPlanet([4137, 4138, 4139].map((x) => ({ tile: tileNumber(14, x, 7574), data: `${data} ${x}` })).sort((a, b) => a.tile - b.tile));
+/** OpenFreeMap's site with those weeks on it; what was asked, by the week or the list. */
+function site(t: TestContext, files: Record<string, Buffer>) {
   const asked: string[] = [];
-  globalThis.fetch = (async (url: string) => {
-    asked.push(url);
-    if (url.endsWith('/planet')) return new Response(JSON.stringify({ tiles: ['https://ofm.test/new/{z}/{x}/{y}.pbf'] }));
-    if (url.includes('/old/')) return new Response(null, { status: 404 });
-    return new Response(new Uint8Array([1, 2, 3]));
+  globalThis.fetch = (async (url: string, how?: RequestInit) => {
+    asked.push(url.split('/')[5] ?? 'list');
+    return planetSite(files, url, how);
   }) as typeof fetch;
   t.after(() => { globalThis.fetch = realFetch; });
-  const buf = await fetchCachedOpenFreeMapPbf({ z: 14, x: 4138, y: 7574 });
-  assert.deepEqual([...buf!], [1, 2, 3]);
-  assert.deepEqual(asked.map((u) => u.split('/')[3]), ['old', 'planet', 'new']);
+  return asked;
+}
+/** It waits 1 and 2 s between its tries: not here. */
+function noWaits(t: TestContext) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const passing = setInterval(() => { t.mock.timers.tick(1000); });
+  t.after(() => { clearInterval(passing); });
+}
+
+test('a week of the planet gone from OpenFreeMap: the list is read again, no empty tile kept', async (t) => {
+  noWaits(t);
+  const weeks: Record<string, Buffer> = { '20261220_080001_pt': planet('old') }, asked = site(t, weeks);
+  assert.equal(String(await fetchCachedOpenFreeMapPbf({ z: 14, x: 4137, y: 7574 })), 'old 4137');
+  assert.deepEqual([...new Set(asked)], ['list', '20261220_080001_pt']);
+  delete weeks['20261220_080001_pt'];
+  weeks['20270103_080001_pt'] = planet('new');
+  assert.equal(String(await fetchCachedOpenFreeMapPbf({ z: 14, x: 4138, y: 7574 })), 'new 4138');
+  assert.equal(readFileSync(tileFile(4138), 'utf8'), 'new 4138');
 });
 
 test('OpenFreeMap failing: an error, and nothing cached to stand for an empty tile', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] }); // it waits 1, 2 and 3 s between its tries
-  const passing = setInterval(() => { t.mock.timers.tick(1000); });
-  globalThis.fetch = (async () => new Response(null, { status: 503 })) as typeof fetch;
-  t.after(() => { globalThis.fetch = realFetch; clearInterval(passing); });
-  await assert.rejects(fetchCachedOpenFreeMapPbf({ z: 14, x: 4139, y: 7574 }), /HTTP 503/);
+  noWaits(t);
+  let tries = 0;
+  globalThis.fetch = (async () => { tries++; return new Response(null, { status: 503 }); }) as typeof fetch;
+  t.after(() => { globalThis.fetch = realFetch; });
+  await assert.rejects(fetchCachedOpenFreeMapPbf({ z: 14, x: 4139, y: 7574 }), /14\/4139\/7574: .*HTTP 503/);
+  assert.equal(tries, 3);
   assert.equal(existsSync(tileFile(4139)), false);
 });
 
-test('no tile there (404 at the current build): kept as empty, null', async (t) => {
-  globalThis.fetch = (async () => new Response(null, { status: 404 })) as typeof fetch;
-  t.after(() => { globalThis.fetch = realFetch; });
+test('no tile there: kept as empty, null', async (t) => {
+  site(t, { '20270103_080001_pt': planet('new') });
   assert.equal(await fetchCachedOpenFreeMapPbf({ z: 14, x: 4140, y: 7574 }), null);
-  assert.equal(existsSync(tileFile(4140)), true);
+  assert.equal(readFileSync(tileFile(4140)).length, 0);
+});
+
+test('offline: a kept tile or an error, until this computer has a planet of its own, which is then read and not the site', async (t) => {
+  const asked = site(t, {}), tile = { z: 14, x: 4139, y: 7574 };
+  network.offline = true;
+  t.after(() => { network.offline = false; });
+  assert.equal(String(await fetchCachedOpenFreeMapPbf({ ...tile, x: 4138 })), 'new 4138');
+  await assert.rejects(fetchCachedOpenFreeMapPbf(tile), /offline/);
+  mkdirSync(join(planets, '20261227_080001_pt'), { recursive: true });
+  writeFileSync(join(planets, '20261227_080001_pt', 'tiles.pmtiles'), planet('mine'));
+  assert.equal(String(await fetchCachedOpenFreeMapPbf(tile)), 'mine 4139');
+  assert.deepEqual(asked, []);
 });
 
 test('a buildings tile kept in a format of before is baked again, one of today is served as it is', async () => {
