@@ -2,9 +2,11 @@
 // it goes, which the other scenes leave out. Made-up tiles (madeTiles.ts), from a server of its own here, so every
 // computer measures the same. Says how many frames took long, and what the game asks for while the camera stands still,
 // which should be nothing. It uses what every build has of dev/bench.ts, so --against can measure older commits too.
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { Browser } from 'playwright';
 import type { Plugin } from 'vite';
-import { openGame } from './game.ts';
+import { openGame, root } from './game.ts';
 import { madeTile } from './madeTiles.ts';
 import { line } from './table.ts';
 
@@ -27,7 +29,8 @@ export function madeWorld(asked: string[]): Plugin {
         const file = path.slice(PATH.length), tile = file.startsWith('tiles/') ? file.slice(6) : undefined;
         if (tile) asked.push(tile);
         const answer = async () => {
-          const made = tile && await madeTile(tile);
+          // Its list of places is the game's own: no newer map than the one in the build.
+          const made = tile ? await madeTile(tile) : file === 'index.json' ? { type: 'application/json', body: await readFile(join(root, 'public/places/index.json')) } : undefined;
           await new Promise((done) => { setTimeout(done, ANSWERS_MS); });
           if (!made) { res.statusCode = 404; res.end(); return; }
           res.setHeader('content-type', made.type);
