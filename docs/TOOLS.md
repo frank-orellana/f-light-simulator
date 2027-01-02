@@ -378,6 +378,7 @@ The PC ran out of memory about 20 times from 2026-12-19 to 26, with several heav
 - **A script of your own that opens the game** starts its browser with `launch()` from `apps/web/e2e/game.ts`, never with
   Playwright's own `chromium.launch()`: without its options Chromium draws the game with the processor (9 of 16 cores). One page at a
   time, none during a `pnpm check --full`; close it, and delete the script when done.
+  Its profile is in `f-light-browsers` in the temporary folder; what a stopped browser left there goes a day later.
 - **A trial of other versions or a second install** (a compiler, a bundler) goes by itself, with nothing heavy beside it: one took 19 GB.
 - **Windows opened by tests** do not take the keyboard and go to the screen named in `~/.f-light/test-screen` (part of its
   name: `O34` on Frank's PC), or without that file to one that is not the main display. The desktop app does so with `--aside`

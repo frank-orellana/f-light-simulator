@@ -6,6 +6,9 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { createServer } from 'vite';
 import { isSelfContained } from '@f-light/core/maps';
 import { SEASONS } from '@f-light/core/settings';
+import { useOwnTemp } from './ownTemp.ts';
+
+useOwnTemp();
 
 export const root = fileURLToPath(new URL('..', import.meta.url));
 /** This copy's pictures, builds and profiles; not in git. What devices measured is shared: perfStore.ts. */
