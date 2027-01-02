@@ -152,7 +152,12 @@ What stands in the way, by piece of work:
   one only what is larger than 400 m² is taken: of small houses among trees the scan makes lumps, and the open map has them.
 - **A model out of a scan may have only part of a building,** yet it hides the open map's. What it leaves bare then stays as a box as high as the open map says
   (core `restsOf`), if that is at least 400 m² and a quarter of the building, and the building 9 to 40 m high: four fifths of that is built by San Francisco's scan.
-  Only where the city is `scanned` in core `CITIES`: what Boston's or Washington's own models leave bare are courtyards and the feet of towers.
+  Only where the city is `scanned` in core `CITIES`: most of what Boston's or Washington's own models leave bare are courtyards and the feet of towers.
+  There the open map's tile gets boxes of its own where the scan has a building standing and the model none (geodata `place/mapHeights.ts`).
+- **A scan may be older than a building,** so what it says of the open map's buildings only adds (`place/mapHeights.ts`): one that the map knows no height of (OpenFreeMap
+  then says 5 m) gets the scan's if that is higher. None is made lower or taken away, and a height that the map knows stays.
+- **A city's own model stands at its heights from the sea** (`place/seaHeights.ts`; `CityPart.zero`: how high its 0 is), not with its lowest corner on the
+  ground at its middle, which made buildings on slopes up to 45 m too high. Washington's and Boston's do; Zurich's does not yet.
 - **A scan may stop at its county's border:** San Francisco's has the city, another one the airport. A plan can name both.
 - **Coordinates:** Massachusetts State Plane is known (`statePlane.ts`); an ArcGIS server gives degrees when asked (`outSR=4326`), so
   Washington needed nothing. Swiss LV95 is known (`swissCoordinates.ts`, to a few cm of swisstopo's own service). Needed: Dutch
