@@ -271,7 +271,7 @@ export const settings: typeof enSettings = {
     flaps: ['Subir flaps', 'Bajar flaps'], collective: ['Bajar colectivo', 'Subir colectivo'], trim: ['Trim morro abajo', 'Trim morro arriba'],
     lookSide: ['Mirar a la izquierda', 'Mirar a la derecha'], lookUp: ['Mirar abajo', 'Mirar arriba'], twistGrip: ['Menos gas', 'Más gas'],
   },
-  shareUsage: 'Compartir datos de uso anónimos',
+  shareUsage: 'Compartir datos de uso',
   usageAsk: {
     title: 'Ayúdanos a mejorar el juego',
     text: '¿Compartes cómo funciona en tu dispositivo, qué vuelas y con qué mando? Sin tu nombre ni tu correo. Puedes cambiarlo en Ajustes.',

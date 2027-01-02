@@ -143,8 +143,8 @@ test('the maps, lessons and settings it names are the game\'s', () => {
     assert.ok(en.also.includes(map) && es.also.includes(map), map);
   }
   const named = {
-    en: ['Training', 'How to fly', 'Approach, flaps & landing', 'Race', 'Strip loop', 'Parcel to the roof', 'Hiker rescue', 'Settings', 'General', 'Privacy', 'Share anonymous usage data', 'Send'],
-    es: ['Entrenamiento', 'Cómo volar', 'Aproximación, flaps y aterrizaje', 'Carrera', 'Vuelta a la pista', 'Paquete a la azotea', 'Rescate de un excursionista', 'Ajustes', 'General', 'Privacidad', 'Compartir datos de uso anónimos', 'Enviar'],
+    en: ['Training', 'How to fly', 'Approach, flaps & landing', 'Race', 'Strip loop', 'Parcel to the roof', 'Hiker rescue', 'Settings', 'General', 'Privacy', 'Share usage data', 'Send'],
+    es: ['Entrenamiento', 'Cómo volar', 'Aproximación, flaps y aterrizaje', 'Carrera', 'Vuelta a la pista', 'Paquete a la azotea', 'Rescate de un excursionista', 'Ajustes', 'General', 'Privacidad', 'Compartir datos de uso', 'Enviar'],
   };
   for (const texts of [en, es]) {
     const folder = join(web, 'src/i18n/locales', texts.lang), page = Object.values(texts).join('\n').replaceAll('&amp;', '&');

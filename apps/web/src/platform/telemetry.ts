@@ -7,7 +7,7 @@ import { logLine } from './bugLog';
 import { debug, debugLog, errorLog } from './debug';
 import { runtime } from './runtime';
 
-// Anonymous usage telemetry. A no-op without VITE_API_URL, when the player opts out, or while they must be asked first
+// Usage reports, with a random number for the device and never linked to an account. A no-op without VITE_API_URL, when the player opts out, or while they must be asked first
 // (app/useUsageReports.ts decides). Nothing is kept on the device either until it is on.
 // Events are queued and sent every 30 s and when the page is hidden (errors at once),
 // as text/plain, so the browser sends no CORS preflight.

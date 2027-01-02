@@ -1,4 +1,4 @@
-// Wire format for anonymous usage telemetry, shared by the web client and the server.
+// Wire format for usage reports (a random number per device, never linked to an account), shared by the web client and the server.
 import { isRuntime, type Runtime } from './runtime.ts';
 import { FLIGHT_MODES, type FlightMode } from './aircraft.ts';
 import { isAssistLevel, type AssistLevel } from './assist.ts';

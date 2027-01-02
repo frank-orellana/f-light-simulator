@@ -272,7 +272,7 @@ export const settings = {
     flaps: ['Flaps up', 'Flaps down'], collective: ['Collective down', 'Collective up'], trim: ['Trim nose down', 'Trim nose up'],
     lookSide: ['Look left', 'Look right'], lookUp: ['Look down', 'Look up'], twistGrip: ['Less throttle', 'More throttle'],
   },
-  shareUsage: 'Share anonymous usage data',
+  shareUsage: 'Share usage data',
   usageAsk: {
     title: 'Help us make the game better',
     text: 'Share how it runs on your device, what you fly and with which controller? Without your name or email. You can change this in Settings.',

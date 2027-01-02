@@ -98,7 +98,7 @@ export const en = {
   sentNotTitle: 'Not in them',
   sentNotName: 'Your name or email',
   sentNotIp: 'Your internet (IP) address: it isn’t stored',
-  sentOff: '<strong>In the EU, Iceland, Liechtenstein, Norway and the UK, the game asks you first.</strong> Elsewhere they are on from the start. To change it: in the game, open Settings, General, Privacy, and use the switch “Share anonymous usage data”.',
+  sentOff: '<strong>In the EU, Iceland, Liechtenstein, Norway and the UK, the game asks you first.</strong> Elsewhere they are on from the start. To change it: in the game, open Settings, General, Privacy, and use the switch “Share usage data”.',
   sentKept: 'Reports are deleted after 180 days; a backup copy can hold them for longer. If a page here crashes, Chrome and Edge may send a short crash report on their own, without the number; that switch doesn’t stop it.',
 
   bugsTitle: 'Found a bug?',

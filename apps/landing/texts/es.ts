@@ -99,7 +99,7 @@ export const es: Texts = {
   sentNotTitle: 'Lo que no llevan',
   sentNotName: 'Tu nombre ni tu correo',
   sentNotIp: 'Tu dirección de internet (IP): no se guarda',
-  sentOff: '<strong>En la UE, Islandia, Liechtenstein, Noruega y el Reino Unido, el juego te pregunta antes.</strong> En los demás países están activados desde el principio. Para cambiarlo: en el juego, abre Ajustes, General, Privacidad, y usa el interruptor «Compartir datos de uso anónimos».',
+  sentOff: '<strong>En la UE, Islandia, Liechtenstein, Noruega y el Reino Unido, el juego te pregunta antes.</strong> En los demás países están activados desde el principio. Para cambiarlo: en el juego, abre Ajustes, General, Privacidad, y usa el interruptor «Compartir datos de uso».',
   sentKept: 'Los informes se borran a los 180 días; una copia de seguridad puede conservarlos más tiempo. Si una página de este sitio se cierra por un fallo, Chrome y Edge pueden enviar por su cuenta un breve informe, sin el número; ese ajuste no lo impide.',
 
   bugsTitle: '¿Encontraste un fallo?',
