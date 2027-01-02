@@ -252,7 +252,7 @@ async function play(run: Run) {
   } catch (err) {
     // Where: under an open screen the page's words are the menu's.
     const at = /(?:screens|geodata|playthrough)\.ts:\d+/.exec((err as Error).stack ?? '')?.[0];
-    note(run, `stuck${at ? ` at ${at}` : ''}: ${String(err).split('\n')[0]}: ${await words(page).catch(() => 'the page is gone')}`);
+    note(run, `stuck${at ? ` at ${at}` : ''}: ${String(err)} ${(err as Error).stack}: ${await words(page).catch(() => 'the page is gone')}`);
   } finally {
     await page.close();
     console.log(`${[...problems.values()].some((names) => names.has(run.name)) ? 'FAIL' : 'ok  '} ${run.name.padEnd(28)} ${Math.round((Date.now() - started) / 1000)} s`);

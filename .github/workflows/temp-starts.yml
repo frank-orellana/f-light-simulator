@@ -1,0 +1,20 @@
+name: temp-starts
+on: { push: { branches: [tmp/layouts-after] } }
+permissions: { contents: read }
+jobs:
+  starts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { copy: [1, 2, 3, 4, 5, 6, 7, 8] } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @f-light/web exec playwright install firefox
+      - run: |
+          bash .github/apt.sh sh -c 'apt-get update && apt-get install -y pulseaudio'
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink
+      - run: xvfb-run -a node apps/web/e2e/playthrough.ts screen --browser firefox --part 1/2

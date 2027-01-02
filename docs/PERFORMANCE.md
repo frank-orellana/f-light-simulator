@@ -311,14 +311,38 @@ Navigating between builds in a reused tab can leave a blank canvas: use a fresh 
 
 ## A fast monitor that stops at 60 fps
 
-On Windows with two monitors of different rates (Frank's PC: 60 Hz main, 165 Hz second), browsers stayed at 60 fps on the
-fast one, on a blank page too: not the game, which has no limit of its own. What lifted it in all three browsers tried (Frank, 2026-12-30):
+On Windows with two monitors of different rates (Frank's PC: 60 Hz main, the O34's 165 Hz second), browsers stayed at 60 fps on
+the fast one, on a blank page too: not the game, which has no limit of its own. Windows composes at 165, but browsers pace by the
+main screen (2027-01-02: Playwright's Chromium 161, Chrome 159, Edge 159; Firefox not tried there). With
+`--enable-features=UseCompositorClockVSyncInterval` Chromium gets the screen's own (164.8, median 6.1 ms, p99 6.4);
+`--disable-frame-rate-limit` gives 2800, which is no use. While Windows has the screens off (10 min without input) every browser
+gives a false 56 fps.
+
+**The desktop app does not switch it on** (Electron 45.8.2, Chromium 156, 2027-01-02, empty page, two runs): on the 165 Hz
+screen 60 becomes 165, but on the 60 Hz main one frames then come unevenly: median 18.1 ms, p99 18.7, longest 24.5, without it
+16.7, 17.2 and 17.7.
+
+**To measure there, one command:** `pnpm bench --screen --preset high,ultra --aircraft cadet` (`--map kbos`, `--only woods,flight`):
+a full-screen window (with that switch, if the screen is faster than the main one) on the screen named in `~/.f-light/test-screen`, woken and kept on; frames a second,
+median, p99 and longest of each scene, standing still. It fails when an empty page there does not get the screen's rate. Not
+while a `pnpm job` runs.
+
+The game on that screen at 3440x1440, RTX 2060, Cadet, summer, dev server (2027-01-02), frames a second:
+
+| Marshfield | chase | ground | cockpit | houses | housesInWoods | woods | inWoods | flight |
+|---|---|---|---|---|---|---|---|---|
+| High | 164.8 | 163.5 | 163 | 165 | 164.8 | 92.3 | 83.7 | 164 |
+| Ultra (drawn 4096x1714) | 83.6 | - | - | - | - | 67.9 | 55.1 | 139 |
+
+Boston: High downtown 164.3, Back Bay 165, Avenue 163.8; Ultra downtown 158.3, Avenue 134.8.
+
+In a player's own browser, what lifted the limit in all three browsers tried (Frank, 2026-12-30):
 1. **Settings > System > Display > Graphics**, the browser (Add desktop app if it is not listed): **GPU preference: High
    Performance** and **Optimizations for windowed games: On**. For each browser; restart it after.
 2. **The fast monitor is the main display** (Settings > System > Display > Multiple displays). Without this it stayed at 60;
    perhaps because a browser's window opens on the main display first: not known.
 
-For the frame rate without any limit use `pnpm bench`, which measures the work of a frame: 120 fps leaves 8.3 ms, 165 fps 6.1 ms.
+For the frame rate without any limit use `pnpm bench` alone, which measures the work of a frame: 120 fps leaves 8.3 ms, 165 fps 6.1 ms.
 
 ## On a phone or a headset
 
