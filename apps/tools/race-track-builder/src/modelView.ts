@@ -28,6 +28,7 @@ import { firstFrames } from '@f-light/core/model/place';
 import { modelBounds, solidBoxes, type Bounds } from '@f-light/core/model/solids';
 import type { PropBox } from '@f-light/core/props';
 import type { Axes } from '@f-light/core/turn';
+import { drawFrames, renderScene } from '@web/render/frames';
 import type { EditorState, Side } from './agentProtocol';
 import { leafLook, type Season } from './forestTrees';
 import { createPaint } from './modelPaint';
@@ -408,7 +409,7 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
     camera.maxZ = zoom * 20 + 100;
     mark();
   });
-  engine.runRenderLoop(() => scene.render());
+  drawFrames(scene, () => renderScene(scene));
   /** To the pilot's eye looking ahead, or back to where the whole model shows. */
   function frame() {
     if (!model) return;

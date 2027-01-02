@@ -4,6 +4,7 @@
 import { onBeforeUnmount, onMounted, shallowRef } from 'vue';
 import { controllerKey, describeController, type ControllerInfo } from '@f-light/core/controllerInfo';
 import { readRaw } from '@f-light/core/input';
+import { eachFrame } from '@web/platform/eachFrame';
 
 export interface LivePad {
   index: number;
@@ -52,7 +53,6 @@ function stepSelect(step: 1 | -1) {
 export function useLivePads(nav: PadNav) {
   const pads = shallowRef<LivePad[]>([]);
   const held = new Map<number, Set<string>>();
-  let frame = 0;
 
   /** Raw values by Gamepad.index, new every frame: only what shows them re-renders. */
   const values = shallowRef(new Map<number, number[]>());
@@ -72,6 +72,7 @@ export function useLivePads(nav: PadNav) {
     // Held while it was paused, it is not a new press once it moves the focus again.
     if (nav.paused.has(p.index) || nav.shown === p.index) { held.set(p.index, now); return; }
     const before = held.get(p.index) ?? new Set();
+    held.set(p.index, now); // before anything is pressed: a press that fails is not pressed again each frame
     for (const k of now) {
       if (before.has(k)) continue;
       if (k === 'up') moveFocus(-1);
@@ -81,7 +82,6 @@ export function useLivePads(nav: PadNav) {
       else if (k === 'a') (document.activeElement as HTMLElement | null)?.click();
       else if (k === 'b') nav.back();
     }
-    held.set(p.index, now);
   };
 
   const tick = () => {
@@ -97,9 +97,9 @@ export function useLivePads(nav: PadNav) {
     const read = new Map(list.map((g) => [g.index, readRaw(g)]));
     values.value = read;
     for (const p of pads.value) navigate(p, read.get(p.index) ?? []);
-    frame = requestAnimationFrame(tick);
   };
-  onMounted(() => { frame = requestAnimationFrame(tick); });
-  onBeforeUnmount(() => cancelAnimationFrame(frame));
+  let end: (() => void) | undefined;
+  onMounted(() => { end = eachFrame(tick); });
+  onBeforeUnmount(() => end?.());
   return { pads, values };
 }
