@@ -697,21 +697,24 @@ export async function remembered(page: Page, note: Note) {
 /** Where to start: RC aircraft by a tap on the map, not on water; a full-size airplane only at the named places. */
 export async function starts(page: Page, note: Note) {
   const place = page.locator('.start-place'), fly = page.locator('button.fly').first(), said = page.locator('.starts .say');
-  const onMap = (x: number, y: number) => page.locator('.starts canvas').click({ position: { x, y } });
+  // Measured at each tap: the strip along the bottom (BottomStrip.vue) makes the menu lower while it is there, and the map another width.
+  const onMap = async (at: (w: number, h: number) => [number, number]) => {
+    const map = page.locator('.starts canvas'), box = (await map.boundingBox())!, [x, y] = at(box.width, box.height);
+    await map.click({ position: { x, y } });
+  };
   const chosen = () => page.evaluate(() => (JSON.parse(localStorage.getItem('f-light.profile')!) as { flight: { start?: { at?: number[]; id?: string } } }).flight.start);
   await place.waitFor({ timeout: SLOW });
   await place.click();
   await said.waitFor({ state: 'detached', timeout: SLOW });
-  const box = (await page.locator('.starts canvas').boundingBox())!;
-  await slowWater(page, note, box, onMap);
+  await slowWater(page, note, onMap);
   await place.click();
   await page.locator('.starts .names button').first().click(); // the usual place, round which the map opens again
   await page.locator('.starts .done').click();
   await place.click();
   await said.waitFor({ state: 'detached', timeout: SLOW });
-  await onMap(box.width - 12, 12); // the sea north-east of Marshfield
+  await onMap((w) => [w - 12, 12]); // the sea north-east of Marshfield
   await said.waitFor({ timeout: SLOW }).catch(() => note('starts: the sea was taken as a place to start'));
-  await onMap(box.width * 0.3, box.height * 0.45);
+  await onMap((w, h) => [w * 0.3, h * 0.45]);
   await page.locator('.facing').waitFor({ timeout: SLOW }).catch(() => note('starts: a tap on land picks no place'));
   await page.locator('.starts .done').click();
   await fly.click();
@@ -721,7 +724,7 @@ export async function starts(page: Page, note: Note) {
 }
 
 /** Far from the airport, where the world's water file is still on its way: "Start here" waits for it. Water keeps the map open; land, or no file, starts there. */
-async function slowWater(page: Page, note: Note, box: { width: number; height: number }, onMap: (x: number, y: number) => Promise<void>) {
+async function slowWater(page: Page, note: Note, onMap: (at: (w: number, h: number) => [number, number]) => Promise<void>) {
   const done = page.locator('.starts .done'), files = /\/water\/12\/.*\.bin/;
   let answer = () => {};
   const held = (body?: Buffer) => {
@@ -733,7 +736,7 @@ async function slowWater(page: Page, note: Note, box: { width: number; height: n
     });
   };
   const tapped = async (x: number) => {
-    await onMap(box.width * x, box.height * 0.45);
+    await onMap((w, h) => [w * x, h * 0.45]);
     await page.locator('.facing').waitFor({ timeout: SLOW }).catch(() => note('starts: a place tapped is not shown before its water is known'));
     // Looked for from before the press: the game waits 3 s for the file at most (StartPicker.vue), and on a busy computer the press itself can take that long to return.
     const waits = page.locator('.starts .done[aria-busy=true]').waitFor({ timeout: SLOW }).catch(() => note('starts: "Start here" does not say that it waits')).then(() => { answer(); });
