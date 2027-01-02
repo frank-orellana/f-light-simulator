@@ -3,7 +3,7 @@
 // place is from OpenFreeMap's weekly one: the copy on this computer (paths.ts, PLANETS), or else the one on their site.
 // As a program it reads a square of tiles, and says how much that was and how long it took; nothing is kept:
 //   node apps/tools/geodata/src/planetFile.ts 42.1 -70.7 [--side 8] [--site]   8 x 8 tiles of zoom 14 round there; --site: not from this computer's copy
-//   ... --compare   each of them with the same one of OpenFreeMap's tile server, of the same week (one request a tile: keep it small)
+// Never their tile server: its terms (December 2026) forbid collecting from it with a program.
 import { closeSync, existsSync, fstatSync, openSync, readdirSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -161,7 +161,7 @@ if (import.meta.main) {
   help(import.meta.url);
   const { values, positionals: [lat, lon] } = parseArgs({
     args: process.argv.slice(2).map((a) => (/^-\d/.test(a) ? ` ${a}` : a)), allowPositionals: true,
-    options: { side: { type: 'string', default: '8' }, site: { type: 'boolean', default: false }, compare: { type: 'boolean', default: false } },
+    options: { side: { type: 'string', default: '8' }, site: { type: 'boolean', default: false } },
   });
   const copy = values.site ? undefined : planetHere(), { version, read } = copy ?? await planetOnSite();
   let bytes = 0;
@@ -181,17 +181,4 @@ if (import.meta.main) {
   const took = (performance.now() - started) / 1000;
   waits.sort((a, b) => a - b);
   console.log(`${version}, ${copy ? 'this computer\'s copy' : 'on OpenFreeMap\'s site'}\n${tiles.filter((t) => t.data).length} of ${side * side} tiles, ${waits.length} parts, ${(bytes / 1e6).toFixed(1)} MB in ${took.toFixed(1)} s; a part ${Math.round(waits[waits.length >> 1])} ms, at most ${Math.round(waits.at(-1)!)}`);
-  if (values.compare) {
-    let same = 0;
-    for (const { x, y, data } of tiles) {
-      const answer = await fetch(`https://tiles.openfreemap.org/planet/${version}/14/${x}/${y}.pbf`, { headers: { 'User-Agent': UA } });
-      if (!answer.ok && answer.status !== 404) throw new Error(`the tile server: HTTP ${answer.status}`);
-      const theirs = answer.ok ? Buffer.from(await answer.arrayBuffer()) : Buffer.alloc(0);
-      if (theirs.equals(data ?? Buffer.alloc(0))) same++;
-      else console.log(`14/${x}/${y}: ${data?.length ?? 0} bytes here, ${theirs.length} there`);
-      await new Promise((go) => { setTimeout(go, 100); });
-    }
-    console.log(`${same} of ${tiles.length} the same as the tile server's, byte by byte`);
-    if (same < tiles.length) process.exitCode = 1;
-  }
 }
