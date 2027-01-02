@@ -49,6 +49,8 @@ export interface CrossTimes {
   over50: number; over100: number; tasks50: number; tasks100: number; longestTask: number;
   /** Tiles asked for before it left, on the way, and standing still before and after. */
   before: number; flying: number; still: string[];
+  /** Of those on the way, how many of each layer. */
+  layers: Record<string, number>;
   /** The longest tasks: how far along, km, and ms. */
   worst: { km: number; ms: number }[];
 }
@@ -78,7 +80,7 @@ async function flyAcross([from, to, up, speed]: readonly [[number, number], [num
 
 export async function measureCross(browser: Browser, url: string, asked: string[], { preset, throttle, size }: {
   preset: string; throttle: number; size: { width: number; height: number };
-}): Promise<CrossTimes> {
+}, picture?: string): Promise<CrossTimes> {
   asked.length = 0;
   const { page, call } = await openGame(browser, url, { preset, aircraft: 'tourer', season: 'summer', size, map: 'marshfield', world: true });
   try {
@@ -94,14 +96,16 @@ export async function measureCross(browser: Browser, url: string, asked: string[
     await stand();
     const left = asked.length, { frames, tasks } = await page.evaluate(flyAcross, [FROM, TO, UP, SPEED] as const);
     await at(TO);
-    const flying = asked.length - left;
+    const flying = asked.length - left, layers: Record<string, number> = {};
+    for (const tile of asked.slice(left)) { const layer = tile.split('/')[0]; layers[layer] = (layers[layer] ?? 0) + 1; }
+    if (picture) await page.screenshot({ path: picture });
     await stand();
-    const ms = frames.map((f) => f.ms).sort((a, b) => a - b), over = (list: readonly Frame[], limit: number) => list.filter((f) => f.ms > limit).length;
+    const ms = frames.map((f) => f.ms).sort((a, b) => a - b), over = (list: readonly Frame[], limit: number) => list.filter((f) => f.ms > limit + 1).length; // three of a 60 Hz screen's frames are 50 ms, or a hair more
     const worst = [...tasks].sort((a, b) => b.ms - a.ms).slice(0, 5);
     return {
       seconds: metres / SPEED, frames: frames.length, usual: ms[ms.length >> 1] ?? 0, longest: ms.at(-1) ?? 0,
       over50: over(frames, 50), over100: over(frames, 100), tasks50: tasks.length, tasks100: over(tasks, 100), longestTask: worst[0]?.ms ?? 0,
-      before, flying, still, worst: worst.map(({ at: when, ms: took }) => ({ km: when / 1e6 * SPEED, ms: took })),
+      before, flying, still, layers, worst: worst.map(({ at: when, ms: took }) => ({ km: when / 1e6 * SPEED, ms: took })),
     };
   } finally {
     await page.close();
@@ -110,11 +114,13 @@ export async function measureCross(browser: Browser, url: string, asked: string[
 
 /** Shows the runs, each beside its name; true when something was asked for while the camera stood still. */
 export function showCross(runs: [string, CrossTimes][]): boolean {
-  console.log(line(['', 'frames', 'usual ms', 'over 50', 'over 100', 'longest', 'tasks >50', 'tasks >100', 'longest', 'tiles', 'on the way', 'still']));
+  console.log(line(['', 'frames', 'usual ms', 'over 50', 'over 100', 'longest', 'held 50', 'held 100', 'held most', 'at first', 'on the way', 'still']));
   for (const [name, r] of runs) {
     console.log(line([name, r.frames, r.usual.toFixed(1), r.over50, r.over100, Math.round(r.longest), r.tasks50, r.tasks100, Math.round(r.longestTask), r.before, r.flying, r.still.length]));
   }
-  for (const [name, { worst, still }] of runs) {
+  console.log('Frames, ms; held: the script\'s own tasks, ms; tiles asked for.');
+  for (const [name, { worst, still, layers }] of runs) {
+    console.log(`${name}: asked for on the way: ${Object.entries(layers).map(([layer, n]) => `${n} ${layer}`).join(', ')}`);
     if (worst.length) console.log(`${name}: the longest tasks: ${worst.map(({ km, ms }) => `${Math.round(ms)} ms after ${km.toFixed(1)} km`).join(', ')}`);
     if (still.length) console.log(`${name}: ASKED FOR WHILE STANDING STILL: ${still.slice(0, 20).join(', ')}${still.length > 20 ? ` and ${still.length - 20} more` : ''}`);
   }

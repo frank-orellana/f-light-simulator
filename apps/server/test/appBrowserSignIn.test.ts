@@ -13,7 +13,7 @@ import { sqliteD1 } from './sqliteD1.ts';
 const WEB = 'https://fly.example';
 const APP = 'flight://game';
 const API = 'https://api.fly.example';
-const APP_ID = 'com.flightsimulator.flight.dev';
+const APP_ID = 'com.cadetflight.simulator.dev';
 const STEAM_ID = '76561198000000001';
 
 type Provider = 'google' | 'steam';

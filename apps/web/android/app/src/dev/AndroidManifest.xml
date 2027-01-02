@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <queries>
-        <package android:name="com.flightsimulator.flight.test" />
+        <package android:name="com.cadetflight.simulator.test" />
     </queries>
     <application android:usesCleartextTraffic="${plainHttp}" />
 </manifest>

@@ -14,4 +14,5 @@ jobs:
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @f-light/web exec playwright install chromium
-      - run: node apps/web/e2e/bench.ts --cross --software --preset ${{ matrix.preset }} --size 480x270 --throttle 1 --runs 2
+      - run: node apps/web/e2e/bench.ts --cross --software --preset ${{ matrix.preset }} --size 480x270 --throttle 4 --runs 2
+      - run: echo "PIC cross-${{ matrix.preset }} $(base64 -w0 apps/web/.perf/shots/last/${{ matrix.preset }}-cross.png)"

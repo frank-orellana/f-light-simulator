@@ -49,7 +49,8 @@ function moderation(value: string): 'reserved' | 'profanity' | undefined {
     || /(^|[^a-z])f[^a-z]+[li]ight([^a-z]|$)/.test(folded)
     || /^(admin(istrator)?|official|support|staff|mod(erator)?|f[\W_]*light)\d*$/i.test(plain)
     || /(^|[^a-z])f[\W_]+light([^a-z]|$)/i.test(plain)
-    || /^(flight|fiight)(team|simulator|staff|support|official)?$/.test(compact)) return 'reserved';
+    || /^(flight|fiight)(team|simulator|staff|support|official)?$/.test(compact)
+    || /cadetf[li]ight/.test(compact)) return 'reserved';
   if (blocked.has(compact) || blocked.has(withoutNumber) || tokens.some(t => blocked.has(t))) return 'profanity';
 }
 

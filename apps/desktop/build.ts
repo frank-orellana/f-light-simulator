@@ -1,15 +1,15 @@
 // Makes the desktop downloads with electron-builder (docs/DECISIONS.md, Desktop packaging tool), for the system it runs on. On
 // Windows three apps, which install side by side, each with its own saved profile, as Android's are (scripts/android.ts; what
 // they share: scripts/appBuild.ts); on Linux the players' alone:
-//   pnpm desktop build   as players get it: only what is packed, no servers ("f-light simulator")
-//   pnpm desktop build --test    what is on the Test store, and Boston's scenery packed; our test server's API ("f-light test")
-//   pnpm desktop build --dev     a snapshot of the code on this computer's own servers, over the home network ("f-light dev");
+//   pnpm desktop build   as players get it: only what is packed, no servers ("Cadet Flight Simulator")
+//   pnpm desktop build --test    what is on the Test store, and Boston's scenery packed; our test server's API ("Cadet Flight test")
+//   pnpm desktop build --dev     a snapshot of the code on this computer's own servers, over the home network ("Cadet Flight dev");
 //                        --server=http://... for another address than this computer's own
 // In apps/desktop/out/players, test or dev, which each build of that app replaces:
-//   f-light-setup-<version>.exe      the installer (f-light-test-setup-..., f-light-dev-setup-...)
-//   f-light-portable-<version>.exe   the game in one file, with nothing to install
-//   win-unpacked/                    the app in both, which the smoke test flies (--no-smoke: without)
-// On Linux, the players' app only: f-light-<version>.AppImage, the game in one file, which the smoke test flies. It does not update itself yet.
+//   cadet-flight-setup-<version>.exe      the installer (cadet-flight-test-setup-..., cadet-flight-dev-setup-...)
+//   cadet-flight-portable-<version>.exe   the game in one file, with nothing to install
+//   win-unpacked/                         the app in both, which the smoke test flies (--no-smoke: without)
+// On Linux, the players' app only: cadet-flight-<version>.AppImage, the game in one file, which the smoke test flies. It does not update itself yet.
 // The dev and test apps are kept to download from this computer (apps/tools/app-updates), when nothing in them is uncommitted.
 // Auto-update: with FLIGHT_UPDATE_URL set (an https folder, policy.cjs updateFeed), the installed app checks
 // that feed's latest.yml at each launch (update.cjs) and the build lists the files to upload there;
@@ -20,6 +20,7 @@ import { basename, dirname, join } from 'node:path';
 import electronModule from 'electron';
 import { build, Platform, type Configuration } from 'electron-builder';
 import { build as bundle } from 'esbuild';
+import { GAME_NAME, GAME_SHORT } from '../../packages/core/src/gameName.ts';
 import { readVersion } from '../../packages/core/src/version.ts';
 import { keepWindows } from '../tools/app-updates/src/kept.ts';
 import { announce, appBuild, packedScenery, serversAt, writeScenery } from '../../scripts/appBuild.ts';
@@ -31,7 +32,7 @@ import { buildWeb, checkPacked, node } from './web.ts';
 help(import.meta.url);
 const linux = process.platform === 'linux', system = linux ? 'Linux' : 'Windows';
 if (!linux && process.platform !== 'win32') throw new Error('Build the desktop downloads on Windows or Linux.');
-const app = appBuild(), { channel } = app, slug = channel ? `f-light-${channel}` : 'f-light';
+const app = appBuild(), { channel } = app, slug = channel ? `cadet-flight-${channel}` : 'cadet-flight';
 if (linux && channel) throw new Error(`The ${channel} app is for Windows only so far.`);
 const desktop = import.meta.dirname, out = join(desktop, 'out', channel || 'players'), stage = join(desktop, 'stage', channel || 'players');
 /** The players' installer updates itself; the others are downloaded again. */
@@ -63,11 +64,11 @@ await bundle({
   outdir: stage, outExtension: { '.js': '.cjs' }, bundle: true, platform: 'node', format: 'cjs', target: 'node24', external: ['electron'], logLevel: 'warning',
 });
 if (channel) writeFileSync(join(stage, 'servers.json'), JSON.stringify({ look: channel === 'dev', servers: channel === 'dev' ? app.computers.map(serversAt) : [{ api: app.api, places: app.store }] } satisfies Servers));
-const appId = `com.flightsimulator.flight${channel && `.${channel}`}`;
+const appId = `com.cadetflight.simulator${channel && `.${channel}`}`;
 writeFileSync(join(stage, 'package.json'), JSON.stringify({
   // The product name is also the profile's folder in the user's app data.
   name: slug, productName: app.name, appId, version: release, main: 'main.cjs',
-  description: 'RC and cockpit flight simulator', author: 'f-light simulator',
+  description: 'RC and cockpit flight simulator', author: GAME_NAME,
   // Linux: whose window it is, for the icon in the taskbar.
   ...(linux && { desktopName: `${slug}.desktop` }),
 }, null, 2));
@@ -114,7 +115,7 @@ if (linux) {
 }
 await Promise.all([
   // Keep the per-user installer. installer.nsh adds the Install and advanced options page.
-  pack({ nsis: { oneClick: true, perMachine: false, deleteAppDataOnUninstall: false, include: join(desktop, 'installer.nsh'), artifactName: `${slug}-setup-\${version}.\${ext}` } }, unpacked),
+  pack({ nsis: { shortcutName: channel ? app.name : GAME_SHORT, oneClick: true, perMachine: false, deleteAppDataOnUninstall: false, include: join(desktop, 'installer.nsh'), artifactName: `${slug}-setup-\${version}.\${ext}` } }, unpacked),
   // Not electron-builder's portable target, which unpacks again on every start (portable.nsi).
   pack({
     publish: null, directories: { output: join(stage, 'portable') },

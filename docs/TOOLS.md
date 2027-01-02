@@ -220,7 +220,7 @@ Capacitor sync generates the local Gradle project paths after pnpm installs pack
 
 Each builds `apps/web/dist-android` in Android mode with no remote API (but the dev and test apps', and no remote places in the players' own),
 checks branding, syncs Capacitor and assembles a debug APK. A preview being served stays as it is. From Android 17 the dev app
-asks to reach the home network: refused, it has only what is packed. The debug ID is `com.flightsimulator.flight.debug`; the base ID is
+asks to reach the home network: refused, it has only what is packed. The debug ID is `com.cadetflight.simulator.debug`; the base ID is
 provisional until Play registration; the debug key belongs to the build machine.
 
 ### This computer's addresses
@@ -289,22 +289,22 @@ Three apps, which install side by side, as Android's: each has its own name, Sta
 
 | | Maps and servers | Folder in `apps/desktop/out` |
 |---|---|---|
-| `pnpm desktop build`: f-light simulator | only what is packed; no servers (the app answers 404) | `players` |
-| `pnpm desktop build --test`: f-light test | the Test store's, Boston's scenery packed; our test server's API, which has no sign-in yet | `test` |
-| `pnpm desktop build --dev`: f-light dev | this computer's dev server, API and Geodata, over the home network ([its addresses](#this-computers-addresses)) | `dev` |
+| `pnpm desktop build`: Cadet Flight Simulator | only what is packed; no servers (the app answers 404) | `players` |
+| `pnpm desktop build --test`: Cadet Flight test | the Test store's, Boston's scenery packed; our test server's API, which has no sign-in yet | `test` |
+| `pnpm desktop build --dev`: Cadet Flight dev | this computer's dev server, API and Geodata, over the home network ([its addresses](#this-computers-addresses)) | `dev` |
 
 Run them on Windows. Each builds the game, checks branding and every packed place, and has electron-builder
 (`apps/desktop/build.ts`, DECISIONS.md, Desktop) replace its folder's files. For the players':
 
-- `f-light-setup-<version>.exe`, the installer: one click, no administrator, for the current Windows
+- `cadet-flight-setup-<version>.exe`, the installer: one click, no administrator, for the current Windows
   user, with a Start menu entry.
-- `f-light-portable-<version>.exe`, the game in one file. A build's first start unpacks it into
-  `%LOCALAPPDATA%\f-light simulator portable` (410 MB) and shows a progress bar for some 6 s; later
+- `cadet-flight-portable-<version>.exe`, the game in one file. A build's first start unpacks it into
+  `%LOCALAPPDATA%\Cadet Flight Simulator portable` (410 MB) and shows a progress bar for some 6 s; later
   starts take under a second. A newer build replaces the older one there; delete the folder
   with the exe when done with it.
-- `win-unpacked/`, the app in both, whose `f-light.exe` the smoke test flies.
+- `win-unpacked/`, the app in both, whose `cadet-flight.exe` the smoke test flies.
 
-**On Linux** the same `pnpm desktop build` makes the players' app alone, `f-light-<version>.AppImage`: the game in one file,
+**On Linux** the same `pnpm desktop build` makes the players' app alone, `cadet-flight-<version>.AppImage`: the game in one file,
 for a player to mark as executable and open. It needs no libfuse2, which today's Ubuntu leaves out. Its page is kept in a sandbox as on Windows
 where the system lets a program make one; where it does not, as Ubuntu since 24.04, the app starts without it rather than not at
 all (electron-builder's start script decides). It does not update itself yet. The **Linux app** workflow builds and flies it when
@@ -325,7 +325,7 @@ computer's addresses the dev app uses is decided there too. Sign-in cookies stay
 served from, for example a `desktop/windows/` folder beside the places on R2:
 `$env:FLIGHT_UPDATE_URL = "https://<your host>/desktop/windows/"; pnpm desktop build` in
 PowerShell. The address goes into the app, and the build prints the three files to upload to that
-folder: `latest.yml`, `f-light-setup-<version>.exe` and its `.blockmap`. Upload each new version's
+folder: `latest.yml`, `cadet-flight-setup-<version>.exe` and its `.blockmap`. Upload each new version's
 three (the new `latest.yml` replaces the old one; older installers can stay). An installed copy
 checks the folder's `latest.yml` at each launch, downloads a newer version in the background and
 installs it when the game is closed, showing nothing (`apps/desktop/update.cjs`). It never checks
@@ -333,6 +333,8 @@ when Steam starts it, and a build without the variable never checks. A new versi
 `version` in `apps/web/package.json`, or it is not seen as newer: `pnpm version:bump` (or `minor`, `major`,
 `0.4.0`) raises it there and in the desktop app and core together. Without the variable, the build
 says so and the installed app does not update itself. The portable exe never does.
+Windows tells apps apart by their id: an installer of another id adds a second app and leaves the first as it is, which would then find the same update at
+every launch. So no build with another id or name may ever have been given this folder; the apps called f-light, until 2027-01-02, had none.
 
 The shell's rules are in `apps/desktop/policy.cjs`, tested by `pnpm --filter @f-light/desktop test`
 (part of `pnpm check`): the content security policy (the game's origin plus `origins.json`, which
@@ -345,7 +347,7 @@ Both desktop tests use temporary profiles. They check launch mode, sandbox, bund
 catalog, the preload API, API availability or isolation, fullscreen on and off, free flight, mute on hide
 and minimize, and audio restoration, and relaunch to verify the saved welcome choice.
 The Windows job runs, with software rendering, on pull requests, pushes to main and manual Check runs.
-To retest an existing folder: `node apps/desktop/smoke.ts "<full path to f-light.exe>"`.
+To retest an existing folder: `node apps/desktop/smoke.ts "<full path to cadet-flight.exe>"`.
 
 Before packaging, check which generated tiles are present (a clean checkout has none). Every
 listed place must be shippable and match the manifest's sizes and SHA-256 hashes; unlisted place

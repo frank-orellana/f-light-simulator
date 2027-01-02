@@ -345,13 +345,14 @@ async function menu(browser: Browser, urls: Record<string, string>, presets: str
 /** The flight across country, of one build or two in turns. Whether nothing was asked for standing still. */
 async function cross(browser: Browser, urls: Record<string, string>, presets: string[]) {
   const [width, height] = args.size!.split('x').map(Number);
+  const shots = join(perf, 'shots', 'last');
   let asks = false;
   for (const preset of presets) {
     const seen: [string, CrossTimes][] = [];
     for (let i = 0; i < runs; i++) {
       for (const [side, url] of inTurn(Object.entries(urls), i)) {
         console.log(`${preset}: run ${i + 1} of ${runs}${side ? `, ${side}` : ''}`);
-        seen.push([`${side} ${i + 1}`.trim(), await measureCross(browser, url, asked, { preset, throttle: Number(args.throttle), size: { width, height } })]);
+        seen.push([`${side} ${i + 1}`.trim(), await measureCross(browser, url, asked, { preset, throttle: Number(args.throttle), size: { width, height } }, i ? undefined : join(shots, `${preset}-cross${side && `-${side}`}.png`))]);
       }
     }
     console.log(`\n${preset}, CPU ${args.throttle}× slower, ${args.size}: each run`);

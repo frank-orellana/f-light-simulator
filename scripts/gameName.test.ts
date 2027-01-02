@@ -8,7 +8,9 @@ import { buildLanding } from '../apps/landing/build.ts';
 import { buildOtpEmail, type AuthEmailType } from '../apps/server/src/email.ts';
 import { page } from '../apps/tools/app-updates/src/page.ts';
 import { appTitle } from '../apps/web/appTitle.ts';
+import { APP_IDS } from '../packages/core/src/appSignIn.ts';
 import { GAME_NAME, GAME_SHORT } from '../packages/core/src/gameName.ts';
+import { appBuild } from './appBuild.ts';
 
 const read = (file: string) => readFileSync(join(import.meta.dirname, '..', file), 'utf8');
 /** Not the packages (@f-light/core) nor what is kept under it (f-light.profile, ~/.f-light): no player sees those. */
@@ -32,6 +34,25 @@ test('page titles, the manifest and the labels of the apps', () => {
     assert.ok(found(read(file), /<title>(.*)<\/title>/).startsWith(`${GAME_SHORT} `), file);
   }
   for (const language of ['en', 'es']) assert.doesNotMatch(page({ apps: {}, windows: {} }, language), OLD);
+});
+
+test('the apps’ ids, programs and files', () => {
+  const ID = 'com.cadetflight.simulator', android = 'apps/web/android/app';
+  assert.deepEqual(APP_IDS, ['', '.dev', '.test', '.debug', '.unpackaged'].map((end) => ID + end));
+  const gradle = read(`${android}/build.gradle`), strings = read(`${android}/src/main/res/values/strings.xml`);
+  for (const [text, pattern] of [
+    [gradle, /namespace = "(.*?)"/], [gradle, /applicationId "(.*?)"/], [read('apps/web/capacitor.config.ts'), /appId: '(.*?)'/],
+    [strings, /"package_name">(.*?)</], [strings, /"custom_url_scheme">(.*?)</],
+  ] as const) assert.equal(found(text, pattern), ID);
+  for (const kind of ['main', 'dev']) {
+    const folder = `${android}/src/${kind}/java/${ID.replaceAll('.', '/')}`; // Java's rule: a folder for each part of it
+    for (const file of readdirSync(join(import.meta.dirname, '..', folder))) assert.equal(found(read(join(folder, file)), /^package (.*?);/), ID, file);
+  }
+  assert.deepEqual([[], ['--test'], ['--dev', '--server=http://192.168.1.2:5173']].map((args) => appBuild(args).name), [GAME_NAME, `${GAME_SHORT} test`, `${GAME_SHORT} dev`]);
+  // What makes them, and what looks for them by name.
+  for (const file of ['apps/desktop/build.ts', 'apps/desktop/DisplaySetup.cs', '.github/workflows/check.yml', '.github/workflows/desktop-linux.yml', 'scripts/android.ts', 'apps/tools/app-updates/src/kept.ts', 'apps/tools/app-updates/src/server.ts']) {
+    for (const line of read(file).split('\n')) assert.doesNotMatch(line.replace('RC and cockpit flight simulator', ''), OLD, file);
+  }
 });
 
 test('mails', () => {

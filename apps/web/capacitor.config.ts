@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.flightsimulator.flight',
+  appId: 'com.cadetflight.simulator',
   appName: 'Cadet Flight',
   webDir: 'dist-android', // of its own: dist is the preview's, which may be in use
   backgroundColor: '#10192a', // before the page draws: the opening screen's, not white

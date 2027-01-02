@@ -139,7 +139,7 @@ threads; slower, so its times are not for comparing.
 **A flight across country** (`--cross`, `e2e/benchCross.ts`): from Marshfield 12 km north at 200 m/s, 160 m up, by the clock, so that a slow
 computer has as much to load in a second as a fast one. The world is made up as it is asked for (`e2e/madeTiles.ts`: hills, photos, 4000 trees and 900
 houses on each tile, streets), the same on every computer, and each tile takes 30 ms to come. No water, piers or other airports, and no packs: each tile
-alone, as from Geodata. `tasks` are the script's own; where the processor draws, they say more than the frames. Before it leaves and once it has
+alone, as from Geodata. `held` counts the script's own tasks; where the processor draws, they say more than the frames. Before it leaves and once it has
 arrived the camera stands still for 20 s, and any tile asked for then fails the run.
 
 **Regression checks** cover draw calls (median, and the
