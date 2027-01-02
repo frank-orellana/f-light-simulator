@@ -174,13 +174,14 @@ export function clearDecks(top: Float32Array, W: number, H: number, inside: Uint
   const pass = (from: Float32Array, step: number, r: number, best: (a: number, b: number) => number) => {
     const to = new Float32Array(from.length).fill(NaN);
     for (let o = 0; o < from.length; o++) {
-      if (!inside[o]) continue;
       const at = step === 1 ? o % W : Math.floor(o / W), end = step === 1 ? W : H;
       for (let k = -r; k <= r; k++) if (at + k >= 0 && at + k < end) { const v = from[o + k * step]; if (v === v) to[o] = to[o] === to[o] ? best(to[o], v) : v; }
     }
     return to;
   };
-  const both = (from: Float32Array, r: number, best: (a: number, b: number) => number) => pass(pass(from, 1, r, best), W, r, best);
+  const both = (from: Float32Array, r: number, best: (a: number, b: number) => number) =>
+    // Left out at the end alone: round a corner between two roads too, a cell sees all that is so near.
+    pass(pass(from, 1, r, best), W, r, best).map((y, o) => (inside[o] ? y : NaN));
   const clear = (from: Float32Array) => both(both(from, wide, Math.min), wide, Math.max), deck = clear(both(both(top, near, Math.max), near, Math.min));
   if (!ground) { top.set(deck); return; }
   const low = lowest(ground, W, H), road = top.map((y, o) => (y < deck[o] - UNDER_ROAD && !(y > low(o) + LOW.over) ? NaN : y));
