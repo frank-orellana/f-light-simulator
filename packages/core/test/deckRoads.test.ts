@@ -57,7 +57,7 @@ test('a bridge that the map has in pieces is one line: each goes on at the heigh
   const decks = [deck(0, 48, 6), deck(56, 200, 6), deck(45, 205, 12)], pieces: Line[] = [[[0, 0], [50, 0]], [[120, 0], [50, 0]], [[120, 0], [200, 0]]];
   for (const order of [[0, 1, 2], [2, 1, 0]]) {
     const roads = run(decks, order.map((i) => ({ points: pieces[i], bridge: true as const })), () => 0);
-    for (const r of roads) for (const p of r.places) assert.ok(p.on === ON.deck ? Math.abs(p.y - 6) < 1e-6 : p.on === ON.nothing && p.x >= 48 && p.x <= 56, `${p.x}: ${p.on} ${p.y}`);
+    for (const r of roads) for (const p of r.places) assert.ok(Math.abs(p.y - 6) < 1e-6 && (p.on === ON.deck || (p.hangs && p.x >= 48 && p.x <= 56)), `${p.x}: ${p.on} ${p.y}`);
   }
 });
 
@@ -67,6 +67,22 @@ test('a bridge\'s line just beside its deck is at the deck\'s height, one furthe
   assert.ok(near.places.every((p) => p.on === ON.deck && Math.abs(p.y - 7) < 1e-6));
   assert.equal(at(far, 65).on, ON.nothing);
   assert.equal(at(far, 2).on, ON.deck);
+});
+
+test('a road goes straight over a hole between two decks, and what passes under it stays on the ground', () => {
+  const ground = () => 0, line: Line = [[0, 0], [200, 0]], hangs = (road: Road) => road.places.filter((p) => p.hangs);
+  const [over, under] = run([deck(0, 80, 8), deck(140, 200, 10)], [{ points: line, bridge: true }, { points: [[110, -60], [110, 60]] }], ground);
+  const gone = hangs(over);
+  assert.ok(gone.length > 10 && gone.every((p) => p.on === ON.bank && p.x > 80 && p.x < 140 && p.y > 8 && p.y < 10));
+  assert.ok(over.places.every((p) => p.on !== ON.nothing));
+  assert.ok(!under.follows);
+  // Too far, too steep, on a street that is on no bridge, or on the ground at the same height: none.
+  assert.ok(!hangs(run([deck(0, 50, 8), deck(140, 200, 8)], [{ points: line, bridge: true }], ground)[0]).length);
+  assert.ok(!hangs(run([deck(0, 80, 8), deck(100, 200, 18)], [{ points: line, bridge: true }], ground)[0]).length);
+  assert.ok(!hangs(run([deck(0, 80, 0.2), deck(140, 200, 0.2)], [{ points: line, bridge: true }], ground)[0]).length);
+  const on = (gap: number) => run([deck(0, 80, 2), deck(80 + gap, 200, 2)], [{ points: [[0, 0], [60, 0]], bridge: true }, { points: [[60, 0], [200, 0]] }], (x) => (x < 80 ? -3 : 1))[1];
+  assert.ok(hangs(on(16)).length);
+  assert.ok(!hangs(on(40)).length);
 });
 
 test('a ramp is on the deck of the bridge that it leaves, not on the one under it', () => {

@@ -153,6 +153,20 @@ test('a road goes on over a bridge: on its deck, and on a bank from its end to t
   for (let i = 0; i < p.length; i += 3) if (p[i] < 115) assert.ok(Math.abs(Math.hypot(n[i], n[i + 1], n[i + 2]) - RAISED.deck) < 1e-5 || Math.abs(Math.hypot(n[i], n[i + 1], n[i + 2]) - RAISED.bank) < 1e-5);
 });
 
+test('over a hole between two decks a road hangs in the air, with nothing on the ground under it', () => {
+  const land = () => -9, part = ground(() => -9, 5), decks = new DeckTops();
+  for (const [x0, x1] of [[40, 90], [120, 180]]) decks.add({ points: new Float32Array([x0, 0, 90, x0, 0, 110, x1, 0, 110, x1, 0, 90]), faces: [{ corners: [0, 2, 1, 0, 3, 2] }], own: 1, facade: 'plain', roof: [146, 144, 140], sea: true } as unknown as CityBuilding, 0, 0, 0);
+  const over = street([[44, 100], [176, 100]], { bridge: true, width_m: 10 }), stretches = whole(roadsOnDecks([over], decks, land, 250, '0,0', nowhere)).get(over)!;
+  const tops = new GroundTriangles();
+  tops.begin(0, 0, 250, 250);
+  tops.add({ x: 0, z: 0, positions: decks.positions, normals: decks.normals, indices: decks.indices, x0: 0, z0: 0, x1: 250, z1: 250 });
+  tops.sort();
+  const { positions: p } = whole(layRoads(stretches, 0, 0, whole(groundUnder([part], 0, 0, 250)), 0, tops, land));
+  const along = stretches.filter((s) => s.bank).flatMap(({ from, to }) => [from.left[0], to.left[0]]);
+  assert.ok(Math.min(...along) < 90.1 && Math.max(...along) > 119.9);
+  for (let i = 0; i < p.length; i += 3) assert.ok(p[i + 1] > -1.3 && p[i + 1] < 0.01, `${p[i]}: ${p[i + 1]}`);
+});
+
 test('a bank begins no wider than its deck, and widens to the street\'s width on the way down', () => {
   // The deck goes 2 m to one side of the line and 10 m to the other; the street is 10 m wide.
   const land = (x: number) => (x < 120 ? -1 : Math.min(0, -1 + (x - 120) / 10)), decks = new DeckTops();

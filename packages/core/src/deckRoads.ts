@@ -95,12 +95,17 @@ const CLIMB = { step: 1, blind: 0.1, most: 3 };
 
 /** What is under a road at a place: nothing that it could lie on, the ground, a deck, or a bank of its own from a deck's end to the ground. */
 export const ON = { nothing: 0, ground: 1, deck: 2, bank: 3 } as const;
-export interface RoadPlace { x: number; z: number; /** How far along the line, m. */ along: number; y: number; on: 0 | 1 | 2 | 3 }
+export interface RoadPlace { x: number; z: number; /** How far along the line, m. */ along: number; y: number; on: 0 | 1 | 2 | 3; /** A bank in the air, from one deck to the next: what passes under it stays free. */ hangs?: true }
 /**
  * Our ground is coarser than a bridge's end, and dips there: the road goes on over the dip, from the deck's edge to where the ground has come up to a line that falls by
  * so much a metre, or if it does not by so much more, no further off than `far`, where its edge is more than `least` over the ground, m. Further off, there is a deck missing.
  */
 const BANK = { falls: [0.08, 0.15], far: 45, least: 0.03 };
+/**
+ * Where a deck has a hole, or none was seen under a higher one, the road goes straight over from the one edge to the other: on a bridge no further than `bridge`, else than `far`, m.
+ * The other edge is no higher or lower than `steep` a metre and `step`, m, the way is nearly straight, and the ground is not over it by more than `step`.
+ */
+const SPAN = { bridge: 80, far: 25, steep: 0.12, step: 0.5, straight: 0.9 };
 
 /** From a deck's last place to the next on the ground a road goes down or up by no more than this, m: else there is a deck missing. */
 export const FALL = 0.45;
@@ -177,7 +182,7 @@ export function* followingRoads(roads: readonly Road[], decks: DeckTops, ground:
 }
 
 const WAYS = [1, -1] as const;
-/** The banks from the decks' ends to the ground (BANK), onto the lines that go on from there too. A bridge with a road of its own needs none: the ground at its ends is made level with it (geodata libraryBridges.ts). */
+/** The banks from the decks' ends over holes (SPAN) and to the ground (BANK), onto the lines that go on from there too. A bridge with a road of its own needs none: the ground at its ends is made level with it (geodata libraryBridges.ts). */
 function* bank(roads: readonly Road[], decks: DeckTops, ground: (x: number, z: number) => number): Generator<undefined, void> {
   const cell = (v: number) => Math.floor(v / SAME) % 32768, met = new Map<number, { road: Road; i: number }[]>();
   const index = () => {
@@ -186,14 +191,18 @@ function* bank(roads: readonly Road[], decks: DeckTops, ground: (x: number, z: n
       if (list) list.push({ road, i }); else met.set(k, [{ road, i }]);
     }
   };
-  /** From a deck's end (y0) on from place i, `gone` m from it: the places on the way, if the ground comes up to it. */
-  const over = (road: Road, from: number, way: 1 | -1, y0: number, gone: number, falls: number, on: { road: Road; i: number; far: number }[]): boolean => {
+  type On = { road: Road; i: number; far: number }[];
+  /** Ends the way from a deck's end at a place, so far from it: gives how high it is there, or null if there is none this way. */
+  type Until = (p: RoadPlace, far: number, land: number, on: On) => number | null | undefined;
+  /** From a deck's end (y0) on from place i, `gone` m from it: the places on the way become a bank, if it ends. */
+  const over = (road: Road, from: number, way: 1 | -1, y0: number, gone: number, until: Until, hangs: boolean, on: On): boolean => {
     const { places } = road, start = places[from].along;
     for (let i = from; i >= 0 && i < places.length; i += way) {
       const p = places[i], far = gone + Math.abs(p.along - start), land = ground(p.x, p.z);
-      if (far > BANK.far || p.on === ON.deck || p.on === ON.bank) return false;
-      if (far && land >= y0 - falls * far) {
-        for (const o of on) o.road.places[o.i] = { ...o.road.places[o.i], on: ON.bank, y: y0 + (land - y0) * o.far / far };
+      const y1 = p.on === ON.bank ? null : until(p, far, land, on);
+      if (y1 === null) return false;
+      if (y1 !== undefined) {
+        for (const o of on) o.road.places[o.i] = { ...o.road.places[o.i], on: ON.bank, y: y0 + (y1 - y0) * o.far / far, ...(hangs && { hangs }) };
         if (p.on === ON.nothing) places[i] = { ...p, on: ON.ground, y: land };
         return true;
       }
@@ -206,11 +215,19 @@ function* bank(roads: readonly Road[], decks: DeckTops, ground: (x: number, z: n
       if (o.road !== road && !on.some((b) => b.road === o.road) && Math.hypot(p.x - last.x, p.z - last.z) < SAME) next.push(o);
     }
     let isDown = false;
-    for (const o of next) for (const w of WAYS) if (o.road.places[o.i + w] && over(o.road, o.i, w, y0, far, falls, [...on])) isDown = true;
+    for (const o of next) for (const w of WAYS) if (o.road.places[o.i + w] && over(o.road, o.i, w, y0, far, until, hangs, [...on])) isDown = true;
     return isDown;
   };
-  const down = (road: Road, i: number, way: 1 | -1, y0: number, gone: number) => BANK.falls.some((falls) => over(road, i, way, y0, gone, falls, []));
-  for (const road of roads) {
+  const down = (road: Road, i: number, way: 1 | -1, { y: y0 }: RoadPlace, gone: number) => BANK.falls.some((falls) => over(road, i, way, y0, gone, (p, far, land) => (far > BANK.far || p.on === ON.deck ? null : far && land >= y0 - falls * far ? land : undefined), false, []));
+  const across = (road: Road, i: number, way: 1 | -1, { x, z, y: y0 }: RoadPlace, gone: number) => over(road, i, way, y0, gone, (p, far, _, on) => {
+    if (far > SPAN.bridge) return null;
+    if (p.on !== ON.deck) return undefined;
+    const fits = on.length && far <= (on.every((o) => o.road.bridge) ? SPAN.bridge : SPAN.far) && Math.abs(p.y - y0) <= SPAN.step + SPAN.steep * far && Math.hypot(p.x - x, p.z - z) >= SPAN.straight * far;
+    const over = (o: On[number]) => { const q = o.road.places[o.i]; return y0 + (p.y - y0) * o.far / far - ground(q.x, q.z); };
+    return fits && on.every((o) => over(o) > -SPAN.step) && on.some((o) => over(o) > FALL) ? p.y : null;
+  }, true, []);
+  // First over the holes, as no bank goes down into one.
+  for (const go of [across, down]) for (const road of roads) {
     if (!road.follows) continue;
     yield;
     const { places } = road, ends: [number, 1 | -1][] = [];
@@ -218,13 +235,13 @@ function* bank(roads: readonly Road[], decks: DeckTops, ground: (x: number, z: n
     for (const [i, way] of ends) {
       const { x, z, y } = places[i], next = places[i + way];
       if (decks.isRoad(x, z, y)) continue;
-      if (next) { if (y - ground(next.x, next.z) > BANK.least) down(road, i + way, way, y, Math.abs(next.along - places[i].along)); }
+      if (next) { if (y - ground(next.x, next.z) > BANK.least) go(road, i + way, way, places[i], Math.abs(next.along - places[i].along)); }
       else if (y - ground(x, z) > BANK.least) {
         if (!met.size) index();
         for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const o of met.get(keyOf(cell(x) + a, cell(z) + b)) ?? []) {
           const p = o.road.places[o.i];
           if (o.road === road || p.on === ON.deck || p.on === ON.bank || Math.hypot(p.x - x, p.z - z) >= SAME) continue;
-          for (const w of WAYS) if (o.road.places[o.i + w]) down(o.road, o.i, w, y, 0);
+          for (const w of WAYS) if (o.road.places[o.i + w]) go(o.road, o.i, w, places[i], 0);
         }
       }
     }
@@ -238,7 +255,7 @@ const STRAIGHT = 0.82;
 
 /** The bridges' streets as lines, the longest first: a short one between two levels is known by the one that it joins. */
 function chainsOf(roads: readonly Road[]): Chain[] {
-  type Side = { road: Road; /** At its last place. */ last: boolean; out: [number, number] };
+  interface Side { road: Road; /** At its last place. */ last: boolean; out: [number, number] }
   const ends = new Map<number, Side[]>(), plain = new Map<number, XZ[]>(), cell = (v: number) => Math.floor(v / SAME) % 32768;
   const near = <T>(all: Map<number, T[]>, x: number, z: number) => [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => all.get(keyOf(cell(x) + i, cell(z) + j)) ?? []));
   const put = <T>(all: Map<number, T[]>, { x, z }: XZ, what: T) => { const k = keyOf(cell(x), cell(z)), list = all.get(k); if (list) list.push(what); else all.set(k, [what]); };

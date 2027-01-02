@@ -9,8 +9,9 @@ import { Seams } from './seams.ts';
 /**
  * of: the street it is a piece of; of one that the map has on a bridge it is drawn only where there is a deck (roadsOnDecks). unpaved: half the width of a dirt
  * road, m. deck: it lies on a deck, so high at each end; bank: it is one (core deckRoads.ts), so high at each end; neither: on the ground.
+ * hangs: a bank in the air, from deck to deck.
  */
-export interface StreetStretch extends Painted { of: Street; deck?: Heights; bank?: Heights }
+export interface StreetStretch extends Painted { of: Street; deck?: Heights; bank?: Heights; hangs?: boolean }
 interface Painted extends Stretch { unpaved?: number }
 type Heights = readonly [from: number, to: number];
 /** No longer stretch, m: each is in one tile. */
@@ -96,9 +97,9 @@ function stretchesOf({ places, corners }: Road, of: Street, decks: DeckTops): St
   for (const piece of ribbonOf(corners, half)) {
     const { from, to } = piece;
     if (c + 1 >= corners.length || !isAt(from, c) || !isAt(to, c + 1)) { // the wedge outside a bend
-      const { on, y } = places[at[c]];
+      const { on, y, hangs } = places[at[c]];
       if (on === ON.deck) { if (paints[at[c]]) out.push({ ...piece, of, deck: [y, y] }); }
-      else if (on === ON.bank) out.push({ ...piece, of, bank: [y, y] });
+      else if (on === ON.bank) out.push({ ...piece, of, bank: [y, y], hangs });
       else if (on === ON.ground) out.push({ ...piece, of });
       continue;
     }
@@ -114,14 +115,14 @@ function stretchesOf({ places, corners }: Road, of: Street, decks: DeckTops): St
         const q = places[j], piece = part(a, q.along - start), heights: Heights = [p.y, q.y];
         if (p.on === ON.ground) out.push(piece);
         else if (p.on === ON.deck) { if (paints[i] && paints[j]) out.push({ ...piece, deck: heights }); }
-        else if (p.on === ON.bank) out.push({ ...piece, bank: heights });
+        else if (p.on === ON.bank) out.push({ ...piece, bank: heights, hangs: p.hangs });
         i = j;
         continue;
       }
-      const q = places[j], isPainted = paints[i] || paints[j], b = q.along - start, whole = part(a, b), deck = p.on === ON.deck ? p : q.on === ON.deck ? q : undefined, other = deck === p ? q : p;
+      const q = places[j], isPainted = paints[i] || paints[j], b = q.along - start, whole = part(a, b), deck = p.on === ON.deck ? p : q.on === ON.deck ? q : undefined, other = deck === p ? q : p, { hangs } = other;
       i = j;
       if (!deck) {
-        if (p.on !== ON.nothing && q.on !== ON.nothing) out.push({ ...whole, bank: [p.y, q.y] });
+        if (p.on !== ON.nothing && q.on !== ON.nothing) out.push({ ...whole, bank: [p.y, q.y], hangs: p.hangs || q.hangs });
         else if (p.on !== ON.bank && q.on !== ON.bank) out.push(whole);
         continue;
       }
@@ -135,14 +136,14 @@ function stretchesOf({ places, corners }: Road, of: Street, decks: DeckTops): St
         const t = (on + off) / 2;
         if (decks.at(deck.x + (other.x - deck.x) * t, deck.z + (other.z - deck.z) * t).some((y) => Math.abs(y - deck.y) < LEVEL.near)) on = t; else off = t;
       }
-      if (on > 0.95) continue; // it goes on under the ground
+      if (on > 0.95 && !hangs) continue; // it goes on under the ground
       const edge = deck === p ? a + on * (b - a) : b - on * (b - a), y = deck.y - UNDER;
       // No wider than the deck is, or it would stand out beside its end. A slanting end is whole further in.
       const inside = deck === p ? edge - half : edge + half, cut = (d: number) => cutAt(from, to, d / long);
-      const [one, two] = [inside, 2 * inside - edge].map((d) => reachOf(cut(d), deck.y)), wide = [Math.max(one[0], two[0]), Math.max(one[1], two[1])] as const;
-      const flat = { from: narrowed(cut(Math.min(edge, inside)), wide), to: narrowed(cut(Math.max(edge, inside)), wide), of, bank: [y, y] as const };
-      if (deck === p) out.push(flat, { ...part(edge, b), bank: [y, other.y] });
-      else out.push({ ...part(a, edge), bank: [other.y, y] }, flat);
+      const [one, two] = [inside, 2 * inside - edge].map((d) => reachOf(cut(d), deck.y)), wide = hangs ? [1, 1] as const : [Math.max(one[0], two[0]), Math.max(one[1], two[1])] as const;
+      const flat = { from: narrowed(cut(Math.min(edge, inside)), wide), to: narrowed(cut(Math.max(edge, inside)), wide), of, bank: [y, y] as const, hangs };
+      if (deck === p) out.push(flat, { ...part(edge, b), bank: [y, other.y], hangs });
+      else out.push({ ...part(a, edge), bank: [other.y, y], hangs }, flat);
       if (Math.min(...wide) < 1) widening.push({ at: out.length - (deck === p ? 1 : 2), way: deck === p ? 1 : -1, wide });
     }
   }
@@ -189,8 +190,8 @@ export const DIRT = { middle: 0.5, edge: 0.25 };
  * road's and 1, as the graphics card keeps no longer ones.
  */
 export const RAISED = { deck: 0.85, bank: 0.92 };
-/** A bank's sides go this far into the ground, m. */
-const DEEP = 1;
+/** A bank's sides go this far into the ground, m; those of one that hangs so far down, where there is more room than `FREE` under it. */
+const DEEP = 1, THICK = 1.2, FREE = 2.5;
 
 /** The length of a dirt road's normals at a place. */
 function dirtLength({ from, to }: Stretch, half: number): (x: number, z: number) => number {
@@ -211,7 +212,7 @@ export function* layRibbons(stretches: readonly Painted[], x0: number, z0: numbe
 export function* layRoads(stretches: readonly StreetStretch[], x0: number, z0: number, ground: GroundTriangles, lift: number, tops: GroundTriangles, land: (x: number, z: number) => number): Generator<undefined, OnGround> {
   laid.begin(x0, z0, lift);
   // First, as of two streets over each other the first is drawn (streets.ts, the stencil): a bank hides the ground's under it.
-  for (const [i, { from, to, deck, bank }] of stretches.entries()) {
+  for (const [i, { from, to, deck, bank, hangs }] of stretches.entries()) {
     const { left: [ax, az], right: [bx, bz] } = from, { left: [dx, dz], right: [cx, cz] } = to;
     const first = laid.size;
     if (deck) {
@@ -223,15 +224,16 @@ export function* layRoads(stretches: readonly StreetStretch[], x0: number, z0: n
       laid.triangle(tops, ax, az, bx, bz, dx, dz, on);
       laid.triangle(tops, bx, bz, cx, cz, dx, dz, on);
     } else if (bank) {
-      const [y0, y1] = bank, low = (x: number, z: number) => land(x, z) - DEEP;
+      const [y0, y1] = bank, free = hangs && [[ax, az, y0], [bx, bz, y0], [cx, cz, y1], [dx, dz, y1]].some(([x, z, y]) => y - land(x, z) > FREE), low = (x: number, z: number, y: number) => (free ? y - THICK : Math.min(y, land(x, z) - DEEP));
       laid.piece([ax, y0, az], [bx, y0, bz], [cx, y1, cz], [dx, y1, dz]);
-      laid.piece([bx, Math.min(y0, low(bx, bz)), bz], [cx, Math.min(y1, low(cx, cz)), cz], [cx, y1, cz], [bx, y0, bz]);
-      laid.piece([dx, Math.min(y1, low(dx, dz)), dz], [ax, Math.min(y0, low(ax, az)), az], [ax, y0, az], [dx, y1, dz]);
+      laid.piece([bx, low(bx, bz, y0), bz], [cx, low(cx, cz, y1), cz], [cx, y1, cz], [bx, y0, bz]);
+      laid.piece([dx, low(dx, dz, y1), dz], [ax, low(ax, az, y0), az], [ax, y0, az], [dx, y1, dz]);
+      if (free) laid.piece([ax, y0 - THICK, az], [dx, y1 - THICK, dz], [cx, y1 - THICK, cz], [bx, y0 - THICK, bz]);
     }
     if (deck || bank) laid.lengthen(first, () => (deck ? RAISED.deck : RAISED.bank));
     if (i % STEP === STEP - 1) yield;
   }
-  yield* lay(stretches.filter((s) => !s.deck), ground);
+  yield* lay(stretches.filter((s) => !s.deck && !s.hangs), ground);
   return laid.take();
 }
 function* lay(stretches: readonly Painted[], ground: GroundTriangles): Generator<undefined, void> {
