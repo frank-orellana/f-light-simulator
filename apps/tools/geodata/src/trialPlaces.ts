@@ -13,6 +13,8 @@
 // The code is this copy's, the live places those of ~/.f-light-sim/settings.json ("places"; else this copy's own). Trials go to
 // trials/ and place-backups/ in its "placeWork" folder. Builds are heavy: pnpm job run NAME --heavy -- pnpm places trial ...
 import { spawn } from 'node:child_process';
+import { request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,7 +32,7 @@ import { dropTrial, placesOf, sizeOf, startTrial, summed, swapTrial, trialChange
 help(import.meta.url);
 
 interface KindTile extends TileKey { kind: DynamicTileKind }
-const GEODATA = 'http://127.0.0.1:5190/dashboard-api/services/primary/tool:geodata/restart';
+const GEODATA = '127.0.0.1:5190/dashboard-api/services/primary/tool:geodata/restart';
 const fileOf = ({ kind, ...tile }: KindTile) => join('tiles', kind, `${tileName(tile)}.${kind === 'imagery' ? 'jpg' : 'bin'}`);
 
 if (process.send) {
@@ -69,7 +71,12 @@ async function main() {
     return maps;
   };
   const geodata = async () => {
-    const ok = await fetch(GEODATA, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then((r) => r.ok, () => false);
+    // The dashboard may be on https, with a certificate of its own, which fetch refuses.
+    const post = (url: string, request: typeof httpRequest) => new Promise<boolean>((done) => {
+      const options = { method: 'POST', headers: { 'content-type': 'application/json' }, rejectUnauthorized: false };
+      request(url, options, (r) => { r.resume(); done(r.statusCode === 200); }).on('error', () => done(false)).end('{}');
+    });
+    const ok = await post(`https://${GEODATA}`, httpsRequest) || await post(`http://${GEODATA}`, httpRequest);
     console.log(ok ? 'Geodata is restarted.' : 'Geodata was not restarted (no dashboard): do it yourself.');
   };
   const run = (file: string, its: string[], more: NodeJS.ProcessEnv = {}) => new Promise<number>((done) => {
