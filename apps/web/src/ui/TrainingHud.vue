@@ -103,6 +103,7 @@ const banner = computed(() => (props.asking ? '' : props.snapshot.phase === 'fai
   </div>
 </template>
 
+<style scoped src="./fingers.css"></style>
 <style scoped>
 /* "Your controller": the big message, the scene change's fade. */
 .banner {
@@ -160,6 +161,7 @@ const banner = computed(() => (props.asking ? '' : props.snapshot.phase === 'fai
 }
 .actions { margin-left: auto; display: flex; gap: 6px; }
 .actions button {
+  min-height: 30px;
   padding: 2px 8px;
   border: 1px solid #304558;
   border-radius: 6px;
@@ -300,6 +302,8 @@ const banner = computed(() => (props.asking ? '' : props.snapshot.phase === 'fai
   .wid { display: none; }
   .nar { display: inline; }
 }
+/* Signs alone: as far apart as fingers need. */
+@media (max-width: 500px), (orientation: landscape) and (max-height: 500px) { .actions button { min-width: 38px; } }
 /* Below the note; on a phone on its side, where the banner is there, beside it. */
 .training-hud { transition: translate 300ms ease; }
 .training-hud.under-note { translate: 0 46px; }

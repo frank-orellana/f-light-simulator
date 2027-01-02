@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch, type Component } from 'vue';
+import { computed, onBeforeUnmount, ref, watch, type Component } from 'vue';
 import {
   OSD_SCALE, PLACED_OSD_ITEMS, osdItemFor, osdLayoutOf, osdOpacity, osdScale,
   type Orientation, type OsdItem, type OsdPlacement, type OsdSettings, type PlacedOsdItem,
@@ -10,6 +10,7 @@ import Dropdown from '../Dropdown.vue';
 import { status } from '../live';
 import Live from '../Live.vue';
 import { cardBottom } from '../cardSpace';
+import { endWindow, startWindow } from '../windows';
 import { COMPACT_FLAPS, DRONE_OSD, RACE_LIFT, SHORT_FLAPS, dataAboveStick, lowRace, placementAt, placementOf, placementStyle, shortData, useCanRotate, useCompact, useLow, useOrientation, useShort } from './layout';
 import { defaultRadio, savedRadio, usualWidth } from './radioPlace';
 import OsdRace from './OsdRace.vue';
@@ -84,7 +85,7 @@ const extra = (item: PlacedOsdItem) => (item === 'race' ? { snapshot: props.race
   : item === 'controls' ? { yoke: !!spec.value?.flight?.look.cockpit.cabin }
   : item === 'droneOsd' ? { scale: scaleOf(item), aircraft: props.aircraft, units: props.osd.units }
   : item === 'flightData' ? { lever: props.flapsLever && !props.editing && !compact.value, noFlaps: props.flapsLever && !props.editing, onFlaps: (step: 1 | -1) => emit('flaps', step) }
-  : item === 'radioScreen' ? { aircraft: props.aircraft, units: props.osd.units, stickMode: props.stickMode, place: radioPlace(), onPlace: (to?: OsdPlacement) => emit('move', orientation.value, item, to) } : {});
+  : item === 'radioScreen' ? { aircraft: props.aircraft, units: props.osd.units, stickMode: props.stickMode, ...asControl(item), place: radioPlace(), onPlace: (to?: OsdPlacement) => emit('move', orientation.value, item, to) } : {});
 /** Elements that belong to some views only; shown in every view while editing, to place them. */
 // In the ground view the pilot stands at the start: no arrow needed.
 const ONLY_IN: Partial<Record<OsdItem, View[]>> = { radioScreen: ['ground'], homeArrow: ['cockpit', 'onboard', 'chase'] };
@@ -108,9 +109,8 @@ type Target = PlacedOsdItem | 'toolbar';
 
 /** The element last pressed in the editor: the toolbar sets its size. */
 const selected = ref<PlacedOsdItem>();
-watch(() => props.editing, (on) => { if (!on) selected.value = undefined; });
 function setScale(e: Event) {
-  const scale = Number((e.target as HTMLInputElement).value) / 100;
+  const scale = valueOf(e);
   if (selected.value === 'radioScreen') emit('move', orientation.value, 'radioScreen', { ...(radioPlace() ?? defaultRadioPlace()), scale });
   else if (selected.value) emit('scale', selected.value, scale);
 }
@@ -122,7 +122,31 @@ function defaultRadioPlace() {
   return savedRadio(defaultRadio(box, innerWidth, innerHeight), box, usualWidth(innerWidth, innerHeight));
 }
 
+/** By keyboard or controller there is no dragging: pressed, an element is picked, and the toolbar gets a slider for each way. */
+const byKeys = ref(false);
+function pickByKeys(item: PlacedOsdItem, e: MouseEvent | KeyboardEvent) {
+  if (!props.editing || (e instanceof MouseEvent && e.detail)) return; // a finger's or a mouse's click: pick did it
+  selected.value = item;
+  byKeys.value = true;
+}
+/** Where the picked one is, for those sliders. */
+const pickedAt = () => (selected.value === 'radioScreen' ? radioPlace() ?? defaultRadioPlace() : placement(selected.value!));
+function slide(way: 'x' | 'y', e: Event) {
+  const at = { ...pickedAt(), [way]: valueOf(e) };
+  emit('move', orientation.value, selected.value!, at);
+}
+const valueOf = (e: Event) => Number((e.target as HTMLInputElement).value) / 100;
+/** What makes an element one of the editor's controls. */
+const asControl = (item: PlacedOsdItem) => (props.editing ? { tabindex: 0, role: 'button', 'aria-label': t.osd.items[item], 'aria-pressed': selected.value === item } : {});
+
 const area = ref<HTMLElement>();
+// Editing, the whole layout is the window in front: Tab and the controller go through its elements and the toolbar.
+watch(() => props.editing && area.value, (el, was) => {
+  if (was) endWindow(was);
+  if (el) startWindow(el);
+  else selected.value = undefined;
+}, { immediate: true, flush: 'post' });
+onBeforeUnmount(() => { if (props.editing && area.value) endWindow(area.value); });
 const dragged = ref<{ target: Target; placement: OsdPlacement }>();
 // Where the player moved the toolbar out of the way; not saved with the layout.
 const toolbarAt = ref<OsdPlacement>({ x: 0.5, y: 0.5 });
@@ -159,6 +183,7 @@ function placement(target: Target) {
 
 function pick(target: Target, e: PointerEvent) {
   if (!props.editing || (e.target as HTMLElement).closest('button, input, label')) return;
+  byKeys.value = false;
   if (target === 'radioScreen') { selected.value = target; return; }
   const el = e.currentTarget as HTMLElement;
   const r = el.getBoundingClientRect();
@@ -194,8 +219,10 @@ function drop() {
     <template v-for="item in PLACED_OSD_ITEMS" :key="item">
       <div
         v-if="shown(item)" class="item" :class="[item, { selected: editing && selected === item }]"
+        v-bind="item === 'radioScreen' ? {} : asControl(item)"
         :style="item === 'radioScreen' ? undefined : itemStyle(item)" :data-covers="item === 'droneOsd' || item === 'radioScreen' ? undefined : ''"
         @pointerdown="pick(item, $event)" @pointermove="drag" @pointerup="drop" @pointercancel="drop"
+        @click="pickByKeys(item, $event)" @keydown.enter="pickByKeys(item, $event)"
       >
         <Live><component :is="ELEMENTS[item]" :osd="osd" v-bind="extra(item)" /></Live>
       </div>
@@ -245,6 +272,12 @@ function drop() {
           >
           <output>{{ t.graphics.percent(Math.round(scaleOf(selected) * 100)) }}</output>
         </label>
+        <template v-if="selected && byKeys">
+          <label v-for="way in (['x', 'y'] as const)" :key="way" class="size">
+            <span>{{ way === 'x' ? t.osd.across : t.osd.down }}</span>
+            <input type="range" min="0" max="100" step="5" :value="Math.round(pickedAt()[way] * 100)" @input="slide(way, $event)">
+          </label>
+        </template>
         <div>
           <slot name="actions" />
           <button @click="emit('reset', orientation)">{{ t.osd.resetLayout }}</button>
@@ -256,6 +289,7 @@ function drop() {
   </div>
 </template>
 
+<style scoped src="../fingers.css"></style>
 <style scoped>
 .osd {
   position: fixed; pointer-events: none; z-index: 1;
@@ -313,9 +347,9 @@ function drop() {
 }
 .toolbar p { margin: 0 0 8px; }
 .orientation { color: #9ab; font-size: 12px; }
-.for { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 8px; font-size: 12px; }
+.for { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin: 0; font-size: 12px; }
 .for select { font: inherit; color: inherit; min-height: 32px; border-radius: 8px; border: 1px solid #fff3; background: #141a22; padding: 0 8px; }
-.size { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 12px; }
+.size { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; font-size: 12px; }
 .size span { flex: none; }
 .size input { flex: 1; min-width: 0; }
 .size output { flex: none; min-width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
@@ -325,5 +359,7 @@ function drop() {
   font: inherit; color: inherit; cursor: pointer; min-height: 36px; padding: 0 14px;
   border-radius: 8px; border: 1px solid #fff3; background: #ffffff14;
 }
+.toolbar :slotted(button) { position: relative; }
+.toolbar :slotted(button)::after { content: ''; position: absolute; inset: calc((100% - 44px) / 2) 0; } /* as in fingers.css */
 .toolbar .done { border: 0; background: #2a8cff; font-weight: 600; }
 </style>

@@ -148,9 +148,11 @@ function clear(name: ControlName) {
   <ControlHelp v-if="help" :name="help" :type="type" @assign="assign(help!)" @close="help = null" />
 </template>
 
-<style scoped src="./setupRows.css">
-.middle { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; flex: 1 1 100%; }
-.middle-note { flex: 1 1 100%; }</style>
+<style scoped src="./setupRows.css"></style>
 <style scoped>
+/* Narrower than its list's longest choice, the words stay whole and the list goes below them. */
+.extra .middle { flex: 1 1 100%; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+.middle select { max-width: 100%; }
+.middle-note { flex: 1 1 100%; }
 @container (max-width: 420px) or (max-height: 420px) { .inline-demo { display: none; } }
 </style>

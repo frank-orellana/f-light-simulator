@@ -1,0 +1,7 @@
+/* A finger's 44 px for every button of a component, however small it is drawn: a larger target nobody sees round its
+   middle. Before the component's own styles; it needs about 44 px from one button's middle to the next one's. */
+button { position: relative; }
+button::after {
+  content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: max(100%, 44px); height: max(100%, 44px);
+}
