@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>f-light: choose mode, aircraft and map</title>
+<title>Cadet Flight: choose mode, aircraft and map</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -278,7 +278,7 @@ const canRes=inF&&(fl==='none'||fl==='same');
 const modeName=MODES.find(m=>m[0]===st.mode)[1];
 return {
 isMode:screen==='mode',isSelect:screen==='select',isMaps:screen==='maps',canBack:screen!=='mode',modeName,
-title:screen==='mode'?'f-light simulator':screen==='maps'?'Choose a map':'Set up your flight',
+title:screen==='mode'?'Cadet Flight Simulator':screen==='maps'?'Choose a map':'Set up your flight',
 back:()=>this.setState({screen:screen==='maps'?'select':'mode',flown:false}),
 canFs:!!document.documentElement.requestFullscreen,
 fullscreen:()=>{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();if(p)p.catch(()=>{});},

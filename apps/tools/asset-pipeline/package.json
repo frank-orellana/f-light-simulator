@@ -1,6 +1,6 @@
 {
   "name": "asset-pipeline",
-  "description": "Build-time asset tools for f-light simulator: builds the models from their files in packages/core (Blender takes the aircraft's menu pictures), the sets of trees, and the branding check of everything shipped (docs/aircraft-references.md).",
+  "description": "Build-time asset tools for Cadet Flight: builds the models from their files in packages/core (Blender takes the aircraft's menu pictures), the sets of trees, and the branding check of everything shipped (docs/aircraft-references.md).",
   "private": true,
   "type": "module",
   "scripts": {

@@ -4,6 +4,7 @@ import { execFile, spawn } from 'node:child_process';
 import { cpSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
+import { GAME_SHORT } from '@f-light/core/gameName';
 import { findJdk, newestPlaces, type App } from './kept.ts';
 
 const repo = resolve(import.meta.dirname, '../../../..');
@@ -65,7 +66,7 @@ export function startBuild(app: App): boolean {
   if (building) return false;
   building = { ...app, since: Date.now() };
   failed = undefined;
-  build(app).catch((err: unknown) => { failed = app; console.error(`f-light ${app.channel} for ${app.system} was not built:`, err); })
+  build(app).catch((err: unknown) => { failed = app; console.error(`${GAME_SHORT} ${app.channel} for ${app.system} was not built:`, err); })
     .finally(() => { building = undefined; });
   return true;
 }

@@ -6,7 +6,7 @@
 > Menus and windows by gamepad: ARCHITECTURE.md, "Windows, by keyboard and gamepad".
 > Remaining work: "Gaps" and todo/controllers.md. Known models and layouts: CONTROLLER_DB.md.
 
-Controllers are a main feature of f-light, not an extra. A player plugs in what they own (an
+Controllers are a main feature of Cadet Flight, not an extra. A player plugs in what they own (an
 RC radio, a gamepad, a flight stick, a yoke, a wheel) and flies within seconds, with every
 switch and button doing what they expect. When we cannot guess, setting it up by hand must
 still be quick, clear and hard to get wrong.

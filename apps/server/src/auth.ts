@@ -1,6 +1,7 @@
 // Better Auth instance builder, runtime-independent (Workers + D1 or Node + memory/Postgres).
 // Uses better-auth/minimal so Kysely is omitted from the bundle; storage comes from AuthStore.
 import { defaultDisplayName, isEmailLike, validateDisplayName } from '@f-light/core/account';
+import { GAME_SHORT } from '@f-light/core/gameName';
 import type { BetterAuthPlugin } from 'better-auth';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { betterAuth } from 'better-auth/minimal';
@@ -142,7 +143,7 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
     // Public names go through the moderated identity endpoint. An account starts with an emailed code, Google or
     // Steam: registering with a password alone would tell whether an address has an account, and take one that is not yours.
     disabledPaths: ['/update-user', '/delete-user', '/delete-user/callback', '/sign-up/email'],
-    appName: 'f-light',
+    appName: GAME_SHORT,
     basePath: AUTH_BASE_PATH,
     ...(config.baseURL ? { baseURL: config.baseURL } : {}),
     secret: config.secret,

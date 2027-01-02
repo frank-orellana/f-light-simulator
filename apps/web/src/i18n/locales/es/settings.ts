@@ -623,7 +623,7 @@ export const settings: typeof enSettings = {
     orList: (items: string[]) => (items.length < 2 ? items[0] ?? '' : `${items.slice(0, -1).join(', ')} o ${items.at(-1)}`),
     places: {
       here: 'este navegador', chromium: 'Chrome o Edge', chrome: 'Chrome', edge: 'Edge', opera: 'Opera',
-      firefox: 'Firefox', safari: 'Safari', desktop: 'la app de escritorio de f-light',
+      firefox: 'Firefox', safari: 'Safari', desktop: 'la app de escritorio de Cadet Flight',
     },
   },
 };

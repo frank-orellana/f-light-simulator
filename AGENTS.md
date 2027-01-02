@@ -1,4 +1,4 @@
-# f-light simulator
+# Cadet Flight Simulator
 
 RC and cockpit flight simulator. Web first, then WebXR, then Android/iOS (Capacitor) and desktop/Steam.
 Stack: Vite, Vue 3, TypeScript, Babylon.js; backend on Cloudflare Workers + D1 (Hono).

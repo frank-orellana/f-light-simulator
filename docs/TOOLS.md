@@ -161,20 +161,21 @@ trigger (choose, close the guide); the right button held is its grip (carry a bo
 keyboard flies, and Esc opens the pause menu. A computer with a headset of its own uses it instead.
 
 **Page titles** say which version a tab or bookmark is. The game's title is set in the HTML at
-build time by `appTitle` (`apps/web/appTitle.ts`, from the build's mode and channel): `f-light dev`
-(`pnpm dev`), `f-light preview` (`pnpm preview` and the bench build), `f-light dev` and `f-light test`
-(the apps of those names; the hosted test site is `f-light test` too), `f-light simulator` (the hosted site and the players' apps). Each tool's
-title is in its `index.html`: `f-light controllers`, `f-light tracks` (the model editor adds its
-own name after a colon), `f-light geodata`, `f-light apps`. The dashboard matches the game's dev and
-preview pages by these titles (`titleHint` in `dev-dashboard.json`).
+build time by `appTitle` (`apps/web/appTitle.ts`, from the build's mode and channel): `Cadet Flight dev`
+(`pnpm dev`), `Cadet Flight preview` (`pnpm preview` and the bench build), `Cadet Flight dev` and `Cadet Flight test`
+(the apps of those names; the hosted test site is `Cadet Flight test` too), `Cadet Flight Simulator` (the hosted site and the players' apps). Each tool's
+title is in its `index.html`: `Cadet Flight controllers`, `Cadet Flight tracks` (the model editor adds its
+own name after a colon), `Cadet Flight geodata`, `Cadet Flight apps`. The dashboard matches the game's dev and
+preview pages by these titles (`titleHint` in `dev-dashboard.json`). The name itself is in `packages/core/src/gameName.ts`;
+`scripts/gameName.test.ts` fails where a title, a label, a mail or a screen's text has one from before.
 
 ## Android debug build
 
 | App on the phone | Made by | ID ends in | Maps come from | Tag at the top |
 |---|---|---|---|---|
-| f-light dev | `pnpm android --dev` | `.dev` | this computer's Geodata, over Wi-Fi: every airport in the world with its scenery, places not published yet | `android-app-dev` |
-| f-light test | `pnpm android --test` | `.test` | the Test store, `maps-test.frank-orellana.com`, and the test server's API, `api-test.frank-orellana.com`; Boston's scenery is packed | `android-app-test` |
-| f-light simulator | `pnpm android` | `.debug` until it is in a store | the players' store alone; there is none yet, so only what is packed | none |
+| Cadet Flight dev | `pnpm android --dev` | `.dev` | this computer's Geodata, over Wi-Fi: every airport in the world with its scenery, places not published yet | `android-app-dev` |
+| Cadet Flight test | `pnpm android --test` | `.test` | the Test store, `maps-test.frank-orellana.com`, and the test server's API, `api-test.frank-orellana.com`; Boston's scenery is packed | `android-app-test` |
+| Cadet Flight | `pnpm android` | `.debug` until it is in a store | the players' store alone; there is none yet, so only what is packed | none |
 
 They install side by side with separate saved data. To try a change at once, open the dev server in the phone's
 browser instead (tag `...-dev`).

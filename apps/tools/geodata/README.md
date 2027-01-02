@@ -1,6 +1,6 @@
-# f-light geodata
+# Cadet Flight geodata
 
-Real-world data for **f-light simulator**: a unified SQLite index (`data/index.sqlite`) of data
+Real-world data for **Cadet Flight**: a unified SQLite index (`data/index.sqlite`) of data
 sources, FAA airports & runways, landmarks, and downloaded assets, paired with CLI lookup tools
 and a local Web UI to make places for the game: pick an airport, choose its photos, set its areas,
 build it, check its licences and release it into the app.

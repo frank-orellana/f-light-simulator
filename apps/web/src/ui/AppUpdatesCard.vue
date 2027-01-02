@@ -2,6 +2,7 @@
 // Settings, General, in the Android dev app only: the dev and test apps on this phone and the newest ones built on the
 // computer, to install over Wi-Fi (platform/appUpdates.ts).
 import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { GAME_SHORT } from '@f-light/core/gameName';
 import { t } from '../i18n';
 import { APP_CHANNELS, builtApps, installApp, installedApps, onInstalled, openUpdatesPage, type AppUpdates, type Channel } from '../platform/appUpdates';
 import { reportAsyncError } from '../platform/errors';
@@ -62,7 +63,7 @@ const unbuilt = () => !!built.value?.main && APP_CHANNELS.some((c) => (built.val
     <h2>{{ t.appUpdates.title }}</h2>
     <p class="detail">{{ t.appUpdates.note }}</p>
     <div v-for="channel in APP_CHANNELS" :key="channel" class="line">
-      <div><b>f-light {{ channel }}</b><span class="detail" role="status">{{ note(channel) }}</span></div>
+      <div><b>{{ GAME_SHORT }} {{ channel }}</b><span class="detail" role="status">{{ note(channel) }}</span></div>
       <button v-if="isNewer(channel)" class="go" :disabled="!!getting" @click="install(channel)">
         {{ here[channel] ? t.appUpdates.update : t.appUpdates.install }}
       </button>

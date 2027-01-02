@@ -1,4 +1,4 @@
-# f-light simulator (prototype 0.2)
+# Cadet Flight Simulator (prototype 0.2)
 
 RC and cockpit flight simulator: RC airplanes, helicopters and drones, flown with a keyboard,
 touch sticks, a gamepad or a real RC radio over USB. Web first, then Android and iOS

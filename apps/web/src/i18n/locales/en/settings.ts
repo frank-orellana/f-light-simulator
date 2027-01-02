@@ -633,7 +633,7 @@ export const settings = {
     /** Browser families and engines (the database's betterIn), and the desktop app. */
     places: {
       here: 'this browser', chromium: 'Chrome or Edge', chrome: 'Chrome', edge: 'Edge', opera: 'Opera',
-      firefox: 'Firefox', safari: 'Safari', desktop: 'the f-light desktop app',
+      firefox: 'Firefox', safari: 'Safari', desktop: 'the Cadet Flight desktop app',
     },
   },
 };

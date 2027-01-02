@@ -1,5 +1,5 @@
 {
   "name": "f-light-models",
-  "displayName": "f-light Models",
-  "description": "Connects Antigravity to the f-light track builder's local model editor MCP server (http://localhost:5180/mcp) for creating, viewing, and editing 3D models."
+  "displayName": "Cadet Flight Models",
+  "description": "Connects Antigravity to the Cadet Flight track builder's local model editor MCP server (http://localhost:5180/mcp) for creating, viewing, and editing 3D models."
 }

@@ -1,4 +1,4 @@
-// f-light geodata local web server & tile fetcher UI.
+// Cadet Flight geodata local web server & tile fetcher UI.
 // Reads sources directly from data/index.sqlite, probes coverage, estimates tile sizes,
 // downloads z/x/y tiles to disk, and keeps `assets` in data/index.sqlite in sync.
 import { readSource, setTargets } from '../../delivery.ts';
@@ -1016,7 +1016,7 @@ async function main(): Promise<void> {
   watchFiles();
   const url = `http://127.0.0.1:${port}`;
   console.log(
-    `f-light geodata UI: ${url}${port !== PORT ? ` (port ${PORT} was in use)` : ''}\n` +
+    `Cadet Flight geodata UI: ${url}${port !== PORT ? ` (port ${PORT} was in use)` : ''}\n` +
       `Sources: ${SOURCES.length} tile-capable (${INDEX_DB})\n` +
       `Tiles: ${TILES_DIR}`,
   );
