@@ -135,12 +135,18 @@ What stands in the way, by piece of work:
   plane is mostly body and wings. Over 12 m high, where no plane is, machines may cut a roof into narrow pieces: one counts if 15% of it
   is as even as only what is built is (0.1 m; a tree's crown has hardly any), or if it is over 30 m high and 250 m² large; and an end full
   of machines goes with the roof that it touches if it stops three quarters of the light (cypresses stop less). Tried where the scan's own marks tell how right it is (by 0.5 m cells, 2027-01-01): of
-  Boston's old town 99% is found and 98% of what is found is right; of Logan 97% and 99%, parked airliners left out. Boston's scan is of a season without leaves:
-  under evergreen trees it is not measured. For an airport: `"unmarked": true` in its plan in `scans/`. For a whole city
+  Boston's old town 98.5% is found and 98% of what is found is right; of Logan 97% and 99%, parked airliners left out. Boston's scan is of a season without leaves:
+  under evergreen trees it is not measured. **A second witness** (`place/roofWitness.ts`) looks at what only these rules for tall and ragged roofs let in and no
+  outline knows: it goes if an aerial's near infrared is that of leaves (`greenAt` of the city in `scanCities.ts`: NAIP by year, public domain), or if the scan has
+  no ground round it, which is water: a ship. Containers and cranes pass both. The open map may not be that witness: nothing of it comes into the city layer
+  (docs/DECISIONS.md). For an airport: `"unmarked": true` in its plan in `scans/`. For a whole city
   (`place/scanModels.ts`): a line in `place/scanCities.ts`, a box in core `CITIES`, and what its walls are like; its tiles are then
   measured when asked for, about a minute or two each, or beforehand with `pnpm --filter geodata city-tiles KSFO`. A free map of outlines is
   worth having there: with it every house has its own straight walls, and one height out of the scan if it is smaller than 400 m². Without
   one only what is larger than 400 m² is taken: of small houses among trees the scan makes lumps, and the open map has them.
+- **A model out of a scan may have only part of a building,** yet it hides the open map's. What it leaves bare then stays as a box as high as the open map says
+  (core `restsOf`), if that is at least 400 m² and a quarter of the building, and the building 9 to 40 m high: four fifths of that is built by San Francisco's scan.
+  Only where the city is `scanned` in core `CITIES`: what Boston's or Washington's own models leave bare are courtyards and the feet of towers.
 - **A scan may stop at its county's border:** San Francisco's has the city, another one the airport. A plan can name both.
 - **Coordinates:** Massachusetts State Plane is known (`statePlane.ts`); an ArcGIS server gives degrees when asked (`outSR=4326`), so
   Washington needed nothing. Swiss LV95 is known (`swissCoordinates.ts`, to a few cm of swisstopo's own service). Needed: Dutch
