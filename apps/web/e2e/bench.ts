@@ -19,6 +19,10 @@
 //                                 --browser firefox (or chromium), filling the main screen (Chromium: without a window, --size 3440x1440), --map marshfield,
 //                                 cold and warm (--cold: only that); --why: what ran in the longest frames (e2e/benchFirst.ts); --against REF:
 //                                 before and after, in turns (REF,REF: each); --on SERIAL: in the Chrome of a phone on USB; --map, --browser and --fly take several, as 1.5,10; --url: of a game already served, builds nothing
+//   pnpm bench --screen           real frames a second in a visible full-screen window on the screen of ~/.f-light/test-screen, which it wakes
+//                                 and keeps on: median, p99 and longest of the time between frames, scenery streamed (e2e/benchScreen.ts);
+//                                 --only, --map (marshfield), --preset (high), --aircraft, --season; fails when an empty page there does
+//                                 not get the screen's own rate
 //   pnpm bench --serve            serves the build on the LAN, for a phone or a headset: to measure, or
 //                                 without /b to play, with bug reports and telemetry to this computer's API
 //   pnpm bench --station          an address for a laptop to keep open in full screen, where it waits
@@ -61,6 +65,7 @@ import { build, builds, buildRef, made, noScenery, PLAYED } from './builds.ts';
 import { madeWorld, measureCross, showCross, type CrossTimes } from './benchCross.ts';
 import { measureFirst, showFirst, type FirstTimes } from './benchFirst.ts';
 import { measureMenu, type MenuTimes } from './benchMenu.ts';
+import { measureScreen } from './benchScreen.ts';
 import { showHistory, showResults, showServers } from './benchResults.ts';
 import { isSelfContained } from '@f-light/core/maps';
 import { knownSeason, launch, openGame, perf, root } from './game.ts';
@@ -80,7 +85,7 @@ const { values: args } = parseArgs({
     history: { type: 'boolean' }, servers: { type: 'boolean' }, station: { type: 'boolean' }, on: { type: 'string' }, vr: { type: 'boolean' }, layers: { type: 'boolean' }, commit: { type: 'string' }, note: { type: 'string' }, against: { type: 'string' },
     preset: { type: 'string' }, aircraft: { type: 'string', default: 'tourer' }, only: { type: 'string' }, season: { type: 'string', default: 'summer' },
     size: { type: 'string' }, software: { type: 'boolean' }, device: { type: 'string' }, map: { type: 'string' }, details: { type: 'boolean' },
-    app: { type: 'boolean' }, 'tree-set': { type: 'string' }, 'tree-near': { type: 'string' }, 'no-streamed': { type: 'boolean' },
+    screen: { type: 'boolean' }, app: { type: 'boolean' }, 'tree-set': { type: 'string' }, 'tree-near': { type: 'string' }, 'no-streamed': { type: 'boolean' },
     throttle: { type: 'string', default: '4' }, runs: { type: 'string' }, port: { type: 'string', default: '4318' },
   },
 });
@@ -402,7 +407,11 @@ if (args.vr && (!args.on || args.layers || args.app)) {
   console.error('--vr goes with --on SERIAL, and not with --layers or --app');
   process.exit(1);
 }
-const presets = args.preset?.split(',') ?? (args.against ? ['high'] : ['low', 'medium', 'high']);
+if (args.screen && (args.on || args.against || args.first || args.serve || args.menu || args.cross || args.software)) {
+  console.error('--screen measures this copy on this computer\'s screen: not with --on, --against, --first, --serve, --menu, --cross or --software');
+  process.exit(1);
+}
+const presets = args.preset?.split(',') ?? (args.against || args.screen ? ['high'] : ['low', 'medium', 'high']);
 const servers: { close(): Promise<void> }[] = [];
 let browser: Browser | undefined;
 let failed = false;
@@ -452,9 +461,14 @@ try {
     others[refBuilds.length > 1 ? ref : 'before'] = at.url;
   }
   const other = refBuilds.length ? { url: others[refBuilds.length > 1 ? refBuilds[0].ref : 'before'] } : undefined;
-  if (!devices && !args.first) browser = await launch(args.software);
+  if (!devices && !args.first && !args.screen) browser = await launch(args.software);
   if (devices) failed = !await onDevices(devices, other ? [{ url: other.url, note: `before (${args.against})` }, { url, note: 'after' }] : [{ url }], presets);
   else if (args.first) await first(other ? { ...others, after: url } : { now: url }, presets);
+  else if (args.screen) {
+    const map = args.map ?? STREAMED.map, missing = await noScenery(map);
+    if (missing) throw new Error(missing);
+    await measureScreen(url, presets, { aircraft: args.aircraft, season: args.season, map, ...trees }, args.only?.split(','));
+  }
   else if (args.menu) await menu(browser!, other ? { before: other.url, after: url } : { now: url }, presets);
   else if (args.cross) failed = !await cross(browser!, other ? { before: other.url, after: url } : { '': url }, presets);
   else if (other) await compare(browser!, other.url, url, presets);

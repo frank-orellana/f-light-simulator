@@ -148,6 +148,9 @@ before building further.
                   updater checks each download's signature.
       - [ ] *(later)* The Microsoft Store: an MSIX (`appx`) target in the same config, its updater off.
 - [ ] Multiple monitors in the desktop app (Screen and settings).
+      - [ ] On a second screen faster than the main one the game still gets the main one's rate (60 on a 165 Hz screen). Chromium's
+            `UseCompositorClockVSyncInterval` lifts it, but makes the main screen uneven: switch it on only for that case, which must be known before
+            Electron is ready (say, kept from the last run). PERFORMANCE.md, "A fast monitor that stops at 60 fps".
 
 ## Quest and other platforms
 
