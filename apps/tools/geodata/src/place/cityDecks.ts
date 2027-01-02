@@ -3,6 +3,7 @@
 import { overlaps, scansOf } from './cityScans.ts';
 import type { CityPart, CityReader } from './cityTiles.ts';
 import type { Look } from './cityWalls.ts';
+import { elevation } from './elevation.ts';
 import { bridgeOutlines } from './libraryBridges.ts';
 import { mark, type ScanGrid } from './lidar.ts';
 import { compact } from './scannedBlocks.ts';
@@ -12,6 +13,7 @@ import { scannedBuildings, solidOf } from './scanned.ts';
 import { MARK, readSeen, type Frame, type Seen } from './scanSeen.ts';
 import { geoToLocal, localToGeo, tileBounds, tileRect, type CityId, type TileKey } from './simCore.ts';
 import { heights } from './solid.ts';
+import { mercatorPixel } from './tiles.ts';
 import { triangulate } from './triangulate.ts';
 import { within } from './unmarkedRoofs.ts';
 
@@ -58,6 +60,45 @@ export function lackingDecks({ width: W, height: H, top, marks }: Pick<Seen, 'wi
   for (const o of edge) deck[o] += from[o] * (1 - far[o] / RULE.blend);
   for (const [q, y] of met) deck[q] = y; // a metre on, under ours
   return deck;
+}
+
+/** A road that goes on from a deck: no steeper than this a metre, where our ground lies more than this under it, m, and no further than this from the deck, m. */
+const ON = { steep: 0.2, under: 0.15, far: 40 };
+/**
+ * Our ground is coarser than a bridge's end: it has a dip of some metres where the road comes onto it. There the deck goes on over the scan's ground, until ours has come up
+ * to it. off: where one of ours is. Gives the cells it takes.
+ */
+export function ontoGround(deck: Float32Array, W: number, H: number, { sum, hits }: Pick<Seen, 'sum' | 'hits'>, ours: (o: number) => number, off: (o: number) => boolean): number[] {
+  const on: number[] = [], far = new Map<number, number>();
+  const ground = (o: number) => { // the middle of what is near, as not every cell has a point of it
+    let all = 0, n = 0;
+    for (const b of [-W, 0, W]) for (const a of [-1, 0, 1]) if (hits[o + b + a]) { all += sum[o + b + a] / hits[o + b + a]; n++; }
+    return all / n;
+  };
+  const from = (o: number) => {
+    const far1 = (far.get(o) ?? 0) + 1;
+    if (far1 <= ON.far) for (const q of [o - 1, o + 1, o - W, o + W]) {
+      if (deck[q] === deck[q] || q % W < 1 || q % W > W - 2 || q < W || q >= W * (H - 1) || off(q)) continue;
+      const y = ground(q);
+      if (Math.abs(y - deck[o]) <= ON.steep && y - ours(q) > ON.under) { deck[q] = y; far.set(q, far1); on.push(q); }
+    }
+  };
+  for (let o = 0; o < deck.length; o++) if (deck[o] === deck[o] && !far.has(o)) from(o);
+  for (let n = 0; n < on.length; n++) from(on[n]);
+  return on;
+}
+
+/** Our ground where `cells` are, from samples as far apart as the game's. */
+const STEP = 4, ZOOM = 15;
+async function groundAt({ origin, x0, z0, width: W }: Frame, cells: readonly number[]): Promise<(o: number) => number> {
+  const at = new Map<string, Promise<number>>(), ys = new Map<number, number>();
+  const sample = (i: number, j: number) => { const key = `${i}/${j}`; let y = at.get(key); if (!y) at.set(key, y = elevation(ZOOM, ...mercatorPixel(...localToGeo(origin, i * STEP, j * STEP), ZOOM))); return y; };
+  for (const o of cells) {
+    const x = (x0 + o % W + 0.5) / STEP, z = (z0 + Math.floor(o / W) + 0.5) / STEP, i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j;
+    const [a, b, c, d] = await Promise.all([sample(i, j), sample(i + 1, j), sample(i, j + 1), sample(i + 1, j + 1)]);
+    ys.set(o, (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v);
+  }
+  return (o) => ys.get(o) ?? Infinity;
 }
 
 /** What the scans saw of a tile, the newest first; an older one where those before it saw nothing in a block of BLIND m. */
@@ -109,7 +150,10 @@ export const lackingDecksOf = (city: CityId, own: CityReader, look = LOOK, { det
     if (Math.abs(x) < W && Math.abs(z) < H) add({ solid: solidOf(s), centre: { ...s, elevation: 0 } });
   }
   const off = mark(bridgeOutlines(origin).map((ring) => ring.map(([x, z]) => [(x - x0) / cell, (z - z0) / cell] as const)), W, H);
-  const grid: ScanGrid = { ...seen, top: lackingDecks(seen, heights(faces, x0, z0, W, H, cell), off), latAt: (z) => localToGeo(origin, 0, z)[0], lonAt: (x) => localToGeo(origin, x, 0)[1] };
+  const ours = heights(faces, x0, z0, W, H, cell), top = lackingDecks(seen, ours, off), taken = (o: number) => !!off[o] || ours[o] === ours[o];
+  // First as far as the road goes, then only where our ground is under it.
+  ontoGround(top, W, H, seen, await groundAt(frame, ontoGround(top.slice(), W, H, seen, () => -Infinity, taken)), taken);
+  const grid: ScanGrid = { ...seen, top, latAt: (z) => localToGeo(origin, 0, z)[0], lonAt: (x) => localToGeo(origin, x, 0)[1] };
   const r = tileRect(origin, tile), across = Math.ceil((r.x1 - r.x0) / BLOCK) + 1;
   // A metre over its edge, as the next tile's cells are not quite these.
   const parts = deckParts(grid, { detail }, { west: x0, south: z0 }, triangulate, (x, z) => {

@@ -96,6 +96,7 @@ What stands in the way, by piece of work:
 - **Decks that a city lacks** (`place/cityDecks.ts`; `withDecks` in `place/cities.ts`, one for each city with a scan that marks decks): each tile takes the marked
   decks (17) of its newest scan where neither the city's model, nor a plan below, nor the library has one. Less than 5 m over one of ours is the same deck, and a strip of under
   9 m beside ours is its edge. Where a deck meets ours it comes to its height over 25 m, and goes on a metre under it; one that is 1.5 m off is another road and keeps its own.
+  At its end it goes on over the scan's road, up to 40 m, while our ground dips under that (`ontoGround`): our ground is too coarse for an abutment.
   It has the same underside, sides and piers as a plan's, and half the triangles. A scan sees the top only: of two roads over each other the lower one has a gap.
   A plan is for what this can't do: a scan without marks, a lower deck, piers at their real places.
 - **Bridges** come from a scan too (`place/scannedDecks.ts`, a plan with `bridges`): the decks that it marks (17) or, where it marks

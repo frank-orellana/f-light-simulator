@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lackingDecks } from '../src/place/cityDecks.ts';
+import { lackingDecks, ontoGround } from '../src/place/cityDecks.ts';
 import { MARK } from '../src/place/scanSeen.ts';
 
 const W = 300, H = 80, none = () => new Float32Array(W * H).fill(NaN);
@@ -56,4 +56,13 @@ test('a road beside ours at another height keeps its own', () => {
 test('a wall or a pipe that is marked as a deck is none', () => {
   const top = fill(none(), 20, 280, 30, 32, 8);
   assert.equal(many(lackingDecks({ width: W, height: H, top, marks: Uint8Array.from(top, (v) => (v === v ? MARK.deck : 0)) }, none())), 0);
+});
+
+test('a deck goes on over the road beyond its end while our ground dips there, and not down its banks', () => {
+  const deck = fill(none(), 20, 150, 30, 46, 12), n = W * H;
+  // The road goes on at 12 m, 16 m wide; its banks fall 1 in 2. Our ground dips to 6 m at the deck's end and is back after 20 m.
+  const road = Float32Array.from({ length: n }, (_, o) => 12 - 0.5 * Math.max(0, 30 - Math.floor(o / W), Math.floor(o / W) - 45)), hits = Uint16Array.from({ length: n }, (_, o) => (o % W >= 150 && o % 5 ? 1 : 0));
+  const on = ontoGround(deck, W, H, { sum: road, hits }, (o) => Math.min(12, 6 + 0.3 * (o % W - 150)), () => false);
+  for (let x = 150; x < 168; x++) assert.ok(Math.abs(at(deck, x, 38) - 12) < 0.2, `${at(deck, x, 38)} at ${x}`);
+  assert.ok(on.every((o) => o % W < 172 && Math.floor(o / W) >= 28 && Math.floor(o / W) < 48), 'on the road alone, and no further than the dip');
 });
