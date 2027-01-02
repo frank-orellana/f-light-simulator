@@ -132,8 +132,10 @@ What stands in the way, by piece of work:
   LAZ files by sheet: the points are read alike, the list of files is not.
 - **Out of an unmarked scan** (2026-12-26, `place/unmarkedRoofs.ts`): roofs are found from the points alone, without outlines. A roof stops
   the light, where leaves let some through; it is smooth; it is wider than a mast; and most of it is a wide middle, where a parked
-  plane is mostly body and wings. Tried where the scan's own marks tell how right it is: of Boston's old town 93% is found and 97%
-  of what is found is right; of Logan 92% and 99%, with every parked airliner left out. Boston's scan is of a season without leaves:
+  plane is mostly body and wings. Over 12 m high, where no plane is, machines may cut a roof into narrow pieces: one counts if 15% of it
+  is as even as only what is built is (0.1 m; a tree's crown has hardly any), or if it is over 30 m high and 250 m² large; and an end full
+  of machines goes with the roof that it touches. Tried where the scan's own marks tell how right it is (by 0.5 m cells, 2027-01-01): of
+  Boston's old town 99% is found and 98% of what is found is right; of Logan 97% and 99%, parked airliners left out. Boston's scan is of a season without leaves:
   under evergreen trees it is not measured. For an airport: `"unmarked": true` in its plan in `scans/`. For a whole city
   (`place/scanModels.ts`): a line in `place/scanCities.ts`, a box in core `CITIES`, and what its walls are like; its tiles are then
   measured when asked for, about a minute or two each, or beforehand with `pnpm --filter geodata city-tiles KSFO`. A free map of outlines is

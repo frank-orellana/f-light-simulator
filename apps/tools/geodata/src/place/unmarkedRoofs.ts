@@ -29,12 +29,21 @@ export const RULES = {
   narrow: 1.25,
   /** A building's middle is wider than twice this, m, and is this share of it. A plane is mostly body, wings and tail round a small middle. */
   wide: 3.5, share: 0.45,
+  /**
+   * What is higher than `plane` over the ground is no plane. There machinery may cut a roof into narrow pieces: one is a building's if this share
+   * of it is as even as only what is built is (`even`, as `rough`, m). A tree's crown has hardly any of that, however close it is.
+   */
+  plane: 12, flat: 0.15, even: 0.1,
+  /** Nor is a piece higher than this, m, and larger than that, m², trees, though none of it is even: of a wood so high, light leaves no piece as large. */
+  grove: 30, crown: 250,
   /** How far from a sure roof its edges and what stands on it are still taken, m. */
   reach: 2,
   /** A narrow arm larger than this, m², that leads to no other wide middle is a passenger bridge with its plane: what is further than `bridge` m along it goes. */
   arm: 200, bridge: 24,
   /** A rough patch with this share of its edge on a roof as high is part of the roof. */
   ring: 0.5,
+  /** The same for one higher than `plane` that stops the light: a roof's end full of machines has the street on its other sides. */
+  side: 0.15,
   /** The smallest that is taken, m². */
   least: 40,
 };
@@ -163,22 +172,28 @@ export function findRoofs(scan: LooseScan, rules = RULES): Float32Array {
     if (alone && arm.length > most) for (const o of arm) if (far[o] > reach) { cut[o] = 1; size[of[o]]--; }
   }
 
-  const out = new Float32Array(N).fill(NaN), least = rules.least / cell ** 2;
-  for (const o of order) if (!cut[o] && size[of[o]] >= least && wide[of[o]] >= rules.share * size[of[o]]) out[o] = top[o];
+  const out = new Float32Array(N).fill(NaN), least = rules.least / cell ** 2, even = new Uint32Array(wide.length), tall = new Float64Array(wide.length);
+  for (const o of order) if (!cut[o] && high[o]) { if (rough[o] < rules.even) even[of[o]]++; tall[of[o]] += top[o] - ground(o); }
+  const built = size.map((n, k) => n >= least && (wide[k] >= rules.share * n || (tall[k] > rules.plane * n && even[k] >= rules.flat * n) || (tall[k] > rules.grove * n && n * cell ** 2 >= rules.crown)));
+  for (const o of order) if (!cut[o] && built[of[o]]) out[o] = top[o];
 
   // Machines on a roof are rough and let light through: what is as high as the roof round it is part of it. A courtyard's tree is not.
-  const looked = new Uint8Array(N), RISE = 3;
-  for (const start of order) if (out[start] === out[start]) for (const first of beside(start)) {
-    if (first < 0 || looked[first] || !high[first] || out[first] === out[first]) continue;
-    const patch = [first], rim: number[] = [], tops: number[] = [];
-    let open = 0;
-    looked[first] = 1;
-    for (let n = 0; n < patch.length; n++) {
-      tops.push(top[patch[n]]);
-      for (const q of beside(patch[n])) if (q >= 0) { if (out[q] === out[q]) rim.push(out[q]); else if (!high[q]) open++; else if (!looked[q]) { looked[q] = 1; patch.push(q); } }
+  const RISE = 3, quarter = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 2];
+  const fill = (may: (o: number) => unknown, ring: number, most: number) => {
+    const looked = new Uint8Array(N);
+    for (const start of order) if (out[start] === out[start]) for (const first of beside(start)) {
+      if (first < 0 || looked[first] || !may(first) || out[first] === out[first]) continue;
+      const patch = [first], rim: number[] = [], tops: number[] = [];
+      let open = 0, points = 0, light = 0;
+      looked[first] = 1;
+      for (let n = 0; n < patch.length; n++) {
+        tops.push(top[patch[n]]); points += above[patch[n]]; light += through[patch[n]];
+        for (const q of beside(patch[n])) if (q >= 0) { if (out[q] === out[q]) rim.push(out[q]); else if (!may(q)) open++; else if (!looked[q]) { looked[q] = 1; patch.push(q); } }
+      }
+      if (rim.length > ring * (rim.length + open) && light <= most * points && quarter(tops) > quarter(rim) - RISE) for (const o of patch) out[o] = top[o];
     }
-    const quarter = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 2];
-    if (rim.length > rules.ring * (rim.length + open) && quarter(tops) > quarter(rim) - RISE) for (const o of patch) out[o] = top[o];
-  }
+  };
+  fill((o) => high[o], rules.ring, 1);
+  fill((o) => high[o] && top[o] - ground(o) > rules.plane, rules.side, rules.through);
   return out;
 }

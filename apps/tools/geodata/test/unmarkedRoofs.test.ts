@@ -3,7 +3,7 @@ import test from 'node:test';
 import { buildingsOf } from '../src/place/scannedBlocks.ts';
 import { owners } from '../src/place/scanModels.ts';
 import type { ScanPlan } from '../src/place/scanned.ts';
-import { findRoofs, groundUnder, type LooseScan } from '../src/place/unmarkedRoofs.ts';
+import { findRoofs, groundUnder, RULES, type LooseScan } from '../src/place/unmarkedRoofs.ts';
 
 const W = 200, H = 200, CELL = 0.5;
 /** A made-up scan, 100 m each way, on a slope up to the north; put sets what is in a box, in m. */
@@ -86,4 +86,41 @@ test('an unmarked scan: a tower is found however rough its top is and whatever l
   const found = findRoofs(s);
   assert.ok(has(found, 35, 35) && has(found, 21, 21) && has(found, 49, 49));
   assert.ok(!has(found, 80, 34.7) && !has(found, 75, 75));
+});
+
+/** Heights that no roof has: between -by and by. */
+const ragged = (x: number, z: number, by: number) => by * Math.sin(x * 9 + z * 5) * Math.cos(z * 7);
+
+test('an unmarked scan: a tall roof cut up by its machines is found whole; a grove as tall, and what is as cut up but as low as a plane, are not', () => {
+  const { s, put, has } = scan();
+  // An even corner, and even strips of 4 m between machines; at the east end nothing but machines.
+  const roof = (west: number, south: number, high: number) => put(west, south, west + 40, south + 30, (x, z) => high + ((x - west < 11 && z - south < 11) || (x - west < 32 && (z - south) % 10 < 4) ? 0 : ragged(x, z, 2)));
+  roof(10, 10, 35);
+  put(60, 10, 95, 40, (x, z) => 35 + ragged(x, z, 2));
+  roof(10, 60, 16);
+  const share = (found: Float32Array, w: number, so: number, e: number, n: number) => { let k = 0, all = 0; for (let z = so; z < n; z++) for (let x = w; x < e; x++) { all++; if (has(found, x, z)) k++; } return k / all; };
+  const found = findRoofs(s), before = findRoofs(s, { ...RULES, plane: Infinity, grove: Infinity });
+  assert.ok(share(before, 11, 11, 49, 39) < 0.05, `without the rule ${share(before, 11, 11, 49, 39)}`);
+  assert.ok(share(found, 11, 11, 49, 39) > 0.95, `tall ${share(found, 11, 11, 49, 39)}`);
+  assert.equal(share(found, 60, 10, 95, 40), 0);
+  assert.ok(share(found, 11, 61, 49, 89) < 0.05, `low ${share(found, 11, 61, 49, 89)}`);
+});
+
+test('an unmarked scan: trees as high as the building that they touch stay trees', () => {
+  const { s, put, has } = scan();
+  put(20, 20, 50, 50, () => 35);
+  put(50, 20, 70, 50, (x, z) => 34 + ragged(x, z, 2), true);
+  const found = findRoofs(s);
+  assert.ok(has(found, 35, 35) && has(found, 49, 35));
+  for (const x of [53, 60, 68]) assert.ok(!has(found, x, 35), `${x}`);
+});
+
+test('an unmarked scan: a tower\'s top with nothing even on it is a building where no wood is so high, and not lower', () => {
+  const { s, put, has } = scan();
+  const top = (west: number, high: number) => put(west, 20, west + 30, 50, (x, z) => high + ((x - west < 10 && z < 32) || z % 10 < 4 ? ragged(x, z, 0.35) : ragged(x, z, 2)));
+  top(10, 50);
+  top(60, 33);
+  const found = findRoofs(s);
+  assert.ok(has(found, 15, 25) && has(found, 35, 32));
+  assert.ok(!has(found, 65, 25) && !has(found, 85, 32));
 });
