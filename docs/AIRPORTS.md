@@ -132,7 +132,7 @@ What stands in the way, by piece of work:
   height (a hole in the scan, or a lower deck that no scan saw under a higher one) the road goes straight over, as a strip 1.2 m thick that what passes under it stays free of: up to 80 m on a bridge, 25 m elsewhere (`SPAN`). Where the deck ends over our ground, a bank takes the road
   down: 8 % steep, else 15 %, within 45 m; it begins no wider than the deck and widens to the street on the way. The library's bridges have their road drawn, which the game knows by its colour (`hasRoad`; a new model's colour goes there, and a test asks for it), and the ground at their ends is made level with it (`banks` in `place/libraryBridges.ts`): they get neither. Railways, footbridges and a bridge whose street our data lacks get neither.
   `pnpm places check-bridges ends CITY` measures it, worst first: the gap in the drawn road and the step between deck and ground, by the old way and now. What it still
-  lists has a deck or an embankment missing in the source. Ends of bridges with a gap over 2 m, 2027-01-01: Washington 172 -> 54 of 747, Boston 205 -> 126 of 1275, San Francisco 268 -> 114 of 713.
+  lists has a deck or an embankment missing in the source. Ends with a gap over 2 m, and with no bank down over 1 m, 2027-01-02: Washington 12 and 26 of 732, Boston 19 and 52 of 1252, San Francisco 17 and 44 of 776.
 - **A bridge at its true height** (`place/bridgeHeights.ts`, `pnpm --filter geodata scan-bridge-heights`): all of it moves with its deck, a lower
   deck and the trusses too; only what stands on the ground or in the water is stretched. Triangles over 60 m long are cut where the
   deck would else be more than 0.3 m off the scan.

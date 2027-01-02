@@ -53,6 +53,12 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Bridges (what `check-bridges` and the pictures show; [AIRPORTS.md](../AIRPORTS.md), "Under bridges"):
       - [ ] Landmarks made by hand that are under 60 m tall and 110 m long (the Jefferson Memorial) go past 2.6 km on High, 1.6 km on Medium, as any
             house does: a mark in the tile would keep them in the skyline, as bridges are (`isLandmark` in `cityModels.ts`).
+      - [ ] Bridges' ends that `pnpm places check-bridges ends CITY` still lists, each a place of its own: the Wilson Bridge has no deck east of 77.0361 W (38.79248,-77.03574), as the only scan there
+            (2014) marks none: it needs a plan in `scans/`; the ramps into SFO's terminals (37.61445,-122.39008) and Logan's (42.36986,-71.02112), whose scans mark no deck there; decks that end 7 m and
+            more over our ground with no embankment (38.90026,-77.00683; 37.75769,-122.39264), further than a bank of 45 m goes down.
+      - [ ] A deck's hole is crossed by the road alone: the deck's shoulders beside it stay open (the Wilson Bridge's joint, 38.7928,-77.0378). And a road whose line runs beside its deck is drawn only as
+            wide as the deck is under it.
+      - [ ] Banks that lie over a street that passes under them, two to seven places a city (38.89075,-77.06798; 38.86747,-77.06295; 42.36743,-71.02950): such a bank should hang too, as `SPAN` does (`deckRoads.ts`).
       - [ ] Decks after the rule for stacked roads (`pnpm places scan rank`; trial `stacked`, to be swapped in): at SFO 28 m roofs of the terminals are missing in strips 7 to 8 m wide
             (37.61670,-122.38929; 37.61465,-122.38850; 37.61781,-122.38729), which are roofs, not tracks; in Alexandria a building of the open map covers the Metro's track (38.80221,-77.06895: 32 m, the scan
             has the track at 11 m); a footbridge with lower ramps beside it comes out 1 m low (42.35607,-71.07338).
