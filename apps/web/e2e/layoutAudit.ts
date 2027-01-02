@@ -141,7 +141,7 @@ export function auditTools() {
     // Over one another: words with words, controls with controls.
     const words = all.map((one) => ({ ...one, box: shownPart(one.el, one.box) })).filter(({ box }) => shows(box));
     // The layout editor's elements are there to be moved about, its toolbar too.
-    const boxes = controls.filter((el) => !(el.matches('input') && el.closest('label')) && !el.matches('.osd.editing > .item')).map((el) => ({ el, text: sayOf(el), box: shownPart(el, el.getBoundingClientRect()) })).filter(({ box }) => shows(box));
+    const boxes = controls.filter((el) => !(el.matches('input') && el.closest('label')) && !el.matches('.osd.editing > .item, .osd.editing .radio')).map((el) => ({ el, text: sayOf(el), box: shownPart(el, el.getBoundingClientRect()) })).filter(({ box }) => shows(box));
     for (const [list, x, y] of [[words, 3, 4], [boxes, 3, 3]] as const) {
       for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
         const a = list[i], b = list[j];

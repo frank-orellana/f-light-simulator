@@ -4,7 +4,8 @@
 // nothing about how a screen looks, nor about what the 3D view shows.
 //   node apps/web/e2e/layouts.ts                     all of it
 //   node apps/web/e2e/layouts.ts --lang es settings  Spanish alone, the screens whose name has this
-// Options: --update (puts layoutFaults.json right for what was looked at: read what it adds before you commit it),
+// Options: --device phone or computer (one of the two: on GitHub each has a machine);
+//   --update (puts layoutFaults.json right for what was looked at: read what it adds before you commit it),
 //   --pictures DIR (a picture of each screen; --marks: with a red frame round each fault).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -20,22 +21,24 @@ import { compare, nameOf, updated, type Faults } from './layoutFaults.ts';
 help(import.meta.url);
 const { positionals, values: args } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== '--'), allowPositionals: true,
-  options: { lang: { type: 'string' }, update: { type: 'boolean' }, pictures: { type: 'string' }, marks: { type: 'boolean' } },
+  options: { lang: { type: 'string' }, device: { type: 'string' }, update: { type: 'boolean' }, pictures: { type: 'string' }, marks: { type: 'boolean' } },
 });
 const LIST = join(root, 'e2e/layoutFaults.json');
+const known = JSON.parse(readFileSync(LIST, 'utf8')) as Faults;
 const LANGUAGES = (['en', 'es'] as const).filter((lang) => !args.lang || args.lang === lang);
 if (!LANGUAGES.length) throw new Error(`Not a language this knows: ${args.lang}`);
 /** A phone is opened once and turned: each opening loads a map, without a graphics card on GitHub. */
 const DEVICES = [
-  { touch: true, sizes: [{ width: 360, height: 640 }, { width: 844, height: 390 }] },
-  { touch: false, sizes: [{ width: 1280, height: 720 }] },
-];
+  { name: 'phone', touch: true, sizes: [{ width: 360, height: 640 }, { width: 844, height: 390 }] },
+  { name: 'computer', touch: false, sizes: [{ width: 1280, height: 720 }] },
+].filter(({ name }) => !args.device || args.device === name);
+if (!DEVICES.length) throw new Error(`Not a device this knows: ${args.device}`);
 const sizeName = (s: { width: number; height: number }) => `${s.width}x${s.height}`;
 const SLOW = process.env.CI ? 90_000 : 30_000;
 /** Known controllers are listed by system: GitHub's Linux would have none for this one. */
 const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 
-interface Pretend { __down: number[]; __audit: AuditTools }
+interface Pretend { __down: number[]; __reads: number; __audit: AuditTools }
 /** In the page, before its scripts: the welcome stays. It goes by itself after 3 s, unless a key is pressed in it. */
 function holdWelcome() {
   new MutationObserver((_, watch) => {
@@ -51,11 +54,12 @@ function pretend() {
   Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); // automation: the game would ignore controllers
   const page = globalThis as unknown as Pretend;
   page.__down = [];
+  page.__reads = 0;
   navigator.sendBeacon = () => true; // its telemetry is no player's
-  navigator.getGamepads = () => [{
+  navigator.getGamepads = () => (page.__reads++, [{
     id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, mapping: 'standard', connected: true, timestamp: performance.now(), axes: [0, 0, 0, 0],
     buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: page.__down.includes(i), touched: false, value: page.__down.includes(i) ? 1 : 0 })),
-  }] as unknown as Gamepad[];
+  }]) as unknown as Gamepad[];
 }
 const faultsIn = (page: Page) => page.evaluate(() => (globalThis as unknown as Pretend).__audit.audit());
 const controlsIn = (page: Page) => page.evaluate(() => (globalThis as unknown as Pretend).__audit.controls());
@@ -65,6 +69,8 @@ const focused = (page: Page) => page.evaluate(() => (globalThis as unknown as Pr
 async function settled(page: Page): Promise<Fault[]> {
   let last = '';
   for (let tries = 0; ; tries++) {
+    // Frames, not time: a slow computer has not laid the page out again yet.
+    await page.evaluate(async () => { for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); });
     const found = await faultsIn(page), now = JSON.stringify(found.map(({ kind, id }) => kind + id));
     if (now === last || tries === 12) return found;
     last = now;
@@ -85,15 +91,28 @@ const DPAD = [13, 15, 12, 14];
 /** By the d-pad alone, from wherever it starts: each way from each control it gets to. */
 async function unreachedByPad(page: Page): Promise<Control[]> {
   const all = await controlsIn(page), left = new Map(all.map((c) => [c.id, c]));
-  /** A press long enough for the game to read it, all in the page: one call to it takes longer than a frame. */
+  /** All in the page: one call to it takes longer than a frame. */
   const press = (from: string | undefined, button: number) => page.evaluate(async ([id, b]) => {
     const game = globalThis as unknown as Pretend;
-    const frames = async (n: number) => { for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame); };
+    /** Two frames in which the game read the gamepad: a busy one may leave some out. */
+    const read = async () => {
+      for (let seen = 0, frames = 0, last = game.__reads; seen < 2 && frames < 100; frames++) {
+        await new Promise(requestAnimationFrame);
+        if (game.__reads > last) seen++;
+        last = game.__reads;
+      }
+    };
     if (id) game.__audit.focus(id as string);
+    const from = game.__audit.focused()?.id;
     game.__down = [b as number];
-    await frames(2);
+    // Let go as soon as it has moved: held for longer it goes on to the next, and a slow computer's frames are long.
+    for (let seen = 0, frames = 0, last = game.__reads; seen < 3 && frames < 100 && game.__audit.focused()?.id === from; frames++) {
+      await new Promise(requestAnimationFrame);
+      if (game.__reads > last) seen++;
+      last = game.__reads;
+    }
     game.__down = [];
-    await frames(2);
+    await read();
     return game.__audit.focused();
   }, [from, button] as const);
   await page.evaluate(() => { (document.activeElement as HTMLElement | null)?.blur(); });
@@ -111,6 +130,14 @@ async function unreachedByPad(page: Page): Promise<Control[]> {
     if (to && !been.has(to.id)) reach(to);
   }
   return [...left.values()];
+}
+
+/** One that is not listed has to be there twice: on a busy computer a screen can be caught between two states. */
+async function twice<T>(look: () => Promise<T[]>, same: (one: T) => string, listed: (one: T) => boolean): Promise<T[]> {
+  const first = await look();
+  if (first.every(listed)) return first;
+  const again = new Set((await look()).map(same));
+  return first.filter((one) => listed(one) || again.has(same(one)));
 }
 
 const click = async (page: Page, selector: string, nth = 0) => {
@@ -207,6 +234,7 @@ async function look(lang: string, { touch, sizes }: (typeof DEVICES)[number], sc
     await page.setViewportSize(sizes[0]);
     await page.goto(server.url);
     await screen.open(page, screen.noted);
+    const listed = (at: string, kind: string) => (one: { where: string }) => !!known[nameOf(screen.name, kind, one.where)]?.includes(at);
     const note = (at: string, kind: string, one: { where: string; what?: string }) => {
       const name = nameOf(screen.name, kind, one.where);
       if (!found[name]?.includes(at)) (found[name] ??= []).push(at);
@@ -216,7 +244,7 @@ async function look(lang: string, { touch, sizes }: (typeof DEVICES)[number], sc
     for (const size of [...sizes].reverse()) {
       await page.setViewportSize(size);
       await page.waitForTimeout(300);
-      const at = `${lang} ${sizeName(size)}`, faults = await settled(page);
+      const at = `${lang} ${sizeName(size)}`, faults = await twice(() => settled(page), ({ kind, id }) => `${kind} ${id}`, (f) => listed(at, f.kind)(f));
       for (const f of faults) note(at, f.kind, f);
       if (pictures) {
         if (args.marks) await page.evaluate((ids) => { (globalThis as unknown as Pretend).__audit.mark(ids); }, faults.map((f) => f.id));
@@ -228,8 +256,8 @@ async function look(lang: string, { touch, sizes }: (typeof DEVICES)[number], sc
       await page.setViewportSize(size);
       await page.waitForTimeout(200);
       const at = `${lang} ${sizeName(size)}`;
-      for (const c of await unreachedByTab(page)) note(at, 'not by Tab', c);
-      if (!screen.inFlight) for (const c of await unreachedByPad(page)) note(at, 'not by the d-pad', c);
+      for (const c of await twice(() => unreachedByTab(page), ({ id }) => id, listed(at, 'not by Tab'))) note(at, 'not by Tab', c);
+      if (!screen.inFlight) for (const c of await twice(() => unreachedByPad(page), ({ id }) => id, listed(at, 'not by the d-pad'))) note(at, 'not by the d-pad', c);
       looked.add(`${screen.name} ${at}`);
     }
   } catch (err) {
@@ -250,7 +278,6 @@ await Promise.all(Array.from({ length: process.env.CI ? 3 : 4 }, async () => { f
 await browser.close();
 await server.close();
 
-const known = JSON.parse(readFileSync(LIST, 'utf8')) as Faults;
 const wasLooked = (fault: string, at: string) => looked.has(`${fault.split(': ')[0]} ${at}`);
 if (args.update) {
   writeFileSync(LIST, `${JSON.stringify(updated(known, found, wasLooked), null, 1).replace(/\[\n\s+/g, '[').replace(/",\n\s{2}"/g, '", "').replace(/"\n\s+\]/g, '"]')}\n`);
