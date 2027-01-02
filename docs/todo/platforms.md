@@ -9,7 +9,8 @@ Use [the bundled preview](../TOOLS.md) for local play. Package the release build
 with and without connectivity.
 
 - [ ] **The new name everywhere a player sees it** (docs/DECISIONS.md, Release). In this order:
-      1. the shown names: page titles, web manifest, landing page, mails, Android label, the apps' page, the tools' titles;
+      1. the shown names: page titles, web manifest, landing page, mails, Android label, the apps' page, the tools' titles: done. Left of it:
+         the names nobody may take (`packages/core/src/account.ts`) have "f-light", not "Cadet Flight";
       2. the apps' ids and the desktop app's program and data folder, to `com.cadetflight.simulator` (Frank, 2027-01-01, for now): it can't change after
          the first release in a store, and every installed app has to be installed anew;
       3. the addresses on cadetflight.com, with the old test address sending people on; both domains are in Cloudflare;
