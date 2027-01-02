@@ -380,11 +380,11 @@
       "params": [
         {
           "name": "--full",
-          "description": "Runs `pnpm check --full` (including web build and smoke test) before pushing."
+          "description": "Runs `pnpm check --full` (including web build and smoke test) before pushing; with a branch, where it has to be checked again."
         },
         {
           "name": "<branch or commit>",
-          "description": "Instead of your own commits: a reviewed branch on GitHub becomes main as it is, and is deleted there. Only when main has not moved since it began.",
+          "description": "Instead of your own commits: a reviewed branch on GitHub becomes main as it is, and is deleted there. If main has moved since it began, its commits go on top of main and are checked there first, in a folder of their own; a conflict or a failed check changes nothing.",
           "example": "scenery/yards"
         },
         {

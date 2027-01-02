@@ -632,5 +632,10 @@ backend or device, the preset and the exact message.
 fails, and starts again if someone else pushed meanwhile; after a `--full`, then with the ordinary check of what our change reaches.
 
 `pnpm ship BRANCH` puts a reviewed branch on main as it is, the very commit that was checked, deletes it on GitHub and takes it in
-here. If main has moved since, it changes nothing and says how to rebase. `--watch`, with either or alone, waits for main's full check and
-says how it ended; give it as a background command, then one answer replaces all looking.
+here. If main has moved since the branch began, it first puts the branch's commits on top of main and runs `pnpm check` on the two together (`--full`:
+of everything), in a folder of its own (`~/.f-light/ship/`, packages too, gone at the end): this copy may be at work meanwhile, and two such
+ships may run at once. If someone pushes during that check, it does so again, three times at most. It never pushes with force. A conflict or a failed check
+stops it with nothing pushed and nothing changed, here or on GitHub: rebase and fix the branch in its copy, push it, and ship it again. Commits that went on top of a main that had moved have new
+numbers there, so GitHub shows their pull request as closed, not as merged.
+
+`--watch`, with either or alone, waits for main's full check and says how it ended; give it as a background command, then one answer replaces all looking.
