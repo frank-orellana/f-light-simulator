@@ -138,6 +138,8 @@ interface Rect { x0: number; z0: number; x1: number; z1: number }
 interface Placed { b: CityBuilding; x: number; z: number; tile: string }
 /** A building's faces over one cell. */
 interface Near { at: Placed; faces: Faces; /** A bridge's: the faces of every bridge there. */ bridge?: Faces }
+/** A bridge with its place, and the rectangle it is in. */
+export interface PlacedBridge extends Rect { b: CityBuilding; x: number; z: number }
 interface Cell { all: Placed[]; near?: Near[] }
 /** The way out of a building: how far, and which way. */
 export interface WayOut { depth: number; normal: Vec3 }
@@ -149,6 +151,10 @@ export class CitySolids {
   private readonly tiles = new Map<string, Rect & { cover: Uint8Array; cells: ReadonlySet<number> }>();
   private readonly cells = new Map<number, Cell>();
   private readonly stood = new Map<Structure, boolean>();
+  /** Each tile's bridges, once it is all there. */
+  private readonly decks = new Map<string, readonly PlacedBridge[]>();
+  /** How often the bridges that are there have become others. */
+  changes = 0;
 
   get empty() { return this.tiles.size === 0; }
 
@@ -159,7 +165,7 @@ export class CitySolids {
   /** The same some buildings at a time; stops when the tile is removed meanwhile. */
   *adding(name: string, { cover, buildings }: CityTile, r: Rect): Generator<void, void> {
     this.remove(name);
-    const own = new Set<number>(), tile = { ...r, cover, cells: own };
+    const bridges: PlacedBridge[] = [], own = new Set<number>(), tile = { ...r, cover, cells: own };
     this.tiles.set(name, tile);
     let work = 0; // cells since the last pause: a long bridge is over thousands
     const place = (b: CityBuilding) => {
@@ -171,6 +177,7 @@ export class CitySolids {
         z0 = Math.min(z0, b.points[i + 2]);
         z1 = Math.max(z1, b.points[i + 2]);
       }
+      if (b.sea) bridges.push({ b, x: at.x, z: at.z, x0: at.x + x0, x1: at.x + x1, z0: at.z + z0, z1: at.z + z1 });
       for (let iz = cellOf(at.z + z0); iz <= cellOf(at.z + z1); iz++) {
         for (let ix = cellOf(at.x + x0); ix <= cellOf(at.x + x1); ix++) {
           const k = key(ix, iz), cell = this.cells.get(k);
@@ -192,6 +199,14 @@ export class CitySolids {
       if (this.tiles.get(name) !== tile) return;
     }
     this.stood.clear();
+    if (bridges.length) { this.decks.set(name, bridges); this.changes++; }
+  }
+
+  /** The bridges that reach into a rectangle. */
+  bridgesIn({ x0, z0, x1, z1 }: Rect): PlacedBridge[] {
+    const all: PlacedBridge[] = [];
+    for (const tile of this.decks.values()) for (const b of tile) if (b.x0 < x1 && b.x1 > x0 && b.z0 < z1 && b.z1 > z0) all.push(b);
+    return all;
   }
 
   remove(name: string) {
@@ -203,6 +218,7 @@ export class CitySolids {
       else this.cells.delete(k);
     }
     this.tiles.delete(name);
+    if (this.decks.delete(name)) this.changes++;
     this.stood.clear();
   }
 

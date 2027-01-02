@@ -59,6 +59,15 @@ test('a bridge stands over the sea: flown under, not through', () => {
   assert.equal(is.heightAt(400, 500), 17);
 });
 
+test('the bridges of a rectangle are asked for with their places, until their tile goes', () => {
+  const { city } = world({ buildings: [block(0.5, 0.5, [400, 20, 22, 10], true), block(0.1, 0.1, [10, 0, 9, 10])] });
+  const before = city.changes, here = { x0: 690, z0: 490, x1: 800, z1: 600 };
+  assert.deepEqual(city.bridgesIn(here).map(({ x, z, x0, x1 }) => [x, z, x0, x1]), [[500, 500, 300, 700]]);
+  assert.deepEqual(city.bridgesIn({ ...here, x0: 701 }), []);
+  city.remove('t');
+  assert.deepEqual([city.bridgesIn(here), city.changes], [[], before + 1]);
+});
+
 test('a bridge cut into parts, its deck\'s top in one and its underside in the next: still flown under', () => {
   const whole = block(0.5, 0.5, [400, 20, 22, 10], true);
   const under = whole.faces.length - 1; // the underside, last
