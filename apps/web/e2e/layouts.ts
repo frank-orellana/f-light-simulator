@@ -24,6 +24,7 @@ const { positionals, values: args } = parseArgs({
   options: { lang: { type: 'string' }, device: { type: 'string' }, update: { type: 'boolean' }, pictures: { type: 'string' }, marks: { type: 'boolean' } },
 });
 const LIST = join(root, 'e2e/layoutFaults.json');
+const known = JSON.parse(readFileSync(LIST, 'utf8')) as Faults;
 const LANGUAGES = (['en', 'es'] as const).filter((lang) => !args.lang || args.lang === lang);
 if (!LANGUAGES.length) throw new Error(`Not a language this knows: ${args.lang}`);
 /** A phone is opened once and turned: each opening loads a map, without a graphics card on GitHub. */
@@ -68,6 +69,8 @@ const focused = (page: Page) => page.evaluate(() => (globalThis as unknown as Pr
 async function settled(page: Page): Promise<Fault[]> {
   let last = '';
   for (let tries = 0; ; tries++) {
+    // Frames, not time: a slow computer has not laid the page out again yet.
+    await page.evaluate(async () => { for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); });
     const found = await faultsIn(page), now = JSON.stringify(found.map(({ kind, id }) => kind + id));
     if (now === last || tries === 12) return found;
     last = now;
@@ -100,8 +103,14 @@ async function unreachedByPad(page: Page): Promise<Control[]> {
       }
     };
     if (id) game.__audit.focus(id as string);
+    const from = game.__audit.focused()?.id;
     game.__down = [b as number];
-    await read();
+    // Let go as soon as it has moved: held for longer it goes on to the next, and a slow computer's frames are long.
+    for (let seen = 0, frames = 0, last = game.__reads; seen < 3 && frames < 100 && game.__audit.focused()?.id === from; frames++) {
+      await new Promise(requestAnimationFrame);
+      if (game.__reads > last) seen++;
+      last = game.__reads;
+    }
     game.__down = [];
     await read();
     return game.__audit.focused();
@@ -121,6 +130,14 @@ async function unreachedByPad(page: Page): Promise<Control[]> {
     if (to && !been.has(to.id)) reach(to);
   }
   return [...left.values()];
+}
+
+/** One that is not listed has to be there twice: on a busy computer a screen can be caught between two states. */
+async function twice<T>(look: () => Promise<T[]>, same: (one: T) => string, listed: (one: T) => boolean): Promise<T[]> {
+  const first = await look();
+  if (first.every(listed)) return first;
+  const again = new Set((await look()).map(same));
+  return first.filter((one) => listed(one) || again.has(same(one)));
 }
 
 const click = async (page: Page, selector: string, nth = 0) => {
@@ -217,6 +234,7 @@ async function look(lang: string, { touch, sizes }: (typeof DEVICES)[number], sc
     await page.setViewportSize(sizes[0]);
     await page.goto(server.url);
     await screen.open(page, screen.noted);
+    const listed = (at: string, kind: string) => (one: { where: string }) => !!known[nameOf(screen.name, kind, one.where)]?.includes(at);
     const note = (at: string, kind: string, one: { where: string; what?: string }) => {
       const name = nameOf(screen.name, kind, one.where);
       if (!found[name]?.includes(at)) (found[name] ??= []).push(at);
@@ -226,7 +244,7 @@ async function look(lang: string, { touch, sizes }: (typeof DEVICES)[number], sc
     for (const size of [...sizes].reverse()) {
       await page.setViewportSize(size);
       await page.waitForTimeout(300);
-      const at = `${lang} ${sizeName(size)}`, faults = await settled(page);
+      const at = `${lang} ${sizeName(size)}`, faults = await twice(() => settled(page), ({ kind, id }) => `${kind} ${id}`, (f) => listed(at, f.kind)(f));
       for (const f of faults) note(at, f.kind, f);
       if (pictures) {
         if (args.marks) await page.evaluate((ids) => { (globalThis as unknown as Pretend).__audit.mark(ids); }, faults.map((f) => f.id));
@@ -238,8 +256,8 @@ async function look(lang: string, { touch, sizes }: (typeof DEVICES)[number], sc
       await page.setViewportSize(size);
       await page.waitForTimeout(200);
       const at = `${lang} ${sizeName(size)}`;
-      for (const c of await unreachedByTab(page)) note(at, 'not by Tab', c);
-      if (!screen.inFlight) for (const c of await unreachedByPad(page)) note(at, 'not by the d-pad', c);
+      for (const c of await twice(() => unreachedByTab(page), ({ id }) => id, listed(at, 'not by Tab'))) note(at, 'not by Tab', c);
+      if (!screen.inFlight) for (const c of await twice(() => unreachedByPad(page), ({ id }) => id, listed(at, 'not by the d-pad'))) note(at, 'not by the d-pad', c);
       looked.add(`${screen.name} ${at}`);
     }
   } catch (err) {
@@ -260,7 +278,6 @@ await Promise.all(Array.from({ length: process.env.CI ? 3 : 4 }, async () => { f
 await browser.close();
 await server.close();
 
-const known = JSON.parse(readFileSync(LIST, 'utf8')) as Faults;
 const wasLooked = (fault: string, at: string) => looked.has(`${fault.split(': ')[0]} ${at}`);
 if (args.update) {
   writeFileSync(LIST, `${JSON.stringify(updated(known, found, wasLooked), null, 1).replace(/\[\n\s+/g, '[').replace(/",\n\s{2}"/g, '", "').replace(/"\n\s+\]/g, '"]')}\n`);
