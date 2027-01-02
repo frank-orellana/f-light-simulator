@@ -251,8 +251,10 @@ async function play(run: Run) {
       .catch(async () => note(run, `paused with no way back: ${await words(page)}`));
   } catch (err) {
     // Where: under an open screen the page's words are the menu's.
-    const at = /(?:screens|geodata|playthrough)\.ts:\d+/.exec((err as Error).stack ?? '')?.[0];
-    note(run, `stuck${at ? ` at ${at}` : ''}: ${String(err).split('\n')[0]}: ${await words(page).catch(() => 'the page is gone')}`);
+    const at = (err as Error).stack?.match(/(?:screens|geodata|playthrough)\.ts:\d+/g)?.slice(0, 3).join(' < ');
+    // And what Playwright waited for, each reason once: what lies over a button, say.
+    const why = [...new Set(String((err as Error).message).split('\n').slice(1).map((line) => line.replace(/^[\s\d×-]+/, '').slice(0, 200)).filter(Boolean))].slice(-8).join(' | ');
+    note(run, `stuck${at ? ` at ${at}` : ''}: ${String(err).split('\n')[0]} ${why}: ${await words(page).catch(() => 'the page is gone')}`);
   } finally {
     await page.close();
     console.log(`${[...problems.values()].some((names) => names.has(run.name)) ? 'FAIL' : 'ok  '} ${run.name.padEnd(28)} ${Math.round((Date.now() - started) / 1000)} s`);
