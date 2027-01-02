@@ -1,5 +1,5 @@
-// The watch on the computer's temperature, `pnpm load --heat`: a reading every 2 s, its averages over 1, 5 and
-// 10 min, and an event when one reaches its limit and when it is cool again. In ~/.f-light/heat: settings.json (the limits),
+// The watch on the computer's temperature, `pnpm load --heat`: a reading every 2 s, its averages over 3, 10 and
+// 20 min, and an event when one reaches its limit and when it is cool again. In ~/.f-light/heat: settings.json (the limits),
 // now.json (the last reading), events.log (a line for each event, to listen to), YYYY-MM-DD.csv (every reading, to plot).
 import { spawn, type ChildProcess } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
