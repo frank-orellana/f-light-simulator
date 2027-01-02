@@ -412,7 +412,7 @@ export function standsAt(cover: Uint8Array, u: number, v: number, width: number,
  * high as this, m: of a lower one the map mostly does not know the height, and what a tower leaves bare is its low foot. Held against San
  * Francisco's scan, four fifths of what is then kept is built, and about as high; of all rests half.
  */
-const REST_WIDTH = 9, REST_AREA = 400, REST_SHARE = 0.25, REST_LOW = 8, REST_HIGH = 40;
+const REST_WIDTH = 9, REST_AREA = 400, REST_SHARE = 0.25, REST_LOW = 9, REST_HIGH = 40;
 /** One of the map's boxes on its tile: its middle as shares of the tile's sides, its size in m. */
 interface MapBox { u: number; v: number; width: number; length: number; heading: number; eave: number; ridge: number }
 /**
