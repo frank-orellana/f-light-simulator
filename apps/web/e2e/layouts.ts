@@ -9,7 +9,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import type { BrowserContext, Page } from 'playwright';
+import type { Page } from 'playwright';
 import { defaultProfile, type Profile } from '@f-light/core/profile';
 import { withPreset } from '@f-light/core/settings';
 import { help } from '../../../scripts/help.ts';
@@ -36,6 +36,16 @@ const SLOW = process.env.CI ? 90_000 : 30_000;
 const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 
 interface Pretend { __down: number[]; __audit: AuditTools }
+/** In the page, before its scripts: the welcome stays. It goes by itself after 3 s, unless a key is pressed in it. */
+function holdWelcome() {
+  new MutationObserver((_, watch) => {
+    const card = document.querySelector('.welcome [role=dialog]');
+    if (!card) return;
+    watch.disconnect();
+    card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
+    card.closest('.welcome')!.classList.add('held');
+  }).observe(document, { childList: true, subtree: true });
+}
 /** In the page, before its scripts: a gamepad at rest, whose buttons are in __down. */
 function pretend() {
   Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); // automation: the game would ignore controllers
@@ -89,19 +99,16 @@ async function unreachedByPad(page: Page): Promise<Control[]> {
   await page.evaluate(() => { (document.activeElement as HTMLElement | null)?.blur(); });
   const first = await press(undefined, DPAD[0]) ?? await press(undefined, DPAD[0]);
   if (!first) return all;
-  const been = new Set([first.id]), queue = [first];
-  left.delete(first.id);
-  while (queue.length && left.size) {
-    const from = queue.shift()!;
-    // Left and right change a slider or a list: they lead nowhere, and would change the settings.
-    for (const button of from.slides ? [13, 12] : DPAD) {
-      const to = await press(from.id, button);
-      if (!to || been.has(to.id)) continue;
-      been.add(to.id);
-      left.delete(to.id);
-      queue.push(to);
-      if (!left.size) break;
-    }
+  // On from the one just reached, as a player goes: most presses get somewhere new. Back to an earlier one where none does.
+  const been = new Set([first.id]), way: { from: Control; tries: number[] }[] = [];
+  /** Left and right change a slider or a list: they lead nowhere, and would change the settings. */
+  const reach = (from: Control) => { been.add(from.id); left.delete(from.id); way.push({ from, tries: from.slides ? [13, 12] : [...DPAD] }); };
+  reach(first);
+  while (way.length && left.size) {
+    const { from, tries } = way.at(-1)!, button = tries.shift();
+    if (button === undefined) { way.pop(); continue; }
+    const to = await press(from.id, button);
+    if (to && !been.has(to.id)) reach(to);
   }
   return [...left.values()];
 }
@@ -149,7 +156,7 @@ const racer: Profile['flight'] = { aircraft: 'racer', mode: 'freeflight', map: '
 /** inFlight: the controller flies there, and its Start opens the menu: the d-pad goes through nothing. */
 interface Screen { name: string; open: Open; profile?: Partial<Profile>; noted?: true; inFlight?: true }
 const SCREENS: Screen[] = [
-  { name: 'welcome', profile: { showWelcome: true }, open: async (page) => { await page.locator('.welcome').waitFor(); await page.keyboard.press('Shift'); } }, // any key stops its countdown
+  { name: 'welcome', profile: { showWelcome: true }, open: (page) => page.locator('.welcome.held').waitFor() },
   { name: 'menu, flight modes', open: toModes },
   { name: 'menu, training', open: mode(0) },
   { name: 'menu, free flight', open: mode(1) },
@@ -182,8 +189,14 @@ const found: Faults = {}, said = new Map<string, string>(), looked = new Set<str
 const pictures = args.pictures && join(process.cwd(), args.pictures);
 if (pictures) mkdirSync(pictures, { recursive: true });
 
-async function look(context: BrowserContext, lang: string, sizes: (typeof DEVICES)[number]['sizes'], screen: Screen) {
-  const started = Date.now(), page = await context.newPage();
+async function look(lang: string, { touch, sizes }: (typeof DEVICES)[number], screen: Screen) {
+  const started = Date.now();
+  // Each in a browser of its own, as it were: what the last one kept would be there too.
+  const context = await browser.newContext({ locale: lang === 'es' ? 'es-ES' : 'en-US', userAgent: WINDOWS, hasTouch: touch, isMobile: touch, reducedMotion: 'reduce' });
+  await context.addInitScript(pretend);
+  await context.addInitScript(auditTools);
+  await context.addInitScript(holdWelcome);
+  const page = await context.newPage();
   page.setDefaultTimeout(SLOW);
   const profile = defaultProfile();
   await page.addInitScript((text) => { localStorage.setItem('f-light.profile', text); }, JSON.stringify({
@@ -220,9 +233,9 @@ async function look(context: BrowserContext, lang: string, sizes: (typeof DEVICE
       looked.add(`${screen.name} ${at}`);
     }
   } catch (err) {
-    broken.push(`${screen.name}, ${lang} ${sizes.map(sizeName).join(' and ')}: ${String(err).split('\n').slice(0, 2).join(' ')}`);
+    broken.push(`${screen.name}, ${lang} ${sizes.map(sizeName).join(' and ')}: ${String(err).split('\n').slice(0, 12).join(' ')}`);
   } finally {
-    await page.close();
+    await context.close();
     console.log(`${lang} ${sizes.map(sizeName).join(' and ').padEnd(19)} ${screen.name.padEnd(34)} ${Math.round((Date.now() - started) / 1000)} s`);
   }
 }
@@ -230,13 +243,7 @@ async function look(context: BrowserContext, lang: string, sizes: (typeof DEVICE
 const screens = SCREENS.filter((s) => !positionals.length || positionals.some((words) => s.name.includes(words)));
 if (!screens.length) throw new Error(`Nothing is called ${positionals.join(', ')}`);
 const server = await devServer(), browser = await launch(!!process.env.CI);
-const contexts = await Promise.all(LANGUAGES.flatMap((lang) => DEVICES.map(async ({ touch, sizes }) => {
-  const context = await browser.newContext({ locale: lang === 'es' ? 'es-ES' : 'en-US', userAgent: WINDOWS, hasTouch: touch, isMobile: touch, reducedMotion: 'reduce' });
-  await context.addInitScript(pretend);
-  await context.addInitScript(auditTools);
-  return { context, lang, sizes };
-})));
-const todo = screens.flatMap((screen) => contexts.map((c) => () => look(c.context, c.lang, c.sizes, screen)));
+const todo = screens.flatMap((screen) => LANGUAGES.flatMap((lang) => DEVICES.map((device) => () => look(lang, device, screen))));
 await todo.shift()!(); // alone: a server just started prepares each file when first asked
 // GitHub's computers have four cores, and draw with them.
 await Promise.all(Array.from({ length: process.env.CI ? 3 : 4 }, async () => { for (let next = todo.shift(); next; next = todo.shift()) await next(); }));

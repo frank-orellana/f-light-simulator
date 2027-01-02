@@ -359,5 +359,7 @@ function drop() {
   font: inherit; color: inherit; cursor: pointer; min-height: 36px; padding: 0 14px;
   border-radius: 8px; border: 1px solid #fff3; background: #ffffff14;
 }
+.toolbar :slotted(button) { position: relative; }
+.toolbar :slotted(button)::after { content: ''; position: absolute; inset: calc((100% - 44px) / 2) 0; } /* as in fingers.css */
 .toolbar .done { border: 0; background: #2a8cff; font-weight: 600; }
 </style>

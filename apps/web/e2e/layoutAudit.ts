@@ -98,7 +98,8 @@ export function auditTools() {
     return over > SIDE ? `${Math.round(over)} px of "${clean(words)}"` : undefined;
   }
 
-  const controlsIn = (root: Element) => [...root.querySelectorAll<HTMLElement>(CONTROL)].filter((el) => inSight(el) && !(el as HTMLButtonElement).disabled && !el.closest('[inert]'));
+  /** Not the view of the flight, which everything lies over, though it takes the focus. */
+  const controlsIn = (root: Element) => [...root.querySelectorAll<HTMLElement>(CONTROL)].filter((el) => !el.matches('canvas') && inSight(el) && !(el as HTMLButtonElement).disabled && !el.closest('[inert]'));
   /** As large as a finger finds it: its label counts, and an invisible part that makes it larger. */
   function target(el: Element) {
     let w = 0, h = 0;
@@ -139,7 +140,8 @@ export function auditTools() {
     }
     // Over one another: words with words, controls with controls.
     const words = all.map((one) => ({ ...one, box: shownPart(one.el, one.box) })).filter(({ box }) => shows(box));
-    const boxes = controls.filter((el) => !(el.matches('input') && el.closest('label'))).map((el) => ({ el, text: sayOf(el), box: shownPart(el, el.getBoundingClientRect()) })).filter(({ box }) => shows(box));
+    // The layout editor's elements are there to be moved about, its toolbar too.
+    const boxes = controls.filter((el) => !(el.matches('input') && el.closest('label')) && !el.matches('.osd.editing > .item')).map((el) => ({ el, text: sayOf(el), box: shownPart(el, el.getBoundingClientRect()) })).filter(({ box }) => shows(box));
     for (const [list, x, y] of [[words, 3, 4], [boxes, 3, 3]] as const) {
       for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
         const a = list[i], b = list[j];

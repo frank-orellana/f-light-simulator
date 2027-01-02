@@ -550,7 +550,7 @@ h1 { margin: 0; font-size: 18px; line-height: 1.1; }
   .own :deep(button), .own :deep(select), .own :deep(input[type=text]) { min-height: 32px; padding: 0 8px; }
   .left { padding: 6px; gap: 4px; }
   .tabs { padding: 5px 8px; gap: 4px; }
-  .scroll { padding: 0 8px 8px; }
+  .scroll { padding: 0 8px 8px 12px; } /* beside the bug report's tab */
   .sub { display: none; }
 }
 @container setup (max-height: 420px) { .left .centre span { display: none; } }
