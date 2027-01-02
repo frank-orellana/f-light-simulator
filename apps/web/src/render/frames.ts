@@ -4,13 +4,10 @@ import type { Engine } from '@babylonjs/core/Engines/engine';
 import type { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { Scene } from '@babylonjs/core/scene';
+import { tellOnce } from '../platform/eachFrame.ts';
 
 /** ms of frames that all fail until onFailing is told; a pause between two of them (a hidden page) counts for A_PAUSE at most. */
 const FAILING_MS = 3000, A_PAUSE = 500;
-/** Kinds of error told a page, in case each frame has another. */
-const MOST_KINDS = 20;
-/** Errors with the same last calls are one kind: as many as a report shows (describeError). */
-const CALLS = 4;
 
 type Frame = (time: number, xrFrame?: XRFrame) => void;
 /** Babylon's own, not in its types. */
@@ -21,18 +18,6 @@ interface Insides {
 }
 interface SceneInsides { _singleViewSceneUbo: UniformBuffer; _viewPassId: number; _intermediateRendering: boolean }
 
-const told = new Set<string>();
-/**
- * As an error nobody caught, which it was: to telemetry (platform/errors.ts), the console and the tests that listen for page
- * errors. Once for each kind, not once a frame.
- */
-function tell(error: unknown) {
-  const kind = (error instanceof Error && error.stack?.split('\n').filter((line) => /:\d+:\d+/.test(line)).slice(0, CALLS).join()) || String(error);
-  if (told.has(kind) || told.size >= MOST_KINDS) return;
-  told.add(kind);
-  reportError(error);
-}
-
 /**
  * Draws the scene for as long as its engine runs: draw() each frame, on the screen and in VR. One that throws is told
  * and left as it is, and the next comes all the same. draw gives false for a frame it left out (a frame-rate limit).
@@ -42,7 +27,7 @@ export function drawFrames(scene: Scene, draw: () => unknown, onFailing?: () => 
   const engine = scene.getEngine() as Engine, insides = engine as unknown as Insides;
   let failing = 0, failedAt: number | undefined;
   const failed = (error: unknown) => {
-    tell(error);
+    tellOnce(error);
     const now = performance.now(), before = failing;
     if (failedAt !== undefined) failing += Math.min(now - failedAt, A_PAUSE);
     failedAt = now;
