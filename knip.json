@@ -9,7 +9,7 @@
       "includeEntryExports": true
     },
     "apps/desktop": {
-      "entry": ["build.ts", "open.ts", "preload.cjs", "servers.ts", "signIn.ts"]
+      "entry": ["build.ts", "open.ts", "preload.cjs", "screens.cjs", "servers.ts", "signIn.ts"]
     },
     "apps/server": {
       "entry": ["node/server.ts", "node/database.ts", "scripts/{controllerChecks,nodeDeploy,testDatabase}.ts"]

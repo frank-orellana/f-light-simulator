@@ -418,6 +418,7 @@
         { "name": "--cross", "description": "A flight of 12 km away from the map over made-up ground, photos, trees, houses and streets that stream in: frames and tasks over 50 and 100 ms. Fails when tiles are asked for while the camera stands still." },
         { "name": "--first", "description": "How smooth the menu until Fly and a flight's first 30 s are, cold and warm, as played: long frames and the time lost in them (use with --map, --preset, --against, --runs). Firefox fills the main screen meanwhile." },
         { "name": "--browser <name>", "description": "With --first: firefox (default) or chromium (without a window).", "example": "--browser chromium" },
+        { "name": "--screen", "description": "Real frames a second in a visible full-screen window on the screen of ~/.f-light/test-screen, woken and kept on: median, p99 and longest of the time between frames (with --only, --map, --preset). Fails when an empty page there does not get the screen's own rate." },
         { "name": "--why", "description": "With --first: also what ran in each long frame (slower)." },
         { "name": "--fly <seconds>", "description": "With --first: when Fly is pressed, after the menu's aircraft is there (10).", "example": "--fly 1.5" },
         { "name": "--cold", "description": "With --first: only the first visit, with nothing kept from an earlier one." },
