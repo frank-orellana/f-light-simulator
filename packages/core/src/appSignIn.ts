@@ -8,11 +8,11 @@ export type AppSignInProvider = 'google' | 'steam';
  * ever sends a browser to one of these: never to an address that came with a request.
  */
 export const APP_IDS = [
-  'com.flightsimulator.flight',
-  'com.flightsimulator.flight.dev',
-  'com.flightsimulator.flight.test',
-  'com.flightsimulator.flight.debug', // Android, built from source
-  'com.flightsimulator.flight.unpackaged', // the desktop app run from source
+  'com.cadetflight.simulator',
+  'com.cadetflight.simulator.dev',
+  'com.cadetflight.simulator.test',
+  'com.cadetflight.simulator.debug', // Android, built from source
+  'com.cadetflight.simulator.unpackaged', // the desktop app run from source
 ] as const;
 export type AppId = typeof APP_IDS[number];
 

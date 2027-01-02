@@ -1,4 +1,4 @@
-package com.flightsimulator.flight;
+package com.cadetflight.simulator;
 
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;

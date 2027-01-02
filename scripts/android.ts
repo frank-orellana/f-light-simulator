@@ -54,7 +54,7 @@ if (process.platform === 'win32') {
   execFileSync('./gradlew', task, { cwd, env, stdio: 'inherit' });
 }
 const built = join(cwd, 'app/build/outputs/apk/debug/app-debug.apk');
-const apk = channel ? join(cache, `f-light-${channel}.apk`) : built; // Gradle clears its own folder on the next build
+const apk = channel ? join(cache, `cadet-flight-${channel}.apk`) : built; // Gradle clears its own folder on the next build
 if (channel) {
   mkdirSync(cache, { recursive: true });
   copyFileSync(built, apk);

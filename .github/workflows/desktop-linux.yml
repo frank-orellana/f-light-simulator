@@ -34,4 +34,4 @@ jobs:
         run: |
           ls -l apps/desktop/out/players/*.AppImage
           unshare -Ur true && echo 'With the sandbox.' || echo 'This system allows no sandbox: without it.'
-          xvfb-run -a --server-args='-screen 0 1600x1000x24' sh -c 'openbox & sleep 2; node apps/desktop/smoke.ts apps/desktop/out/players/f-light-*.AppImage'
+          xvfb-run -a --server-args='-screen 0 1600x1000x24' sh -c 'openbox & sleep 2; node apps/desktop/smoke.ts apps/desktop/out/players/cadet-flight-*.AppImage'

@@ -1,4 +1,4 @@
-package com.flightsimulator.flight;
+package com.cadetflight.simulator;
 
 import android.Manifest;
 import android.content.pm.PackageManager;
@@ -39,7 +39,7 @@ public class MainActivity extends BridgeActivity {
     /** The dev app's own (app/src/dev); the others are built without it. */
     private void registerUpdates() {
         try {
-            registerPlugin(Class.forName("com.flightsimulator.flight.UpdatesPlugin").asSubclass(Plugin.class));
+            registerPlugin(Class.forName("com.cadetflight.simulator.UpdatesPlugin").asSubclass(Plugin.class));
         } catch (ClassNotFoundException e) {
             // not the dev app
         }

@@ -48,7 +48,7 @@ const readText = (/** @type {string} */ path) => { try { return readFileSync(pat
 // Lift the browser autoplay gesture gate so gamepad-only players hear sound right away.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 // Windows' taskbar groups windows by this: the installer's shortcut has the same (build.ts, appId).
-const id = app.isPackaged ? JSON.parse(readText(join(__dirname, 'package.json'))).appId : 'com.flightsimulator.flight.unpackaged';
+const id = app.isPackaged ? JSON.parse(readText(join(__dirname, 'package.json'))).appId : 'com.cadetflight.simulator.unpackaged';
 app.setAppUserModelId(id);
 
 /** @type {ReturnType<typeof import('./signIn.ts').startSignIn>} */

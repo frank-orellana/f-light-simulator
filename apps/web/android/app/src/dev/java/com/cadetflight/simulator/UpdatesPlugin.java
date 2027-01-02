@@ -1,4 +1,4 @@
-package com.flightsimulator.flight;
+package com.cadetflight.simulator;
 
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
@@ -36,9 +36,9 @@ import java.util.Set;
  */
 @CapacitorPlugin(name = "Updates")
 public class UpdatesPlugin extends Plugin {
-    private static final String BASE = "com.flightsimulator.flight.";
+    private static final String BASE = "com.cadetflight.simulator.";
     private static final List<String> CHANNELS = Arrays.asList("dev", "test");
-    private static final String STATUS = "com.flightsimulator.flight.INSTALL_STATUS";
+    private static final String STATUS = "com.cadetflight.simulator.INSTALL_STATUS";
     private boolean busy;
 
     /** What Android's installer says: that it must ask the player, or how it went. An update of this app ends it before that. */

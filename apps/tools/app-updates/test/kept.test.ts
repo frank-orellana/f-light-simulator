@@ -38,7 +38,7 @@ test('for Windows the installer and the portable exe are kept together, beside A
   assert.deepEqual(now(), ['setup c', 'portable c']);
   assert.equal(keptWindows('test', folder), undefined);
   assert.equal(readFileSync(fileOf(keptApp('dev', folder)!, folder), 'utf8'), 'android');
-  assert.equal(readdirSync(folder).filter((name) => name.startsWith('f-light-')).length, 3);
+  assert.equal(readdirSync(folder).filter((name) => name.startsWith('cadet-flight-')).length, 3);
   rmSync(fileOf(keptWindows('dev', folder)!.portable, folder));
   assert.equal(keptWindows('dev', folder), undefined, 'one of the two is gone: neither is offered');
 });
