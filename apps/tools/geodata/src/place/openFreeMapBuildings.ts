@@ -1,58 +1,24 @@
 // Minimal zero-dependency Mapbox Vector Tile (MVT v2) building reader for OpenFreeMap
-// (https://tiles.openfreemap.org/planet -> z14 PBF tiles, ODbL 1.0 / OpenStreetMap).
+// (z14 tiles of its weekly file of the whole world, ODbL 1.0 / OpenStreetMap).
 //
 // Extracts building footprint polygons and real `render_height` values from the MVT `building`
 // layer, turns each outer ring into boxes in metres (footprints.ts), and encodes the tile into
 // our compact FLWB binary format (packages/core/src/worldBuildings.ts).
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gunzipSync } from 'node:zlib';
 import { keepFile } from '../keepFile.ts';
 import { BUILD_CACHE } from '../paths.ts';
+import { planetTile } from '../planetFile.ts';
 import {
   encodeWorldBuildings, random, tileBounds, type BuildingKind, type TileKey, type WorldBuilding,
 } from './simCore.ts';
 import { boxes, joinRoofs, rectangle, rise, separate, type Footprint, type Part, type Point } from './footprints.ts';
 import { network, sleep } from './tiles.ts';
 
-const TILEJSON_URL = 'https://tiles.openfreemap.org/planet';
-const UA = 'geodata world buildings baker';
-const TILEJSON_MAX_AGE_MS = 7 * 24 * 3600 * 1000;
-
-let cachedTemplate: string | undefined;
-/** Whether cachedTemplate was fetched from OpenFreeMap by this process, not read from the cache file. */
-let templateFresh = false;
-
 /**
- * The tile URL template from OpenFreeMap's TileJSON, which names a dated planet build. Kept a
- * week in the cache; refresh: fetch it again now (a tile at the old build was missing).
- */
-async function getTileUrlTemplate(refresh = false): Promise<string> {
-  if (cachedTemplate && !refresh) return cachedTemplate;
-  const cacheFile = join(BUILD_CACHE, 'openfreemap', 'tilejson.json');
-  if (!refresh && !network.noCache && existsSync(cacheFile)) {
-    const age = Date.now() - statSync(cacheFile).mtimeMs;
-    if (network.offline || age < TILEJSON_MAX_AGE_MS) {
-      const j = JSON.parse(readFileSync(cacheFile, 'utf8')) as { tiles?: string[] };
-      if (j.tiles?.[0]) return (cachedTemplate = j.tiles[0]);
-    }
-  }
-  if (network.offline) throw new Error('offline, and OpenFreeMap tilejson not cached');
-  const res = await fetch(TILEJSON_URL, { headers: { 'User-Agent': UA } });
-  if (!res.ok) throw new Error(`OpenFreeMap tilejson HTTP ${res.status}`);
-  const text = await res.text();
-  const j = JSON.parse(text) as { tiles?: string[] };
-  if (!j.tiles?.[0]) throw new Error('OpenFreeMap tilejson missing tiles[]');
-  keepFile(cacheFile, text);
-  templateFresh = true;
-  return (cachedTemplate = j.tiles[0]);
-}
-
-/**
- * The z14 vector tile, from the build cache or OpenFreeMap; null when OpenFreeMap has no tile
- * there (kept as an empty file). Throws when it could not be fetched (offline, errors, or a
- * planet build that is gone), so the caller bakes nothing and asks again next time instead of
- * keeping an empty tile for good.
+ * The vector tile, from the build cache or OpenFreeMap's weekly file (planetFile.ts); null when that has no tile
+ * there (kept as an empty file). Throws when it could not be read (offline, errors), so the caller bakes
+ * nothing and asks again next time instead of keeping an empty tile for good.
  */
 export async function fetchCachedOpenFreeMapPbf(tile: TileKey): Promise<Buffer | null> {
   const file = join(BUILD_CACHE, 'openfreemap', String(tile.z), String(tile.y), `${tile.x}.pbf`);
@@ -60,32 +26,16 @@ export async function fetchCachedOpenFreeMapPbf(tile: TileKey): Promise<Buffer |
     const buf = readFileSync(file);
     return buf.length ? buf : null;
   }
-  if (network.offline) throw new Error('offline, and OpenFreeMap tile not cached');
-  let tpl = await getTileUrlTemplate();
-  let status = 0;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const url = tpl.replace('{z}', String(tile.z)).replace('{x}', String(tile.x)).replace('{y}', String(tile.y));
-    const res = await fetch(url, { headers: { 'User-Agent': UA } });
-    status = res.status;
-    if (res.status === 404 && !templateFresh) {
-      // The cached TileJSON may name a planet build OpenFreeMap has since removed.
-      tpl = await getTileUrlTemplate(true);
-      continue;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const buf = await planetTile(tile, network.offline);
+      keepFile(file, buf ?? Buffer.alloc(0));
+      return buf ?? null;
+    } catch (err) {
+      if (network.offline || attempt === 3) throw new Error(`OpenFreeMap tile ${tile.z}/${tile.x}/${tile.y}: ${(err as Error).message}`, { cause: err });
+      await sleep(1000 * attempt);
     }
-    if (res.status === 404 || res.status === 204) {
-      keepFile(file, Buffer.alloc(0));
-      return null;
-    }
-    if (res.ok) {
-      const raw = Buffer.from(await res.arrayBuffer());
-      const buf = raw.length >= 2 && raw[0] === 0x1f && raw[1] === 0x8b ? gunzipSync(raw) : raw;
-      keepFile(file, buf);
-      await sleep(30);
-      return buf;
-    }
-    await sleep(1000 * (attempt + 1));
   }
-  throw new Error(`OpenFreeMap tile ${tile.z}/${tile.x}/${tile.y}: HTTP ${status}`);
 }
 
 // --- Minimal Protobuf & MVT v2 decoder: every layer the place builder reads (buildings, aeroways, roads, water) ---

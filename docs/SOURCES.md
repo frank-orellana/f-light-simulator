@@ -32,7 +32,9 @@ No source of wall colours or photos that we may use was found; none was searched
 `D:\dev\flight-simulator\data\openfreemap\20261227_080001_pt\tiles.pmtiles`: OpenFreeMap's weekly planet file (88.2 GB, OpenStreetMap as of
 21 December 2026, zoom 0 to 14), kept in case their terms change and to search it without their server (Frank, 2027-01-02). Checksum
 verified; their terms of that day lie beside it. **Read only, shared by all copies.** ODbL: credit, and share-alike on a database we ship.
-The bakes still read the server. `~/.f-light/orchestrator-tools/get-planet.sh VERSION` fetches another week's, and goes on where it stopped.
+The place builder and the streamed tiles read it, once `"planets": "D:/dev/flight-simulator/data/openfreemap"` stands in
+`~/.f-light-sim/settings.json`; a computer without a copy reads the few parts it needs of the same file on OpenFreeMap's site, never their tile
+server (`planetFile.ts`). `~/.f-light/orchestrator-tools/get-planet.sh VERSION` fetches another week's, and goes on where it stopped.
 
 ## The Tiltshift library
 

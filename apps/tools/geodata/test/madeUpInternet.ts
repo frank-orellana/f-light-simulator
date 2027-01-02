@@ -1,6 +1,9 @@
 // For buildPlaceOut.test.ts: every download answers at once, a grey photo, ground at sea level and a road bridge through each map tile.
 // MADE_UP_ANSWER, '503 some.server': what that server answers instead.
 import sharp from 'sharp';
+import { madeUpPlanet, planetSite } from './madeUpPlanet.ts';
+
+process.env.F_LIGHT_PLANETS = ''; // not this computer's own
 
 const flat = (r: number, g: number, b: number) => sharp({ create: { width: 256, height: 256, channels: 3, background: { r, g, b } } });
 const photo = new Uint8Array(await flat(120, 120, 120).jpeg().toBuffer()), ground = new Uint8Array(await flat(128, 0, 0).png().toBuffer());
@@ -21,11 +24,13 @@ globalThis.setTimeout = ((run: () => void) => setTimeout(run, 0)) as typeof glob
 
 const [status, server] = process.env.MADE_UP_ANSWER?.split(' ') ?? [];
 
-globalThis.fetch = (async (address: string | URL) => {
+const planet = { '20270103_080001_pt': madeUpPlanet([{ tile: 0, run: 4 ** 15, data: map }]) }; // the same tile everywhere
+
+globalThis.fetch = (async (address: string | URL, how?: RequestInit) => {
   const url = String(address);
   if (server && url.includes(server)) return new Response(null, { status: Number(status) });
-  if (url.endsWith('/planet')) return Response.json({ tiles: ['https://map.test/{z}/{x}/{y}.pbf'] });
-  if (url.endsWith('.pbf')) return new Response(map);
+  const part = planetSite(planet, url, how);
+  if (part) return part;
   if (url.includes('terrarium')) return new Response(ground);
   if (url.includes('list-type=2')) return new Response('<ListBucketResult></ListBucketResult>');
   if (/\/\d+\/\d+\/\d+|bbox/i.test(url)) return new Response(photo);

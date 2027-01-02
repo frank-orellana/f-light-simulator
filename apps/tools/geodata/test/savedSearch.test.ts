@@ -24,7 +24,7 @@ globalThis.fetch = (async (address: string | URL, init?: RequestInit) => {
     registered.push(String(init?.body));
     return down ? new Response(null, { status: 503 }) : Response.json({ searchid: `pc1.${Math.floor(Date.now() / 1000) + 86_400}.${++made}` });
   }
-  if (mapDown && /planet$|\.pbf$/.test(url)) return new Response(null, { status: 503 });
+  if (mapDown && url.includes('openfreemap')) return new Response(null, { status: 503 });
   const id = /\/mosaic\/([^/]+)\//.exec(url)?.[1];
   if (!id) return photos(address, init);
   tiles.push(id);
