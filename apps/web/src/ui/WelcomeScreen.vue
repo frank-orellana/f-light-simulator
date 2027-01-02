@@ -141,7 +141,8 @@ const SKY_ART = [
 }
 h1 { margin: 0; font: 700 34px/1.1 'Barlow Condensed', Barlow, sans-serif; text-wrap: balance; }
 p { margin: 0; font-size: 15px; color: #a9bac9; }
-a { color: #6fd0ff; }
+a { position: relative; color: #6fd0ff; }
+a::after { content: ''; position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 100%; height: 44px; } /* a finger's height */
 a:hover { color: #a8e2ff; }
 button {
   position: relative; overflow: hidden; min-height: 48px; padding: 0 18px; cursor: pointer;
@@ -149,7 +150,7 @@ button {
 }
 .primary { background: #ff8a3d; border-color: #ff8a3d; color: #1a0d02; }
 .progress { position: absolute; left: 0; bottom: 0; height: 3px; background: #6fd0ff; transition: width 1s linear; }
-label { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; color: #a9bac9; }
+label { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: #a9bac9; }
 
 /* The wheel of controllers: one at a time in front, the others going round behind. */
 .hero { position: relative; flex: 1 0 190px; width: 100%; max-width: 900px; container-type: size; pointer-events: none; overflow: hidden; }
@@ -247,7 +248,7 @@ label { display: flex; align-items: center; gap: 8px; min-height: 32px; font-siz
   h1 { font-size: 21px; }
   p { font-size: 12px; }
   .actions { flex-direction: row; }
-  .actions button { flex: 1; min-height: 40px; font-size: 13px; padding: 0 8px; }
+  .actions button { flex: 1; min-height: 44px; font-size: 13px; padding: 0 8px; }
   .item span { font-size: 13px; }
 }
 </style>

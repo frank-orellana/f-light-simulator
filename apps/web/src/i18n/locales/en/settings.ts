@@ -112,6 +112,8 @@ export const settings = {
     editLayout: 'Edit layout',
     layoutHint: 'Drag the elements to move them, or tap one to change its size. This box can be moved too.',
     sizeOf: (item: string) => `Size of ${item}`,
+    across: 'Left to right',
+    down: 'Up and down',
     layoutFor: 'Layout for',
     layoutCategories: { airplane: 'Airplanes', helicopter: 'Helicopters', drone: 'Drones' },
     editingLayout: {
@@ -196,6 +198,7 @@ export const settings = {
   onScreenSticks: 'On-screen sticks',
   onScreenSticksNote: 'Shown while flying. Touch or drag them to fly; with a controller, they show its sticks.',
   stickMode: 'Stick mode',
+  stickModeName: (mode: number) => `Mode ${mode}`,
   stickModes: {
     1: 'Mode 1: elevator and rudder left, throttle and aileron right',
     2: 'Mode 2: throttle and rudder left, elevator and aileron right',

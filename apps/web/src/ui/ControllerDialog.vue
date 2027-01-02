@@ -310,7 +310,7 @@ const deviceOptions = computed(() => props.devices.map((d) => ({ value: d.index,
 const typeOptions = computed(() => CONTROLLER_TYPES.map((k) => ({
   value: k, text: k === props.info.type ? t.detectedType(t.controllerTypes[k]) : t.controllerTypes[k],
 })));
-const modeOptions = computed(() => STICK_MODES.map((m) => ({ value: m, text: t.stickModes[m] })));
+const modeOptions = computed(() => STICK_MODES.map((m) => ({ value: m, text: t.stickModeName(m) })));
 const copyOptions = computed(() => [
   { value: '', text: t.chooseController, disabled: true }, ...props.others.map((o) => ({ value: o.key, text: o.label })),
 ]);
@@ -333,7 +333,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
 
 <template>
   <div class="cs" role="dialog" v-window="{ checks: true }" :aria-label="t.setupScreen.title">
-    <div class="app">
+    <div class="app own">
       <header class="hd">
         <button class="back" :aria-label="t.back" @click="close">‹</button>
         <div class="title">
@@ -409,6 +409,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
               <label class="field">{{ t.stickMode }}
                 <Dropdown :value="mode" :options="modeOptions" @change="mode = $event" />
               </label>
+              <p class="muted">{{ t.stickModes[mode] }}</p>
               <p class="muted">{{ modeMismatch ? t.radioModeMismatch(calibratedMode) : t.stickModeShared }}</p>
               <p v-if="!usesStickMode(type)" class="muted">{{ t.stickModeTwoSticksOnly }}</p>
               <template v-if="others.length">
@@ -445,7 +446,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
       @done="guidedDone" @exit="guided = false" @pick="pick"
     />
     <div v-if="leaving" class="veil">
-      <div class="dlg" role="dialog" v-window aria-labelledby="setup-leave">
+      <div class="dlg own" role="dialog" v-window aria-labelledby="setup-leave">
         <h2 id="setup-leave">{{ t.guided.leaving.title }}</h2>
         <button class="primary" @click="saveAndLeave">{{ t.guided.leaving.save }}</button>
         <button @click="discardAndLeave">{{ t.guided.leaving.discard }}</button>
@@ -467,13 +468,19 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   box-sizing: border-box;
 }
-.cs :deep(button), .cs :deep(select), .cs :deep(input[type=text]) {
+.own :deep(button), .own :deep(select), .own :deep(input[type=text]) {
   font: inherit; color: #eef3f7; background: #17222e; border: 1px solid #2c3d4e; border-radius: 8px;
   min-height: 32px; padding: 0 10px; box-sizing: border-box; min-width: 0; cursor: pointer;
 }
-.cs :deep(input[type=text]) { cursor: text; }
-.cs :deep(button:disabled) { opacity: .4; cursor: default; }
-.cs :deep(button:focus-visible), .cs :deep(select:focus-visible), .cs :deep(input:focus-visible) { outline: 3px solid #ff8a3d; outline-offset: 2px; }
+/* A finger's 44 px round each, as in fingers.css: these are its parts' buttons too. */
+.own :deep(button) { position: relative; }
+.own :deep(button)::after {
+  content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: max(100%, 44px); height: max(100%, 44px);
+}
+.own :deep(input[type=text]) { cursor: text; }
+.own :deep(button:disabled) { opacity: .4; cursor: default; }
+.own :deep(button:focus-visible), .own :deep(select:focus-visible), .own :deep(input:focus-visible) { outline: 3px solid #ff8a3d; outline-offset: 2px; }
 h1 { margin: 0; font-size: 18px; line-height: 1.1; }
 .muted { color: #a9bac9; font-size: 12px; }
 .hd, .ft { display: flex; align-items: center; gap: 10px; padding: 5px 12px; }
@@ -501,9 +508,10 @@ h1 { margin: 0; font-size: 18px; line-height: 1.1; }
 .centre .warn { font-size: 12px; }
 .aux { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-height: 30cqh; overflow: auto; }
 /* The Xbox or HOTAS drawing where there is room to read it, instead of the list of switches. */
-.drawn { display: none; flex: none; }
+.drawn { display: none; flex: 0 1 auto; min-height: 0; }
 @container (min-width: 420px) and (min-height: 500px) {
   .drawn { display: block; }
+  .sticks:has(+ .drawn) { flex-shrink: 0; flex-basis: auto; } /* in a low window the drawing is smaller, not the sticks over the header */
   /* SetupSticks' root is a .sticks too, and takes its own size from the rule above. */
   .sticks:has(+ .drawn) .sticks { --pad: min(30cqw, 17cqh); }
   .aux.if-small { display: none; }
@@ -539,7 +547,7 @@ h1 { margin: 0; font-size: 18px; line-height: 1.1; }
   .cs { font-size: 13px; }
   .hd, .ft { padding: 3px 8px; gap: 6px; }
   h1 { font-size: 18px; }
-  .cs :deep(button), .cs :deep(select), .cs :deep(input[type=text]) { min-height: 32px; padding: 0 8px; }
+  .own :deep(button), .own :deep(select), .own :deep(input[type=text]) { min-height: 32px; padding: 0 8px; }
   .left { padding: 6px; gap: 4px; }
   .tabs { padding: 5px 8px; gap: 4px; }
   .scroll { padding: 0 8px 8px; }
@@ -551,7 +559,7 @@ h1 { margin: 0; font-size: 18px; line-height: 1.1; }
   .narrow { display: inline; }
   .cs { font-size: 12px; }
   h1 { font-size: 16px; }
-  .cs :deep(button), .cs :deep(select), .cs :deep(input[type=text]) { min-height: 30px; border-radius: 7px; }
+  .own :deep(button), .own :deep(select), .own :deep(input[type=text]) { min-height: 30px; border-radius: 7px; }
   .sticks { --pad: min(25cqw, 42cqh, 96px); }
   .aux { gap: 3px; }
   .aux div { padding: 0 6px; font-size: 10px; border-radius: 6px; }
