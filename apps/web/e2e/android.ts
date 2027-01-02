@@ -9,9 +9,9 @@ help(import.meta.url);
 const serial = process.argv[2];
 if (!serial) throw new Error('Pass one serial from adb devices.');
 /** --test, --dev: that app (pnpm android --test, android --dev), not the players' own. */
-const id = `com.flightsimulator.flight.${process.argv.includes('--test') ? 'test' : process.argv.includes('--dev') ? 'dev' : 'debug'}`;
+const id = `com.cadetflight.simulator.${process.argv.includes('--test') ? 'test' : process.argv.includes('--dev') ? 'dev' : 'debug'}`;
 const adb = (...args: string[]) => execFileSync('adb', ['-s', serial, ...args], { encoding: 'utf8' }).trim();
-const start = () => adb('shell', 'am', 'start', '-W', '-n', id + '/com.flightsimulator.flight.MainActivity');
+const start = () => adb('shell', 'am', 'start', '-W', '-n', id + '/com.cadetflight.simulator.MainActivity');
 const sdk = Number(adb('shell', 'getprop', 'ro.build.version.sdk'));
 if (!(sdk >= 30)) throw new Error('The APK needs Android 11 or newer. Use the web game on older devices.');
 const model = adb('shell', 'getprop', 'ro.product.model');

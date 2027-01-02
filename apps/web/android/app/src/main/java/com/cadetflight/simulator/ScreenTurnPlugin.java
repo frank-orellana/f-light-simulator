@@ -1,4 +1,4 @@
-package com.flightsimulator.flight;
+package com.cadetflight.simulator;
 
 import android.content.pm.ActivityInfo;
 import com.getcapacitor.Plugin;

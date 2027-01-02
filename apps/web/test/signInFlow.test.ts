@@ -5,7 +5,7 @@ import { appReturnUrl, type AppSignInStart } from '@f-light/core/appSignIn';
 import type { AccountUser, ApiResult } from '../src/platform/account.ts';
 import { signInFlow, type AppSignInSwap } from '../src/platform/signInFlow.ts';
 
-const APP = 'com.flightsimulator.flight', CODE = 'c'.repeat(43);
+const APP = 'com.cadetflight.simulator', CODE = 'c'.repeat(43);
 const player: AccountUser = { id: 'u1', name: 'Ada', handle: null, email: 'ada@example.com', emailVerified: true, image: null };
 
 function setUp(result: ApiResult<AccountUser> = { ok: true, data: player }) {

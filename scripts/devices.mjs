@@ -103,7 +103,7 @@ function holder(locks, serial) {
 }
 
 /** Our app asks for the screen's fastest mode; Chrome holds a page at 60 on the S21 Ultra. */
-const FAST_APP = 'com.flightsimulator.flight.dev';
+const FAST_APP = 'com.cadetflight.simulator.dev';
 const FAST_SETTINGS = [['secure', 'refresh_rate_mode', '1'], ['global', 'low_power', '0'], ['global', 'low_power_sticky', '0']];
 /** Under this the screen is not at 120, and a result says nothing. */
 const FAST_FPS = 110;
@@ -145,7 +145,7 @@ async function fast(serial, target) {
   for (const [space, name, value] of FAST_SETTINGS) shell('settings', 'put', space, name, value);
   if (port) adb('-s', serial, 'reverse', `tcp:${port}`, `tcp:${port}`);
   shell('am', 'force-stop', FAST_APP); // one left on an empty page by a stopped run would stay there
-  shell('am', 'start', '-W', '-n', `${FAST_APP}/com.flightsimulator.flight.MainActivity`);
+  shell('am', 'start', '-W', '-n', `${FAST_APP}/com.cadetflight.simulator.MainActivity`);
   if (mine.forward) try { adb('-s', serial, 'forward', '--remove', `tcp:${mine.forward}`); } catch { /* gone with the cable */ }
   mine.forward = adb('-s', serial, 'forward', 'tcp:0', `localabstract:webview_devtools_remote_${shell('pidof', '-s', FAST_APP)}`);
   writeFileSync(TURNED, JSON.stringify(turned, null, 2) + '\n');

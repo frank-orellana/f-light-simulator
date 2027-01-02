@@ -42,7 +42,7 @@ static class DisplaySetup
 
     static readonly bool Spanish = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "es";
     static string T(string en, string es) { return Spanish ? es : en; }
-    const string Title = "f-light simulator";
+    const string Title = "Cadet Flight Simulator";
 
     static bool Ask(string description, bool preview)
     {

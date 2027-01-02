@@ -62,7 +62,7 @@ test('Steam starts the Steam build: it sets SteamAppId or SteamGameId', () => {
 test('the controller manager opens only when asked, and never in a packaged app', () => {
   assert.equal(policy.toolOrigin({ packaged: false, args: ['electron', '.', '--controllers'] }), 'http://localhost:5181');
   assert.equal(policy.toolOrigin({ packaged: false, args: ['electron', '.'] }), undefined);
-  assert.equal(policy.toolOrigin({ packaged: true, args: ['f-light.exe', '--controllers'] }), undefined);
+  assert.equal(policy.toolOrigin({ packaged: true, args: ['cadet-flight.exe', '--controllers'] }), undefined);
 });
 
 test('the saved window state: full screen only when it says so', () => {

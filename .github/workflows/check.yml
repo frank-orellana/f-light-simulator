@@ -150,12 +150,12 @@ jobs:
       - shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Start-Process -Wait (Get-Item apps/desktop/out/players/f-light-setup-*.exe).FullName -ArgumentList /S
-          node apps/desktop/smoke.ts (Get-ChildItem $env:LOCALAPPDATA/Programs -Recurse -Filter f-light.exe).FullName
+          Start-Process -Wait (Get-Item apps/desktop/out/players/cadet-flight-setup-*.exe).FullName -ArgumentList /S
+          node apps/desktop/smoke.ts (Get-ChildItem $env:LOCALAPPDATA/Programs -Recurse -Filter cadet-flight.exe).FullName
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           # Not -Wait: that also waits for the game it opens.
-          (Start-Process -PassThru (Get-Item apps/desktop/out/players/f-light-portable-*.exe).FullName).WaitForExit()
-          $app = (Get-ChildItem "$env:LOCALAPPDATA/f-light simulator portable" -Recurse -Filter f-light.exe).FullName
-          Get-Process f-light | Stop-Process
+          (Start-Process -PassThru (Get-Item apps/desktop/out/players/cadet-flight-portable-*.exe).FullName).WaitForExit()
+          $app = (Get-ChildItem "$env:LOCALAPPDATA/Cadet Flight Simulator portable" -Recurse -Filter cadet-flight.exe).FullName
+          Get-Process cadet-flight | Stop-Process
           node apps/desktop/smoke.ts $app
           exit $LASTEXITCODE
