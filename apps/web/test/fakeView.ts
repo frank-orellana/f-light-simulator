@@ -55,9 +55,15 @@ class Request extends EventTarget {
 // A wait for what may never come (a model's shaders: 20 s) holds up no test.
 const wait = globalThis.setTimeout;
 Object.assign(globalThis, { setTimeout: (then: () => void, ms = 0) => { const timer = wait(then, ms); if (ms > 1000) timer.unref(); return timer; } });
+/**
+ * The clock that the game sees: a frame is 16 ms, and each look at it takes a moment, so that work done in slices of a frame has an end.
+ * Not the computer's: what stays in sight for 5 s at most was gone when a busy computer took longer over the frames that the test counts.
+ */
+export const clock = { now: 0, look: 0.01 };
+performance.now = () => clock.now += clock.look;
 let next: ((now: number) => void) | undefined;
 /** One frame. */
-export const draw = () => next!(performance.now());
+export const draw = () => next!(clock.now += 16);
 Object.assign(globalThis, {
   window: globalThis, self: globalThis, ...counted('window', new EventTarget()), devicePixelRatio: 1, innerWidth: 320, innerHeight: 180,
   location: new URL('http://localhost/'), localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
