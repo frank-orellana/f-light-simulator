@@ -11,10 +11,10 @@ with and without connectivity.
 - [ ] **The new name everywhere a player sees it** (docs/DECISIONS.md, Release). In this order:
       1. the shown names: page titles, web manifest, landing page, mails, Android label, the apps' page, the tools' titles: done. Left of it:
          the names nobody may take (`packages/core/src/account.ts`) have "f-light", not "Cadet Flight";
-      2. the apps' ids and the desktop app's program and data folder, to `com.cadetflight.simulator` (Frank, 2027-01-01, for now): done; it can't change after
+      2. the apps' ids and the desktop app's program and data folder, to `com.cadetflight.simulator` (Frank, 2027-01-01, for now): it can't change after
          the first release in a store, and every installed app has to be installed anew;
-      3. the test site to `test.cadetflight.com`, with `f-light-test.frank-orellana.com` sending people on (Frank's yes, 2027-01-01), once 1 is
-         in main; the API has to allow the new address first (`apps/server/README.md`). cadetflight.com itself stays free for the beta;
+      3. the test site to `test.cadetflight.com`: done, and `f-light-test.frank-orellana.com` sends people on. cadetflight.com itself stays free for the beta. Left: the test API and
+         the map store to that domain as well (Frank's clicks in Cloudflare), before accounts are on in the test site: browsers hold the session cookie back between two domains;
       4. the files that go with a map (`LICENCE_TEXT` in `apps/tools/geodata/src/place/osmLicence.ts`), at the next rebuild of all maps.
 - [ ] **About 2027-02-01: remove the old test address** `f-light-test.frank-orellana.com` and its forwarding (Frank, 2027-01-01), a month after the
       move to `test.cadetflight.com`: in Cloudflare, and where the code, the API's allowed addresses and the docs still name it. The test API and
