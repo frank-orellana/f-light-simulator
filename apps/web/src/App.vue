@@ -94,9 +94,9 @@ import TrainingHud from './ui/TrainingHud.vue';
 import {   type TrainingInputKind } from './ui/trainingCopy';
 import TrainingSummary from './ui/TrainingSummary.vue';
 import RaceHud from './ui/RaceHud.vue';
+import BottomStrip from './ui/BottomStrip.vue';
 import BuildTag from './ui/BuildTag.vue';
 import RaceSummary from './ui/RaceSummary.vue';
-import UsageBar from './ui/UsageBar.vue';
 import VrChoice from './ui/VrChoice.vue';
 import MissionHud from './ui/MissionHud.vue';
 import MissionSummary from './ui/MissionSummary.vue';
@@ -1011,18 +1011,16 @@ function toggleOutside() {
 }
 /** The note about a controller, over the view or the menu. */
 const padNote = ref<HTMLElement>();
-const usageBarRef = ref<InstanceType<typeof UsageBar>>();
-const menuNote = computed(() => usageBarRef.value?.root ?? padNote.value);
+const strip = ref<InstanceType<typeof BottomStrip>>();
 const {
   startMenuRef, menuNavActive, backToFlight, padMenu, cardPad, flownKind, startPauses, padStart,
 } = usePadMenuNav({
-  pad, padName, padConfig, mapping, startMenuUp, starting, padNote: menuNote,
+  pad, padName, padConfig, mapping, startMenuUp, starting, padNote: computed(() => strip.value?.root ?? padNote.value),
   controlsOpen, flying, inVr, canReturn, flown, flownDrone, cancelStart,
 });
-/** The question about usage reports: over the menu and in flight, but not over what the player must read or answer first. */
-const usageBarShown = computed(() => usageAsked.value && (startMenuUp.value || flying.value) && buttonsShown.value && !welcomeUp.value
-  && !settingsOpen.value && !setupFor.value && !calibrating.value && !editingLayout.value && !inVr.value && !vrAsk.value && !gogglesOn.value && !replay.value
-  && !(flying.value && (raceDone.value || trainingComplete.value || missionDone.value)));
+/** What the strip along the bottom is about: one thing at a time. Usage reports are asked about in the menu only. */
+const stripAbout = computed(() => (usageAsked.value && startMenuUp.value && !inVr.value && !welcomeUp.value && !starting.value
+  && !(suggestCalibration.value && !padKnown.value) ? 'usage' : null));
 /** The "?" button (the controls card) is over the view. */
 const helpShown = computed(() => flying.value && !previewSlug.value && !inVr.value && !settingsOpen.value && !editingLayout.value
   && !!(cardPad.value || onComputer.value) && buttonsShown.value);
@@ -1575,6 +1573,14 @@ onErrorCaptured((_err, instance) => {
     :recordings="!!recordings" @save-recording="saveRecording" @open-recording="openRecording().catch(reportAsyncError)"
     @loading="menuLoading" @chosen="menuChose"
   />
+  <!-- After the menu: Tab comes to it last, and a controller below Fly (usePadMenuNav.ts). -->
+  <BottomStrip ref="strip" :about="stripAbout">
+    <b>{{ t.usageAsk.title }}</b> {{ t.usageAsk.text }}
+    <template #answers>
+      <button @click="changeTelemetry(true)">{{ t.usageAsk.share }}</button>
+      <button @click="changeTelemetry(false)">{{ t.usageAsk.no }}</button>
+    </template>
+  </BottomStrip>
 
   <PoiPreviewHud
     v-if="previewSlug"
@@ -1707,19 +1713,13 @@ onErrorCaptured((_err, instance) => {
   <button v-else-if="vrReady && flying && !inVr" class="vr-enter" @click="startVr">{{ t.enterVr }}</button>
 
   <!-- Not over the settings, where it would cover the controller's own buttons. -->
-  <!-- One at a time. A controller that must be set up comes first; the question before a mere check of its controls, as a
-       controller can answer only the question. -->
-  <UsageBar
-    v-if="usageBarShown && !(suggestCalibration && !padKnown)" ref="usageBarRef" :class="{ 'over-menu': startMenuUp, 'by-sticks': showSticks }"
-    @choose="changeTelemetry"
-  />
-  <aside v-else-if="suggestCalibration && !settingsOpen" ref="padNote" class="calibrate-prompt" :class="{ 'over-menu': startMenuUp }" role="alert">
+  <aside v-if="suggestCalibration && !stripAbout && !settingsOpen" ref="padNote" class="calibrate-prompt" :class="{ 'over-menu': startMenuUp }" role="alert">
     <span>{{ knownPrompt }}</span>
     <button @click="calibrating = true">{{ padKnown ? t.knownController.check : t.calibrate }}</button>
     <button v-if="padKnown?.flies" @click="keepKnown">{{ t.knownController.keep }}</button>
     <button @click="laterFor.add(pad!.key)">{{ t.later }}</button>
   </aside>
-  <aside v-else-if="padAdvice && !settingsOpen" ref="padNote" class="calibrate-prompt" :class="{ 'over-menu': startMenuUp }" role="status">
+  <aside v-else-if="padAdvice && !settingsOpen && !stripAbout" ref="padNote" class="calibrate-prompt" :class="{ 'over-menu': startMenuUp }" role="status">
     <span>{{ padAdvice.text }}</span>
     <button @click="adviceSeen.add(pad!.key)">{{ t.knownController.gotIt }}</button>
   </aside>

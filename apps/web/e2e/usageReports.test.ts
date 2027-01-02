@@ -77,7 +77,7 @@ async function start(profile: { telemetry?: boolean } = {}) {
   await settle();
   return {
     ...reports, under13, beforeAnswer, fail, pause: choice.pauseUsageReports, number: telemetry.telemetryInstallId,
-    /** As App.vue's changeTelemetry: the bar's buttons and the switch in Settings. */
+    /** As App.vue's changeTelemetry: the strip's buttons and the switch in Settings. */
     choose(on: boolean) { choice.chooseUsage(on ? 'yes' : 'no'); player.value.telemetry = on; },
     /** The page goes, which sends what waits. */
     async leave() { page.dispatchEvent(new Event('pagehide')); await settle(); return sent.flatMap((b) => b.events.map((e) => e.code)).filter(Boolean); },
@@ -92,7 +92,7 @@ const nothingGoes = async (game: Game) => {
   assert.equal(game.number(), null, 'a bug report carries no number either');
 };
 
-test('EU or UK, never asked: the bar shows, and nothing is sent or kept before the answer', async () => {
+test('EU or UK, never asked: the strip shows, and nothing is sent or kept before the answer', async () => {
   answer = { ask: true };
   const game = await start();
   assert.deepEqual(game.beforeAnswer, { sent: 0, kept: [] });
@@ -103,7 +103,7 @@ test('EU or UK, never asked: the bar shows, and nothing is sent or kept before t
   assert.equal((await start()).usageAsked.value, true, 'not answered: asked again');
 });
 
-test('Share: reports go from then on, with a new number, and the bar never comes back', async () => {
+test('Share: reports go from then on, with a new number, and the strip never comes back', async () => {
   answer = { ask: true };
   const game = await start();
   game.choose(true);
@@ -118,7 +118,7 @@ test('Share: reports go from then on, with a new number, and the bar never comes
   assert.equal(asked, 1, 'the server is not asked again');
 });
 
-test('No thanks: nothing goes, and the bar never comes back; Settings can turn reports on later', async () => {
+test('No thanks: nothing goes, and the strip never comes back; Settings can turn reports on later', async () => {
   answer = { ask: true };
   const game = await start();
   game.choose(false);
@@ -161,7 +161,7 @@ test('reports turned off before, or under 13: they stay off, nobody is asked', a
   assert.equal(asked, 0);
 });
 
-test('"I\'m under 13" while the bar shows takes it away', async () => {
+test('"I\'m under 13" while the strip shows takes it away', async () => {
   answer = { ask: true };
   const game = await start();
   game.under13.value = true;
@@ -183,7 +183,7 @@ test('elsewhere: as before, what waited for the answer goes, and what an earlier
 });
 
 for (const [name, gives] of [['an unknown country', { ask: null }], ['no network', 'offline'], ['a server without the question', 404], ['a server that fails', 500], ['a strange answer', { ask: 'no' }]] as const) {
-  test(`${name}: reports stay off without a bar, and the next start asks again`, async () => {
+  test(`${name}: reports stay off without a strip, and the next start asks again`, async () => {
     answer = gives;
     kept.set('f-light.telemetry-outbox', HELD);
     const game = await start();

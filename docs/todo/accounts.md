@@ -40,6 +40,7 @@ Drafts since 2026-12-28: [terms](../legal/TERMS.md), [privacy notice](../legal/P
 - [ ] Decide and build how players are told of a change that matters to them. The game has nothing for it yet.
 - [ ] PC agent: show both as pages in the game, readable with a controller and on a phone, also without an account and offline.
 - [ ] PC agent: links to them beside the sign-in form, in Settings (Privacy) and in the emails with codes.
+- [ ] A link to the privacy page in the strip that asks about usage reports (web `App.vue`, `usageAsk`), once that page is published.
 - [ ] The Spanish version of both, once the English text is final. Say in both which language counts.
 - [ ] Their public web addresses: Google's consent screen and the stores ask for them.
 - [ ] Whoever changes what the game or the server keeps or sends changes the privacy notice in the same commit.

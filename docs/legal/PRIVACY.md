@@ -34,7 +34,7 @@ We use cookies only for signing in. To remove all this, sign out and clear the g
 ## Usage reports
 
 In the EU, Iceland, Liechtenstein, Norway and the UK, the game asks you first **[whether the question says enough: lawyer]**. Until you
-choose **Share**, it sends no usage report and makes no number for your device. In other countries they are on from the start. When the game
+choose **Yes, share**, it sends no usage report and makes no number for your device. In other countries they are on from the start. When the game
 cannot tell where you are, for example without a connection, they stay off until it can. **Share anonymous usage data** in Settings turns
 them on or off at any time. They tell us:
 

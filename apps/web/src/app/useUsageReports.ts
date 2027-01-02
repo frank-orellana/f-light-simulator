@@ -1,4 +1,4 @@
-// Whether usage reports go: at once, never, or only after the player answers the bar (docs/DECISIONS.md, "Usage reports:
+// Whether usage reports go: at once, never, or only after the player answers the strip (docs/DECISIONS.md, "Usage reports:
 // ask first in the EU and the UK").
 import { computed, ref, watch, type Ref } from 'vue';
 import type { Profile } from '@f-light/core/profile';

@@ -1,4 +1,4 @@
-// What the player chose about usage reports on this device, in the bar that asks or with the switch in Settings, and the
+// What the player chose about usage reports on this device, in the strip that asks or with the switch in Settings, and the
 // server's answer to whether they must be asked (core usageConsent.ts). The choice stays here: it is not in the profile.
 import { ref } from 'vue';
 import type { UsageChoice } from '@f-light/core/usageConsent';

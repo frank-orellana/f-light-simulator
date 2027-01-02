@@ -82,8 +82,10 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   of the account is saved with it.
 - **Usage reports: ask first in the EU and the UK** (Frank, 2026-12-31), and in Iceland, Liechtenstein and Norway; elsewhere they are on
   from the start. The server says whether to ask, from Cloudflare's country header, and never stores or logs the country. Until the
-  answer, and where the country is unknown, nothing is sent and no device number is made; the next start asks the server again. A small bar
-  asks, with both answers equal, and never stops play. The choice stays on the device, and Settings can change it. The profile's switch
+  answer, and where the country is unknown, nothing is sent and no device number is made; the next start asks the server again. A strip
+  along the bottom of the start menu asks (Frank, 2027-01-02), never in flight: it covers nothing, and says what is shared, why, and that
+  Settings can change it. Both answers are equal, no answer is no yes, and who flies without one is asked again in the menu. It doesn't
+  say "anonymous", as a random number for the device goes along. The choice stays on the device, and Settings can change it. The profile's switch
   is on for everybody who never touched it, so a player there whose switch is on is asked, also one who played before; what their
   device kept from then is deleted unsent. Who turned reports off, or said they are under 13, is not asked.
   Core `usageConsent.ts`, web `app/useUsageReports.ts`.

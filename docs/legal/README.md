@@ -8,8 +8,8 @@
 
 The most important first. Each is a **[bracket]** in the texts.
 
-1. **Usage reports in the EU and UK** (lawyer). The game asks there first ([DECISIONS.md](../DECISIONS.md)). To confirm: whether the bar's one
-   sentence is enough without a link to this notice; whether Switzerland, or Jersey, Guernsey and the Isle of Man, need it too (they
+1. **Usage reports in the EU and UK** (lawyer). The game asks there first ([DECISIONS.md](../DECISIONS.md)). To confirm: whether the few
+   words in the menu's strip are enough without a link to this notice; whether Switzerland, or Jersey, Guernsey and the Isle of Man, need it too (they
    are not asked); and whether children may answer it.
 2. **Who is behind the game** (Frank): the legal name, a person or the planned LLC, and that the contact address, privacy@cadetflight.com, takes mail.
    A notice without them cannot be published.
@@ -45,7 +45,7 @@ True today, and in the notice for that reason. Each could be changed instead.
 | Statement | Code |
 | --- | --- |
 | Usage reports, their fields, the switch | core `telemetry.ts`; web `platform/telemetry.ts` |
-| Who is asked first, and what waits for the answer | core `usageConsent.ts`; server `routes/usage.ts`; web `app/useUsageReports.ts`, `ui/UsageBar.vue` |
+| Who is asked first, and what waits for the answer | core `usageConsent.ts`; server `routes/usage.ts`; web `app/useUsageReports.ts`, `ui/BottomStrip.vue` |
 | 180 days, daily clean-up | server `cleanUp.ts` |
 | Copies of the database, and where the server is | server `scripts/testDatabase.ts`, `node/setup.sh`, `node/restore.sh`; its README, Backups of the test server's database |
 | Browser crash reports | `apps/web/securityHeaders.ts`; server `routes/reports.ts` |

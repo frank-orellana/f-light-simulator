@@ -780,7 +780,8 @@ defineExpose({ navigate, confirm, goBack, escape });
 /* Container queries: the layout follows the menu's own shape (portrait, short landscape). */
 .start {
   position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; container-type: size;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  /* Shorter by the strip along the bottom (BottomStrip.vue), while there is one. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) var(--strip-space, env(safe-area-inset-bottom)) env(safe-area-inset-left);
   background: #0d141c; color: #eef3f7; font: 15px/1.4 Barlow, system-ui, sans-serif;
 }
 .wide { width: 100%; max-width: 1600px; margin-inline: auto; box-sizing: border-box; }

@@ -32,7 +32,7 @@ export type UsageState = 'on' | 'off' | 'ask' | 'waiting' | 'unknown';
 export interface UsageFacts {
   /** Profile.telemetry. True also for a player who never touched the switch, so true alone is no choice. */
   profile: boolean;
-  /** What the player chose on this device: in the bar, or with the switch in Settings. */
+  /** What the player chose on this device: in the strip, or with the switch in Settings. */
   choice: UsageChoice | null;
   under13: boolean;
   /** The server's answer; undefined: none yet. */

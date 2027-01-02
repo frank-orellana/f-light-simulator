@@ -92,7 +92,7 @@ export function useProfileSettings(deps: ProfileSettingsDeps) {
     deps.profile.value.showWelcome = on;
     deps.save();
   }
-  /** The switch in Settings, and the bar that asks (UsageBar). */
+  /** The switch in Settings, and the strip that asks (BottomStrip). */
   function changeTelemetry(on: boolean) {
     chooseUsage(on ? 'yes' : 'no');
     deps.profile.value.telemetry = on;
