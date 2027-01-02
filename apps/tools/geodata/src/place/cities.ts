@@ -20,7 +20,7 @@ const onlyLibrary = (city: CityId): CityReader => async function* (tile) { yield
 
 /** With the decks that a laser scan marks and `bridges`, all those of its other sources, lack. */
 const withDecks = (city: CityId, bridges: CityReader, read: CityReader, look?: Look): CityReader => { const lacking = lackingDecksOf(city, bridges, look); return async function* (tile) { yield* lacking(tile); yield* read(tile); }; };
-const BRIDGES = { boston: withBridges('boston', bostonBridges), washington: onlyLibrary('washington') };
+const BRIDGES = { boston: withBridges('boston', bostonBridges), washington: onlyLibrary('washington'), sanfrancisco: onlyLibrary('sanfrancisco') };
 
 export const CITY_SOURCES: Readonly<Record<CityId, {
   read: CityReader;
@@ -35,6 +35,6 @@ export const CITY_SOURCES: Readonly<Record<CityId, {
   boston: { read: withDecks('boston', BRIDGES.boston, withBridges('boston', withLandmarks('boston', bostonParts)), { facade: 'plain', wall: BRIDGE }), own: bostonParts, bridges: BRIDGES.boston, source: 'us-ma-boston-3d-models', photos: ['us-ma-massgis-ortho-2025'] },
   washington: { read: withDecks('washington', BRIDGES.washington, withBridges('washington', withLandmarks('washington', washingtonParts))), own: washingtonParts, bridges: BRIDGES.washington, source: 'us-dc-3d-models-2013', photos: ['us-dc-ortho-2025', 'us-naip'] },
   zurich: { read: swissParts, own: swissParts, source: 'ch-swissbuildings3d', photos: ['ch-swissimage'] },
-  sanfrancisco: { read: withBridges('sanfrancisco', withTollPlaza(withAlcatraz(sanFrancisco))), own: sanFrancisco, bridges: onlyLibrary('sanfrancisco'), source: 'us-3dep-lidar-ept', photos: ['us-naip'] },
+  sanfrancisco: { read: withDecks('sanfrancisco', BRIDGES.sanfrancisco, withBridges('sanfrancisco', withTollPlaza(withAlcatraz(sanFrancisco))), { facade: 'concrete', wall: [172, 170, 164], roof: [124, 123, 120] }), own: sanFrancisco, bridges: BRIDGES.sanfrancisco, source: 'us-3dep-lidar-ept', photos: ['us-naip'] },
   hooverdam: { read: withBridges('hooverdam', hooverDam), own: hooverDam, bridges: onlyLibrary('hooverdam'), source: 'us-3dep-dem-1m', photos: ['us-naip'] },
 };

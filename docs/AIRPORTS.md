@@ -97,7 +97,12 @@ What stands in the way, by piece of work:
   decks (17) of its newest scan where neither the city's model, nor a plan below, nor the library has one. Less than 5 m over one of ours is the same deck, and a strip of under
   9 m beside ours is its edge. Where a deck meets ours it comes to its height over 25 m, and goes on a metre under it; one that is 1.5 m off is another road and keeps its own.
   At its end it goes on over the scan's road, up to 40 m, while our ground dips under that (`ontoGround`): our ground is too coarse for an abutment.
-  It has the same underside, sides and piers as a plan's, and half the triangles. A scan sees the top only: of two roads over each other the lower one has a gap.
+  It has the same underside, sides and piers as a plan's, and half the triangles.
+- **What a scan marks is not the whole deck** (`wholeDecks` in `cityDecks.ts`): of SFO's AirTrain the scan marks the middle of the beam alone, of some ramps only the end. So what stands
+  unmarked goes with a marked deck if it goes on from it at its height (1.2 m; 8 % steep at most), is built (no tree), 3 m or more over the ground, and under 24 m wide: wider is a roof beside the road.
+  A mark counts at the height of its own points (`deck` in `scanSeen.ts`), as a roof's eaves or another road can be over them in the same metre.
+- **Roads over each other:** one that is 5 m or more over another and 4 m wide is a deck of its own, not something that stands on the lower one; the lower goes on under it at its height, where the scan is blind.
+  Left out: a lower road under a deck wider than 12 m, a deck of which the scan marks nothing within its tile.
   A plan is for what this can't do: a scan without marks, a lower deck, piers at their real places.
 - **Bridges** come from a scan too (`place/scannedDecks.ts`, a plan with `bridges`): the decks that it marks (17) or, where it marks
   none, the highest points inside an open map's outlines of bridges (`unmarked`, `outlines`). There the cars are among the points, and
@@ -248,8 +253,7 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
 - **Bridges:** the Golden Gate, with its arch over Fort Point, and the whole Bay Bridge, out of the scans. What stands under a bridge is one with it
   for a scan's eye, and was left out with it: the fort has a plan of its own that looks at nothing over 24 m (`below`). The Bay Bridge's eastern half needs `CA_AlamedaCo_2_2021` too, which also
   has Oakland and its airport: public domain.
-- **Elevated roads:** every one that the scan marks (`decksOf` in `place/scanModels.ts`), a tile at a time, so any city read from a scan gets them: a deck
-  with an underside and piers by rule, cut at the tile's edge. A plan's own bridges are left to it.
+- **Elevated roads**, the AirTrain's track too: by the same rule as every city's ("Decks that a city lacks", above).
 - **The tunnel:** between the Bay Bridge's halves the road goes through Yerba Buena Island's tunnel (core `tunnels.ts`), which can be flown through: the upper deck's half of it, 170 m long, 20 m
   wide and 10 m high.
 - **Open:** the tunnel's lower deck; walls by size and year only; the airport's own towers and

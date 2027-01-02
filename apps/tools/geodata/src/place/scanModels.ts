@@ -12,12 +12,10 @@ import { numberOf, type CityReader } from './cityTiles.ts';
 import type { Look } from './cityWalls.ts';
 import { mark, readScan } from './lidar.ts';
 import { keepRoofs, type GreenAt } from './roofWitness.ts';
-import { buildingsOf, compact, packed } from './scannedBlocks.ts';
-import { clearDecks, deckParts } from './scannedDecks.ts';
-import { scanPlans, solidOf, type ScannedBuilding, type ScanPlan } from './scanned.ts';
+import { buildingsOf } from './scannedBlocks.ts';
+import { solidOf, type ScannedBuilding, type ScanPlan } from './scanned.ts';
 import { geoToLocal, tileBounds, tileOf, type TileKey } from './simCore.ts';
 import { cached } from './tiles.ts';
-import { triangulate } from './triangulate.ts';
 import { parcelFinder, type Parcel } from './wallRecords.ts';
 
 export type Ring = (readonly [number, number])[];
@@ -48,44 +46,12 @@ const LEAST = 400;
 const VERSION = 8;
 
 export const scanned = (city: ScannedCity): CityReader => async function* (tile) {
-  // First, as what stands under them or is joined to them is told by them.
-  for (const s of await decksOf(city, tile)) yield { solid: solidOf(s), centre: { lat: s.lat, lon: s.lon, elevation: 0 }, lot: 0, look: () => CONCRETE, error: 1, bridge: true };
   const yearAt = await city.years?.(tile);
   for (const s of await found(city, tile)) {
     const year = yearAt?.(s.lat, s.lon);
     yield { solid: solidOf(s), centre: { lat: s.lat, lon: s.lon, elevation: 0 }, lot: numberOf(`${s.lat},${s.lon}`), look: (tall, area, lot) => city.look(tall, area, lot, year), error: 1, fine: FINE, foot: s.foot, loose: true };
   }
 };
-
-const CONCRETE: Look = { facade: 'concrete', wall: [172, 170, 164], roof: [124, 123, 120] };
-/** The side of the blocks that a tile's raised roads are cut into, m, and how far over its edge they are looked at. */
-const DECK_BLOCK = 300, DECK_OVER = 60;
-/** Raised when raised roads are found otherwise. */
-const DECKS = 1;
-/**
- * The raised roads and bridges that the scan marks, cut off at the tile's edge, where the next tile's go on. Not where a plan (scans/) has
- * every bridge of an area.
- */
-async function decksOf(city: ScannedCity, tile: TileKey): Promise<ScannedBuilding[]> {
-  const file = join(BUILD_CACHE, 'scanned', city.name, `decks-${tile.z}-${tile.x}-${tile.y}-v${DECKS}.json.gz`);
-  if (existsSync(file)) return JSON.parse(gunzipSync(readFileSync(file)).toString());
-  const b = tileBounds(tile), from = { ...city.origin, elevation: 0 }, [w, s] = geoToLocal(from, b.south, b.west), [e, n] = geoToLocal(from, b.north, b.east);
-  const area = { west: Math.floor(w) - DECK_OVER, south: Math.floor(s) - DECK_OVER, east: Math.ceil(e) + DECK_OVER, north: Math.ceil(n) + DECK_OVER };
-  const scan = await readScan({ name: city.name, scan: city.scan, credit: '', origin: city.origin, area, spacing: city.spacing, bridges: {}, rest: { name: 'Bridge' }, zones: [] }, false), { width: W, height: H, top } = scan;
-  for (const plan of scanPlans()) {
-    if (!plan.bridges) continue;
-    const [x, z] = geoToLocal(from, plan.origin.lat, plan.origin.lon), a = plan.area;
-    for (let j = Math.max(0, Math.round(z + a.south - area.south)); j < Math.min(H, z + a.north - area.south); j++) for (let i = Math.max(0, Math.round(x + a.west - area.west)); i < Math.min(W, x + a.east - area.west); i++) top[j * W + i] = NaN;
-  }
-  clearDecks(top, W, H, Uint8Array.from(top, (v) => (v === v ? 1 : 0)));
-  const across = Math.ceil((e - w) / DECK_BLOCK), parts = deckParts(scan, {}, area, triangulate, (x, z) => {
-    const east = x + area.west - w, north = z + area.south - s;
-    return east < 0 || north < 0 || east >= e - w || north >= n - s ? undefined : Math.floor(north / DECK_BLOCK) * across + Math.floor(east / DECK_BLOCK);
-  });
-  const found = parts.map(({ x, z, solid }): ScannedBuilding => ({ name: 'Bridge', bridge: true, lat: +scan.latAt(area.south + z).toFixed(7), lon: +scan.lonAt(area.west + x).toFixed(7), ...packed(compact(solid)) }));
-  keepFile(file, gzipSync(JSON.stringify(found)));
-  return found;
-}
 
 async function found(city: ScannedCity, tile: TileKey): Promise<ScannedBuilding[]> {
   const file = join(BUILD_CACHE, 'scanned', city.name, `${tile.z}-${tile.x}-${tile.y}-v${VERSION}.json.gz`);
