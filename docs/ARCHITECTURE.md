@@ -132,6 +132,8 @@ one, never what is behind it.
   So it must close, or go back, on Escape. A question inside a window takes its own `v-window`.
 - **A window that shows what the controller does** (its setup, guided calibration): `v-window="{ checks: true }"`. Only the
   d-pad moves there, and A and B count only after it.
+- **The layout editor** is a window while it is open, without a root element of its own (`startWindow`, `endWindow` in `ui/osd/Osd.vue`). Each element
+  can take the focus; picked without a finger, it gets a slider for each way in the toolbar, as there is no dragging.
 - **While a screen waits for a stick or button:** `listensToPad(() => waiting)`, and the gamepad moves nothing.
 - **Moving** (`ui/controllerFocus.ts`) goes by where controls are on the screen and scrolls to them; left and right
   change a slider or a select. The new controller's note counts with the start menu, not in flight, where the

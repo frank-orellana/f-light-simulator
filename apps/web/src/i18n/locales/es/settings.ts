@@ -110,6 +110,8 @@ export const settings: typeof enSettings = {
     editLayout: 'Editar disposición',
     layoutHint: 'Arrastra los elementos para moverlos, o toca uno para cambiar su tamaño. Este cuadro también se puede mover.',
     sizeOf: (item: string) => `Tamaño de ${item}`,
+    across: 'De izquierda a derecha',
+    down: 'De arriba abajo',
     layoutFor: 'Disposición de',
     layoutCategories: { airplane: 'Aviones', helicopter: 'Helicópteros', drone: 'Drones' },
     editingLayout: {
@@ -195,6 +197,7 @@ export const settings: typeof enSettings = {
   onScreenSticks: 'Sticks en pantalla',
   onScreenSticksNote: 'Se muestran al volar. Tócalos o arrástralos para volar; con un mando, muestran sus sticks.',
   stickMode: 'Modo de los sticks',
+  stickModeName: (mode: number) => `Modo ${mode}`,
   stickModes: {
     1: 'Modo 1: elevador y timón a la izquierda, acelerador y alerón a la derecha',
     2: 'Modo 2: acelerador y timón a la izquierda, elevador y alerón a la derecha',

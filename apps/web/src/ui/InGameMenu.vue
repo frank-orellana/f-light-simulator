@@ -85,6 +85,7 @@ const resetName = () => (props.training ? t.inGame.restartLesson : props.race ? 
   </nav>
 </template>
 
+<style scoped src="./fingers.css"></style>
 <style scoped>
 button {
   font: inherit; color: inherit; cursor: pointer; border: 1px solid #2c3d4e; background: #17222e;
@@ -126,6 +127,12 @@ svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; s
   .qb { top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); gap: 5px; font-size: 13px; }
   .qb button { min-height: 40px; min-width: 40px; padding: 0 10px; justify-content: center; }
   .qb .lbl, .qb kbd { display: none; }
+}
+/* The narrowest phones: room for "?" beside them, also with the longest flight mode's name. */
+@media (orientation: portrait) and (max-width: 380px) {
+  .qb { gap: 4px; }
+  .qb button { padding: 0 3px; }
+  .mode { font-size: 12px; }
 }
 @media (orientation: landscape) and (max-height: 340px) {
   .qb button { min-height: 34px; min-width: 34px; }

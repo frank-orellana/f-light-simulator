@@ -257,6 +257,7 @@ const curves = computed(() => {
   </div>
 </template>
 
+<style scoped src="./fingers.css"></style>
 <style scoped>
 .setup {
   position: fixed; inset: 0; z-index: 7; display: flex; overflow: auto;
@@ -274,7 +275,7 @@ h2 { margin: 16px 0 8px; font-size: 12px; text-transform: uppercase; letter-spac
 button { font: inherit; color: inherit; cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: 0.45; }
 .close { width: 40px; height: 40px; border-radius: 8px; border: 0; background: #ffffff14; font-size: 18px; }
-.slider { display: flex; align-items: center; gap: 12px; }
+.slider { display: flex; align-items: center; gap: 12px; min-height: 44px; }
 .slider input { flex: 1; accent-color: #6cf; }
 .slider output { min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
 .explain { margin: 6px 0 0; color: #9ab; font-size: 12px; }
@@ -283,12 +284,12 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .rates tbody th { color: #fff; font-size: 14px; white-space: nowrap; }
 .rates td { padding: 2px 4px; }
 .rates input {
-  width: 100%; box-sizing: border-box; min-height: 32px; padding: 0 6px; border-radius: 6px;
+  width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 6px; border-radius: 6px;
   border: 1px solid #fff3; background: #1d2530; color: inherit; font: inherit; font-variant-numeric: tabular-nums;
 }
-.type { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.type { display: flex; align-items: center; gap: 12px; min-height: 44px; }
 .type select {
-  min-height: 32px; padding: 0 8px; border-radius: 6px; border: 1px solid #fff3;
+  min-height: 36px; padding: 0 8px; border-radius: 6px; border: 1px solid #fff3;
   background: #1d2530; color: inherit; font: inherit;
 }
 .range { color: #9ab; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -297,6 +298,17 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .curve { display: block; width: 100%; height: auto; margin-top: 8px; }
 .curve rect { fill: #ffffff08; stroke: #fff2; }
 .curve polyline { fill: none; stroke-width: 2; stroke-linejoin: round; }
+/* A phone upright: the numbers whole in their boxes. */
+@media (max-width: 420px) {
+  .setup { padding-left: 6px; padding-right: 6px; }
+  .sheet { padding: 16px 12px; }
+  .rates th, .rates td { padding-left: 2px; padding-right: 2px; }
+  .rates thead th { font-size: 11px; }
+  .rates tbody th { font-size: 13px; }
+  .rates .dot { margin-right: 4px; }
+  .rates input { padding: 0 4px; appearance: textfield; min-width: 46px; }
+  .rates input::-webkit-inner-spin-button { appearance: none; }
+}
 .defaults {
   display: block; margin-top: 20px; min-height: 36px; padding: 0 14px; border-radius: 8px;
   border: 1px solid #fff3; background: #ffffff14;
