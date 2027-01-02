@@ -49,6 +49,20 @@ test('the wall looks south and its windows go on from where its face starts; the
   assert.ok(Math.abs(Math.min(...along) - 29.5 * 19 / 49) < 0.01 && Math.abs(Math.max(...along) - 39.5 * 19 / 49) < 0.01);
 });
 
+test('on a slope the floors are counted from the lowest ground, so that the low side has windows too', () => {
+  const floors = (low: number) => {
+    const made: Mesh[] = [], points = Array.from(building.points, (v, i) => (i % 3 === 1 && v < 0 ? low : v));
+    const one = cityMeshes({ cover: emptyCover(), buildings: [{ ...building, points }] }, rect, `slope${low}`, scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => { if (m) made.push(m); });
+    one.show(2000, 2200, reach);
+    runAll();
+    const walls = made.find((m) => m.name.startsWith('worldCity@'))!.getVerticesData('wallAt')!;
+    return [0, 1, 2, 3].map((i) => walls[4 * i + 1] / WALL_UNITS);
+  };
+  // 12 m are 3 floors; with 8 m of a slope 20 m are 6, and only the foundation has none.
+  assert.ok(Math.max(...floors(-1)) < 4.1 && Math.max(...floors(-9.5)) > 5.9);
+  assert.ok(Math.min(...floors(-9.5)) > -0.6);
+});
+
 test('the small parts only close by; what was built is kept; nothing once hidden', () => {
   assert.deepEqual(seen(1200), ['worldCity@t/0', 'worldCityDetail@t/0']);
   city.show(4000, 2200, reach);

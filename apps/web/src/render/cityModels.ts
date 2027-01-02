@@ -256,6 +256,15 @@ function lengthwise(p: ArrayLike<number>, corners: ArrayLike<number>) {
   return best;
 }
 
+/** Where its floors are counted from, m over the ground at its middle: on a slope its walls show on the low side down to where they meet the ground. */
+function lowestFloor(points: ArrayLike<number>, foundation: number): number {
+  let low = 0;
+  for (let i = 1; i < points.length; i += 3) low = Math.min(low, points[i]);
+  return low + foundation < -SLOPE ? low + foundation : 0;
+}
+/** Less of a slope than this, m, is no floor more. */
+const SLOPE = 2;
+
 function* meshData(list: readonly Placed[], x0: number, z0: number, range: Range, foundation: number) {
   let corners = 0;
   for (const { b } of list) for (let [f, end] = range(b); f < end; f++) corners += b.faces[f].corners.length;
@@ -266,7 +275,7 @@ function* meshData(list: readonly Placed[], x0: number, z0: number, range: Range
   const ways: number[] = [], ends: number[] = [];
   let n = 0, k = 0;
   const add = ({ b, x, z, ground }: Placed) => {
-    const p = b.points, used = new Int32Array(p.length / 3).fill(-1);
+    const p = b.points, used = new Int32Array(p.length / 3).fill(-1), base = b.sea ? 0 : lowestFloor(p, foundation);
     for (let [f, end] = range(b); f < end; f++) {
       const { corners: c, start, length } = b.faces[f], first = n;
       let nx = 0, ny = 0, nz = 0;
@@ -307,7 +316,7 @@ function* meshData(list: readonly Placed[], x0: number, z0: number, range: Range
         colours.set(roof ? b.roof : b.wall, 4 * n);
         colours[4 * n + 3] = roof ? 0 : 255;
         if (road) laneCorner(px * road.x + pz * road.z - road.from, pz * road.x - px * road.z - road.side, road.length, road.width, walls, 4 * n);
-        else wallCorner(start + tx * px + tz * pz - from, py, length, b.tall, wall || b.facade === 'concrete' ? b.facade : 'plain', walls, 4 * n);
+        else wallCorner(start + tx * px + tz * pz - from, py - base, length, b.tall - base, wall || b.facade === 'concrete' ? b.facade : 'plain', walls, 4 * n);
         n++;
       }
       ways.push(wayOf(nx, ny, nz));
