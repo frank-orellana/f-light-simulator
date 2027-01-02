@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { BUILD_TARGETS, type BuildTarget, type PlaceIndex } from '../../packages/core/src/place.ts';
 import { AIRCRAFT } from '../../packages/core/src/aircraft.ts';
 import { needsGlb, parseModel } from '../../packages/core/src/model/model.ts';
-import { addModels, catalogueProblems, findModel, parseMapObjects, type MapObjects } from '../../packages/core/src/props.ts';
+import { addModels, catalogueProblems, findModel, parseMapObjects, PROPS, type MapObjects, type PropKind } from '../../packages/core/src/props.ts';
 import { parseTrack } from '../../packages/core/src/race/track.ts';
 import { contentBundlePlan, type ContentItem } from '../../packages/core/src/contentPlan.ts';
 import { payloadPath, type CoursePayload, type Delivery, type ModelPayload, type Payload } from '../../packages/core/src/delivery.ts';
@@ -26,6 +26,19 @@ const itemOf = (json: unknown) => {
   return { source, digest, bytes: Buffer.byteLength(source), version: parseInt(digest.slice(0, 12), 16) + 1 };
 };
 
+/** The models' files as this program last read them: releasing a map reads them all, and hardly any has changed since the last time. */
+const modelsRead = new Map<string, { text: string; json: unknown; model: ReturnType<typeof parseModel> }>();
+/** The catalogue in which nothing was wrong the last time: measuring all its models takes longer than reading them. */
+let soundProps: readonly PropKind[] = [];
+function readModel(path: string, id: string): unknown {
+  const text = readFileSync(path, 'utf8'), before = modelsRead.get(id);
+  if (before?.text === text && findModel(id) === before.model) return before.json;
+  const json: unknown = JSON.parse(text), model = parseModel(json);
+  addModels([model]);
+  modelsRead.set(id, { text, json, model });
+  return json;
+}
+
 /**
  * What is released, with the models it uses: each one an asset its scenery and races require, so a
  * build carries the models of its own maps and no others. everyModel adds the rest, for a
@@ -37,9 +50,8 @@ export function releasedContent(root: string, index: PlaceIndex, marks = readTar
   const files = new Map<string, string>();
   const models = new Map<string, unknown>();
   for (const file of readdirSync(join(data, 'models')).sort()) {
-    const json: unknown = JSON.parse(readFileSync(join(data, 'models', file), 'utf8'));
-    addModels([parseModel(json)]);
-    models.set(file.slice(0, -5), json);
+    const id = file.slice(0, -5);
+    models.set(id, readModel(join(data, 'models', file), id));
   }
   function model(id: string): ModelPayload {
     const key = `asset:${id}` as const, listed = payloads.find((p): p is ModelPayload => p.key === key);
@@ -51,8 +63,11 @@ export function releasedContent(root: string, index: PlaceIndex, marks = readTar
     payloads.push(payload);
     return payload;
   }
-  const issues = catalogueProblems();
-  if (issues.length) throw new Error(issues.join('\n'));
+  if (PROPS.length !== soundProps.length || PROPS.some((prop, i) => prop !== soundProps[i])) {
+    const issues = catalogueProblems();
+    if (issues.length) throw new Error(issues.join('\n'));
+    soundProps = [...PROPS];
+  }
   const town: ContentItem = { key: 'place:town', version: 1, shippable: true, bytes: 0, bundleIn: BUILD_TARGETS, requires: [] };
   function add(key: CoursePayload['key'], map: string, json: unknown, objects: MapObjects['objects']) {
     const { source, ...item } = itemOf(json);
