@@ -697,12 +697,18 @@ export async function remembered(page: Page, note: Note) {
 /** Where to start: RC aircraft by a tap on the map, not on water; a full-size airplane only at the named places. */
 export async function starts(page: Page, note: Note) {
   const place = page.locator('.start-place'), fly = page.locator('button.fly').first(), said = page.locator('.starts .say');
-  const onMap = (x: number, y: number) => page.locator('.starts canvas').click({ position: { x, y } });
+  const state = () => page.evaluate(() => JSON.stringify({ w: innerWidth, h: innerHeight, els: ['.start', '.starts', '.map', '.starts canvas', '.list', '.tip', 'section.strip'].map((q) => { const e = document.querySelector(q === '.map' ? '.starts .map' : q === '.list' ? '.starts .list' : q); if (!e) return [q]; const r = e.getBoundingClientRect(); return [q, r.x, r.y, r.width, r.height, e.scrollLeft, e.scrollTop, e.scrollWidth, e.scrollHeight]; }) }));
+  const onMap = async (x: number, y: number) => {
+    console.log('STARTS click', x, y, await state());
+    await page.locator('.starts canvas').click({ position: { x, y }, timeout: 15000 }).catch(async (err: unknown) => { console.log('STARTS failed', x, y, await state()); throw err; });
+  };
   const chosen = () => page.evaluate(() => (JSON.parse(localStorage.getItem('f-light.profile')!) as { flight: { start?: { at?: number[]; id?: string } } }).flight.start);
   await place.waitFor({ timeout: SLOW });
   await place.click();
   await said.waitFor({ state: 'detached', timeout: SLOW });
+  console.log('STARTS before', await state());
   const box = (await page.locator('.starts canvas').boundingBox())!;
+  console.log('STARTS box', JSON.stringify(box), await state());
   await slowWater(page, note, box, onMap);
   await place.click();
   await page.locator('.starts .names button').first().click(); // the usual place, round which the map opens again
