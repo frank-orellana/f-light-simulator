@@ -12,8 +12,12 @@ with and without connectivity.
       1. the shown names: page titles, web manifest, landing page, mails, Android label, the apps' page, the tools' titles;
       2. the apps' ids and the desktop app's program and data folder, to `com.cadetflight.simulator` (Frank, 2027-01-01, for now): it can't change after
          the first release in a store, and every installed app has to be installed anew;
-      3. the addresses on cadetflight.com, with the old test address sending people on; both domains are in Cloudflare;
+      3. the test site to `test.cadetflight.com`, with `f-light-test.frank-orellana.com` sending people on (Frank's yes, 2027-01-01), once 1 is
+         in main; the API has to allow the new address first (`apps/server/README.md`). cadetflight.com itself stays free for the beta;
       4. the files that go with a map (`LICENCE_TEXT` in `apps/tools/geodata/src/place/osmLicence.ts`), at the next rebuild of all maps.
+- [ ] **About 2027-02-01: remove the old test address** `f-light-test.frank-orellana.com` and its forwarding (Frank, 2027-01-01), a month after the
+      move to `test.cadetflight.com`: in Cloudflare, and where the code, the API's allowed addresses and the docs still name it. The test API and
+      the map store (`api-test`, `maps-test`) have to be on cadetflight.com before that old domain can go altogether.
 - [ ] Compare store download sizes with [the Windows inventory](../TOOLS.md#windows-downloads). Decide
       which places each build bundles (`bundleIn`, DECISIONS.md, Maps and content) and how updates
       work within each store's size limits.
