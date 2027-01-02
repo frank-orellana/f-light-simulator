@@ -2,6 +2,8 @@
 // The strip along the bottom edge that asks or tells one small thing (App.vue says which): it slides up once, takes no
 // focus by itself, and nothing waits for it. Over the start menu, the menu gets shorter by it, so it covers nothing.
 import { onBeforeUnmount, ref, watch } from 'vue';
+import type { StripTime } from './stripTime';
+import { topWindow } from './windows';
 
 defineProps<{
   /** What it is about, null: no strip. Another: this one slides away first. */
@@ -9,9 +11,17 @@ defineProps<{
   /** The on-screen sticks are up: clear of them. */
   bySticks?: boolean;
   urgent?: boolean;
+  /** It goes by itself: how long it has left. */
+  time?: StripTime;
 }>();
 const root = ref<HTMLElement>();
-defineExpose({ root });
+/** It lies open to the player, who is not busy with it: its time counts (stripTime.ts). */
+function counts() {
+  const el = root.value;
+  return !!el && !document.hidden && !topWindow() && getComputedStyle(el).pointerEvents !== 'none' // not while it slides
+    && !el.contains(document.activeElement) && !(matchMedia('(hover: hover)').matches && el.matches(':hover'));
+}
+defineExpose({ root, counts });
 
 // --strip-space: its height, also while it slides away (StartMenu.vue keeps clear of it).
 const page = document.documentElement.style;
@@ -27,8 +37,10 @@ onBeforeUnmount(gone);
 <template>
   <Transition name="strip" mode="out-in" @after-leave="gone">
     <section v-if="about" :key="about" ref="root" class="strip" :class="{ 'by-sticks': bySticks }">
+      <i v-if="time" class="time" aria-hidden="true" :style="{ transform: `scaleX(${time.left.value / time.seconds.value})` }" />
       <div class="row">
         <p :role="urgent ? 'alert' : 'status'"><slot /></p>
+        <span v-if="time" class="seconds" aria-hidden="true">{{ Math.ceil(time.left.value) }}</span>
         <div class="answers"><slot name="answers" /></div>
       </div>
     </section>
@@ -45,6 +57,9 @@ onBeforeUnmount(gone);
   animation: rise 0.3s 0.4s ease-out backwards, settle 0.9s;
 }
 .row { display: flex; align-items: center; justify-content: center; gap: 8px 24px; padding: 8px 16px; }
+/* The time left: a bar that empties, or a number where nothing may move. */
+.time { position: absolute; inset: -1px 0 auto; height: 3px; background: #6fd0ff; transform-origin: left; transition: transform 0.1s linear; }
+.seconds { display: none; font-weight: 600; }
 p { margin: 0; overflow-wrap: anywhere; }
 p :slotted(b) { display: block; color: #eef3f7; font-size: 15px; }
 /* All answers the same size and look: none is the easier one. */
@@ -79,5 +94,7 @@ p :slotted(b) { display: block; color: #eef3f7; font-size: 15px; }
 @media (prefers-reduced-motion: reduce) {
   .strip { animation: settle 0.9s; }
   .strip-leave-active { transition: none; }
+  .time { display: none; }
+  .seconds { display: block; }
 }
 </style>

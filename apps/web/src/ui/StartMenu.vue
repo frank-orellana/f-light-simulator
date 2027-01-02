@@ -334,14 +334,14 @@ watch(screen, async () => {
   await nextTick();
   if (root.value) ensureFocus(root.value);
 });
-/** note: a box over the menu with buttons of its own (App), worked as a part of it. */
-function navigate(dx: number, dy: number, note?: HTMLElement) {
+/** strip: the one along the bottom (BottomStrip.vue), worked as a part of the menu. */
+function navigate(dx: number, dy: number, strip?: HTMLElement) {
   padNav.value = true;
-  moveFocus(root.value!, dx, dy, note);
+  moveFocus(root.value!, dx, dy, strip);
 }
-function confirm(note?: HTMLElement) {
+function confirm(strip?: HTMLElement) {
   padNav.value = true;
-  const el = (note && focusedIn(note)) ?? ensureFocus(root.value!);
+  const el = (strip && focusedIn(strip)) ?? ensureFocus(root.value!);
   if (el) press(el);
 }
 /** Back to the whole list of maps; false: nothing was searched. */
