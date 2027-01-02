@@ -247,6 +247,10 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   the track's crash rule (back at the previous gate, or from the beginning). It is about races: free flight, training and missions keep today's flying area. Design and open
   points: [RACING.md](RACING.md), "The race area"; the work: todo/maps.md, "Race areas".
 
+- **Races are practice or ranked** (2027-01-02, Frank), against cheating. Practice may be offline, against oneself or friends on the same
+  computer. Ranked is online, timed by the game and by the server, against everyone; only its times reach a leaderboard.
+  [RACING.md](RACING.md), "Practice and ranked".
+
 - **A race is flown in one flight mode** (2026-12-23, Frank). Changing the assist level starts the
   race again, so each time belongs to one leaderboard.
 
