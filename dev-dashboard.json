@@ -162,13 +162,14 @@
     },
     "job": {
       "summary": "Runs a long command with its output in a log, waits for it at most 230 s at a time, and gives its verdict in a few lines.",
-      "details": "`run NAME [--heavy] -- COMMAND...` runs in the foreground, so put it in the background yourself. --heavy: it starts once the computer is cool (the Heat watch's limits); before each step it waits for 6 GB free and for the other heavy jobs. `wait NAME` ends with 0 done, 1 failed or lost, 3 still running, 2 no such job. State and logs in ~/.f-light/jobs.",
+      "details": "`run NAME [--heavy | --long] -- COMMAND...` runs in the foreground, so put it in the background yourself. --heavy: it starts once the computer is cool (the Heat watch's limits); before each step it waits for 6 GB free and for the other heavy jobs. --long: light work that takes long starts after the heavy jobs that wait for the computer to cool. `wait NAME` ends with 0 done, 1 failed or lost, 3 still running, 2 no such job. State and logs in ~/.f-light/jobs.",
       "category": "app",
       "runnable": true,
       "supportsArgs": true,
       "params": [
         { "name": "<run NAME -- COMMAND... | wait NAME>", "description": "Blank lists the jobs.", "examples": ["run check --heavy -- pnpm check", "wait check"] },
         { "name": "--heavy", "description": "run: only when the computer is cool, has 6 GB free and runs no other heavy job." },
+        { "name": "--long", "description": "run: light, but more than some ten minutes: starts once no heavy job waits for the computer to cool, or after 2 hours." },
         { "name": "--step=<command>", "description": "run: one step of several, each in turn; the first that fails ends the job." },
         { "name": "--max=<s>", "description": "wait: how long at most.", "default": "230", "example": "--max 60" }
       ],
@@ -380,11 +381,11 @@
       "params": [
         {
           "name": "--full",
-          "description": "Runs `pnpm check --full` (including web build and smoke test) before pushing."
+          "description": "Runs `pnpm check --full` (including web build and smoke test) before pushing; with a branch, where it has to be checked again."
         },
         {
           "name": "<branch or commit>",
-          "description": "Instead of your own commits: a reviewed branch on GitHub becomes main as it is, and is deleted there. Only when main has not moved since it began.",
+          "description": "Instead of your own commits: a reviewed branch on GitHub becomes main as it is, and is deleted there. If main has moved since it began, its commits go on top of main and are checked there first, in a folder of their own; a conflict or a failed check changes nothing.",
           "example": "scenery/yards"
         },
         {

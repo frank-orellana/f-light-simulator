@@ -396,6 +396,7 @@ The PC ran out of memory about 20 times from 2026-12-19 to 26, with several heav
   benchmarks on the phones, the tablet, the Quest and the laptops, go on meanwhile. The dashboard's "Heat watch" (`pnpm load --heat`)
   decides: it reads both every 2 s and calls it hot when the average of 3 min reaches 95 °C, of 10 min 92 °C or of 20 min 85 °C,
   until the average of 10 s is back at 75 °C. `pnpm job --heavy` waits by it before it starts; what runs is not paused, its next steps neither (Frank, 2027-01-01).
+  Light work of more than some ten minutes goes through `pnpm job run NAME --long`: it starts after the heavy jobs that wait for the computer to cool, which it would keep warm.
   Without the watch one reading decides, hot from 85 °C. In `~/.f-light/heat/`:
   - `~/.f-light/heat/settings.json`: the times, limits, 75 °C and days kept; a change counts at once, but for `everySeconds` (restart it).
   - `~/.f-light/heat/events.log`: a line at each event, `… HOT processor: 3 min average 95.3 °C, limit 95; …` or `… COOL …`. To listen: `tail -n 0 -F` on it.
@@ -405,13 +406,15 @@ The PC ran out of memory about 20 times from 2026-12-19 to 26, with several heav
   is the board's own sensor, the only one Windows gives without administrator rights; the processor's limit is 95 °C.
 - **What each worker does:** `pnpm workers` (`--watch`), and in which copies of the repo, from the logs of the agents the orchestrator started (ORCHESTRATOR.md).
 - **What each conversation cost:** `pnpm workers --usage --hours 400`: steps, summaries, size and cost a step, sessions and workers.
-- **Long commands, without a waiting loop of your own:** `pnpm job run NAME [--heavy] -- COMMAND...` runs one command (several:
+- **Long commands, without a waiting loop of your own:** `pnpm job run NAME [--heavy | --long] -- COMMAND...` runs one command (several:
   repeated `--step "..."`, which end at the first that fails), all output in `~/.f-light/jobs/NAME.log`. It runs in the
   foreground: put that call in the background with your own tool. Then `pnpm job wait NAME` (give the call 240 s): it returns
   when the job ends or after 230 s at most, in up to six lines: state, how long it ran and waited and why, the failed tests
   or errors of `pnpm check` and `pnpm check --github`, the WORSE lines of `pnpm bench`, the result of a place build, otherwise
   the last lines. Exit code: 0 done, 1 failed or lost, 3 still running, 2 no such job. `pnpm job` lists the jobs of all copies.
-  `--heavy` (checks, builds, bakes, benchmarks on this PC): before each step it waits until the PC is cool (above), 6 GB are free and no other heavy job or `pnpm check` runs; a job that ended without tidying up holds nobody back.
+  `--heavy` (checks, builds, bakes, benchmarks on this PC): before each step it waits until the PC is cool (above), 6 GB are free and no other heavy job or `pnpm check` runs; a job that ended without tidying up holds nobody back. After 6 h in which the PC did not cool, it fails with "not started".
+  `--long` (light work of more than some ten minutes: many pictures, a long test run, a download that is unpacked): it starts once no heavy job waits for the PC to cool, at the latest after 2 h.
+  A half-hour light job once kept the PC too warm for a heavy one, which waited over an hour (1 January 2027). Short light work needs neither.
   ```
   > pnpm job wait hot-try --max 20
   hot-try: still waiting to start · ran 3 s · waited 20 s (cooling 20 s)
@@ -635,5 +638,10 @@ backend or device, the preset and the exact message.
 fails, and starts again if someone else pushed meanwhile; after a `--full`, then with the ordinary check of what our change reaches.
 
 `pnpm ship BRANCH` puts a reviewed branch on main as it is, the very commit that was checked, deletes it on GitHub and takes it in
-here. If main has moved since, it changes nothing and says how to rebase. `--watch`, with either or alone, waits for main's full check and
-says how it ended; give it as a background command, then one answer replaces all looking.
+here. If main has moved since the branch began, it first puts the branch's commits on top of main and runs `pnpm check` on the two together (`--full`:
+of everything), in a folder of its own (`~/.f-light/ship/`, packages too, gone at the end): this copy may be at work meanwhile, and two such
+ships may run at once. If someone pushes during that check, it does so again, three times at most. It never pushes with force. A conflict or a failed check
+stops it with nothing pushed and nothing changed, here or on GitHub: rebase and fix the branch in its copy, push it, and ship it again. Commits that went on top of a main that had moved have new
+numbers there, so GitHub shows their pull request as closed, not as merged.
+
+`--watch`, with either or alone, waits for main's full check and says how it ended; give it as a background command, then one answer replaces all looking.
