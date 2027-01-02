@@ -69,6 +69,7 @@ import { createAmbientOcclusion } from './ambientOcclusion';
 import { createFxaa } from './fxaa';
 import { compileBeside } from './shaderFences';
 import { shareShaders } from './sameShaders';
+import { createLastPicture } from './lastPicture';
 import { askStandIns, shadersReady } from './standIns';
 import { buildHeli, type HeliModel } from './heli';
 import { buildLowModel, type LowModel } from './lowModel';
@@ -204,7 +205,7 @@ export interface Renderer {
   setCovered(on: boolean): void;
   /** Whether scenery round the camera is still on its way or being built. */
   sceneryWaits(): boolean;
-  /** Whether all there is can be drawn, its shaders made; of the aircraft its low detail, if the full model is not in yet. */
+  /** Whether all there is can be drawn, its shaders made, and under a loading screen is, by the graphics card too; of the aircraft its low detail, if the full model is not in yet. */
   sceneryReady(): boolean;
   stop(): void;
 }
@@ -809,6 +810,9 @@ export function startRenderer(
   /** Then builds go on between the frames, one turn after the other: in the frames, what workers have read and worked out waited for 2 s to be heard. */
   let unseen: ReturnType<typeof setTimeout> | undefined;
   const sceneryWaits = () => !!(tilesAwaited() || buildsNeeded() || slicesUnderWay());
+  const lastPicture = createLastPicture(engine._gl);
+  /** Whether all that is there had its shaders when last asked: what has none is left out of a picture. */
+  let shadersMade = false;
   function buildUnseen() {
     unseen = undefined;
     if (!covered || !drawing || stopped) return;
@@ -973,10 +977,16 @@ export function startRenderer(
     const given = covered && picturesKept() && !!fieldMap && !tilesAwaited() && !buildsNeeded();
     if (given) keepPictures(false); // in this frame they are on their way, and sceneryWaits does not know yet
     // Also under a loading screen, while tiles are still to come: for the shaders that only a picture asks for, the shadows' and the batches'.
-    if (!covered || !(vr ? given || sceneryWaits() : buildsNeeded())) renderScene(scene);
-    else if (now - lastAsked > UNSEEN) {
-      lastAsked = now;
-      shadersReady(scene);
+    if (covered && (vr ? given || sceneryWaits() : buildsNeeded())) {
+      if (now - lastAsked > UNSEEN) {
+        lastAsked = now;
+        shadersReady(scene);
+      }
+    } else if (!covered || vr) renderScene(scene);
+    else if (!lastPicture.drawing) { // one at a time: more would only keep the graphics card from the one waited for
+      const all = !sceneryWaits() && (shadersMade ||= shadersReady(scene));
+      renderScene(scene);
+      lastPicture.asked(all);
     }
     // A headset does not show that screen: it has a board that says so, drawn over that picture too. One more job can still come after it.
     if (covered && vr) vrLoading?.draw(vrSession!.worldScalingFactor);
@@ -1154,11 +1164,17 @@ export function startRenderer(
     setDrawing(on) {
       drawing = on;
     },
-    setCovered(on) { keepPictures(covered = on); },
+    setCovered(on) {
+      keepPictures(covered = on);
+      shadersMade = false;
+      lastPicture.again();
+    },
     sceneryWaits,
     sceneryReady() {
       standIn?.();
-      return shadersReady(scene);
+      shadersMade = shadersReady(scene);
+      if (!shadersMade) lastPicture.again();
+      return shadersMade && (!covered || !!vr || lastPicture.isThere);
     },
     stop() {
       window.removeEventListener('resize', resize);
