@@ -104,8 +104,8 @@ export function within(is: Uint8Array, to: 0 | 1, W: number, H: number, far: num
   return out;
 }
 
-/** The roofs: `top` where there is one, NaN elsewhere. */
-export function findRoofs(scan: LooseScan, rules = RULES): Float32Array {
+/** The roofs: `top` where there is one, NaN elsewhere. late: gets what only the rules for what is higher than `plane` let in (`flat`, `grove`, `side`). */
+export function findRoofs(scan: LooseScan, rules = RULES, late = new Uint8Array(scan.top.length)): Float32Array {
   const { width: W, height: H, cell, top, above, through, hits } = scan, N = W * H, ground = groundUnder(scan);
   const high = new Uint8Array(N);
   for (let o = 0; o < N; o++) if (top[o] - ground(o) > rules.low) high[o] = 1;
@@ -174,26 +174,27 @@ export function findRoofs(scan: LooseScan, rules = RULES): Float32Array {
 
   const out = new Float32Array(N).fill(NaN), least = rules.least / cell ** 2, even = new Uint32Array(wide.length), tall = new Float64Array(wide.length);
   for (const o of order) if (!cut[o] && high[o]) { if (rough[o] < rules.even) even[of[o]]++; tall[of[o]] += top[o] - ground(o); }
-  const built = size.map((n, k) => n >= least && (wide[k] >= rules.share * n || (tall[k] > rules.plane * n && even[k] >= rules.flat * n) || (tall[k] > rules.grove * n && n * cell ** 2 >= rules.crown)));
-  for (const o of order) if (!cut[o] && built[of[o]]) out[o] = top[o];
+  const plain = (k: number) => wide[k] >= rules.share * size[k];
+  const built = size.map((n, k) => n >= least && (plain(k) || (tall[k] > rules.plane * n && even[k] >= rules.flat * n) || (tall[k] > rules.grove * n && n * cell ** 2 >= rules.crown)));
+  for (const o of order) if (!cut[o] && built[of[o]]) { out[o] = top[o]; if (!plain(of[o])) late[o] = 1; }
 
   // Machines on a roof are rough and let light through: what is as high as the roof round it is part of it. A courtyard's tree is not.
   const RISE = 3, quarter = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 2];
-  const fill = (may: (o: number) => unknown, ring: number, most: number) => {
+  const fill = (may: (o: number) => unknown, ring: number, most: number, always = false) => {
     const looked = new Uint8Array(N);
     for (const start of order) if (out[start] === out[start]) for (const first of beside(start)) {
       if (first < 0 || looked[first] || !may(first) || out[first] === out[first]) continue;
       const patch = [first], rim: number[] = [], tops: number[] = [];
-      let open = 0, points = 0, light = 0;
+      let open = 0, points = 0, light = 0, lates = 0;
       looked[first] = 1;
       for (let n = 0; n < patch.length; n++) {
         tops.push(top[patch[n]]); points += above[patch[n]]; light += through[patch[n]];
-        for (const q of beside(patch[n])) if (q >= 0) { if (out[q] === out[q]) rim.push(out[q]); else if (!may(q)) open++; else if (!looked[q]) { looked[q] = 1; patch.push(q); } }
+        for (const q of beside(patch[n])) if (q >= 0) { if (out[q] === out[q]) { rim.push(out[q]); lates += late[q]; } else if (!may(q)) open++; else if (!looked[q]) { looked[q] = 1; patch.push(q); } }
       }
-      if (rim.length > ring * (rim.length + open) && light <= most * points && quarter(tops) > quarter(rim) - RISE) for (const o of patch) out[o] = top[o];
+      if (rim.length > ring * (rim.length + open) && light <= most * points && quarter(tops) > quarter(rim) - RISE) for (const o of patch) { out[o] = top[o]; if (always || lates > rim.length / 2) late[o] = 1; }
     }
   };
   fill((o) => high[o], rules.ring, 1);
-  fill((o) => high[o] && top[o] - ground(o) > rules.plane, rules.side, rules.shade);
+  fill((o) => high[o] && top[o] - ground(o) > rules.plane, rules.side, rules.shade, true);
   return out;
 }

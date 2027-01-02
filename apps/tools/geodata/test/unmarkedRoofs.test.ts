@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildingsOf } from '../src/place/scannedBlocks.ts';
+import { keepRoofs } from '../src/place/roofWitness.ts';
 import { owners } from '../src/place/scanModels.ts';
 import type { ScanPlan } from '../src/place/scanned.ts';
 import { findRoofs, groundUnder, RULES, type LooseScan } from '../src/place/unmarkedRoofs.ts';
@@ -129,4 +130,19 @@ test('an unmarked scan: a tower\'s top with nothing even on it is a building whe
   const found = findRoofs(s);
   assert.ok(has(found, 15, 25) && has(found, 35, 32));
   assert.ok(!has(found, 65, 25) && !has(found, 85, 32));
+});
+
+test('what only the looser rules let in goes if it is green or afloat, unless a map of outlines knows it', async () => {
+  const { s, put, has } = scan();
+  // Three alike, cut into narrow pieces by machines: on land, in leaves, in water.
+  const blocks = [[10, 10], [60, 10], [60, 60]] as const;
+  for (const [x, z] of blocks) put(x, z, x + 24, z + 24, (a, b) => 40 + (Math.floor(a / 3) + Math.floor(b / 3)) % 2 * 3);
+  for (let o = 0; o < s.hits.length; o++) if (o % W * CELL > 48 && o / W * CELL > 48) { s.hits[o] = 0; s.sum[o] = 0; }
+  const late = new Uint8Array(W * H), top = findRoofs(s, RULES, late), all = blocks.map(([x, z]) => has(top, x + 12, z + 12));
+  assert.deepEqual(all, [true, true, true]);
+  late.fill(1);
+  const grid = { ...s, latAt: (z: number) => z, lonAt: (x: number) => x }, greenAt = async (z: number, x: number) => (x > 50 && z < 50 ? 0.3 : -0.1);
+  const look = async (known?: Uint8Array) => { const t = top.slice(); await keepRoofs({ ...grid, top: t }, late, known, 0, 0, greenAt); return blocks.map(([x, z]) => has(t, x + 12, z + 12)); };
+  assert.deepEqual(await look(), [true, false, false]);
+  assert.deepEqual(await look(new Uint8Array(W * H).fill(1)), [true, true, true]);
 });

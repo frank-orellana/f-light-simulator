@@ -11,6 +11,7 @@ import { BUILD_CACHE } from '../paths.ts';
 import { numberOf, type CityReader } from './cityTiles.ts';
 import type { Look } from './cityWalls.ts';
 import { mark, readScan } from './lidar.ts';
+import { keepRoofs, type GreenAt } from './roofWitness.ts';
 import { buildingsOf, compact, packed } from './scannedBlocks.ts';
 import { clearDecks, deckParts } from './scannedDecks.ts';
 import { scanPlans, solidOf, type ScannedBuilding, type ScanPlan } from './scanned.ts';
@@ -33,6 +34,8 @@ export interface ScannedCity {
   years?: (tile: TileKey) => Promise<(lat: number, lon: number) => number | undefined>;
   /** The outlines (lon, lat) of the buildings that a tile meets, of a source that may stand apart from OpenStreetMap's licence. */
   outlines?: (tile: TileKey) => Promise<Ring[]>;
+  /** Where it is green, by an aerial's near infrared. */
+  greenAt?: GreenAt;
 }
 
 /** A building that a tile's edge cuts is read whole, if it reaches no further than this over it, m. */
@@ -42,7 +45,7 @@ const FINE = 0.4;
 /** The smallest building without an outline, m²: smaller ones are lumps, and the open map has them. */
 const LEAST = 400;
 /** Raised when what is found changes: what is in the build cache is then found again. */
-const VERSION = 4;
+const VERSION = 5;
 
 export const scanned = (city: ScannedCity): CityReader => async function* (tile) {
   // First, as what stands under them or is joined to them is told by them.
@@ -94,6 +97,7 @@ async function found(city: ScannedCity, tile: TileKey): Promise<ScannedBuilding[
   };
   const outlines = await city.outlines?.(tile), scan = await readScan(plan, false);
   const rings = outlines?.map((r) => r.map(([lon, lat]) => { const [x, z] = geoToLocal(from, lat, lon); return [(x - west) / scan.cell, (z - south) / scan.cell] as const; }));
+  if (scan.late) await keepRoofs(scan, scan.late, rings && mark(rings, scan.width, scan.height), south, west, city.greenAt);
   const all = buildingsOf(scan, plan, { owner: rings && owners(scan.top, rings, scan.width, scan.height, scan.cell), whole: true });
   // The tile next to it finds the others.
   const mine = all.filter((s) => { const t = tileOf(s.lat, s.lon, tile.z); return t.x === tile.x && t.y === tile.y; });
