@@ -13,6 +13,7 @@ import {
   encodeWorldBuildings, random, tileBounds, type BuildingKind, type TileKey, type WorldBuilding,
 } from './simCore.ts';
 import { boxes, joinRoofs, rectangle, rise, separate, type Footprint, type Part, type Point } from './footprints.ts';
+import { raise, UNKNOWN, type Standing } from './mapHeights.ts';
 import { network, sleep } from './tiles.ts';
 
 /**
@@ -234,8 +235,8 @@ function classifyBuilding(
   return { kind: 'building', eave: 8 + rand() * 6 };
 }
 
-/** Bakes a single z14 OpenFreeMap MVT tile into an FLWB binary buffer. */
-export async function bakeSingleOpenFreeMapBuildingTile(tile: TileKey): Promise<Uint8Array> {
+/** Bakes a single z14 OpenFreeMap MVT tile into an FLWB binary buffer. scan: of a city, what stands in its laser scan. */
+export async function bakeSingleOpenFreeMapBuildingTile(tile: TileKey, scan?: Standing): Promise<Uint8Array> {
   const pbf = await fetchCachedOpenFreeMapPbf(tile);
   if (!pbf) return encodeWorldBuildings([]);
   const raw = decodeMvtBuildings(pbf);
@@ -247,6 +248,8 @@ export async function bakeSingleOpenFreeMapBuildingTile(tile: TileKey): Promise<
   const heightM = Math.max(1, (north - south) * 111320);
 
   const found: (Footprint & { kind: BuildingKind })[] = [];
+  /** Those that the map knows no height of. */
+  const unknown: Footprint[] = [];
   for (const feat of raw) {
     if (feat.minHeight && feat.minHeight > 4) continue; // skip elevated skybridges/upper-only parts
     const ext = feat.extent || 4096;
@@ -260,10 +263,14 @@ export async function bakeSingleOpenFreeMapBuildingTile(tile: TileKey): Promise<
       // Only emit buildings whose centre falls in [0, 1) so border-straddling footprints aren't duplicated.
       if (r.x < 0 || r.x >= widthM || r.z < 0 || r.z >= heightM) continue;
       const { kind, ...height } = classifyBuilding(r.width * r.length, feat.height, random((feat.id ^ found.length) >>> 0));
-      found.push({ kind, measured: !!feat.height, parts: boxes(pts).map((box) => ({ ...box, ...height })) });
+      const building = { kind, measured: !!feat.height, parts: boxes(pts).map((box) => ({ ...box, ...height })) };
+      if ((feat.height ?? UNKNOWN) === UNKNOWN) unknown.push(building);
+      found.push(building);
     }
   }
   separate(found);
+  // Once it is settled what stands where: of two that overlap, the one whose height the map knows keeps its place.
+  if (scan) for (const building of unknown) await raise(building, scan);
   const out: WorldBuilding[] = [];
   for (const b of found) {
     joinRoofs(b);

@@ -60,14 +60,20 @@ export interface Compared {
   ground: Float32Array; stands: Float32Array;
 }
 
+/** The roofs and decks of a scan, m from the sea, NaN: none. */
+export function standsIn(scan: Seen): Float32Array {
+  const stands = findRoofs(scan, STANDS);
+  // What the scan marks itself needs no finding.
+  for (let o = 0; o < stands.length; o++) if (scan.marks[o] & (MARK.building | MARK.deck) && scan.top[o] === scan.top[o]) stands[o] = scan.top[o];
+  tidy(stands, scan);
+  return stands;
+}
+
 /** scanYear: of the scan; modelYear: of the city's own model. The open map's buildings are today's. */
 export function compare(scan: Seen, ours: Ours, { scanYear, modelYear }: { scanYear?: number; modelYear?: number } = {}): Compared {
   const { width: W, height: H, cell } = scan, n = W * H, L = LIMITS, k = (m: number) => m / cell;
   const under = groundUnder(scan), ground = new Float32Array(n).map((_, o) => under(o));
-  const stands = findRoofs(scan, STANDS);
-  // What the scan marks itself needs no finding.
-  for (let o = 0; o < n; o++) if (scan.marks[o] & (MARK.building | MARK.deck) && scan.top[o] === scan.top[o]) stands[o] = scan.top[o];
-  tidy(stands, scan);
+  const stands = standsIn(scan);
   const mask = (is: (o: number) => unknown) => { const out = new Uint8Array(n); for (let o = 0; o < n; o++) if (is(o)) out[o] = 1; return out; };
   /** Without what is narrower than twice r, m. */
   const wide = (is: Uint8Array, r: number) => { const core = within(is, 0, W, H, k(r)).map((v) => 1 - v), back = within(core, 1, W, H, k(r)); return is.map((v, o) => v & back[o]); };

@@ -17,6 +17,7 @@ import { kept } from './kept.ts';
 import { bakeSingleOpenFreeMapAerowayTile } from './openFreeMapAeroways.ts';
 import { bakeSingleOpenFreeMapBuildingTile } from './openFreeMapBuildings.ts';
 import { scannedBuildings, solidOf } from './scanned.ts';
+import { standingOn } from './mapHeights.ts';
 import { ESA_WORLDCOVER_FOREST } from './recipes.ts';
 import {
   cityOf, isCityTile, isOwnWorldTrees, isStreetFile, isWorldAeroways, isWorldBuildings, isWorldTrees, isWorldPiers, isWorldWater, WORLD_PIER_ZOOM, MAX_TERRAIN_ZOOM, MAX_DETAIL_ZOOM, tileBounds, tileName, WORLD_AEROWAY_ZOOM, WORLD_BUILDING_ZOOM, WORLD_STREET_ZOOM, WORLD_TILES, WORLD_WATER_ZOOM,
@@ -258,7 +259,7 @@ async function make(db: DatabaseSync, kind: DynamicTileKind, tile: TileKey, plac
         out = await bakeSingleEsaTreeTile(tile, esaSampler, ESA_WORLDCOVER_FOREST);
         detail = 'world-esa-worldcover';
       } else if (kind === 'buildings') {
-        out = await bakeSingleOpenFreeMapBuildingTile(tile);
+        out = await bakeSingleOpenFreeMapBuildingTile(tile, await standingOn(tile));
         detail = 'world-openfreemap-buildings';
       } else if (kind === 'streets') {
         out = await bakeStreetTile(tile);

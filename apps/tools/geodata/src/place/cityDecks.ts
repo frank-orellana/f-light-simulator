@@ -18,7 +18,7 @@ import { triangulate } from './triangulate.ts';
 import { findRoofs, groundUnder, RULES, within } from './unmarkedRoofs.ts';
 
 /** A tile is looked at this far over its edge, m. */
-const OVER = 30;
+export const OVER = 30;
 /** A tile with its edge in cells of 1 m: every tool that looks at a city's tiles asks for the same, so that its scan is read once. */
 export function frameOf(tile: TileKey): Frame {
   const b = tileBounds(tile), origin = { lat: (b.south + b.north) / 2, lon: (b.west + b.east) / 2, elevation: 0 };
@@ -152,18 +152,18 @@ async function groundOf({ origin, x0, z0, width: W }: Frame, cells: readonly num
   return (o) => ys.get(o) ?? Infinity;
 }
 
-/** What the scans saw of a tile, the newest first; an older one where those before it saw nothing in a block of BLIND m. */
+/** What the scans saw of a tile, the newest first (decks: of those that mark them, with `deck`); an older one where those before it saw nothing in a block of BLIND m. */
 const BLIND = 20;
-async function seenOf(tile: TileKey, city: CityId, frame: Frame): Promise<Seen | undefined> {
+export async function seenOf(tile: TileKey, city: CityId, frame: Frame, decks = false): Promise<Seen | undefined> {
   let all: Seen | undefined;
   for (const { scan } of await scansOf(tileBounds(tile), city)) {
-    if (scan.some(overlaps)) continue;
-    const one = await readSeen(scan, frame, { decks: true }), { width: W, height: H } = frame;
+    if (decks && scan.some(overlaps)) continue; // it marks none
+    const one = await readSeen(scan, frame, { decks }), { width: W, height: H } = frame;
     if (!all) { all = one; } else for (let v = 0; v < H; v += BLIND) for (let u = 0; u < W; u += BLIND) {
       const cells: number[] = [];
       for (let j = v; j < Math.min(H, v + BLIND); j++) for (let i = u; i < Math.min(W, u + BLIND); i++) cells.push(j * W + i);
       if (cells.some((o) => all!.hits[o] || all!.high[o] === all!.high[o])) continue;
-      for (const o of cells) for (const k of ['high', 'top', 'sum', 'hits', 'above', 'through', 'marks', 'deck'] as const) all[k]![o] = one[k]![o];
+      for (const o of cells) for (const k of ['high', 'top', 'sum', 'hits', 'above', 'through', 'marks', ...decks ? ['deck'] as const : []] as const) all[k]![o] = one[k]![o];
     }
     if (blindShare(all) < 0.02) break;
   }
@@ -188,7 +188,7 @@ const DETAIL: { detail?: Detail; fine?: number } = { detail: { fit: 0.5, least: 
 const BLOCK = 300;
 /** The decks that a tile lacks beside those of `own` (its bridges from every other source) and our plans' (a CityReader). look: as those beside them. */
 export const lackingDecksOf = (city: CityId, own: CityReader, look = LOOK, { detail, fine } = DETAIL): CityReader => async function* (tile) {
-  const frame = frameOf(tile), { origin, x0, z0, width: W, height: H, cell } = frame, seen = await seenOf(tile, city, frame);
+  const frame = frameOf(tile), { origin, x0, z0, width: W, height: H, cell } = frame, seen = await seenOf(tile, city, frame, true);
   if (!seen?.marks.some((m) => m & MARK.deck)) return;
   const faces: [number, number, number][][] = [], add = ({ solid, centre }: Pick<CityPart, 'solid' | 'centre'>) => {
     const [x, z] = geoToLocal(origin, centre.lat, centre.lon);
