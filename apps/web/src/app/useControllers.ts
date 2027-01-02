@@ -139,7 +139,7 @@ export function useControllers(deps: ControllersDeps) {
     if (!stay) calibrating.value = false;
     track({
       type: 'controller_saved', key: p.key, controllerType: controller.type,
-      name: controller.name, layout: controller.mapping && layoutOf(controller.mapping),
+      layout: controller.mapping && layoutOf(controller.mapping),
       stickMode: controller.mode,
       // What the same controller's channels depend on, for guessing them for other players.
       id: p.id, browser: browserSummary(), standard: p.standard, axes: p.axes, buttons: p.buttons,

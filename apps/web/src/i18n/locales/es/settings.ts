@@ -309,7 +309,7 @@ export const settings: typeof enSettings = {
   restartInPlaceNote: 'Derecho y mirando hacia el mismo lado, en el suelo de ese lugar. Reiniciar (R) sigue volviendo al inicio.',
   showWelcome: 'Mostrar el mensaje de bienvenida al empezar',
   aircraftDisclaimer: 'Las aeronaves se inspiran en clases reales de aeronaves. No están afiliadas a ningún fabricante, ni respaldadas ni patrocinadas por ninguno, y no llevan nombres ni marcas de fabricantes.',
-  shareUsageNote: 'Modelos de mando, los nombres que les das, aeronaves voladas, la fluidez del juego (con tu chip gráfico y, en la app de Android, cuánto se calienta el teléfono) e informes de errores. Llevan un número aleatorio de este dispositivo, sin correo, dirección IP ni cuenta.',
+  shareUsageNote: 'Modelos de mando y cómo los configuras, aeronaves voladas, la fluidez del juego (con tu chip gráfico y, en la app de Android, cuánto se calienta el teléfono) e informes de errores. Llevan un número aleatorio de este dispositivo, sin correo, dirección IP ni cuenta.',
   auto: 'Auto',
   on: 'Sí',
   off: 'No',

@@ -42,7 +42,7 @@ them on or off at any time. They tell us:
 - how smoothly the game runs, with your graphics chip, processor cores, memory and the size of the
   picture drawn, and in the Android app how warm the device gets;
 - how much the game downloads and how long that takes, by kind of file (such as aircraft or trees) and by map;
-- which controllers are connected, how they are set up, **and the names you give them**. Do not put your own name there;
+- which controllers are connected and how they are set up, but not the names you give them;
 - the game's language, the kind of browser and system (such as "Firefox 146 Android"), and errors.
 
 Each report carries the random number of this device, so that we can count devices. It is never saved with your account, so we

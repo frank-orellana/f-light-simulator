@@ -251,7 +251,7 @@ too. Local data lives in `.wrangler/` (git-ignored).
   `apps/server/.wrangler/state/v3/d1/miniflare-D1DatabaseObject/<hash>.sqlite` (the file
   that isn't `metadata.sqlite`). Prefer read-only while `wrangler dev` is running.
 
-The `payload` column is JSON: use `json_extract(payload, '$.name')` and the like.
+The `payload` column is JSON: use `json_extract(payload, '$.browser')` and the like.
 
 ## Look at the data from the command line
 `pnpm stats` sums it up: frame rates by device, errors, controllers and use (`--remote` for
@@ -262,12 +262,6 @@ production, `--days 7`). For the rest, query it; add `--remote` here too for pro
       SELECT controller_key, COUNT(DISTINCT install_id) AS installs
       FROM events WHERE type = 'controller_seen'
       GROUP BY controller_key ORDER BY installs DESC"
-
-    # Names people give their controllers
-    pnpm exec wrangler d1 execute f-light --local --command "
-      SELECT controller_key, json_extract(payload, '$.name') AS name, COUNT(*) AS n
-      FROM events WHERE type = 'controller_saved' AND name IS NOT NULL
-      GROUP BY 1, 2 ORDER BY n DESC"
 
     # Channel layouts per controller (seed for a controller config database)
     pnpm exec wrangler d1 execute f-light --local --command "

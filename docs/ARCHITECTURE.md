@@ -34,8 +34,8 @@ See apps/server/README.md for adding an endpoint.
 In dev, the web app calls `/api/*`, which Vite proxies to `wrangler dev` on :8787, one shared
 by every copy of the repo on the computer (`API_PORT` for a copy's own; apps/server/README.md).
 **Telemetry** (`POST /v1/events`): anonymous, opt-out in the menu, asked first in the EU and the UK (`app/useUsageReports.ts`; in the strip of `ui/BottomStrip.vue`), install id is a random
-UUID per browser. Events: `controller_seen`, `controller_saved` (type, name, channel
-layout), `session_start`, and `error` (level warning/error/fatal, code, message, coarse
+UUID per browser. Events: `controller_seen`, `controller_saved` (type, channel
+layout; never the name the player gave it, as no report carries what a player typed), `session_start`, and `error` (level warning/error/fatal, code, message, coarse
 browser and GPU), which the server stores in its own `errors` table. Report errors with
 `reportError()` in `apps/web/src/platform/telemetry.ts`. `platform/errors.ts` reports uncaught
 errors (codes `uncaught`, `unhandled_rejection`, `vue`); others in use: `shader_compile`,

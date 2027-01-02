@@ -184,7 +184,6 @@ export function track(event: NewEvent) {
   if (event.type !== 'error') logLine('event', event); // errors are in the console
   if (decided && !enabled && !debug) return;
   const e = { ...event, at: Date.now() };
-  if (e.type === 'controller_saved') e.name = clip(e.name, LIMITS.name);
   if (e.type === 'controller_seen') e.id = clip(e.id, LIMITS.id)!;
   if (e.type === 'model_load') e.gpu = clip(e.gpu, LIMITS.id);
   if (e.type === 'error') {
