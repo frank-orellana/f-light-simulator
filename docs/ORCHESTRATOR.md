@@ -61,9 +61,9 @@ Your task names this section; where the two differ, the task wins. AGENTS.md hol
   (on 1 January 2027 31 % of four hours' use, 40 waits). When nothing but a job of over an hour is left, report and end; the orchestrator reads its result.
 - **One wait per message, and nothing beside it.** Several `sleep`s or waits in one message run one after another: five of 174 s took 14 minutes, and two workers' caches
   expired 14 times in 90 minutes that way (1 January 2027). Wait with `pnpm job wait`.
-- **Long commands:** `pnpm job run NAME [--heavy] -- COMMAND` in the background, then `pnpm job wait NAME` with a 240 s timeout ([TOOLS.md](TOOLS.md), "Several agents
+- **Long commands:** `pnpm job run NAME [--heavy | --long] -- COMMAND` in the background, then `pnpm job wait NAME` with a 240 s timeout ([TOOLS.md](TOOLS.md), "Several agents
   on one computer"); exit 3 means that it still runs. Several steps in one job, so that there is one wait. `--heavy` for baking, benchmarks and full checks: it doesn't start while
-  the computer is hot. At most 4 lanes of a bake while others work.
+  the computer is hot. `--long` for light work of more than some ten minutes, so that it doesn't keep the computer warm for a heavy job that waits. At most 4 lanes of a bake while others work.
 - **Pictures:** numbers first (`pnpm shot --views`, `--same`), then words (`--ask`), and only then open one or two yourself ([TOOLS.md](TOOLS.md), "Pictures compared").
   Open the game only with `launch()` from `apps/web/e2e/game.ts`, one browser at a time.
 - **Devices:** starts with `pnpm devices starts` ([TOOLS.md](TOOLS.md), "Starts on a device"), which locks and tidies up by itself. Otherwise lock for a round, and close your tabs after it. Don't restart adb's

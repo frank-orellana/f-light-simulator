@@ -3,6 +3,10 @@ import { cut, linesWritten, verdict } from './jobVerdict.ts';
 
 export interface Job {
   name: string; pid: number; copy: string; heavy: boolean; steps: string[];
+  /** Light, but so long that it keeps the computer warm. */
+  long?: boolean;
+  /** A long one's: when it started although a heavy one still waited, as it had waited long enough. */
+  wentAhead?: number;
   /** From 1. */
   step: number;
   phase: 'waiting' | 'running' | 'done' | 'failed';
