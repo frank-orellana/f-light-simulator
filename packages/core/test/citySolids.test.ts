@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { emptyCover, setCover, type CityBuilding, type CityTile } from '../src/cityModels.ts';
-import { CitySolids } from '../src/citySolids.ts';
+import { CitySolids, restsOf, standsAt } from '../src/citySolids.ts';
 import type { FieldMap, Structure } from '../src/map.ts';
 import type { Vec3 } from '../src/math.ts';
 import { TOWN_AIRFIELD } from '../src/town.ts';
@@ -182,4 +182,19 @@ test('what is solid among hundreds of leaning bars and slabs is as it was when e
     roofs += Math.max(-10, city.topAt(p[0], p[2], () => 0, 0, i % 3 ? p[1] : Infinity));
   }
   assert.deepEqual([solid, deep.toFixed(6), up.toFixed(6), roofs.toFixed(4)], [655, '394.897366', '15.302103', '-232480.3754']);
+});
+
+test('of a map\'s building that the city\'s model has in part, what it leaves bare stays', () => {
+  const cover = emptyCover(), b = { u: 0.5, v: 0.5, width: 50, length: 150, heading: 0.5, eave: 20, ridge: 30 }, sin = Math.sin(0.5), cos = Math.cos(0.5);
+  const build = (to: number) => { for (let x = -25; x <= 25; x++) for (let z = -75; z <= to; z++) setCover(cover, 0.5 + (x * cos + z * sin) / 1000, 0.5 + (z * cos - x * sin) / 1000); };
+  build(20);
+  assert.ok(standsAt(cover, b.u, b.v, b.width, b.length, b.heading, 1000, 1000));
+  const rests = restsOf(cover, b, 1000, 1000);
+  assert.equal(rests.length, 1);
+  const [{ u, v, width, length, eave, ridge }] = rests, x = (u - 0.5) * 1000, z = (v - 0.5) * 1000;
+  assert.ok(Math.abs(width - 50) < 5 && Math.abs(length - 55) < 5, `${width} ${length}`);
+  assert.ok(Math.abs(x * sin + z * cos - 47.5) < 3 && Math.abs(x * cos - z * sin) < 3);
+  assert.deepEqual([eave, ridge], [25, 25]);
+  build(70); // only a strip is left
+  assert.deepEqual(restsOf(cover, b, 1000, 1000), []);
 });

@@ -2,7 +2,7 @@
 // Their models have no floors where they stand on the ground, so a point is inside a building
 // when the first of its faces above the point is a roof; under a bridge or an overhang it is an
 // underside.
-import { covered, type CityBuilding, type CityTile } from './cityModels.ts';
+import { COVER, covered, type CityBuilding, type CityTile } from './cityModels.ts';
 import type { Structure } from './map.ts';
 import type { Vec3 } from './math.ts';
 
@@ -405,6 +405,45 @@ export function standsAt(cover: Uint8Array, u: number, v: number, width: number,
     if (covered(cover, u + (x * cos + z * sin) / east, v + (z * cos - x * sin) / north)) on++;
   }
   return on >= 3;
+}
+
+/**
+ * A rest of a building is worth a box if it is this wide, m, and this large, m², if the rests are this share of it, and if the building is as
+ * high as this, m: of a lower one the map mostly does not know the height, and what a tower leaves bare is its low foot. Held against San
+ * Francisco's scan, four fifths of what is then kept is built, and about as high; of all rests half.
+ */
+const REST_WIDTH = 9, REST_AREA = 400, REST_SHARE = 0.25, REST_LOW = 8, REST_HIGH = 40;
+/** One of the map's boxes on its tile: its middle as shares of the tile's sides, its size in m. */
+interface MapBox { u: number; v: number; width: number; length: number; heading: number; eave: number; ridge: number }
+/**
+ * What the city's model leaves bare of one of the map's buildings that it has the other part of (standsAt), as boxes in that one's, the
+ * largest first, with flat roofs. For a model made from a scan (isScanned), which may lack a wing: what a city's own model leaves bare is a courtyard.
+ */
+export function restsOf<B extends MapBox>(cover: Uint8Array, b: B, east: number, north: number): B[] {
+  const { u, v, width, length, heading } = b;
+  if (Math.min(width, length) < REST_WIDTH || width * length < REST_AREA || b.eave < REST_LOW || b.eave > REST_HIGH) return [];
+  const sin = Math.sin(heading), cos = Math.cos(heading), step = north / COVER, W = Math.max(1, Math.round(width / step)), L = Math.max(1, Math.round(length / step)), a = width / W, c = length / L;
+  const top = Math.max(b.eave, (b.eave + b.ridge) / 2), open = new Uint8Array(W * L), out: B[] = [];
+  for (let j = 0, o = 0; j < L; j++) for (let i = 0; i < W; i++, o++) {
+    const x = (i + 0.5) * a - width / 2, z = (j + 0.5) * c - length / 2;
+    if (!covered(cover, u + (x * cos + z * sin) / east, v + (z * cos - x * sin) / north)) open[o] = 1;
+  }
+  for (;;) {
+    // The largest rectangle of open cells that is wide enough.
+    let best = 0, i0 = 0, i1 = 0, j0 = 0, j1 = 0;
+    const high = new Uint16Array(W);
+    for (let j = 0; j < L; j++) for (let i = 0; i < W; i++) {
+      high[i] = open[j * W + i] ? high[i] + 1 : 0;
+      for (let k = i, low = high[i]; k >= 0 && low; low = Math.min(low, high[--k])) {
+        const wide = (i - k + 1) * a, long = low * c;
+        if (wide * long > best && Math.min(wide, long) >= REST_WIDTH) { best = wide * long; i0 = k; i1 = i + 1; j1 = j + 1; j0 = j1 - low; }
+      }
+    }
+    if (best < REST_AREA) return out.reduce((sum, r) => sum + r.width * r.length, 0) < REST_SHARE * width * length ? [] : out;
+    for (let j = j0; j < j1; j++) open.fill(0, j * W + i0, j * W + i1);
+    const x = (i0 + i1) / 2 * a - width / 2, z = (j0 + j1) / 2 * c - length / 2;
+    out.push({ ...b, u: u + (x * cos + z * sin) / east, v: v + (z * cos - x * sin) / north, width: (i1 - i0) * a, length: (j1 - j0) * c, eave: top, ridge: top });
+  }
 }
 
 /** A building's own faces over and round the cell from x0, z0. */

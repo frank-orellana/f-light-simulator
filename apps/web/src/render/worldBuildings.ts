@@ -12,8 +12,8 @@
 // without a connection.
 import { STREAMED_REACH } from '@f-light/core/startTiles';
 import { tilesKept } from '@f-light/core/device';
-import { CitySolids, standsAt } from '@f-light/core/citySolids';
-import { cityOf, CITY_MODELS_VERSION, decodingCityTile, fitBridges, isCityTile, type CityTile } from '@f-light/core/cityModels';
+import { CitySolids, restsOf, standsAt } from '@f-light/core/citySolids';
+import { cityOf, CITY_MODELS_VERSION, decodingCityTile, fitBridges, isCityTile, isScanned, type CityTile } from '@f-light/core/cityModels';
 import { cityMeshes, type CityMeshes } from './cityModels';
 import { paintOf } from './buildingPaint';
 import { concreteCloseUp } from './concrete';
@@ -200,6 +200,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     let n = 0, area = 0, tall = 0; // the building's number, which its colours go by, the ground all its parts cover and the highest's height
     /** Whether the city's own model has this one: a good part of its ground is built on there. */
     const inCity = (b: WorldBuilding) => !!entry.city && standsAt(entry.city.cover, b.u, b.v, b.width, b.length, b.heading, width, depth);
+    const partial = isScanned(entry.tile);
     /** Whether the building that starts at `i` goes whole: the model may lack a strip of it, which would stand there by itself. */
     let gone = false;
     const own = ownIn(entry.tile), all: Built[] = [...own, ...entry.buildings];
@@ -221,20 +222,24 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
         const cell = cells[at(b.v) * each + at(b.u)];
         into = tall >= TOWER ? cell.towers : area >= large ? cell.large : cell.small;
       }
-      if (gone || (area < minArea && !isOwn)) continue;
-      const x = r.x0 + b.u * width;
-      const z = r.z0 + b.v * depth;
-      // Skip buildings already provided by the POI's own buildings.json or overlapping paving.
-      if (!isOwn && buildingSkip > 0 && Math.abs(x) < buildingSkip && Math.abs(z) < buildingSkip) continue;
-      if (!isOwn && paving.length && onPaving(paving, x, z, CLEAR)) continue;
-      if (map.world && inMouth(map.world.bores, x, z)) continue;
+      if (area < minArea && !isOwn) continue;
+      // Of a building that goes, what the model leaves bare stays.
+      const city = entry.city, bare = city && (gone || inCity(b)) ? (partial && !isOwn ? restsOf(city.cover, b, width, depth) : []) : [b];
+      for (const part of bare) {
+        const x = r.x0 + part.u * width;
+        const z = r.z0 + part.v * depth;
+        // Skip buildings already provided by the POI's own buildings.json or overlapping paving.
+        if (!isOwn && buildingSkip > 0 && Math.abs(x) < buildingSkip && Math.abs(z) < buildingSkip) continue;
+        if (!isOwn && paving.length && onPaving(paving, x, z, CLEAR)) continue;
+        if (map.world && inMouth(map.world.bores, x, z)) continue;
 
-      into.push({ b, isOwn, x, z, n, area, tall });
+        into.push({ b: part, isOwn, x, z, n, area, tall });
+      }
     }
 
     const forMap = map, footing = new Footing(map.world?.chunksIn(r) ?? [], (x, z) => heightAt(forMap, x, z));
     const build = ({ b, isOwn, x, z, n, area, tall }: Planned, houses: Houses, boxes: Structure[]) => {
-      if (!map || inCity(b)) return;
+      if (!map) return;
       const ground = footing.heightAt(x, z);
       const pitched = b.ridge > b.eave + 0.2;
       // The map's own are solid by themselves.
