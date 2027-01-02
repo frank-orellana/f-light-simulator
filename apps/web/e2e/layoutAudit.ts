@@ -5,7 +5,7 @@ export interface Fault { kind: 'cut' | 'overlaps' | 'covered' | 'small'; where: 
 export interface Control { id: string; where: string; what: string; slides: boolean }
 export interface AuditTools {
   audit(): Fault[];
-  /** The controls of the screen in front: the topmost window, or else the start menu, or else the flight. */
+  /** The controls of the screen in front: the topmost window, or else the start menu with the strip along the bottom, or else the flight. */
   controls(): Control[];
   /** The one with the focus, if it has it. */
   focused(): Control | undefined;
@@ -21,6 +21,8 @@ export function auditTools() {
   const FINGER = 43.5;
   const inSight = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1 && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }); };
   const front = () => [...document.querySelectorAll('[aria-modal=true]')].filter(inSight).at(-1) ?? [...document.querySelectorAll('.start')].find(inSight) ?? document.body;
+  /** The strip along the bottom (BottomStrip.vue) is worked as a part of the menu, and shortens it. */
+  const fronts = () => { const one = front(), strip = document.querySelector('section.strip'); return strip && inSight(strip) && one.matches('.start') ? [one, strip] : [one]; };
   const clean = (s: string) => s.replace(/\s+/g, ' ').trim().slice(0, 60);
   const tag = (el: Element) => el.tagName.toLowerCase() + (typeof el.className === 'string' ? el.className : '').trim().split(/\s+/).filter((c) => c && !/^(on|hot|selected|active|ok|seen)$/.test(c)).map((c) => `.${c}`).join('');
   /** The same for each of a list, in every language and state: what the known faults are listed by. */
@@ -125,9 +127,9 @@ export function auditTools() {
 
   function audit(): Fault[] {
     styles.clear();
-    const root = front(), found: Fault[] = [];
+    const roots = fronts(), found: Fault[] = [];
     const add = (kind: Fault['kind'], el: Element, what: string) => { if (!found.some((f) => f.kind === kind && f.id === idOf(el))) found.push({ kind, where: where(el), id: idOf(el), what }); };
-    const all = texts(root), controls = controlsIn(root);
+    const all = roots.flatMap(texts), controls = roots.flatMap(controlsIn);
     for (const one of all) {
       const how = cutBy(one);
       if (how) add('cut', one.el, `"${one.text}" by ${how}`);
@@ -167,7 +169,7 @@ export function auditTools() {
   const told = (el: HTMLElement): Control => ({ id: idOf(el), where: where(el), what: sayOf(el), slides: el.matches('select, input[type=range]') });
   const tools: AuditTools = {
     audit,
-    controls: () => controlsIn(front()).map(told),
+    controls: () => fronts().flatMap(controlsIn).map(told),
     focused() {
       const el = document.activeElement as HTMLElement | null;
       return el && el !== document.body && el.matches(CONTROL) ? told(el) : undefined;
