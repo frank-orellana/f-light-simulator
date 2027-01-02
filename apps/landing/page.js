@@ -20,18 +20,22 @@ built.textContent = new Date(built.dateTime).toLocaleString(document.documentEle
 
 // What it sends: a popup. The address opens it too, and without this script it is all that does (page.css).
 document.documentElement.classList.add('script');
-const popup = document.getElementById('what-it-sends'), ask = document.querySelector('.ask');
+const popup = document.getElementById('what-it-sends'), asks = document.querySelectorAll('[href="#what-it-sends"]');
+let asked = asks[0];
 const open = (event) => {
   event?.preventDefault();
+  asked = event?.currentTarget ?? asks[0];
   popup.showModal();
 };
-ask.setAttribute('aria-haspopup', 'dialog');
-ask.addEventListener('click', open);
+for (const ask of asks) {
+  ask.setAttribute('aria-haspopup', 'dialog');
+  ask.addEventListener('click', open);
+}
 popup.querySelector('.close').addEventListener('click', (event) => {
   event.preventDefault();
   popup.close();
 });
-popup.addEventListener('close', () => ask.focus());
+popup.addEventListener('close', () => asked.focus());
 // A click outside is one on the popup itself, whose content fills it; not one that began inside, selecting text.
 let outside = false;
 popup.addEventListener('pointerdown', ({ target }) => { outside = target === popup; });

@@ -12,6 +12,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Co-op missions *(maybe)*.
       - [ ] Races: see RACING.md, "Multiplayer" (server-held start time and results, gate
         crossings checked).
+- [ ] Ranked races beside practice, with leaderboards (Frank, 2027-01-02; RACING.md, "Practice and ranked"): online, timed by the game and the
+      server. Needs accounts. What is built today stays practice, and may be offline.
 - [ ] In-game feedback.
 - [ ] Multiplayer on one device (split screen, up to four controllers): in
       [controllers.md](controllers.md).

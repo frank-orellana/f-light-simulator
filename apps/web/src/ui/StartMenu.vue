@@ -334,14 +334,14 @@ watch(screen, async () => {
   await nextTick();
   if (root.value) ensureFocus(root.value);
 });
-/** note: a box over the menu with buttons of its own (App), worked as a part of it. */
-function navigate(dx: number, dy: number, note?: HTMLElement) {
+/** strip: the one along the bottom (BottomStrip.vue), worked as a part of the menu. */
+function navigate(dx: number, dy: number, strip?: HTMLElement) {
   padNav.value = true;
-  moveFocus(root.value!, dx, dy, note);
+  moveFocus(root.value!, dx, dy, strip);
 }
-function confirm(note?: HTMLElement) {
+function confirm(strip?: HTMLElement) {
   padNav.value = true;
-  const el = (note && focusedIn(note)) ?? ensureFocus(root.value!);
+  const el = (strip && focusedIn(strip)) ?? ensureFocus(root.value!);
   if (el) press(el);
 }
 /** Back to the whole list of maps; false: nothing was searched. */
@@ -780,7 +780,8 @@ defineExpose({ navigate, confirm, goBack, escape });
 /* Container queries: the layout follows the menu's own shape (portrait, short landscape). */
 .start {
   position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; container-type: size;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  /* Shorter by the strip along the bottom (BottomStrip.vue), while there is one. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) var(--strip-space, env(safe-area-inset-bottom)) env(safe-area-inset-left);
   background: #0d141c; color: #eef3f7; font: 15px/1.4 Barlow, system-ui, sans-serif;
 }
 .wide { width: 100%; max-width: 1600px; margin-inline: auto; box-sizing: border-box; }

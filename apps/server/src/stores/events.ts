@@ -51,8 +51,8 @@ export const MAX_SKIPPED_TYPES = 100;
 export interface SavedSetup {
   id?: string; browser?: string; standard?: boolean; axes?: number; buttons?: number;
   controllerType: string; layout?: unknown; installs: number;
-  /** What players called the controller, and when this setup was last saved (ms). */
-  names: string[]; lastAt: number;
+  /** When this setup was last saved (ms). */
+  lastAt: number;
 }
 
 /** A controller players connected (controller_seen and controller_saved), by model key. */

@@ -74,7 +74,7 @@ export const account = {
     changePassword: 'Change password',
     passwordSaved: 'Password saved.',
     dataTitle: 'Your data',
-    dataNote: 'Download your profile and linked methods as JSON. Deletion removes your account. Usage reports are anonymous, so neither includes them: they expire after 180 days.',
+    dataNote: 'Download your profile and linked methods as JSON. Deletion removes your account. Usage reports aren\'t linked to your account, so neither includes them: they expire after 180 days.',
     exportData: 'Export my data',
     exported: 'Downloaded account data.',
     deleteAccount: 'Delete account',

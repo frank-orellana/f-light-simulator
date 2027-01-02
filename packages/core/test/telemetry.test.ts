@@ -53,9 +53,9 @@ test('layouts may bind aux controls, but only known ones', () => {
   assert.equal(validateBatch(saved({ toString: { channel: 5, sign: 1 } })).ok, false);
 });
 
-test('accepts a valid batch and strips unknown fields', () => {
+test('accepts a valid batch and strips unknown fields, also the name an older game sends with a controller', () => {
   const saved = {
-    type: 'controller_saved', at: 2, key: 'e502:bbab', controllerType: 'radio', name: 'My E8',
+    type: 'controller_saved', at: 2, key: 'e502:bbab', controllerType: 'radio', name: 'My E8, '.repeat(9),
     layout: { roll: { channel: 0, sign: 1, rest: 0 } }, extra: 'x',
   };
   const start = { type: 'session_start', at: 3, aircraft: 'cadet', mode: 'freeflight', locale: 'es', touch: false };
@@ -63,7 +63,7 @@ test('accepts a valid batch and strips unknown fields', () => {
   assert.ok(r.ok);
   assert.equal('ip' in r.batch.events[0], false);
   assert.deepEqual(r.batch.events[1], {
-    type: 'controller_saved', at: 2, key: 'e502:bbab', controllerType: 'radio', name: 'My E8',
+    type: 'controller_saved', at: 2, key: 'e502:bbab', controllerType: 'radio',
     layout: { roll: { channel: 0, sign: 1, rest: 0 } },
   });
 });
@@ -100,7 +100,6 @@ test('rejects malformed batches', () => {
   bad(batch([]));
   bad(batch(Array(LIMITS.events + 1).fill(seen)));
   bad(batch([{ ...seen, detectedType: 'toaster' }]));
-  bad(batch([{ type: 'controller_saved', at: 1, key: 'k', controllerType: 'radio', name: 'x'.repeat(41) }]));
   bad(batch([{ type: 'controller_saved', at: 1, key: 'k', controllerType: 'radio', layout: { roll: { channel: -1, sign: 1 } } }]));
   const error = { type: 'error', at: 1, level: 'error', code: 'c', message: 'm' };
   bad(batch([{ ...error, level: 'panic' }]));

@@ -90,6 +90,9 @@ const SCENERY: Record<SceneryDetail, { trees: number; dense: number; reach: numb
 /** The tree tiles are shown or hidden again once the camera or the aircraft has moved this far, m. */
 const MOVED = 10;
 
+/** So many houses at a time are gathered for a tile's mesh, about 1 ms on a slow phone. */
+const HOUSES = 50;
+
 const FLAT_ROOF = [0.38, 0.37, 0.36] as const;
 
 /**
@@ -98,7 +101,8 @@ const FLAT_ROOF = [0.38, 0.37, 0.36] as const;
  * have in the physics, all of one material. Each stands from just below the ground to its top,
  * where the physics puts its surface; a pitched roof rises from its top (eaves) to its ridge.
  * photo: the ground's material when it shows aerial photos, which then show on paving too.
- * Houses are in tiles that show within reach; hangars and large flat buildings show from anywhere. walled: both, for a batch.
+ * Houses are in tiles that show within reach; hangars and large flat buildings show from anywhere. walled: both, for a batch:
+ * their meshes have nothing in them until the steps of `walls` are taken, one list of steps for each in the same order.
  */
 function buildStructures(scene: Scene, structures: readonly Structure[], paint: Paint, reach: number, scenery: SceneryDetail, photo?: Material) {
   const tinted = houseMaterial(paint('tinted', 1, 1, 1)); // coloured per house
@@ -113,11 +117,33 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
   /** The taxiways' yellow lines, flat, and the height of each corner. */
   const lines = createLines(), heights: number[] = [];
   const placed: Record<string, Matrix[]> = Object.fromEntries(Object.keys(parts).map((p) => [p, []]));
-  const tiles = new Map<string, Houses>();
-  let large: Houses | undefined; // hangars, terminals, towers and offices: seen from any distance
+  /** What stands on a tile, and the building each is of. */
+  interface Walled { x: number; z: number; parts: { s: Structure; kind: Parameters<typeof paintOf>[0]['kind']; whole: ReturnType<typeof wholeAt> }[] }
+  const tiles = new Map<string, Walled>();
+  let large: Walled | undefined; // hangars, terminals, towers and offices: seen from any distance
   const overlays: Mesh[] = [], hangars: Matrix[] = [], slabs: ReturnType<typeof slabTop>[] = [];
   const BELOW = 0.02; // flat paving sits flush on the ground
   const FOUNDATION = 1.5; // buildings extend below ground so sloped hills never expose gaps
+  function houseOf({ s, kind, whole }: Walled['parts'][number]): House {
+    const ground = s.ground ?? 0, flat = s.ridge === undefined;
+    return {
+      x: s.x, z: s.z, heading: s.heading ?? 0, width: s.width, length: s.length, foot: s.top - (s.top - ground + FOUNDATION), ground, top: s.top, ridge: s.ridge, shape: s.roof,
+      eave: kind === 'hangar' ? 0.3 : 0.4, doors: s.doors, ...paintOf({ kind, ...whole, flat, walls: s.walls, cover: s.cover, doors: s.doors }, whole.n, wallLot(whole.n, whole.tall), FLAT_ROOF),
+    };
+  }
+  function addSome(houses: Houses, parts: Walled['parts'], from: number) {
+    for (let i = from; i < parts.length && i < from + HOUSES; i++) houses.add(houseOf(parts[i]));
+  }
+  /** Puts them in the mesh, some at a time. */
+  function* raise({ x, z, parts }: Walled, mesh: Mesh): Generator<void, void> {
+    const houses = new Houses(x, z);
+    for (let i = 0; i < parts.length; i += HOUSES) {
+      addSome(houses, parts, i);
+      yield;
+      if (mesh.isDisposed()) return;
+    }
+    houses.mesh(mesh.name, scene, tinted, pool, mesh);
+  }
   const runways = structures.filter((s) => s.kind === 'runway' && s.runway && !s.removed);
   let whole = wholeAt(structures, 0); // the building that the parts are of
   for (const [i, s] of structures.entries()) {
@@ -162,25 +188,20 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       const front = Quaternion.RotationAxis(Vector3.Up(), (s.heading ?? 0) + side * Math.PI / 2);
       hangars.push(Matrix.Compose(new Vector3(wide / width, (s.top - ground) / height, deep / depth), front, new Vector3(s.x, ground, s.z)));
     } else {
-      const flat = s.ridge === undefined;
-      const house: House = {
-        x: s.x, z: s.z, heading: s.heading ?? 0, width: s.width, length: s.length, foot: s.top - h, ground, top: s.top, ridge: s.ridge, shape: s.roof,
-        eave: s.kind === 'hangar' ? 0.3 : 0.4, doors: s.doors, ...paintOf({ kind: s.kind, ...whole, flat, walls: s.walls, cover: s.cover, doors: s.doors }, whole.n, wallLot(whole.n, whole.tall), FLAT_ROOF),
-      };
-      if (s.kind === 'hangar' || (s.kind !== 'house' && flat)) {
-        (large ??= new Houses(0, 0)).add(house);
+      if (s.kind === 'hangar' || (s.kind !== 'house' && s.ridge === undefined)) {
+        (large ??= { x: 0, z: 0, parts: [] }).parts.push({ s, kind: s.kind, whole });
         continue;
       }
       const i = Math.floor(s.x / TILE), j = Math.floor(s.z / TILE), key = `${i},${j}`;
       let tile = tiles.get(key);
-      if (!tile) tiles.set(key, tile = new Houses((i + 0.5) * TILE, (j + 0.5) * TILE));
-      tile.add(house);
+      if (!tile) tiles.set(key, tile = { x: (i + 0.5) * TILE, z: (j + 0.5) * TILE, parts: [] });
+      tile.parts.push({ s, kind: s.kind, whole });
     }
   }
   const meshes: Mesh[] = [...overlays];
   const buildings: Mesh[] = [];
   const houses: Mesh[] = []; // the tiles among them
-  const pool = createPool(scene);
+  const pool = createPool(scene), walls: (() => Generator<void, void>)[] = [];
   const used = new Set<Material>();
   for (const [name, material] of Object.entries(parts)) {
     const matrices = placed[name];
@@ -210,10 +231,14 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
     meshes.push(mesh);
     buildings.push(mesh);
   }
-  for (const [key, tile] of tiles) {
-    houses.push(tile.mesh(`houses@${key}`, scene, tinted, pool));
-  }
-  const walled = large ? [...houses, large.mesh('buildings', scene, tinted, pool)] : houses;
+  const walledMesh = (name: string, of: Walled) => {
+    const mesh = new Mesh(name, scene);
+    mesh.material = tinted;
+    walls.push(() => raise(of, mesh));
+    return mesh;
+  };
+  for (const [key, tile] of tiles) houses.push(walledMesh(`houses@${key}`, tile));
+  const walled = large ? [...houses, walledMesh('buildings', large)] : houses;
   meshes.push(...walled);
   buildings.push(...walled);
   if (!walled.length) tinted.dispose();
@@ -221,7 +246,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
   for (const material of Object.values(parts)) {
     if (!used.has(material) && material !== photo) material.dispose();
   }
-  return { all: meshes, buildings, houses, walled, runways: overlays, slabs };
+  return { all: meshes, buildings, houses, walled, walls, runways: overlays, slabs };
 }
 
 const onTerrain = keptMaps.store<Promise<FieldMap>>();
@@ -263,6 +288,8 @@ export interface Field {
   readonly trees: readonly Mesh[];
   /** Whether its trees are planted too, or could not be, and the streets in sight painted: both come last. */
   readonly whole: boolean;
+  /** Whether all its own ground and houses are there. */
+  readonly stands: boolean;
   /** Another number whenever the casters change, no two fields' the same. */
   readonly version: number;
   /** Whether mesh is a tile of trees, houses or streets with no part within reach (level metres) of (x, z). */
@@ -353,7 +380,10 @@ function groundMesh(scene: Scene, map: FieldMap): Mesh {
 /** The paving's paints, and how strongly its stones show: asphalt's more than smooth concrete's. */
 const PAVED: Partial<Record<string, number>> = { asphalt: 1, 'kart-asphalt': 1.2, concrete: 0.45, path: 0.5 };
 
-/** Builds the map's scenery, with this much detail, its trees coloured for the season. */
+/**
+ * Builds the map's scenery, with this much detail, its trees coloured for the season. inPieces: the blocks of its ground and the
+ * tiles of its houses come in the frames after this one, as `builds` has time (stands), for where something covers the view until then.
+ */
 export function buildField(
   scene: Scene,
   map: FieldMap,
@@ -364,6 +394,7 @@ export function buildField(
   worldBase?: WorldBaseTexture,
   onTreeBox?: (box: TreeBox | undefined) => void,
   builds?: BuildQueue,
+  inPieces = false,
 ): Field {
   const meshes: Mesh[] = [];
   const { trees: share, dense, reach, treeReach } = SCENERY[scenery];
@@ -393,8 +424,10 @@ export function buildField(
 
   let builtStructures = buildStructures(scene, withoutCity(map, map.structures), paint, reach, scenery, photo);
   const authored = createMapObjects(scene, scenery, paint);
+  /** How many blocks of the ground and tiles of houses are still to come: each has its mesh already, with nothing in it. */
+  let coming = 0;
   /** What casts shadows: the map's own buildings, and the objects placed on it. */
-  const buildings = () => [...builtStructures.buildings, ...authored.meshes];
+  const buildings = () => [...(coming ? builtStructures.buildings.filter((m) => m.geometry) : builtStructures.buildings), ...authored.meshes];
   // The trees that cast the scenery's shadows: never drawn by a camera (vegetation.ts Planted.casters).
   const treeCasters: Mesh[] = [];
 
@@ -469,21 +502,52 @@ export function buildField(
       receiveShade(material, casting.has(material));
     }
   }
-  finish(meshes, new Set(builtStructures.buildings.map((m) => m.material)));
-  /** The map's own houses and large buildings, once they are finished: drawn as the world's are (worldBuildings.ts). */
-  function batchWalled() {
-    const batch = createBatch('houses', scene), tiles = new Set(builtStructures.houses), far = (reach + TILE * 0.71) ** 2;
-    for (const mesh of builtStructures.walled) {
-      const { centerWorld: middle } = mesh.getBoundingInfo().boundingSphere;
-      batch.add(mesh, tiles.has(mesh) ? { pick: (camera, out) => {
-        if (Vector3.DistanceSquared(middle, camera.globalPosition) > far || isSkipped(camera, mesh)) out.count = 0;
-      } } : {});
+  finish(meshes.filter((m) => m.geometry), new Set(builtStructures.buildings.map((m) => m.material)));
+  /** Puts a mesh's ground or houses in it, and it in its batch. */
+  function* fill(mesh: Mesh, casts: boolean, steps: () => Generator<void, void>, batch: () => void): Generator<void, void> {
+    try {
+      if (!mesh.isDisposed()) yield* steps();
+      if (mesh.isDisposed()) return; // the map was left, or its houses drawn again
+      finish([mesh], new Set(casts ? [mesh.material] : []));
+      batch();
+    } finally {
+      if (!--coming) {
+        version = ++versions; // the houses cast their shadows from now on
+        lastEye.x = Infinity; // the tiles in reach, at the next update
+      }
     }
+  }
+  /**
+   * Does this in its turn, or at once: the first of the ground and of the houses too, as its batch takes its place in the drawing
+   * order by it, and its shaders are asked for. All the meshes came into the scene before, in the order they always had.
+   */
+  function inTurn(mesh: Mesh, first: boolean, add: BuildQueue['add'] | undefined, steps: Generator<void, void>) {
+    coming++;
+    if (inPieces && add && !first) {
+      setBatched(mesh); // no camera looks through it meanwhile
+      add(mesh, () => steps);
+    } else while (!steps.next().done);
+  }
+  /** The map's own houses and large buildings: drawn as the world's are (worldBuildings.ts). */
+  function batchWalled(add?: BuildQueue['add']) {
+    const batch = createBatch('houses', scene), tiles = new Set(builtStructures.houses), far = (reach + TILE * 0.71) ** 2;
+    const walls = builtStructures.walls.splice(0); // what they hold on to is let go with them
+    builtStructures.walled.forEach((mesh, i) => {
+      inTurn(mesh, !i, add, fill(mesh, true, walls[i], () => {
+        const { centerWorld: middle } = mesh.getBoundingInfo().boundingSphere;
+        batch.add(mesh, tiles.has(mesh) ? { pick: (camera, out) => {
+          if (Vector3.DistanceSquared(middle, camera.globalPosition) > far || isSkipped(camera, mesh)) out.count = 0;
+        } } : {});
+      }));
+    });
     return batch;
   }
-  let walled = batchWalled();
+  let walled = batchWalled(builds?.add);
   const ground = createBatch('terrain', scene, { last: true });
-  for (const { mesh, pick } of blocks) ground.add(mesh, { pick });
+  blocks.forEach(({ mesh, make }, i) => {
+    let pick: ReturnType<typeof make>;
+    inTurn(mesh, !i, builds?.addGround, fill(mesh, false, function* () { pick = make(); }, () => { ground.add(mesh, { pick }); }));
+  });
   function setObjects(objects: FieldMap['objects']) {
     const { added: made } = authored.set(objects);
     finish(made, new Set(made.map((m) => m.material)));
@@ -499,15 +563,15 @@ export function buildField(
     for (const material of new Set(builtStructures.buildings.map((m) => m.material))) material?.dispose(true, true);
     for (const mesh of old) mesh.dispose();
     // The paving stays as it is.
-    const { buildings: made, houses, walled: batched } = buildStructures(scene, withoutCity(map, structures).map((s) => (isBuildingKind(s.kind) ? s : { ...s, removed: true })), paint, reach, scenery, photo);
-    builtStructures = { ...builtStructures, buildings: made, houses, walled: batched };
+    const { buildings: made, houses, walled: batched, walls } = buildStructures(scene, withoutCity(map, structures).map((s) => (isBuildingKind(s.kind) ? s : { ...s, removed: true })), paint, reach, scenery, photo);
+    builtStructures = { ...builtStructures, buildings: made, houses, walled: batched, walls };
     for (const mesh of houses) {
       isHouse.add(mesh);
       if (reach !== Infinity) reaches.set(mesh, reach + TILE * 0.71);
     }
     for (const mesh of made) mesh.setEnabled(buildingsShown);
     meshes.push(...made);
-    finish(made, new Set(made.map((m) => m.material)));
+    finish(made.filter((m) => m.geometry), new Set(made.map((m) => m.material)));
     walled = batchWalled();
     version = ++versions;
     stale = true;
@@ -551,6 +615,7 @@ export function buildField(
     },
     trees,
     get whole() { return whole && streets?.whole !== false; },
+    get stands() { return !coming; },
     get version() { return version; },
     ground: laidOn,
     tileBeyond: (mesh, x, z, reach) => (isTree.has(mesh) || isHouse.has(mesh) || !!streets?.meshes.has(mesh as Mesh)) && levelDistance(mesh, x, z) > reach,

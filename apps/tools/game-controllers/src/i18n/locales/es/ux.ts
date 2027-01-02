@@ -286,7 +286,6 @@ export const ux = {
         lastSeen: (when: string) => `Visto por última vez: ${when}`,
         ids: 'Ids',
         moreIds: (n: number) => `y ${n} más`,
-        names: 'Nombres dados',
         browsers: 'Navegadores',
         details: 'Detalles',
         detailsHelp: 'Todo lo que la telemetría anónima dice de este mando. Cada id es cómo lo llama un navegador.',

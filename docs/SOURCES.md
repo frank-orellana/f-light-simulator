@@ -27,6 +27,13 @@ No source of wall colours or photos that we may use was found; none was searched
   on it fails `share` (made for parked planes) or `rough`. With `share: 0, rough: 0.8` it finds at 17 of the 26 what it loses now. Try it for false
   roofs (trees, containers, planes) before it goes in. Two more lie in a zone the airport's plan leaves out. Five it finds already, yet the map lacks them: cause not known.
 
+## The whole world's map data, on this PC
+
+`D:\dev\flight-simulator\data\openfreemap\20261227_080001_pt\tiles.pmtiles`: OpenFreeMap's weekly planet file (88.2 GB, OpenStreetMap as of
+21 December 2026, zoom 0 to 14), kept in case their terms change and to search it without their server (Frank, 2027-01-02). Checksum
+verified; their terms of that day lie beside it. **Read only, shared by all copies.** ODbL: credit, and share-alike on a database we ship.
+The bakes still read the server. `~/.f-light/orchestrator-tools/get-planet.sh VERSION` fetches another week's, and goes on where it stopped.
+
 ## The Tiltshift library
 
 `D:\dev\flight-simulator\data\tiltshift\` on Frank's PC: 2,156 landmarks as `.glb` and the sources of each. Its code and models

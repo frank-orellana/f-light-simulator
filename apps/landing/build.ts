@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { contactProblem } from './contact.ts';
 import { en, type Texts } from './texts/en.ts';
 import { es } from './texts/es.ts';
 
@@ -13,6 +14,8 @@ export interface Landing {
   /** The game's build as people read it: core version.ts, buildLabel. */
   build: string;
   date: Date;
+  /** Where to write to us (contact.ts). The page is not made without a real address. */
+  contact: string;
   /** What the game downloads the first time, until the first flight has begun. Not known: the page has no line about it. */
   firstDownloadMB?: number;
   /** The game has VR in a headset's browser (developer feature "vr", apps/web/devFeatures.ts). */
@@ -56,7 +59,7 @@ function copyright(): string {
   return `© ${line}`;
 }
 
-function pageOf(texts: Texts, root: string, { build, date, firstDownloadMB, vr }: Landing): string {
+function pageOf(texts: Texts, root: string, { build, date, contact, firstDownloadMB, vr }: Landing): string {
   const time = new Intl.DateTimeFormat(texts.lang, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' });
   const size = firstDownloadMB && new Intl.NumberFormat(texts.lang, { maximumSignificantDigits: firstDownloadMB < 100 ? 2 : 3 }).format(firstDownloadMB);
   return fill(readFileSync(join(here, 'page.html'), 'utf8'), {
@@ -68,12 +71,15 @@ function pageOf(texts: Texts, root: string, { build, date, firstDownloadMB, vr }
     date: `${time.format(date)} UTC`,
     megabytes: size ? `~${size} MB` : undefined,
     vr: vr ? 'yes' : undefined,
+    contact,
     copyright: copyright(),
   });
 }
 
 /** Writes the landing page into the site's folder. */
 export function buildLanding(folder: string, landing: Landing): void {
+  const problem = contactProblem(landing.contact);
+  if (problem) throw new Error(problem);
   const made = new Map<string, string>();
   /** The file's name in page/, where it is written the first time. */
   const asset = (name: string): string => {

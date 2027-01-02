@@ -94,6 +94,7 @@ import TrainingHud from './ui/TrainingHud.vue';
 import {   type TrainingInputKind } from './ui/trainingCopy';
 import TrainingSummary from './ui/TrainingSummary.vue';
 import RaceHud from './ui/RaceHud.vue';
+import BottomStrip from './ui/BottomStrip.vue';
 import BuildTag from './ui/BuildTag.vue';
 import RaceSummary from './ui/RaceSummary.vue';
 import VrChoice from './ui/VrChoice.vue';
@@ -116,6 +117,7 @@ import { useProfileSettings } from './app/useProfileSettings';
 import { RACER, useRace } from './app/useRace';
 import { useRecordings } from './app/useRecordings';
 import { useTraining } from './app/useTraining';
+import { useUsageReports } from './app/useUsageReports';
 import { useViewControls } from './app/useViewControls';
 import { useVrSession } from './app/useVrSession';
 import { covered as menuCovered } from './ui/turntable';
@@ -168,7 +170,7 @@ const startMenuUp = computed(() => loaded.value && !flying.value && !editingLayo
 /** The flight ran last frame: not paused, no menu over it. */
 let flightRuns = false;
 const {
-  calibrating, laterFor, onComputer, adviceSeen, headsetTipSeen, headsetTip,
+  calibrating, putOff, noteTime, onComputer, adviceSeen, headsetTipSeen, headsetTip,
   pad, pads, selectPad, padActive, padConfig, mapping, padName, padSource, padKnown, flownPad, selectedPad,
   radioActive, suggestCalibration, knownPrompt, padAdvice, keepKnown,
   setUpController, saveCalibration, useController, otherControllers, importController, deleteController,
@@ -177,6 +179,7 @@ const {
   inVr: () => inVr.value,
   powerNow,
   save: () => save(),
+  noteSeen: () => stripAbout.value === 'controller' && !!strip.value?.counts(),
 });
 const {
   recentreView, stepViewLook, gogglesNeed, gogglesOn, drawnGraphics, toGoggles, buttonsShown, hint, showHint, attachGestures,
@@ -312,11 +315,11 @@ const benchOn = (import.meta.env.DEV || import.meta.env.MODE === 'bench') && new
 const store = benchOn ? benchStore : syncingProfileStore;
 const save = () => { store.save(profile.value).catch(reportAsyncError); };
 const accountUser = ref<AccountUser | null>(null);
+const { startUsageReports, usageAsked, usageOn } = useUsageReports(profile);
 
 function applySyncedProfile(merged: Profile) {
   profile.value = merged;
   setLanguage(merged.language);
-  setTelemetryEnabled(previewSlug.value ? false : merged.telemetry);
   session.restartInPlace = merged.restartInPlace;
   if (!merged.showWelcome) welcomeUp.value = false;
 }
@@ -1007,13 +1010,21 @@ function toggleOutside() {
     view.value = inside;
   }
 }
-/** The note about a controller, over the view or the menu. */
-const padNote = ref<HTMLElement>();
+const strip = ref<InstanceType<typeof BottomStrip>>();
 const {
   startMenuRef, menuNavActive, backToFlight, padMenu, cardPad, flownKind, startPauses, padStart,
 } = usePadMenuNav({
-  pad, padName, padConfig, mapping, startMenuUp, starting, padNote,
+  pad, padName, padConfig, mapping, startMenuUp, starting, strip: computed(() => strip.value?.root),
   controlsOpen, flying, inVr, canReturn, flown, flownDrone, cancelStart,
+});
+/** What the strip along the bottom is about: one thing at a time, and nothing while a flight loads or over its result. A controller
+ *  that needs the player comes first. Usage reports are asked about in the menu only. */
+const stripAbout = computed(() => {
+  if (inVr.value || welcomeUp.value || starting.value || editingLayout.value) return null;
+  if (flying.value && (raceLoading.value || groundLoading.value || sceneryLoading.value || runOver.value || replay.value || vrAsk.value)) return null;
+  if (suggestCalibration.value && !padKnown.value?.flies) return 'controller';
+  if (usageAsked.value && startMenuUp.value) return 'usage';
+  return suggestCalibration.value ? 'controller' : padAdvice.value ? 'advice' : null;
 });
 /** The "?" button (the controls card) is over the view. */
 const helpShown = computed(() => flying.value && !previewSlug.value && !inVr.value && !settingsOpen.value && !editingLayout.value
@@ -1445,7 +1456,8 @@ const stopProfileSync = syncingProfileStore.onSynced(applySyncedProfile);
 onMounted(async () => {
   profile.value = await store.load();
   setLanguage(profile.value.language);
-  setTelemetryEnabled(previewSlug.value ? false : profile.value.telemetry);
+  if (previewSlug.value) setTelemetryEnabled(false);
+  else startUsageReports();
   if (!benchOn && !previewSlug.value) {
     const restored = restoreAccount().catch(reportAsyncError);
     addEventListener('online', onOnline);
@@ -1566,6 +1578,27 @@ onErrorCaptured((_err, instance) => {
     :recordings="!!recordings" @save-recording="saveRecording" @open-recording="openRecording().catch(reportAsyncError)"
     @loading="menuLoading" @chosen="menuChose"
   />
+  <!-- After the menu: Tab comes to it last, and a controller below Fly (usePadMenuNav.ts). -->
+  <BottomStrip
+    ref="strip" :about="stripAbout === 'controller' ? `controller ${pad!.key}` : stripAbout" :by-sticks="showSticks"
+    :urgent="stripAbout === 'controller'" :time="stripAbout === 'controller' ? noteTime : undefined"
+  >
+    <template v-if="stripAbout === 'usage'"><b>{{ t.usageAsk.title }}</b> {{ t.usageAsk.text }}</template>
+    <template v-else-if="stripAbout === 'controller'"><b>{{ knownPrompt.title }}</b> {{ knownPrompt.text }}</template>
+    <template v-else>{{ padAdvice?.text }}</template>
+    <template #answers>
+      <template v-if="stripAbout === 'usage'">
+        <button @click="changeTelemetry(true)">{{ t.usageAsk.share }}</button>
+        <button @click="changeTelemetry(false)">{{ t.usageAsk.no }}</button>
+      </template>
+      <template v-else-if="stripAbout === 'controller'">
+        <button @click="calibrating = true">{{ padKnown ? t.knownController.check : t.calibrate }}</button>
+        <button v-if="padKnown?.flies" @click="keepKnown">{{ t.knownController.keep }}</button>
+        <button @click="putOff">{{ t.later }}</button>
+      </template>
+      <button v-else @click="adviceSeen.add(pad!.key)">{{ t.knownController.gotIt }}</button>
+    </template>
+  </BottomStrip>
 
   <PoiPreviewHud
     v-if="previewSlug"
@@ -1684,7 +1717,7 @@ onErrorCaptured((_err, instance) => {
     @change="changeSetup(setupAircraft.id, $event)" @close="setupFor = null"
   />
   <SettingsScreen
-    v-if="settingsOpen" v-model:tab="settingsTab" :profile="profile" :device-id="pad?.id ?? ''" :device-name="padName"
+    v-if="settingsOpen" v-model:tab="settingsTab" :profile="profile" :usage-on="usageOn" :device-id="pad?.id ?? ''" :device-name="padName"
     :device-key="pad?.calibration ?? ''" :show-keyboard="onComputer" :account-user="accountUser" :in-use="canReturn ? profile.flight : undefined"
     :devices="pads" :device-index="pad?.index" @select-controller="selectPad"
     @account-change="setSignedInAccount" @sync-account="syncingProfileStore.syncNow(profile)"
@@ -1697,18 +1730,7 @@ onErrorCaptured((_err, instance) => {
   <VrChoice v-if="vrAsk && flying && !settingsOpen" :entering="vrEntering" @enter="enterVrAsked" @flat="vrAsk = false" />
   <button v-else-if="vrReady && flying && !inVr" class="vr-enter" @click="startVr">{{ t.enterVr }}</button>
 
-  <!-- Not over the settings, where it would cover the controller's own buttons. -->
-  <aside v-if="suggestCalibration && !settingsOpen" ref="padNote" class="calibrate-prompt" :class="{ 'over-menu': startMenuUp }" role="alert">
-    <span>{{ knownPrompt }}</span>
-    <button @click="calibrating = true">{{ padKnown ? t.knownController.check : t.calibrate }}</button>
-    <button v-if="padKnown?.flies" @click="keepKnown">{{ t.knownController.keep }}</button>
-    <button @click="laterFor.add(pad!.key)">{{ t.later }}</button>
-  </aside>
-  <aside v-else-if="padAdvice && !settingsOpen" ref="padNote" class="calibrate-prompt" :class="{ 'over-menu': startMenuUp }" role="status">
-    <span>{{ padAdvice.text }}</span>
-    <button @click="adviceSeen.add(pad!.key)">{{ t.knownController.gotIt }}</button>
-  </aside>
-  <aside v-else-if="headsetTip && !vrAsk" class="calibrate-prompt top small" role="status">
+  <aside v-if="headsetTip && !vrAsk" class="headset-tip" role="status">
     <span>{{ t.inGame.headsetFly(vrReady) }}</span>
     <button @click="headsetTipSeen = true">{{ t.knownController.gotIt }}</button>
   </aside>
@@ -1728,30 +1750,20 @@ onErrorCaptured((_err, instance) => {
 html, body, #app { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
 canvas { width: 100%; height: 100%; display: block; touch-action: none; }
 .no-buttons body > div:not(#app) .tab { display: none; }
-.calibrate-prompt {
-  position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
-  z-index: 9; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px;
-  width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; padding: 10px 14px;
-  border-radius: 8px; background: #000d; color: #fff; font: 14px/1.4 system-ui, sans-serif;
+.headset-tip {
+  position: fixed; left: 50%; top: max(calc(64px + env(safe-area-inset-top)), calc(var(--card-bottom, 0px) + 8px)); transform: translateX(-50%);
+  z-index: 9; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px;
+  width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; padding: 6px 10px;
+  border-radius: 8px; background: #000d; color: #fff; font: 13px/1.4 system-ui, sans-serif;
 }
-.calibrate-prompt button {
-  min-height: 32px; padding: 0 14px; font: inherit; color: #eef3f7; background: #17222e;
+.headset-tip button {
+  min-height: 28px; padding: 0 10px; font: inherit; color: #eef3f7; background: #17222e;
   border: 1px solid #6fd0ff; border-radius: 8px; cursor: pointer;
-}
-/* In flight with the on-screen sticks: at the top, clear of them. */
-.calibrate-prompt.top { bottom: auto; top: max(calc(64px + env(safe-area-inset-top)), calc(var(--card-bottom, 0px) + 8px)); }
-/* A hint, not a question: smaller. */
-.calibrate-prompt.small { padding: 6px 10px; font-size: 13px; gap: 6px 10px; }
-.calibrate-prompt.small button { min-height: 28px; padding: 0 10px; font-size: 13px; }
-/* Over the start menu: above its bar, so it never covers Fly (StartMenu.vue, .bar). */
-.calibrate-prompt.over-menu { bottom: calc(92px + env(safe-area-inset-bottom)); }
-@media ((orientation: portrait) and (max-width: 500px)) or ((orientation: landscape) and (max-height: 500px)) {
-  .calibrate-prompt.over-menu { bottom: calc(64px + env(safe-area-inset-bottom)); }
 }
 /* A window takes the focus itself as it opens (ui/windows.ts). */
 [aria-modal="true"]:focus { outline: none; }
 /* Worked with a controller: always shown where it is, also after a mouse was used. */
-[data-pad-nav] [aria-modal="true"] :focus, [data-pad-nav] .calibrate-prompt :focus { outline: 3px solid #6fd0ff; outline-offset: 2px; }
+[data-pad-nav] [aria-modal="true"] :focus { outline: 3px solid #6fd0ff; outline-offset: 2px; }
 /* Beside the controller icon (ControllerStatus) while a controller flies, else in its place. */
 .controls-help {
   position: fixed; z-index: 4; width: 34px; min-height: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px;

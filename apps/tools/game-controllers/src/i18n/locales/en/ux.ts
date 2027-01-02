@@ -286,7 +286,6 @@ export const ux = {
         lastSeen: (when: string) => `Last seen ${when}`,
         ids: 'Ids',
         moreIds: (n: number) => `and ${n} more`,
-        names: 'Names given',
         browsers: 'Browsers',
         details: 'Details',
         detailsHelp: 'Everything the anonymous telemetry says about this controller. Each id is how a browser names it.',

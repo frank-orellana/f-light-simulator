@@ -14,7 +14,10 @@ import { browserAdvice } from '../ui/browserAdvice';
 import { knownModelName, savedControllerLabel } from '../ui/controllerName';
 import { inputLabel } from '../ui/inputLabel';
 import { flapsInput, keyHints, keyLabel } from '../ui/keyHints';
+import { useStripTime } from '../ui/stripTime';
 
+/** Seconds the note about a new controller stays before it goes as with Later: one that flies at once, and one that needs the player. */
+export const READY_SECONDS = 4, SETUP_SECONDS = 12;
 /** Seconds the headset notice stays before it closes by itself. */
 const HEADSET_TIP_SECONDS = 10;
 
@@ -27,6 +30,8 @@ export interface ControllersDeps {
   inVr: () => boolean;
   powerNow: () => PowerNow;
   save: () => void;
+  /** The note about the new controller can be seen now, and nobody is busy with it. */
+  noteSeen: () => boolean;
 }
 
 export function useControllers(deps: ControllersDeps) {
@@ -67,12 +72,18 @@ export function useControllers(deps: ControllersDeps) {
   // known setup at once and the prompt asks to check it; a guess opens the setup from it.
   const knownPrompt = computed(() => {
     const k = padKnown.value;
-    if (!k) return t.newController(padName.value);
-    if (k.template) return t.knownController.standard(padName.value);
-    const name = knownModelName(k.match);
-    return k.flies ? (k.match.reasons.some((r) => r.startsWith('-')) ? t.knownController.close : t.knownController.exact)(name)
-      : t.knownController.guess(name);
+    if (!k) return { title: t.newController(padName.value), text: t.setUpLater };
+    const name = k.template ? padName.value : knownModelName(k.match);
+    if (!k.flies) return { title: t.knownController.guess(name), text: t.knownController.guessNote };
+    const as = k.template ? 'standard' : k.match.reasons.some((r) => r.startsWith('-')) ? 'close' : 'exact';
+    return { title: t.knownController.ready(name), text: t.knownController[as] };
   });
+  /** Later: not asked again on this visit. Nothing is saved. */
+  const putOff = () => { laterFor.add(pad.value!.key); };
+  const noteTime = useStripTime(
+    () => (suggestCalibration.value ? { key: pad.value!.key, seconds: padKnown.value?.flies ? READY_SECONDS : SETUP_SECONDS } : undefined),
+    deps.noteSeen, putOff,
+  );
 
   // A controller with known problems in this browser that another browser or the desktop app
   // avoids (the database's issues): said once per controller and visit, after the setup prompt.
@@ -128,7 +139,7 @@ export function useControllers(deps: ControllersDeps) {
     if (!stay) calibrating.value = false;
     track({
       type: 'controller_saved', key: p.key, controllerType: controller.type,
-      name: controller.name, layout: controller.mapping && layoutOf(controller.mapping),
+      layout: controller.mapping && layoutOf(controller.mapping),
       stickMode: controller.mode,
       // What the same controller's channels depend on, for guessing them for other players.
       id: p.id, browser: browserSummary(), standard: p.standard, axes: p.axes, buttons: p.buttons,
@@ -183,7 +194,8 @@ export function useControllers(deps: ControllersDeps) {
 
   return {
     calibrating,
-    laterFor,
+    putOff,
+    noteTime,
     onComputer,
     adviceSeen,
     headsetTipSeen,

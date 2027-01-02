@@ -10,7 +10,7 @@ import { emptyOsdLayout, type Orientation, type OsdPlacement, type OsdSettings, 
 import { windIn, type WindSetting } from '@f-light/core/wind';
 import { setLanguage } from '../i18n';
 import { buzz } from '../input/haptics';
-import { setTelemetryEnabled } from '../platform/telemetry';
+import { chooseUsage } from '../platform/usageChoice';
 
 export interface ProfileSettingsDeps {
   profile: Ref<Profile>;
@@ -92,9 +92,10 @@ export function useProfileSettings(deps: ProfileSettingsDeps) {
     deps.profile.value.showWelcome = on;
     deps.save();
   }
+  /** The switch in Settings, and the strip that asks (BottomStrip). */
   function changeTelemetry(on: boolean) {
+    chooseUsage(on ? 'yes' : 'no');
     deps.profile.value.telemetry = on;
-    setTelemetryEnabled(on);
     deps.save();
   }
   function changeTouch(mode: TouchMode) {
