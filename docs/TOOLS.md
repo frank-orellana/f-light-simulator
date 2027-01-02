@@ -59,6 +59,7 @@ into the root `package.json`. `pnpm check` fails on a root command that the dash
 | Know how long the start menu and the start of a flight take | `pnpm bench --menu`; `--against main~3` compares |
 | Know whether the menu and a flight's first seconds stutter, and why | `pnpm bench --first --preset ultra --map kbos`, in Firefox or `--browser chromium`; `--against main`; `--why`: what ran in each long frame; `--on SERIAL`: on a phone (PERFORMANCE.md, "The first seconds") |
 | Start the game a few times on a phone, the tablet or the Quest (VR too) and compare two builds | `pnpm devices starts s21 --build main --build here` ("Starts on a device" below) |
+| Know whether a long flight stutters as the world streams in | `pnpm bench --cross`; `--against main~3` compares (PERFORMANCE.md, "A flight across country") |
 | Find what makes it slow | `pnpm prof flight`: the functions, garbage, textures and meshes of one scene |
 | Know what the flight step allocates, per aircraft | `pnpm alloc` (`--aircraft whoop`, `--wind gusty`, `--field`, `--max 64` to fail above it; with `--field`, a run in which the aircraft crashes or lands, as heliPiston and tourer may, reads low): bytes and µs per step in Node; opt-in, too noisy for CI |
 | Measure on a phone, a tablet or a Quest on USB without touching it | `pnpm bench --on SERIAL --map national-mall --preset high` (`--against REF`: that commit first; the S21 Ultra: with `--app`); a Quest need not be worn, nor for VR (`--vr`) (PERFORMANCE.md, "On a phone or a headset") |

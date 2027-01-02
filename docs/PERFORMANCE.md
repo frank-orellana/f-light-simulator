@@ -119,6 +119,7 @@ Babylon's version. It needs a computer with a GPU and Playwright's Chromium
 | `pnpm bench --servers` | The benchmark servers running now in any copy, and the commit each serves |
 | `pnpm bench --menu` | Times the start menu: first aircraft, another picked, Fly until the menu closes and the model shows (Loading) |
 | `pnpm bench --first` | How smooth the menu until Fly (10 s; `--fly 1.5`) and a flight's first 30 s are, as a player opens the game (below) |
+| `pnpm bench --cross` | Flies 12 km away from the map over a made-up world that streams in as it goes: frames and tasks over 50 and 100 ms. Fails when tiles are asked for while the camera stands still (below) |
 | `pnpm prof flight` | When a scene costs more: which functions, garbage, textures and meshes |
 
 Options: `--preset high`, `--only flight,ground` (a scene of another map, such as `crissyField`, brings its `--map` along), `--aircraft tourer`, `--season autumn` (a lower
@@ -134,6 +135,12 @@ Firefox by default: it fills the main screen, so leave the computer alone, and i
 with a comma between, in turns. `--on SERIAL`: in the Chrome of a phone on USB (it holds the phone's lock; its shaders stay kept
 when cold). **`--why`** also says what ran in each long frame, by functions, WebGL calls and the browser's own
 threads; slower, so its times are not for comparing.
+
+**A flight across country** (`--cross`, `e2e/benchCross.ts`): from Marshfield 12 km north at 200 m/s, 160 m up, by the clock, so that a slow
+computer has as much to load in a second as a fast one. The world is made up as it is asked for (`e2e/madeTiles.ts`: hills, photos, 4000 trees and 900
+houses on each tile, streets), the same on every computer, and each tile takes 30 ms to come. No water, piers or other airports, and no packs: each tile
+alone, as from Geodata. `tasks` are the script's own; where the processor draws, they say more than the frames. Before it leaves and once it has
+arrived the camera stands still for 20 s, and any tile asked for then fails the run.
 
 **Regression checks** cover draw calls (median, and the
 most in one frame), triangles, shadow maps redrawn, texture memory and GPU buffers. **Times** depend on the
