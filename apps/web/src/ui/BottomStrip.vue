@@ -26,12 +26,27 @@ defineExpose({ root, counts });
 // --strip-space: its height, also while it slides away (StartMenu.vue keeps clear of it).
 const page = document.documentElement.style;
 const size = new ResizeObserver(([{ target }]) => page.setProperty('--strip-space', `${(target as HTMLElement).offsetHeight}px`));
+/** The menu gets its height back, but not under a finger: a button that moves between the press and its release is not pressed. */
+let pressed = false, waits = false;
 function gone() {
   size.disconnect();
-  page.removeProperty('--strip-space');
+  waits = pressed;
+  if (!waits) page.removeProperty('--strip-space');
 }
-watch(root, (el) => { if (el) size.observe(el); }, { flush: 'post' });
-onBeforeUnmount(gone);
+const press = () => { pressed = true; };
+function release() {
+  pressed = false;
+  if (waits) setTimeout(() => { if (waits && !pressed) { waits = false; page.removeProperty('--strip-space'); } }); // after the click
+}
+addEventListener('pointerdown', press, true);
+for (const end of ['pointerup', 'pointercancel']) addEventListener(end, release, true);
+watch(root, (el) => { if (el) { waits = false; size.observe(el); } }, { flush: 'post' });
+onBeforeUnmount(() => {
+  removeEventListener('pointerdown', press, true);
+  for (const end of ['pointerup', 'pointercancel']) removeEventListener(end, release, true);
+  pressed = false;
+  gone();
+});
 </script>
 
 <template>

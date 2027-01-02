@@ -544,10 +544,13 @@ const flightCode = (preset: GraphicsPreset) => Object.assign(async (page: Page, 
   page.on('request', code);
   await page.locator('.stage .drag').waitFor({ timeout: SLOW });
   do await page.waitForTimeout(500); while (Date.now() - asked < 3000);
-  // The controller's note goes by itself about now, and Fly moves down with the menu's edge: a press just then is lost.
+  // The controller's note goes by itself about now: a press on Fly meanwhile still counts (BottomStrip.vue).
+  await page.locator('button.fly').first().hover();
+  await page.mouse.down();
   await page.locator('section.strip').waitFor({ state: 'detached', timeout: SLOW });
+  await page.waitForTimeout(100);
   flying = true;
-  await page.locator('button.fly').first().click();
+  await page.mouse.up();
   await page.locator('button.fly').waitFor({ state: 'detached', timeout: SLOW });
   await page.locator('.race-loading').waitFor({ state: 'detached', timeout: SLOW });
   for (let i = 0; i < 5; i++) { await page.keyboard.press('v'); await page.waitForTimeout(600); } // every view
