@@ -15,7 +15,7 @@ import { geoToLocal, localToGeo, tileBounds, tileRect, type CityId, type TileKey
 import { heights } from './solid.ts';
 import { mercatorPixel } from './tiles.ts';
 import { triangulate } from './triangulate.ts';
-import { within } from './unmarkedRoofs.ts';
+import { findRoofs, groundUnder, RULES, within } from './unmarkedRoofs.ts';
 
 /** A tile is looked at this far over its edge, m. */
 const OVER = 30;
@@ -33,21 +33,63 @@ const RULE = {
   near: 1,
   /** What is left beside ours is its edge, if it is narrower than this, and anything narrower than `least` is a wall, a pipe or a sign, m. */
   beside: 9, least: 3,
+  /** A deck high over another is no narrower than twice this, m: a railway's track on its beam. */
+  track: 2,
   /** It lies under ours by so much where they meet, so that no gap shows and the two do not flicker; and comes to its own height within `blend`, m. Ours is another road
    * beside it if it is further off than `same`, m. */
   under: 0.05, blend: 25, same: 1.5,
 };
 
-/** The decks of a scan's grid that `ours` (the heights of our bridges, NaN: none) lacks, in place of its `top`. off: where none is wanted, whatever its height. */
-export function lackingDecks({ width: W, height: H, top, marks }: Pick<Seen, 'width' | 'height' | 'top' | 'marks'>, ours: Float32Array, off?: Uint8Array): Float32Array {
-  const deck = top.map((y, o) => (marks[o] & MARK.deck ? Math.round(10 * y) / 10 : NaN)), has = (o: number) => deck[o] === deck[o];
+/**
+ * What goes on unmarked from a marked deck: no further than `off` from the height it has come to, which changes by `steep` a metre at most; `over` the ground; and narrower
+ * than `wide`, or it is a roof beside the road, m. stands: how it is found, as the roofs that a scan does not mark, but narrow ones too.
+ */
+const ON_FROM = { off: 1.2, steep: 0.08, over: 3, wide: 24, stands: { ...RULES, tree: 36, wide: 2, share: 0, least: 36, arm: Infinity, side: Infinity } };
+/**
+ * The heights of a scan's decks, NaN: none. Scans mark them by halves: of a railway's track the middle alone, of a ramp nothing but its end. What is unmarked, built and narrow, and goes
+ * on from a marked deck at its height, is the same deck; over another one too.
+ */
+export function wholeDecks(seen: Pick<Seen, 'width' | 'height' | 'cell' | 'top' | 'marks' | 'sum' | 'hits' | 'above' | 'through'> & { deck: Float32Array }): Float32Array {
+  const { width: W, height: H, top, marks, deck } = seen, n = W * H, built = findRoofs(seen, ON_FROM.stands), ground = groundUnder(seen), is = new Uint8Array(n), at = new Float32Array(n), cells: number[] = [];
+  const open = (o: number) => built[o] === built[o] && !(marks[o] & (MARK.building | MARK.water)) && top[o] - ground(o) > ON_FROM.over;
+  /** From the marked ones over all that `may` be one. 1: as marked, 2: what is unmarked. */
+  const grow = (may: (o: number) => boolean) => {
+    is.fill(0);
+    cells.length = 0;
+    for (let o = 0; o < n; o++) if (deck[o] === deck[o]) { is[o] = 1; at[o] = deck[o]; cells.push(o); }
+    for (let k = 0; k < cells.length; k++) {
+      const o = cells[k], i = o % W, from = at[o];
+      // Two cells on, as not every cell has a point.
+      for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) {
+        const q = o + b * W + a, far = Math.hypot(a, b) * ON_FROM.steep;
+        if (i + a < 0 || i + a >= W || q < 0 || q >= n || is[q] === 2 || (is[q] && !(top[q] - deck[q] > RULE.over)) || !(Math.abs(top[q] - from) < ON_FROM.off) || !may(q)) continue;
+        is[q] = 2;
+        at[q] = Math.min(from + far, Math.max(from - far, top[q]));
+        cells.push(q);
+      }
+    }
+  };
+  grow(open);
+  const own = within(within(is.map((v) => (v === 2 ? 1 : 0)), 1, W, H, 1), 0, W, H, 1).map((v) => 1 - v);
+  const roof = within(within(own, 0, W, H, ON_FROM.wide / 2).map((v) => 1 - v), 1, W, H, ON_FROM.wide / 2 + 2);
+  grow((o) => !roof[o] && open(o));
+  return deck.map((y, o) => (is[o] === 2 ? top[o] : y));
+}
+
+/** The decks of a scan's grid that `ours` (the heights of our bridges, NaN: none) lacks. all: its decks (wholeDecks). off: where none is wanted, whatever its height.
+ * below: gets the roads that go on under those, which the scan could not see. */
+export function lackingDecks({ width: W, height: H }: Pick<Seen, 'width' | 'height'>, all: Float32Array, ours: Float32Array, off?: Uint8Array, below?: Float32Array): Float32Array {
+  const deck = all.map((y) => Math.round(10 * y) / 10), has = (o: number) => deck[o] === deck[o];
   const is = () => Uint8Array.from(deck, (_, o) => (has(o) ? 1 : 0));
   // Cells between its points too, but no wider than it is.
   const inside = within(within(is(), 1, W, H, RULE.near), 0, W, H, RULE.near).map((v) => 1 - v), over = deck.slice();
   clearDecks(deck, W, H, inside, undefined, RULE.near);
   // A narrow road high over a wide one is no lorry on it.
-  clearDecks(over, W, H, inside, undefined, RULE.near, RULE.least);
-  for (let o = 0; o < deck.length; o++) if (over[o] - deck[o] > RULE.over) deck[o] = over[o];
+  clearDecks(over, W, H, inside, undefined, RULE.near, RULE.track);
+  for (let o = 0; o < deck.length; o++) if (over[o] - deck[o] > RULE.over) {
+    if (below && !off?.[o] && ours[o] !== ours[o]) below[o] = deck[o];
+    deck[o] = over[o];
+  }
   const taken = ours.map((y, o) => (off?.[o] || deck[o] - y < RULE.over ? 1 : 0)) as unknown as Uint8Array, whole = deck.slice();
   leaveOut(deck, W, H, Uint8Array.from(taken), RULE.beside);
   const core = within(within(is(), 0, W, H, RULE.least / 2).map((v) => 1 - v), 1, W, H, RULE.least / 2);
@@ -111,12 +153,12 @@ async function seenOf(tile: TileKey, city: CityId, frame: Frame): Promise<Seen |
   let all: Seen | undefined;
   for (const { scan } of await scansOf(tileBounds(tile), city)) {
     if (scan.some(overlaps)) continue;
-    const one = await readSeen(scan, frame), { width: W, height: H } = frame;
+    const one = await readSeen(scan, frame, { decks: true }), { width: W, height: H } = frame;
     if (!all) { all = one; } else for (let v = 0; v < H; v += BLIND) for (let u = 0; u < W; u += BLIND) {
       const cells: number[] = [];
       for (let j = v; j < Math.min(H, v + BLIND); j++) for (let i = u; i < Math.min(W, u + BLIND); i++) cells.push(j * W + i);
       if (cells.some((o) => all!.hits[o] || all!.high[o] === all!.high[o])) continue;
-      for (const o of cells) for (const k of ['high', 'top', 'sum', 'hits', 'above', 'through', 'marks'] as const) all[k][o] = one[k][o];
+      for (const o of cells) for (const k of ['high', 'top', 'sum', 'hits', 'above', 'through', 'marks', 'deck'] as const) all[k]![o] = one[k]![o];
     }
     if (blindShare(all) < 0.02) break;
   }
@@ -154,16 +196,19 @@ export const lackingDecksOf = (city: CityId, own: CityReader, look = LOOK, { det
     if (Math.abs(x) < W && Math.abs(z) < H) add({ solid: solidOf(s), centre: { ...s, elevation: 0 } });
   }
   const off = mark(bridgeOutlines(origin).map((ring) => ring.map(([x, z]) => [(x - x0) / cell, (z - z0) / cell] as const)), W, H);
-  const ours = heights(faces, x0, z0, W, H, cell), top = lackingDecks(seen, ours, off), taken = (o: number) => !!off[o] || ours[o] === ours[o];
+  const ours = heights(faces, x0, z0, W, H, cell), below = new Float32Array(W * H).fill(NaN), top = lackingDecks(seen, wholeDecks({ ...seen, deck: seen.deck! }), ours, off, below), taken = (o: number) => !!off[o] || ours[o] === ours[o];
   // First as far as the road goes, then only where our ground is under it.
   ontoGround(top, W, H, seen, await groundAt(frame, ontoGround(top.slice(), W, H, seen, () => -Infinity, taken)), taken);
   const grid: ScanGrid = { ...seen, top, latAt: (z) => localToGeo(origin, 0, z)[0], lonAt: (x) => localToGeo(origin, x, 0)[1] };
   const r = tileRect(origin, tile), across = Math.ceil((r.x1 - r.x0) / BLOCK) + 1;
   // A metre over its edge, as the next tile's cells are not quite these.
-  const parts = deckParts(grid, { detail }, { west: x0, south: z0 }, triangulate, (x, z) => {
+  const blockOf = (x: number, z: number) => {
     const east = x + x0 - r.x0, north = z + z0 - r.z0;
     return east < -1 || north < -1 || east > r.x1 - r.x0 + 1 || north > r.z1 - r.z0 + 1 ? undefined : Math.floor(Math.max(0, north) / BLOCK) * across + Math.floor(Math.max(0, east) / BLOCK);
-  });
+  };
+  const at = { west: x0, south: z0 }, parts = deckParts(grid, { detail }, at, triangulate, blockOf);
+  // Carried by the piers of the road that they go on from.
+  parts.push(...deckParts({ ...grid, top: below, hits: new Uint16Array(W * H) }, { detail }, at, triangulate, blockOf));
   for (const { x, z, solid } of parts) {
     const [lat, lon] = localToGeo(origin, Math.min(r.x1 - 0.5, Math.max(r.x0 + 0.5, x + x0)), Math.min(r.z1 - 0.5, Math.max(r.z0 + 0.5, z + z0))), [cx, cz] = geoToLocal(origin, lat, lon);
     const moved = compact(solid);
