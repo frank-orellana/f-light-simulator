@@ -141,8 +141,9 @@ test('what only the looser rules let in goes if it is green or afloat, unless a 
   const late = new Uint8Array(W * H), top = findRoofs(s, RULES, late), all = blocks.map(([x, z]) => has(top, x + 12, z + 12));
   assert.deepEqual(all, [true, true, true]);
   late.fill(1);
-  const grid = { ...s, latAt: (z: number) => z, lonAt: (x: number) => x }, greenAt = async (z: number, x: number) => (x > 50 && z < 50 ? 0.3 : -0.1);
+  // Twice as large, as only a wide water is one.
+  const grid = { ...s, cell: 2 * CELL, latAt: (z: number) => z, lonAt: (x: number) => x }, greenAt = async (z: number, x: number) => (x > 100 && z < 100 ? 0.3 : -0.1);
   const look = async (known?: Uint8Array) => { const t = top.slice(); await keepRoofs({ ...grid, top: t }, late, known, 0, 0, greenAt); return blocks.map(([x, z]) => has(t, x + 12, z + 12)); };
   assert.deepEqual(await look(), [true, false, false]);
-  assert.deepEqual(await look(new Uint8Array(W * H).fill(1)), [true, true, true]);
+  assert.deepEqual(await look(new Uint8Array(W * H).fill(1)), [true, true, false]);
 });

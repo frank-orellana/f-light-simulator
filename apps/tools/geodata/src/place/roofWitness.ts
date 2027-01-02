@@ -15,25 +15,27 @@ const LEAVES = 0.1;
  * What has this share of blind ground round it, as far as `ROUND` m, and `OPEN` of it in an area of `SEA` m², is a ship. In yards and under glass
  * the scan is blind too, but in no such area: in San Francisco all ships have at least 0.34 of that, the yards downtown none.
  */
-const AFLOAT = 0.5, OPEN = 0.3, SEA = 2000, ROUND = 8;
+const AFLOAT = 0.5, OPEN = 0.3, SEA = 10000, ROUND = 8;
+/** In an outline it takes more: a pier's shed is a building, the crane on a quay that San Francisco's outlines have is none. Sheds have at most 0.57, it 0.77. */
+const AFLOAT_KNOWN = 0.65;
 /** How many places of one are looked at. */
 const LOOKS = 200;
 /** Photos asked for at once, about. */
 const LANES = 6;
 
-/** Takes what is no roof out of `top`. late: what the looser rules let in; known: in an outline. */
+/** Takes what is no roof out of `top`. late: what the looser rules let in; known: in an outline, which settles all but what stands in water. */
 export async function keepRoofs({ top, width: W, height: H, cell, hits, latAt, lonAt }: Pick<ScanGrid, 'top' | 'width' | 'height' | 'cell' | 'hits' | 'latAt' | 'lonAt'>, late: Uint8Array, known: Uint8Array | undefined, south: number, west: number, greenAt?: GreenAt): Promise<void> {
-  const open = (o: number) => late[o] && !known?.[o] && top[o] === top[o], seen = new Uint8Array(W * H);
+  const open = (o: number) => late[o] && top[o] === top[o], seen = new Uint8Array(W * H);
   // Water gives no light back: nothing is seen of the ground within 2 m.
   let blind: Uint8Array | undefined;
   const ashore: number[][] = [], drop = (cells: readonly number[]) => { for (const o of cells) top[o] = NaN; };
   for (let first = 0; first < seen.length; first++) {
     if (seen[first] || !open(first)) continue;
-    const cells = [first];
+    const cells = [first], marked = !!known?.[first];
     seen[first] = 1;
-    for (let n = 0; n < cells.length; n++) for (const q of [cells[n] - 1, cells[n] + 1, cells[n] - W, cells[n] + W]) if (q >= 0 && q < seen.length && !seen[q] && open(q)) { seen[q] = 1; cells.push(q); }
+    for (let n = 0; n < cells.length; n++) for (const q of [cells[n] - 1, cells[n] + 1, cells[n] - W, cells[n] + W]) if (q >= 0 && q < seen.length && !seen[q] && open(q) && !!known?.[q] === marked) { seen[q] = 1; cells.push(q); }
     blind ??= blindAreas(top, within(Uint8Array.from(hits, (v) => (v ? 1 : 0)), 1, W, H, 2 / cell), W, H, SEA / (cell * cell));
-    if (afloat(cells, top, blind, W, H, ROUND / cell)) drop(cells); else ashore.push(cells);
+    if (afloat(cells, top, blind, W, H, ROUND / cell, marked ? AFLOAT_KNOWN : AFLOAT)) drop(cells); else if (!marked) ashore.push(cells);
   }
   const look = async () => {
     for (let cells = ashore.pop(); cells && greenAt; cells = ashore.pop()) {
@@ -60,7 +62,7 @@ function blindAreas(top: Float32Array, dry: Uint8Array, W: number, H: number, se
 }
 
 /** Whether what is round some cells and no roof is mostly water. */
-function afloat(cells: readonly number[], top: Float32Array, blind: Uint8Array, W: number, H: number, far: number): boolean {
+function afloat(cells: readonly number[], top: Float32Array, blind: Uint8Array, W: number, H: number, far: number, share: number): boolean {
   const own = new Set(cells), r = Math.round(far);
   let round = 0, water = 0, wide = 0;
   for (const o of cells) for (const [a, b] of [[r, 0], [-r, 0], [0, r], [0, -r]]) {
@@ -70,7 +72,7 @@ function afloat(cells: readonly number[], top: Float32Array, blind: Uint8Array, 
     if (blind[q]) water++;
     if (blind[q] > 1) wide++;
   }
-  return water > AFLOAT * round && wide > OPEN * round;
+  return water > share * round && wide > OPEN * round;
 }
 
 /** NAIP as Microsoft's Planetary Computer serves it (savedSearch.ts), with its near infrared, red and green for red, green and blue. flight: state and year. */
