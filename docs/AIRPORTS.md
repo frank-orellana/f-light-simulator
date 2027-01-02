@@ -103,6 +103,7 @@ What stands in the way, by piece of work:
   A mark counts at the height of its own points (`deck` in `scanSeen.ts`), as a roof's eaves or another road can be over them in the same metre.
 - **Roads over each other:** one that is 5 m or more over another and 4 m wide is a deck of its own, not something that stands on the lower one; the lower goes on under it at its height, where the scan is blind.
   Left out: a lower road under a deck wider than 12 m, a deck of which the scan marks nothing within its tile.
+- **A scan marks some terraces of houses as decks too:** a house found in a scan goes for such a deck only if more than half of it is over the deck (a quarter for our own bridges: it is their pier).
   A plan is for what this can't do: a scan without marks, a lower deck, piers at their real places.
 - **Bridges** come from a scan too (`place/scannedDecks.ts`, a plan with `bridges`): the decks that it marks (17) or, where it marks
   none, the highest points inside an open map's outlines of bridges (`unmarked`, `outlines`). There the cars are among the points, and
